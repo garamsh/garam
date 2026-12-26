@@ -7,6 +7,10 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   setLook: async () => {},
+  works: async () => [],
+  chatWorks: async () => [],
+  workSteps: async () => [],
+  stopWork: async () => {},
   conversation: async () => [],
   chatBots: async () => [],
   orgChats: async () => ({ chats: [], orgs: [] }),

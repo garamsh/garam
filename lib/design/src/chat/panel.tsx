@@ -310,6 +310,7 @@ export function ChatOverview({
   openPage,
   openFile,
   older,
+  record,
   bot,
 }: {
   labels: { made: string; bot: string; settings: string };
@@ -323,6 +324,8 @@ export function ChatOverview({
   // Reads what was made before the messages read so far, where there
   // are more of those.
   older?: { label: string; busy: boolean; load: () => void };
+  // The chat's work record, between what was made and the bot.
+  record?: ReactNode;
   bot?: { face: ReactNode; open: () => void };
 }) {
   return (
@@ -382,6 +385,7 @@ export function ChatOverview({
           )}
         </Section>
       )}
+      {record && <div className="not-first:mt-6.5">{record}</div>}
       {bot && (
         <Section title={labels.bot}>
           <button

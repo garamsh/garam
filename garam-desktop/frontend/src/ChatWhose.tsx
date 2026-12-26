@@ -13,8 +13,11 @@ export interface Whose {
 // with the first team and how many more.
 export function ChatWhose({
   whose: { org, teams = [], moreTeams = 0 },
+  doing,
 }: {
   whose: Whose;
+  // What the bot does now, said in place of the words after the mark.
+  doing?: string;
 }) {
   const t = useT();
   const [first, ...others] = teams;
@@ -32,15 +35,16 @@ export function ChatWhose({
         </span>
       )}
       <span className="truncate">
-        {org
-          ? [
-              org.name,
-              first,
-              more > 0 && t("chat.moreTeams", { count: String(more) }),
-            ]
-              .filter(Boolean)
-              .join(" ")
-          : t("chat.myBot")}
+        {doing ??
+          (org
+            ? [
+                org.name,
+                first,
+                more > 0 && t("chat.moreTeams", { count: String(more) }),
+              ]
+                .filter(Boolean)
+                .join(" ")
+            : t("chat.myBot"))}
       </span>
     </>
   );

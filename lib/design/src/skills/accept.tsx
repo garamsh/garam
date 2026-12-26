@@ -61,9 +61,8 @@ export function SeatSkills({
   return (
     <InboxLetter
       subject={bot}
-      when={t("skills.inbox", {
-        count: String(waiting?.length ?? 0),
-      })}
+      // No number is said that was not read.
+      when={waiting && t("skills.inbox", { count: String(waiting.length) })}
     >
       {/* An accepted skill leaves with its button: the focus stays. */}
       <div
@@ -88,6 +87,11 @@ export function SeatSkills({
         )}
         {!waiting && read.failure === undefined && (
           <Rows label={t("skills.reading")} rows={3} />
+        )}
+        {!!waiting?.length && (
+          <p className="text-sm text-muted-foreground">
+            {t("skills.accept.about")}
+          </p>
         )}
         {waiting?.map((one) => {
           const by = members.data?.find((m) => m.id === one.appliedBy)?.name;
@@ -118,9 +122,6 @@ export function SeatSkills({
                 before={one.accepted?.body}
                 after={one.body}
               />
-              <p className="text-sm text-muted-foreground">
-                {t("skills.accept.about")}
-              </p>
               <Button
                 className={cn("h-9.5 self-start", INK)}
                 disabled={busy}

@@ -277,14 +277,18 @@ describe("one skill", () => {
     });
   });
 
-  test("takes the last team away too", async () => {
-    const of = one({ target: { teams: ["t1"] } });
+  test("takes a team away, but never the only one", async () => {
+    const of = one({ target: { teams: ["t1", "t2"] } });
     show(of, "s1");
     await press("skills.who.remove Sales");
     expect(of.change).toHaveBeenCalledWith("o1", "s1", {
       seen: 4,
-      target: { teams: [] },
+      target: { teams: ["t2"] },
     });
+    cleanup();
+    show(one({ target: { teams: ["t1"] } }), "s1");
+    await screen.findByText("Sales");
+    gone("skills.who.remove Sales");
   });
 
   test("goes back to an older version", async () => {
@@ -349,7 +353,7 @@ describe("teams that are not read", () => {
     ["while they are read", never],
     ["where they cannot be read", fails("offline")],
   ])("none is called deleted or removable %s", async (_, teams) => {
-    show(one({ target: { teams: ["t1"] } }, { teams }), "s1");
+    show(one({ target: { teams: ["t1", "t2"] } }, { teams }), "s1");
     await screen.findByRole("region", { name: "skills.who" });
     expect(screen.queryByText("skills.unknownTeam")).toBeNull();
     expect(
@@ -370,7 +374,7 @@ describe("teams that are not read", () => {
   });
 
   test("a team read and not found is called deleted", async () => {
-    show(one({ target: { teams: ["gone"] } }), "s1");
+    show(one({ target: { teams: ["gone", "t1"] } }), "s1");
     await button("skills.who.remove skills.unknownTeam");
   });
 
@@ -418,7 +422,7 @@ describe("what may not be done", () => {
   });
 
   test("who may not apply removes no team", async () => {
-    show(one({ versions: undefined, target: { teams: ["t1"] } }), "s1");
+    show(one({ versions: undefined, target: { teams: ["t1", "t2"] } }), "s1");
     await screen.findByText("Sales");
     gone("skills.who.remove Sales");
   });
@@ -460,7 +464,7 @@ describe("the teams the caller may not read", () => {
 
 describe("a step", () => {
   test("is read again and shown once taken", async () => {
-    const of = one({ target: { teams: ["t1"] } });
+    const of = one({ target: { teams: ["t1", "t2"] } });
     show(of, "s1");
     await press("skills.who.remove Sales");
     await waitFor(() => expect(of.skill).toHaveBeenCalledTimes(2));
@@ -468,7 +472,7 @@ describe("a step", () => {
 
   test("refused is said", async () => {
     show(
-      one({ target: { teams: ["t1"] } }, { change: fails("too many") }),
+      one({ target: { teams: ["t1", "t2"] } }, { change: fails("too many") }),
       "s1",
     );
     await press("skills.who.remove Sales");
@@ -476,7 +480,7 @@ describe("a step", () => {
   });
 
   test("leaves the focus on its section", async () => {
-    show(one({ target: { teams: ["t1"] } }, { change: never }), "s1");
+    show(one({ target: { teams: ["t1", "t2"] } }, { change: never }), "s1");
     await press("skills.who.remove Sales");
     expect(screen.getByRole("region", { name: "skills.who" })).toHaveFocus();
   });
@@ -557,4 +561,70 @@ test("what was read stays where reading again fails", async () => {
   await userEvent.click(await screen.findByRole("switch"));
   await screen.findByText("skills.failed offline");
   await button("refunds");
+});
+
+describe("what is drawn only for some skills", () => {
+  test("no box where the page is as applied", async () => {
+    show(one({ changed: false }), "s1");
+    await button("skills.open");
+    gone("skills.review");
+    expect(screen.queryByText("skills.changedTitle")).toBeNull();
+  });
+
+  test("no version in use said of a skill switched off", async () => {
+    show(one({ changed: true, on: false, changedAt: "today" }), "s1");
+    await screen.findByText("skills.changedAt today");
+    expect(screen.queryByText(/skills\.inUse/)).toBeNull();
+  });
+
+  test("no switch before it is applied", async () => {
+    show(one({ version: undefined, target: undefined, on: false }), "s1");
+    await button("skills.review");
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  test("the list says that the teams could not be read", async () => {
+    show(port([skill({ target: { teams: ["t1"] } })], { teams: fails("off") }));
+    const list = await screen.findByRole("list", { name: "skills.title" });
+    await within(list).findAllByText("skills.teams.unread");
+    await screen.findByText("skills.failed off");
+  });
+});
+
+describe("after a step", () => {
+  test("who gets it is read again", async () => {
+    const of = one({ target: { teams: ["t1"] } });
+    show(of, "s1");
+    await press("skills.who.change");
+    await userEvent.click(screen.getByLabelText("Support"));
+    await press("skills.save");
+    await waitFor(() => expect(of.skill).toHaveBeenCalledTimes(2));
+  });
+
+  test("an application is read again", async () => {
+    const of = one({ changed: true });
+    show(of, "s1");
+    await press("skills.review");
+    const apply = await button("skills.apply.action 5");
+    await waitFor(() => expect(apply).toBeEnabled());
+    await userEvent.click(apply);
+    await waitFor(() => expect(of.skill).toHaveBeenCalledTimes(2));
+  });
+
+  test("an older version taken leaves the focus on the versions", async () => {
+    const of = one(
+      {
+        versions: [
+          { version: 3, appliedBy: "u1", appliedAt: "sunday" },
+          { version: 4, appliedBy: "u1", appliedAt: "monday" },
+        ],
+      },
+      { change: never },
+    );
+    show(of, "s1");
+    await press("skills.use v3");
+    expect(
+      screen.getByRole("region", { name: "skills.versions" }),
+    ).toHaveFocus();
+  });
 });

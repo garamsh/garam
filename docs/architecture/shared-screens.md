@@ -40,7 +40,8 @@ console draw, and how one drawing serves both.
   record and one step in the side panel, the rows that open from a number
   in the chat list and in My bots, and the message box's stop button.
   They are `lib/design`'s and take works and steps as props; each app
-  reads them where the chat is. Neither app mounts them yet.
+  reads them where the chat is. The desktop mounts them; the web does not
+  yet.
 - **What one app alone has is not merged**: conversations saved on the
   PC, the bots that run on this PC and the administration of an
   organization.

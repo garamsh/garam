@@ -220,6 +220,9 @@ type Account struct {
 	State string `json:"state"`
 	// RestUntil is when a resting account is usable again.
 	RestUntil *time.Time `json:"restUntil,omitempty"`
+	// RestGuessed is true where no engine named RestUntil, so it is only when the account is tried again.
+	// Since 0.42.0.
+	RestGuessed bool `json:"restGuessed,omitempty"`
 	// SignIn is SignInNeeded or SignInMayBeNeeded, and absent where the person is asked for nothing
 	// (ACCT-6). Since 0.28.0.
 	SignIn string `json:"signIn,omitempty"`

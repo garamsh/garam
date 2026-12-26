@@ -38,6 +38,8 @@ export interface Work {
   state: WorkState;
   startedAt: string;
   endedAt?: string;
+  // The person asked to stop it, and it has not ended.
+  stopping?: boolean;
   // When the engine last sent something.
   newsAt?: string;
   // How many are done of how many, where the bot said.
@@ -118,14 +120,17 @@ export function lasted(
 }
 
 // The rows a list shows of one bot's works: the one in hand, those that
-// wait, and those that ended within the last hour.
+// wait, and those that ended within the last hour, which stand last.
 export function listedWorks(works: readonly Work[], now: number) {
-  return works.filter(
-    (work) =>
-      work.state === "running" ||
-      work.state === "waiting" ||
-      (!!work.endedAt && now - Date.parse(work.endedAt) < LISTED_FOR),
-  );
+  const open = (work: Work) =>
+    work.state === "running" || work.state === "waiting";
+  return works
+    .filter(
+      (work) =>
+        open(work) ||
+        (!!work.endedAt && now - Date.parse(work.endedAt) < LISTED_FOR),
+    )
+    .sort((a, b) => Number(open(b)) - Number(open(a)));
 }
 
 // The number beside a work, which is the number of rows it opens. With

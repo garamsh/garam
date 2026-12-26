@@ -10,6 +10,9 @@ import {
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 
+// How long the button waits for a stop to be answered before it takes a
+// press again.
+const STOP_ANSWERS_IN = 10_000;
 // A touch held this long, in milliseconds, is a long press.
 const LONG_PRESS = 500;
 
@@ -45,7 +48,7 @@ export function MessageBox({
   take?: (suggestion: string) => void;
   // Given while the bot works: with nothing written and nothing to send,
   // the button stops that work instead. Where `run` answers a promise,
-  // the button takes no press until it settles.
+  // the button takes no press to stop again until it settles.
   stop?: { label: string; run: () => unknown };
 } & Omit<
   ComponentProps<"textarea">,
@@ -69,7 +72,7 @@ export function MessageBox({
   // What the button was as a pointer went down on it.
   const aimed = useRef<boolean>(null);
   const [waiting, setWaiting] = useState(false);
-  const off = waiting || (!stops && send.disabled);
+  const off = stops ? waiting : send.disabled;
   return (
     <div className="flex flex-col rounded-composer border border-input py-2.5 pr-3 pl-4 focus-within:border-ring">
       {above}
@@ -157,8 +160,11 @@ export function MessageBox({
               const was = aimed.current;
               aimed.current = null;
               // A press aimed at what the button no longer is, or the
-              // second of a double press, does nothing.
-              if (off || event.detail > 1 || (was !== null && was !== stops)) {
+              // second of a double press, does nothing. A click no pointer
+              // made, as a key on the button makes, was aimed at nothing,
+              // whatever a press let go elsewhere left behind.
+              const astray = event.detail > 0 && was !== null && was !== stops;
+              if (off || event.detail > 1 || astray) {
                 event.preventDefault();
                 return;
               }
@@ -168,7 +174,11 @@ export function MessageBox({
               const said = stop.run();
               if (!(said instanceof Promise)) return;
               setWaiting(true);
-              const answered = () => setWaiting(false);
+              const answered = () => {
+                clearTimeout(late);
+                setWaiting(false);
+              };
+              const late = setTimeout(answered, STOP_ANSWERS_IN);
               said.then(answered, answered);
             }}
           >

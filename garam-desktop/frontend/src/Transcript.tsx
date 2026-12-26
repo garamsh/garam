@@ -119,6 +119,7 @@ export function Transcript({
     // Where the login ended partway the task is not sent again, which
     // could do a thing twice.
     const lost = entry.task === "failed" && entry.reason === "signInLost";
+    const spent = entry.task === "failed" && entry.reason === "balanceEmpty";
     const under = below?.(entry);
     return {
       id: entry.id,
@@ -190,17 +191,27 @@ export function Transcript({
               })}
             </span>
           )}
-          {!held && !lost && !told && mark && !explained?.has(entry.id) && (
-            <span
-              className={`text-xs ${mark === "failed" ? "text-danger" : "text-muted-foreground"}`}
-            >
-              {mark === "failed"
-                ? t("transcript.failed", { name: names(entry.recipient) })
-                : mark === "lost"
-                  ? t("transcript.noAnswer")
-                  : t("transcript.noAnswerYet")}
+          {spent && (
+            <span className="text-xs text-danger">
+              {t("transcript.balanceEmpty")}
             </span>
           )}
+          {!held &&
+            !lost &&
+            !spent &&
+            !told &&
+            mark &&
+            !explained?.has(entry.id) && (
+              <span
+                className={`text-xs ${mark === "failed" ? "text-danger" : "text-muted-foreground"}`}
+              >
+                {mark === "failed"
+                  ? t("transcript.failed", { name: names(entry.recipient) })
+                  : mark === "lost"
+                    ? t("transcript.noAnswer")
+                    : t("transcript.noAnswerYet")}
+              </span>
+            )}
           {/* Words alone are sent again, so none with files; nor one
             queued, which would then be done twice. */}
           {!held &&

@@ -137,6 +137,11 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "보내지 못했습니다. 메시지 한도나 깨우기 연쇄 한도를 넘었거나, 봇이 다른 봇과 채팅하려 했습니다. 봇끼리는 메시지를 보냅니다.",
   "error.message.daemon_unreachable":
     "지금은 이 PC의 데몬에 물어볼 수 없습니다. garam 봇 서비스가 실행 중인지 확인한 뒤 다시 시도해 주세요.",
+  "error.message.stop_unsupported":
+    "이 PC의 garam 봇 서비스가 오래되어 작업을 멈출 수 없습니다. 업데이트해 주세요.",
+  "error.message.stop_refused":
+    "이 계정으로는 이 봇의 작업을 멈출 수 없습니다. 이 PC에서 봇의 주인에게 요청하세요.",
+  "error.message.work_ended": "작업이 이미 끝났습니다.",
   "error.message.gone": "데몬에 그런 봇이나 메시지가 없습니다.",
   "error.message.refused": "데몬이 메시지를 거부했습니다.",
   "error.place.unreachable": "이 PC의 garam 봇 서비스가 꺼져 있습니다.",

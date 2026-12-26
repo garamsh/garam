@@ -1,4 +1,4 @@
-import { BotsTable, usePicked } from "@garam/design/bots/table";
+import { BotsTable, type Row, usePicked } from "@garam/design/bots/table";
 import { ScreenAction, ScreenHead } from "@garam/design/components/screen-head";
 import { Button } from "@garam/design/ui/button";
 import { type HeldAbout, useHeldScroll } from "@garam/design/hooks/use-held";
@@ -31,6 +31,8 @@ export type BotRow = {
   note?: string;
   // The bot of this PC the row is, which Start and Pause reach.
   bot?: Bot;
+  // What the bot does and did, as rows under its line.
+  works?: Row["works"];
 };
 
 // The Bots screen (ADR-0365): every bot at once, how each is, which AI
@@ -158,6 +160,7 @@ export function BotTable({
                 where:
                   row.where ?? (row.bot ? t("place.personalPc") : undefined),
                 pickable: !!row.bot,
+                works: row.works,
               })),
             }))}
             chosen={chosen}

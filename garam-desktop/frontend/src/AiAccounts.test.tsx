@@ -796,6 +796,24 @@ test("says when a resting account is back beside limits that are not reached", a
   expect(screen.getByText(/^Back at /)).toBeDefined();
 });
 
+test("says no time for a limit whose end no engine named", async () => {
+  const asOf = new Date().toISOString();
+  const restUntil = new Date(Date.now() + 3_600_000).toISOString();
+  await show(
+    core([
+      account({ state: "resting", restUntil, restGuessed: true }),
+      account({
+        id: "b",
+        usage: [{ window: "week", limited: true, asOf }],
+      }),
+    ]),
+  );
+
+  expect(screen.getAllByText("Limit reached")).toHaveLength(2);
+  expect(screen.queryByText(/^Back at /)).toBeNull();
+  expect(screen.queryByText("100%")).toBeNull();
+});
+
 test("says the day a limit ends on another day than this", async () => {
   // The same time of day: a day of a clock change has another length.
   const days = (n: number) => {

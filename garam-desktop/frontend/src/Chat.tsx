@@ -58,6 +58,7 @@ import { PlaceStateContext } from "./PlaceState";
 import { atWork, limitEnds, stateOf } from "./state";
 import { answeredInTime } from "./tasks";
 import { showingChat } from "./shownChat";
+import { useWorks } from "./works";
 import { usePolled } from "./usePolled";
 
 // What the chat screen asks of the core besides the hub: which bots
@@ -163,6 +164,7 @@ export function Chat({
   // The opened last acted on, so a later read of the participants
   // does not open it again.
   const acted = useRef<OpenedChat>(undefined);
+  const works = useWorks(core);
   // Counts the chats asked for by name, for the list to show its row.
   const [asks, setAsks] = useState(0);
 
@@ -687,7 +689,14 @@ export function Chat({
     setShown(other && opened);
     setAsks((n) => n + 1);
     setMissing(other ? undefined : opened.participant);
+    if (other && opened.work) atWorkOf(other.id, opened.work);
   }, [opened, bots, pending]);
+  // Opens the panel of the chat with bot at one of its works, which the
+  // chat's opening would otherwise set back to its first view.
+  const atWorkOf = (bot: string, id: string) => {
+    setPanelOf(bot);
+    setPanel({ view: "work", id });
+  };
   // Opens one as the owner chooses, with no message a click named.
   const choose = (one: Participant) => {
     setShown(undefined);
@@ -770,6 +779,13 @@ export function Chat({
               : undefined
           }
           panelOpen={panel !== undefined}
+          viewed={panel?.view === "work" ? panel.id : undefined}
+          step={panel?.view === "work" ? panel.step : undefined}
+          openWork={
+            open.kind === "bot" && !goneBots.has(open.id)
+              ? (id, step) => setPanel({ view: "work", id, step })
+              : undefined
+          }
           profile={
             open.kind === "bot" && !goneBots.has(open.id)
               ? () =>
@@ -779,13 +795,14 @@ export function Chat({
           profiled={panel?.view === "bot"}
           panel={
             open.kind === "bot" && panel
-              ? (said) => (
+              ? (said, record) => (
                   <ChatPanel
                     bot={open}
                     view={panel}
                     show={setPanel}
                     close={() => setPanel(undefined)}
                     said={said}
+                    record={record}
                     earlier={
                       onCluster.has(open.id)
                         ? (token) => core.earlierChat(open.id, token)
@@ -815,6 +832,7 @@ export function Chat({
             chatsRead.refresh();
             orgChats.refresh();
             alone.refresh();
+            works.refresh();
           }}
           tasks={
             cowork?.tasks &&
@@ -901,6 +919,11 @@ export function Chat({
         manage={manage}
         unread={allUnread}
         rows={rows}
+        works={works.data}
+        openWork={(one, id) => {
+          choose(one);
+          atWorkOf(one.id, id);
+        }}
         open={open?.id}
         asks={asks}
         choose={choose}

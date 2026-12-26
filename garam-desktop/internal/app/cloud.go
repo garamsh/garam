@@ -1,0 +1,139 @@
+package app
+
+import (
+	"cmp"
+	"context"
+	"log/slog"
+
+	"github.com/garamsh/garam/garam-desktop/internal/claudesettings"
+	"github.com/garamsh/garam/garam-desktop/internal/engine"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
+)
+
+// CloudFoundry is the CloudAccount.ID of a Microsoft Foundry resource.
+const CloudFoundry = "foundry"
+
+// CloudAccount is a cloud the owner's settings of Claude Code run it on,
+// which the bots on Claude Code run on where the owner chooses it (bot
+// ADR 0137). It carries no credential.
+type CloudAccount struct {
+	ID string `json:"id"`
+	// Where names which of the owner's it is: a Foundry resource.
+	Where string `json:"where"`
+	InUse bool   `json:"inUse"`
+	// Gone says that the settings name it no longer, while it is in use.
+	Gone bool `json:"gone"`
+}
+
+// CloudService shows the owner's clouds of Claude Code and has the bots
+// run on one. What is in the settings stays there: it is read, and only
+// the egress gateway is given the key.
+type CloudService struct {
+	secrets      secret.Service
+	participants participant.Service
+}
+
+// NewCloudService returns the service over secrets and participants.
+func NewCloudService(secrets secret.Service, participants participant.Service) *CloudService {
+	return &CloudService{secrets: secrets, participants: participants}
+}
+
+// List reads the clouds, none where the settings name none, are missing
+// or cannot be read.
+func (s *CloudService) List(ctx context.Context) ([]CloudAccount, error) {
+	found, err := s.secrets.Foundry(ctx)
+	if err != nil || found.Resource == "" {
+		return []CloudAccount{}, err
+	}
+	return []CloudAccount{{ID: CloudFoundry, Where: found.Resource, InUse: found.InUse, Gone: found.Gone}}, nil
+}
+
+// Use has every bot on Claude Code run on the cloud, in place of the
+// logins, which stay as they are.
+func (s *CloudService) Use(ctx context.Context) ([]CloudAccount, error) {
+	all, err := s.participants.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var bots []string
+	for _, p := range all {
+		if onClaudeCode(p) {
+			bots = append(bots, p.ID)
+		}
+	}
+	if err := s.secrets.UseFoundry(ctx, bots); err != nil {
+		return nil, err
+	}
+	return s.List(ctx)
+}
+
+// Leave has every bot run on the logins again.
+func (s *CloudService) Leave(ctx context.Context) ([]CloudAccount, error) {
+	if err := s.secrets.LeaveFoundry(ctx); err != nil {
+		return nil, err
+	}
+	return s.List(ctx)
+}
+
+// onClaudeCode reports whether p is a bot that runs on Claude Code.
+func onClaudeCode(p participant.Participant) bool {
+	return p.Kind == participant.KindBot && cmp.Or(p.Harness, engine.Default) == claudeCode
+}
+
+// claudeCode is the engine whose settings name the clouds.
+const claudeCode = "claude-code"
+
+// FoundryOf reads the Foundry resource of the settings in home.
+func FoundryOf(home func() (string, error)) func() (*secret.FoundrySettings, error) {
+	return func() (*secret.FoundrySettings, error) {
+		dir, err := home()
+		if err != nil {
+			return nil, err
+		}
+		found, err := claudesettings.Read(dir)
+		if err != nil || found == nil {
+			return nil, err
+		}
+		return &secret.FoundrySettings{Resource: found.Resource, Key: secret.Value(found.Key), Models: found.Models}, nil
+	}
+}
+
+// lateCloud is the secrets, which are made after the participants.
+type lateCloud struct{ secrets secret.Service }
+
+// give has p run on the cloud the other bots run on. One it could not be
+// given to is made all the same, and runs on a login.
+func (l *lateCloud) give(ctx context.Context, p participant.Participant) {
+	if l.secrets == nil || !onClaudeCode(p) {
+		return
+	}
+	if err := l.secrets.GiveFoundry(context.WithoutCancel(ctx), p.ID); err != nil {
+		slog.WarnContext(ctx, "the bot was not given the cloud the others run on", "bot", p.ID, "error", err)
+	}
+}
+
+// cloudParticipants is a participant.Service whose new bots, and those
+// moved to Claude Code, run on the cloud the others run on.
+type cloudParticipants struct {
+	participant.Service
+	cloud *lateCloud
+}
+
+// CreateBot implements participant.Service.
+func (p cloudParticipants) CreateBot(ctx context.Context, bot participant.NewBot) (participant.Participant, error) {
+	made, err := p.Service.CreateBot(ctx, bot)
+	if err == nil {
+		p.cloud.give(ctx, made)
+	}
+	return made, err
+}
+
+// SetEngine implements participant.Service.
+func (p cloudParticipants) SetEngine(ctx context.Context, id, harness string) (participant.Participant, error) {
+	set, err := p.Service.SetEngine(ctx, id, harness)
+	if err == nil {
+		p.cloud.give(ctx, set)
+	}
+	return set, err
+}

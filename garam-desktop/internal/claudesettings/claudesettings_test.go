@@ -33,6 +33,19 @@ func TestRead_AnswersTheNamedSettingsAlone(t *testing.T) {
 	assert.Equal(t, &claudesettings.Foundry{Resource: "team-east", Key: "the-key", Models: []string{"our-opus", "our-haiku"}}, got)
 }
 
+func TestRead_PutsTheModelClaudeCodeStartsWithFirst(t *testing.T) {
+	for first, want := range map[string][]string{
+		"our-haiku": {"our-haiku", "our-opus"},
+		"haiku":     {"our-haiku", "our-opus"},
+		"sonnet":    {"our-opus", "our-haiku"},
+		"new[1m]":   {"new", "our-opus", "our-haiku"},
+	} {
+		got, err := claudesettings.Read(home(t, strings.Replace(whole, `"ANTHROPIC_MODEL": "our-opus"`, `"ANTHROPIC_MODEL": "`+first+`"`, 1)))
+		require.NoError(t, err)
+		assert.Equal(t, want, got.Models, first)
+	}
+}
+
 func TestRead_AnswersNoneWhereItIsNotWhole(t *testing.T) {
 	for name, content := range map[string]string{
 		"no setting":                    `{}`,

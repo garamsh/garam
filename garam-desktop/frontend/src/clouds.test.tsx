@@ -1,0 +1,125 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { AiAccounts } from "./AiAccounts";
+import type { Clouds } from "./accounts";
+import { AccountsState, type CloudAccount, type EngineAccount } from "./place";
+import { AccountsProvider } from "./SignIns";
+import { stubCore } from "./stubCore";
+
+afterEach(cleanup);
+
+const NAME = "Microsoft Foundry · team-east";
+const cloud = (over: Partial<CloudAccount> = {}): CloudAccount => ({
+  id: "foundry",
+  where: "team-east",
+  inUse: false,
+  gone: false,
+  ...over,
+});
+const login = (over: Partial<EngineAccount> = {}) =>
+  ({
+    id: "default",
+    label: "ada@example.com",
+    state: "ready",
+    inUse: true,
+    ...over,
+  }) as EngineAccount;
+
+async function show(first: CloudAccount[], accounts = [login()]) {
+  let now = first;
+  const clouds = {
+    list: vi.fn(async () => now),
+    use: vi.fn(async () => (now = [cloud({ inUse: true })])),
+    leave: vi.fn(async () => (now = [cloud()])),
+  } satisfies Clouds;
+  const use = vi.fn(async () => read(accounts));
+  const core = stubCore({
+    listAccounts: async (harness: string) =>
+      harness === "claude-code"
+        ? read(accounts)
+        : { state: AccountsState.AccountsNone, accounts: [], detail: "" },
+    accountSwitching: {
+      use,
+      auto: async () => undefined,
+      setAuto: async () => {},
+    },
+    clouds,
+  });
+  render(
+    <AccountsProvider core={core}>
+      <AiAccounts core={core} />
+    </AccountsProvider>,
+  );
+  await act(async () => {});
+  return { clouds, use };
+}
+const read = (accounts: EngineAccount[]) => ({
+  state: AccountsState.AccountsRead,
+  accounts,
+  detail: "",
+});
+const press = async (of: HTMLElement, name: string) => {
+  fireEvent.click(within(of).getByRole("button", { name }));
+  await act(async () => {});
+};
+const row = () => screen.getByRole("group", { name: NAME });
+const account = () =>
+  screen.getByText("ada@example.com").closest<HTMLElement>("li")!;
+
+it("shows no cloud where the settings name none", async () => {
+  await show([]);
+  expect(screen.queryByRole("group", { name: NAME })).toBeNull();
+});
+
+it("puts the bots on the cloud and back on a login as the person says", async () => {
+  const { clouds, use } = await show([cloud()]);
+  expect(within(row()).getByText("API key")).toBeTruthy();
+  expect(within(row()).queryByText("In use")).toBeNull();
+  expect(clouds.use).not.toHaveBeenCalled();
+
+  await press(row(), "Switch");
+  expect(clouds.use).toHaveBeenCalledOnce();
+  expect(within(row()).getByText("In use")).toBeTruthy();
+  expect(within(account()).queryByText("In use")).toBeNull();
+
+  await press(account(), "Switch");
+  expect(clouds.leave).toHaveBeenCalledOnce();
+  expect(use).not.toHaveBeenCalled();
+  expect(within(account()).getByText("In use")).toBeTruthy();
+});
+
+it("shows the cloud beside no login at all, and leaves it", async () => {
+  const { clouds } = await show(
+    [cloud({ inUse: true, gone: true })],
+    [login({ state: "missing", inUse: undefined })],
+  );
+  expect(
+    within(row()).getByText(/settings do not name this resource/),
+  ).toBeTruthy();
+  await press(row(), "Stop using");
+  expect(clouds.leave).toHaveBeenCalledOnce();
+});
+
+it("chooses the login the person switches to before it leaves the cloud", async () => {
+  const { clouds, use } = await show(
+    [cloud({ inUse: true })],
+    [
+      login({ inUse: undefined }),
+      login({ id: "two", label: "bob@example.com" }),
+    ],
+  );
+  await press(account(), "Switch");
+  expect(use).toHaveBeenCalledWith("claude-code", "default");
+  expect(clouds.leave).toHaveBeenCalledOnce();
+  expect(use.mock.invocationCallOrder[0]).toBeLessThan(
+    clouds.leave.mock.invocationCallOrder[0],
+  );
+});

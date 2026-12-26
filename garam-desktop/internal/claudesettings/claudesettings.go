@@ -29,18 +29,23 @@ type Foundry struct {
 	// egress gateway alone, and into no log, error or answer.
 	Key string
 	// Models are the names of the resource's deployments the owner chose,
-	// each once.
+	// each once, and the one Claude Code starts with first.
 	Models []string
 }
 
 // resource is a Foundry resource's name, which becomes a host's label.
 var resource = regexp.MustCompile(`^[A-Za-z0-9]([-A-Za-z0-9]{0,61}[A-Za-z0-9])?$`)
 
-// models are the settings that name a model.
-var models = []string{
-	"ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_FABLE_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL",
-	"ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL",
-}
+// families are the words Claude Code takes for a model, whose own setting
+// then names it, in the order a bot is given them.
+var families = []string{"opus", "sonnet", "fable", "haiku"}
+
+// familyModel is the setting of the model of a family.
+func familyModel(family string) string { return "ANTHROPIC_DEFAULT_" + strings.ToUpper(family) + "_MODEL" }
+
+// longContext ends a model's name to ask Claude Code for a longer context.
+// It is no part of the name the resource knows.
+const longContext = "[1m]"
 
 // Read answers the Foundry of the settings in home, and nil where they
 // name none that is whole: a resource, a key and a model. A setting this
@@ -81,8 +86,17 @@ func Read(home string) (*Foundry, error) {
 		return nil, nil
 	}
 	found := Foundry{Resource: named("ANTHROPIC_FOUNDRY_RESOURCE"), Key: named("ANTHROPIC_FOUNDRY_API_KEY")}
-	for _, name := range models {
-		if m := named(name); m != "" && !slices.Contains(found.Models, m) {
+	model := func(name string) string { return strings.TrimSuffix(named(name), longContext) }
+	first := model("ANTHROPIC_MODEL")
+	if slices.Contains(families, first) {
+		first = model(familyModel(first))
+	}
+	names := []string{first}
+	for _, family := range families {
+		names = append(names, model(familyModel(family)))
+	}
+	for _, m := range names {
+		if m != "" && !slices.Contains(found.Models, m) {
 			found.Models = append(found.Models, m)
 		}
 	}

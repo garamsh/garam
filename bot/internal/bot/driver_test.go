@@ -1229,6 +1229,32 @@ func TestDriver_GivesEachTaskTheBotsWorkerModel(t *testing.T) {
 	}
 }
 
+// The place names the models its route is for: the Bot runs what it declares where that is one of them, and the
+// first otherwise, in its session and in a task alike (interface 7's WS-1).
+func TestDriver_RunsAModelTheRouteIsFor(t *testing.T) {
+	for name, c := range map[string]struct {
+		runs          []string
+		worker        string
+		session, task string
+	}{
+		"neither is one of them":      {runs: []string{"our-opus", "our-haiku"}, worker: "claude-haiku-5-5", session: "our-opus", task: "our-opus"},
+		"the session's is":            {runs: []string{"our-opus", "session-model"}, session: "session-model"},
+		"the task's is":               {runs: []string{"our-opus", "our-haiku"}, worker: "our-haiku", session: "our-opus", task: "our-haiku"},
+		"the route names none of its": {worker: "claude-haiku-5-5", session: "session-model", task: "claude-haiku-5-5"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := startAdapter(t)
+			p.space.Model.Runs = c.runs
+			driver := runWorkerModelDriver(t, p, c.worker)
+
+			require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 5*time.Second, time.Millisecond)
+			assert.Equal(t, c.task, p.tasksGiven()[0].Model)
+			session, _ := p.session()
+			assert.Equal(t, c.session, session.Spec.Model.Name)
+		})
+	}
+}
+
 func TestDriver_SendsTheBotsHomeToAnAdapterOfRelease0_9_0AndItsInstructionsToAnEarlierOne(t *testing.T) {
 	for release, home := range map[string]bool{"0.9.0": true, "1.0.0": true, "0.8.0": false} {
 		t.Run(release, func(t *testing.T) {

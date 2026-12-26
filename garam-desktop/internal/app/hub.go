@@ -147,6 +147,9 @@ type HubParts struct {
 	Keyring connectors.Keyring
 	// Values keeps the secrets' values.
 	Values secret.Keyring
+	// Foundry reads the Microsoft Foundry resource the owner's settings of
+	// Claude Code name (FoundryOf); nil has none.
+	Foundry func() (*secret.FoundrySettings, error)
 	// Sites carries the requests bots send with a secret, and
 	// http.DefaultTransport where it is nil.
 	Sites http.RoundTripper
@@ -226,9 +229,10 @@ func DecisionMaxAgeFromEnvironment(getenv func(string) string) (time.Duration, e
 // the owner under name unless it is kept.
 func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, error) {
 	asking := &lateCards{}
-	participants := participant.Service(cardedParticipants{
+	cloud := &lateCloud{}
+	participants := participant.Service(cloudParticipants{cloud: cloud, Service: cardedParticipants{
 		Service: participant.NewService(participantsqlite.New(db), participantdaemon.New(parts.Daemon)), cards: asking,
-	})
+	}})
 	cardRepository := asksqlite.New(db)
 	if err := participants.EnsureOwner(ctx, name); err != nil {
 		return Hub{}, err
@@ -353,7 +357,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				return registered, err
 			}),
 			secret.WithErrands(errandBots(workspaces, requestBots)),
+			secret.WithFoundry(parts.Foundry),
 			secret.WithClock(parts.Now))...)
+	cloud.secrets = secrets
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now,
 		automation.WithRegistrations(registeredBots{registered}.Registered))
 	if err != nil {

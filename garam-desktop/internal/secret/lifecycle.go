@@ -30,6 +30,9 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 	if n.Kind == KindOther {
 		return Secret{}, ErrNoRoute
 	}
+	if n.Provider == ProviderFoundry {
+		return Secret{}, ErrKind
+	}
 	shaped, err := shape(n.Kind, n.Provider, n.Sites, n.AllowedModels, n.Limits)
 	if err != nil {
 		return Secret{}, err
@@ -88,6 +91,7 @@ func (s *service) List(ctx context.Context) ([]Secret, error) {
 		return nil, err
 	}
 	for i := range kept {
+		kept[i], _ = s.live(kept[i])
 		if kept[i].Uses, err = s.uses(ctx, kept[i]); err != nil {
 			return nil, err
 		}
@@ -138,6 +142,13 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	was, err := s.repository.Get(ctx, id)
 	if err != nil {
 		return Secret{}, err
+	}
+	if was.Provider == ProviderFoundry {
+		// Its key, its site and its models are the settings' to say.
+		if c.Value != "" {
+			return Secret{}, ErrKind
+		}
+		c.Sites, c.AllowedModels = was.Sites, was.AllowedModels
 	}
 	changed, err := shape(was.Kind, was.Provider, c.Sites, c.AllowedModels, c.Limits)
 	if err != nil {

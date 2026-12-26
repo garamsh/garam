@@ -8,7 +8,10 @@ import { type Engine, SignInKind } from "./place";
 // The providers whose model keys each engine's bot reaches its model
 // with. opencode's model names which, as provider/model.
 const KEY_PROVIDERS: Record<string, SecretProvider[]> = {
-  "claude-code": [SecretProvider.ProviderAnthropic],
+  "claude-code": [
+    SecretProvider.ProviderAnthropic,
+    SecretProvider.ProviderFoundry,
+  ],
   codex: [SecretProvider.ProviderOpenAI],
   opencode: [SecretProvider.ProviderAnthropic, SecretProvider.ProviderOpenAI],
 };
@@ -58,7 +61,12 @@ export function botModels(
   const key = modelKey(engine?.id, secrets, bot);
   if (!key || ids.length === 0) return { ids, named: false };
   const allowed = key.allowedModels ?? [];
-  return { ids: ids.filter((id) => allowed.includes(id)), named: true };
+  return {
+    ids: ids.filter((id) => allowed.includes(id)),
+    // A bot runs the resource's first deployment where its own model is
+    // none of them (bot ADR 0137).
+    named: key.provider !== SecretProvider.ProviderFoundry,
+  };
 }
 
 export function useModelWords(): ModelPickerWords {

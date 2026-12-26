@@ -114,8 +114,8 @@ func allows(sites []string, u *url.URL) bool {
 
 // shape answers what a secret of kind keeps, from what the owner gave:
 // the kind, the provider and the sites, and for a model key its allowed
-// models and limits. A model key goes to its provider's host alone and
-// a secret of another kind than http has no model or limit.
+// models and limits. A model key goes to its provider's host alone, which
+// for Foundry is raw, and a secret of another kind than http has no model or limit.
 func shape(kind Kind, provider Provider, raw []string, models []string, limits Limits) (Secret, error) {
 	if kind == "" {
 		kind = KindHTTP
@@ -133,7 +133,12 @@ func shape(kind Kind, provider Provider, raw []string, models []string, limits L
 	default:
 		return Secret{}, ErrKind
 	}
-	if provider != ProviderAnthropic && provider != ProviderOpenAI {
+	at := []string{provider.host()}
+	switch provider {
+	case ProviderAnthropic, ProviderOpenAI:
+	case ProviderFoundry:
+		at = slices.Clone(raw)
+	default:
 		return Secret{}, ErrKind
 	}
 	if limits.TokensPerDay < 0 {
@@ -151,7 +156,7 @@ func shape(kind Kind, provider Provider, raw []string, models []string, limits L
 	if len(shaped.AllowedModels) == 0 || len(shaped.AllowedModels) > MaxModels {
 		return Secret{}, ErrModels
 	}
-	shaped.Provider, shaped.Limits, shaped.Sites = provider, limits, []string{provider.host()}
+	shaped.Provider, shaped.Limits, shaped.Sites = provider, limits, at
 	return shaped, nil
 }
 

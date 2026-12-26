@@ -403,6 +403,16 @@ func home(persona v1alpha1.Persona) *agent.Home {
 	return h
 }
 
+// runs is the model the harness runs where the Bot declares declared: declared itself, unless the place names
+// the models its route is for and that is none of them (WS-1).
+func runs(place access.Model, declared string) string {
+	if len(place.Runs) == 0 || slices.Contains(place.Runs, declared) {
+		return declared
+	}
+
+	return place.Runs[0]
+}
+
 // spec is the session's spec: the Bot, its instructions, the egress gateway's listener the workspace
 // reaches its model at with the file its key is written to (MODEL-1), and the tools it reaches, each
 // with the token file its token is written to. An adapter of a release before 0.11.0 refuses the key
@@ -416,7 +426,7 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 	spec := agent.SessionSpec{
 		Bot:          agent.Bot{Name: bot.Name},
 		Instructions: bot.Spec.Persona.Instructions,
-		Model:        agent.Model{BaseURL: space.Model.BaseURL, KeyFile: ModelKeyPath, Name: bot.Spec.Agent.Model},
+		Model:        agent.Model{BaseURL: space.Model.BaseURL, KeyFile: ModelKeyPath, Name: runs(space.Model, bot.Spec.Agent.Model)},
 	}
 	if releaseAtLeast(info.SpecRelease, 0, 9) {
 		// The Bot's home holds its whole definition, as its declaration states it, and the session
@@ -1084,7 +1094,8 @@ func (d *Driver) give(ctx context.Context) error {
 			d.cfg.Logger.Warn("the adapter takes no task model, added in 0.8.0; message rejected", "task", d.current.ID)
 			return d.finish(ctx, OutcomeRejected)
 		}
-		task.Model = model
+		space, _ := d.cfg.Place.Session()
+		task.Model = runs(space.Model, model)
 	}
 	// An adapter before 0.18.0 refuses the member (WIRE-1), and gives no suggestion.
 	if releaseAtLeast(d.release, 0, 18) {

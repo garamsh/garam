@@ -65,6 +65,17 @@ func TestAccessServer_NamesTheGatewaysListenerAndThePlaceholderOfTheBotsModelKey
 	assert.Equal(t, access.Token{Token: "garam-secret-a", ExpiresIn: modelKeyLife}, tokens.Model)
 }
 
+// A cloud's deployments go by names of the owner's, which the desktop lists with the key and the Bot's
+// client is told, for its declaration may name none of them (bot ADR 0137).
+func TestAccessServer_NamesTheModelsOfTheKeyWhereTheDesktopDoes(t *testing.T) {
+	s, place, _ := gatewayAccess(t, "", []egresssocket.Model{
+		{Provider: "anthropic", Secret: "gfoundry", Placeholder: "garam-secret-f", Runs: []string{"our-opus", "our-haiku"}},
+	})
+
+	ws := acquired(t, s, place, newKey(t))
+	assert.Equal(t, access.Model{BaseURL: "http://egress/llm/gfoundry/", Runs: []string{"our-opus", "our-haiku"}}, ws.Model)
+}
+
 func TestAccessServer_NamesNoModelWhereTheBotHasNoKeyOfItsHarnesssModelAPI(t *testing.T) {
 	for name, models := range map[string][]egresssocket.Model{
 		"no list":         nil,

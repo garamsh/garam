@@ -62,18 +62,41 @@ const (
 // Provider is the provider of a model key.
 type Provider string
 
-// The providers of a model key, each with the one host its key goes to.
+// The providers of a model key, each of whose keys goes to one host.
 const (
 	ProviderAnthropic Provider = "anthropic"
 	ProviderOpenAI    Provider = "openai"
+	// ProviderFoundry is the owner's Microsoft Foundry resource, whose key
+	// is no one's to add: it stays in the owner's settings of Claude Code,
+	// and UseFoundry has the bots run on it (bot ADR 0137).
+	ProviderFoundry Provider = "foundry"
 )
 
-// host is the site a provider's key goes to.
+// host is the site a provider's key goes to. Foundry's is the resource's
+// own (Foundry.host).
 func (p Provider) host() string {
 	if p == ProviderOpenAI {
 		return "api.openai.com"
 	}
 	return "api.anthropic.com"
+}
+
+// API is the provider whose model API p speaks, by which an engine takes
+// a key: Foundry's is Anthropic's.
+func (p Provider) API() Provider {
+	if p == ProviderFoundry {
+		return ProviderAnthropic
+	}
+	return p
+}
+
+// basePath is the path on p's host below which its model API is, empty
+// for one at the root.
+func (p Provider) basePath() string {
+	if p == ProviderFoundry {
+		return "/anthropic"
+	}
+	return ""
 }
 
 // Limits are what the owner lets one bot use of a model key. Zero is no

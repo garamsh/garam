@@ -27,7 +27,7 @@ import { EngineLogo } from "./EngineLogo";
 import { useFormat, useT } from "./i18n";
 import { codeOf, message } from "./message";
 import type { Word } from "./messages.en";
-import type { Core } from "./place";
+import type { CloudAccount, Core } from "./place";
 import { PlaceStateContext } from "./PlaceState";
 import {
   ADDS,
@@ -325,6 +325,8 @@ function Engine({
 }) {
   const t = useT();
   const { engines, signing, signIn, change } = useAccounts();
+  const clouds = useClouds(harness === ADDS ? core : undefined);
+  const onCloud = clouds.all.some((cloud) => cloud.inUse);
   const [dragged, setDragged] = useState<number>();
   const [removing, setRemoving] = useState<ShownAccount>();
   const changeFailed = engines[harness]?.changeFailed;
@@ -406,7 +408,8 @@ function Engine({
             <Row
               key={account.id}
               harness={harness}
-              account={account}
+              // The bots run on the cloud, whatever the place has in use.
+              account={onCloud ? { ...account, inUse: undefined } : account}
               signsIn={signsIn}
               command={command}
               // Order matters only where the accounts follow one
@@ -436,14 +439,24 @@ function Engine({
                   : undefined
               }
               use={
-                switching?.use &&
-                (accounts.length > 1 || !inUse) &&
-                !account.inUse
+                onCloud
                   ? () =>
-                      void change(harness, () =>
-                        switching.use!(harness, account.id),
-                      )
-                  : undefined
+                      void change(harness, async () => {
+                        const answer =
+                          account.inUse || !switching?.use
+                            ? await core.listAccounts(harness)
+                            : await switching.use(harness, account.id);
+                        await clouds.leave();
+                        return answer;
+                      })
+                  : switching?.use &&
+                      (accounts.length > 1 || !inUse) &&
+                      !account.inUse
+                    ? () =>
+                        void change(harness, () =>
+                          switching.use!(harness, account.id),
+                        )
+                    : undefined
               }
               // The daemon removes every account but the engine's own.
               remove={
@@ -454,6 +467,20 @@ function Engine({
             />
           ))}
         </ul>
+      )}
+      {clouds.all.map((cloud) => (
+        <CloudRow
+          key={cloud.id}
+          cloud={cloud}
+          busy={clouds.busy}
+          use={clouds.use}
+          leave={clouds.leave}
+        />
+      ))}
+      {clouds.failed && (
+        <p role="alert" className="px-5 pb-4 text-sm text-destructive">
+          {t("aiAccounts.changeFailed")}
+        </p>
       )}
       {signing[harness]?.account === NEW_ACCOUNT && (
         <div className="mx-5 flex flex-col gap-1 border-t py-3">
@@ -497,6 +524,94 @@ function Engine({
         </AlertDialogContent>
       </AlertDialog>
     </section>
+  );
+}
+
+// The names the clouds' makers give them, by CloudAccount.id.
+const CLOUDS: Record<string, string> = { foundry: "Microsoft Foundry" };
+
+// The clouds of core, read again as the accounts are. One that cannot be
+// read is not shown.
+function useClouds(core: Core | undefined) {
+  const clouds = core?.clouds;
+  const [all, setAll] = useState<CloudAccount[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!clouds) return;
+    const read = () => void clouds.list().then(setAll, console.error);
+    read();
+    const every = setInterval(read, ACCOUNTS_EVERY);
+    return () => clearInterval(every);
+  }, [clouds]);
+  const run = async (call: () => Promise<CloudAccount[]>) => {
+    setFailed(false);
+    setBusy(true);
+    try {
+      setAll(await call());
+    } catch (error) {
+      console.error(error);
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return {
+    all,
+    failed,
+    busy,
+    use: () => run(() => clouds!.use()),
+    leave: () => run(() => clouds!.leave()),
+  };
+}
+
+// A cloud Claude Code's settings name, billed as an API key is.
+function CloudRow({
+  cloud,
+  busy,
+  use,
+  leave,
+}: {
+  cloud: CloudAccount;
+  busy: boolean;
+  use: () => unknown;
+  leave: () => unknown;
+}) {
+  const t = useT();
+  const label = `${CLOUDS[cloud.id] ?? cloud.id} · ${cloud.where}`;
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="mr-5 ml-3.5 flex min-h-19 flex-wrap items-center gap-x-3.5 gap-y-2 border-t py-2"
+    >
+      <div className="flex min-w-40 flex-1 flex-wrap items-center gap-2.5">
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-sm font-choice">{label}</span>
+          {cloud.gone && (
+            <span className="text-xs text-destructive">
+              {t("aiAccounts.cloudGone")}
+            </span>
+          )}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {t("aiAccounts.apiKey")}
+        </span>
+        {cloud.inUse && (
+          <Badge className="h-5.5 rounded-lg bg-foreground text-caption font-semibold text-background">
+            {t("aiAccounts.inUse")}
+          </Badge>
+        )}
+      </div>
+      <Button
+        variant="outline"
+        disabled={busy}
+        className="mr-9.5 h-8.5 min-w-18 rounded-row border-edge text-table font-semibold dark:border-edge dark:bg-transparent"
+        onClick={cloud.inUse ? leave : use}
+      >
+        {t(cloud.inUse ? "aiAccounts.cloudLeave" : "aiAccounts.use")}
+      </Button>
+    </div>
   );
 }
 

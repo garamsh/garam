@@ -152,6 +152,26 @@ export interface ChatPage {
 }
 
 /**
+ * CloudAccount is a cloud the owner's settings of Claude Code run it on,
+ * which the bots on Claude Code run on where the owner chooses it (bot
+ * ADR 0137). It carries no credential.
+ */
+export interface CloudAccount {
+    "id": string;
+
+    /**
+     * Where names which of the owner's it is: a Foundry resource.
+     */
+    "where": string;
+    "inUse": boolean;
+
+    /**
+     * Gone says that the settings name it no longer, while it is in use.
+     */
+    "gone": boolean;
+}
+
+/**
  * ConnectorAnswer is what a step on a connector came to, where the
  * owner acts on why it was not taken.
  */

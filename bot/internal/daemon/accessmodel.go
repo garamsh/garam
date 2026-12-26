@@ -166,5 +166,5 @@ func modelOf(c caller, t target) (access.Model, error) {
 		return access.Model{}, err
 	}
 
-	return access.Model{BaseURL: egresssocket.LLMURL(m.Secret)}, nil
+	return access.Model{BaseURL: egresssocket.LLMURL(m.Secret), Runs: m.Runs}, nil
 }

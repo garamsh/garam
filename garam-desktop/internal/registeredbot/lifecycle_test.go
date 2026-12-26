@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
@@ -62,11 +63,17 @@ func (o organization) SetAI(context.Context, string, string, registeredbot.AI) (
 	return time.Time{}, nil
 }
 
+func (o organization) SetLook(context.Context, string, string, participant.Drawn) error { return nil }
+
 // steps is a Hub that notes each step and fails the ones named.
 type steps struct {
 	registeredbot.Hub
 	fail map[string]bool
 	done []string
+}
+
+func (s *steps) Look(context.Context, string) (participant.Drawn, error) {
+	return participant.Drawn{}, nil
 }
 
 func (s *steps) do(step string) error {
@@ -341,6 +348,80 @@ func TestSync_ABotThatIsNotOnThisPCIsKeptWithTheAIItsOrganizationAnswers(t *test
 	assert.Equal(t, hub.ai, repository.all["r1"].AI, "what this PC runs goes before the answer")
 	assert.Equal(t, []registeredbot.AI{hub.ai}, org.told)
 }
+
+// drawn is a Hub that draws each bot it holds with a look of its own.
+type drawn struct {
+	*steps
+	looks map[string]participant.Drawn
+}
+
+func (d drawn) Look(_ context.Context, bot string) (participant.Drawn, error) {
+	return d.looks[bot], nil
+}
+
+// seen is an organization that notes each look it was told.
+type seen struct {
+	organization
+	told []participant.Drawn
+	err  error
+}
+
+func (s *seen) SetLook(_ context.Context, _, _ string, look participant.Drawn) error {
+	s.told = append(s.told, look)
+	return s.err
+}
+
+func TestSync_TellsHowTheBotIsDrawnOnceAndAgainWhenItChanges(t *testing.T) {
+	repository := active()
+	org := &seen{organization: organization{state: registeredbot.StateActive}}
+	amber := participant.Drawn{Color: "amber", Face: "glasses"}
+	hub := drawn{steps: &steps{}, looks: map[string]participant.Drawn{"b1": amber}}
+	service := registeredbot.NewService(repository, org, &quiet{hub}, noOrganizations{}, time.Now, registeredbot.PC{})
+
+	require.NoError(t, service.Sync(t.Context()))
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, []participant.Drawn{amber}, org.told)
+
+	teal := participant.Drawn{Color: "teal"}
+	hub.looks["b1"] = teal
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, []participant.Drawn{amber, teal}, org.told)
+}
+
+func TestSync_ABotShownAsOneWithThePersonalOneIsToldWithThatLook(t *testing.T) {
+	repository := active()
+	r := repository.all["r1"]
+	r.Personal = "mira"
+	repository.all["r1"] = r
+	org := &seen{organization: organization{state: registeredbot.StateActive}}
+	own, personal := participant.Drawn{Color: "lime"}, participant.Drawn{Color: "rose"}
+	hub := drawn{steps: &steps{}, looks: map[string]participant.Drawn{"b1": own, "mira": personal}}
+	service := registeredbot.NewService(repository, org, &quiet{hub}, noOrganizations{}, time.Now, registeredbot.PC{})
+
+	require.NoError(t, service.Sync(t.Context()))
+
+	assert.Equal(t, []participant.Drawn{personal}, org.told)
+}
+
+func TestSync_AServerThatTakesNoLookIsToldOnceItDoes(t *testing.T) {
+	repository := active()
+	org := &seen{organization: organization{state: registeredbot.StateActive}, err: registeredbot.ErrUntold}
+	look := participant.Drawn{Color: "amber"}
+	hub := drawn{steps: &steps{}, looks: map[string]participant.Drawn{"b1": look}}
+	service := registeredbot.NewService(repository, org, &quiet{hub}, noOrganizations{}, time.Now, registeredbot.PC{})
+
+	require.NoError(t, service.Sync(t.Context()), "an older server is no failure of the bot's")
+	assert.Zero(t, repository.all["r1"].Look, "and nothing is kept as told")
+
+	org.err = nil
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, look, repository.all["r1"].Look)
+}
+
+// quiet is a drawn Hub whose bot runs on nothing this PC knows.
+type quiet struct{ drawn }
+
+func (quiet) AI(context.Context, string) (registeredbot.AI, error) { return registeredbot.AI{}, nil }
 
 // noOrganizations is a PC that joined none, which follows no seat.
 type noOrganizations struct{}

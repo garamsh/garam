@@ -11,6 +11,8 @@ package registeredbot
 import (
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -60,6 +62,9 @@ type Registration struct {
 	// is zero before it was told, and AIToldAt is when, by garam's clock.
 	AI       AI        `json:"ai"`
 	AIToldAt time.Time `json:"aiToldAt"`
+	// Look is how the organization was last told the bot is drawn, the
+	// zero look before it was told.
+	Look participant.Drawn `json:"-"`
 	// WorkspaceKind is the kind of workspace the owner chose for the bot,
 	// empty where it follows the PC's default.
 	WorkspaceKind string `json:"workspaceKind"`

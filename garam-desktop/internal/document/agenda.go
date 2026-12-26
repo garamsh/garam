@@ -297,4 +297,15 @@ type Person struct {
 	Bot bool `json:"bot"`
 	// You says the one is the person reading.
 	You bool `json:"you"`
+	// Look is how garam answers a bot is drawn, nil for none.
+	Look *Look `json:"look,omitempty"`
+}
+
+// Look is how a bot is drawn, as garam answers it; a part it wears none
+// of is left out.
+type Look struct {
+	Color string `json:"color"`
+	Head  string `json:"head,omitempty"`
+	Face  string `json:"face,omitempty"`
+	Tool  string `json:"tool,omitempty"`
 }

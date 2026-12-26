@@ -6949,6 +6949,9 @@ type CoworkRoomMember struct {
 	// Id The member's or the bot's GRN.
 	Id string `json:"id"`
 
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
+
 	// Name Their nickname or the bot's name, empty where neither is kept.
 	Name string `json:"name"`
 }
@@ -10338,8 +10341,11 @@ type RegisteredBot struct {
 	Isolation *BotIsolation `json:"isolation,omitempty"`
 
 	// Job What its seat is for. Absent where nobody wrote it.
-	Job  *string `json:"job,omitempty"`
-	Name string  `json:"name"`
+	Job *string `json:"job,omitempty"`
+
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
+	Name string   `json:"name"`
 
 	// Notice That the bot runs on its owner's PC, where the owner and their personal bot can open it.
 	Notice *string `json:"notice,omitempty"`
@@ -12778,6 +12784,9 @@ type ChangeBotCoworkSharedPageCommentJSONRequestBody = CoworkCommentChange
 
 // SetBotIsolationJSONRequestBody defines body for SetBotIsolation for application/json ContentType.
 type SetBotIsolationJSONRequestBody = BotIsolationBody
+
+// SetBotLookJSONRequestBody defines body for SetBotLook for application/json ContentType.
+type SetBotLookJSONRequestBody = BotLook
 
 // SendRegisteredBotMailJSONRequestBody defines body for SendRegisteredBotMail for application/json ContentType.
 type SendRegisteredBotMailJSONRequestBody = BotMailBody
@@ -17778,6 +17787,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
 	SetBotIsolation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBotLookWithBody Set how a registered bot is drawn. Requires being its owner.
+	//
+	// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+	SetBotLookWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBotLook Set how a registered bot is drawn. Requires being its owner.
+	//
+	// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+	SetBotLook(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential.
 	//
@@ -28714,6 +28741,44 @@ func (c *Client) SetBotIsolationWithBody(ctx context.Context, org Org, registere
 // Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
 func (c *Client) SetBotIsolation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetBotIsolationRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBotLookWithBody Set how a registered bot is drawn. Requires being its owner.
+//
+// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+func (c *Client) SetBotLookWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBotLookRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBotLook Set how a registered bot is drawn. Requires being its owner.
+//
+// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+func (c *Client) SetBotLook(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBotLookRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -50890,6 +50955,60 @@ func NewSetBotIsolationRequestWithBody(server string, org Org, registeredBotSlug
 	return req, nil
 }
 
+// NewSetBotLookRequest calls the generic SetBotLook builder with application/json body
+func NewSetBotLookRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body SetBotLookJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetBotLookRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewSetBotLookRequestWithBody constructs an http.Request for the SetBotLook method, with any body, and a specified content type
+func NewSetBotLookRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/look"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListRegisteredBotMailRequest constructs an http.Request for the ListRegisteredBotMail method
 func NewListRegisteredBotMailRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams) (*http.Request, error) {
 	var err error
@@ -59660,6 +59779,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
 	SetBotIsolationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotIsolationResponse, error)
+
+	// SetBotLookWithBodyWithResponse Set how a registered bot is drawn. Requires being its owner.
+	//
+	// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+	SetBotLookWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotLookResponse, error)
+
+	// SetBotLookWithResponse Set how a registered bot is drawn. Requires being its owner.
+	//
+	// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+	SetBotLookWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotLookResponse, error)
 
 	// ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
 	//
@@ -89054,6 +89191,89 @@ func (r SetBotIsolationResponse) ContentType() string {
 	return ""
 }
 
+type SetBotLookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBot
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetBotLookResponse) GetJSON200() *RegisteredBot {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetBotLookResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetBotLookResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetBotLookResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetBotLookResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SetBotLookResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetBotLookResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetBotLookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetBotLookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetBotLookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetBotLookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListRegisteredBotMailResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -102521,6 +102741,36 @@ func (c *ClientWithResponses) SetBotIsolationWithResponse(ctx context.Context, o
 		return nil, err
 	}
 	return ParseSetBotIsolationResponse(rsp)
+}
+
+// SetBotLookWithBodyWithResponse Set how a registered bot is drawn. Requires being its owner.
+//
+// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+func (c *ClientWithResponses) SetBotLookWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotLookResponse, error) {
+	rsp, err := c.SetBotLookWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBotLookResponse(rsp)
+}
+
+// SetBotLookWithResponse Set how a registered bot is drawn. Requires being its owner.
+//
+// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+func (c *ClientWithResponses) SetBotLookWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotLookResponse, error) {
+	rsp, err := c.SetBotLook(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBotLookResponse(rsp)
 }
 
 // ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
@@ -127046,6 +127296,74 @@ func ParseSetBotIsolationResponse(rsp *http.Response) (*SetBotIsolationResponse,
 	}
 
 	response := &SetBotIsolationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetBotLookResponse parses an HTTP response from a SetBotLookWithResponse call
+func ParseSetBotLookResponse(rsp *http.Response) (*SetBotLookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetBotLookResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

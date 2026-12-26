@@ -43,6 +43,8 @@ type RoomMember struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Bot  bool   `json:"bot"`
+	// Look is how garam answers a bot is drawn, nil for none.
+	Look *Look `json:"look,omitempty"`
 }
 
 // RoomMessage is one thing said in a room.

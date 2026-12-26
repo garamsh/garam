@@ -649,6 +649,17 @@ export interface LiveSync {
 }
 
 /**
+ * Look is how a bot is drawn, as garam answers it; a part it wears none
+ * of is left out.
+ */
+export interface Look {
+    "color": string;
+    "head"?: string;
+    "face"?: string;
+    "tool"?: string;
+}
+
+/**
  * Meeting is a meeting held in a room. Page is the meeting page whose
  * body is the notes.
  */
@@ -903,6 +914,11 @@ export interface Person {
      * You says the one is the person reading.
      */
     "you": boolean;
+
+    /**
+     * Look is how garam answers a bot is drawn, nil for none.
+     */
+    "look"?: Look | null;
 }
 
 /**
@@ -965,6 +981,11 @@ export interface RoomMember {
     "id": string;
     "name": string;
     "bot": boolean;
+
+    /**
+     * Look is how garam answers a bot is drawn, nil for none.
+     */
+    "look"?: Look | null;
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { AnsweredLook } from "../lib/bot-look";
 // What the Teams screen reads and changes of an organization's teams
 // (ADR-0396). Each app answers these its own way; who may change the
 // teams is the platform's answer alone.
@@ -20,6 +21,8 @@ export interface TeamBot {
   name: string;
   // Who registered it, for a bot a person runs.
   owner?: string;
+  // How its owner draws it, none where garam answers none.
+  look?: AnsweredLook | null;
 }
 
 // What a person may change about the teams.

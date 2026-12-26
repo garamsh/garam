@@ -65,6 +65,9 @@ type Next struct {
 	cmd  *exec.Cmd
 	// ended is closed once its process is gone.
 	ended chan struct{}
+	// begun is closed once the new app begins: the data is ready.
+	begun chan struct{}
+	begin sync.Once
 
 	mu    sync.Mutex
 	write *json.Encoder
@@ -94,7 +97,7 @@ func Start(launcher string, view View, undoes string) (*Next, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, errors.Join(errorx.Wrap(err, "start the launcher", errorx.KindUnavailable), conn.Close())
 	}
-	n := &Next{conn: conn, cmd: cmd, ended: make(chan struct{}), write: json.NewEncoder(conn)}
+	n := &Next{conn: conn, cmd: cmd, ended: make(chan struct{}), begun: make(chan struct{}), write: json.NewEncoder(conn)}
 	go func() {
 		_ = cmd.Wait()
 		close(n.ended)
@@ -131,10 +134,15 @@ func (n *Next) Shown(limit time.Duration) error {
 			return nil
 		}
 		if s.Begins {
+			n.begin.Do(func() { close(n.begun) })
 			_ = n.conn.SetReadDeadline(time.Now().Add(limit))
 		}
 	}
 }
+
+// Begun is closed once the new app begins, which Shown hears. Until
+// then the launcher makes the data ready for it.
+func (n *Next) Begun() <-chan struct{} { return n.begun }
 
 // Launched passes on a launch that found this app and not the new one.
 func (n *Next) Launched(args []string) {

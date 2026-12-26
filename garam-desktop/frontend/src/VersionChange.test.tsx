@@ -320,3 +320,27 @@ test("where no version comes up the window says what to do", async () => {
     expect(screen.getByRole("status").textContent).toBe("open it again"),
   );
 });
+
+test("says that the data is being copied, while it is", async () => {
+  let tell: (on: boolean) => void = () => {};
+  const c = {
+    ...core(),
+    onDataCopying: (copying: (on: boolean) => void) => {
+      tell = copying;
+      return () => {};
+    },
+  };
+  render(
+    <VersionChange core={c}>
+      <Page />
+    </VersionChange>,
+  );
+  press();
+  await waitFor(() => expect(c.changeVersion).toHaveBeenCalledOnce());
+
+  const said = () => screen.getAllByRole("status")[0]!.textContent;
+  act(() => tell(true));
+  expect(said()).toBe("Copying your data…");
+  act(() => tell(false));
+  expect(said()).toBe("Changing to garam 1.2.0…");
+});

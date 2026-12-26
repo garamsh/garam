@@ -137,6 +137,10 @@ export function follows(
 // The rows of a list drawn at once (ADR-0388 decision 7).
 const ROWS = 200;
 
+// The words of a line without its marks, for a card.
+const plain = (html: string) =>
+  new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
+
 export function PageScreen({
   cowork,
   port,
@@ -723,6 +727,15 @@ export function PageScreen({
     },
     sortBy,
     find: () => find(id),
+    layouts: port.layouts,
+    peek: (child) =>
+      port.getPage(child).then((read) =>
+        read.blocks
+          .filter((b) => b.type !== "hidden")
+          .map((b) => plain(b.text))
+          .filter(Boolean)
+          .join("\n"),
+      ),
     ...(cut &&
       rows.length > shownRows && {
         showMore: () => setShownRows((n) => n + ROWS),

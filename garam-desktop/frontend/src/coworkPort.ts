@@ -1,4 +1,5 @@
 import type { SortStore } from "@garam/design/cowork/collection/use-shown-sort";
+import type { LayoutStore } from "@garam/design/cowork/folder/use-layout";
 import { storedLanguage, spoken } from "./i18n";
 import { coworkWordsEn } from "./messages.coworkUi.en";
 import { coworkWordsKo } from "./messages.coworkUi.ko";
@@ -193,6 +194,7 @@ export interface Port extends CoworkPort {
   choose: (id: string, choice: ViewChoice) => void;
   // The order picked for a page's list, kept on this PC (ADR-0388).
   sorts: SortStore;
+  layouts: LayoutStore;
   // A page as the screen draws it, of one the core answered.
   page: (stored: StoredPage) => Page;
   findPages: (query: string) => Promise<Named[]>;
@@ -231,6 +233,8 @@ export function coworkPort(
     `garam-desktop:cowork-view:${account}:${space}:${id}`;
   const sortAt = (id: string) =>
     `garam-desktop:cowork-sort:${account}:${space}:${id}`;
+  const layoutAt = (id: string) =>
+    `garam-desktop:cowork-layout:${account}:${space}:${id}`;
 
   const chosen = (id: string): ViewChoice => {
     try {
@@ -425,6 +429,23 @@ export function coworkPort(
           ...(p.kind === "file" && { file: true }),
         };
       }),
+    layouts: {
+      read: (id) => {
+        try {
+          const kept = window.localStorage.getItem(layoutAt(id));
+          return kept === "cards" || kept === "list" ? kept : undefined;
+        } catch {
+          return undefined;
+        }
+      },
+      write: (id, layout) => {
+        try {
+          window.localStorage.setItem(layoutAt(id), layout);
+        } catch {
+          // The choice then lasts as long as the screen is open.
+        }
+      },
+    },
     sorts: {
       read: (id) => {
         try {

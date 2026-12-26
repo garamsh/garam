@@ -835,15 +835,19 @@ test("a list made a folder's view is written on its sheet, over the one there", 
     (await space.pages.get(folder)).sheet.views?.map((v) => String(v.layout));
   show(space);
   fireEvent.click(await row("Papers"));
-  const makeDefault = async (view: string) => {
-    fireEvent.click(await screen.findByRole("tab", { name: view }));
+  const otherViews = async () =>
     fireEvent.keyDown(
-      within(screen.getByRole("region", { name: view })).getAllByRole(
-        "button",
-        { name: "More" },
-      )[0],
+      await screen.findByRole("button", { name: "Other views" }),
       { key: "Enter" },
     );
+  const makeDefault = async (view: string) => {
+    if (view === "List")
+      fireEvent.click(await screen.findByRole("button", { name: "List" }));
+    else {
+      await otherViews();
+      fireEvent.click(await screen.findByRole("menuitem", { name: view }));
+    }
+    await otherViews();
     fireEvent.click(
       await screen.findByRole("menuitem", {
         name: "Open the page with this view",

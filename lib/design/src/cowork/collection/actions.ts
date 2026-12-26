@@ -1,4 +1,5 @@
 import type { Days } from "../port/port";
+import type { LayoutStore } from "../folder/use-layout";
 import type {
   Kind,
   Page,
@@ -58,6 +59,10 @@ export interface CollectionActions {
   sortBy?: (sort: ViewSort) => void;
   showMore?: () => void;
   find?: () => void;
+  // The start of a page's words, for its card, and where a person's way
+  // of looking at a folder is kept (ADR-0440).
+  peek?: (id: string) => Promise<string>;
+  layouts?: LayoutStore;
 }
 
 export interface Drag {

@@ -2907,7 +2907,7 @@ ADRs:
   and takes files dropped on it; files under a page leave the tree; a
   drawer starts with no access of its own, and a move offers Undo to
   whoever may take it back; supersedes 0363 in part and extends 0387;
-  accepted, not built
+  superseded in part by 0439 and 0440; accepted, not built
 - [0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)
   — a bot on a cluster gets a registered bot's hub tools for messages,
   the Cowork, comments and its memory, from `bot/api/hubtool`, which the
@@ -3167,3 +3167,8 @@ ADRs:
   the top folders are sections of the left menu in an order of each
   person's own, and a move that changes who can see is confirmed first;
   supersedes 0388 in part; accepted, the names built
+- [0440](./adr/0440-a-folder-opens-as-cards-that-draw-what-is-in-them-on-the-screen-that-shows-them.md)
+  — a folder opens as cards, or the list each person picks, narrowed by
+  kind; a card reads what it draws when it comes on the screen, six at
+  once at most, and the server makes no preview; supersedes 0388 in
+  part; accepted

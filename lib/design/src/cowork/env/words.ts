@@ -110,10 +110,13 @@ export type Word =
   | "moved.access"
   | "moved.manager"
   | "moved.nested"
-  | `folder.${"empty" | "addFiles" | "writeAbout" | "find" | "noDirectories"}`
+  | `folder.${"empty" | "writeAbout" | "find" | "noDirectories"}`
   | `folder.${"shareNote" | "showMore" | "new"}`
   | `folder.sort.${"order" | "title" | "changed" | "type" | "size"}`
   | `folder.way.${"asc" | "desc"}`
+  | `folder.${"cards" | "list" | "views" | "filter" | "upload" | "dropHere"}`
+  | "folder.pdfPages"
+  | `folder.kind.${"all" | "page" | "folder" | "document" | "photo" | "web" | "sheet"}`
   | `tree.${"sending" | "notSent"}`
   | `row.${"more" | "move" | "moveTo" | "top"}`
   | "viewAs"

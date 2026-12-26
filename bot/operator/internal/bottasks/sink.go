@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/hubtool"
@@ -72,10 +73,11 @@ func (s *Service) held(ctx context.Context, bot toolproxy.Bot, tool string) (Bot
 // argument names who calls.
 func (s *Service) CallControllerTool(
 	ctx context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage,
-) (daemon.ToolAnswer, error) {
+) (said daemon.ToolAnswer, err error) {
 	if !tasktool.Is(name) && !hubtool.Is(name) && !hubtool.IsAsk(name) {
 		return daemon.ToolAnswer{}, toolproxy.ErrUnknownTool
 	}
+	defer func() { s.logCall(ctx, bot, name, arguments, err != nil || said.IsError) }()
 	held, err := s.held(ctx, bot, tool)
 	if err != nil {
 		return daemon.ToolAnswer{}, err
@@ -85,16 +87,34 @@ func (s *Service) CallControllerTool(
 	if err != nil {
 		return daemon.ToolAnswer{}, err
 	}
-	var said hubtool.Answer
+	var got hubtool.Answer
 	if tasktool.Is(name) {
-		said.Text, err = tasktool.Call(ctx, tasks, name, arguments)
+		got.Text, err = tasktool.Call(ctx, tasks, name, arguments)
 	} else {
-		said, err = hubtool.Call(ctx, tasks.place(bot.Name), name, arguments)
+		got, err = hubtool.Call(ctx, tasks.place(bot.Name), name, arguments)
 	}
 	if err != nil {
 		return answer(hubtool.Answer{Text: err.Error()}, true)
 	}
-	return answer(said, false)
+	return answer(got, false)
+}
+
+// logCall says that bot called the tool name and how it ended. Of the arguments it says nothing, but
+// that garam's own skill was the one read.
+func (s *Service) logCall(ctx context.Context, bot toolproxy.Bot, name string, arguments json.RawMessage, refused bool) {
+	result := "done"
+	if refused {
+		result = "refused"
+	}
+	said := []any{"tool", name, "bot", bot.Name, "namespace", bot.Namespace, "result", result}
+	var read struct {
+		Skill string `json:"skill"`
+	}
+	if name == tasktool.ReadSkill && json.Unmarshal(arguments, &read) == nil &&
+		strings.TrimSpace(read.Skill) == tasktool.GaramSkill {
+		said = append(said, "skill", tasktool.GaramSkill)
+	}
+	s.cfg.Log.InfoContext(ctx, "a garam tool was called", said...)
 }
 
 // answer is said as a tool's answer.

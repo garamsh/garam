@@ -1726,7 +1726,8 @@ function InboxOf({
                     done={() => {
                       seatsRead.refresh();
                       dispatchEvent(new Event(SEATS_CHANGED));
-                      // The count beside the menu is read again with it.
+                      // The count beside the menu is read again with
+                      // it.
                       dispatchEvent(new Event(TASK_CHANGED));
                     }}
                   />

@@ -142,9 +142,9 @@ export function Settings({
   const env = useMemo(() => ({ t }), [t]);
   const skills = useSkills(core.skills, account.person?.id, org?.id);
   const screens = settingsScreens(org, role, skills.data?.mayApply);
-  // A screen the organization chosen does not offer gives way.
-  // One of the organization's waits for the role rather than giving way,
-  // and Skills for what the organization says of them.
+  // A screen the organization chosen does not offer gives way. One of
+  // the organization's waits for the role rather than giving way, and
+  // Skills for what the organization says of them.
   const waiting =
     !!org &&
     asked !== "join" &&

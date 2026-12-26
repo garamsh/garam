@@ -60,8 +60,8 @@ type Skill struct {
 	ChangedAt string `json:"changedAt,omitempty"`
 }
 
-// SkillTarget is who gets a skill: every bot of the organization, or the
-// bots in the teams whose GRNs Teams are.
+// SkillTarget is who gets a skill: every bot of the organization, or
+// the bots in the teams whose GRNs Teams are.
 type SkillTarget struct {
 	All   bool     `json:"all,omitempty"`
 	Teams []string `json:"teams,omitempty"`

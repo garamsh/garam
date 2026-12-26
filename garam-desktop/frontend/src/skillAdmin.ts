@@ -7,8 +7,8 @@ import type * as organization from "../bindings/github.com/garamsh/garam/garam-d
 
 // What the page asks of the core about an organization's skills
 // (ADR-0429). Who may take a step is the platform's answer alone.
-// account is the person the screen shows: a step for another than the one
-// signed in is refused.
+// account is the person the screen shows: a step for another than the
+// one signed in is refused.
 export const skillAdminCore = {
   list: async (account: string, org: string) =>
     await SkillAdminService.Skills(account, org),

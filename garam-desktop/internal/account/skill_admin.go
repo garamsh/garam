@@ -11,8 +11,9 @@ import (
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
-// SkillAdmin is an organization's skills as the signed-in account reads,
-// applies and accepts them. A nil client is an account never signed in.
+// SkillAdmin is an organization's skills as the signed-in account
+// reads, applies and accepts them. A nil client is an account never
+// signed in.
 type SkillAdmin struct {
 	Client *Client
 }

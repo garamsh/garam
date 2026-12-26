@@ -97,9 +97,9 @@ export function useHeldCount(
 }
 
 // What waits of the organizations' seats (ADR-0394): the requests and
-// changed instructions for the person's bots, the skills their bots wait
-// to be accepted for (ADR-0429), and the applications for
-// the seats they keep in `orgs`, ids joined with spaces.
+// changed instructions for the person's bots, the skills their bots
+// wait to be accepted for (ADR-0429), and the applications for the
+// seats they keep in `orgs`, ids joined with spaces.
 export function useSeatCount(
   core: Core | undefined,
   shown: string | undefined,

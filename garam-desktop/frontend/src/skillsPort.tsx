@@ -24,7 +24,8 @@ const membersOf = (calls: SkillCalls) => async (org: string) =>
     name: member.name || (member.id.split("/").pop() ?? member.id),
   }));
 
-// The desktop's answers to the skills' screens, each read given its time.
+// The desktop's answers to the skills' screens, each read given its
+// time.
 export function skillsPort(calls: SkillCalls, account: string): SkillsPort {
   return {
     skills: async (org) => {

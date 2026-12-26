@@ -16,8 +16,8 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// orgFake answers the paths under the organization acme by answer, keeps
-// what it was asked, and answers everything else as garam does.
+// orgFake answers the paths under the organization acme by answer,
+// keeps what it was asked, and answers everything else as garam does.
 func orgFake(t *testing.T, answer func(w http.ResponseWriter, r *http.Request)) (*account.Client, *[]seatCall) {
 	t.Helper()
 	garam := newFake()
@@ -102,8 +102,8 @@ func TestSkillAdmin_ReadsASkillItsVersionsAndWhatWaits(t *testing.T) {
 	}}, waiting)
 }
 
-// The screens offer applying to whom the server answers versions, so the
-// empty list of a skill never applied reaches them as a list.
+// The screens offer applying to whom the server answers versions, so
+// the empty list of a skill never applied reaches them as a list.
 func TestSkillAdmin_KeepsTheEmptyVersionsOfASkillNeverApplied(t *testing.T) {
 	for name, answered := range map[string]string{
 		"one who may apply": `,"versions":[]`,

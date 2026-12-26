@@ -461,8 +461,8 @@ export interface SkillList {
 }
 
 /**
- * SkillTarget is who gets a skill: every bot of the organization, or the
- * bots in the teams whose GRNs Teams are.
+ * SkillTarget is who gets a skill: every bot of the organization, or
+ * the bots in the teams whose GRNs Teams are.
  */
 export interface SkillTarget {
     "all"?: boolean;

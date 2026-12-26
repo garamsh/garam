@@ -819,8 +819,8 @@ function SpaceCowork({
             aria-label={inMenu ? undefined : title}
             className={cn(
               "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto",
-              // Out to the column's edges: a tree row under a menu's row
-              // starts where the menu's own rows do.
+              // Out to the column's edges: a tree row under a menu's
+              // row starts where the menu's own rows do.
               space === "" && "-ml-4",
             )}
           >

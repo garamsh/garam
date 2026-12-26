@@ -174,8 +174,9 @@ type Service interface {
 	// Login is one harness's login (LOGIN-1).
 	Login(harness string) (v1alpha1.Login, error)
 	// StartLogin starts a session of a harness's login (LOGIN-4); account names the account it signs
-	// in, empty for the engine's own login (ACCT-5).
-	StartLogin(ctx context.Context, harness, account string) (v1alpha1.Login, error)
+	// in, empty for the engine's own login (ACCT-5), and method how, empty for the engine's usual
+	// sign-in (LOGIN-13).
+	StartLogin(ctx context.Context, harness, account, method string) (v1alpha1.Login, error)
 	// StartBotLogin starts a session that signs in the workspace of a Bot of the harness (LOGIN-11).
 	StartBotLogin(ctx context.Context, harness, bot string) (v1alpha1.Login, error)
 	// AnswerLoginCode hands a session the code the person pasted, once (LOGIN-6).

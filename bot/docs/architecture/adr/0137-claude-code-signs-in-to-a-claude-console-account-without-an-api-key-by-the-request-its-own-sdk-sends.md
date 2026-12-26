@@ -1,0 +1,30 @@
+# ADR 0137: Claude Code signs in to a Claude Console account without an API key, by the request its own SDK sends
+
+> Status: accepted
+> Date: 2026-12-27
+
+It adds a second kind of login to [ADR 0109](./0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md)'s login folders, and one exception to its decision 1.
+
+## Context
+
+- A person whose Claude Code runs on a Claude Console account, billed as the API's use is, had no sign-in in garam: ADR 0109 runs `claude auth login`, which is the subscription's.
+- `claude auth login --console` (2.1.358) always makes an API key, one without an end, and keeps it where every Bot on the account reads it.
+- Claude Code also signs in to a Console account without one. It then keeps a login that ends and is renewed, [a profile](https://code.claude.com/docs/en/authentication#anthropic-profiles-and-federation-credentials) of the folder `ANTHROPIC_CONFIG_DIR` names. Its `/login` offers it, and so does the control request `claude_authenticate` with `consoleProfile`, over the same stream the Agent SDK uses. The request is in no documentation.
+- Measured with 2.1.354 and 2.1.358 in garam's sandbox, against a stand-in for the provider that takes each renewal token once: four workspaces on one such login renew it once each time it ends, under the folder `credentials.lock` beside it. `claude auth status` repeats of such a login what its file says and asks the provider nothing.
+
+## Decision
+
+1. **The sign-in is Claude Code's own, asked for by that request.** A session started with `method` `console` (interface 12 LOGIN-13) runs Claude Code in the sandbox and the new folder of ADR 0109 decisions 7 and 8, sends it no message, and hands it the code the person pasted. The answer to the request repeats `consoleProfile`; where it does not, that Claude Code would make a key, so the session fails before the person is shown an address. garam never runs `--console`.
+2. **The login folder says which kind of login it holds.** One with `credentials/default.json` is a Console login, and any other is the usual one. A sign-in replaces the folder whole, so an account changes its kind by a sign-in and holds one at a time. A Bot that puts a login of the other kind there changes the login file, which the guard then asks about (decision 14 of ADR 0109).
+3. **Claude Code's configuration beside that login is garam's.** `configs/` is shown read-only over whatever a Bot left there, since it names the address a login is renewed at.
+4. **The provider is asked whose the login is, with its access token alone.** Claude Code renews the login where it has to. The script that runs in the sandbox of the question then writes the access token, without the renewal token, as a login of the usual kind in a folder of that sandbox, and has Claude Code ask the provider of it as ADR 0109 decision 14 says. The folder ends with the sandbox. This is the exception to "garam copies and reads no login file": the daemon itself still reads none, and what the script prints is Claude Code's answer. A file that two readers could read two tokens from is taken for no login.
+5. **A renewal is told by the lock.** Claude Code renews this login at `api.anthropic.com`, which it also works with, so a connection there counts as a renewal (ADR 0109 decision 22) only while `credentials.lock` is there.
+6. **A Bot on a Console login is one on a login, not on an API key.** Its `authKind` is `subscription`, and the account's plan is one that others may share, so all that is refused or asked on that ground is as with a subscription.
+
+## Consequences
+
+- The person chooses the Console account each time they sign in to it, also again, since a session without `method` is the usual one.
+- A Claude Code that renames the request, or stops repeating `consoleProfile`, has no Console sign-in in garam until this is changed. Logins that are there go on.
+- An organization that lets its members make API keys only, or that signs in through a cloud provider, is not served by this.
+- That the provider answers the question of decision 4 for a Console account's token was shown with the stand-in alone, for want of a Console account to test with. Where it does not, the account waits for an answer and no Bot runs on it.
+- A usage limit in windows is not known of such an account, so none is shown.

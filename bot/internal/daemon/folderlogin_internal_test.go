@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
@@ -81,7 +82,7 @@ func loginState(t *testing.T, s *service, state string) {
 
 func answerCode(t *testing.T, s *service, account, code string) *v1alpha1.LoginSession {
 	t.Helper()
-	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, account)
+	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, account, "")
 	require.NoError(t, err)
 	require.Equal(t, v1alpha1.SessionWaitingForCode, l.Session.State, l.Session.Message)
 	require.True(t, l.Session.TakesCode)
@@ -143,6 +144,31 @@ func TestFolderLogin_ABotWaitsForTheSignInAndRunsAfterIt(t *testing.T) {
 	e.put("another")
 	_, err = s.EngineAccount("ada")
 	assert.ErrorIs(t, err, ErrAuthExhausted, "nor does her workspace start on it")
+}
+
+func TestFolderLogin_AMethodIsClaudeCodesConsoleSignInAlone_LOGIN13(t *testing.T) {
+	e := &loginEngine{}
+	s, _ := guardedPlace(t, e)
+	for why, start := range map[string]struct{ harness, method string }{
+		"a method nobody defined":        {hostworkspace.ClaudeHarness, "no-such-method"},
+		"the method of another engine's": {"codex", v1alpha1.MethodConsole},
+	} {
+		_, err := s.StartLogin(t.Context(), start.harness, v1alpha1.NewAccount, start.method)
+		assert.ErrorIs(t, err, ErrInvalidRequest, why)
+	}
+	assert.Empty(t, e.signIns)
+
+	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "", v1alpha1.MethodConsole)
+	require.NoError(t, err)
+	require.Equal(t, v1alpha1.SessionWaitingForCode, l.Session.State)
+	require.Len(t, e.signIns, 1)
+	assert.Equal(t, v1alpha1.MethodConsole, e.signIns[0].method)
+	l, err = s.AnswerLoginCode(t.Context(), hostworkspace.ClaudeHarness, l.Session.ID, "good")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.SessionSucceeded, l.Session.State)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	assert.Equal(t, v1alpha1.AuthKindSubscription, s.authKindLocked(s.objects[v1alpha1.KindBot+"/ada"].value.(*declaration.Bot)), "OBJ-9")
 }
 
 func TestFolderLogin_AnAccountIsNamedByItsOwnersEmailUnlessThePersonNamedIt(t *testing.T) {
@@ -324,14 +350,14 @@ func TestFolderLogin_AnAccountMadeForASignInStaysOnlyWhereItCompletes(t *testing
 	require.Equal(t, 1, ids())
 	assert.Equal(t, v1alpha1.SessionFailed, answerCode(t, s, v1alpha1.NewAccount, "bad").State)
 	assert.Equal(t, 1, ids())
-	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, v1alpha1.NewAccount)
+	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, v1alpha1.NewAccount, "")
 	require.NoError(t, err)
 	require.Equal(t, v1alpha1.SessionWaitingForCode, l.Session.State)
 	_, err = s.CancelLogin(hostworkspace.ClaudeHarness, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, ids())
 	e.set(func() { e.noSignIn = errors.New("the engine's sign-in ended before it showed an address") })
-	l, err = s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, v1alpha1.NewAccount)
+	l, err = s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, v1alpha1.NewAccount, "")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionFailed, l.Session.State)
 	assert.Equal(t, 1, ids())
@@ -340,15 +366,15 @@ func TestFolderLogin_AnAccountMadeForASignInStaysOnlyWhereItCompletes(t *testing
 	assert.Equal(t, 2, ids())
 	made := e.signIns[len(e.signIns)-1].account
 	assert.NotEqual(t, accounts.DefaultID, made)
-	_, err = s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, made)
+	_, err = s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, made, "")
 	require.NoError(t, err)
 	_, err = s.CancelLogin(hostworkspace.ClaudeHarness, "")
 	require.NoError(t, err)
 	assert.Equal(t, 2, ids(), "an account that was held stays where a sign-in to it is cancelled")
 
-	_, err = s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "none-such")
+	_, err = s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "none-such", "")
 	assert.ErrorIs(t, err, ErrNotFound)
-	_, err = s.StartLogin(t.Context(), "codex", v1alpha1.NewAccount)
+	_, err = s.StartLogin(t.Context(), "codex", v1alpha1.NewAccount, "")
 	assert.ErrorIs(t, err, ErrInvalidRequest)
 }
 
@@ -406,7 +432,7 @@ func TestFolderLogin_TheEndOfASignInHoldsUpNothingAndItsResultIsWhatHappened(t *
 	e := &loginEngine{placing: make(chan struct{})}
 	s, g := guardedPlace(t, e)
 	loginState(t, s, v1alpha1.LoginMissing)
-	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "")
+	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "", "")
 	require.NoError(t, err)
 	go func() { _, _ = s.AnswerLoginCode(t.Context(), hostworkspace.ClaudeHarness, l.Session.ID, "good") }()
 	require.Eventually(t, func() bool { return len(g.Changes()) == 1 }, 5*time.Second, 5*time.Millisecond)
@@ -422,7 +448,7 @@ func TestFolderLogin_TheEndOfASignInHoldsUpNothingAndItsResultIsWhatHappened(t *
 	}, 2*time.Second, 5*time.Millisecond, "the service answers while the run ends")
 	next := make(chan v1alpha1.Login, 1)
 	go func() {
-		l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "")
+		l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "", "")
 		assert.NoError(t, err)
 		next <- l
 	}()
@@ -444,7 +470,7 @@ func TestFolderLogin_AnAccountRemovedWhileItIsSignedInToGetsNoLogin(t *testing.T
 	s, g := guardedPlace(t, e)
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
 	id := e.signIns[0].account
-	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, id)
+	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, id, "")
 	require.NoError(t, err)
 	require.NoError(t, s.RemoveAccount(hostworkspace.ClaudeHarness, id))
 	file := e.file
@@ -499,7 +525,7 @@ func TestSetLoginFolders_MarksTheAccountsAsTheGuardKnowsThem(t *testing.T) {
 	made, err := store.CreatePending("")
 	require.NoError(t, err)
 	for _, id := range []string{accounts.DefaultID, made} {
-		run, err := g.signIn(t.Context(), harness, id, held, func(bool) error { return errors.New("the daemon ended") })
+		run, err := g.signIn(t.Context(), harness, id, "", held, func(bool) error { return errors.New("the daemon ended") })
 		require.NoError(t, err)
 		require.Error(t, run.Code("good"))
 	}
@@ -737,7 +763,7 @@ func TestSetLoginFolders_RemovesWhatASignInThatWasKilledLeftOfNoAccount(t *testi
 	}
 	signedIn, err := store.CreatePending("")
 	require.NoError(t, err)
-	run, err := g.signIn(t.Context(), harness, signedIn, held, func(bool) error { return errors.New("the daemon ended") })
+	run, err := g.signIn(t.Context(), harness, signedIn, "", held, func(bool) error { return errors.New("the daemon ended") })
 	require.NoError(t, err)
 	require.Error(t, run.Code("good"))
 	e.set(func() { e.left = []string{accounts.DefaultID, listed, signedIn, killed, "gone"} })
@@ -767,7 +793,7 @@ func TestFolderLogin_NoBotRunsOnAnEngineThatTakesNoLoginFolder_LOGIN2(t *testing
 			looksEach(g, 10*time.Millisecond)
 			e.set(func() { e.unfit = why })
 			g.look(hostworkspace.ClaudeHarness, accounts.DefaultID)
-			l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "")
+			l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "", "")
 			require.NoError(t, err)
 			loginState(t, s, state)
 			require.Equal(t, why.Error(), checked(t, g, "ada"))
@@ -781,7 +807,7 @@ func TestFolderLogin_NoBotRunsOnAnEngineThatTakesNoLoginFolder_LOGIN2(t *testing
 			require.Equal(t, v1alpha1.SessionFailed, l.Session.State)
 			assert.Equal(t, why.Error(), l.Session.Message)
 			assert.Empty(t, e.signIns)
-			made, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, v1alpha1.NewAccount)
+			made, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, v1alpha1.NewAccount, "")
 			require.NoError(t, err)
 			require.Equal(t, v1alpha1.SessionFailed, made.Session.State)
 			all, err := s.Accounts(hostworkspace.ClaudeHarness)

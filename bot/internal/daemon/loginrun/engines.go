@@ -249,6 +249,13 @@ var claudeRefused = regexp.MustCompile(`Failed to fetch oauth profile from OAuth
 // .oauth_refresh.lock before it answers what it is sent first, gives up after half a minute, and dates the
 // lock anew every five seconds: one that was not dated for twelve, or is dated ahead, was left behind.
 // The answer is written before the last wait, which changes nothing of it.
+//
+// Of a Console account's login `auth status` (2.1.358) repeats what the login file says, which a Bot on the
+// account can write, and asks the provider nothing. So a first session renews that login where it needs it, and
+// then the provider is asked as of the other kind, with the access token alone, in folders of this sandbox
+// that are gone with it. A file that could be read for one token here and for another by the engine, one with
+// an escape or with two of them, is taken for none, and so is a login that ended and whose renewal the provider
+// refused. One that ended and was not renewed for another reason has no answer.
 const claudeOwnerScript = `
 trap 'cat /tmp/log >&2' EXIT
 status() { answer=$("$0" --debug-file /tmp/log auth status --json); }
@@ -258,8 +265,9 @@ unnamed() {
 }
 within() { until=$(($(date +%s) + $1)); }
 early() { [ $(date +%s) -lt $until ]; }
+lock=$CLAUDE_SECURESTORAGE_CONFIG_DIR/.oauth_refresh.lock
 renewing() {
-	dated=$(stat -c %Y "$CLAUDE_SECURESTORAGE_CONFIG_DIR/.oauth_refresh.lock" 2>/dev/null) || return 1
+	dated=$(stat -c %Y "$lock" 2>/dev/null) || return 1
 	age=$(($(date +%s) - dated))
 	[ $age -ge -2 ] && [ $age -lt 12 ]
 }
@@ -267,14 +275,46 @@ renewed() {
 	within 45
 	while renewing && early; do sleep 0.1; done
 }
-mkfifo /tmp/ask || exit
-"$0" --debug-file /tmp/log -p --input-format stream-json --output-format stream-json --verbose \
-	--strict-mcp-config --tools "" --no-session-persistence </tmp/ask >/tmp/said 2>&1 &
-exec 3>/tmp/ask
-echo '{"type":"control_request","request_id":"1","request":{"subtype":"initialize"}}' >&3
-within 15
-while ! grep -qs '"control_response"' /tmp/said && early && kill -0 $! 2>/dev/null; do sleep 0.1; done
-renewed
+session() {
+	rm -f /tmp/ask /tmp/said
+	mkfifo /tmp/ask || exit
+	"$0" --debug-file /tmp/log -p --input-format stream-json --output-format stream-json --verbose \
+		--strict-mcp-config --tools "" --no-session-persistence </tmp/ask >/tmp/said 2>&1 &
+	exec 3>/tmp/ask
+	echo '{"type":"control_request","request_id":"1","request":{"subtype":"initialize"}}' >&3
+	within 15
+	while ! grep -qs '"control_response"' /tmp/said && early && kill -0 $! 2>/dev/null; do sleep 0.1; done
+	renewed
+}
+over() {
+	renewed
+	exec 3>&-
+	wait $!
+}
+if [ -n "$ANTHROPIC_CONFIG_DIR" ]; then
+	lock=$ANTHROPIC_CONFIG_DIR/credentials.lock
+	session
+	sleep 1
+	over
+	kept=$(cat "$ANTHROPIC_CONFIG_DIR/credentials/$ANTHROPIC_PROFILE.json" 2>/dev/null)
+	case $kept in *\\*) kept= ;; esac
+	[ "$(printf '%s' "$kept" | grep -o '"access_token"' | wc -l)" = 1 ] || kept=
+	token=$(printf '%s\n' "$kept" | sed -n 's/.*"access_token" *: *"\([-A-Za-z0-9._~+/=]*\)".*/\1/p')
+	expires=$(printf '%s\n' "$kept" | sed -n 's/.*"expires_at" *: *\([0-9]*\).*/\1/p')
+	if [ -n "$token" ] && [ "${expires:-0}" -le $(date +%s) ]; then
+		token=
+		if ! grep -qs 'User OAuth refresh failed (HTTP 40[01])\|has expired and no refresh is available' /tmp/log; then
+			printf '{"loggedIn": true, "authMethod": "claude.ai"}'
+			exit 0
+		fi
+	fi
+	unset ANTHROPIC_CONFIG_DIR ANTHROPIC_PROFILE
+	export CLAUDE_SECURESTORAGE_CONFIG_DIR=/tmp/asked CLAUDE_CONFIG_DIR=/tmp/asking
+	mkdir -p -m 700 /tmp/asked /tmp/asking
+	[ -z "$token" ] || printf '{"claudeAiOauth":{"accessToken":"%s","refreshToken":null,"expiresAt":4102444800000,"scopes":["user:profile","user:inference"],"subscriptionType":null}}' "$token" >/tmp/asked/.credentials.json
+	lock=/tmp/asked/.oauth_refresh.lock
+fi
+session
 status
 within 15
 while unnamed && early && kill -0 $! 2>/dev/null; do
@@ -282,9 +322,7 @@ while unnamed && early && kill -0 $! 2>/dev/null; do
 	status
 done
 printf '%s' "$answer"
-renewed
-exec 3>&-
-wait $!
+over
 exit 0
 `
 
@@ -543,8 +581,9 @@ func (a *rpcAnswers) of(id int) []byte {
 const signInTimeout = 60 * time.Second
 
 // SignIn starts the engine's own sign-in: Claude Code's, which takes the code its page shows, since no
-// browser reaches the sandbox, or Codex's device sign-in, which ends by itself.
-func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
+// browser reaches the sandbox, or Codex's device sign-in, which ends by itself. method is
+// v1alpha1.MethodConsole for Claude Code's sign-in to a Console account, and empty for the engine's usual one.
+func (e *Engines) SignIn(ctx context.Context, harness, account, method string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
 	in, codes, err := os.Pipe()
 	if err != nil {
 		return nil, errors.Join(err, hooks.Ended(false))
@@ -552,10 +591,16 @@ func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks dae
 	run := &engineSignIn{codes: codes, seen: make(chan struct{}), left: make(chan struct{}), done: make(chan struct{})}
 	c := hostworkspace.EngineCommand{Harness: harness, Account: account, Stdin: in, Stdout: run, Stderr: run, Place: hooks.Place, Left: func() { close(run.left) }}
 	device := harness != hostworkspace.ClaudeHarness
-	if device {
+	var console *consoleTalk
+	switch {
+	case method == v1alpha1.MethodConsole:
+		console = &consoleTalk{run: run, to: codes}
+		run.hand = console.code
+		c.Console, c.Args, c.Env, c.Stdout, c.Stderr = true, consoleArgs, map[string]string{}, console, nil
+	case device:
 		c.Args, c.Env = []string{"login", "--device-auth"}, map[string]string{}
 		run.code = deviceCode
-	} else {
+	default:
 		c.Args = []string{"auth", "login"}
 		c.Env = map[string]string{"CLAUDE_CODE_FULL_SIGN_IN_LINK": "1"}
 		run.again = codeAgain
@@ -578,11 +623,20 @@ func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks dae
 		}
 		run.err, run.endErr = err, hooks.Ended(err == nil)
 	}()
+	if console != nil {
+		if err := console.begin(); err != nil {
+			run.End()
+			return nil, errors.New("the engine's sign-in ended before it was asked for an address")
+		}
+	}
 	timeout := time.NewTimer(signInTimeout)
 	defer timeout.Stop()
 	select {
 	case <-run.seen:
 	case <-run.done:
+		if err := run.whyRefused(); err != nil {
+			return nil, err
+		}
 		return nil, errors.New("the engine's sign-in ended before it showed an address")
 	case <-timeout.C:
 		run.End()
@@ -615,6 +669,8 @@ type engineSignIn struct {
 	code *regexp.Regexp
 	// again is what the engine says of a pasted code it does not take, nil where it takes none.
 	again *regexp.Regexp
+	// hand hands the engine the pasted code, nil where it reads it as a line.
+	hand func(code string) error
 	// seen is closed once the engine showed its address, left once it left a login, and done once that
 	// has the account's place or never will.
 	seen, left, done chan struct{}
@@ -626,7 +682,30 @@ type engineSignIn struct {
 	pending       []byte
 	url, userCode string
 	shown, given  bool
-	refused       bool
+	// refused is why the run was ended for what the engine said, nil where it was not.
+	refused error
+}
+
+// errNotCompleted is a sign-in that ended with no new login in the account's place.
+var errNotCompleted = errors.New("the engine's sign-in did not complete")
+
+// refuse ends the run for what the engine said: the person starts another with a new address.
+func (r *engineSignIn) refuse(why error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.refuseLocked(why)
+}
+
+func (r *engineSignIn) refuseLocked(why error) {
+	r.refused = why
+	r.cancel()
+}
+
+func (r *engineSignIn) whyRefused() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return r.refused
 }
 
 func (r *engineSignIn) Write(p []byte) (int, error) {
@@ -651,9 +730,7 @@ func (r *engineSignIn) Write(p []byte) (int, error) {
 		}
 	}
 	if r.given && r.again != nil && r.again.Match(r.pending) {
-		// The run is ended: the person starts another with a new address.
-		r.refused = true
-		r.cancel()
+		r.refuseLocked(daemon.ErrCodeRefused)
 	}
 	if r.shown && !r.given || len(r.pending) > maxAnswer {
 		r.pending = nil
@@ -675,7 +752,14 @@ func (r *engineSignIn) Code(code string) error {
 	r.mu.Lock()
 	r.given = true
 	r.mu.Unlock()
-	if _, err := io.WriteString(r.codes, code+"\n"); err != nil {
+	hand := r.hand
+	if hand == nil {
+		hand = func(code string) error {
+			_, err := io.WriteString(r.codes, code+"\n")
+			return err
+		}
+	}
+	if err := hand(code); err != nil {
 		return errors.New("the engine's sign-in has ended")
 	}
 
@@ -697,12 +781,12 @@ func (r *engineSignIn) wait(leaves, placed time.Duration) error {
 	switch {
 	case r.err == nil:
 		return r.endErr
-	case refused:
-		return daemon.ErrCodeRefused
+	case refused != nil:
+		return refused
 	case late:
 		return daemon.ErrSignInTimedOut
 	default:
-		return errors.New("the engine's sign-in did not complete")
+		return errNotCompleted
 	}
 }
 

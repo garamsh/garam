@@ -179,13 +179,13 @@ func (e *loginEngine) DropSignIns(_ context.Context, harness string, held func(s
 	return nil
 }
 
-func (e *loginEngine) SignIn(_ context.Context, _, account string, hooks LoginSignInHooks) (LoginSignIn, error) {
+func (e *loginEngine) SignIn(_ context.Context, _, account, method string, hooks LoginSignInHooks) (LoginSignIn, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.noSignIn != nil {
 		return nil, errors.Join(e.noSignIn, hooks.Ended(false))
 	}
-	run := &fakeSignIn{engine: e, account: account, hooks: hooks, placing: e.placing}
+	run := &fakeSignIn{engine: e, account: account, method: method, hooks: hooks, placing: e.placing}
 	e.signIns = append(e.signIns, run)
 	return run, nil
 }
@@ -194,6 +194,7 @@ func (e *loginEngine) SignIn(_ context.Context, _, account string, hooks LoginSi
 type fakeSignIn struct {
 	engine  *loginEngine
 	account string
+	method  string
 	hooks   LoginSignInHooks
 	once    sync.Once
 	placing chan struct{} // where set, the login gets its place once it is closed
@@ -293,7 +294,7 @@ func TestLoginGuard_ALoginThatIsGoneOrAnothersStopsEveryBotUntilASignIn(t *testi
 			g = openGuard(t, state, e)
 			assert.Equal(t, needsSignIn, checked(t, g, "ada"))
 
-			run, err := g.signIn(t.Context(), hostworkspace.ClaudeHarness, accounts.DefaultID, held, func(bool) error { return nil })
+			run, err := g.signIn(t.Context(), hostworkspace.ClaudeHarness, accounts.DefaultID, "", held, func(bool) error { return nil })
 			require.NoError(t, err)
 			require.NoError(t, run.Code("good"))
 			assert.Empty(t, checked(t, g, "ada"))
@@ -307,9 +308,9 @@ func TestLoginGuard_ASignInMayBeToAnotherAccountThanBefore(t *testing.T) {
 	e.put("one before")
 	g := openGuard(t, t.TempDir(), e)
 	require.Empty(t, checked(t, g, "ada"))
-	run, err := g.signIn(t.Context(), hostworkspace.ClaudeHarness, accounts.DefaultID, held, func(bool) error { return nil })
+	run, err := g.signIn(t.Context(), hostworkspace.ClaudeHarness, accounts.DefaultID, "", held, func(bool) error { return nil })
 	require.NoError(t, err)
-	_, err = g.signIn(t.Context(), hostworkspace.ClaudeHarness, accounts.DefaultID, held, func(bool) error { return nil })
+	_, err = g.signIn(t.Context(), hostworkspace.ClaudeHarness, accounts.DefaultID, "", held, func(bool) error { return nil })
 	require.Error(t, err, "one at a time")
 	require.NoError(t, run.Code("good"))
 	assert.Empty(t, checked(t, g, "ada"))
@@ -464,7 +465,7 @@ func TestLoginGuard_AnAnswerOfTheLoginBeforeASignInLetsNoBotRunOnTheNew(t *testi
 	g.mu.Lock()
 	g.checks[key] = stale
 	g.mu.Unlock()
-	run, err := g.signIn(t.Context(), harness, accounts.DefaultID, held, func(bool) error { return nil })
+	run, err := g.signIn(t.Context(), harness, accounts.DefaultID, "", held, func(bool) error { return nil })
 	require.NoError(t, err)
 	said := make(chan string, 1)
 	go func() { said <- g.Check(context.Background(), harness, accounts.DefaultID, "ada") }()
@@ -515,7 +516,7 @@ func TestLoginGuard_ASuspectedLoginIsAskedOfThoughTheFileLooksAsItWasAndUntilThe
 	assert.NotEmpty(t, <-said, "no Bot runs on it meanwhile")
 	assert.NotEmpty(t, checked(t, g, "ada"))
 	require.Never(t, func() bool { return len(confirmed) > 0 }, 50*time.Millisecond, 5*time.Millisecond)
-	run, err := g.signIn(t.Context(), harness, accounts.DefaultID, held, func(bool) error { return nil })
+	run, err := g.signIn(t.Context(), harness, accounts.DefaultID, "", held, func(bool) error { return nil })
 	require.NoError(t, err)
 	require.NoError(t, run.Code("good"))
 	e.set(func() { e.err = nil })
@@ -557,7 +558,7 @@ func TestLoginGuard_ARefusalOfTheLoginBeforeASignInMarksNothingAfterIt(t *testin
 	}
 	require.Equal(t, needsSignIn, refuse(was))
 	require.Equal(t, 1, expired)
-	run, err := g.signIn(t.Context(), hostworkspace.ClaudeHarness, accounts.DefaultID, held, func(bool) error { return nil })
+	run, err := g.signIn(t.Context(), hostworkspace.ClaudeHarness, accounts.DefaultID, "", held, func(bool) error { return nil })
 	require.NoError(t, err)
 	require.NotEqual(t, needsSignIn, refuse(was), "nor while it is under way")
 	require.NoError(t, run.Code("good"))

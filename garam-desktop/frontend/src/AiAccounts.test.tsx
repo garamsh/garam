@@ -276,6 +276,52 @@ test("a pasted code goes at once, and a wrong one asks for another", async () =>
   expect(openLink).toHaveBeenCalledTimes(2);
 });
 
+test("a sign-in to Claude under way becomes one to a Console account, and stays one after a wrong code", async () => {
+  const openLink = vi.fn();
+  const startAccountLogin = vi.fn(
+    async (_harness: string, _account: string, method?: string) =>
+      session("waitingForCode", {
+        id: method ? "s2" : "s1",
+        url: `https://auth.example/${method ?? "claude"}`,
+        takesCode: true,
+      }),
+  );
+  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
+  const answerAccountLogin = vi.fn(async () => session("failed", { id: "s2" }));
+  await show(
+    core([account({ state: "missing" })], {
+      openLink,
+      startAccountLogin,
+      cancelAccountLogin,
+      answerAccountLogin,
+    }),
+  );
+  await click("Sign in");
+  await click("Sign in with a Claude Console account");
+
+  expect(cancelAccountLogin).toHaveBeenCalledTimes(1);
+  expect(startAccountLogin).toHaveBeenLastCalledWith(
+    "claude-code",
+    "default",
+    "console",
+  );
+  expect(openLink).toHaveBeenLastCalledWith("https://auth.example/console");
+  const toConsole = { name: "Sign in with a Claude Console account" };
+  expect(screen.queryByRole("button", toConsole)).toBeNull();
+
+  fireEvent.paste(screen.getByLabelText("Paste the code"), {
+    clipboardData: { getData: () => "abc" },
+  });
+  await act(async () => {});
+  expect(answerAccountLogin).toHaveBeenCalledWith("claude-code", "s2", "abc");
+  expect(startAccountLogin).toHaveBeenCalledTimes(3);
+  expect(startAccountLogin).toHaveBeenLastCalledWith(
+    "claude-code",
+    "default",
+    "console",
+  );
+});
+
 test("a device sign-in shows its code and ends by itself", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const accountLogin = vi.fn(async () => session("succeeded"));

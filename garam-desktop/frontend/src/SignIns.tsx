@@ -18,6 +18,7 @@ import {
   ACCOUNTS_EVERY,
   ADDS,
   AccountsContext,
+  CONSOLE,
   type EngineAccounts,
   engineName,
   ENGINES,
@@ -124,11 +125,11 @@ export function AccountsProvider({
   // up is not taken back.
   const attempts = useRef<Record<string, number>>({});
   const start = useCallback(
-    (harness: string, account: string, wrong: boolean) => {
+    (harness: string, account: string, wrong: boolean, method?: string) => {
       const attempt = (attempts.current[harness] ?? 0) + 1;
       attempts.current[harness] = attempt;
       const given = () => attempts.current[harness] !== attempt;
-      const fresh = { account, sent: false, wrong, failed: false };
+      const fresh = { account, method, sent: false, wrong, failed: false };
       const running = latest.current[harness];
       put(harness, {
         ...fresh,
@@ -136,7 +137,10 @@ export function AccountsProvider({
         renewing: wrong,
       });
       const cancelRunning = () => core.cancelAccountLogin(harness);
-      const begin = () => core.startAccountLogin(harness, account);
+      const begin = () =>
+        method
+          ? core.startAccountLogin(harness, account, method)
+          : core.startAccountLogin(harness, account);
       // The daemon runs one sign-in of an engine (LOGIN-4).
       const freed: Promise<unknown> =
         !wrong && RUNNING.includes(running?.session?.state ?? "")
@@ -219,7 +223,7 @@ export function AccountsProvider({
         put(harness);
         refresh();
       } else if (session.state === "failed" && current.sent) {
-        start(harness, current.account, true);
+        start(harness, current.account, true, current.method);
       } else {
         put(harness, {
           ...current,
@@ -257,7 +261,8 @@ export function AccountsProvider({
   }, [following, core, take]);
 
   const signIn = useCallback(
-    (harness: string, account: string) => start(harness, account, false),
+    (harness: string, account: string, method?: string) =>
+      start(harness, account, false, method),
     [start],
   );
   const answerCode = useCallback(
@@ -346,6 +351,29 @@ export function SignInButton({
   );
 }
 
+// Changes a sign-in to Claude under way to one to a Console account.
+export function ConsoleSignIn({
+  onClick,
+  disabled,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  const t = useT();
+  return (
+    <Button
+      type="button"
+      variant="link"
+      size="sm"
+      className="h-auto self-start px-0 py-1 text-xs text-muted-foreground"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {t("aiAccounts.console")}
+    </Button>
+  );
+}
+
 // What an account's sign-in still asks of the person, under its row:
 // nothing until one is under way.
 export function SignInStep({
@@ -358,7 +386,7 @@ export function SignInStep({
   className?: string;
 }) {
   const t = useT();
-  const { signing, answerCode, openAgain, cancel } = useAccounts();
+  const { signing, signIn, answerCode, openAgain, cancel } = useAccounts();
   const [code, setCode] = useState("");
   // It is typed into this window alone, and is given to no other.
   useBusyHands(code !== "");
@@ -441,6 +469,9 @@ export function SignInStep({
           )}
           {giveUp}
         </div>
+      )}
+      {waits && harness === ADDS && !one.method && (
+        <ConsoleSignIn onClick={() => signIn(harness, account, CONSOLE)} />
       )}
       {(!waits || wrong || unsent) && (
         <div className="flex items-center gap-2">

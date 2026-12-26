@@ -55,7 +55,7 @@ func (e *fixtureEngine) Stop(context.Context, string, string) error { return nil
 
 func (e *fixtureEngine) DropSignIns(context.Context, string, func(string) bool) error { return nil }
 
-func (e *fixtureEngine) SignIn(_ context.Context, harness, account string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
+func (e *fixtureEngine) SignIn(_ context.Context, harness, account, _ string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	address := e.nextURL

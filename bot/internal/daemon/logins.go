@@ -272,8 +272,8 @@ func (s *service) botSlotLocked(bot string) *login {
 // StartLogin starts a session of a harness's login and answers the login with its new session
 // (LOGIN-4). It holds the answer up to SessionHeld for the session to leave starting, and answers it
 // still starting past that; the watch carries the rest.
-func (s *service) StartLogin(ctx context.Context, harness, account string) (v1alpha1.Login, error) {
-	return s.startLogin(ctx, harness, account, "", nil)
+func (s *service) StartLogin(ctx context.Context, harness, account, method string) (v1alpha1.Login, error) {
+	return s.startLogin(ctx, harness, account, method, "", nil)
 }
 
 // StartBotLogin starts a session that signs in the workspace of bot, which is a Bot of claude-code
@@ -289,11 +289,11 @@ func (s *service) StartBotLogin(ctx context.Context, harness, bot string) (v1alp
 		return v1alpha1.Login{}, err
 	}
 
-	return s.startLogin(ctx, harness, "", bot, start)
+	return s.startLogin(ctx, harness, "", "", bot, start)
 }
 
 // startLogin starts a session of the place's login of harness, of account, or of the workspace of bot.
-func (s *service) startLogin(ctx context.Context, harness, account, bot string, prepared func(context.Context) (LoginSignIn, error)) (v1alpha1.Login, error) {
+func (s *service) startLogin(ctx context.Context, harness, account, method, bot string, prepared func(context.Context) (LoginSignIn, error)) (v1alpha1.Login, error) {
 	s.mu.Lock()
 	l, err := s.sessionLoginLocked(harness, bot != "")
 	if err != nil {
@@ -305,7 +305,7 @@ func (s *service) startLogin(ctx context.Context, harness, account, bot string, 
 	}
 	signIn := prepared
 	if bot == "" {
-		signIn, err = s.folderSignInLocked(harness, account)
+		signIn, err = s.folderSignInLocked(harness, account, method)
 	}
 	if err != nil {
 		s.mu.Unlock()

@@ -190,10 +190,10 @@ func TestLogin_StartsASessionThatAddsAFurtherAccountOrSignsOneInAgain(t *testing
 	bodies := recordingStarts(t)
 	client := place.New(nil)
 
-	added, err := client.StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount)
+	added, err := client.StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, "")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.NewAccount, added.Session.Account)
-	_, err = client.StartAccountLogin(t.Context(), place.ClaudeCode, "work-1")
+	_, err = client.StartAccountLogin(t.Context(), place.ClaudeCode, "work-1", "")
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{`{"account":"new"}`, `{"account":"work-1"}`}, *bodies)
@@ -205,15 +205,30 @@ func TestLogin_AnAccountSessionNeedsADaemonOfTheAccountsRelease(t *testing.T) {
 		_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"0.10.0"}]}`))
 	}))
 
-	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount)
+	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, "")
 
+	require.ErrorIs(t, err, place.ErrUnsupported)
+}
+
+func TestLogin_ASignInToAConsoleAccountNamesItsMethodAndNeedsADaemonThatKnowsIt(t *testing.T) {
+	bodies := recordingStarts(t)
+	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, v1alpha1.MethodConsole)
+	require.NoError(t, err)
+	assert.Equal(t, []string{`{"account":"new","method":"console"}`}, *bodies)
+
+	// An older daemon would start the usual sign-in instead.
+	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"0.44.0"}]}`))
+	}))
+	_, err = place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, v1alpha1.MethodConsole)
 	require.ErrorIs(t, err, place.ErrUnsupported)
 }
 
 func TestLogin_AHarnessWithoutAccountsRefusesAnAccountSession(t *testing.T) {
 	serveOwned(t)
 
-	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount)
+	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, "")
 
 	require.ErrorIs(t, err, place.ErrNoLogin)
 }

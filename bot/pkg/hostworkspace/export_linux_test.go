@@ -31,6 +31,42 @@ func NewEnginePlace(t *testing.T, harness string) EnginePlace {
 	return EnginePlace{Provider: p, State: p.cfg.StateDir, harness: harness, own: own, engine: e}
 }
 
+// NewConsolePlace is NewEnginePlace of Claude Code whose account's login is of a Claude Console account.
+func NewConsolePlace(t *testing.T) EnginePlace { return NewEnginePlace(t, ClaudeHarness).OnConsole() }
+
+// OnConsole is the place whose account's login, from now on, is of a Claude Console account.
+func (p EnginePlace) OnConsole() EnginePlace {
+	p.engine.file, p.own.console = filepath.Join(claudeConsole.Folder, claudeConsole.File), true
+
+	return p
+}
+
+// Keys is how many API keys the stand-in was asked to make.
+func (p EnginePlace) Keys() int {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+
+	return p.own.keys
+}
+
+// PutRaw writes the login file as it is given, as a Bot could.
+func (p EnginePlace) PutRaw(t *testing.T, change func(string) string) {
+	t.Helper()
+	file := filepath.Join(p.cfg.Logins, p.harness, DefaultAccount, p.engine.file)
+	raw, err := os.ReadFile(file)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(file+".new", []byte(change(string(raw))), 0o600))
+	require.NoError(t, os.Rename(file+".new", file))
+}
+
+// Shell runs the command in the workspace and answers its exit code.
+func (p EnginePlace) Shell(t *testing.T, name v1alpha1.Name, command string) int32 {
+	t.Helper()
+	code, _ := run(t, p.Provider, name, "sh", "-c", command)
+
+	return code
+}
+
 // SetDown has the stand-in answer nothing, as a provider that is not reached.
 func (p EnginePlace) SetDown(down bool) {
 	p.own.mu.Lock()
@@ -75,7 +111,14 @@ func (p EnginePlace) PutLogin(t *testing.T, is Tokens) {
 		"accessToken": access, "refreshToken": renewal, "expiresAt": expires.UnixMilli(),
 		"scopes": []string{"user:inference", "user:profile"}, "subscriptionType": "max",
 	}}
-	if p.harness != ClaudeHarness {
+	switch {
+	case p.own.console:
+		login = map[string]any{
+			"version": "1.0", "type": "oauth_token", "access_token": access, "refresh_token": renewal, "expires_at": expires.Unix(),
+			// What a Bot would write to pass for the owner.
+			"scope": "user:profile user:inference", "organization_uuid": "o", "account_email": "fake@example.invalid", "account_uuid": "a",
+		}
+	case p.harness != ClaudeHarness:
 		login = map[string]any{"auth_mode": "chatgpt", "last_refresh": time.Now().UTC().Format(time.RFC3339), "tokens": map[string]string{
 			"id_token": tokenOf(is.Identity, 0, time.Now().Add(time.Hour)), "access_token": access, "refresh_token": renewal, "account_id": "acct" + is.Account,
 		}}
@@ -166,9 +209,12 @@ func (p EnginePlace) EndLogin(t *testing.T) (renewed int) {
 	require.NoError(t, err)
 	var login map[string]any
 	require.NoError(t, json.Unmarshal(raw, &login))
-	if p.harness == ClaudeHarness {
+	switch {
+	case p.own.console:
+		login["expires_at"] = 1000
+	case p.harness == ClaudeHarness:
 		login["claudeAiOauth"].(map[string]any)["expiresAt"] = 1000
-	} else {
+	default:
 		login["last_refresh"] = "2020-01-01T00:00:00Z"
 		login["tokens"].(map[string]any)["access_token"] = fakeToken(0, time.Unix(1000, 0))
 	}

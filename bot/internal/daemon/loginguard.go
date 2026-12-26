@@ -76,8 +76,8 @@ type LoginEngine interface {
 	// it was not asked of that one. It is quick.
 	Confined(harness string) (err error, looked bool)
 	// SignIn starts the engine's sign-in to the account. The run has ended well once the new login has
-	// the account's place.
-	SignIn(ctx context.Context, harness, account string, hooks LoginSignInHooks) (LoginSignIn, error)
+	// the account's place. method is that of v1alpha1.LoginSessionStart.
+	SignIn(ctx context.Context, harness, account, method string, hooks LoginSignInHooks) (LoginSignIn, error)
 	// Owner is what the engine answers of whose login the account's is. It answers ErrSignedOut where the
 	// engine takes no login there, and another error where it could not tell.
 	// The provider's refusal is ErrSignedOut and that it was not reached is not, as far as the engine
@@ -1089,7 +1089,7 @@ func (g *LoginGuard) changedLocked(harness, account string, kind LoginChangeKind
 // signIn runs the engine's sign-in to the account. held answers whether the place still holds the
 // account, and is asked with the guard locked. ended is called once with whether the new login has the
 // account's place, before the run's Code, Wait or End answers. The caller holds no lock that ended takes.
-func (g *LoginGuard) signIn(ctx context.Context, harness, account string, held func() bool, ended func(signedIn bool) error) (LoginSignIn, error) {
+func (g *LoginGuard) signIn(ctx context.Context, harness, account, method string, held func() bool, ended func(signedIn bool) error) (LoginSignIn, error) {
 	key := harness + "/" + account
 	g.mu.Lock()
 	if g.signing[key] {
@@ -1105,7 +1105,7 @@ func (g *LoginGuard) signIn(ctx context.Context, harness, account string, held f
 		return nil, errors.Join(err, ended(false))
 	}
 
-	return g.opts.Engine.SignIn(ctx, harness, account, LoginSignInHooks{
+	return g.opts.Engine.SignIn(ctx, harness, account, method, LoginSignInHooks{
 		Place: func(put func() error) error {
 			g.mu.Lock()
 			defer g.mu.Unlock()

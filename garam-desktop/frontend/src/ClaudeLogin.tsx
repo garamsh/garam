@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 
-import { NEW_ACCOUNT } from "./accounts";
+import { CONSOLE, DEFAULT_ACCOUNT, NEW_ACCOUNT } from "./accounts";
 import { ClaudeInstall } from "./ClaudeInstall";
 import { useT } from "./i18n";
 import { message } from "./message";
@@ -24,6 +24,7 @@ import {
   type LoginSession,
 } from "./place";
 import { failedSignIn } from "./accounts";
+import { ConsoleSignIn } from "./SignIns";
 
 // How often a sign-in the daemon is still working on is read again.
 const FOLLOW_EVERY = 2_000;
@@ -84,6 +85,8 @@ export function ClaudeLogin({
   // Whether the place keeps further Claude accounts, which a sign-in
   // with another account adds to this PC's login instead of replacing it.
   const [adds, setAdds] = useState(false);
+  // Whether the sign-in under way is to a Console account.
+  const [toConsole, setToConsole] = useState(false);
 
   const read = useCallback(
     () =>
@@ -150,14 +153,27 @@ export function ClaudeLogin({
       })
       .finally(() => setBusy(false));
   };
-  const start = () =>
-    void act(
-      choose && adds && another
-        ? () => core.startAccountLogin("claude-code", NEW_ACCOUNT)
-        : core.startLogin,
-    ).then((next) => {
+  // The account a sign-in is of: this PC's login, or one beside it.
+  const account = choose && adds && another ? NEW_ACCOUNT : DEFAULT_ACCOUNT;
+  const begin = (call: () => Promise<LoginAnswer>) =>
+    void act(call).then((next) => {
       const url = next?.state === "read" && next.login?.session?.url;
       if (url) core.openLink(url);
+    });
+  const start = () => {
+    setToConsole(false);
+    begin(
+      account === NEW_ACCOUNT
+        ? () => core.startAccountLogin("claude-code", account)
+        : core.startLogin,
+    );
+  };
+  // The session under way is ended for it, since the daemon runs one.
+  const startConsole = () =>
+    begin(async () => {
+      setToConsole(true);
+      await core.cancelLogin();
+      return core.startAccountLogin("claude-code", account, CONSOLE);
     });
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -289,6 +305,9 @@ export function ClaudeLogin({
               {t("claude.cancel")}
             </Button>
           </div>
+          {!toConsole && (
+            <ConsoleSignIn onClick={startConsole} disabled={busy} />
+          )}
         </>
       ) : running(session) ? (
         <Button variant="ghost" size="sm" onClick={cancel} disabled={busy}>

@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ClaudeLogin } from "./ClaudeLogin";
@@ -25,6 +31,7 @@ afterEach(() => {
 });
 
 const URL = "https://claude.example/oauth/authorize?state=1";
+const CONSOLE_URL = "https://platform.claude.com/oauth/authorize?state=s2";
 const AT = "2026-12-11T09:00:00Z";
 
 // The daemon's answer that reads a login, missing unless over says.
@@ -121,6 +128,33 @@ test.each([
   expect(
     screen.getByRole("button", { name: "Sign in to Claude" }),
   ).toBeTruthy();
+});
+
+test("a sign-in under way becomes one to a Claude Console account", async () => {
+  const cancelLogin = vi.fn(async (): Promise<LoginAnswer> => missing);
+  const startAccountLogin = vi.fn(async (): Promise<LoginAnswer> =>
+    read({ session: session({ url: CONSOLE_URL, takesCode: true }) }),
+  );
+  const core = coreOf({
+    login: async () =>
+      read({ session: session({ url: URL, takesCode: true }) }),
+    cancelLogin,
+    startAccountLogin,
+  });
+  render(<ClaudeLogin core={core} always />);
+  const toConsole = { name: "Sign in with a Claude Console account" };
+
+  fireEvent.click(await screen.findByRole("button", toConsole));
+
+  await waitFor(() => expect(core.openLink).toHaveBeenCalledWith(CONSOLE_URL));
+  expect(cancelLogin).toHaveBeenCalledTimes(1);
+  expect(startAccountLogin).toHaveBeenCalledWith(
+    "claude-code",
+    "default",
+    "console",
+  );
+  expect(screen.queryByRole("button", toConsole)).toBeNull();
+  expect(screen.getByLabelText("Code from Claude")).toBeTruthy();
 });
 
 test("cancels a sign-in that waits for its code", async () => {

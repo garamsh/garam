@@ -3151,3 +3151,8 @@ ADRs:
   person neither joins one on a PC nor takes one off it; a bot its owner
   cut off that way stays cut off until they start it; supersedes in part
   0225 and 0270; accepted, built
+- [0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)
+  — a Cowork page's columns, note and collection place are marked lines
+  of its one Markdown body; a mark that is part of no group is an
+  ordinary line, and a change of layout moves the line taken alone;
+  accepted, not built

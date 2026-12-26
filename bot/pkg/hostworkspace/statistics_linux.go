@@ -66,9 +66,10 @@ func (p *Provider) claudeStatisticsOff() map[string]string {
 }
 
 // accountOf is how the engine shares its login, its configuration with the statistics off where the
-// person switched them off in the config.toml of their own Codex, or where that file cannot be read.
-func (p *Provider) accountOf(harness string) *AccountLogin {
-	account := Profiles[harness].Account
+// person switched them off in the config.toml of their own Codex, or where that file cannot be read. login is
+// the host folder of its login, empty for none.
+func (p *Provider) accountOf(harness, login string) *AccountLogin {
+	account := Profiles[harness].Account.kept(login)
 	if harness != "codex" || p.cfg.PersonHome == "" {
 		return account
 	}

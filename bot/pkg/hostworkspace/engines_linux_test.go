@@ -57,6 +57,9 @@ type provider struct {
 	fails   int           // how many renewals more it answers that it is not there
 	usage   time.Duration // how long it takes to say how much of the limits is used
 	onRenew func()        // run once a renewal token was taken, before it is answered
+	console bool          // its persons have a Console account
+	unnamed int           // the status it answers where it is asked whose a token is, zero for whose it is
+	keys    int           // the API keys it was asked to make
 }
 
 // UsageResets is when the usage limits the stand-in names begin anew, in the year 2036. Codex takes none
@@ -216,15 +219,31 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 			raw, _ := json.Marshal(event)
 			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event["type"], raw)
 		}
+	case strings.HasSuffix(path, "/create_api_key"):
+		p.mu.Lock()
+		p.keys++
+		p.mu.Unlock()
+		answer(http.StatusOK, map[string]string{"raw_key": "sk-ant-made-up"})
 	case strings.Contains(path, "profile"):
 		time.Sleep(slow)
+		p.mu.Lock()
+		unnamed := p.unnamed
+		p.mu.Unlock()
+		if unnamed != 0 {
+			answer(unnamed, map[string]any{"type": "error", "error": map[string]string{"type": "permission_error", "message": "not for this token"}})
+			return
+		}
 		if !known {
 			answer(http.StatusUnauthorized, map[string]any{"type": "error", "error": map[string]string{"type": "authentication_error", "message": "Invalid authentication credentials"}})
 			return
 		}
+		kind := "claude_max"
+		if p.console {
+			kind = "api_individual"
+		}
 		answer(http.StatusOK, map[string]any{
 			"account":      map[string]string{"uuid": "a", "email": "fake" + person + "@example.invalid", "display_name": "fake"},
-			"organization": map[string]string{"uuid": "o" + person, "name": "fake", "organization_type": "claude_max"},
+			"organization": map[string]string{"uuid": "o" + person, "name": "fake", "organization_type": kind},
 		})
 	case strings.HasSuffix(path, "/wham/accounts/check"):
 		answer(http.StatusOK, map[string]any{"accounts": []any{map[string]string{

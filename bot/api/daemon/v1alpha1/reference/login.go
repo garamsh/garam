@@ -167,6 +167,10 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "the body is not a session start")
 		return
 	}
+	if body.Method != "" && (body.Method != v1alpha1.MethodConsole || body.Bot != "" || l.Harness != LoginHarness) {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "this sign-in has no such method")
+		return
+	}
 	if body.Bot != "" {
 		// The stand-in signs a Bot's workspace in with the same code flow (LOGIN-11).
 		switch {

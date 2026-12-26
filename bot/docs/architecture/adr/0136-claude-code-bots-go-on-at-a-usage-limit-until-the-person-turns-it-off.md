@@ -13,9 +13,9 @@ It replaces, for `claude-code` alone, the default of ADR 0114's decision 5: the 
 
 ## Decision
 
-1. **Claude Code's switch is on until turned off.** It moves a Bot only at a usage limit and only between accounts of one kind. On by default it moves between subscriptions alone; where the person turned it on, between paid keys too, as before. No switch moves between accounts of another kind.
+1. **Claude Code's switch is on until turned off.** It moves a Bot only at a usage limit and only between accounts of one kind. On by default it moves between subscriptions alone; where the person turned it on, between paid keys too, as before. No switch moves between accounts of another kind. None moves to or from a Claude Console account, as ADR 0137's decision 7 has it.
 2. **Every other engine's switch is off until turned on,** as before, and the app asks before it turns Codex's on.
-3. **The daemon keeps each switch as on, off or absent,** writes on or off, and keeps whether the person turned Claude's on, which an older record's "on" says and the app's settling does not. Where no daemon before this one ran `claude-code` Bots, Claude's is on.
+3. **The daemon keeps each switch as on, off or absent,** writes on or off, and keeps whether the person turned Claude's on, which an older record's "on" says and the app's settling does not. Where no daemon before this one ran `claude-code` Bots, Claude's is on. A record that cannot be read turns no switch on and leaves none for the app to settle.
 4. **A record of an older daemon that does not say is unknown,** and no Bot goes on by it. The app settles it once as it starts: off where this PC marked that the person was asked to turn the old switch on, and on where it did not. It writes with "only where unset", so the answer undoes no choice made meanwhile.
 5. **`auto`, the field an older daemon reads, is written true only where the person turned Claude's switch on and Codex's is on.** A place rolled back never goes on where the person had it off.
 

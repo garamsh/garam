@@ -27,7 +27,7 @@ const accountInUseSince = "0.34.0"
 
 // switchingPerEngineSince is the release that gave each engine its own
 // switch for going on at a limit.
-const switchingPerEngineSince = "0.44.0"
+const switchingPerEngineSince = "0.48.0"
 
 const switchingPath = v1alpha1.Prefix + "/account-switching"
 

@@ -32,6 +32,7 @@ import { PlaceStateContext } from "./PlaceState";
 import {
   ADDS,
   ACCOUNTS_EVERY,
+  CONSOLE,
   ENGINES,
   needsSignIn,
   NEW_ACCOUNT,
@@ -328,10 +329,13 @@ function Engine({
       setMoving(false),
     );
   };
-  // An older place has no account in use, and follows the order.
-  const switching = accounts.some((account) => account.inUse)
-    ? core.accountSwitching
-    : undefined;
+  // An older place has no account in use, and follows the order. One that
+  // knows Console accounts has none where the person is yet to choose one.
+  const inUse = accounts.some((account) => account.inUse);
+  const switching =
+    inUse || accounts.some((account) => account.method)
+      ? core.accountSwitching
+      : undefined;
   return (
     <section
       aria-label={name}
@@ -416,7 +420,9 @@ function Engine({
                   : undefined
               }
               use={
-                switching?.use && accounts.length > 1 && !account.inUse
+                switching?.use &&
+                (accounts.length > 1 || !inUse) &&
+                !account.inUse
                   ? () =>
                       void change(harness, () =>
                         switching.use!(harness, account.id),
@@ -556,8 +562,15 @@ function Row({
           </button>
         )}
         <div className="flex min-w-40 flex-1 flex-wrap items-center gap-2.5">
-          <span className="min-w-0 truncate text-sm font-choice">
-            {account.label}
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-sm font-choice">
+              {account.label}
+            </span>
+            {account.method === CONSOLE && (
+              <span className="text-xs text-muted-foreground">
+                {t("aiAccounts.consoleName")}
+              </span>
+            )}
           </span>
           {account.kind === "apiKey" && (
             <span className="text-xs text-muted-foreground">

@@ -1,6 +1,7 @@
 package accounts
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"slices"
@@ -209,7 +210,8 @@ func TestList_OpensNoLogin(t *testing.T) {
 // profiles name the file, to keep it when they clear its folder and to see that it changed (bot ADR
 // 0109), and that package's TestLogins_OpensNoLoginFile is their twin. Its list of secrets names
 // the login files to remove them before a workspace goes to the trash (bot ADR 0116), and that
-// package's TestKeep_OpensNoLoginFileItRemoves is its twin.
+// package's TestKeep_OpensNoLoginFileItRemoves is its twin. The question of whose a Console login is names
+// the file it makes in its sandbox's own /tmp, that path alone (bot ADR 0137 decision 4).
 func TestNoDaemonPackageNamesACredentialFile(t *testing.T) {
 	roots := []string{"../../../internal/daemon", "../../../internal/claudeadapter", "../../../pkg/hostworkspace", "../../../pkg/containerworkspace", "../../../cmd/garam-bot"}
 	banned := []string{"oauth-token", ".credentials.json", "CLAUDE_CODE_OAUTH_TOKEN", ".claude.json"}
@@ -224,6 +226,9 @@ func TestNoDaemonPackageNamesACredentialFile(t *testing.T) {
 				return err
 			}
 			checked++
+			if filepath.Base(root) == "daemon" && strings.HasSuffix(path, "/loginrun/engines.go") {
+				raw = bytes.ReplaceAll(raw, []byte(" >/tmp/asked/.credentials.json\n"), nil)
+			}
 			for _, name := range banned {
 				host := filepath.Base(root) == "hostworkspace"
 				if host && filepath.Base(path) == "profile.go" && name == ".credentials.json" {
@@ -444,6 +449,30 @@ func TestOrdered_ASwitchNeverChangesTheKind_ACCT11(t *testing.T) {
 		for _, harness := range []string{"claude-code", "codex"} {
 			assert.Len(t, store.orderedLocked(harness, list, nil, ""), 1, "%s of %s", name, harness)
 		}
+	}
+}
+
+// No switch goes on to or from a Console account, whose use costs money,
+// though it is a subscription's kind.
+func TestOrdered_ASwitchMovesNoBotFromOrToAConsoleAccount_ACCT11(t *testing.T) {
+	dir := t.TempDir()
+	store := Open(time.Now).WithLogins(filepath.Join(dir, "accounts"), filepath.Join(dir, "logins"))
+	require.NoError(t, store.SetAuto(new(true), new(true), false))
+	for name, console := range map[string][2]bool{
+		"to a Console account":   {false, true},
+		"from a Console account": {true, false},
+		"between two of them":    {true, true},
+		"control: neither":       {false, false},
+	} {
+		list := []Account{
+			{ID: DefaultID, Kind: KindSubscription, Console: console[0]},
+			{ID: "b", Kind: KindSubscription, Console: console[1]},
+		}
+		want := 1
+		if !console[0] && !console[1] {
+			want = 2
+		}
+		assert.Len(t, store.orderedLocked(claudeHarness, list, nil, ""), want, name)
 	}
 }
 

@@ -835,14 +835,14 @@ The screen draws what the daemon answers and nothing else: the account
 in use, a "Switch" on each other one, the two usage limits of an account
 (`usage`, release 0.31.0), and the setting that has bots go on with the
 next account at a limit, each engine's in its card where the engine has
-more than one account (release 0.44.0, bot ADR 0136). Claude Code's is
+more than one account (release 0.48.0, bot ADR 0136). Claude Code's is
 on until the person turns it off. Every other engine's is off until they
 turn it on, which the app asks about once on each PC. While an engine's
 is on, a row's menu and a drag handle order its accounts. As it starts,
 the app settles Claude Code's where the daemon answers `unset`
 (`frontend/src/autoSwitch.ts`): off where an older app's mark says this
 PC was asked to turn the one switch on, or this app's says it was turned
-off, and on otherwise. A daemon older than release 0.44.0 shows no
+off, and on otherwise. A daemon older than release 0.48.0 shows no
 setting, and the menu orders the accounts. One older than release 0.34.0
 answers no account in use either: the screen then shows no badge and no
 "Switch", and such a daemon moves on by itself in that order.
@@ -985,6 +985,16 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   with the daemon's message, cancelled or expired. A session still
   starting or verifying is read again every 2 seconds. A failed
   session is started again; a session takes one code (LOGIN-6).
+- While a sign-in to Claude waits for its code, here and under an
+  account's row or a chat's line, a link changes it to one to a Claude
+  Console account, and says that its use is billed: a session with the
+  `method` `console` is asked for (interface 12 LOGIN-13, bot ADR 0137),
+  and the running one is ended once the daemon says it is busy with it.
+  A daemon older than 0.45.0 keeps the one that runs, and the page says
+  that it has to be updated. The link of a sign-in to a Console account
+  leads back to the usual one. A wrong code keeps the method, and so does
+  a new sign-in to an account whose `method` says it was signed in to so
+  (ACCT-1), whose row says "Console" under its name.
 - The code is held in the page's field until it is sent, which empties
   the field first, and passes through the core in that one call. It is
   in no log, no store, no event and no error the app keeps or shows.

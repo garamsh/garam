@@ -64,10 +64,17 @@ export const ko: Record<Word, string> = {
   "aiAccounts.signIn": "로그인",
   "aiAccounts.signInAgain": "다시 로그인",
   "aiAccounts.code": "코드 붙여넣기",
+  "aiAccounts.console": "Claude Console 계정으로 로그인",
+  "aiAccounts.consoleBilled": "쓴 만큼 요금이 나갑니다",
+  "aiAccounts.consoleName": "Console",
+  "aiAccounts.consoleOlder":
+    "이 PC의 garam-bot을 업데이트하면 Console 계정으로 로그인할 수 있습니다.",
+  "aiAccounts.subscription": "Claude 구독으로 로그인",
   "aiAccounts.openAgain": "브라우저 다시 열기",
   "aiAccounts.codeNotSent": "코드를 보내지 못했습니다. 다시 보내 주세요.",
   "aiAccounts.wrongCode": "코드가 맞지 않습니다",
   "aiAccounts.signInFailed": "로그인하지 못했습니다",
+  "aiAccounts.signInUnsupported": "이 로그인은 지금 쓸 수 없습니다",
   "aiAccounts.needed": "{engine} 로그인이 필요합니다",
   "aiAccounts.old": "Claude Code 업데이트가 필요합니다",
   "aiAccounts.oldHow":

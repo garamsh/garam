@@ -45,9 +45,9 @@ func since0340(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T
 	return sinceAccounts(34, "0.34.0", test)
 }
 
-// since0440 is since0100 for a test of release 0.44.0.
-func since0440(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
-	return sinceAccounts(44, "0.44.0", test)
+// since0480 is since0100 for a test of release 0.48.0.
+func since0480(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
+	return sinceAccounts(48, "0.48.0", test)
 }
 
 func sinceAccounts(minor int, release string, test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {

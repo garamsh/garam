@@ -129,7 +129,7 @@ export type Word =
   | "typeSlash"
   | "noFiles"
   | `file.${"open" | "download" | "notDownloaded" | "startOnly" | "replace"}`
-  | `file.${"pdfPage" | "noOutside" | "reload"}`
+  | `file.${"pdfPage" | "noOutside" | "reload" | "pageAt" | "fold" | "unfold"}`
   | `file.${"sending" | "progress" | "left" | "cancel" | "retry"}`
   | `file.${"tooMany" | "reserved" | "none" | "notRead"}`
   | `file.${"notSent" | "notCancelled" | "denied" | "tooLarge" | "full" | "returning" | "onPC"}`

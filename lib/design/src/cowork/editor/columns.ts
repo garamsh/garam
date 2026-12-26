@@ -1,7 +1,8 @@
-// Two or three columns of a page (ADR-0437). The body stays one list
-// of lines: an opening mark, the columns' lines with a mark between
-// each two, and a closing mark. Every change of layout here moves the
-// line taken and adds or removes marks around the rest.
+// The marks of a page's layout (ADR-0437): two or three columns, and
+// the place of the pages inside. The body stays one list of lines: a
+// group of columns is an opening mark, the columns' lines with a mark
+// between each two, and a closing mark. Every change of layout here
+// moves the line taken and adds or removes marks around the rest.
 import type { Block, BlockType } from "../port/model";
 import { block } from "./blocks";
 
@@ -12,6 +13,10 @@ export const MARKS: Record<Mark, string> = {
   column: "<!-- column -->",
   columnsEnd: "<!-- /columns -->",
 };
+
+// Places the pages inside the page: a line that is drawn, unlike a
+// group's marks, and stands outside columns.
+export const COLLECTION = "<!-- collection -->";
 
 export const markOf = (line: string): Mark | undefined =>
   (Object.keys(MARKS) as Mark[]).find((m) => MARKS[m] === line.trimEnd());
@@ -48,11 +53,27 @@ export function groupsOf(blocks: Block[]): Group[] {
 
 const marksOf = (g: Group) => [g.open, ...g.seps, g.close];
 
-// The marks that are part of no group, each drawn as the line it is.
+// The line that places the pages inside: the first such line outside
+// columns.
+export function collectionOf(blocks: Block[]): Block | undefined {
+  const groups = groupsOf(blocks);
+  return blocks.find(
+    (b, i) =>
+      b.type === "collection" && !groups.some((g) => g.open < i && i < g.close),
+  );
+}
+
+// The marks that are part of no group, and every place for the pages
+// inside but the one, each drawn as the line it is.
 export function strayMarks(blocks: Block[]): Set<string> {
   const held = new Set(groupsOf(blocks).flatMap(marksOf));
+  const placed = collectionOf(blocks);
   return new Set(
-    blocks.filter((b, i) => isMark(b.type) && !held.has(i)).map((b) => b.id),
+    blocks
+      .filter((b, i) =>
+        b.type === "collection" ? b !== placed : isMark(b.type) && !held.has(i),
+      )
+      .map((b) => b.id),
   );
 }
 
@@ -71,6 +92,8 @@ export function columnOf(blocks: Block[], id: string) {
   if (!g) return;
   return { at: g.seps.filter((s) => s < i).length, of: g.seps.length + 1 };
 }
+
+const isLayout = (type: BlockType) => type === "collection" || isMark(type);
 
 // Two spaces before a line's end would take the mark into the line.
 const unbroken = (b: Block): Block => {
@@ -94,7 +117,7 @@ const read = new WeakMap<Block[], Block[]>();
 function asLine(b: Block): Block {
   let line = lineOf.get(b);
   if (!line) {
-    const text = MARKS[b.type as Mark]
+    const text = (b.type === "collection" ? COLLECTION : MARKS[b.type as Mark])
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
     line = { ...b, type: "p", text, source: undefined };
@@ -161,8 +184,8 @@ function tidy(before: Block[], after: Block[]): Block[] {
   const clean = next.map((b, i) => {
     const under = next[i + 1];
     return under &&
-      isMark(under.type) &&
-      !isMark(b.type) &&
+      isLayout(under.type) &&
+      !isLayout(b.type) &&
       !together.has(`${b.id} ${under.id}`)
       ? unbroken(b)
       : b;
@@ -187,13 +210,13 @@ export function beside(
   by: string,
 ): Block[] | null {
   const moving = blocks.find((b) => b.id === id);
-  if (!moving || id === near || isMark(moving.type)) return null;
+  if (!moving || id === near || isLayout(moving.type)) return null;
   const rest = tidy(
     blocks,
     blocks.filter((b) => b !== moving),
   );
   const at = rest.findIndex((b) => b.id === near);
-  if (at < 0 || isMark(rest[at].type)) return null;
+  if (at < 0 || isLayout(rest[at].type)) return null;
   const next = [...rest];
   const g = groupAt(rest, at);
   if (!g) {

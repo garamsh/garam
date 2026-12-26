@@ -1,5 +1,11 @@
 import { FileTextIcon, LightbulbIcon, LockIcon } from "lucide-react";
-import type { KeyboardEvent, MouseEvent } from "react";
+import {
+  createContext,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+} from "react";
 
 import { cn } from "../../lib/utils";
 import { BotBlock, type BotBlockActions } from "../bot/bot-block";
@@ -14,6 +20,10 @@ import { Canvas } from "../media/media";
 import type { Block } from "../port/model";
 import type { BlocksActions } from "./blocks";
 import { STYLE } from "./kinds";
+
+// The pages inside the page, as the page that draws the lines shows
+// them at the line that places them.
+export const CollectionContext = createContext<ReactNode>(null);
 
 // Who wrote a line, shown faintly beside it on hover where it was not
 // the person reading.
@@ -74,12 +84,15 @@ export function BlockLine({
   close: () => void;
 }) {
   const { t, tasks, files, openExternal } = useEnv();
+  const inside = useContext(CollectionContext);
   // Ctrl or Cmd keeps this page and opens another in a tab, where the
   // app has tabs to open.
   const inTab = (e: MouseEvent) => !openExternal && (e.ctrlKey || e.metaKey);
   if (b.type === "divider") return <hr className="my-3 border-border" />;
+  if (b.type === "collection")
+    return <div className="my-2 [&>section]:mt-0">{inside}</div>;
   if (b.type === "page") {
-    if (file && files) return <FileLine file={file} port={files} />;
+    if (file && files) return <FileLine file={file} port={files} preview />;
     if (shut && tasks)
       return (
         <p className="flex items-center gap-2 py-1 text-page text-muted-foreground">

@@ -37,7 +37,9 @@ type garam struct {
 	// down fails every call named in it.
 	down map[string]error
 	told []string
-	kept int
+	// The line changes the edits were given.
+	changed []errand.LineChange
+	kept    int
 }
 
 func newGaram(all ...errand.Errand) *garam {
@@ -212,6 +214,9 @@ func (c cowork) Edit(_ context.Context, id string, e errand.PageEdit) (errand.Ed
 	if err := c.garam.call("write", "edit "+id); err != nil {
 		return errand.Edited{}, err
 	}
+	c.garam.mu.Lock()
+	c.garam.changed = append(c.garam.changed, e.Changes...)
+	c.garam.mu.Unlock()
 	return errand.Edited{Version: e.Version + 1}, nil
 }
 
@@ -977,6 +982,33 @@ func TestCall_ReachesTheErrandsTaskAndNothingElse(t *testing.T) {
 		held, err = r.Holds(t.Context(), "scout")
 		require.NoError(t, err)
 		assert.False(t, held)
+	})
+}
+
+func TestCall_AnEditKeepsTheLinesThatLayAPageOut(t *testing.T) {
+	marks := []string{"<!-- columns -->", "<!-- column -->", "<!-- /columns -->", "<!-- collection -->", "> [!note] Bring keys"}
+	var changes []any
+	for _, mark := range marks {
+		changes = append(changes, map[string]string{"text": mark})
+	}
+	edit, err := json.Marshal(map[string]any{"page": "p", "version": 3, "changes": changes})
+	require.NoError(t, err)
+	synctest.Test(t, func(t *testing.T) {
+		g, p := newGaram(waiting()), newPlace()
+		r := drive(t, g, p, newMemory(), "edit_page "+string(edit), finish)
+		defer r.stop()
+		after(time.Minute)
+
+		var written []string
+		for _, c := range g.changed {
+			written = append(written, *c.Text)
+		}
+		assert.Equal(t, marks, written)
+		at := slices.IndexFunc(p.tools, func(tool tasktool.Tool) bool { return tool.Name == "edit_page" })
+		require.GreaterOrEqual(t, at, 0)
+		for _, named := range []string{"<!-- columns -->", "<!-- column -->", "<!-- /columns -->", "<!-- collection -->", "> [!note]"} {
+			assert.Contains(t, p.tools[at].Description, named)
+		}
 	})
 }
 

@@ -2,7 +2,7 @@ import { linkTo } from "../../lib/references";
 import type { Block, BlockType } from "../port/model";
 import { block, plain } from "./blocks";
 import { inlineIn, inlineOut, type Run, runsIn } from "./inline";
-import { markOf, MARKS } from "./columns";
+import { COLLECTION, markOf, MARKS } from "./columns";
 
 // A page's body as the server keeps it: one Markdown text (garam-server
 // ADR 0356 decision 8, a Y.Text). The editor's lines are a view of that
@@ -44,6 +44,7 @@ function readLine(markdown: string): Said {
   if (/^<!-- bot .*-->$/.test(line)) return { type: "hidden", text: "" };
   const mark = markOf(line);
   if (mark) return { type: mark, text: "" };
+  if (line.trimEnd() === COLLECTION) return { type: "collection", text: "" };
   for (const [pattern, type, extra] of LINE) {
     const m = pattern.exec(line);
     if (m) return { type, text: inlineIn(m[m.length - 1]), ...extra?.(m) };
@@ -136,6 +137,8 @@ function writeLine(
     case "column":
     case "columnsEnd":
       return MARKS[b.type];
+    case "collection":
+      return COLLECTION;
     case "divider":
       return "---";
     case "page":

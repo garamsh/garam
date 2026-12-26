@@ -1,4 +1,5 @@
 import { EyeIcon } from "lucide-react";
+import { CollectionContext } from "../blocks/block-line";
 import { TitleContext } from "../blocks/use-drag";
 import { pageTitle } from "../tree/title";
 import {
@@ -14,6 +15,7 @@ import {
 import { cn } from "../../lib/utils";
 import { type PageDoor, usePageComments } from "../comments/use-page-comments";
 import { holdFocus } from "../editor/caret";
+import { collectionOf } from "../editor/columns";
 import { Editable } from "../editor/editable";
 import { VIEWS } from "../editor/keys";
 import { listed } from "../collection/listed";
@@ -290,6 +292,9 @@ export function PageView({
     !!page.folder ||
     listed(children, page.blocks).length > 0 ||
     page.collection;
+  // A line of the body places them; without one they stay below it.
+  const placed = collectionOf(preview ? preview.blocks : page.blocks);
+  const below = gathers && !placed;
   // A page with an assignee is a task, whose status shows whatever it is.
   const isTask = hasValue(page.values.assignee);
   // The parent's definition holds where the page's own has its ID.
@@ -548,7 +553,9 @@ export function PageView({
           : undefined
       }
     >
-      {body(preview ? preview.blocks : page.blocks, readOnly)}
+      <CollectionContext.Provider value={placed ? inside(readOnly) : null}>
+        {body(preview ? preview.blocks : page.blocks, readOnly)}
+      </CollectionContext.Provider>
     </TitleContext.Provider>
   ) : readOnly ? null : (
     <button
@@ -634,7 +641,7 @@ export function PageView({
           // What an app says above the title stands 45rem wide, with
           // the page under it on the same left line.
           !!notice && "max-w-202",
-          gathers ? "mx-0 pb-0" : "mx-auto flex-1 pb-40",
+          below ? "mx-0 pb-0" : "mx-auto flex-1 pb-40",
         )}
       >
         {notice}
@@ -787,7 +794,7 @@ export function PageView({
       {/* The pages inside take the whole width beside the column, 24
           pixels from each edge: a board shows its five columns at 1440
           pixels. The 35rem measure stays with the text above. */}
-      {gathers && (
+      {below && (
         <section className="w-full px-6 pb-40 pointer:pl-16">
           {inside(readOnly)}
         </section>

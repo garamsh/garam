@@ -7,6 +7,10 @@ export interface FileViewProps {
   port: FilePort;
   // Set in the large view, unset in a page.
   large: boolean;
+  // Set in the preview a page draws it in, whose box it fills.
+  framed?: boolean;
+  // Says the page at the top of what is in sight, of how many.
+  at?: (page: number, count: number) => void;
   // Says the file cannot be drawn: an error outside a render reaches
   // no error boundary.
   fail: () => void;
@@ -23,6 +27,9 @@ export interface Renderer {
   reads: number;
   startOnly?: true;
   runs: "inPage" | "isolated";
+  // Set for a picture or a PDF, which a page draws as a preview
+  // (ADR-0437 decision 8): the height of the box it fills there.
+  preview?: "h-49" | "h-90";
   load: () => Promise<ComponentType<FileViewProps>>;
 }
 
@@ -39,6 +46,7 @@ export const RENDERERS: readonly Renderer[] = [
     types: ["image/png", "image/jpeg", "image/gif", "image/webp"],
     reads: 50 * MiB,
     runs: "inPage",
+    preview: "h-49",
     load: () => import("./renderers/picture").then((m) => m.Picture),
   },
   {
@@ -46,6 +54,7 @@ export const RENDERERS: readonly Renderer[] = [
     // Read by range as its pages come into sight.
     reads: Infinity,
     runs: "inPage",
+    preview: "h-90",
     load: () => import("./renderers/pdf").then((m) => m.Pdf),
   },
   {

@@ -69,7 +69,7 @@ const caretAt = (el: HTMLElement, offset: number) => {
   getSelection()!.addRange(range);
 };
 
-const slash = async (words: string, option: string) => {
+const slash = async (words: string, option: string | RegExp) => {
   const el = field(words);
   el.textContent = "/";
   caretAt(el, 1);
@@ -222,5 +222,44 @@ describe("a line dragged to the side of another", () => {
     show(lines("a", "b"));
     drag("a", "b", 300);
     expect(written()).toBe(lines("b", "a"));
+  });
+});
+
+describe("the line that places the pages inside", () => {
+  const HERE = "<!-- collection -->";
+  const BODY = lines(HERE, OPEN, "a", NEXT, "b", END, "end");
+
+  it("moves past a whole group of columns, both ways, from its menu", async () => {
+    show(BODY);
+    const row = () =>
+      document.querySelector<HTMLElement>(
+        '[data-block]:not(:has([role="textbox"]))',
+      )!;
+    const move = async (item: string) => {
+      await userEvent.click(
+        row().querySelector<HTMLElement>('[aria-label="lineMenu"]')!,
+      );
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: new RegExp(item) }),
+      );
+    };
+    await move("moveDown");
+    expect(written()).toBe(lines(OPEN, "a", NEXT, "b", END, HERE, "end"));
+    await move("moveUp");
+    expect(written()).toBe(BODY);
+  });
+
+  it("is put where a view is asked for, and moved there from before", async () => {
+    show(lines("a", "b", "c"));
+    await slash("a", /view\.board/);
+    expect(written()).toBe(lines(HERE, "b", "c"));
+    await slash("c", /view\.table/);
+    expect(written()).toBe(lines("b", HERE, ""));
+  });
+
+  it("is left where it is when a view is asked for in a column", async () => {
+    show(BODY);
+    await slash("a", /view\.board/);
+    expect(written()).toBe(lines(HERE, "b", "end"));
   });
 });

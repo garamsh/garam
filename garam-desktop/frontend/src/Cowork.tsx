@@ -30,6 +30,11 @@ import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import { SkillsProvider } from "@garam/design/skills/env";
 import { SkillPageLine } from "@garam/design/skills/page-line";
 import { SkillsStart } from "@garam/design/skills/start";
+import {
+  forgetHanded,
+  onHand,
+  takeHanded,
+} from "@garam/design/hooks/use-handed";
 import { forgetHeld, useHeldScroll } from "@garam/design/hooks/use-held";
 import { cn } from "@garam/design/lib/utils";
 import { MenuProvider } from "@garam/design/menu/env";
@@ -88,6 +93,8 @@ interface Kept {
 }
 
 const kept = new WeakMap<CoworkCore, Map<string, Kept>>();
+// The name the place shown in a space goes to the next window under.
+const placeOf = (key: string) => `cowork.place ${key}`;
 const keptOn = (core: CoworkCore) => {
   let spaces = kept.get(core);
   if (!spaces) kept.set(core, (spaces = new Map()));
@@ -111,11 +118,12 @@ const keptFor = (core: CoworkCore, space: string, account: string): Kept => {
       space === "" ? "" : account,
     ),
     files: core.files?.(space),
-    place: { at: "home" },
+    place: takeHanded<Place>(placeOf(key)) ?? { at: "home" },
     viewer: "",
     pages: {},
   };
   spaces.set(key, made);
+  onHand(placeOf(key), () => made.place);
   return made;
 };
 
@@ -199,6 +207,7 @@ export const dropCowork = (core: CoworkCore) => {
   // nobody else: it is kept by the account that wrote it.
   forgetUnsent();
   forgetHeld();
+  forgetHanded();
   void core.tasks?.forgetUnsent().catch(() => undefined);
   for (const [key, one] of keptOn(core))
     if (one.account !== "") {

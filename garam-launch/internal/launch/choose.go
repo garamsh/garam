@@ -69,9 +69,11 @@ func (p *PartState) refuses(v installed) string {
 
 // choose answers the version to run, the newer of the one turned on and
 // the package's, and the one to go back to from it, nil where there is
-// none.
+// none. In the place of one turned on that cannot run is the one that
+// last passed.
 func (p *PartState) choose(d *disk) (chosen installed, back *installed) {
 	chosen, picked := d.pkg, !p.refused(d.pkg.Version)
+	skipped := false // the one turned on
 	if p.On != "" && (!picked || versions.Compare(p.On, d.pkg.Version) > 0) {
 		found, err := d.owned(p.On)
 		why := ""
@@ -83,20 +85,24 @@ func (p *PartState) choose(d *disk) (chosen installed, back *installed) {
 		if why == "" {
 			chosen, picked = found, true
 		} else {
+			skipped = true
 			fmt.Fprintf(os.Stderr, "garam-launch: %s is passed over: %s\n", p.On, why)
 		}
 	}
-	if !picked {
-		if to := p.goBack(d, ""); to != nil {
+	if !picked || skipped {
+		// One that was turned on and is passed over leaves what ran before
+		// it, which may be newer than the package's too.
+		if to := p.goBack(d, ""); to != nil && (!picked || versions.Compare(to.Version, chosen.Version) > 0) {
 			chosen = *to
 		}
 	}
 	return chosen, p.goBack(d, chosen.Version)
 }
 
-// goBack answers the version to go back to from except.
+// goBack answers the version to go back to from except: the one that
+// ran until now, on its trial or past it.
 func (p *PartState) goBack(d *disk, except string) *installed {
-	for v := range p.known(d) {
+	for v := range p.known(d, p.onTrial()...) {
 		if v.Version != except {
 			return &v
 		}
@@ -104,16 +110,17 @@ func (p *PartState) goBack(d *disk, except string) *installed {
 	return nil
 }
 
-// known are the versions on disk that this part can go back to: the one
-// that last passed, the one that passed before it, and then the newest
-// that ran or may run. One that was undone is none of them.
-func (p *PartState) known(d *disk) iter.Seq[installed] {
+// known are the versions on disk that this part can go back to: those
+// of first, the one that last passed, the one that passed before it,
+// and then the newest that ran or may run. One that was undone is none
+// of them.
+func (p *PartState) known(d *disk, first ...string) iter.Seq[installed] {
 	all := append(slices.Clone(p.EverOn), d.pkg.Version)
 	for _, one := range d.previous {
 		all = append(all, one.Version)
 	}
 	slices.SortFunc(all, func(a, b string) int { return versions.Compare(b, a) })
-	all = slices.Insert(all, 0, p.Passed, p.Before)
+	all = slices.Concat(first, []string{p.Passed, p.Before}, all)
 	return func(yield func(installed) bool) {
 		seen := map[string]bool{"": true}
 		for _, v := range all {

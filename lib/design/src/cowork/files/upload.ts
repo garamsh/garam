@@ -1,3 +1,4 @@
+import { fillHands } from "../../hooks/use-handed";
 import { useCallback, useSyncExternalStore } from "react";
 
 import type {
@@ -285,8 +286,9 @@ function uploads(port: FilePort): Uploads {
   const ask = (e: BeforeUnloadEvent) => e.preventDefault();
   const notify = () => {
     // Where there is no window, as in a test without one, nothing closes.
-    if (jobs.some((job) => MOVING.includes(job.state)))
-      globalThis.addEventListener?.("beforeunload", ask);
+    const moving = jobs.some((job) => MOVING.includes(job.state));
+    fillHands(jobs, moving);
+    if (moving) globalThis.addEventListener?.("beforeunload", ask);
     else globalThis.removeEventListener?.("beforeunload", ask);
     shown = jobs.map((job) => ({ ...job }));
     for (const listener of listeners) listener();

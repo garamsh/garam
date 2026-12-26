@@ -70,7 +70,7 @@ Governs the runtime that runs one Bot or hosts several: what `garam-bot run` rea
   - **Dialling again.**
     - A connection the adapter breaks, or a dial that fails, is dialled again after a back-off from 1 second, doubling to 60, reset by a dial answered 101 (DIAL-2).
     - It reads on from the last event it read, and gives the current task again, which the adapter runs once (TASK-1). Nothing repeats where the connector restarted.
-    - A restarted workspace or adapter holds no session, and the current task is given to the session opened again, so it runs a second time: delivery is at least once.
+    - A restarted workspace or adapter holds no session, and the current task is given to the session opened again, so it runs a second time: delivery is at least once. A message that has a record then says so (`restarted`, interface 12's MSG-15).
   - **A restarted adapter.** An adapter that refuses both tokens, as one restarted with an empty token directory does, has the workspace write its tokens again at once, rather than when they are due in up to 40 minutes. It then has the session opened again. The adapter's token is written even while the session's tokens wait for the place's gateway.
   - **Failures.** Any other failure, a refusal or the harness mismatch among them, leaves it running. It is tried again after a back-off from 1 second, doubling to 60, reset once a task is given or an event read. The status file names the reason.
   - **Confinement.** No input, event content, file content, adapter message, token or value of a task's environment reaches a log line or the status file. The log names task identifiers, event types and outcomes alone.

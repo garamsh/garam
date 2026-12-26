@@ -88,9 +88,13 @@ func (l *Launcher) reads(name string) *running {
 	return &r
 }
 
+// running are the others that run of part, but for the app that this
+// start takes over from.
 func (l *Launcher) running(part Part) []running {
 	self, _ := l.system.Self()
-	return slices.DeleteFunc(l.allRunning(), func(r running) bool { return r.Part != part || r.Process == self })
+	return slices.DeleteFunc(l.allRunning(), func(r running) bool {
+		return r.Part != part || r.Process == self || part == App && r.PID == l.follows.from
+	})
 }
 
 // Linux is the PC as /proc tells it.

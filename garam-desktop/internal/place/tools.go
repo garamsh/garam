@@ -65,6 +65,21 @@ func (c *Client) AnswerToolCall(ctx context.Context, id string, answer v1alpha1.
 	return err
 }
 
+// handoverSince is the release a client says at that another serves the
+// tools next (CALL-11).
+const handoverSince = "0.39.0"
+
+// HandOverToolCalls has the calls that no poll takes wait a minute for
+// the client that serves next, and every poll that waits answered now.
+// It is ErrUnsupported for a daemon whose release is before that.
+func (c *Client) HandOverToolCalls(ctx context.Context) error {
+	if err := c.requires(ctx, handoverSince); err != nil {
+		return err
+	}
+	_, err := c.tools(ctx, http.MethodPost, v1alpha1.Prefix+v1alpha1.ToolHandoverPath, nil, nil, http.StatusNoContent)
+	return err
+}
+
 func (c *Client) tools(ctx context.Context, method, path string, query url.Values, body []byte,
 	expect int) (answer, error) {
 	if err := c.requires(ctx, toolsSince); err != nil {

@@ -2,6 +2,7 @@ import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import {
   type ComponentProps,
   type ReactNode,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -68,6 +69,12 @@ export function MessageBox({
   const touched = useRef(false);
   const press = useRef<{ open: boolean; at: number }>(undefined);
   const hint = useId();
+  // A box that opens on words written before is written on at their end.
+  const words = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const at = words.current?.value.length;
+    if (at) words.current?.setSelectionRange(at, at);
+  }, []);
   const stops = !!stop && send.disabled && !String(field.value ?? "").trim();
   // What the button was as a pointer went down on it.
   const aimed = useRef<boolean>(null);
@@ -77,6 +84,7 @@ export function MessageBox({
     <div className="flex flex-col rounded-composer border border-input py-2.5 pr-3 pl-4 focus-within:border-ring">
       {above}
       <Textarea
+        ref={words}
         {...field}
         placeholder={offered?.text || field.placeholder}
         aria-describedby={

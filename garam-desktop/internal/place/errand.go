@@ -1,6 +1,7 @@
 package place
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -68,7 +69,7 @@ func (d Described) Files() (skills map[string]string, guide string) {
 // has. Each field is named, so one added to a Bot is not carried unseen.
 // It works where the host sandbox keeps it, whatever place the owner's
 // Bot works in.
-func errandBot(name string, of Described, soul, instructions string) declared.Bot {
+func errandBot(name string, of Described, soul, instructions string, auth declared.AgentAuth) declared.Bot {
 	was := of.object.Spec
 	bot := declared.Bot{}
 	bot.Name = name
@@ -84,7 +85,7 @@ func errandBot(name string, of Described, soul, instructions string) declared.Bo
 	}
 	bot.Spec.Agent = declared.Agent{
 		Harness: was.Agent.Harness, Model: was.Agent.Model, WorkerModel: was.Agent.WorkerModel,
-		Accounts: slices.Clone(was.Agent.Accounts), Auth: was.Agent.Auth, PaidKeys: was.Agent.PaidKeys, Confined: true,
+		Accounts: slices.Clone(was.Agent.Accounts), Auth: cmp.Or(auth, was.Agent.Auth), PaidKeys: was.Agent.PaidKeys, Confined: true,
 	}
 	declareHub(&bot.Spec)
 	for _, host := range errandHosts {
@@ -98,9 +99,10 @@ func errandBot(name string, of Described, soul, instructions string) declared.Bo
 }
 
 // DeclareErrand writes the Bot name that does errands of the owner's Bot
-// of, with soul and instructions, as that Bot is now. A Bot of the name
-// is stopped first, and keeps its workspace.
-func (c *Client) DeclareErrand(ctx context.Context, name, of, soul, instructions string) error {
+// of, with soul and instructions, as that Bot is now. auth is how it
+// reaches its model, and the owner's bot's where it is empty. A Bot of
+// the name is stopped first, and keeps its workspace.
+func (c *Client) DeclareErrand(ctx context.Context, name, of, soul, instructions string, auth declared.AgentAuth) error {
 	if err := c.requires(ctx, confinedSince); err != nil {
 		return err
 	}
@@ -108,7 +110,7 @@ func (c *Client) DeclareErrand(ctx context.Context, name, of, soul, instructions
 	if err != nil {
 		return err
 	}
-	bot := errandBot(name, owners, soul, instructions)
+	bot := errandBot(name, owners, soul, instructions, auth)
 	held, err := c.Describe(ctx, name)
 	if errors.Is(err, ErrNotFound) {
 		_, err = c.Create(ctx, OfBot(bot))

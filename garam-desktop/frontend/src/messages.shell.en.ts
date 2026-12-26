@@ -64,7 +64,21 @@ export const shellEn = {
   "update.turnOn": "Update",
   "update.wentBack":
     "Version {version} didn’t start, so you’re on the version before it.",
+  "update.daemonWentBack":
+    "The service that runs your bots didn’t start as version {version}, so it runs the version before it.",
+  "update.daemonAgain": "The service is starting as the new version again.",
+  "update.missed": "garam couldn’t change to version {version}.",
   "update.tryAgain": "Try again",
+  "update.later": "Later",
+  "update.finishing":
+    "Finishing what your bots asked of the app. You can go on working.",
+  "update.waiting":
+    "It changes once what you have open or are sending is done.",
+  "update.changing": "Changing to garam {version}…",
+  "update.unsaved.about":
+    "If you update now, what you wrote in Cowork that couldn’t be saved is gone.",
+  "update.unsaved.go": "Update anyway",
+  "update.managed": "This PC’s administrator manages its updates.",
   "update.signed": "Signed on {date}.",
   "update.urgent": "Please don’t wait with this one: {why}",
   "update.turnedOn": "The app opens as this version the next time.",
@@ -164,6 +178,8 @@ export const shellEn = {
     "The download didn’t finish. It goes on where it stopped the next time.",
   "error.update.launcher":
     "This PC couldn’t get ready to change versions. Try again later.",
+  "error.update.reopen":
+    "garam couldn’t come up again while it changed versions. Close this window and open garam again.",
   "error.update.clock":
     "This PC’s date is before the day the new version was signed. Check the PC’s clock.",
   "error.update.unreadable":

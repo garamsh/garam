@@ -641,6 +641,39 @@ test("the message a bot went on to another account with says so in one line", ()
   expect(screen.queryByText(/Switched to/)).toBeNull();
 });
 
+test("a message whose task ran again from its start says so in one line", () => {
+  const draw = (restarted?: boolean) =>
+    render(
+      <Transcript
+        entries={
+          [
+            {
+              id: "1",
+              sender: "me",
+              recipient: "jin",
+              body: "hi",
+              task: "done",
+              restarted,
+            },
+            { id: "2", sender: "jin", recipient: "me", body: "the answer" },
+          ] as never
+        }
+        left="jin"
+        names={(id) => id}
+      />,
+    );
+
+  draw(true);
+  expect(
+    screen
+      .getByText("Started again")
+      .compareDocumentPosition(screen.getByText("the answer")),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  cleanup();
+  draw();
+  expect(screen.queryByText("Started again")).toBeNull();
+});
+
 test("a message that waits for a model key or its engine says so in one line", () => {
   for (const [reason, line] of Object.entries({
     modelKeysUnlisted: "Waiting: the keys can’t be read yet",

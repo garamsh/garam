@@ -48,6 +48,7 @@ type Client interface {
 	DeclareHub(ctx context.Context, bot string) error
 	ToolCalls(ctx context.Context, wait time.Duration) ([]v1alpha1.ToolCall, error)
 	AnswerToolCall(ctx context.Context, id string, answer v1alpha1.ToolAnswer) error
+	HandOverToolCalls(ctx context.Context) error
 }
 
 // Participants is the bots whose entry is put the list.
@@ -63,21 +64,34 @@ type Errands interface {
 	Call(ctx context.Context, bot, task, name string, arguments json.RawMessage) (hubtool.Answer, error)
 }
 
+// Outside admits the calls of the confined Bots that do the requests
+// from outside, which are made as the owner's bot they work for.
+// outside.Service is it.
+type Outside interface {
+	Admit(ctx context.Context, bot, task, name string) (owner string, confined bool, err error)
+}
+
 // Option sets what New is not given positionally.
 type Option func(*Server)
 
 // WithErrands has the calls of an errand's bot answered by errands.
 func WithErrands(errands Errands) Option { return func(s *Server) { s.errands = errands } }
 
+// WithOutside has the calls of a request's confined Bot admitted by
+// outside.
+func WithOutside(outside Outside) Option { return func(s *Server) { s.outside = outside } }
+
 // Server serves the hub's tools to the bots at the daemon.
 type Server struct {
 	errands      Errands
+	outside      Outside
 	tools        bottool.Service
 	participants Participants
 	client       Client
 	sleep        place.Sleep
 	republish    time.Duration
 	check        time.Duration
+	hand         hand
 }
 
 // New returns the Server of tools, which puts each bot's list on the
@@ -87,6 +101,7 @@ func New(tools bottool.Service, participants Participants, client Client, sleep 
 		tools: tools, participants: participants, client: client, sleep: sleep,
 		republish: republishEvery, check: checkEvery,
 	}
+	s.hand.cut, s.hand.cutAll = context.WithCancel(context.Background())
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -123,7 +138,7 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 	// due is when the lists are put next; the zero time is now.
 	var due, checked time.Time
 	var last followed
-	for ctx.Err() == nil {
+	for s.hand.serves(ctx) {
 		select {
 		case p := <-done:
 			publishing = false
@@ -137,7 +152,7 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 			publishing = true
 			running.Go(func() { done <- s.publish(ctx) })
 		}
-		calls, err := s.client.ToolCalls(ctx, min(v1alpha1.MaxToolCallsWait*time.Second, s.republish, s.check))
+		err := s.poll(ctx, min(v1alpha1.MaxToolCallsWait*time.Second, s.republish, s.check), failed)
 		if err != nil {
 			if ctx.Err() != nil {
 				return
@@ -154,14 +169,27 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 			}
 			continue
 		}
-		for _, call := range calls {
-			running.Go(func() {
-				if err := s.answer(ctx, call); err != nil && ctx.Err() == nil {
-					failed(err)
-				}
-			})
-		}
 	}
+	s.hand.calls.Wait()
+}
+
+// poll takes the calls that wait and answers each beside the next poll.
+// It takes none while the tools are handed over.
+func (s *Server) poll(ctx context.Context, wait time.Duration, failed func(error)) error {
+	s.hand.polls.Lock()
+	defer s.hand.polls.Unlock()
+	if s.hand.over() != nil {
+		return nil
+	}
+	calls, err := s.client.ToolCalls(ctx, wait)
+	for _, call := range calls {
+		s.hand.calls.Go(func() {
+			if err := s.answer(ctx, call); err != nil && ctx.Err() == nil {
+				failed(err)
+			}
+		})
+	}
+	return err
 }
 
 // settle answers when the lists are put next, after p, and what they
@@ -345,7 +373,7 @@ func fit(tools []bottool.Tool) (v1alpha1.ToolList, int) {
 func (s *Server) answer(ctx context.Context, call v1alpha1.ToolCall) error {
 	ctx, cancel := context.WithDeadline(ctx, call.Deadline)
 	defer cancel()
-	err := s.client.AnswerToolCall(ctx, call.ID, toolAnswer(s.called(ctx, call)))
+	err := s.client.AnswerToolCall(ctx, call.ID, toolAnswer(s.hand.unlessCut(ctx, func(ctx context.Context) bottool.Answer { return s.called(ctx, call) })))
 	// A call that ended before its answer is the harness's to retry.
 	if err != nil && !errors.Is(err, place.ErrNotFound) {
 		return fmt.Errorf("answer %s's call of %s: %w", call.Bot, call.Name, err)
@@ -355,7 +383,8 @@ func (s *Server) answer(ctx context.Context, call v1alpha1.ToolCall) error {
 
 // called does call. Whose a call is comes before what it calls: where
 // that cannot be told it is refused, so an errand's bot is never
-// answered as one of the owner's.
+// answered as one of the owner's. A confined Bot's call is admitted
+// first, and then made as the owner's bot.
 func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Answer {
 	if call.Tool != bottool.Entry {
 		return bottool.Answer{Text: fmt.Sprintf("the hub serves no tools entry %q", call.Tool), Failed: true}
@@ -373,7 +402,17 @@ func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Ans
 			return bottool.Answer{Text: a.Text, Structured: a.Structured}
 		}
 	}
-	return s.tools.Call(ctx, bottool.Call{Bot: call.Bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
+	bot := call.Bot
+	if s.outside != nil {
+		owner, confined, err := s.outside.Admit(ctx, call.Bot, call.Task, call.Name)
+		if err != nil {
+			return bottool.Answer{Text: err.Error(), Failed: true}
+		}
+		if confined {
+			bot = owner
+		}
+	}
+	return s.tools.Call(ctx, bottool.Call{Bot: bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
 }
 
 // toolAnswer is a as MCP's CallToolResult. An answer too large for the

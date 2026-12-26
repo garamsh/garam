@@ -22,6 +22,49 @@ func (w *works) ServiceShutdown() error {
 	return nil
 }
 
+// carries is a service that another app goes on with.
+type carries struct {
+	works
+	handed atomic.Bool
+	hangs  chan struct{}
+}
+
+func (c *carries) HandOver() {
+	c.handed.Store(true)
+	if c.hangs != nil {
+		<-c.hangs
+	}
+}
+
+func TestBackground_HandsOverEachPartOnceAndWaitsForNoneTooLong(t *testing.T) {
+	ready := make(chan struct{})
+	close(ready)
+	b := newBackground(ready)
+	w, c, stuck := &works{}, &carries{}, &carries{hangs: make(chan struct{})}
+	for _, s := range []beginner{w, c, stuck} {
+		b.of(s)
+	}
+	for _, part := range b.parts {
+		if err := part.ServiceStartup(t.Context(), application.ServiceOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.handOver(100 * time.Millisecond)
+	if !w.ended.Load() || !c.handed.Load() || c.ended.Load() {
+		t.Fatal("a part was not ended in its way")
+	}
+	close(stuck.hangs)
+	w.ended.Store(false)
+	for _, part := range b.parts {
+		if err := part.ServiceShutdown(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if w.ended.Load() || c.ended.Load() {
+		t.Fatal("a part was ended twice")
+	}
+}
+
 func TestOnceReady_BeginsOnceTheAppIsReadyAndNotBefore(t *testing.T) {
 	ready := make(chan struct{})
 	w := &works{}

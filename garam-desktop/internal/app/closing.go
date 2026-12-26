@@ -27,6 +27,9 @@ type ClosingService struct {
 	watching, asked, heard, closing bool
 	// signalled says a signal asked for the end, which nothing holds.
 	signalled bool
+	// changing says that another app is being started in this one's
+	// place, for which the window stays, and changed that this is over.
+	changing, changed bool
 }
 
 // NewClosingService asks the page with ask, quiet where it is not to ask
@@ -66,6 +69,13 @@ func WithRun(run closingRun) ClosingOption {
 //
 //wails:ignore
 func (s *ClosingService) Hold() bool {
+	s.mu.Lock()
+	changing, changed := s.changing && !s.signalled, s.changed
+	s.mu.Unlock()
+	if changing || changed {
+		// The run was told of the end already.
+		return changing
+	}
 	if s.held() {
 		s.ask(false)
 		return true
@@ -91,7 +101,7 @@ func (s *ClosingService) held() bool {
 //wails:ignore
 func (s *ClosingService) Signal() {
 	s.mu.Lock()
-	wait := s.watching && !s.signalled
+	wait := s.watching && !s.signalled && !s.changing && !s.changed
 	s.signalled = true
 	s.mu.Unlock()
 	s.run.Ends()
@@ -101,6 +111,28 @@ func (s *ClosingService) Signal() {
 	}
 	s.ask(true)
 	time.AfterFunc(quitWait, s.quit)
+}
+
+// Changes holds the window until another app shows itself in its place:
+// the page wrote what it holds, and is asked no more. The app was told
+// to end.
+//
+//wails:ignore
+func (s *ClosingService) Changes() {
+	s.mu.Lock()
+	s.changing = true
+	s.mu.Unlock()
+	s.run.Ends()
+}
+
+// Follows lets the window go, since another app took its place, or
+// since none did and this one holds its data no more.
+//
+//wails:ignore
+func (s *ClosingService) Follows() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.changing, s.changed = false, true
 }
 
 // Watch says the page listens for [AppClosing].

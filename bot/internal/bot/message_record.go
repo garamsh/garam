@@ -40,6 +40,8 @@ type MessageRecord struct {
 	LoginEnded bool `json:"loginEnded,omitempty"`
 	// MovedTo is the engine account the Bot had gone on to by itself when the message's task ran (MSG-13).
 	MovedTo string `json:"movedTo,omitempty"`
+	// Restarted is set where the task ran again from its start, for the session its run was in is gone (MSG-15).
+	Restarted bool `json:"restarted,omitempty"`
 	// MovedBack is set where MovedTo is the account the Bot runs on with no usage limit reached. It is back
 	// there only once a task was done on it, so until then the move is nobody's to hear (Moved).
 	MovedBack bool `json:"movedBack,omitempty"`
@@ -237,6 +239,8 @@ func (r *MessageRecords) Answer(id, retry string, tried []string) error {
 const (
 	// actedFile holds the identifier of the last message whose task called a tool. The host alone writes it.
 	actedFile = ".acted"
+	// givenFile names the run an adapter was last given, or was seen to have. The host alone writes it.
+	givenFile = ".given"
 	// loginStoppedFile is there from when the daemon stops the Bot's workspace over its engine's login
 	// until the host has dealt with the run that was cut short. The daemon alone makes it.
 	loginStoppedFile = ".login-stopped"
@@ -435,6 +439,34 @@ func (r *MessageRecords) dropEnds(ends []agent.Event, runs []string) error {
 
 // Acted records that the task of id called a tool, so that a later host knows it too.
 func (r *MessageRecords) Acted(id string) error { return r.note(actedFile, id) }
+
+// Gave records that an adapter has run, a run of the message id, and so that a later host knows it too.
+// anew says that it was given to a session that held no task: where the run had been given before, that one is
+// gone and the task runs from its start again, which the record then says.
+func (r *MessageRecords) Gave(id, run string, anew bool) error {
+	before, err := os.ReadFile(filepath.Join(r.dir, givenFile))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read which run was given last: %w", err)
+	}
+	if string(before) != run {
+		return r.note(givenFile, run)
+	}
+	if !anew {
+		return nil
+	}
+	record, err := r.Get(id)
+	if errors.Is(err, ErrNoMessage) {
+		return nil
+	}
+	if err != nil || record.Restarted || record.Outcome != "" {
+		return err
+	}
+	record.Restarted = true
+	if err := r.replace(record); err != nil {
+		return fmt.Errorf("keep that the task of the message %s runs again: %w", id, err)
+	}
+	return nil
+}
 
 // Moved is the account the message's task moved to by itself, empty for none and for a way back that no
 // completed task has borne out.

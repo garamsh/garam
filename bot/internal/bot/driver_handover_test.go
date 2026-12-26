@@ -158,6 +158,7 @@ type handover struct {
 	adapter *told
 	place   *adapterPlace
 	inbox   string
+	kept    string // the folder of records
 	records *bot.MessageRecords
 	tasks   *taskReports
 	// source stands in for the inbox where it is set.
@@ -168,7 +169,8 @@ type handover struct {
 }
 
 func newHandover(t *testing.T, messages ...string) *handover {
-	h := &handover{T: t, adapter: &told{}, place: startAdapter(t), inbox: t.TempDir(), records: bot.NewMessageRecords(t.TempDir()), tasks: &taskReports{}}
+	kept := t.TempDir()
+	h := &handover{T: t, adapter: &told{}, place: startAdapter(t), inbox: t.TempDir(), kept: kept, records: bot.NewMessageRecords(kept), tasks: &taskReports{}}
 	h.place.mu.Lock()
 	h.place.adapter = h.adapter
 	h.place.mu.Unlock()
@@ -301,6 +303,81 @@ func TestDriver_ASecondRunOfAMessageGoesOnWithTheNextDriver(t *testing.T) {
 
 	assert.Equal(t, "one\n\ntwo", h.record("m1").Result)
 	assert.Equal(t, []string{"m1", "retry1.m1"}, h.adapter.ran())
+}
+
+// given reports whether the host kept that the adapter has run.
+func given(h *handover, run string) bool {
+	last, _ := os.ReadFile(filepath.Join(h.kept, ".given"))
+
+	return string(last) == run
+}
+
+func TestDriver_AMessageSaysThatItsTaskRanAgainFromItsStart(t *testing.T) {
+	for name, c := range map[string]struct {
+		lost, anotherHost, want bool
+		runs                    []string
+	}{
+		"its session is gone":                        {lost: true, want: true, runs: []string{"m1", "m1"}},
+		"its session is gone, and its host is":       {lost: true, anotherHost: true, want: true, runs: []string{"m1", "m1"}},
+		"the next host reads on in the same session": {anotherHost: true, runs: []string{"m1"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHandover(t, "m1", "m2")
+			h.start(driverBot(agentfake.Harness), nil)
+			h.eventually(h.adapter.runs1("m1"), "the task begins")
+			h.adapter.say("one")
+			assert.False(t, h.record("m1").Restarted, "a first run is no run again")
+			h.eventually(func() bool { return given(h, "m1") }, "its host keeps that it gave it")
+			if c.anotherHost {
+				h.stop()
+			}
+			if c.lost {
+				h.adapter.gone()
+			}
+			if c.anotherHost {
+				h.start(driverBot(agentfake.Harness), nil)
+				h.eventually(func() bool { return len(h.tasks.all()) > 1 }, "the next driver takes the message")
+			}
+			h.eventually(func() bool { return len(h.adapter.ran()) == len(c.runs) && h.adapter.runs1("m1")() }, "the task runs")
+			h.eventually(func() bool { return h.record("m1").Restarted == c.want }, "the message says so while it runs")
+			h.adapter.end(agent.OutcomeCompleted)
+			h.eventually(h.done("m1"), "the task ends")
+			assert.Equal(t, c.want, h.record("m1").Restarted)
+
+			h.eventually(h.adapter.runs1("m2"), "the next begins")
+			h.adapter.end(agent.OutcomeCompleted)
+			h.eventually(h.done("m2"), "and ends")
+			assert.False(t, h.record("m2").Restarted, "the next message's run is its first")
+			assert.Equal(t, append(c.runs, "m2"), h.adapter.ran())
+		})
+	}
+}
+
+func TestDriver_AFirstRunInANewSessionIsNoRunAgain(t *testing.T) {
+	h := newHandover(t, "m1")
+	h.start(driverBot(agentfake.Harness), nil)
+	h.eventually(h.adapter.runs1("m1"), "the task begins")
+	h.adapter.end(agent.OutcomeCompleted)
+	h.eventually(h.done("m1"), "it ends")
+	h.adapter.gone()
+	h.give("m2")
+	h.eventually(h.adapter.runs1("m2"), "the next begins in another session")
+	h.adapter.end(agent.OutcomeCompleted)
+	h.eventually(h.done("m2"), "and ends")
+	assert.False(t, h.record("m2").Restarted)
+}
+
+func TestDriver_ARunAtAnotherAccountIsNoRunAgainFromItsStart(t *testing.T) {
+	h := newHandover(t, "m1")
+	answerer(t, h.records, "m1", bot.RetryRun)
+	h.start(driverBot(agentfake.Harness), nil)
+	h.eventually(h.adapter.runs1("m1"), "the task begins")
+	h.adapter.say("the limit is reached")
+	h.adapter.end(agent.OutcomeFailed)
+	h.eventually(h.adapter.runs1("retry1.m1"), "it runs again")
+	h.adapter.end(agent.OutcomeCompleted)
+	h.eventually(h.done("m1"), "it ends")
+	assert.False(t, h.record("m1").Restarted)
 }
 
 // ended are the events a workspace's runner keeps of a task that ended.

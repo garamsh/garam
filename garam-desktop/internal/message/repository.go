@@ -118,6 +118,9 @@ type Repository interface {
 	// Moved keeps the engine account the bot had gone on to by itself
 	// when it handled the task id.
 	Moved(ctx context.Context, id, account string) error
+	// Restarted records that the task of the message ran again from its
+	// start.
+	Restarted(ctx context.Context, id string) error
 	// Finish ends the task id in state for reason and keeps reply, where there is
 	// one, in one step. It reports false, and keeps nothing, for a task
 	// that had ended.

@@ -140,6 +140,11 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 			return nil, err
 		}
 	}
+	if result.Restarted && !task.Restarted {
+		if err := s.repository.Restarted(ctx, id); err != nil {
+			return nil, err
+		}
+	}
 	if !result.NewsAt.IsZero() && !result.NewsAt.Equal(task.NewsAt) {
 		if err := s.repository.News(ctx, id, result.NewsAt); err != nil {
 			return nil, err
@@ -243,14 +248,9 @@ func (s *service) give(ctx context.Context, task Task, runs bool) error {
 	if err != nil {
 		return err
 	}
-	body, err := s.quoting(ctx, task.Message)
+	content, err := s.content(ctx, task.Message, unread)
 	if err != nil {
 		return err
-	}
-	content := input(task.Message.Sender, body, unread)
-	// A message near the longest a task takes goes without its quote.
-	if !s.bots.Fits(content) {
-		content = input(task.Message.Sender, task.Message.Body, unread)
 	}
 	files, err := s.uploads(ctx, task.Message)
 	if err != nil {
@@ -272,12 +272,33 @@ func (s *service) give(ctx context.Context, task Task, runs bool) error {
 	return err
 }
 
+// content is the input the task of m gives its bot. A request from
+// outside goes with the owner's instruction alone: no quote and no word
+// of the mail that waits, which the Bot that does it cannot read.
+func (s *service) content(ctx context.Context, m Message, unread int) (string, error) {
+	if m.Outside != "" {
+		return outsideInput(m.Sender, m.Body, m.Outside, m.OutsideCut), nil
+	}
+	body, err := s.quoting(ctx, m)
+	if err != nil {
+		return "", err
+	}
+	content := input(m.Sender, body, unread)
+	// A message near the longest a task takes goes without its quote.
+	if !s.bots.Fits(content) {
+		content = input(m.Sender, m.Body, unread)
+	}
+	return content, nil
+}
+
 // mayBegin says whether the task may begin now. An automation's may
 // where its bot's engine runs on an API key (ADR-0377), and waits where
 // the bot was given one that it has not started on. One the owner
-// runs again is the owner's press, and may.
+// runs again is the owner's press, and may. A request from outside is
+// not asked about here: the Bot that does it is another, and Bots
+// decides for it.
 func (s *service) mayBegin(ctx context.Context, task Task) (runs, waits bool, err error) {
-	if s.engines == nil || task.Message.Automation == "" || task.Message.RepliedTo != "" {
+	if s.engines == nil || task.Message.Automation == "" || task.Message.RepliedTo != "" || task.Message.Outside != "" {
 		return true, false, nil
 	}
 	runs, err = s.engines.RunsUnattended(ctx, task.Bot)
@@ -350,13 +371,13 @@ func whyFailed(reason string) string {
 	return "[The task failed: " + reason + ".]"
 }
 
-// fail ends a task the daemon will not run, and answers its reason, so
-// that it is reported.
+// fail ends a task the daemon will not run, keeping the word of a
+// Refused, and answers its reason, so that it is reported.
 func (s *service) fail(ctx context.Context, id string, reason error) error {
 	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
 		return errors.Join(reason, err)
 	}
-	if _, err := s.repository.Finish(ctx, id, TaskFailed, "", nil); err != nil {
+	if _, err := s.repository.Finish(ctx, id, TaskFailed, reasonOf(reason), nil); err != nil {
 		return errors.Join(reason, err)
 	}
 	return reason

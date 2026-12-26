@@ -921,13 +921,33 @@ hub decides is how a bot reaches them:
   files whose head is the spec, held to an allow list (ADR-0320, which
   supersedes decision 17). No message starts one in the first release
   (ADR-0320 §Errata).
-- **Decided, not built: a request from outside starts an automation** in
-  place of a schedule
-  ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)),
-  for a personal bot on an API key. garam-server takes it and checks its
-  signature, and the PC fetches one at a time for each bot. A confined
-  Bot of its own reads it as material, with the outputs the automation
-  allows and no other tool.
+- **A request from outside is read by a confined Bot**
+  ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)).
+  Nothing sends such a message yet. It is an automation's firing that
+  keeps the request apart from the owner's instruction, and
+  `internal/outside` stands between delivery and the daemon so that the
+  request never reaches the owner's bot.
+  - Each runs in a Bot of its own, confined as an errand's is, that
+    runs on a model key alone and has the role, soul, instructions,
+    skills, engine and model of the owner's bot. It is told in words of
+    its own what it is on, and is deleted when its message has ended.
+  - The request reaches it quoted, as material, without its control,
+    direction and invisible characters. What the owner writes afterwards does not
+    carry it.
+  - Its tools are those of the outputs the automation allows, and
+    `name_work`; tools allowed by name, and allowing all, are not read.
+    The hub checks that again at each call and makes the call as the
+    owner's bot.
+  - A bot in an organization is given none, asked before the Bot is
+    declared and at each call.
+  - What passes by itself waits in the app, for a day at most; what
+    does not ends at once and keeps its reason. A given one runs for a
+    day at most. Neither day ends anything in the first minutes after
+    the app starts. A bot with no key it can come to run on does not
+    wait for one.
+- **Decided, not built:** `webhook: true` takes the place of an
+  automation's schedule; garam-server takes the request and checks its
+  signature, and the PC fetches one at a time for each bot (ADR-0428).
 - A bot's own permissions are the Bots screen's Permissions tab, served
   by `BotPermissionService` over `internal/permission/`: who holds a
   standing allow to chat with, mail and wake the bot, made or taken back

@@ -10,8 +10,10 @@ import { DaemonSection } from "./DaemonSection";
 import { useFormat, useT } from "./i18n";
 import { LeftFolders } from "./LeftFolders";
 import type { Core } from "./place";
-import { packageWhy, useReady } from "./UpdateNotice";
-import { useUpdates } from "./updates";
+import type { Word } from "./messages.en";
+import { packageHow, packageWhy, useChanging, useReady } from "./UpdateNotice";
+import { useUpdates, type WentBackNow } from "./updates";
+import { useVersionChange } from "./VersionChange";
 
 // Settings › Advanced, its updates: whether the app looks for a newer
 // release, and what it found.
@@ -22,6 +24,7 @@ export function Advanced({
     Core,
     | "openLink"
     | "daemonStatus"
+    | "participants"
     | "startService"
     | "setDeveloperMode"
     | "leftFolders"
@@ -30,7 +33,7 @@ export function Advanced({
   >;
 }) {
   const t = useT();
-  const { checks, setChecks, checked, checkNow, prepared, wentBack, tryAgain } =
+  const { checks, setChecks, checked, checkNow, prepared, app, daemon } =
     useUpdates();
   const found = checked?.state === "found" ? checked.update : undefined;
   const fromPackage =
@@ -52,30 +55,16 @@ export function Advanced({
     <div className="flex flex-col gap-8">
       <SettingsSection title={t("advanced.updates")}>
         <SettingsGroup>
-          {wentBack && (
-            <SettingsRow
-              title={t("update.wentBack", { version: wentBack.from })}
-              detail={
-                (wentBack.again || wentBack.failed) && (
-                  <>
-                    {wentBack.again && <p>{t("update.turnedOn")}</p>}
-                    {wentBack.failed && (
-                      <p role="alert" className="text-danger">
-                        {t("update.failed", { reason: wentBack.failed })}
-                      </p>
-                    )}
-                  </>
-                )
-              }
-              wrap
-            >
-              {!wentBack.again && (
-                <SettingsButton onClick={tryAgain}>
-                  {t("update.tryAgain")}
-                </SettingsButton>
-              )}
-            </SettingsRow>
-          )}
+          <WentBackRow
+            of={app}
+            title="update.wentBack"
+            again="update.turnedOn"
+          />
+          <WentBackRow
+            of={daemon}
+            title="update.daemonWentBack"
+            again="update.daemonAgain"
+          />
           <SettingsRow id="updates" title={t("advanced.checks")}>
             <SettingsSwitch
               label={t("advanced.checks")}
@@ -101,7 +90,11 @@ export function Advanced({
                     <Brought />
                     {fromPackage && (
                       <p>
-                        {t(found.viaSystem ? "update.system" : "update.verify")}
+                        {t(
+                          packageHow(found) === "update.install"
+                            ? "update.verify"
+                            : packageHow(found),
+                        )}
                       </p>
                     )}
                   </div>
@@ -110,14 +103,16 @@ export function Advanced({
               wrap
             >
               <div className="flex gap-2">
-                {found?.available && fromPackage && !found.viaSystem && (
-                  <SettingsButton
-                    variant="default"
-                    onClick={() => core.openLink(found.downloadUrl)}
-                  >
-                    {t("advanced.download")}
-                  </SettingsButton>
-                )}
+                {found?.available &&
+                  fromPackage &&
+                  packageHow(found) === "update.install" && (
+                    <SettingsButton
+                      variant="default"
+                      onClick={() => core.openLink(found.downloadUrl)}
+                    >
+                      {t("advanced.download")}
+                    </SettingsButton>
+                  )}
                 <SettingsButton
                   disabled={checked?.state === "checking"}
                   onClick={() => checkNow()}
@@ -135,12 +130,52 @@ export function Advanced({
   );
 }
 
+// A version that did not start here, and the way to try it again.
+function WentBackRow({
+  of: { back, tryAgain },
+  title,
+  again,
+}: {
+  of: WentBackNow;
+  title: Word;
+  again: Word;
+}) {
+  const t = useT();
+  if (!back) return null;
+  return (
+    <SettingsRow
+      title={t(title, { version: back.from })}
+      detail={
+        (back.again || back.failed) && (
+          <>
+            {back.again && <p>{t(again)}</p>}
+            {back.failed && (
+              <p role="alert" className="text-danger">
+                {t("update.failed", { reason: back.failed })}
+              </p>
+            )}
+          </>
+        )
+      }
+      wrap
+    >
+      {!back.again && (
+        <SettingsButton onClick={tryAgain}>
+          {t("update.tryAgain")}
+        </SettingsButton>
+      )}
+    </SettingsRow>
+  );
+}
+
 // The version the app brought by itself, or why it brought none.
 function Brought() {
   const t = useT();
   const format = useFormat();
   const ready = useReady();
-  const { checked, prepared, turnOn, turnOnFailed } = useUpdates();
+  const { checked, prepared } = useUpdates();
+  const { changing, change } = useVersionChange();
+  const says = useChanging();
   if (!prepared || checked?.state !== "found") return null;
   if (prepared.state === "preparing") return <p>{t("update.preparing")}</p>;
   if (prepared.state === "failed")
@@ -166,14 +201,19 @@ function Brought() {
           }),
         })}
       </p>
-      {!update.turnedOn && (
-        <SettingsButton className="self-start" onClick={turnOn}>
-          {t("update.turnOn")}
-        </SettingsButton>
-      )}
-      {turnOnFailed && (
-        <p role="alert" className="text-danger">
-          {t("update.failed", { reason: turnOnFailed })}
+      <SettingsButton
+        className="self-start"
+        disabled={changing.at !== "none"}
+        onClick={() => change(update.version)}
+      >
+        {t("update.turnOn")}
+      </SettingsButton>
+      {says && (
+        <p
+          role={changing.at === "none" ? "alert" : "status"}
+          className={changing.at === "none" ? "text-danger" : undefined}
+        >
+          {says}
         </p>
       )}
     </>

@@ -254,6 +254,14 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if !s.Fits(d.Body) {
 		return Message{}, ErrBody
 	}
+	if d.Outside != "" {
+		if d.Automation == "" || d.Sender != participant.OwnerID || d.Kind != KindChat {
+			return Message{}, ErrOutside
+		}
+		if !s.bots.Fits(outsideInput(d.Sender, d.Body, d.Outside, d.OutsideCut)) {
+			return Message{}, ErrBody
+		}
+	}
 	uploads, err := checkFiles(d)
 	if err != nil {
 		return Message{}, err
@@ -280,6 +288,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 
 	m := s.message(d.Kind, sender.ID, recipient.ID, d.Body, d.RepliedTo)
 	m.Uploads, m.Automation = uploads, d.Automation
+	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
 	m.Own = d.Own && sender.ID == participant.OwnerID
 	m.ForOrganization = d.ForOrganization && sender.ID == participant.OwnerID
 	for _, u := range uploads {
@@ -326,6 +335,10 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 	if d.Sender != participant.OwnerID || first.Sender != d.Sender ||
 		first.Kind != KindChat || first.Recipient != d.Recipient {
 		return Draft{}, errorx.Wrap(ErrUnknown, fmt.Sprintf("send %q again", d.Again))
+	}
+	// The request was answered once, or refused; it is not run again.
+	if first.Outside != "" {
+		return Draft{}, errorx.Wrap(ErrOutside, fmt.Sprintf("send %q again", d.Again))
 	}
 	to := first.Recipient
 	if first.Group != "" {

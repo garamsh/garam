@@ -256,6 +256,7 @@ func messagesAnswerStart(t *testing.T) {
 
 	run(t, "task", "start", bot, "Works again", "--message", id)
 	assert.Equal(t, began, messageOf(t, bot, id).StartedAt, "a task that begins again keeps the first start (MSG-11)")
+	assert.False(t, messageOf(t, bot, id).Restarted, "a start that is told once more is no other run (MSG-15)")
 
 	run(t, "message", bot, id, v1alpha1.OutcomeDone, "hi")
 	assert.Equal(t, began, messageOf(t, bot, id).StartedAt, "a done message keeps its start (MSG-11)")

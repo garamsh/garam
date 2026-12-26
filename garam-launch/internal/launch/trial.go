@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 )
 
 func (l *Launcher) partDir(part Part) string { return filepath.Join(l.places.State, string(part)) }
@@ -80,14 +79,19 @@ func (l *Launcher) cutOff(part Part, run *Run) bool {
 	return run.Session == "" || run.Session != now
 }
 
-// judge undoes the version on trial at its second bad end, and answers
-// what it undid.
-func (p *PartState) judge(now time.Time) *Refusal {
-	if p.Trial == nil || p.Trial.BadEnds < badEnds {
+// judge undoes the version on trial at its second bad end, or at the
+// first after a press, and answers what it undid. Where the press never
+// came as far as a trial, as with a launcher that ended while it copied
+// the data, nothing is known of the version: this start passes it over.
+func (l *Launcher) judge(part Part, p *PartState) *Refusal {
+	if part == App {
+		p.over = l.follows.undoes
+	}
+	if p.Trial == nil || p.Trial.BadEnds < badEnds && (part != App || p.Trial.Version != l.follows.undoes) {
 		return nil
 	}
-	undone := Refusal{Version: p.Trial.Version, At: now, Ready: p.Trial.Ready}
+	undone := Refusal{Version: p.Trial.Version, At: l.now(), Ready: p.Trial.Ready}
 	p.Refused = append(p.Refused, undone)
-	p.Trial = nil
+	p.Trial = p.Trial.Over
 	return &undone
 }

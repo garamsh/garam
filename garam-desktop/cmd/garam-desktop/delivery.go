@@ -41,6 +41,8 @@ type delivery struct {
 	// errands runs the tasks given to the owner's personal bots
 	// (ADR-0398).
 	errands *errand.Service
+	// sweep removes what requests from outside left in an earlier run.
+	sweep func(context.Context)
 	// running is done once the errands at work have stopped.
 	running sync.WaitGroup
 }
@@ -55,6 +57,7 @@ func (d *delivery) ServiceStartup(ctx context.Context, _ application.ServiceOpti
 	go d.tools.Run(ctx, func(err error) { log.Print(err) })
 	go d.carry(ctx)
 	d.running.Go(func() { d.errands.Run(ctx, func(err error) { log.Print(err) }) })
+	d.running.Go(func() { d.sweep(ctx) })
 	go d.presence.Run(ctx, func(err error) { log.Print(err) })
 	return nil
 }
@@ -69,6 +72,10 @@ func (d *delivery) ServiceShutdown() error {
 	}
 	return nil
 }
+
+// HandOver is the end where another app follows, which goes on telling
+// garam of this PC's bots.
+func (d *delivery) HandOver() { d.running.Wait() }
 
 // carry reads where each registration stands, binds each registered
 // bot's app connections, carries each registered bot's mail with the

@@ -88,6 +88,20 @@ export function HeldFor({
   return createElement(Account.Provider, { value: owner }, children);
 }
 
+// The name everything held goes to another window under (use-handed.ts).
+export const HELD = "held";
+
+// Everything held, and what puts it back in a page that is not drawn yet.
+export const heldNow = () => ({ values, scrolls });
+export function holdAgain(held: {
+  values: ReadonlyMap<string, unknown>;
+  scrolls: ReadonlyMap<string, number>;
+}) {
+  for (const [name, value] of held.values) values.set(name, value);
+  for (const [name, at] of held.scrolls) scrolls.set(name, at);
+  changed();
+}
+
 // Drops everything held. An app calls it as the person signs out.
 export function forgetHeld() {
   values.clear();

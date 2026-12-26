@@ -63,7 +63,21 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "update.turnOn": "업데이트",
   "update.wentBack":
     "새 버전 {version}이(가) 켜지지 않아 앞 버전으로 실행 중입니다.",
+  "update.daemonWentBack":
+    "봇을 돌리는 서비스가 새 버전 {version}에서 켜지지 않아 앞 버전으로 돌고 있습니다.",
+  "update.daemonAgain": "서비스를 새 버전으로 다시 켜고 있습니다.",
+  "update.missed": "새 버전 {version}(으)로 바꾸지 못했습니다.",
   "update.tryAgain": "다시 시도",
+  "update.later": "나중에",
+  "update.finishing":
+    "봇이 앱에 맡긴 일을 마치는 중입니다. 계속 쓰셔도 됩니다.",
+  "update.waiting":
+    "열어 둔 창이나 보내고 있는 것이 끝나면 새 버전으로 바뀝니다.",
+  "update.changing": "garam {version}(으)로 바꾸고 있습니다…",
+  "update.unsaved.about":
+    "지금 업데이트하면 Cowork에 쓴 글 가운데 저장하지 못한 것이 사라집니다.",
+  "update.unsaved.go": "그래도 업데이트",
+  "update.managed": "이 PC의 관리자가 업데이트를 관리합니다.",
   "update.signed": "{date}에 서명된 버전입니다.",
   "update.urgent": "미루지 않는 것이 좋습니다: {why}",
   "update.turnedOn": "다음에 앱을 열면 이 버전으로 열립니다.",
@@ -165,6 +179,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "내려받기가 끝나지 않았습니다. 다음에 멈춘 곳부터 이어 받습니다.",
   "error.update.launcher":
     "이 PC에서 버전을 바꿀 준비를 하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+  "error.update.reopen":
+    "버전을 바꾸다가 garam을 다시 띄우지 못했습니다. 이 창을 닫고 garam을 다시 열어 주세요.",
   "error.update.clock":
     "이 PC의 날짜가 새 버전이 서명된 날짜보다 이릅니다. PC의 시계를 확인해 주세요.",
   "error.update.unreadable":

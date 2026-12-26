@@ -2,7 +2,6 @@ package kube_test
 
 import (
 	"context"
-	"slices"
 	"testing"
 	"time"
 
@@ -12,14 +11,12 @@ import (
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	apiextv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/rest"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/declaration/kube"
@@ -105,6 +102,24 @@ func TestApply_RemovesWhatALaterGenerationDropsFromAnObjectItCreated(t *testing.
 		assert.NotContains(t, liveSpace(t, ns).Labels, "team",
 			"the create's fields were handed to the apply's entry, so the apply removes the label it dropped")
 	})
+}
+
+func TestApply_AConfinedBotLeftWithNoHostIsTakenAndItsOldHostGoes_CONF1(t *testing.T) {
+	confined := func(ns string, hosts ...string) *unstructured.Unstructured {
+		o := bot(t, ns, "mira", hosts...)
+		require.NoError(t, unstructured.SetNestedField(o.Object, true, specKey, "agent", "confined"))
+		return o
+	}
+	ns := namespace(t)
+	objects := started(t, cfg, ns)
+	require.NoError(t, objects.Create(context.Background(), confined(ns, "example.org")))
+
+	require.NoError(t, objects.Apply(context.Background(), confined(ns), heldAs(t, objects, ns, "mira", present)))
+
+	got := &botv1.Bot{}
+	require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: "mira"}, got))
+	assert.True(t, got.Spec.Agent.Confined)
+	assert.Empty(t, got.Spec.Permissions.Egress)
 }
 
 func TestApply_RevertsAHandEdit(t *testing.T) {
@@ -332,26 +347,6 @@ func TestChanged_IsSignalledOnAChangeToAnObjectOfADeclaredKind(t *testing.T) {
 	case <-time.After(eventually):
 		t.Fatal("no change was signalled")
 	}
-}
-
-// A cluster that never held, or whose administrator deleted, the definitions no installation reads runs the
-// connector as any other (garam ADR 0442 decision 2).
-func TestObjects_RunWhereTheClusterHoldsNoWorkspaceClassOrBotPoolDefinition(t *testing.T) {
-	read := []string{"Bot", workspaceKind}
-	definitions, err := readDefinitions()
-	require.NoError(t, err)
-	env := &envtest.Environment{CRDs: slices.DeleteFunc(definitions, func(d *apiextv1.CustomResourceDefinition) bool {
-		return !slices.Contains(read, d.Spec.Names.Kind)
-	})}
-	bare, err := env.Start()
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, env.Stop()) })
-	require.Len(t, env.CRDs, len(read))
-
-	objects := started(t, bare, "default")
-
-	require.NoError(t, objects.Create(context.Background(), space(t, "default", "c", false)))
-	heldAs(t, objects, "default", "c", present)
 }
 
 // TestObjects_RunUnderTheRoleConnectorMdStates runs every read and write as a ServiceAccount bound to

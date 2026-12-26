@@ -103,7 +103,7 @@ type Status struct {
 	// Objects are the own objects of the claimed namespaces, by namespace, kind and name.
 	Objects []Object
 	// DefinitionsRelease is the lowest release of interface 1 the declared kinds' definitions carry, and
-	// empty where the pass could not read it of all four (REP-12).
+	// empty where the pass could not read it of both kinds (REP-12).
 	DefinitionsRelease string
 	// TrustPolicyAccess is the right the connector holds on the cluster's TrustPolicy (REP-13), and
 	// TrustPolicy that policy's spec as the pass read it, nil where it holds no read or the cluster none.

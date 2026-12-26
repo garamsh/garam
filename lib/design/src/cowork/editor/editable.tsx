@@ -25,6 +25,7 @@ export function Editable({
   onChange,
   onKeyDown,
   onPasteLines,
+  onPasteOwn,
   onPasteFiles,
   onRefuseFiles,
   onClick,
@@ -41,6 +42,8 @@ export function Editable({
   // Text of several lines pasted here: the first joins this line and
   // the rest become lines of their own.
   onPasteLines?: (lines: string[]) => void;
+  // What this app copied, taken as what it was: true where it is taken.
+  onPasteOwn?: (data: DataTransfer) => boolean;
   // Files pasted here: they become lines of their own after this one.
   onPasteFiles?: (files: File[]) => void;
   // Files pasted where they are not taken, with no words beside them.
@@ -90,6 +93,7 @@ export function Editable({
 
   const paste = (event: ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
+    if (onPasteOwn?.(event.clipboardData)) return;
     const files = [...event.clipboardData.files];
     if (files.length && onPasteFiles) return onPasteFiles(files);
     const text = event.clipboardData.getData("text/plain");

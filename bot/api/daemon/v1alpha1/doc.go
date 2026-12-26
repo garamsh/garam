@@ -41,11 +41,10 @@ const (
 	MaxWait = 50
 )
 
-// The kinds of interface 1 the objects routes take.
+// The kinds of interface 1 the objects routes take, beside the old form's.
 const (
 	KindBot       = "Bot"
 	KindWorkspace = "Workspace"
-	KindBotPool   = "BotPool"
 )
 
 // Kinds are the kinds the objects routes take, in the order a list sorts them.

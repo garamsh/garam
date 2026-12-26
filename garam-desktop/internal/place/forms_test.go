@@ -158,7 +158,7 @@ func TestABotThatNamesNoClass(t *testing.T) {
 	bot := rawBot(t, "mira")
 	assert.Equal(t, "Art Director", bot.Spec.Persona.Role)
 	require.Len(t, bot.Spec.Workspaces, 1)
-	assert.Empty(t, bot.Spec.Workspaces[0].Template.Class)
+	assert.Empty(t, bot.OldForm.Classes)
 	cpu := bot.Spec.Workspaces[0].Template.Resources.CPU
 	require.NotNil(t, cpu)
 	assert.Equal(t, "4", cpu.String())

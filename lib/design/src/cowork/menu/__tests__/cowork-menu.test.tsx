@@ -60,4 +60,15 @@ describe("CoworkMenu", () => {
       screen.getAllByRole("region", { name: "Pages" })[1],
     ).toHaveTextContent("tree");
   });
+
+  it("has a row of the files only where the app has that screen", async () => {
+    draw();
+    expect(screen.queryByRole("button", { name: "Files" })).toBeNull();
+
+    const open = vi.fn();
+    draw({ files: { label: "Files", onSelect: open } });
+    await userEvent.click(screen.getByRole("button", { name: "Files" }));
+
+    expect(open).toHaveBeenCalledOnce();
+  });
 });

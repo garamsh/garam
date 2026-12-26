@@ -18,6 +18,9 @@ import (
 type Contacts interface {
 	List(ctx context.Context, bot string) (hubtool.ContactList, error)
 	Find(ctx context.Context, bot string, s hubtool.ContactSearch) (hubtool.ContactsFound, error)
+	// Lookup answers what stands at each of ids that bot is shown, by
+	// the id asked for.
+	Lookup(ctx context.Context, bot string, ids []string) (map[string]hubtool.Contact, error)
 	// Self answers how garam names bot.
 	Self(ctx context.Context, bot string) (string, error)
 	// TeamMail answers what was written to the teams bot receives for

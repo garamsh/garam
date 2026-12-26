@@ -77,6 +77,7 @@ const sent = {
   group: "",
   body,
   repliedTo: "",
+  Card: "",
   sentAt: "2026-12-11T10:00:00Z",
   state: State.StateSent,
 };

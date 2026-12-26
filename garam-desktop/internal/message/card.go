@@ -1,0 +1,54 @@
+package message
+
+import (
+	"context"
+	"errors"
+
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+)
+
+// OpenCardNote is put before the owner's message to a bot while a card
+// the bot asked is still open (ADR-0432).
+const OpenCardNote = "The card you asked them with is still open: they wrote this without answering it."
+
+// ErrNotTheirChat is a turn that is not of the owner's chat with the
+// bot.
+var ErrNotTheirChat = errors.New("that message is not of the owner's chat with the bot")
+
+// WithOpenCards has a bot told that a card it asked is still open.
+func WithOpenCards(open func(ctx context.Context, bot string) (bool, error)) Option {
+	return func(s *service) { s.openCard = open }
+}
+
+// Deciding implements Service.
+func (s *service) Deciding(f func() error) error {
+	s.deciding.Lock()
+	defer s.deciding.Unlock()
+	return f()
+}
+
+// Turn implements Service.
+func (s *service) Turn(ctx context.Context, id string) (Message, error) {
+	return s.repository.Message(ctx, id)
+}
+
+// Following implements Service. What the turn asked was bound to, the
+// next is: Own and Automation are copied from it.
+func (s *service) Following(asked Message, body, card, note string) (Message, error) {
+	if !OfOwnersChat(asked, asked.Recipient) {
+		return Message{}, ErrNotTheirChat
+	}
+	if !s.Fits(body) {
+		return Message{}, ErrBody
+	}
+	m := s.message(KindChat, participant.OwnerID, asked.Recipient, body, "")
+	m.Own, m.Automation, m.ForOrganization = asked.Own, asked.Automation, asked.ForOrganization
+	m.Card, m.CardNote = card, note
+	return m, nil
+}
+
+// OfOwnersChat says whether m is the owner's chat to bot, an
+// automation's firing included, and no request from outside.
+func OfOwnersChat(m Message, bot string) bool {
+	return m.Kind == KindChat && m.Sender == participant.OwnerID && m.Recipient == bot && m.Outside == ""
+}

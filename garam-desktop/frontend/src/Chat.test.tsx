@@ -115,6 +115,7 @@ const entry = (over: Partial<Entry>): Entry => ({
   group: "",
   body: "Hello",
   repliedTo: "",
+  Card: "",
   sentAt: "2026-12-11T10:00:00Z",
   state: State.StateSent,
   task: TaskState.$zero,
@@ -427,6 +428,7 @@ test("folds what a bot did for a message above its answer", async () => {
             recipient: "owner",
             body: "Here",
             repliedTo: "1",
+            Card: "",
             sentAt: "2026-12-11T10:01:05Z",
           }),
         ],
@@ -483,6 +485,7 @@ test("sends a message, waits and shows the reply as it arrives", async () => {
       recipient: "owner",
       body: "Hi Sam",
       repliedTo: "1",
+      Card: "",
     }),
   ];
   await act(() => vi.advanceTimersByTimeAsync(2_000));
@@ -616,6 +619,7 @@ test("opens the chat a click names at its message, and at the end once another a
       recipient: "owner",
       body: "Here is the plan",
       repliedTo: "1",
+      Card: "",
     }),
     entry({ id: "3", body: "Thanks" }),
   ];
@@ -767,6 +771,7 @@ test("lists only the bots the owner runs, and no person", async () => {
               group: "",
               body: "Hello",
               repliedTo: "",
+              Card: "",
               sentAt: "2026-12-11T10:00:00Z",
               state: State.StateSent,
             },
@@ -1597,6 +1602,7 @@ test("marks a message to a cluster bot a later one's answer passed by, and takes
       ...said,
       asked("4", "first", {
         repliedTo: id,
+        Card: "",
         sentAt: new Date().toISOString(),
       }),
     ];

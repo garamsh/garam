@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
+	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
@@ -27,6 +28,8 @@ type MessageService struct {
 	opens    Opens
 	cluster  ClusterChat
 	held     *bottool.HeldTasks
+	// cards are what bots ask the owner with; nil keeps none.
+	cards *cardask.Service
 	// granting runs the grant of a secret's use as the secrets do.
 	granting func(ctx context.Context, id string, grant func(context.Context) error) error
 	// chatsOpened holds the bots whose chats were opened, each with a
@@ -170,7 +173,13 @@ func (s *MessageService) DeleteChat(ctx context.Context, bot string) (message.De
 	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
 		return message.Deletion{}, err
 	}
-	return s.messages.DeleteChat(ctx, bot)
+	deleted, err := s.messages.DeleteChat(ctx, bot)
+	if err != nil || s.cards == nil {
+		return deleted, err
+	}
+	// After, so that what is held while the bot is being stopped is
+	// refused too, and a delete that fails refuses nothing.
+	return deleted, s.cards.Forget(ctx, bot)
 }
 
 // sendCluster says body to the bot placed on a cluster of org, as the
@@ -556,7 +565,11 @@ func (s *MessageService) MarkChatRead(ctx context.Context, with string) error {
 
 // HeldMessages answers the messages waiting for the owner.
 func (s *MessageService) HeldMessages(ctx context.Context) ([]message.Message, error) {
-	return s.messages.Held(ctx)
+	held, err := s.messages.Held(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return uncarded(ctx, s, cardask.RefHeldMessage, held, func(m message.Message) string { return m.ID })
 }
 
 // ApproveMessage sends the held message, once or granting it for good.
@@ -580,7 +593,10 @@ func (s *MessageService) HeldTasks(ctx context.Context) ([]bottool.HeldTask, err
 		// Held in the locked personal Cowork, which says so itself.
 		return []bottool.HeldTask{}, nil
 	}
-	return held, err
+	if err != nil {
+		return nil, err
+	}
+	return uncarded(ctx, s, cardask.RefHeldTask, held, func(t bottool.HeldTask) string { return t.ID })
 }
 
 // ApproveTask does the held task as its bot wrote it, once, and where
@@ -616,7 +632,10 @@ func (s *MessageService) HeldComments(ctx context.Context) ([]bottool.HeldCommen
 		// Held in the locked personal Cowork, which says so itself.
 		return []bottool.HeldComment{}, nil
 	}
-	return held, err
+	if err != nil {
+		return nil, err
+	}
+	return uncarded(ctx, s, cardask.RefHeldComment, held, func(c bottool.HeldComment) string { return c.ID })
 }
 
 // ApproveComment makes the held comment as its bot wrote it, once, and
@@ -639,7 +658,11 @@ func (s *MessageService) RefuseComment(ctx context.Context, id string) error {
 
 // GrantRequests answers the grant requests waiting for the owner.
 func (s *MessageService) GrantRequests(ctx context.Context) ([]message.Request, error) {
-	return s.messages.Requests(ctx)
+	open, err := s.messages.Requests(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return uncarded(ctx, s, cardask.RefGrant, open, func(r message.Request) string { return r.ID })
 }
 
 // ApproveGrantRequest grants what the request asks for.

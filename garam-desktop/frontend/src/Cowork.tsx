@@ -51,7 +51,7 @@ import {
 } from "./coworkCore";
 import { Trash } from "./CoworkDesk";
 import { skillsPort, useSkills, useSkillsEnv } from "./skillsPort";
-import { HomePane } from "./CoworkHomePane";
+import { FilesPane, HomePane } from "./CoworkHomePane";
 import { follows, type OfferViews, PageScreen } from "./CoworkPageScreen";
 import { kindIcon, TypePicker } from "./CoworkPicker";
 import {
@@ -72,7 +72,11 @@ import type { UnreadComments } from "./comments";
 import { useCommentEnv } from "./useCommentEnv";
 import { useTaskEnv } from "./useTaskEnv";
 
-type Place = { at: "home" } | { at: "page"; id: string } | { at: "trash" };
+type Place =
+  | { at: "home" }
+  | { at: "files" }
+  | { at: "page"; id: string }
+  | { at: "trash" };
 
 // What a space's Cowork keeps while its screen is down: the port, which
 // holds what was written and not yet kept, the place shown, opened again
@@ -795,6 +799,11 @@ function SpaceCowork({
             untitled: t("cowork.untitled"),
           }}
           recent={{ onSelect: () => go(null), current: place.at === "home" }}
+          files={{
+            label: t("cowork.files"),
+            onSelect: () => move({ at: "files" }),
+            current: place.at === "files",
+          }}
           favorites={pinned.map((p) => ({
             id: p.id,
             icon: p.drawer ? ArchiveIcon : kindIcon(port.stored(p.id)?.kind),
@@ -980,6 +989,15 @@ function SpaceCowork({
                 }}
               />
             </div>
+          ) : place.at === "files" ? (
+            <FilesPane
+              pages={Object.values(pages)}
+              read={read}
+              people={people.data ?? []}
+              failed={!read && failure !== undefined}
+              again={changed}
+              open={(id) => go(id)}
+            />
           ) : (
             <HomePane
               title={space === "" ? title : t("cowork.home")}

@@ -150,7 +150,12 @@ type HeldTasks struct {
 	// over are the approved ones that ended and could not be dropped,
 	// which deciding holds.
 	over map[string]bool
+	// notice is told of each new one kept, nil for none.
+	notice func(ctx context.Context, bot, id string, comment bool)
 }
+
+// OnHeld has f told of each task and comment as it is kept to wait.
+func (h *HeldTasks) OnHeld(f func(ctx context.Context, bot, id string, comment bool)) { h.notice = f }
 
 // NewHeldTasks returns the held tasks of the bots that work in coworks,
 // kept in store. registered says whether a bot is registered with an
@@ -242,13 +247,19 @@ func (h *HeldTasks) hold(ctx context.Context, k keptTask) error {
 	if waits, err := k.again(all); waits || err != nil {
 		return err
 	}
-	return h.change(ctx, func(all []keptTask) ([]keptTask, error) {
+	added := false
+	err = h.change(ctx, func(all []keptTask) ([]keptTask, error) {
 		waits, err := k.again(all)
 		if waits || err != nil {
 			return all, err
 		}
+		added = true
 		return append(all, k), nil
 	})
+	if err == nil && added && h.notice != nil {
+		h.notice(ctx, k.Bot, k.ID, k.Comment != nil)
+	}
+	return err
 }
 
 func (h *HeldTasks) drop(ctx context.Context, id string) error {

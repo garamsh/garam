@@ -79,6 +79,11 @@ type Said struct {
 
 // Message is one thing a participant said to another.
 type Message struct {
+	// Card is the card this message answers, and CardNote garam's line on
+	// it, which the bot's input alone carries.
+	Card     string
+	CardNote string `json:"-"`
+
 	// ID is also the identifier of the message's task, where it has one.
 	ID        string `json:"id"`
 	Kind      Kind   `json:"kind"`
@@ -176,6 +181,10 @@ const (
 // Draft is a message to be sent. Recipient names a participant, or a
 // group, which is its lead.
 type Draft struct {
+	// Card is the card this answers, and CardNote what garam says of the
+	// answer to the bot (ADR-0432).
+	Card, CardNote string
+
 	Kind      Kind
 	Sender    string
 	Recipient string

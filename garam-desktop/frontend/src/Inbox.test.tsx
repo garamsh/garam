@@ -73,6 +73,7 @@ const mail = (over: Partial<Mail>): Mail => ({
   group: "",
   body: "The report is ready",
   repliedTo: "",
+  Card: "",
   sentAt: "2026-12-11T10:00:00Z",
   state: State.StateSent,
   read: false,
@@ -87,6 +88,7 @@ const held: Sent = {
   group: "",
   body: "<img src=x> Can you check this?",
   repliedTo: "",
+  Card: "",
   sentAt: "2026-12-11T10:00:00Z",
   state: State.StateHeld,
 };
@@ -679,6 +681,7 @@ test("shows the conversation a held message belongs to", async () => {
       group: "",
       body: "What do you need?",
       repliedTo: "",
+      Card: "",
       sentAt: "2026-12-11T09:00:00Z",
       state: State.StateSent,
       task: TaskState.TaskDone,

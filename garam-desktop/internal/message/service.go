@@ -23,6 +23,14 @@ type Participants interface {
 
 // Service is what the hub does with messages.
 type Service interface {
+	// Deciding runs f holding the lock every decision is made under, so f
+	// sends, approves and grants nothing through this Service.
+	Deciding(f func() error) error
+	// Turn answers the message id.
+	Turn(ctx context.Context, id string) (Message, error)
+	// Following is the owner's next message after the turn asked, made and
+	// not kept: it answers the card named, with note for the bot.
+	Following(asked Message, body, card, note string) (Message, error)
 	// Send keeps d if the hub allows it, holding one that needs the
 	// owner's grant, and answers ErrDenied for one it refuses. A chat to
 	// a bot becomes its task.
@@ -196,7 +204,10 @@ type service struct {
 	// registrar sends an application the owner confirmed; nil sends
 	// none.
 	registrar Registrar
-	now       func() time.Time
+	// openCard says whether a card the bot asked is open; nil says none
+	// is.
+	openCard func(ctx context.Context, bot string) (bool, error)
+	now      func() time.Time
 }
 
 // Option sets what a service is given beyond NewService's arguments.
@@ -288,6 +299,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 
 	m := s.message(d.Kind, sender.ID, recipient.ID, d.Body, d.RepliedTo)
 	m.Uploads, m.Automation = uploads, d.Automation
+	m.Card, m.CardNote = d.Card, d.CardNote
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
 	m.Own = d.Own && sender.ID == participant.OwnerID
 	m.ForOrganization = d.ForOrganization && sender.ID == participant.OwnerID
@@ -347,7 +359,7 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 	return Draft{
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Again: d.Again,
-		ForOrganization: first.ForOrganization,
+		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote,
 	}, nil
 }
 

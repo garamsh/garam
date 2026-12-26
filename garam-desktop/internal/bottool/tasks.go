@@ -2,7 +2,6 @@ package bottool
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -287,22 +286,6 @@ type askOwnerArguments struct {
 	Body     string            `json:"body"`
 }
 
-var askOwnerTool = Tool{
-	Name: AskOwner,
-	Description: "Ask the owner, when you cannot go on without them: a question, and buttons in your own words. " +
-		"Name the task you are doing with its id and over, and it waits on the owner; with none, a new task of the " +
-		"question is given to them. It waits in their inbox, and their answer does not wake you: you read it with " +
-		tasktool.ReadTask + " when you next look.",
-	Schema: json.RawMessage(`{"type":"object","properties":{` +
-		`"question":{"type":"string","minLength":1,"maxLength":200,"description":"What you ask, in a sentence or two"},` +
-		`"buttons":` + tasktool.Buttons + `,` +
-		`"id":{"type":"string","description":"The task of yours you ask about, if you are doing one"},` +
-		`"over":{"type":"string","description":"That task's over as you last read it"},` +
-		`"title":{"type":"string","maxLength":100,"description":"With no task, what the question is about, in a few words"},` +
-		`"body":{"type":"string","description":"With no task, what the owner should know to answer, in markdown"}},` +
-		`"required":["question"],"additionalProperties":false}`),
-}
-
 // askedTitleRunes is how much of a question names the task made for it.
 const askedTitleRunes = 60
 
@@ -327,16 +310,28 @@ func (s *service) askOwner(ctx context.Context, c Call) (any, error) {
 	if err := arguments(c, &a); err != nil {
 		return nil, err
 	}
-	ask, err := tasktool.NewAsk(a.Question, a.Buttons)
+	t, err := s.askInTask(ctx, c, a)
 	if err != nil {
 		return nil, err
 	}
+	text, err := tasktool.Render(t)
+	return markdown(text), err
+}
+
+// askInTask asks the owner a's question on a task, the one a names or a
+// new one.
+func (s *service) askInTask(ctx context.Context, c Call, a askOwnerArguments) (tasktool.Task, error) {
+	var none tasktool.Task
+	ask, err := tasktool.NewAsk(a.Question, a.Buttons)
+	if err != nil {
+		return none, err
+	}
 	if ask == nil || (a.ID == "") != (a.Over == nil) || a.ID != "" && a.Title+a.Body != "" {
-		return nil, fmt.Errorf("%w: ask a question, in a task with its id and over, or in a new one with its title and body", errArguments)
+		return none, fmt.Errorf("%w: ask a question, in a task with its id and over, or in a new one with its title and body", errArguments)
 	}
 	tasks, err := s.tasksFor(ctx, c, false)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 
 	// Two calls at once would each find the question not asked yet.
@@ -359,8 +354,7 @@ func (s *service) askOwner(ctx context.Context, c Call) (any, error) {
 		t, err = tasks.Give(ctx, tasktool.Draft{Title: a.Title, Body: a.Body, Assignee: participant.OwnerID, Ask: ask})
 	}
 	if err != nil {
-		return nil, tasktool.Refused(err)
+		return none, tasktool.Refused(err)
 	}
-	text, err := tasktool.Render(t)
-	return markdown(text), err
+	return t, nil
 }

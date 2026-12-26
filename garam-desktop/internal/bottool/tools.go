@@ -59,15 +59,7 @@ var tools = slices.Concat(served(hubtool.MessageTools()), served(hubtool.Contact
 			"The tools of a connector you are given are in your list, named its id, " + Separator + " and the tool's name.",
 		Schema: json.RawMessage(`{"type":"object","additionalProperties":false}`),
 	},
-	{
-		Name: AskForConnector,
-		Description: "Ask the owner to give you a connector you are not given. It is refused with the reason " +
-			"needs-grant and the owner is asked; once they give it, its tools are in your list.",
-		Schema: json.RawMessage(`{"type":"object","properties":{` +
-			`"connector":{"type":"string","description":"The connector's id, from list_connectors"}},` +
-			`"required":["connector"],"additionalProperties":false}`),
-	},
-	askOwnerTool,
+	askTool,
 	applyTool,
 }, secretTools[:], documentTools[:], served(hubtool.CoworkTools()), served(hubtool.CommentTools()), served(tasktool.Tools()), []Tool{workTool})
 
@@ -105,6 +97,9 @@ func (s *service) unallowed(ctx context.Context, c Call) (Answer, bool) {
 	if err != nil {
 		slog.WarnContext(ctx, "the automation's allow list was not read", "bot", c.Bot, "task", c.Task, "error", err)
 		return failed("This task's automation could not be read, so " + c.Name + " is not allowed."), true
+	}
+	if !allowed && hubtool.IsAsk(c.Name) {
+		allowed = s.allowedToAsk(ctx, c)
 	}
 	if !allowed && c.Name == hubtool.ListContacts {
 		allowed = s.allowedOfBefore(ctx, c)
@@ -152,7 +147,7 @@ func restrictedTools() []Tool {
 	list := slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool {
 		return !hubtool.Is(t.Name) && !tasktool.Is(t.Name) && t.Name != hubtool.NameWork
 	})
-	return append(list, boardTools...)
+	return append(list, append([]Tool{seatAskTool}, boardTools...)...)
 }
 
 // isCommentTool says name is a tool for what is said about pages.
@@ -201,6 +196,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		return failed(fmt.Sprintf("the hub could not tell what %q is served: %v", c.Bot, err))
 	}
 	switch {
+	case hubtool.IsAsk(c.Name):
+		return s.callHub(ctx, c, limited, nil)
 	case hubtool.Is(c.Name):
 		// Either bot is served the contacts and the Cowork's tools, each
 		// its own.
@@ -228,8 +225,14 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	case ListConnectors:
 		value, err = s.listConnectors(ctx, c)
 	case AskOwner:
+		if a, asked := s.askOwnerByCard(ctx, c); asked {
+			return a
+		}
 		return coworkAnswer(s.askOwner(ctx, c))
 	case AskForConnector:
+		if a, asked := s.askForConnectorByCard(ctx, c); asked {
+			return a
+		}
 		value, err = s.askForConnector(ctx, c)
 	case ApplyForSeat:
 		value, err = s.applyForSeat(ctx, c)

@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -21,6 +22,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -46,7 +48,7 @@ func (chatsRead) ReadsChat(_ context.Context, _, id string) (bool, error) { retu
 // tasksOfMira are a bot of the owner's tools over the tasks of a
 // personal Cowork in a new folder. The bot reg alone is registered with
 // an organization.
-func tasksOfMira(t *testing.T) (bottool.Service, *document.TaskService, *disk.Store, *messages) {
+func tasksOfMira(t *testing.T, options ...bottool.Option) (bottool.Service, *document.TaskService, *disk.Store, *messages) {
 	t.Helper()
 	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
@@ -57,7 +59,7 @@ func tasksOfMira(t *testing.T) (bottool.Service, *document.TaskService, *disk.St
 	coworks := bottool.Coworks{Personal: personal, PersonalTasks: bottool.PersonalTasks{Service: tasks, Cowork: personal}}
 	sent.held = bottool.NewHeldTasks(store, coworks, registered, sent.allow, time.Now)
 	s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(), coworks, &servers{}, nil, registered,
-		bottool.WithHeldTasks(sent.held))
+		append(options, bottool.WithHeldTasks(sent.held))...)
 	return s, tasks, store, sent
 }
 
@@ -678,4 +680,23 @@ func TestTasks_ARegisteredBotWorksItsOrganizationsInAndOutOfItsOwnersChat(t *tes
 	assert.Equal(t, [2]string{"mira", "t1"}, org.as[len(org.as)-1])
 	assert.Equal(t, [2]string{"mira", ""}, org.as[len(org.as)-2], "an approved one is not the owner's asking")
 	assert.Len(t, org.given, 2)
+}
+
+func TestAskInChat_AQuestionOnATaskKeepsItsButtonsNotes(t *testing.T) {
+	cards := &cardsKept{}
+	s, tasks, _, sent := tasksOfMira(t, bottool.WithCards(cards))
+	sent.owners = "t1"
+	given, err := tasks.Give(t.Context(), participant.OwnerID, document.TaskDraft{Title: "Ship", Assignee: "mira"})
+	require.NoError(t, err)
+
+	a := s.Call(t.Context(), call(hubtool.AskInChat, fmt.Sprintf(
+		`{"kind":"choose","question":"Which day?","choices":[{"label":"Monday","note":"before the fair"}],`+
+			`"task":{"id":%q,"over":%q}}`, given.Page, given.Last.ID)))
+
+	require.False(t, a.Failed, a.Text)
+	assert.Equal(t, []card.Choice{{Title: "Monday", Note: "before the fair"}}, cards.buttons)
+	questions, err := tasks.Questions(t.Context(), participant.OwnerID, given.Page)
+	require.NoError(t, err)
+	require.Len(t, questions, 1)
+	assert.Equal(t, "before the fair", questions[0].Buttons[0].Note)
 }

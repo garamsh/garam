@@ -48,6 +48,7 @@ const chatWith = (
     group: "",
     body: "Hello",
     repliedTo: "",
+    Card: "",
     sentAt: "2026-12-11T10:00:00Z",
     state: State.StateSent,
     task: TaskState.$zero,

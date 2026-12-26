@@ -286,6 +286,10 @@ func (signedOutContacts) Find(context.Context, string, hubtool.ContactSearch) (h
 	return hubtool.ContactsFound{}, errSignedOut
 }
 
+func (signedOutContacts) Lookup(context.Context, string, []string) (map[string]hubtool.Contact, error) {
+	return nil, errSignedOut
+}
+
 func (signedOutContacts) Self(context.Context, string) (string, error) { return "", errSignedOut }
 
 func (signedOutContacts) Write(context.Context, string, hubtool.Addressee, hubtool.Message) (hubtool.Sent, error) {

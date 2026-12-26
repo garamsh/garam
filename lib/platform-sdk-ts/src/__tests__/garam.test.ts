@@ -129,6 +129,28 @@ describe("garamFetch", () => {
     });
   });
 
+  it("carries the refused line, and drops one that is no number", async () => {
+    const refused = async (line: unknown) => {
+      server.use(
+        http.get(`${API_URL}/v1/me`, () =>
+          problem(400, "invalid_argument", "skill text", {
+            reason: "skill.text",
+            line,
+          }),
+        ),
+      );
+      return garamFetch("/me", User).catch((error: unknown) => error);
+    };
+
+    expect(await refused(3)).toMatchObject({
+      reason: { code: "skill.text", line: 3 },
+    });
+    const dropped = await refused("3");
+    expect(dropped).toMatchObject({ kind: "invalid_argument" });
+    expect(dropped).toHaveProperty("reason.code", "skill.text");
+    expect(dropped).toHaveProperty("reason.line", undefined);
+  });
+
   it("keeps the status of an answer that carries no error body", async () => {
     server.use(
       http.get(`${API_URL}/v1/me`, () =>

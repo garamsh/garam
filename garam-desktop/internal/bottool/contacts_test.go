@@ -290,3 +290,25 @@ func TestContacts_ARegisteredBotWritesToOneByGaram(t *testing.T) {
 	assert.False(t, do(bottool.SendMail, seat).Failed, "in the owner's chat the owner asked for it")
 	assert.Len(t, o.written, 1)
 }
+
+func (*organization) Lookup(_ context.Context, _ string, ids []string) (map[string]hubtool.Contact, error) {
+	out := map[string]hubtool.Contact{}
+	for _, id := range ids {
+		if id != "gone" {
+			out[id] = hubtool.Contact{ID: id, Name: "Name of " + id}
+		}
+	}
+	return out, nil
+}
+
+// A registered bot's contacts are asked for by ID, not read from a page
+// of the list, which is not all of them.
+func TestReachable_ARegisteredBotsContactsAreLookedUpByID(t *testing.T) {
+	restricted := func(context.Context, string) (bool, error) { return true, nil }
+
+	names, err := bottool.Reachable(t.Context(), nil, restricted, &organization{}, "mira",
+		[]string{"past the first page", "gone"})
+
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"past the first page": "Name of past the first page"}, names)
+}

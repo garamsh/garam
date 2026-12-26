@@ -80,7 +80,7 @@ var tools = []Tool{
 			`"title":{"type":"string","maxLength":100,"description":"A new task's title"},` +
 			`"body":{"type":"string","description":"A new task's page, in markdown"},` +
 			`"due":{"type":"string","description":"The day a new task is due, YYYY-MM-DD"},` +
-			`"parent":{"type":"string","description":"The id of the page a new task goes under; the top where left out"},` +
+			`"parent":{"type":"string","description":"The id of the page a new task goes under; the top where left out, which needs a person who is your owner"},` +
 			`"id":{"type":"string","description":"The task or page to give, in place of a new one"},` +
 			`"over":{"type":"string","description":"With id, the task's over as you last read it; empty for a page that is no task yet"},` +
 			`"question":` + questionSchema + `,"buttons":` + Buttons + `},` +

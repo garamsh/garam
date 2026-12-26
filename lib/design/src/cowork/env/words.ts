@@ -109,7 +109,6 @@ export type Word =
   | "makePage"
   | "untitledFolder"
   | `section.${"newPage" | "upload" | "hide" | "hidden" | "show"}`
-  | "moved.access"
   | "moved.manager"
   | `folder.${"empty" | "writeAbout" | "find" | "noDirectories"}`
   | `folder.${"shareNote" | "showMore" | "new"}`

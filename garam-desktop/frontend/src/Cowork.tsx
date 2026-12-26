@@ -641,7 +641,9 @@ function SpaceCowork({
           setMoved({
             name: id,
             icon: "move",
-            says: t("cowork.movedTo", words),
+            says: [t("cowork.movedTo", words), !back && env.t("moved.manager")]
+              .filter(Boolean)
+              .join(" "),
             back: back
               ? () =>
                   void write(

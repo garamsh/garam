@@ -148,7 +148,6 @@ export const coworkWordsKo: Record<Word, string> = {
   "section.hide": "숨기기",
   "section.hidden": "숨긴 폴더 {count}개",
   "section.show": "{name} 다시 보이기",
-  "moved.access": "옮겼어요. 이제 ‘{place}’의 권한을 따라요",
   "moved.manager": "되돌리려면 관리 권한이 필요해요",
   "folder.empty": "빈 폴더",
   "folder.cards": "카드로 보기",

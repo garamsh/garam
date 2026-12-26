@@ -8872,6 +8872,12 @@ export interface components {
             needs: string[];
             now?: components["schemas"]["IamPolicyTrialDecision"];
             applied?: components["schemas"]["IamPolicyTrialDecision"];
+            /** @description For a bot a user owns, what is decided where the bot acts for that user, present where it differs from `now` or `applied`, which are what is decided where the bot acts on its own. */
+            forOwner?: components["schemas"]["IamPolicyTrialPair"];
+        };
+        IamPolicyTrialPair: {
+            now: components["schemas"]["IamPolicyTrialDecision"];
+            applied: components["schemas"]["IamPolicyTrialDecision"];
         };
         IamPolicyVersionNumber: {
             /** Format: int32 */

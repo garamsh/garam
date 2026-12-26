@@ -20075,6 +20075,20 @@ components:
           $ref: '#/components/schemas/IamPolicyTrialDecision'
         applied:
           $ref: '#/components/schemas/IamPolicyTrialDecision'
+        forOwner:
+          description: >-
+            For a bot a user owns, what is decided where the bot acts for
+            that user, present where it differs from `now` or `applied`,
+            which are what is decided where the bot acts on its own.
+          $ref: '#/components/schemas/IamPolicyTrialPair'
+    IamPolicyTrialPair:
+      type: object
+      required: [now, applied]
+      properties:
+        now:
+          $ref: '#/components/schemas/IamPolicyTrialDecision'
+        applied:
+          $ref: '#/components/schemas/IamPolicyTrialDecision'
     IamPolicyVersionNumber:
       type: object
       required: [version]

@@ -148,7 +148,6 @@ export const coworkWordsEn: Record<Word, string> = {
   "section.hide": "Hide",
   "section.hidden": "{count} hidden folders",
   "section.show": "Show {name} again",
-  "moved.access": "Moved. Access now follows “{place}”",
   "moved.manager": "A manager can move it back",
   "folder.empty": "Empty folder",
   "folder.cards": "Cards",

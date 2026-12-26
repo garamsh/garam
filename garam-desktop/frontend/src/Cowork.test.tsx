@@ -1405,6 +1405,39 @@ test("a row moved out of a shared folder says what changed and goes back", async
   );
 });
 
+test("whoever may not manage a moved page is offered no way back", async () => {
+  const { space, folder } = await withFolder(coworkNode("Readme"));
+  const inside = coworkNode("Papers/Minutes");
+  space.nodes.push(inside);
+  await space.setShares(folder, [
+    { recipient: "grn:acme/iam/user/bob", role: ShareRole.RoleComment },
+  ]);
+  const move = space.pages.move.bind(space.pages);
+  vi.spyOn(space.pages, "move").mockImplementation(async (...asked) => ({
+    ...(await move(...asked)),
+    role: "edit",
+  }));
+  show(space);
+  fireEvent.click(await row("Papers"));
+
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: "More for Minutes" }),
+    { key: "Enter" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Move…" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Top level" }));
+
+  // Asked before the move, which has not been made yet.
+  expect(
+    await screen.findByText(/into You changes who can see it/),
+  ).toBeTruthy();
+  expect(space.nodes.find((n) => n.id === inside.id)?.parent).toBe("Papers");
+  button("Move");
+
+  expect(await screen.findByText(/A manager can move it back$/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+});
+
 test("a folder's list takes the picked order from the core", async () => {
   const { space } = await withFolder(coworkNode("Readme"));
   space.nodes.push(coworkNode("Papers/Zoo"), coworkNode("Papers/Ant"));

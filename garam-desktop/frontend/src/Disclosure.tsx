@@ -1,7 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { useState } from "react";
 
-// A button that shows and hides the core's own words.
+// A button that shows and hides words drawn as they are.
 export function Disclosure({
   label,
   children,
@@ -22,7 +22,7 @@ export function Disclosure({
         {label}
       </Button>
       {shown && (
-        <p className="w-full font-mono text-xs break-all text-muted-foreground">
+        <p className="w-full font-mono text-xs break-all whitespace-pre-wrap text-muted-foreground">
           {children}
         </p>
       )}

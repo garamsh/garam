@@ -74,6 +74,13 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   removeAutomation: async () => {},
+  hookAutomation: async () => {
+    throw new Error("no hub");
+  },
+  replaceAutomationSecret: async () => {
+    throw new Error("no hub");
+  },
+  automationUnusable: async () => "",
   canvasImages: async () => [],
   putCanvasImage: async () => {},
   mailOrganizations: async () => [],

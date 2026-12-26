@@ -957,8 +957,8 @@ hub decides is how a bot reaches them:
 - **A request from outside starts an automation** whose spec says
   `webhook: true` in place of a schedule (ADR-0428). garam takes the
   request at the automation's address and checks its signature; the app
-  core makes and removes that address and fetches what waits. The screen
-  for it is not built.
+  core makes and removes that address and fetches what waits. What the
+  screens draw of it is in [desktop-app.md](./desktop-app.md).
   - It allows outputs alone, and its bot is in no organization. The
     webhooks of a bot that is in one are deleted at a start, at a
     sign-in and as a registration is kept, where this PC made them, so

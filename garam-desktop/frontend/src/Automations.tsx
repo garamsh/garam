@@ -19,6 +19,7 @@ import {
 import { useState } from "react";
 
 import { AutomationForm } from "./AutomationForm";
+import { AutomationWebhook } from "./AutomationWebhook";
 import type { Automation, AutomationDraft, HubCore } from "./hub";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
@@ -52,15 +53,54 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
     { org: "", screen: "automations", id: bot },
     undefined,
   );
+  // The one just made, until the list holds it.
+  const [made, setMade] = useState<Automation>();
+  // A webhook as this screen was last told of it. The secret is held
+  // here alone, so it is gone once the screen is left.
+  const [webhook, setWebhook] = useState<{
+    id: string;
+    address: string;
+    secret: string;
+    failure?: string;
+  }>();
   // One no longer listed, or not read yet, is not being changed.
-  const editing = held === "new" ? held : every?.find((one) => one.id === held);
+  const editing =
+    held === "new"
+      ? held
+      : (every?.find((one) => one.id === held) ??
+        (made && made.id === held ? made : undefined));
   const [removing, setRemoving] = useState<Automation>();
   const [turnFailure, setTurnFailure] = useState<string>();
 
   if (editing && bots) {
+    const hook = (id: string) =>
+      core.hookAutomation(id).then(
+        (made) => {
+          setWebhook({ id, ...made });
+          refresh();
+        },
+        (error) =>
+          setWebhook({
+            id,
+            address: "",
+            secret: "",
+            failure: t("automations.addressFailed", {
+              reason: message(error, t),
+            }),
+          }),
+      );
+    const replace = (id: string, address: string) =>
+      core
+        .replaceAutomationSecret(id)
+        .then((secret) => setWebhook({ id, address, secret }));
+    const close = () => {
+      setEditing(undefined);
+      setWebhook(undefined);
+    };
     const saved = () => {
       // Another one opened since this save was sent stays open.
       setEditing((was) => (was === held ? undefined : was));
+      setWebhook(undefined);
       refresh();
     };
     return (
@@ -76,9 +116,34 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
           (editing === "new"
             ? core.createAutomation(draft)
             : core.changeAutomation(editing.id, draft)
-          ).then(saved)
+          ).then((one) => {
+            // One a request starts now stays open for its address and
+            // secret.
+            if (!draft.spec.webhook) return saved();
+            if (editing !== "new" && editing.spec.webhook) return saved();
+            setMade(one);
+            setEditing((was) => (was === held ? one.id : was));
+            return hook(one.id);
+          })
         }
-        cancel={() => setEditing(undefined)}
+        cancel={close}
+        unusable={core.automationUnusable}
+        webhook={
+          editing !== "new" && editing.spec.webhook ? (
+            <AutomationWebhook
+              key={editing.id}
+              address={
+                (webhook?.id === editing.id && webhook.address) ||
+                editing.status.address ||
+                ""
+              }
+              secret={webhook?.id === editing.id ? webhook.secret : ""}
+              failure={webhook?.id === editing.id ? webhook.failure : ""}
+              make={() => hook(editing.id)}
+              replace={(address) => replace(editing.id, address)}
+            />
+          ) : undefined
+        }
       />
     );
   }
@@ -179,9 +244,11 @@ function Row({
           {!one.spec.on && (
             <Badge variant="secondary">{t("automations.off")}</Badge>
           )}
-          {one.spec.schedule && (
+          {(one.spec.webhook || one.spec.schedule) && (
             <span className="ml-auto font-normal">
-              {scheduleWords(t, one.spec.schedule)}
+              {one.spec.schedule
+                ? scheduleWords(t, one.spec.schedule)
+                : t("automations.webhook")}
             </span>
           )}
         </>
@@ -214,7 +281,7 @@ function Row({
                 ? moment(format, one.status.lastFiredAt)
                 : t("automations.never")}
             </dd>
-            {!one.status.held && (
+            {!one.status.held && !one.spec.webhook && (
               <>
                 <dt>{t("automations.next")}</dt>
                 <dd className="text-foreground">

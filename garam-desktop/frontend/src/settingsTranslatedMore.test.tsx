@@ -226,6 +226,7 @@ test("the automation form is in Korean", () => {
       bots={[{ id: "b", name: "Ada" } as never]}
       save={async () => {}}
       cancel={() => {}}
+      unusable={async () => ""}
     />,
   );
 

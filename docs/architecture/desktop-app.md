@@ -248,6 +248,16 @@ so this PC keeps the message and the page's ID, never a title, with what
 is unsent. A card in sight that the list does not read is read again as
 the screen polls: one the person may no longer open shows no title, one
 made a moment ago included.
+An automation's form, on This computer and on a bot's profile, has "When a
+request comes in" beside its schedules
+([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)):
+with it the form takes no time and allows the outputs alone, and says in
+one line why a bot cannot be one, with the save off. One just saved stays
+open with its address and its secret. The secret is held by that screen
+alone, so once it is left a secret is only replaced, which is asked first.
+In the chat the request is folded under the instruction as plain text,
+such a message has no Send again, and a failed one says its reason.
+
 Inbox is the list beside what is opened from it, under two tabs, Tasks
 and Notifications. Tasks holds the personal space's and the
 organizations' tasks of the person in one list by stage, done ones folded

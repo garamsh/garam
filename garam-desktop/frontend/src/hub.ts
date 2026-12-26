@@ -312,6 +312,16 @@ export const hubCore = {
   removeAutomation: async (id: string) => {
     await AutomationService.RemoveAutomation(id);
   },
+  // The webhook of an automation a request from outside starts
+  // (ADR-0428): its address, made where it has none, with the secret of
+  // a new one alone; a new secret; and why none can start an automation
+  // of a bot, empty where one can.
+  hookAutomation: async (id: string) =>
+    await AutomationService.HookAutomation(id),
+  replaceAutomationSecret: async (id: string) =>
+    await AutomationService.ReplaceAutomationSecret(id),
+  automationUnusable: async (bot: string) =>
+    await AutomationService.AutomationUnusable(bot),
   // The images of a canvas, kept by the hub under the ID of the canvas
   // node a canvas document became (ADR-0238, ADR-0300), and one put in
   // it.

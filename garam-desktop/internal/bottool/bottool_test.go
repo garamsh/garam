@@ -192,7 +192,7 @@ func names(tools []bottool.Tool) []string {
 var hubTools = append([]string{
 	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListContacts, bottool.FindContacts,
 	hubtool.ListSkills, hubtool.ReadSkill,
-	bottool.ListConnectors, hubtool.AskInChat, bottool.ApplyForSeat, bottool.ListSecrets, bottool.SendWithSecret,
+	bottool.ListConnectors, hubtool.AskInChat, hubtool.FindSkills, bottool.ApplyForSeat, bottool.ListSecrets, bottool.SendWithSecret,
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
 	bottool.SuggestChange, bottool.ListSuggestions, bottool.DecideSuggestion,
 	bottool.WriteDraft, bottool.ReadDraft, bottool.DecideDraft, bottool.ListVersions, bottool.UndoVersion, bottool.ReadCanvas, bottool.ExportCanvasPage,

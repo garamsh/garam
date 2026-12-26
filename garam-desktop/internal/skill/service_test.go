@@ -331,6 +331,10 @@ func TestAddTo(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"mira"}, given(every.ID))
 
+	given2, err := s.Create(t.Context(), draft("all"), skill.Target{AllBots: true})
+	require.NoError(t, err)
+	_, err = s.AddTo(t.Context(), given2.ID, "sam")
+	assert.ErrorIs(t, err, skill.ErrNotABot, "one given to all bots takes no write, and still refuses")
 	_, err = s.AddTo(t.Context(), mine.ID, "sam")
 	assert.ErrorIs(t, err, skill.ErrNotABot)
 	_, err = s.AddTo(t.Context(), "p-nothing", "mira")

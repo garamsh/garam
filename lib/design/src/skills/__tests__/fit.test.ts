@@ -8,8 +8,8 @@ describe("fit", () => {
   test.each(table)("$name", ({ abouts, texts, want }) => {
     const bots = abouts.map((about, at) => ({ about, at }));
     const skills = texts.map((name, at) => ({ name, summary: "", at }));
-    expect(
-      fit(bots, skills).map((one) => [one.skill.at, one.bot.at]),
-    ).toEqual(want);
+    expect(fit(bots, skills).map((one) => [one.skill.at, one.bot.at])).toEqual(
+      want,
+    );
   });
 });

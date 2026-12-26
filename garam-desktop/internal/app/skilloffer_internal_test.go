@@ -179,12 +179,12 @@ func TestOffer_NoneForAnotherTextThanTheCopyKeptOrForABotThatIsNotThePersons(t *
 	_, err = o.add(t.Context(), "mira", offer.Pin)
 	require.NoError(t, err)
 
-	list.list.Items = []catalog.Item{listedSkill(2, "Second.\n")}
-	_, ok, err := o.offer(t.Context(), "noor", "mail")
-	require.NoError(t, err)
-	assert.False(t, ok, "a new version is taken where what changed is seen")
-
-	_, ok, err = o.offer(t.Context(), "stranger", "mail")
+	_, ok, err := o.offer(t.Context(), "stranger", "mail")
 	require.NoError(t, err)
 	assert.False(t, ok)
+
+	list.list.Items = []catalog.Item{listedSkill(2, "Second.\n")}
+	_, ok, err = o.offer(t.Context(), "noor", "mail")
+	require.NoError(t, err)
+	assert.False(t, ok, "a new version is taken where what changed is seen")
 }

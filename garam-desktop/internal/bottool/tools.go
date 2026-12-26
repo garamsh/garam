@@ -197,9 +197,7 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		return failed(fmt.Sprintf("the hub could not tell what %q is served: %v", c.Bot, err))
 	}
 	switch {
-	case hubtool.IsAsk(c.Name):
-		return s.callHub(ctx, c, limited, nil)
-	case hubtool.IsFind(c.Name) && !limited:
+	case hubtool.IsAsk(c.Name), hubtool.IsFind(c.Name):
 		return s.callHub(ctx, c, limited, nil)
 	case hubtool.Is(c.Name):
 		// Either bot is served the contacts and the Cowork's tools, each

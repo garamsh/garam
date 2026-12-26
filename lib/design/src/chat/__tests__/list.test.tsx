@@ -76,28 +76,30 @@ const draw = (
   />
 );
 
-const remove = async (name: string) => {
-  await userEvent.click(screen.getByRole("button", { name: `Manage ${name}` }));
-  await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
-};
+const press = (name: string) =>
+  userEvent.click(screen.getByRole("button", { name }));
 
-test("keeps asking about a chat that did not go, then says it closed", async () => {
+test("asks again about the chats that did not go, then says it closed", async () => {
   const onDeleteClosed = vi.fn();
-  const ada = chat("Ada");
-  const answers = [{ left: [ada], failure: "Not deleted." }, { left: [] }];
+  const [ada, bo] = [chat("Ada"), chat("Bo")];
+  const answers = [{ left: [bo], failure: "Not deleted." }, { left: [] }];
   render(
-    draw([ada], {
+    draw([ada, bo], {
       port: port({ remove: async () => answers.shift()! }),
       onDeleteClosed,
     }),
   );
+  await press("Manage Ada");
+  await userEvent.click(screen.getByRole("menuitem", { name: "Select" }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "Bo" }));
+  await press("Delete");
 
-  await remove("Ada");
+  await press("Delete");
   expect(screen.getByRole("alert")).toHaveTextContent("Not deleted.");
+  expect(screen.getByText("Delete Bo?")).toBeInTheDocument();
   expect(onDeleteClosed).not.toHaveBeenCalled();
 
-  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await press("Delete");
 
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(onDeleteClosed).toHaveBeenCalledOnce();

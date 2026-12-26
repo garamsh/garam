@@ -4,7 +4,7 @@
 # The build context is the repository root — the build stage copies the
 # module — and `make build-images` is the entry point that builds it.
 
-FROM golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS build
+FROM golang:1.27@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS build
 WORKDIR /src
 
 # Layer caching: resolve dependencies before copying source.
@@ -25,7 +25,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/garam-bot ./cmd/ga
 # sub-processes) and the privilege drop made real: a privileged
 # workspace chowns its data directory to the configured exec-uid at
 # startup and drops Exec children to it (ADR 0008).
-FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS workspace
+FROM debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS workspace
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="garam-bot-workspace" \
       org.opencontainers.image.source="https://github.com/garamsh/garam/bot" \

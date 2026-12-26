@@ -211,7 +211,9 @@ export function BotTable({
       >
         <ScreenHead title={title} count={rows.length}>
           {newBot && (
-            <ScreenAction onClick={newBot}>{t("chat.newBot")}</ScreenAction>
+            <ScreenAction onClick={newBot} className="font-[550]">
+              {t("chat.newBot")}
+            </ScreenAction>
           )}
         </ScreenHead>
         {above}

@@ -40,3 +40,42 @@ export type Say = (
   word: Word,
   values?: Record<string, string | number>,
 ) => string;
+
+// The words a card draws (ADR-0432). They are a set of their own, so
+// that an app answers them where it mounts cards.
+export type CardWord =
+  | "card.add"
+  | "card.asks"
+  | "card.changed"
+  | "card.chosen"
+  | "card.close"
+  | "card.closed"
+  | "card.declined"
+  | "card.give"
+  | "card.needsNewer"
+  | "card.notGive"
+  | "card.openChat"
+  | "card.pick"
+  | "card.read"
+  | "card.read.close"
+  | "card.read.text"
+  | "card.send"
+  | "card.send.always"
+  | "card.send.not"
+  | "card.send.showAll"
+  | "card.send.to"
+  | "card.source.file"
+  | "card.source.github"
+  | "card.source.own"
+  | "card.source.public"
+  | "card.unchecked"
+  | "card.withdrawn"
+  | "card.write"
+  | "card.write.back"
+  | "card.write.label"
+  | "card.write.send";
+
+export type CardSay = (
+  word: CardWord,
+  values?: Record<string, string | number>,
+) => string;

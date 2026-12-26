@@ -17,7 +17,6 @@ export function Bare({
   // Set in the reading face, for a text read on its own screen.
   read?: boolean;
 }) {
-  const { t } = useEnv();
   return (
     <section aria-label={label} className="flex min-w-0 flex-col gap-1">
       <h3
@@ -50,13 +49,7 @@ export function Bare({
             )}
             <span className="min-w-0">
               {mark !== " " && (
-                <span className="sr-only">
-                  {t(
-                    mark === "+"
-                      ? "skills.apply.added"
-                      : "skills.apply.removed",
-                  )}{" "}
-                </span>
+                <Marked mark={mark} />
               )}
               {line}
             </span>
@@ -64,5 +57,16 @@ export function Bare({
         ))}
       </div>
     </section>
+  );
+}
+
+// Says a marked line's mark in words. Only a marked line asks for the
+// skills' words, so a text shown on its own needs none.
+function Marked({ mark }: { mark: string }) {
+  const { t } = useEnv();
+  return (
+    <span className="sr-only">
+      {t(mark === "+" ? "skills.apply.added" : "skills.apply.removed")}{" "}
+    </span>
   );
 }

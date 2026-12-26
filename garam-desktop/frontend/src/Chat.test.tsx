@@ -2134,7 +2134,9 @@ test("lists an organization's chats with this PC's, the latest first, with their
       ],
       orgs: [{ org: "acme", name: "Acme", state: "read" }],
     }),
-    presence: async () => [{ who: placed.grn, status: "working", doing: "" }],
+    presence: async () => [
+      { who: placed.grn, status: "working", doing: "", judged: "", reason: "" },
+    ],
     conversation: async () => [entry({ id: "m9" })],
     readOrgChat,
   });
@@ -2384,10 +2386,44 @@ test("says a deleted bot that left no name is deleted once in its row", async ()
   expect(list.textContent).not.toContain("decl-1");
 });
 
+test("says in the head of a deleted bot what its row says", async () => {
+  acmeChats({
+    chatBots: async () => [],
+    orgChats: async () => ({
+      ...acmeRead,
+      chats: [{ ...clusterChat, gone: true, withName: "Cleo" }],
+    }),
+  });
+
+  await waitFor(async () =>
+    expect((await head("Cleo")).textContent).toContain("Deleted bot"),
+  );
+  expect((await head("Cleo")).textContent).not.toContain("My bot");
+});
+
+test("says why a cluster's bot is marked as not there", async () => {
+  acmeChats({
+    orgChats: async () => acmeRead,
+    presence: async () => [
+      {
+        who: placed.grn,
+        status: "offline",
+        doing: "",
+        judged: "False",
+        reason: "Stopped",
+      },
+    ],
+  });
+
+  expect(await standing("Cleo", "Stopped")).toBeDefined();
+});
+
 test("says in the head of an organization's bot its team and how it stands", async () => {
   acmeChats({
     orgChats: async () => acmeRead,
-    presence: async () => [{ who: placed.grn, status: "working", doing: "" }],
+    presence: async () => [
+      { who: placed.grn, status: "working", doing: "", judged: "", reason: "" },
+    ],
   });
 
   expect(await standing("Cleo", "Working")).toBeDefined();

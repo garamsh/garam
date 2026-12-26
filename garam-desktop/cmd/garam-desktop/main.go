@@ -309,6 +309,7 @@ func main() {
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			app.Bound(app.NewShopService(signedIn)),
 			app.Bound(app.NewMakerService(signedIn)),
+			parts.of(&online{garam: signedIn}),
 			parts.of(&scheduler{automations: hub.Automations}),
 			parts.of(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)}),
 			app.Bound(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)),

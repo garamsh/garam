@@ -147,6 +147,13 @@ export interface Presence {
      * Doing is the title of the page a bot is working on.
      */
     "doing": string;
+
+    /**
+     * Judged and Reason are what garam judges of a bot on a cluster;
+     * empty for anyone else.
+     */
+    "judged": string;
+    "reason": string;
 }
 
 /**

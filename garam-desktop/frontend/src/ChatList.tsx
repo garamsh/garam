@@ -35,6 +35,8 @@ import { drawnWork, useSay, listable } from "./works";
 export interface ChatRow extends Whose {
   at?: string;
   status?: BotStatus;
+  // Why it is marked as not there, where that is known.
+  statusLabel?: string;
   // The bot's own name, and the one the person gave the chat.
   own?: string;
   named?: string;
@@ -238,7 +240,10 @@ export function ChatList({
                     kind="bot"
                     status={row.status}
                     size={28}
-                    label={row.status ? t(`team.status.${row.status}`) : ""}
+                    label={
+                      row.statusLabel ??
+                      (row.status ? t(`team.status.${row.status}`) : "")
+                    }
                   >
                     <HubAvatar id={one.id} size={28} />
                   </StatusFace>

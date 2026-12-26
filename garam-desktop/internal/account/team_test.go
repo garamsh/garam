@@ -230,3 +230,80 @@ func TestAbouts_AsksForSoManyAtOnceAndAnswersWhatIsSaid(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, abouts)
 }
+
+// declaredOnly answers acme as a running garam does where every bot is
+// declared on a cluster: the other two lists are empty, and no bot has
+// reported a presence.
+func declaredOnly(f *fake) {
+	bot := func(id, status, reason string) map[string]any {
+		return map[string]any{
+			"grn": "grn:acme/iam/bot/decl-" + id, "name": id, "namespace": "org-acme",
+			"instance": "grn:acme/iam/instance/default", "instanceName": "default",
+			"availability": map[string]any{"status": status, "reason": reason},
+		}
+	}
+	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
+		switch r.Method + " " + path {
+		case "GET /v1/orgs/acme/bots", "GET /v1/orgs/acme/registered-bots":
+			return answer(w, 200, map[string]any{"bots": []any{}})
+		case "GET /v1/orgs/acme/chat/bots":
+			return answer(w, 200, map[string]any{"bots": []any{
+				bot("up", "True", "Available"), bot("busy", "True", "Available"), bot("off", "False", "Stopped"),
+			}})
+		case "GET /v1/orgs/acme/presence":
+			return answer(w, 200, map[string]any{"entries": []any{
+				map[string]any{"who": "grn:acme/iam/bot/decl-busy", "status": "working"},
+			}})
+		}
+		return false
+	}
+}
+
+func TestTeamBots_ListsTheBotsDeclaredOnAClusterWhereNoneIsRegistered(t *testing.T) {
+	f := newFake()
+	declaredOnly(f)
+	c, _ := signedIn(t, f)
+
+	bots, err := c.TeamBots(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Equal(t, []account.TeamBot{
+		{ID: "grn:acme/iam/bot/decl-up", Name: "up"},
+		{ID: "grn:acme/iam/bot/decl-busy", Name: "busy"},
+		{ID: "grn:acme/iam/bot/decl-off", Name: "off"},
+	}, bots)
+}
+
+func TestPresence_SaysHowABotOnAClusterStandsByWhetherItCanTakeAMessage(t *testing.T) {
+	f := newFake()
+	declaredOnly(f)
+	c, _ := signedIn(t, f)
+
+	entries, err := c.Presence(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []account.Presence{
+		{Who: "grn:acme/iam/bot/decl-busy", Status: "working", Judged: "True", Reason: "Available"},
+		{Who: "grn:acme/iam/bot/decl-up", Status: "online", Judged: "True", Reason: "Available"},
+		{Who: "grn:acme/iam/bot/decl-off", Status: "offline", Judged: "False", Reason: "Stopped"},
+	}, entries)
+}
+
+func TestReportOnline_TellsTheOrganizationTheCallerIsHere(t *testing.T) {
+	f := newFake()
+	var sent []string
+	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
+		if r.Method+" "+path != "PUT /v1/orgs/acme/presence" {
+			return false
+		}
+		body, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		sent = append(sent, strings.TrimSpace(string(body)))
+		return answer(w, 204, nil)
+	}
+	c, _ := signedIn(t, f)
+
+	require.NoError(t, c.ReportOnline(t.Context(), "acme"))
+
+	assert.Equal(t, []string{`{"status":"online"}`}, sent)
+}

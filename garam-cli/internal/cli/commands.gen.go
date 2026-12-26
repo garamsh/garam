@@ -2456,7 +2456,7 @@ var apiOperations = []apiOperation{
 		ID: "listChatBots", Method: "GET", Path: "/v1/orgs/{org}/chat/bots",
 		Words: []string{"chat", "bots"}, Verb: "list", Short: "List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"grn", "name", "namespace", "instance", "instanceName", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt"},
+		Columns: []string{"grn", "name", "namespace", "instance", "instanceName", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "availability.status", "availability.reason"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListChatBotsRequest(server, path[0])

@@ -32,13 +32,16 @@ policy service reads and writes the text.
      say, and absent otherwise;
    - `text`: the same policy laid out, or the text of the given choices.
    Where there are problems it answers neither `choices` nor `text`.
-3. **A save and a check refuse the same things**, because one piece of
-   code decides both.
-4. **Choices are four lists.** `who`, each a principal by GRN, all that
-   are in one by GRN, or a kind of principal; `actions`, by their
-   catalogue names; `where`, each a resource by GRN or all that are in
-   one; `when`, each a context key the manifests declare and a value it
-   equals. Within a list any one suffices, and the lists all hold.
+3. **A save and a check refuse the same things in the same words**,
+   because one piece of code decides both. A problem naming another
+   organization's entity says what a save says, and nothing about
+   whether that entity exists.
+4. **Choices are four lists.** An item of `who` or `where` is one of:
+   one entity by GRN; all that are in one by GRN; all of a kind; all of
+   a kind that are in one by GRN, as every person among an
+   organization's members is. `actions` are catalogue names. `when` is
+   each a context key the manifests declare and a value it equals.
+   Within a list any one suffices, and the lists all hold.
 5. **Choices are answered back as they were given.** For `choices`, the
    service writes the text, reads it, and answers it only where the
    reading equals what was given.
@@ -47,8 +50,9 @@ policy service reads and writes the text.
    `choices`. A client then shows the text alone and says so.
 7. **Only a writer of the kind may ask**, by the right a save of that
    kind asks, read current. The text is bounded as a save bounds it, and
-   the number of checks one person makes is bounded; past it the answer
-   is 429.
+   one person is answered 60 checks a minute; past it the answer is
+   429. An editor then keeps the marks it has and asks again a little
+   later.
 8. **A role link is not checked here.** It is not text.
 
 ## Consequences

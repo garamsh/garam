@@ -14,6 +14,7 @@ import { stubHub } from "./stubHub";
 import { Toast } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
 import { UpdatesProvider } from "./updates";
+import { VersionChange } from "./VersionChange";
 
 afterEach(() => {
   cleanup();
@@ -89,6 +90,7 @@ test("the toast and the update notice are in Korean", async () => {
       available: true,
       downloadUrl: "https://garam.sh/download",
       viaSystem: false,
+      managed: false,
       inApp: false,
     }),
     openLink: vi.fn(),
@@ -116,25 +118,30 @@ test("what an update failed on is said in Korean", async () => {
     available: true,
     downloadUrl: "https://garam.sh/download",
     viaSystem: false,
+    managed: false,
     inApp: true,
     currentDate: "2026-11-02T00:00:00Z",
   };
   const shown = (over: Parameters<typeof stubCore>[0]) => {
     const core = stubCore({ checkUpdate: async () => update, ...over });
     return korean(
-      <Toaster label="알림" closeLabel="닫기">
-        <UpdatesProvider core={core}>
-          <UpdateNotice core={core} />
-          <Advanced core={core} />
-        </UpdatesProvider>
-      </Toaster>,
+      <VersionChange core={core}>
+        <Toaster label="알림" closeLabel="닫기">
+          <UpdatesProvider core={core}>
+            <UpdateNotice core={core} />
+            <Advanced core={core} />
+          </UpdatesProvider>
+        </Toaster>
+      </VersionChange>,
     );
   };
   shown({ checkUpdate: failed("update.unreadable") });
   await screen.findByText(/릴리스 목록을 읽지 못했습니다/);
   cleanup();
   shown({ prepareUpdate: failed("update.clock") });
-  await screen.findByText(/PC의 시계를 확인해 주세요/);
+  expect(await screen.findAllByText(/PC의 시계를 확인해 주세요/)).toHaveLength(
+    2,
+  );
   cleanup();
   shown({
     prepareUpdate: async () => ({
@@ -144,9 +151,9 @@ test("what an update failed on is said in Korean", async () => {
       turnedOn: false,
       package: PackageReason.$zero,
     }),
-    turnOnUpdate: failed("update.launcher"),
-    wentBackFrom: async () => "0.1.0",
-    tryUpdateAgain: failed("update.space"),
+    prepareChange: failed("update.launcher"),
+    daemonWentBackFrom: async () => "0.1.0",
+    tryDaemonAgain: failed("update.space"),
   });
   fireEvent.click(
     (await screen.findAllByRole("button", { name: "업데이트" }))[0]!,

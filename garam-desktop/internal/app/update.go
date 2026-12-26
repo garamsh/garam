@@ -91,9 +91,12 @@ type Update struct {
 	// its packages are checked against.
 	DownloadURL string `json:"downloadUrl"`
 	// ViaSystem is true when the system update brings the app's: this PC
-	// takes them from one of garam's package repositories, or its
-	// administrator turned updates in the app off.
+	// takes them from one of garam's package repositories.
 	ViaSystem bool `json:"viaSystem"`
+	// Managed is true when the administrator turned updates in the app
+	// off. How they come is the administrator's to say: this PC may take
+	// them from no repository.
+	Managed bool `json:"managed"`
 	// InApp is true when this app can bring its own update
 	// (UpdateService.PrepareUpdate). It is false where no launcher started
 	// it, or the administrator turned updates in the app off.
@@ -145,6 +148,8 @@ type UpdateService struct {
 	// launcher and bringer bring a version, nil where the app cannot.
 	launcher launcherState
 	bringer  bringer
+	// daemon has the daemon follow the app, nil where it does not.
+	daemon *DaemonUpdate
 	// running is the version this app is of, read once as the app starts,
 	// since a package's upgrade puts another in its folder. unread is why
 	// it could not be read.
@@ -157,7 +162,6 @@ type UpdateService struct {
 // launcherState is the launcher as an update asks it (launched.Run).
 type launcherState interface {
 	State(ctx context.Context) (versions.Report, error)
-	TurnOn(ctx context.Context, version string) error
 	TryAgain(ctx context.Context, version string) error
 	Brought(ctx context.Context, version string) error
 }
@@ -177,6 +181,11 @@ func InApp(launcher launcherState, bringer bringer, dir string) UpdateOption {
 		s.launcher, s.bringer = launcher, bringer
 		s.running, s.unread = versions.ReadManifest(dir)
 	}
+}
+
+// WithDaemon has the service answer for the daemon's update too.
+func WithDaemon(daemon *DaemonUpdate) UpdateOption {
+	return func(s *UpdateService) { s.daemon = daemon }
 }
 
 // NewUpdateService returns the service for an app of version current,
@@ -215,7 +224,7 @@ func (s *UpdateService) CheckUpdate(ctx context.Context) (Update, error) {
 		found.Available = releases[0].after(current)
 	}
 	pc, _, err := s.pc(ctx)
-	found.ViaSystem = errors.Is(err, errTurnedOff) || s.viaSystem()
+	found.ViaSystem, found.Managed = s.viaSystem(), errors.Is(err, errTurnedOff)
 	if err == nil {
 		found.InApp, found.CurrentDate = true, pc.Running.Date
 	} else if !errors.Is(err, errNotInApp) {
@@ -331,6 +340,24 @@ func (s *UpdateService) TryAgain(ctx context.Context, version string) error {
 	return s.launcher.TryAgain(ctx, version)
 }
 
+// DaemonWentBackFrom is WentBackFrom of the daemon.
+func (s *UpdateService) DaemonWentBackFrom(ctx context.Context) (string, error) {
+	report, err := s.state(ctx)
+	if errors.Is(err, errNotInApp) {
+		return "", nil
+	}
+	return report.Daemon.Undone, err
+}
+
+// TryDaemonAgain has the daemon run that version once more, now. It is
+// what a person's press calls.
+func (s *UpdateService) TryDaemonAgain(ctx context.Context, version string) error {
+	if s.daemon == nil {
+		return errNotInApp
+	}
+	return s.daemon.TryAgain(ctx, version)
+}
+
 // PrepareUpdate brings the newest release this app may be followed by
 // to this PC, and answers once it lies there whole and has run. Where
 // the newest needs one between first, that one is brought. It turns
@@ -399,15 +426,6 @@ func packageReason(err error) PackageReason {
 		return PackageStart
 	}
 	return ""
-}
-
-// TurnOnUpdate has the next start of the app run a version that
-// PrepareUpdate brought. It is what a person's press calls.
-func (s *UpdateService) TurnOnUpdate(ctx context.Context, version string) error {
-	if s.launcher == nil {
-		return errNotInApp
-	}
-	return s.launcher.TurnOn(ctx, version)
 }
 
 func carries(files []struct {

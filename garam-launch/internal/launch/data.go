@@ -359,7 +359,7 @@ func (l *Launcher) tidyVersions(brought string) error {
 	}
 	empty(l.runningDir(), func(name string) bool { return l.reads(name) != nil })
 	for _, p := range []*PartState{&s.App, &s.Daemon} {
-		for _, v := range []string{p.On, p.Current, p.Passed, p.Before} {
+		for _, v := range append(p.onTrial(), p.On, p.Current, p.Passed, p.Before) {
 			needed[v] = true
 		}
 	}

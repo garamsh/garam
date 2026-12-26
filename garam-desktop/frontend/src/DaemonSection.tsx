@@ -9,6 +9,7 @@ import { useCallback, useContext, useEffect, useState } from "react";
 
 import { useT } from "./i18n";
 import { message } from "./message";
+import { type Names, useNames } from "./names";
 import { type Core, type DaemonStatus, ListingState } from "./place";
 import { DeveloperMode } from "./DeveloperMode";
 import { PlaceStateContext, whyNot } from "./PlaceState";
@@ -21,10 +22,14 @@ const START_READ_GAP = 1000;
 export function DaemonSection({
   core,
 }: {
-  core: Pick<Core, "daemonStatus" | "startService" | "setDeveloperMode">;
+  core: Pick<
+    Core,
+    "daemonStatus" | "startService" | "setDeveloperMode" | "participants"
+  >;
 }) {
   const t = useT();
   const place = useContext(PlaceStateContext);
+  const names = useNames(core);
   // Absent until the core answers.
   const [status, setStatus] = useState<DaemonStatus>();
   const [failure, setFailure] = useState<string>();
@@ -79,7 +84,7 @@ export function DaemonSection({
                   {t("advanced.daemonReading")}
                 </p>
               ) : (
-                <Answer status={status} />
+                <Answer status={status} names={names} />
               )}
               {starting && (
                 <p role="status" className="text-muted-foreground">
@@ -118,16 +123,24 @@ export function DaemonSection({
   );
 }
 
-function Answer({ status }: { status: DaemonStatus }) {
+function Answer({ status, names }: { status: DaemonStatus; names: Names }) {
   const t = useT();
   switch (status.state) {
     case ListingState.ListingRead: {
       const providers = status.status.providers ?? [];
+      const behind = status.status.behind ?? [];
       return (
         <div className="flex flex-col gap-1 text-sm">
           <p role="status">
             {t("advanced.daemonVersion", { version: status.status.version })}
           </p>
+          {behind.length > 0 && (
+            <p>
+              {t("advanced.daemonBehind", {
+                names: behind.map(names).join(", "),
+              })}
+            </p>
+          )}
           {providers.length > 0 && (
             <ul>
               {providers.map((one) => (

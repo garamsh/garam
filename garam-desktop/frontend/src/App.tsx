@@ -1,3 +1,4 @@
+import { useBusyHands, useHanded } from "@garam/design/hooks/use-handed";
 import { Toaster } from "@garam/design/ui/toast";
 import { KeptNotices } from "./KeptNotices";
 import { orgMailCore } from "./orgMail";
@@ -197,11 +198,11 @@ function Screens({ core }: { core: Core }) {
   const botNames = useNames(core);
   const { listBots, participants } = core;
   // Absent until the first reads say which screen to open on.
-  const [view, setViewState] = useState<View>();
+  const [view, setViewState] = useHanded<View>("app.view");
   // The view last asked for, set as it is asked: a screen that tells
   // something late reads whether it is still the one asked for, ahead
   // of the render that shows another.
-  const askedView = useRef<View>(undefined);
+  const askedView = useRef(view);
   const setView = useCallback((to: View) => {
     askedView.current = to;
     setViewState(to);
@@ -209,17 +210,23 @@ function Screens({ core }: { core: Core }) {
   // The hub's participants as last read: null where they could not be,
   // absent until the core answers.
   const [hub, setHub] = useState<Participant[] | null>();
-  const [section, setSection] = useState<SettingsSection>("profile");
-  const [open, setOpen] = useState<string>();
+  const [section, setSection] = useHanded<SettingsSection>(
+    "app.section",
+    "profile",
+  );
+  const [open, setOpen] = useHanded<string>("app.bot");
   // The offer form of the organization's Bots is shown.
-  const [offering, setOffering] = useState(false);
+  const [offering, setOffering] = useHanded("app.offering", false);
   // The search of Settings' lines is open.
   const [settingsFinding, setSettingsFinding] = useState(false);
   // The part of the Teams screen shown.
   // Which of the dashboard and the list the person chose, kept on this
   // PC.
   const [teamsView, keepTeamsView] = useStored("teams:view", parseTeamsView);
-  const [teamsPart, setTeamsPart] = useState<TeamsPart>(teamsView);
+  const [teamsPart, setTeamsPart] = useHanded<TeamsPart>(
+    "app.teams",
+    teamsView,
+  );
   const chooseTeamsPart = useCallback(
     (part: TeamsPart) => {
       setTeamsPart(part);
@@ -229,15 +236,15 @@ function Screens({ core }: { core: Core }) {
   );
   // The organization the screen shown is of, which stays where another
   // is chosen; the chosen one until a screen of one is opened.
-  const [at, setAt] = useState<string>();
+  const [at, setAt] = useHanded<string>("app.org");
   // The chat a clicked notification opened, a new object each click.
   const [openedChat, setOpenedChat] = useState<OpenedChat>();
   // Whether the dialog a chat is started from is open.
   const [finding, setFinding] = useState(false);
   // Whether the Inbox shows a new message being written.
-  const [composing, setComposing] = useState(false);
+  const [composing, setComposing] = useHanded("app.composing", false);
   // Whether the list of the menu shown is folded out under its row.
-  const [folded, setFolded] = useState(false);
+  const [folded, setFolded] = useHanded("app.folded", false);
   // What the search asked Cowork and People to open.
   const [opening, setOpening] = useState<CoworkOpening>();
   const [member, setMember] = useState<{ id: string }>();
@@ -253,6 +260,8 @@ function Screens({ core }: { core: Core }) {
   // Absent until the core answers.
   const [signedIn, setSignedIn] = useState<boolean>();
   const [signingIn, setSigningIn] = useState(false);
+  // The core waits for the browser, and another app would not.
+  useBusyHands(signingIn);
   const [keyringLocked, setKeyringLocked] = useState(false);
   // The times the person tried to unlock it, after each of which it is
   // read again at once.
@@ -598,7 +607,7 @@ function Screens({ core }: { core: Core }) {
   // first one included.
   const [linked, setLinked] = useState<SeatLink>();
   // Set where the Inbox is opened for the applications to review.
-  const [reviewing, setReviewing] = useState(false);
+  const [reviewing, setReviewing] = useHanded("app.reviewing", false);
   const review = () => {
     setReviewing(true);
     setView("inbox");

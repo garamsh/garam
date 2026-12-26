@@ -1,3 +1,4 @@
+import { useBusyHands } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
@@ -50,6 +51,8 @@ export function BotWorkspaceSignIn({
   const [busy, setBusy] = useState(false);
   const [started, setStarted] = useState(false);
   const [code, setCode] = useState("");
+  // It is typed into this window alone, and is given to no other.
+  useBusyHands(code !== "");
 
   const login =
     answer?.state === LoginState.LoginRead ? answer.login : undefined;

@@ -16,6 +16,7 @@ import { PackageReason } from "./hub";
 import type { PreparedUpdate, Update } from "./hub";
 import { UpdateNotice } from "./UpdateNotice";
 import { UpdatesProvider } from "./updates";
+import { VersionChange } from "./VersionChange";
 
 const update = (over: Partial<Update> = {}): Update => ({
   current: "0.1.0",
@@ -23,6 +24,7 @@ const update = (over: Partial<Update> = {}): Update => ({
   available: true,
   downloadUrl: "https://garam.sh/download",
   viaSystem: false,
+  managed: false,
   inApp: false,
   currentDate: "2026-11-02T00:00:00Z",
   ...over,
@@ -44,7 +46,18 @@ const core = (
   ...stubCore(),
   checkUpdate: vi.fn(answer),
   prepareUpdate: vi.fn(prepare),
-  turnOnUpdate: vi.fn(async (_version: string) => {}),
+  // The launcher takes a moment, as it does.
+  prepareChange: vi.fn(
+    (_version: string) => new Promise<void>((done) => setTimeout(done, 10)),
+  ),
+  stayOnVersion: vi.fn(async () => {}),
+  // It answers only where no version came up.
+  changeVersion: vi.fn(
+    (_version: string, _page: string) => new Promise<void>(() => {}),
+  ),
+  daemonWentBackFrom: vi.fn(async () => ""),
+  tryDaemonAgain: vi.fn(async (_version: string) => {}),
+  onDaemonChanged: vi.fn((_changed: () => void) => () => {}),
   wentBackFrom: vi.fn(async () => ""),
   tryUpdateAgain: vi.fn(async (_version: string) => {}),
   openLink: vi.fn(),
@@ -54,9 +67,11 @@ type TestCore = ReturnType<typeof core>;
 
 // the app's one check, shared by the bar and Advanced
 const withCheck = (c: TestCore, ...children: ReactNode[]) => (
-  <Toaster label="Notifications" closeLabel="Dismiss">
-    <UpdatesProvider core={c}>{children}</UpdatesProvider>
-  </Toaster>
+  <VersionChange core={c}>
+    <Toaster label="Notifications" closeLabel="Dismiss">
+      <UpdatesProvider core={c}>{children}</UpdatesProvider>
+    </Toaster>
+  </VersionChange>
 );
 
 beforeEach(() => localStorage.clear());
@@ -188,7 +203,18 @@ it("says to take a repository's update through the system update and offers no d
 const both = (c: TestCore) =>
   render(withCheck(c, <UpdateNotice core={c} />, <Advanced core={c} />));
 
-it("says nothing of a version it brings until it is ready, and turns it on at a press", async () => {
+it("says no more than that an administrator manages the updates", async () => {
+  const c = core(async () => update({ managed: true }));
+  both(c);
+  await screen.findByText("New version 0.1.1");
+  expect(
+    screen.getAllByText("This PC’s administrator manages its updates."),
+  ).toHaveLength(2);
+  expect(screen.queryByText("Get it through your system update.")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Download/ })).toBeNull();
+});
+
+it("says nothing of a version it brings until it is ready, and changes to it at a press", async () => {
   let done = (_: PreparedUpdate) => {};
   const c = core(
     async () => update({ inApp: true, viaSystem: true }),
@@ -210,14 +236,17 @@ it("says nothing of a version it brings until it is ready, and turns it on at a 
   ).toBeDefined();
   // The system update goes on beside it and is not what is asked for.
   expect(screen.queryByText("Get it through your system update.")).toBeNull();
-  expect(c.turnOnUpdate).not.toHaveBeenCalled();
+  expect(c.prepareChange).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getAllByRole("button", { name: "Update" })[0]!);
-  expect(
-    await screen.findByText(/The app opens as this version the next time/),
-  ).toBeDefined();
-  expect(c.turnOnUpdate).toHaveBeenCalledExactlyOnceWith("0.1.1");
-  expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
+  expect(await screen.findByText("Changing to garam 0.1.1…")).toBeDefined();
+  expect(c.prepareChange).toHaveBeenCalledExactlyOnceWith("0.1.1");
+  await waitFor(() =>
+    expect(c.changeVersion).toHaveBeenCalledExactlyOnceWith(
+      "0.1.1",
+      expect.any(String),
+    ),
+  );
 });
 
 it("offers the version that was brought where the newest needs one between", async () => {
@@ -226,16 +255,17 @@ it("offers the version that was brought where the newest needs one between", asy
   expect(await screen.findByText("New version 0.1.1")).toBeDefined();
 });
 
-it("says no more of a version turned on before", async () => {
+it("offers to change now to a version the next start runs", async () => {
   const c = core(
     async () => update({ inApp: true }),
     async () => ready({ turnedOn: true }),
   );
-  both(c);
+  render(withCheck(c, <UpdateNotice core={c} />));
   expect(
-    await screen.findByText(/The app opens as this version the next time/),
+    await screen.findByText("The app opens as this version the next time."),
   ).toBeDefined();
-  expect(screen.queryByText("New version 0.1.1")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Update" }));
+  await waitFor(() => expect(c.changeVersion).toHaveBeenCalled());
 });
 
 it("offers the package and says why where the app cannot bring the version", async () => {
@@ -252,28 +282,34 @@ it("offers the package and says why where the app cannot bring the version", asy
   expect(c.openLink).toHaveBeenCalledWith("https://garam.sh/download");
 });
 
-it("keeps a download that failed to Settings", async () => {
+it("tells once why a version could not be brought, and Settings goes on saying so", async () => {
   const c = core(
     async () => update({ inApp: true }),
     async () => {
-      throw new Error("no room");
+      throw new Error("the clock is behind");
     },
   );
   both(c);
-  expect((await screen.findByRole("alert")).textContent).toContain("no room");
+  expect(await screen.findAllByText(/the clock is behind/)).toHaveLength(2);
+  expect(screen.getByText("New version 0.1.1")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  cleanup();
+  both(c);
+  expect(await screen.findAllByText(/the clock is behind/)).toHaveLength(1);
   expect(screen.queryByText("New version 0.1.1")).toBeNull();
 });
 
 it("says why a press did not work, and lets it be pressed again", async () => {
   const c = core(async () => update({ inApp: true }));
-  c.turnOnUpdate.mockRejectedValueOnce(new Error("it was undone"));
-  render(withCheck(c, <UpdateNotice core={c} />));
-  fireEvent.click(await screen.findByRole("button", { name: "Update" }));
-  expect(await screen.findByText(/it was undone/)).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Update" }));
-  expect(
-    await screen.findByText("The app opens as this version the next time."),
-  ).toBeDefined();
+  c.prepareChange.mockRejectedValueOnce(new Error("it was undone"));
+  both(c);
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: "Update" }))[0]!,
+  );
+  expect(await screen.findAllByText(/it was undone/)).toHaveLength(2);
+  expect(c.stayOnVersion).toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(c.changeVersion).toHaveBeenCalled());
 });
 
 it("offers none where every newer one was undone here", async () => {
@@ -301,13 +337,10 @@ it("says that a version did not start, and tries it again at a press", async () 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText(/the disk is full/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(
-    await screen.findByText("The app opens as this version the next time."),
-  ).toBeDefined();
+  await waitFor(() =>
+    expect(c.changeVersion).toHaveBeenCalledWith("0.1.1", expect.any(String)),
+  );
   expect(c.tryUpdateAgain).toHaveBeenLastCalledWith("0.1.1");
-  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-  expect(screen.queryByText(failedHere)).toBeNull();
 });
 
 it("keeps trying again in Settings once the notice is closed", async () => {
@@ -330,8 +363,7 @@ it("tells once that a version did not start, and again where it fails again", as
   both(c);
   expect(await screen.findAllByText(failedHere)).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await screen.findByText(/The app opens as this version the next time/);
-  expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+  await waitFor(() => expect(c.changeVersion).toHaveBeenCalled());
   cleanup();
   both(c);
   expect(await screen.findAllByText(failedHere)).toHaveLength(2);
@@ -351,4 +383,60 @@ it("does not offer the version that did not start as a new one", async () => {
   expect(await screen.findByText(failedHere)).toBeDefined();
   await settled(c);
   expect(screen.queryByText("New version 0.1.1")).toBeNull();
+});
+
+it("offers a later version in place of the one that did not start", async () => {
+  const c = core(
+    async () => update({ inApp: true, latest: "0.1.2" }),
+    async () => ready({ version: "0.1.2" }),
+  );
+  c.wentBackFrom.mockResolvedValue("0.1.1");
+  render(withCheck(c, <UpdateNotice core={c} />));
+  expect(await screen.findByText("New version 0.1.2")).toBeDefined();
+  expect(screen.queryByText(failedHere)).toBeNull();
+});
+
+const daemonFailed =
+  /service that runs your bots didn’t start as version 0.1.1/;
+
+it("says that the bots' service went back, and starts it again at a press", async () => {
+  const c = core(async () => update({ available: false }));
+  c.daemonWentBackFrom.mockResolvedValue("0.1.1");
+  let changed = () => {};
+  c.onDaemonChanged.mockImplementation((told) => {
+    changed = told;
+    return () => {};
+  });
+  both(c);
+  expect(await screen.findAllByText(daemonFailed)).toHaveLength(2);
+  fireEvent.click(screen.getAllByRole("button", { name: "Try again" })[0]!);
+  expect(
+    await screen.findAllByText(/service is starting as the new version again/),
+  ).toHaveLength(2);
+  expect(c.tryDaemonAgain).toHaveBeenCalledExactlyOnceWith("0.1.1");
+  expect(c.changeVersion).not.toHaveBeenCalled();
+
+  await act(async () => changed());
+  expect(
+    await screen.findAllByRole("button", { name: "Try again" }),
+  ).toHaveLength(2);
+  c.daemonWentBackFrom.mockResolvedValue("");
+  await act(async () => changed());
+  expect(screen.queryByText(daemonFailed)).toBeNull();
+});
+
+it("says that a press led to another version", async () => {
+  const c = core(async () => update({ available: false }));
+  render(
+    <VersionChange core={c} missed="0.1.1">
+      <Toaster label="Notifications" closeLabel="Dismiss">
+        <UpdatesProvider core={c}>
+          <UpdateNotice core={c} />
+        </UpdatesProvider>
+      </Toaster>
+    </VersionChange>,
+  );
+  expect(
+    await screen.findByText("garam couldn’t change to version 0.1.1."),
+  ).toBeDefined();
 });

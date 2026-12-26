@@ -174,6 +174,8 @@ type Driver struct {
 	// current run had said in the session before.
 	fresh bool
 	lost  []string
+	// unused is set from when the session is opened anew until a task is given in it.
+	unused bool
 	// body is the session's spec as it is opened. found is set while a session that was there already may
 	// hold what is not read yet of the current message, and outgrown where it is of another spec: it is read
 	// to the end of what it runs, and then opened again under body.
@@ -499,7 +501,7 @@ func (d *Driver) put(ctx context.Context) error {
 	}
 	d.found = d.outgrown || status != http.StatusCreated
 	if !d.found {
-		d.fresh, d.lost = true, d.said[d.run]
+		d.fresh, d.unused, d.lost = true, true, d.said[d.run]
 		d.next = 0
 		if err := d.keepLeft(); err != nil {
 			d.cfg.Logger.Error("the end of a task that nobody was told of is not kept; a host started anew may run it again", "task", d.left, "error", err)
@@ -544,7 +546,10 @@ func (d *Driver) catchUp(ctx context.Context) error {
 			break
 		}
 	}
-	d.given = d.given || session.State == agent.SessionWorking && session.Task == d.run
+	if session.State == agent.SessionWorking && session.Task == d.run {
+		d.given = true
+		d.noteGiven(false)
+	}
 	if _, ended := d.ended[d.run]; ended || session.State == agent.SessionWorking {
 		// Another spec's is looked at again once what it runs has ended.
 		d.found = d.outgrown
@@ -1123,8 +1128,21 @@ func (d *Driver) give(ctx context.Context) error {
 		return err
 	}
 	d.given = true
+	d.noteGiven(d.unused)
+	d.unused = false
 	d.cfg.Logger.Info("task given", "task", d.current.ID)
 	return nil
+}
+
+// noteGiven keeps that the adapter has the current run, anew where its session held no task before. A record
+// that cannot be written stops no task.
+func (d *Driver) noteGiven(anew bool) {
+	if d.cfg.Records == nil || !ValidTaskID(d.current.ID) {
+		return
+	}
+	if err := d.cfg.Records.Gave(d.current.ID, d.run, anew); err != nil {
+		d.cfg.Logger.Error("that a task was given was not kept; its message may not say that it runs again", "task", d.current.ID, "error", err)
+	}
 }
 
 // know has the current run's steps reported, with the task's environment env and the host's

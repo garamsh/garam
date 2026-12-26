@@ -1,3 +1,4 @@
+import { useBusyHands } from "@garam/design/hooks/use-handed";
 import {
   SETTINGS_BOX,
   SettingsButton,
@@ -401,6 +402,7 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
   const [failure, setFailure] = useState<string>();
   const [kept, setKept] = useState<string>();
   useUnsaved(name !== "" || serverUrl !== "" || token !== "");
+  useBusyHands(!!(name || serverUrl || token));
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -546,6 +548,8 @@ function useConnect({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [ended, setEnded] = useState<string>();
+  // The core waits for the browser, and another app would not.
+  useBusyHands(!!signIn);
 
   const start = () => {
     setBusy(true);

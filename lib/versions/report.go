@@ -22,6 +22,10 @@ type PartReport struct {
 	// On was turned on last, and Highest is the highest that ran.
 	On      string `json:"on"`
 	Highest string `json:"highest"`
+	// Current ran last, "" where no launcher started the part yet, and
+	// Next is what its next start runs.
+	Current string `json:"current"`
+	Next    string `json:"next"`
 	// Refused were undone, and are not started or offered again.
 	Refused []string `json:"refused"`
 	// Undone is the one of them that would run in place of what ran last,

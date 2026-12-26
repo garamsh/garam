@@ -546,6 +546,7 @@ func TestReplaces_ARunOfAnotherSpecVersionOrPlace(t *testing.T) {
 			replaces, err := p.Replaces(t.Context(), "one", change.spec)
 			require.NoError(t, err)
 			assert.Equal(t, change.want, replaces)
+			assert.Equal(t, "1.0", p.Version("one"), "it goes on under the version that made it")
 			assert.NotZero(t, left(processes), "to ask ends nothing")
 			_, _, err = p.Create(t.Context(), "one", change.spec)
 			require.NoError(t, err)
@@ -554,6 +555,7 @@ func TestReplaces_ARunOfAnotherSpecVersionOrPlace(t *testing.T) {
 			replaces, err = p.Replaces(t.Context(), "one", change.spec)
 			require.NoError(t, err)
 			assert.False(t, replaces, "it was replaced")
+			assert.Equal(t, cfg.RunnerVersion, p.Version("one"))
 			assert.False(t, u.twice, "two runners of a workspace")
 		})
 	}

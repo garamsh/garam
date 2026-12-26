@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { useBusyHands } from "../hooks/use-handed";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useEnv } from "./env";
@@ -26,7 +27,9 @@ export function NameRow({
   const [draft, setDraft] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
-  useUnsaved(draft !== undefined && draft !== name);
+  const unsaved = draft !== undefined && draft !== name;
+  useUnsaved(unsaved);
+  useBusyHands(unsaved);
   const close = () => {
     setDraft(undefined);
     setFailure(undefined);

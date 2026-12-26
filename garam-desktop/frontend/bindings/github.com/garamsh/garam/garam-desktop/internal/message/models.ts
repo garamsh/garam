@@ -198,6 +198,12 @@ export interface Entry {
      * holds it.
      */
     "suggestion"?: string;
+
+    /**
+     * Restarted says that the task ran again from its start, for what it
+     * was running in is gone.
+     */
+    "restarted"?: boolean;
 }
 
 /**

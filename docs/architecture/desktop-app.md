@@ -101,9 +101,11 @@ organization stays that organization's: choosing another changes the
 lower group and leaves the screen shown as it was, and a screen of
 another organization than the chosen one marks no row and keeps its list beside
 itself. Opening something from the person's own group chooses nothing.
-The app opens on the chosen organization's home (`OrgHome.tsx`,
+The app opens on Chat
+([ADR-0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)).
+The chosen organization's home (`OrgHome.tsx`,
 [ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
-decision 2), and on Chat where there is none: its name and size, the
+decision 2) shows its name and size, the
 person's first to-do, next meeting and the page a bot changed last, a
 line each, and the bots members asked to register for an administrator.
 Where none of these holds
@@ -142,9 +144,11 @@ Opened while the Cowork is shown it lists pages before a word is typed,
 each with the pages it is under
 ([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)). A screen changes at once, and a dialog grows in over 120 ms unless the
 person asks for less motion; a screen's title is `lib/design`'s
-`screen-title`, and a pane with nothing in it says one line under one
-icon (`EmptyPane.tsx`), or nothing where there is nothing to choose
-(ADR-0364 decisions 1, 3 and 4).
+`screen-title`, and a pane with nothing in it says one line, with an
+outlined button where one action fills it (`lib/design`'s
+`empty-pane`), or nothing where there is nothing to choose
+(ADR-0364 decisions 1, 3 and 4,
+[ADR-0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)).
 A screen
 left holds what was chosen, typed and scrolled on it
 ([Shared screens](./shared-screens.md)); none of the shell is kept in
@@ -1311,12 +1315,14 @@ update
   administrator turned that off. `UpdateService.PrepareUpdate` downloads
   and checks it and lays it in the person's folder, with nothing on the
   screen but a line in Advanced. Then the notice offers **Update** with
-  the date it was signed, and a press has the app's next start run it
-  (`TurnOnUpdate`). Where the version needs a newer system part, is
-  signed by a key this PC knows as good no more, or cannot run from the
-  person's folder, both places say why and offer the package. Where a
-  version did not start and the one before runs in its place, a notice
-  says so and tries it again on request (`WentBackFrom`, `TryAgain`).
+  the date it was signed, and a press changes the running app for it on
+  the same view (`ChangeService`, `internal/handover`). A version that
+  could not be brought is told of once, with why. Where the version
+  needs a newer system part, is signed by a key this PC knows as good no
+  more, or cannot run from the person's folder, both places say why and
+  offer the package. Where a version did not start and the one before
+  runs in its place, a notice says so and tries it again on request
+  (`WentBackFrom`, `TryAgain`).
 - What the app tells apart from a screen (a new version, a failure of
   the whole app, a message a chat not on screen got, a change that can
   be taken back) stands in one stack of notices, `Toaster` of the design
@@ -1367,9 +1373,9 @@ developer-mode on|off` under a polkit action of its own, which asks
   time and that it was asked to end (`internal/launched`), and on a
   version's first start begins its deliveries, automations, shares and
   repairs only once the page is shown.
-- **Not built:** changing to a new version without opening the app
-  again, and the daemon's part of an update in the app.
-  [desktop-update.md](./desktop-update.md) holds the design
+- The daemon follows the app's version (`DaemonUpdate`), after a press
+  and at each start of the app.
+  [desktop-update.md](./desktop-update.md) §The button holds the design
   ([ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
 - The `garam` package's updates come from the repositories of ADR-0376.
   The separate `garam-desktop` AppImage's come from its update
@@ -1446,6 +1452,9 @@ account's places and bots are is the platform's.
   — the `.deb`'s AppArmor profile of the app
 - [ADR-0422](./adr/0422-the-panel-beside-a-chat-says-what-the-bot-made-in-it-opens-its-pages-and-settings-in-the-same-place-and-keeps-the-width-it-was-dragged-to.md)
   — the panel beside a chat, what it lists and the width it keeps
+- [ADR-0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)
+  — the app opening on Chat, and an empty pane of one line and an
+  outlined button
 - [ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)
   — a bot talked to in Chat alone, Bots as one table of every bot of
   the space with where each runs, the chosen bots started or paused

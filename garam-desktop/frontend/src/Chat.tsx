@@ -1,4 +1,5 @@
 import { EmptyPane } from "@garam/design/components/empty-pane";
+import { useHanded } from "@garam/design/hooks/use-handed";
 import { type ChatState, useChatManage } from "./chatManage";
 import { Button } from "@garam/design/ui/button";
 import { useHeld } from "@garam/design/hooks/use-held";
@@ -139,7 +140,7 @@ export function Chat({
   // Absent until the core answers.
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
-  const [open, setOpen] = useState<Participant>();
+  const [open, setOpen] = useHanded<Participant>("chat.open");
   // A chat on the screen is not told of in a toast.
   useEffect(() => {
     showingChat(open?.id);
@@ -150,7 +151,7 @@ export function Chat({
   // The participant a click named whom the hub does not hold.
   const [missing, setMissing] = useState<string>();
   // What the panel beside the chat shows, while it is open.
-  const [panel, setPanel] = useState<PanelView>();
+  const [panel, setPanel] = useHanded<PanelView>("chat.panel");
   // Another chat finds an open panel at its first view.
   const [panelOf, setPanelOf] = useState(open?.id);
   if (panelOf !== open?.id) {

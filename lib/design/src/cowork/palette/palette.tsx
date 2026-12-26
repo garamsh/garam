@@ -6,6 +6,7 @@ import {
   RotateCcwIcon,
   ZapIcon,
 } from "lucide-react";
+import { pageTitle } from "../tree/title";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -77,7 +78,7 @@ export function Palette({
   const q = query.trim().toLowerCase();
 
   const found = useMemo(
-    () => findPages(held, q, t("untitled"), allow),
+    () => findPages(held, q, t, allow),
     [held, q, t, allow],
   );
   // What was found is one page's: `of` says which, so another's is
@@ -216,9 +217,9 @@ export function Palette({
                   onSelect={() => done(() => (picking ? pick(p.id) : go(p.id)))}
                 >
                   {p.file ? <FileIcon /> : <FileTextIcon />}
-                  <span className="truncate">{p.title || t("untitled")}</span>
+                  <span className="truncate">{pageTitle(p, t)}</span>
                   <CommandShortcut className="max-w-[45%] truncate pl-3">
-                    {pathOf(held, p, t("untitled"))}
+                    {pathOf(held, p, t)}
                   </CommandShortcut>
                 </CommandItem>
               ))}
@@ -275,7 +276,7 @@ export function Palette({
                     <FileTextIcon />
                   )}
                   {restore && `${t("restore")}: `}
-                  {p.title || t("untitled")}
+                  {pageTitle(p, t)}
                 </CommandItem>
               ))}
             </CommandGroup>

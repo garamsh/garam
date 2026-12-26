@@ -41,8 +41,9 @@ export function useEnv(): SkillsEnv {
 
 // What `load` answers, read again on `reload`. What was read stays
 // while it is read again, and where that fails. `load` is the same
-// function for as long as it reads the same thing.
-export function useRead<T>(load: () => Promise<T>) {
+// function for as long as it reads the same thing; a new `stamp` reads it
+// again too.
+export function useRead<T>(load: () => Promise<T>, stamp?: number) {
   const [read, setRead] = useState<{
     of: unknown;
     data?: T;
@@ -64,7 +65,7 @@ export function useRead<T>(load: () => Promise<T>) {
     return () => {
       gone = true;
     };
-  }, [load, again]);
+  }, [load, again, stamp]);
   const mine = read.of === load;
   return {
     data: mine ? read.data : undefined,

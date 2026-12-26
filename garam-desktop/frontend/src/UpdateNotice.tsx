@@ -7,7 +7,9 @@ import { useFormat, useT } from "./i18n";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
 import { useUpdates } from "./updates";
-import type { WentBack } from "./updates";
+import type { WentBackNow } from "./updates";
+import { useStored } from "./stored";
+import { useVersionChange } from "./VersionChange";
 
 // Why this PC takes a version with the package though the app brings its
 // own.
@@ -40,52 +42,150 @@ export function useReady() {
       .join(" ");
 }
 
+// How a version comes that the app does not bring.
+export const packageHow = ({ managed, viaSystem }: Update): Word =>
+  managed ? "update.managed" : viaSystem ? "update.system" : "update.install";
+
+// What a change of the version says while it goes on, undefined before a
+// press.
+export const useChanging = () => {
+  const t = useT();
+  const { changing } = useVersionChange();
+  switch (changing.at) {
+    case "none":
+      return (
+        changing.failed &&
+        t("update.failed", { reason: changing.failed.reason })
+      );
+    case "preparing":
+      return t("update.finishing");
+    case "waiting":
+      return t("update.waiting");
+    case "over":
+      return undefined;
+  }
+};
+
 // Tells the person a newer version is out, once the check finds one and,
 // where the app brings it itself, once it lies on this PC whole. It says
 // nothing when the check is off, fails or finds none; Settings › This PC
 // › Advanced is where those are read.
-// Where a version did not start here, that is what it says.
+// Where a version did not start here, that is what it says. A change
+// that a press began is told of in place of the app's.
 export function UpdateNotice({ core }: { core: Pick<Core, "openLink"> }) {
-  const { wentBack } = useUpdates();
+  const { app, daemon, prepared } = useUpdates();
+  const { changing, missed } = useVersionChange();
+  const goes = changing.at !== "none" || changing.failed;
+  // A later one is offered in place of the one that did not start.
+  const ready = prepared?.state === "done" && prepared.update.version;
+  const later = !!ready && ready !== app.back?.from;
   return (
     <>
-      {wentBack && <WentBackNotice back={wentBack} />}
-      <NewerNotice core={core} />
+      <WentBackNotice
+        of={daemon}
+        title="update.daemonWentBack"
+        again="update.daemonAgain"
+      />
+      {goes ? (
+        <ChangeNotice />
+      ) : (
+        <>
+          {!later && (
+            <WentBackNotice
+              of={app}
+              title="update.wentBack"
+              again="update.turnedOn"
+            />
+          )}
+          {missed && !app.back && <MissedNotice version={missed} />}
+          <NewerNotice core={core} />
+        </>
+      )}
     </>
   );
 }
 
-function WentBackNotice({ back }: { back: WentBack }) {
+function ChangeNotice() {
   const t = useT();
-  const { tryAgain, wentBackClosed, closeWentBack } = useUpdates();
-  if (wentBackClosed) return null;
+  const { changing, change, stay } = useVersionChange();
+  const says = useChanging();
+  const [closed, setClosed] = useState<string>();
+  const version =
+    changing.at === "none" ? changing.failed!.version : changing.version;
+  // Each step is told of anew.
+  if (closed === says) return null;
   return (
     <Toast
       card
-      title={t("update.wentBack", { version: back.from })}
+      title={t("update.available", { latest: version })}
+      text={says}
+      mark={changing.at}
+      action={
+        changing.at === "waiting"
+          ? { label: t("update.later"), run: stay }
+          : changing.at === "none"
+            ? { label: t("update.tryAgain"), run: () => change(version) }
+            : undefined
+      }
+      close={() => setClosed(says)}
+    />
+  );
+}
+
+function WentBackNotice({
+  of: { back, tryAgain, closed, close },
+  title,
+  again,
+}: {
+  of: WentBackNow;
+  title: Word;
+  again: Word;
+}) {
+  const t = useT();
+  if (!back || closed) return null;
+  return (
+    <Toast
+      card
+      title={t(title, { version: back.from })}
       text={
         back.failed
           ? t("update.failed", { reason: back.failed })
           : back.again
-            ? t("update.turnedOn")
+            ? t(again)
             : undefined
       }
       mark={back.again ? "again" : "back"}
       action={
         back.again ? undefined : { label: t("update.tryAgain"), run: tryAgain }
       }
-      close={closeWentBack}
+      close={close}
+    />
+  );
+}
+
+// A press led to another version than the one pressed.
+function MissedNotice({ version }: { version: string }) {
+  const t = useT();
+  const [closed, setClosed] = useState(false);
+  if (closed) return null;
+  return (
+    <Toast
+      card
+      title={t("update.missed", { version })}
+      close={() => setClosed(true)}
     />
   );
 }
 
 function NewerNotice({ core }: { core: Pick<Core, "openLink"> }) {
-  const { checked, prepared, wentBack } = useUpdates();
+  const { checked, prepared, app } = useUpdates();
   if (checked?.state !== "found" || !checked.update.available) return null;
   const { update } = checked;
-  if (!prepared && update.latest === wentBack?.from) return null;
+  if (!prepared && update.latest === app.back?.from) return null;
   if (!prepared)
     return <PackageNotice core={core} update={update} latest={update.latest} />;
+  if (prepared.state === "failed")
+    return <UnpreparedNotice latest={update.latest} why={prepared.reason} />;
   if (prepared.state !== "done" || !prepared.update.version) return null;
   const reason = packageWhy(prepared.update);
   return reason ? (
@@ -100,9 +200,27 @@ function NewerNotice({ core }: { core: Pick<Core, "openLink"> }) {
   );
 }
 
+// A version the app could not bring is told of once, in this run or
+// another; Settings goes on saying so.
+function UnpreparedNotice({ latest, why }: { latest: string; why: string }) {
+  const t = useT();
+  const [told, setTold] = useStored("unprepared-closed", (stored) =>
+    typeof stored === "string" ? stored : "",
+  );
+  if (told === latest) return null;
+  return (
+    <Toast
+      card
+      title={t("update.available", { latest })}
+      text={t("update.failed", { reason: why })}
+      close={() => setTold(() => latest)}
+    />
+  );
+}
+
 function PackageNotice({
   core,
-  update: { downloadUrl, viaSystem },
+  update,
   latest,
   reason,
 }: {
@@ -114,19 +232,19 @@ function PackageNotice({
   const t = useT();
   const [dismissed, setDismissed] = useState<string>();
   if (dismissed === latest) return null;
-  const how = t(viaSystem ? "update.system" : "update.install");
+  const how = packageHow(update);
   return (
     <Toast
       card
       title={t("update.available", { latest })}
-      text={reason ? `${t(reason)} ${how}` : how}
+      text={reason ? `${t(reason)} ${t(how)}` : t(how)}
       action={
-        viaSystem
-          ? undefined
-          : {
+        how === "update.install"
+          ? {
               label: t("update.download"),
-              run: () => void core.openLink(downloadUrl),
+              run: () => void core.openLink(update.downloadUrl),
             }
+          : undefined
       }
       close={() => setDismissed(latest)}
     />
@@ -135,30 +253,19 @@ function PackageNotice({
 
 function ReadyNotice({ update }: { update: PreparedUpdate }) {
   const t = useT();
-  const { turnOn, turnOnFailed } = useUpdates();
+  const { change } = useVersionChange();
   const says = useReady()(update);
   const [dismissed, setDismissed] = useState<string>();
-  // One that was turned on waits for the next start, and says so once.
-  const [pressed, setPressed] = useState(false);
-  if (dismissed === update.version || (update.turnedOn && !pressed))
-    return null;
+  if (dismissed === update.version) return null;
   return (
     <Toast
       card
       title={t("update.available", { latest: update.version })}
-      text={turnOnFailed ? t("update.failed", { reason: turnOnFailed }) : says}
-      mark={update.turnedOn ? "on" : "ready"}
-      action={
-        update.turnedOn
-          ? undefined
-          : {
-              label: t("update.turnOn"),
-              run: () => {
-                setPressed(true);
-                turnOn();
-              },
-            }
-      }
+      text={says}
+      action={{
+        label: t("update.turnOn"),
+        run: () => change(update.version),
+      }}
       close={() => setDismissed(update.version)}
     />
   );

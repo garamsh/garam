@@ -192,6 +192,11 @@ export function Transcript({
                 : t(wait)}
             </span>
           )}
+          {entry.restarted && !held && (
+            <span className="text-xs text-muted-foreground">
+              {t("transcript.restarted")}
+            </span>
+          )}
           {entry.movedTo && !held && (
             <span className="text-xs text-muted-foreground">
               {t("transcript.movedTo", {

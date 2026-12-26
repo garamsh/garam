@@ -1,3 +1,4 @@
+import { useHanded } from "@garam/design/hooks/use-handed";
 import { useName } from "@garam/design/cowork/env/env";
 import { Button } from "@garam/design/ui/button";
 import { CheckIcon, XIcon } from "lucide-react";
@@ -200,10 +201,19 @@ function ScheduleFields({
 }) {
   const t = useT();
   const nameOf = usePersonName(people);
-  const [start, setStart] = useState(localInput(schedule.start));
-  const [end, setEnd] = useState(localInput(schedule.end));
-  const [attendees, setAttendees] = useState(schedule.attendees ?? []);
-  const [room, setRoom] = useState(schedule.room ?? "");
+  const [start, setStart] = useHanded(
+    `schedule.start ${id}`,
+    localInput(schedule.start),
+  );
+  const [end, setEnd] = useHanded(
+    `schedule.end ${id}`,
+    localInput(schedule.end),
+  );
+  const [attendees, setAttendees] = useHanded(
+    `schedule.attendees ${id}`,
+    schedule.attendees ?? [],
+  );
+  const [room, setRoom] = useHanded(`schedule.room ${id}`, schedule.room ?? "");
   const [saving, setSaving] = useState(false);
   const saved = useSaved(id);
   const others = people.filter((p) => !attendees.includes(p.id));
@@ -326,9 +336,12 @@ function TodoFields({
   const t = useT();
   const format = useFormat();
   const nameOf = usePersonName(people);
-  const [assignee, setAssignee] = useState(todo.assignee ?? "");
-  const [status, setStatus] = useState(todo.status);
-  const [due, setDue] = useState(todo.due ?? "");
+  const [assignee, setAssignee] = useHanded(
+    `todo.assignee ${id}`,
+    todo.assignee ?? "",
+  );
+  const [status, setStatus] = useHanded(`todo.status ${id}`, todo.status);
+  const [due, setDue] = useHanded(`todo.due ${id}`, todo.due ?? "");
   const [saving, setSaving] = useState(false);
   const saved = useSaved(id);
   // The one it is assigned to answers for it, a person or a bot alike

@@ -247,8 +247,9 @@ type Task struct {
 	Started bool
 	// Reason is the Result's, as the hub last kept it.
 	Reason string
-	// MovedTo is the Result's, as the hub last kept it.
-	MovedTo string
+	// MovedTo and Restarted are the Result's, as the hub last kept them.
+	MovedTo   string
+	Restarted bool
 	// StopAsked says the owner asked to stop it.
 	StopAsked bool
 	// NewsAt is the Result's, as the hub last kept it.
@@ -273,6 +274,9 @@ type Entry struct {
 	// of the chat, as the bot's engine suggests it (ADR-0424). No record
 	// holds it.
 	Suggestion string `json:"suggestion,omitempty"`
+	// Restarted says that the task ran again from its start, for what it
+	// was running in is gone.
+	Restarted bool `json:"restarted,omitempty"`
 }
 
 // The reasons of a task that this hub knows, as the bot's daemon names
@@ -388,6 +392,9 @@ type Result struct {
 	// Suggestion is what the engine suggests the sender says next, of a
 	// task that asked for one.
 	Suggestion string
+	// Restarted says that the task ran again from its start, for what it
+	// was running in is gone.
+	Restarted bool
 	// Cancelled says the task ended stopped.
 	Cancelled bool
 	// NewsAt is when the daemon last heard of anything the task did, zero

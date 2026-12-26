@@ -1,0 +1,47 @@
+import { lineDiff } from "../lib/line-diff";
+import { useEnv } from "./env";
+
+// A part of what the bots are given, as bare text. Against the version
+// in use each line taken out or put in is marked, in words too.
+export function Bare({
+  label,
+  before,
+  after,
+}: {
+  label: string;
+  // Absent where nothing was applied yet.
+  before?: string;
+  after: string;
+}) {
+  const { t } = useEnv();
+  return (
+    <section aria-label={label} className="flex min-w-0 flex-col gap-1">
+      <h3 className="text-xs text-muted-foreground">{label}</h3>
+      <div className="rounded-xl border bg-card py-3 font-mono text-xs leading-read whitespace-pre-wrap wrap-anywhere">
+        {lineDiff(before ?? after, after).map(({ mark, line }, at) => (
+          <div
+            key={at}
+            data-mark={mark}
+            className={`flex min-h-5 gap-2 px-3 ${mark === "+" ? "bg-foreground/10" : mark === "-" ? "text-muted-foreground" : ""}`}
+          >
+            <span aria-hidden className="w-2 shrink-0 select-none">
+              {mark}
+            </span>
+            <span className="min-w-0">
+              {mark !== " " && (
+                <span className="sr-only">
+                  {t(
+                    mark === "+"
+                      ? "skills.apply.added"
+                      : "skills.apply.removed",
+                  )}{" "}
+                </span>
+              )}
+              {line}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

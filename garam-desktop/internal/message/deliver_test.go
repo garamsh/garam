@@ -52,6 +52,8 @@ type hub struct {
 	// asked is whether each task asked, by its identifier.
 	suggestion string
 	asked      sync.Map
+	// restarted is what the daemon says of every task.
+	restarted bool
 	// inputs is what each task was given, by its identifier.
 	inputs sync.Map
 	// unforgetting fails every forget, and keptBy is the engine that keeps a record.
@@ -111,7 +113,7 @@ func (h *hub) Fits(content string) bool {
 
 func (h *hub) Read(ctx context.Context, bot, id string) (message.Result, error) {
 	result, err := daemon.New(place.New(nil)).Read(ctx, bot, id)
-	result.Reason, result.MovedTo, result.Suggestion = h.reason, h.movedTo, h.suggestion
+	result.Reason, result.MovedTo, result.Suggestion, result.Restarted = h.reason, h.movedTo, h.suggestion, h.restarted
 	return result, err
 }
 
@@ -360,6 +362,28 @@ func TestDeliver_KeepsTheAccountTheBotWentOnToWithTheMessage(t *testing.T) {
 	h.close()
 	h.start(t)
 	assert.Equal(t, "sam@example.com", moved(), "the last it went on to")
+}
+
+func TestDeliver_KeepsThatATaskRanAgainFromItsStart(t *testing.T) {
+	h := newHub(t)
+	restarted := func() bool {
+		all, err := h.Conversation(t.Context(), participant.OwnerID, "mira")
+		require.NoError(t, err)
+		return all[0].Restarted
+	}
+	m := h.send(t, "one")
+	h.deliver(t)
+	h.deliver(t)
+	assert.False(t, restarted())
+	h.restarted = true
+	h.deliver(t)
+	assert.True(t, restarted(), "it says so while the task runs")
+
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, "hi"))
+	h.deliver(t)
+	h.close()
+	h.start(t)
+	assert.True(t, restarted(), "and once it has ended")
 }
 
 func TestDeliver_KeepsWhyATaskWaitsAndWhyItFailed(t *testing.T) {

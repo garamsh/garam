@@ -1,3 +1,4 @@
+import { useHanded } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
 import { useEffect, useState } from "react";
@@ -27,22 +28,23 @@ export function BotInstructions({
   const { name } = bot;
   const t = useT();
   const [declared, setDeclared] = useState<BotSettings>();
-  const [text, setText] = useState("");
+  // Undefined until the person writes.
+  const [written, setWritten] = useHanded<string | undefined>(
+    `instructions ${name}`,
+  );
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
 
   useEffect(() => {
-    core.readBot(name).then(
-      (read) => {
-        setDeclared(read);
-        setText(read.settings.definition.soul);
-      },
-      (error: unknown) =>
+    core
+      .readBot(name)
+      .then(setDeclared, (error: unknown) =>
         setFailure(t("instructions.readFailed", { reason: message(error, t) })),
-    );
+      );
   }, [core, name]);
 
   const kept = declared?.settings.definition.soul;
+  const text = written ?? kept ?? "";
   const writable =
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
   const save = () => {
@@ -57,6 +59,8 @@ export function BotInstructions({
     core.updateBot(name, form).then(
       () => {
         setDeclared({ ...declared, settings: form });
+        // What was typed meanwhile stays.
+        setWritten((now) => (now === text ? undefined : now));
         setSaving(false);
         changed();
       },
@@ -75,7 +79,7 @@ export function BotInstructions({
       <Textarea
         aria-label={t("instructions.title")}
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => setWritten(event.target.value)}
         readOnly={!writable}
         disabled={!declared}
         rows={14}

@@ -1,4 +1,5 @@
 import type { Page } from "../port/model";
+import { pageTitle } from "../tree/title";
 import { plain } from "../editor/blocks";
 import type { Pages } from "../tree/tree";
 
@@ -8,7 +9,7 @@ import type { Pages } from "../tree/tree";
 export function findPages(
   pages: Pages,
   query: string,
-  untitled: string,
+  t: (word: "skills" | "untitled") => string,
   allow: (page: Page) => boolean = () => true,
 ): Page[] {
   const q = query.trim().toLowerCase();
@@ -16,7 +17,7 @@ export function findPages(
   if (!q) return [...all].sort((a, b) => b.at - a.at).slice(0, 7);
   const scored = all
     .map((p) => {
-      const title = (p.title || untitled).toLowerCase();
+      const title = pageTitle(p, t).toLowerCase();
       const body = p.blocks
         .map((b) => plain(b.text))
         .join(" ")
@@ -55,11 +56,15 @@ export function findTrashed(
 }
 
 // A page's place: the titles above it, joined.
-export function pathOf(pages: Pages, p: Page, untitled: string): string {
+export function pathOf(
+  pages: Pages,
+  p: Page,
+  t: (word: "skills" | "untitled") => string,
+): string {
   const names: string[] = [];
   let at = p.parent ? pages[p.parent] : undefined;
   while (at) {
-    names.unshift(at.title || untitled);
+    names.unshift(pageTitle(at, t));
     at = at.parent ? pages[at.parent] : undefined;
   }
   return names.join(" / ");

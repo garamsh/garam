@@ -1,3 +1,4 @@
+import { useBusyHands } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import {
   Dialog,
@@ -115,7 +116,9 @@ export function GroupForm({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const complete = name.trim() !== "" && lead !== "";
-  useUnsaved(name !== "" || lead !== "" || members.length > 0);
+  const unsaved = name !== "" || lead !== "" || members.length > 0;
+  useUnsaved(unsaved);
+  useBusyHands(unsaved);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();

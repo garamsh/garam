@@ -124,6 +124,13 @@ export interface DaemonStatus {
      * no sandbox (PLACE-2), where DeveloperModeKnown.
      */
     "developerMode": boolean;
+
+    /**
+     * Behind are the Bots whose workspaces another version than the
+     * daemon's still runs, in order: each moves once its task has ended
+     * (WS-3).
+     */
+    "behind"?: string[] | null;
 }
 
 /**

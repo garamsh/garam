@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 
 import { cn } from "../../lib/utils";
@@ -125,26 +126,36 @@ export function Templates({
   own,
   builtins,
   apply,
+  create,
   failed,
 }: {
   // The app's own, which were made for this place.
   own: TemplateCard[];
   builtins: TemplateCard[];
   apply: (id: string) => void;
+  // Absent where no template can be made here.
+  create?: () => void;
   // Why the last one picked was not applied.
   failed?: string;
 }) {
   const { t } = useT();
   const [all, setAll] = useState(false);
-  if (!own.length && !builtins.length) return null;
-  const further = own.length > SHOWN || builtins.some((card) => card.further);
+  if (!own.length && !builtins.length && !create) return null;
+  // The card that makes one takes a place in the first row of one's own.
+  const shownOwn = create ? SHOWN - 1 : SHOWN;
+  const further =
+    own.length > shownOwn || builtins.some((card) => card.further);
   const sections = [
-    { title: t("ownTemplates"), cards: all ? own : own.slice(0, SHOWN) },
+    {
+      title: t("ownTemplates"),
+      cards: all ? own : own.slice(0, shownOwn),
+      create,
+    },
     {
       title: t("builtinTemplates"),
       cards: all ? builtins : builtins.filter((card) => !card.further),
     },
-  ].filter((section) => section.cards.length);
+  ].filter((section) => section.cards.length || section.create);
   return (
     <div className="@container animate-in duration-150 fade-in-0">
       {failed && (
@@ -152,7 +163,7 @@ export function Templates({
           {t("templateFailed", { why: failed })}
         </p>
       )}
-      {sections.map(({ title, cards }, first) => (
+      {sections.map(({ title, cards, create }, first) => (
         <section key={title} aria-label={title}>
           <div className="mt-8 mb-3 flex items-center gap-2 text-xs text-muted-foreground">
             <h2 className="min-w-0 flex-1 truncate">{title}</h2>
@@ -170,6 +181,18 @@ export function Templates({
             {cards.map((card) => (
               <Card key={card.id} card={card} apply={apply} />
             ))}
+            {create && (
+              <li className="min-w-0">
+                <button
+                  type="button"
+                  onClick={create}
+                  className="flex h-full min-h-32 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-sm text-muted-foreground hover:border-brand hover:text-foreground focus-visible:border-brand"
+                >
+                  <Plus aria-hidden className="size-4" />
+                  {t("newTemplate")}
+                </button>
+              </li>
+            )}
           </ul>
         </section>
       ))}

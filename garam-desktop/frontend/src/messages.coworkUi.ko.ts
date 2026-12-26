@@ -49,6 +49,7 @@ export const coworkWordsKo: Record<Word, string> = {
   ownTemplates: "내가 만든 템플릿",
   builtinTemplates: "기본 템플릿",
   allTemplates: "모두 보기",
+  newTemplate: "새 템플릿 만들기",
   "template.folder": "자료 폴더",
   "template.meeting.about": "결정과 할 일",
   "template.project.about": "보드와 일정",

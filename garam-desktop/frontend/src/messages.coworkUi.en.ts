@@ -49,6 +49,7 @@ export const coworkWordsEn: Record<Word, string> = {
   ownTemplates: "My templates",
   builtinTemplates: "Basic templates",
   allTemplates: "See all",
+  newTemplate: "New template",
   "template.folder": "Materials folder",
   "template.meeting.about": "Decisions and to-dos",
   "template.project.about": "Board and schedule",

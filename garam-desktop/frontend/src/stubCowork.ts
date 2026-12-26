@@ -79,6 +79,8 @@ function fakePages(space: {
   menu: CoworkMenuState;
 }): CoworkPages {
   const sheets = new Map<string, Sheet>();
+  // The pages that are templates, which no list of pages names.
+  const templates = new Set<string>();
   const kept = new Map<string, StoredVersion[]>();
   const watchers = new Set<() => void>();
   const trashed = (n: CoworkNode) => n.path.startsWith(`${TRASH}/`);
@@ -177,10 +179,37 @@ function fakePages(space: {
     list: async (inTrash) => ({
       pages: space.nodes
         .filter((n) => (inTrash ? trashed(n) : !hidden(n)))
+        .filter((n) => !templates.has(n.id))
         .map((n) => stored(n, false)),
       folders: true,
     }),
     get: async (id) => stored(find(id)),
+    templates: async () => [...templates].map((id) => stored(find(id), false)),
+    saveTemplate: async (of) => {
+      const from = find(of);
+      made += 1;
+      const n = coworkNode(`template-${made}`, NodeType.NodePage, {
+        id: `made-${made}`,
+        name: from.name,
+        body: from.body,
+      });
+      space.nodes.push(n);
+      templates.add(n.id);
+      return stored(find(n.id));
+    },
+    startTemplate: async (template, parent, after) => {
+      const from = find(template);
+      made += 1;
+      const at = parent ? find(parent) : undefined;
+      const n = coworkNode(under(at, `started-${made}`), NodeType.NodePage, {
+        id: `made-${made}`,
+        name: from.name,
+        body: from.body,
+      });
+      space.nodes.push(n);
+      place(n.id, after);
+      return stored(find(n.id));
+    },
     createFolder: async (parent, after) => {
       made += 1;
       const at = parent ? find(parent) : undefined;

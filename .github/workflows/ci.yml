@@ -66,6 +66,17 @@ jobs:
       - run: tooling/record-runner-image.sh
       - run: tooling/ci/bot-boundary.sh
       - run: tooling/ci/case-names.sh
+      # A public skill's text and source move only with its version
+      # (ADR-0431 decision 6), which only the base can say.
+      - id: catalog
+        run: git diff --quiet HEAD^1 -- skills/catalog || echo changed=true >> "$GITHUB_OUTPUT"
+      - if: steps.catalog.outputs.changed == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tooling/go.mod
+          cache: false
+      - if: steps.catalog.outputs.changed == 'true'
+        run: tooling/ci/catalog-versions.sh HEAD^1
       - id: affected
         env:
           BASE: HEAD^1

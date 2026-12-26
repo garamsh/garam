@@ -23,6 +23,15 @@ import (
 // and body, and answers what it was sent.
 func reporting(t *testing.T, r presence.Report, status int, body string) (string, presence.Answer, error) {
 	t.Helper()
+	return reportingTo(t, r, status, body, func() {})
+}
+
+// reportingTo is reporting that calls requested where garam says a
+// request from outside waits.
+func reportingTo(
+	t *testing.T, r presence.Report, status int, body string, requested func(),
+) (string, presence.Answer, error) {
+	t.Helper()
 	garam := newFake()
 	sent := ""
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -40,7 +49,7 @@ func reporting(t *testing.T, r presence.Report, status int, body string) (string
 	getenv, _ := sessionEnvironment(t, srv.URL)
 	client := fromEnvironment(t, getenv, newRing(true))
 	signIn(t, client, srv)
-	answer, err := app.NewPresenceRunner(account.RegisteredBots{Client: client}, func() {}).ReportRunner(t.Context(), r)
+	answer, err := app.NewPresenceRunner(account.RegisteredBots{Client: client}, func() {}, requested).ReportRunner(t.Context(), r)
 	return sent, answer, err
 }
 
@@ -59,7 +68,17 @@ func TestReportRunner_TellsEachBotsStateAlone(t *testing.T) {
 func TestReportRunner_TellsWhereAnErrandWaits(t *testing.T) {
 	for _, waits := range []bool{true, false} {
 		told := 0
-		runner := app.NewPresenceRunner(answering{account.RunnerAnswer{Errands: waits}}, func() { told++ })
+		runner := app.NewPresenceRunner(answering{account.RunnerAnswer{Errands: waits}}, func() { told++ }, func() {})
+		_, err := runner.ReportRunner(t.Context(), presence.Report{})
+		require.NoError(t, err)
+		assert.Equal(t, waits, told == 1)
+	}
+}
+
+func TestReportRunner_TellsWhereARequestFromOutsideWaits(t *testing.T) {
+	for _, waits := range []bool{true, false} {
+		told := 0
+		runner := app.NewPresenceRunner(answering{account.RunnerAnswer{Webhooks: waits}}, func() {}, func() { told++ })
 		_, err := runner.ReportRunner(t.Context(), presence.Report{})
 		require.NoError(t, err)
 		assert.Equal(t, waits, told == 1)
@@ -71,6 +90,18 @@ type answering struct{ answer account.RunnerAnswer }
 
 func (a answering) ReportRunner(context.Context, account.RunnerReport) (account.RunnerAnswer, error) {
 	return a.answer, nil
+}
+
+func TestReportRunner_ReadsWhetherRequestsFromOutsideWait(t *testing.T) {
+	for body, waits := range map[string]bool{
+		`{"revision":4,"refused":[],"errands":false,"webhooks":true}`: true,
+		`{"revision":4,"refused":[],"errands":false}`:                 false,
+	} {
+		told := 0
+		_, _, err := reportingTo(t, presence.Report{}, http.StatusOK, body, func() { told++ })
+		require.NoError(t, err)
+		assert.Equal(t, waits, told == 1, body)
+	}
 }
 
 func TestReportRunner_AHeartbeatNamesNoBotAndAQuittingPCNamesNone(t *testing.T) {
@@ -133,7 +164,7 @@ func TestPresence_TheDaemonsSummaryIsSentNowhere(t *testing.T) {
 	bot := oneBusyBot{summary: "a private first line"}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	service := presence.NewService(bot, bot, bot, app.NewPresenceRunner(account.RegisteredBots{Client: client}, func() {}), nil,
+	service := presence.NewService(bot, bot, bot, app.NewPresenceRunner(account.RegisteredBots{Client: client}, func() {}, func() {}), nil,
 		func(context.Context, time.Duration) error { cancel(); return context.Canceled }, time.Now)
 
 	service.Run(ctx, func(err error) { t.Error(err) })

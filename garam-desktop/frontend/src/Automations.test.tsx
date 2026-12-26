@@ -58,6 +58,8 @@ const daily: Automation = {
     unchecked: false,
     restart: false,
     checkKey: false,
+    address: "",
+    waiting: "",
   },
 };
 
@@ -77,6 +79,8 @@ function hubWith(first: Automation[], over: Partial<HubCore> = {}) {
       unchecked: false,
       restart: false,
       checkKey: false,
+      address: "",
+      waiting: "",
     },
   });
   const core: HubCore = {

@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "법적 위험 분류"
+  en: "Legal risk triage"
+summary:
+  ko: "법적 위험을 심각도와 가능성으로 나누고 올릴 기준을 봅니다"
+  en: "Rates a legal risk by severity and likelihood and says when to escalate it"
+categories: [docs, research]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: legal/skills/legal-risk-assessment
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

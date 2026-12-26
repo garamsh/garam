@@ -98,6 +98,7 @@ unit is responsible for.
   default plugin list.
 - `lib/design/` — the design package the web pages share, and the
   Cowork screens both apps mount.
+- `skills/` — garam's list of public skills.
 - `packaging/` — the `garam` package.
 
 ## Core abstractions

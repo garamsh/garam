@@ -4,7 +4,7 @@
 # presents (ADR 0054). The build context is the repository root, admitted by .dockerignore,
 # and `make build-images` is the entry point that builds it.
 
-FROM golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS build
+FROM golang:1.27@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS build
 WORKDIR /src
 
 # Layer caching: resolve dependencies before copying source.
@@ -21,13 +21,13 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/claude-adapter ./c
 # gives way to a copy of that artifact by digest (ADR 0054 decision 6).
 # No bot moves CODEHUB_REF: it is moved by hand, to the commit of a newer codehub release. Dependabot
 # moves the base's digest as it does the other bases here.
-FROM rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS ch
+FROM rust:1.100.1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS ch
 ARG CODEHUB_REF=a8d89d5760783df8ad8f6adb8a09d3f3fdace897
 ADD https://github.com/garamsh/codehub.git#${CODEHUB_REF} /src
 WORKDIR /src
 RUN cargo build --release --locked -p ch && cp target/release/ch /ch
 
-FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="garam-bot-claude-code" \
       org.opencontainers.image.source="https://github.com/garamsh/garam/bot" \

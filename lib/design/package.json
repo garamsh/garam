@@ -63,7 +63,7 @@
     "react-dom": "19.2.4",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "4.1.10"
+    "vitest": "4.1.12"
   },
   "packageManager": "pnpm@11.11.0"
 }

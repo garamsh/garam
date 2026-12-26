@@ -174,6 +174,7 @@ missing() {
 
 aws configure set default.s3.addressing_style path
 aws configure set default.s3.max_concurrent_requests 4
+export AWS_MAX_ATTEMPTS=10
 
 # apt ----------------------------------------------------------------
 

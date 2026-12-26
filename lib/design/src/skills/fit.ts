@@ -21,7 +21,7 @@ function pairs(text: string): Set<string> {
 export function fit<
   B extends { about: string },
   S extends { name: string; summary: string },
->(bots: B[], skills: S[]): { skill: S; bot: B }[] {
+>(bots: B[], skills: S[], most = MOST): { skill: S; bot: B }[] {
   const read = bots.map((bot) => ({ bot, of: pairs(bot.about) }));
   return skills
     .flatMap((skill) => {
@@ -34,6 +34,6 @@ export function fit<
       return best ? [{ skill, ...best }] : [];
     })
     .sort((a, b) => b.score - a.score)
-    .slice(0, MOST)
+    .slice(0, most)
     .map(({ skill, bot }) => ({ skill, bot }));
 }

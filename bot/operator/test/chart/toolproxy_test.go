@@ -292,7 +292,8 @@ func TestChart_GivesTheManagerTheConnectorsAPIAudiences(t *testing.T) {
 	}
 	connector = slices.DeleteFunc(workspaceArgs(t, off), func(arg string) bool { return !apiAudience(arg) })
 	if strings.Join(connector, " ") != want {
-		t.Errorf("with toolProxy off the connector's API audiences = %v, want %s: a Bot's service may name none", connector, want)
+		t.Errorf("with toolProxy off the connector's API audiences = %v, want %s: a Bot's service may name none",
+			connector, want)
 	}
 }
 

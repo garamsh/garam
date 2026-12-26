@@ -289,16 +289,21 @@ function cowork(skills: SkillCalls, shown = space(), open?: string) {
 
 test("the skills' page is read as the reserved one", async () => {
   const shown = space();
-  const pages = await coworkPort(
+  localStorage.setItem("garam-desktop:language", "ko");
+  const port = coworkPort(
     shown,
     "o1",
     () => SAM,
     (id) => id,
     SAM,
-  ).all();
+  );
+  const pages = await port.all();
   expect(pages.map((page) => [page.title, page.reserved])).toEqual([
-    ["Skills", "skills"],
+    ["스킬", "skills"],
     ["Review", undefined],
+  ]);
+  expect(await port.findPages("스")).toEqual([
+    { id: "n-Skills", name: "스킬" },
   ]);
 });
 

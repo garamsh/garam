@@ -1,4 +1,7 @@
 import type { SortStore } from "@garam/design/cowork/collection/use-shown-sort";
+import { storedLanguage, spoken } from "./i18n";
+import { coworkWordsEn } from "./messages.coworkUi.en";
+import { coworkWordsKo } from "./messages.coworkUi.ko";
 import { block } from "@garam/design/cowork/editor/blocks";
 import {
   fromMarkdown,
@@ -210,6 +213,14 @@ export function coworkPort(
   // space has none.
   account = "",
 ): Port {
+  // The skills' page goes by the screens' word, whatever it is titled.
+  const named = (p: { title: string; reserved?: string }) =>
+    p.reserved === "skills"
+      ? (spoken(storedLanguage(), navigator.language) === "ko"
+          ? coworkWordsKo
+          : coworkWordsEn
+        ).skills
+      : p.title;
   const held = new Map<string, StoredPage>();
   const earlier = new Set<string>();
   const answered = new Map<string, PageSharing>();
@@ -262,7 +273,7 @@ export function coworkPort(
       id: stored.id,
       version: stored.version,
       parent: stored.parent || null,
-      title: stored.title,
+      title: named(stored),
       blocks: blocks ?? [
         { id: `${stored.id}-blank`, type: "p", text: "", by: viewer() },
       ],
@@ -383,16 +394,16 @@ export function coworkPort(
     all,
     findPages: async (query) => {
       const open = [...held.values()].filter(
-        (p) => !p.trashedAt && p.title && !p.properties?.assignee,
+        (p) => !p.trashedAt && named(p) && !p.properties?.assignee,
       );
       return open
-        .filter((p) => has(p.title, query))
+        .filter((p) => has(named(p), query))
         .map((p) => {
           // Two of one name are told apart by the pages they are in.
           const twin = open.some((o) => o !== p && o.title === p.title);
           return {
             id: p.id,
-            name: p.title,
+            name: named(p),
             ...(twin && p.parent && { where: titleOf(p.parent) }),
           };
         })
@@ -409,7 +420,7 @@ export function coworkPort(
         const parent = p.parent && p.parent !== under ? p.parent : "";
         return {
           id: p.id,
-          name: p.title,
+          name: named(p),
           ...(parent && { where: titleOf(parent) }),
           ...(p.kind === "file" && { file: true }),
         };
@@ -623,7 +634,10 @@ export function coworkPort(
           authors: v.authors ?? [v.editor],
           ...(v.errands && { errands: v.errands }),
           ...(v.name && { tag: v.name }),
-          title: v.title,
+          title: named({
+            title: v.title,
+            reserved: held.get(id)?.reserved,
+          }),
           blocks,
           values: valuesOf({ properties: v.properties } as StoredPage),
         });

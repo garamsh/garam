@@ -54,6 +54,18 @@ test("counts the seat requests that wait for an answer", async () => {
   await waitFor(() => expect(result.current).toBe(1));
 });
 
+test("counts each seat whose bot waits for skills to be accepted", async () => {
+  const seats = [
+    { state: "filled", request: null, skillsWaiting: 2 },
+    { state: "filled", request: null, skillsWaiting: 0 },
+  ];
+  const core = { seats: async () => seats as unknown as SeatView[] };
+  const { result } = renderHook(() =>
+    useSeatCount(core as unknown as Core, "inbox"),
+  );
+  await waitFor(() => expect(result.current).toBe(1));
+});
+
 test("counts the applications for the seats a person keeps", async () => {
   const applied = { state: "applied", request: { id: "r1" }, teams: [] };
   const core = stubCore({

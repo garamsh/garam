@@ -290,6 +290,26 @@ func (s *PersonalBotService) declare(ctx context.Context, name string) {
 	}
 }
 
+// Record answers the GRN of the personal bot name's record at garam,
+// declaring one where this PC has none.
+func (s *PersonalBotService) Record(ctx context.Context, name string) (string, error) {
+	bots, err := s.personal.account.PersonalBots(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, b := range bots {
+		if b.Name == name {
+			return b.GRN, nil
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.removed.holds(name) {
+		return "", errorx.New(errorx.KindNotFound, "the bot is deleted")
+	}
+	return s.personal.declare(ctx, name)
+}
+
 func (s *PersonalBotService) isPersonal(ctx context.Context, name string) bool {
 	names, err := s.personal.names(ctx)
 	if err != nil {

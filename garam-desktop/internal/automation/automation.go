@@ -13,6 +13,17 @@ var (
 	// ErrSchedule is a schedule of none of the shapes Schedule has.
 	ErrSchedule = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.schedule",
 		"a schedule is every N minutes or hours, daily at a time, or weekly on days at a time", nil)
+	// ErrWebhookBot is a webhook for a bot in an organization, whose
+	// administrator says who outside may write to it.
+	ErrWebhookBot = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.webhook_bot",
+		"a bot in an organization cannot be started by a request from outside", nil)
+	// ErrNotWebhook is an address asked of an automation that has a
+	// schedule.
+	ErrNotWebhook = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.not_webhook",
+		"this automation is not started by a request from outside", nil)
+	// ErrUnserved is a garam with no webhooks.
+	ErrUnserved = errorx.NewWithCode(errorx.KindUnimplemented, "automation.unserved",
+		"garam does not take requests from outside yet", nil)
 	// ErrText is an automation with no instruction.
 	ErrText = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.text", "an automation needs an instruction", nil)
 	// ErrLong is an instruction longer than a message to a bot takes,

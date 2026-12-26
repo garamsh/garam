@@ -72,6 +72,8 @@ type status struct {
 	Error       string     `json:"error,omitempty"`
 	Since       time.Time  `json:"since"`
 	Created     time.Time  `json:"created"`
+	Waiting     string     `json:"waiting,omitempty"`
+	Requests    []string   `json:"requests,omitempty"`
 }
 
 func (s *Store) file(id string) string       { return filepath.Join(s.dir, id+ext) }
@@ -222,6 +224,7 @@ func (s *Store) read(id string) (automation.Resource, []byte, error) {
 			return automation.Resource{}, nil, errorx.Wrap(err, "read the automation's status")
 		}
 		r.Status.LastFiredAt, r.Status.Error, r.Since, r.Created = st.LastFiredAt, st.Error, st.Since, st.Created
+		r.Status.Waiting, r.Requests = st.Waiting, st.Requests
 	}
 	return r, data, nil
 }
@@ -240,6 +243,7 @@ func (s *Store) write(r automation.Resource, kept []byte) error {
 	}
 	raw, err := json.Marshal(status{
 		LastFiredAt: r.Status.LastFiredAt, Error: r.Status.Error, Since: r.Since.UTC(), Created: r.Created.UTC(),
+		Waiting: r.Status.Waiting, Requests: r.Requests,
 	})
 	if err != nil {
 		return errorx.Wrap(err, "write the automation's status")

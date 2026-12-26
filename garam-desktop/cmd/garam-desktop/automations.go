@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -11,7 +12,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
-// scheduler fires the automations while the app runs. It binds nothing to
+// scheduler fires the automations while the app runs, and takes the
+// requests from outside that wait for them. It binds nothing to
 // the page.
 type scheduler struct {
 	automations automation.Service
@@ -22,9 +24,13 @@ type scheduler struct {
 // ServiceStartup starts the scheduler, which ctx ends with the app.
 func (s *scheduler) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	s.done = make(chan struct{})
+	failed := func(err error) { log.Print(err) }
+	var fetching sync.WaitGroup
+	fetching.Go(func() { s.automations.Run(ctx, failed) })
 	go func() {
 		defer close(s.done)
-		app.NewScheduler(s.automations, place.ClockSleep).Run(ctx, func(err error) { log.Print(err) })
+		defer fetching.Wait()
+		app.NewScheduler(s.automations, place.ClockSleep).Run(ctx, failed)
 	}()
 	return nil
 }

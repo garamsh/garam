@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -46,6 +47,7 @@ type Service interface {
 	Get(ctx context.Context, id string) (Resource, error)
 	// List answers every automation, in the order they were created.
 	// Create, Get, List and Change answer each with when it fires next.
+	// List alone answers a webhook's address, read from garam.
 	List(ctx context.Context) ([]Resource, error)
 	// Change makes the automation id what d says. Setting another
 	// schedule, or turning it on, forgets the due times before now. It
@@ -64,6 +66,29 @@ type Service interface {
 	// may call the tool named tool: what its allow list says, and
 	// nothing for one that is gone.
 	Permits(ctx context.Context, id, tool string) (bool, error)
+	// Connect gives the Service what requests from outside need. Until
+	// then no webhook is made and no request is taken.
+	Connect(o Outside)
+	// Hook makes the webhook of the automation id at garam, or names its
+	// bot for it.
+	Hook(ctx context.Context, id string) (Hooked, error)
+	// ReplaceSecret answers a new secret for the automation id's
+	// webhook.
+	ReplaceSecret(ctx context.Context, id string) (string, error)
+	// Unusable is the word for why a request from outside cannot start
+	// an automation of bot, empty where one can.
+	Unusable(ctx context.Context, bot string) (string, error)
+	// Fetch takes what waits at garam once. waits says a request was
+	// left for a bot to be free or able.
+	Fetch(ctx context.Context) (waits bool, err error)
+	// Run fetches until ctx ends, and reports each failure once by
+	// failed.
+	Run(ctx context.Context, failed func(error))
+	// Touch has Run look now.
+	Touch()
+	// Purge has Run delete the webhooks of the bots that are in an
+	// organization.
+	Purge()
 }
 
 type service struct {
@@ -72,14 +97,37 @@ type service struct {
 	sender       Sender
 	engines      Engines
 	now          func() time.Time
+	// registered says whether a bot is in an organization; nil allows no
+	// webhook.
+	registered func(ctx context.Context, bot string) (bool, error)
+	outside    atomic.Pointer[Outside]
+	touch      chan struct{}
+	// purge says the webhooks of organizations' bots are yet to delete.
+	purge atomic.Bool
+}
+
+// Option sets what NewService is not given positionally.
+type Option func(*service)
+
+// WithRegistrations tells which bots are in an organization.
+func WithRegistrations(registered func(ctx context.Context, bot string) (bool, error)) Option {
+	return func(s *service) { s.registered = registered }
 }
 
 // NewService returns the Service over its parts, which tells the time,
 // and the local time zone, by now.
 func NewService(
 	repository Repository, participants Participants, sender Sender, engines Engines, now func() time.Time,
+	options ...Option,
 ) Service {
-	return &service{repository: repository, participants: participants, sender: sender, engines: engines, now: now}
+	s := &service{
+		repository: repository, participants: participants, sender: sender, engines: engines, now: now,
+		touch: make(chan struct{}, 1),
+	}
+	for _, o := range options {
+		o(s)
+	}
+	return s
 }
 
 func (s *service) Create(ctx context.Context, d Draft) (Resource, error) {
@@ -114,6 +162,7 @@ func (s *service) List(ctx context.Context) ([]Resource, error) {
 	for i := range all {
 		all[i] = s.shown(ctx, all[i])
 	}
+	s.addresses(ctx, all)
 	return all, nil
 }
 
@@ -121,6 +170,18 @@ func (s *service) Change(ctx context.Context, id string, d Draft) (Resource, err
 	d, err := s.valid(ctx, d)
 	if err != nil {
 		return Resource{}, err
+	}
+	// One whose file cannot be read is not known to have a webhook; a
+	// request for it says so later.
+	old, err := s.repository.Get(ctx, id)
+	if errors.Is(err, ErrUnknown) {
+		return Resource{}, err
+	}
+	// The webhook goes before the schedule takes its place.
+	if err == nil && old.Spec.Webhook && !d.Spec.Webhook && (!d.Spec.Allow.All || old.Spec.Allow.All) {
+		if err := s.unhook(ctx, id); err != nil {
+			return Resource{}, err
+		}
 	}
 	widened := false
 	r, err := s.repository.Update(ctx, id, func(r *Resource) bool {
@@ -140,7 +201,30 @@ func (s *service) Change(ctx context.Context, id string, d Draft) (Resource, err
 	if widened {
 		return Resource{}, ErrAllow
 	}
+	if old.Spec.Webhook && r.Spec.Webhook && old.Spec.Bot != r.Spec.Bot {
+		if err := s.rename(ctx, r); err != nil {
+			return Resource{}, errors.Join(err, s.record(ctx, id, nil, err.Error()))
+		}
+	}
 	return s.shown(ctx, r), nil
+}
+
+// rename names r's bot for its webhook, where it has one: a new one is
+// made only by Hook, which answers its secret.
+func (s *service) rename(ctx context.Context, r Resource) error {
+	o := s.outside.Load()
+	if o == nil {
+		return nil
+	}
+	addresses, err := o.Webhooks.Addresses(ctx)
+	if errors.Is(err, ErrUnserved) {
+		return nil
+	}
+	if err != nil || addresses[r.ID] == "" {
+		return err
+	}
+	_, err = s.Hook(ctx, r.ID)
+	return err
 }
 
 func sameSchedule(a, b *Schedule) bool {
@@ -177,6 +261,13 @@ func (s *service) shown(ctx context.Context, r Resource) Resource {
 }
 
 func (s *service) Remove(ctx context.Context, id string) error {
+	// The webhook goes first, so that none is left that starts nothing.
+	r, err := s.repository.Get(ctx, id)
+	if err == nil && r.Spec.Webhook {
+		if err := s.unhook(ctx, id); err != nil {
+			return err
+		}
+	}
 	return s.repository.Remove(ctx, id)
 }
 
@@ -192,22 +283,30 @@ func (s *service) Permits(ctx context.Context, id, tool string) (bool, error) {
 }
 
 // valid answers d with its schedule, condition and allow list
-// normalized, or why it cannot be kept. Every automation has a
-// schedule, since nothing else starts one (ADR-0320 §Errata).
+// normalized, or why it cannot be kept. A schedule or a request from
+// outside starts an automation, one of the two, and no message does
+// (ADR-0320 §Errata, ADR-0428).
 func (s *service) valid(ctx context.Context, d Draft) (Draft, error) {
-	if d.Spec.Schedule == nil {
+	if d.Spec.Webhook == (d.Spec.Schedule != nil) {
 		return Draft{}, ErrSchedule
 	}
-	schedule, err := d.Spec.Schedule.normalized()
-	if err != nil {
-		return Draft{}, err
+	if d.Spec.Schedule != nil {
+		schedule, err := d.Spec.Schedule.normalized()
+		if err != nil {
+			return Draft{}, err
+		}
+		d.Spec.Schedule = &schedule
 	}
-	d.Spec.Schedule = &schedule
+	var err error
 	if d.Spec.When, err = d.Spec.When.normalized(); err != nil {
 		return Draft{}, err
 	}
 	if d.Spec.Allow, err = d.Spec.Allow.normalized(); err != nil {
 		return Draft{}, err
+	}
+	// A request reaches the outputs alone, never a tool by name.
+	if d.Spec.Webhook && (len(d.Spec.Allow.Tools) > 0 || d.Spec.Allow.All) {
+		return Draft{}, ErrAllow
 	}
 	if d.Instruction == "" {
 		return Draft{}, ErrText
@@ -222,6 +321,11 @@ func (s *service) valid(ctx context.Context, d Draft) (Draft, error) {
 	// A group resolves to its lead, which is not who was named.
 	if p.ID != d.Spec.Bot || p.Kind != participant.KindBot {
 		return Draft{}, ErrBot
+	}
+	if d.Spec.Webhook {
+		if err := s.outsideBot(ctx, d.Spec.Bot); err != nil {
+			return Draft{}, err
+		}
 	}
 	return d, nil
 }

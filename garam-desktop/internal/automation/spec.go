@@ -9,7 +9,10 @@ type Spec struct {
 	Bot string `json:"bot"`
 	// Schedule is when it fires on its own; nil for none.
 	Schedule *Schedule `json:"schedule"`
-	On       bool      `json:"on"`
+	// Webhook has a signed request from outside start it in place of a
+	// schedule (ADR-0428). An automation has one of the two.
+	Webhook bool `json:"webhook,omitempty"`
+	On      bool `json:"on"`
 	// When is the condition a message would have to meet to wake it. It
 	// is read and kept, and no message is offered to it in the first
 	// release (ADR-0320 §Errata).
@@ -44,6 +47,12 @@ type Status struct {
 	// CheckKey says it is held as the bot cannot run on the model key it
 	// was given: the key allows no model, or its value is gone.
 	CheckKey bool `json:"checkKey"`
+	// Address is where a webhook's requests are sent; empty for none and
+	// where garam could not be read. The hub answers it and keeps none.
+	Address string `json:"address"`
+	// Waiting is the word for why a webhook's requests are not taken,
+	// empty for none.
+	Waiting string `json:"waiting"`
 }
 
 // Resource is one automation: its spec, its status, and the instruction
@@ -56,6 +65,9 @@ type Resource struct {
 	// Since is the instant after which a due time is still to be fired:
 	// the last due time fired, or when the schedule was set or turned on.
 	Since time.Time `json:"-"`
+	// Requests are the IDs of the last requests from outside taken for
+	// it.
+	Requests []string `json:"-"`
 	// Created orders the automations as they were made.
 	Created time.Time `json:"-"`
 }

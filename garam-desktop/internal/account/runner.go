@@ -29,6 +29,8 @@ type RunnerAnswer struct {
 	Refused  []string
 	// Errands says that an errand waits for a bot of this PC.
 	Errands bool
+	// Webhooks says that a request from outside waits for one.
+	Webhooks bool
 }
 
 // ErrRunnerUnserved is a garam that takes no PC's report.
@@ -62,5 +64,8 @@ func (p RegisteredBots) ReportRunner(ctx context.Context, r RunnerReport) (Runne
 	if resp.JSON200 == nil {
 		return RunnerAnswer{}, refusal(resp.HTTPResponse, resp.Body)
 	}
-	return RunnerAnswer{Revision: resp.JSON200.Revision, Refused: resp.JSON200.Refused, Errands: resp.JSON200.Errands}, nil
+	return RunnerAnswer{
+		Revision: resp.JSON200.Revision, Refused: resp.JSON200.Refused, Errands: resp.JSON200.Errands,
+		Webhooks: resp.JSON200.Webhooks != nil && *resp.JSON200.Webhooks,
+	}, nil
 }

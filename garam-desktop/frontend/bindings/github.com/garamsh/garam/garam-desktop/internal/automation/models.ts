@@ -57,6 +57,16 @@ export enum Every {
 };
 
 /**
+ * Hooked is a webhook as it is made. Secret is what its requests are
+ * signed with, answered this once and empty for a webhook that was
+ * there.
+ */
+export interface Hooked {
+    "address": string;
+    "secret": string;
+}
+
+/**
  * Resource is one automation: its spec, its status, and the instruction
  * the owner wrote in plain words, the body of its file.
  */
@@ -91,6 +101,12 @@ export interface Spec {
      * Schedule is when it fires on its own; nil for none.
      */
     "schedule": Schedule | null;
+
+    /**
+     * Webhook has a signed request from outside start it in place of a
+     * schedule (ADR-0428). An automation has one of the two.
+     */
+    "webhook"?: boolean;
     "on": boolean;
 
     /**
@@ -154,4 +170,16 @@ export interface Status {
      * was given: the key allows no model, or its value is gone.
      */
     "checkKey": boolean;
+
+    /**
+     * Address is where a webhook's requests are sent; empty for none and
+     * where garam could not be read. The hub answers it and keeps none.
+     */
+    "address": string;
+
+    /**
+     * Waiting is the word for why a webhook's requests are not taken,
+     * empty for none.
+     */
+    "waiting": string;
 }

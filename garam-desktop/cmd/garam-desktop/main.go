@@ -143,6 +143,7 @@ func main() {
 	}
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
 	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals, hub.Errands.Removed)
+	app.ConnectRequests(hub, garam.Webhooks(), personalBots)
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
 	go func() {
@@ -160,7 +161,7 @@ func main() {
 	}
 	unsent := cowork.Unsent()
 	reporter := presence.NewService(local, app.NewPresenceRoster(hub.Registered, garam, hub.PersonalRemovals),
-		app.NewPresenceWork(hub.Messages, hub.HeldTasks), app.NewPresenceRunner(garam, hub.Errands.Touch), hub.Registered, place.ClockSleep, time.Now)
+		app.NewPresenceWork(hub.Messages, hub.HeldTasks), app.NewPresenceRunner(garam, hub.Errands.Touch, hub.Automations.Touch), hub.Registered, place.ClockSleep, time.Now)
 	accountChanged := make(chan struct{}, 1)
 	changed := func() {
 		select {
@@ -171,6 +172,7 @@ func main() {
 	hooks := app.AccountHooks{SignedIn: func(ctx context.Context) {
 		reporter.Again()
 		hub.Errands.Touch()
+		hub.Automations.Purge()
 		changed()
 		// It asks garam once for each bot, which the sign-in does not
 		// wait for.

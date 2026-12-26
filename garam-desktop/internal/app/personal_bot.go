@@ -73,7 +73,8 @@ func (s *PersonalBotService) ServiceShutdown() error {
 	return nil
 }
 
-// whileOpen is ctx until the app ends.
+// whileOpen is ctx until the app ends. Whatever holds mu asks garam by
+// it, since ServiceShutdown waits for mu.
 func (s *PersonalBotService) whileOpen(ctx context.Context) (context.Context, context.CancelFunc) {
 	ctx, stop := context.WithCancel(ctx)
 	kept := context.AfterFunc(s.over, stop)
@@ -109,6 +110,8 @@ func (s *PersonalBotService) Switch(ctx context.Context, name string) (PersonalB
 // garam now holds it. A bot garam holds none of is declared first, so
 // the switch is never lost.
 func (s *PersonalBotService) SetOn(ctx context.Context, name string, on bool) (PersonalBotSwitch, error) {
+	ctx, stop := s.whileOpen(ctx)
+	defer stop()
 	if err := s.local(ctx, name); err != nil {
 		return PersonalBotSwitch{}, err
 	}
@@ -191,6 +194,8 @@ type PersonalBotTrouble struct {
 // has to retry, and declares none: a bot is declared as it is made and
 // at each bind.
 func (s *PersonalBotService) Trouble(ctx context.Context) (PersonalBotTrouble, error) {
+	ctx, stop := s.whileOpen(ctx)
+	defer stop()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.settle(ctx)

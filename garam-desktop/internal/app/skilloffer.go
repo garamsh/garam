@@ -48,8 +48,8 @@ func (o skillOffers) has(ctx context.Context, bot string) (kept, given []skill.S
 	return kept, given, err
 }
 
-// copyOf answers where the public skill id is among kept, -1 where it is
-// not.
+// copyOf answers where the public skill id is among kept, -1 where it
+// is not.
 func copyOf(kept []skill.Skill, id string) int {
 	return slices.IndexFunc(kept, func(one skill.Skill) bool {
 		return one.Kind == skill.KindPublic && one.Source.ID == id

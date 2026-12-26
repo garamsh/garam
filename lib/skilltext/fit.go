@@ -13,10 +13,10 @@ const leastShared = 2
 // Match is a text and the one of abouts it suits best, both by place.
 type Match struct{ Text, About int }
 
-// Fit answers which of texts, each a skill's name and summary, suit one of
-// abouts, by the pairs of letters their words share: the closest first and
-// at most most of them. It is the desktop screens' matching in Go, held to
-// the same table (testdata/fit.json).
+// Fit answers which of texts, each a skill's name and summary, suit one
+// of abouts, by the pairs of letters their words share: the closest
+// first and at most most of them. It is the desktop screens' matching
+// in Go, held to the same table (testdata/fit.json).
 func Fit(abouts, texts []string, most int) []Match {
 	of := make([]map[string]bool, len(abouts))
 	for i, about := range abouts {

@@ -1,12 +1,11 @@
 import { CoworkProvider } from "@garam/design/cowork/env/env";
-import type { Question, Stage } from "@garam/design/cowork/port/model";
+import type { Question } from "@garam/design/cowork/port/model";
 import { type Refusal, refusalOf } from "@garam/design/cowork/port/port";
-import { QuestionCard } from "@garam/design/cowork/task/question";
 import { particles } from "@garam/design/cowork/errand/josa";
-import { beginningOf, TaskReply } from "@garam/design/cowork/task/task-window";
+import { beginningOf } from "@garam/design/cowork/task/task-window";
 import { partyOf } from "@garam/design/inbox/party";
 import { TaskList } from "@garam/design/inbox/task-list";
-import { InboxTaskPane } from "@garam/design/inbox/task-pane";
+import { InboxTaskReading } from "@garam/design/inbox/task-reading";
 import { ExternalLinkIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -130,6 +129,8 @@ const ROW_STATES: ReadonlySet<string> = new Set([
 // The shared list's word under this app's name for it, so that one the
 // app lacks fails the type check.
 type OwnWord<W> = W extends `tasks.${infer Rest}` ? `inbox.${Rest}` : W;
+const own = <W extends string>(word: W) =>
+  word.replace(/^tasks\./, "inbox.") as OwnWord<W>;
 
 // The open tasks and the done ones, as both apps draw them.
 export function TaskRows({
@@ -175,9 +176,7 @@ export function TaskRows({
 
   return (
     <TaskList
-      t={(word) =>
-        t(word.replace(/^tasks\./, "inbox.") as OwnWord<typeof word>)
-      }
+      t={(word) => t(own(word))}
       keyOf={taskKey}
       viewer={(task) => tasks.viewers.get(task.org)}
       spaceName={spaceName}
@@ -384,7 +383,8 @@ export function TaskPane({
       ? task.errand.question
       : undefined;
   // The head names whom the task is with, never the person.
-  const party = partyOf(taskModel(task), viewer);
+  const model = taskModel(task);
+  const party = partyOf(model, viewer);
   const who = mine?.by ?? (party?.id === viewer ? undefined : party);
   const name = who ? who.name || t("inbox.unknownSender") : organization;
   const replyTo = who && t("cowork.task.task.replyTo" as Word, { name });
@@ -399,7 +399,11 @@ export function TaskPane({
 
   return (
     <CoworkProvider env={env}>
-      <InboxTaskPane
+      <InboxTaskReading
+        t={(word, values) => t(own(word), values)}
+        task={model}
+        questions={shown}
+        changed={changed}
         avatar={
           <PartyFace
             status={standingOf?.(task.org, who?.id ?? "")}
@@ -418,39 +422,17 @@ export function TaskPane({
         organization={organization}
         // The button that gives the task to a bot stands here.
         lead={<div ref={setErrandAt} className="contents" />}
-        actions={[
-          ...(openCowork
-            ? [
-                {
-                  key: "cowork",
-                  label: t("inbox.openInCowork"),
-                  run: () => openCowork(space, task.page),
-                },
-              ]
-            : []),
-          ...(["finish", "reopen"] as const)
-            .filter((to) => task.moves?.includes(to as never))
-            .map((to) => ({
-              key: to,
-              label: t(to === "finish" ? "inbox.finish" : "inbox.reopen"),
-              disabled: moving,
-              run: () => void move(to),
-            })),
-          ...(task.later || task.stage === "yours"
-            ? [
-                {
-                  key: "later",
-                  label: t(task.later ? "inbox.resume" : "inbox.later"),
-                  disabled: moving,
-                  run: () => void putOff(),
-                },
-              ]
-            : []),
-        ]}
+        open={
+          openCowork && {
+            key: "cowork",
+            label: t("inbox.openInCowork"),
+            run: () => openCowork(space, task.page),
+          }
+        }
+        moving={moving}
+        move={(to) => void move(to)}
+        putOff={() => void putOff()}
         beginning={beginning}
-        stage={task.stage as Stage}
-        title={task.title || t("inbox.untitled")}
-        state={t(`cowork.task.stage.${task.stage}` as Word)}
         after={
           <TaskErrand
             calls={core.tasks}
@@ -464,39 +446,17 @@ export function TaskPane({
             answerIn={answersBelow && !mine && botAsks ? replyAt : undefined}
           />
         }
-        problem={problem && t(`cowork.task.task.failed.${problem}` as Word)}
+        problem={problem}
         foot={
-          answersBelow ? (
-            <div ref={setReplyAt} />
-          ) : (
-            read && (
-              <TaskReply
-                page={task.page}
-                label={replyTo}
-                tall
-                holds={setWriting}
-              />
-            )
-          )
+          answersBelow
+            ? { answers: mine?.id, label: () => replyTo ?? "" }
+            : read
+              ? { comment: { label: replyTo, holds: setWriting } }
+              : undefined
         }
-      >
-        {shown.map((question) => (
-          <QuestionCard
-            key={question.id}
-            page={task.page}
-            question={question}
-            changed={changed}
-            hug
-            // Another question that waits for them takes its words
-            // under its own buttons.
-            answerIn={
-              answersBelow && question.id === mine?.id
-                ? { place: replyAt, label: replyTo ?? "" }
-                : undefined
-            }
-          />
-        ))}
-      </InboxTaskPane>
+        footPlace={replyAt}
+        setFootPlace={setReplyAt}
+      />
     </CoworkProvider>
   );
 }

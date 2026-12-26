@@ -565,3 +565,70 @@ func TestTheHostChildIsAssignedTheNewForm(t *testing.T) {
 	}
 	assert.Equal(t, "standard", answeredOf(t, svc, "fay").Spec.Workspaces[0].Template.Class)
 }
+
+// A service of the old form states no scope, which interface 1 no longer admits: its Bot stays, with
+// its identity, over a restart too, and is not given a scope nobody named.
+func TestABotWhoseServiceStatesNoScopeStays(t *testing.T) {
+	p := newOldPlace(t)
+	svc := p.start(t)
+	putHome(t, svc, "fay", `{"class":"standard","lifetime":"Bot"}`, unscopedPermissions)
+
+	for _, again := range []string{"as written", "after a restart"} {
+		require.Len(t, answeredOf(t, svc, "fay").Spec.Permissions.Services, 1, again)
+		held := svc.(*service).objects["Bot/fay"].value.(*declaration.Bot)
+		assert.Empty(t, held.Spec.Permissions.Services[0].Scope, again)
+		svc = p.start(t)
+	}
+}
+
+// What is answered of a service has no scope, so a client that writes back what it read keeps the one
+// the place holds, over a restart too; another audience is another service.
+func TestAWriteOfWhatWasAnsweredKeepsAServicesScope(t *testing.T) {
+	p := newOldPlace(t)
+	svc := p.start(t)
+	putHome(t, svc, "fay", newTemplate, newPermissions)
+	scope := func() []string {
+		return svc.(*service).objects["Bot/fay"].value.(*declaration.Bot).Spec.Permissions.Services[0].Scope
+	}
+	entry, err := svc.Object(v1alpha1.KindBot, "fay")
+	require.NoError(t, err)
+	require.NotContains(t, string(entry.Object), "scope")
+	_, _, err = svc.PutObject(v1alpha1.KindBot, "fay", entry.Object, Precondition{})
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"repo"}, scope())
+	svc = p.start(t)
+	assert.Equal(t, []string{"repo"}, scope())
+
+	putHome(t, svc, "fay", newTemplate, strings.Replace(unscopedPermissions, `"audience":"codehub"`, `"audience":"other"`, 1))
+	assert.Empty(t, scope())
+}
+
+const unscopedPermissions = `{"services":[{"name":"codehub","server":"https://codehub.example","audience":"codehub"}]}`
+
+// The rest of the old form is taken as the release before took it: a Bot may name a pool, and a place
+// may hold a BotPool.
+func TestAPoolIsTakenAndAnswered(t *testing.T) {
+	p := newOldPlace(t)
+	svc := p.start(t)
+	bot := `{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"fay"},"spec":{"persona":{"role":"Helper"},` +
+		`"agent":{"harness":"claude-code"},"pool":"team"}}`
+	pool := `{"apiVersion":"bot.garam.sh/v1alpha1","kind":"BotPool","metadata":{"name":"team"},"spec":{"maxBotsPerPod":5}}`
+	_, _, err := svc.PutObject(v1alpha1.KindBot, "fay", []byte(bot), Precondition{})
+	require.NoError(t, err)
+	_, _, err = svc.PutObject(v1alpha1.KindBotPool, "team", []byte(pool), Precondition{})
+	require.NoError(t, err)
+
+	for range 2 {
+		entry, err := svc.Object(v1alpha1.KindBot, "fay")
+		require.NoError(t, err)
+		assert.Contains(t, string(entry.Object), `"pool":"team"`)
+		_, err = svc.Object(v1alpha1.KindBotPool, "team")
+		require.NoError(t, err)
+		svc = p.start(t)
+	}
+	assignment, _ := svc.Assignment()
+	for _, assigned := range assignment.Bots {
+		assert.NotContains(t, string(assigned.Bot), `"pool"`, "the host child is given the new form")
+	}
+}

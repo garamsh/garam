@@ -334,12 +334,13 @@ type ServicePermission struct {
 
 	// Scope are the scope tokens the place's exchange asks for, each once and as RFC 6749 spells
 	// one (SVC-1). Added in release 0.18.0.
+	// +required
 	// +listType=set
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:MaxItems=32
 	// +kubebuilder:validation:items:MaxLength=128
 	// +kubebuilder:validation:items:Pattern=`^[\x21\x23-\x5b\x5d-\x7e]+$`
-	Scope []string `json:"scope"`
+	Scope []string `json:"scope,omitempty"`
 }
 
 // ServiceCodehub is codehub, a code repository the workspace reaches with its CLI ch.

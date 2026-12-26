@@ -58,7 +58,7 @@ func (s *accessServer) targetOf(c caller) (target, error) {
 	}
 	home, ok := c.place.Home(c.name, c.attachment)
 	if !ok {
-		return target{}, unsupported(noClass(attachment.Template.Class))
+		return target{}, unsupported(noClass(home.Class))
 	}
 	provider, ok := s.providers[home.Provider]
 	if !ok {

@@ -76,22 +76,23 @@ func (s *service) classLocked(name string) (*v1alpha1.WorkspaceClass, bool) {
 }
 
 // homeLocked is the home of the Bot's attachment: as the class it names says it, and as the place
-// last held it where that class is gone. It answers false where neither is, and no provider is
-// guessed then, since a Bot moved to another provider leaves its files behind. s.mu is held.
+// last held it where that class is gone. It answers false, and the class alone, where neither is, and
+// no provider is guessed then, since a Bot moved to another provider leaves its files behind. s.mu is held.
 func (s *service) homeLocked(bot *declaration.Bot, attachment declaration.WorkspaceAttachment) (Home, bool) {
 	template := attachment.Template
-	if template == nil {
+	o, ok := s.objects[v1alpha1.KindBot+"/"+bot.Name]
+	if template == nil || !ok {
 		return Home{}, false
 	}
-	home := Home{Class: template.Class}
-	held, ok := s.homes[v1alpha1.KindBot+"/"+bot.Name].Attachments[attachment.Name]
-	ok = ok && held.Class == template.Class
-	if class, declared := s.classLocked(template.Class); declared {
+	home := Home{Class: o.classes[attachment.Name]}
+	held, ok := s.homes[o.key()].Attachments[attachment.Name]
+	ok = ok && held.Class == home.Class
+	if class, declared := s.classLocked(home.Class); declared {
 		home.Provider, home.Resources = class.Spec.Provider, class.Spec.Resources
 	} else if ok {
 		home.Provider, home.Resources = held.Provider, held.Size
 	} else {
-		return Home{}, false
+		return home, false
 	}
 	if ok && held.Disk != nil {
 		home.Resources.Disk = *held.Disk
@@ -137,11 +138,12 @@ func (s *service) homelessLocked(bot *declaration.Bot) string {
 	if len(bot.Spec.Workspaces) == 0 || bot.Spec.Workspaces[0].Template == nil {
 		return ""
 	}
-	if _, ok := s.homeLocked(bot, bot.Spec.Workspaces[0]); ok {
+	home, ok := s.homeLocked(bot, bot.Spec.Workspaces[0])
+	if ok {
 		return ""
 	}
 
-	return noClass(bot.Spec.Workspaces[0].Template.Class)
+	return noClass(home.Class)
 }
 
 func noClass(name string) string {
@@ -153,7 +155,8 @@ func noClass(name string) string {
 func (s *service) holdHomesLocked() bool {
 	changed := false
 	for _, key := range slices.Sorted(maps.Keys(s.objects)) {
-		bot, ok := s.objects[key].value.(*declaration.Bot)
+		o := s.objects[key]
+		bot, ok := o.value.(*declaration.Bot)
 		if !ok {
 			continue
 		}
@@ -162,10 +165,10 @@ func (s *service) holdHomesLocked() bool {
 				continue
 			}
 			held, ok := s.homes[key].Attachments[w.Name]
-			if !ok || held.Class != w.Template.Class {
-				held, ok = keptAttachment{Class: w.Template.Class}, false
+			if !ok || held.Class != o.classes[w.Name] {
+				held, ok = keptAttachment{Class: o.classes[w.Name]}, false
 			}
-			class, declared := s.classLocked(w.Template.Class)
+			class, declared := s.classLocked(held.Class)
 			if declared {
 				held.Provider, held.Size = class.Spec.Provider, class.Spec.Resources
 			}
@@ -214,15 +217,8 @@ func sameQuantity(a, b *resource.Quantity) bool {
 // and for a new one a class of the daemon's default provider. s.mu is held.
 func (s *service) classForLocked(key, attachment string) string {
 	if o, ok := s.objects[key]; ok {
-		if bot, ok := o.value.(*declaration.Bot); ok {
-			for _, w := range bot.Spec.Workspaces {
-				if w.Name == attachment && w.Template != nil {
-					return w.Template.Class
-				}
-			}
-		}
-		if ws, ok := o.value.(*declaration.Workspace); ok {
-			return ws.Spec.Class
+		if class, ok := o.classes[attachment]; ok {
+			return class
 		}
 	}
 	if held, ok := s.homes[key].Attachments[attachment]; ok {
@@ -249,19 +245,68 @@ func (s *service) nameClassesLocked(o *object) {
 	switch value := o.value.(type) {
 	case *declaration.Bot:
 		for _, w := range value.Spec.Workspaces {
-			if w.Template == nil || w.Template.Class != "" {
+			if w.Template == nil || o.classes[w.Name] != "" {
 				continue
 			}
-			w.Template.Class = s.classForLocked(o.key(), w.Name)
+			o.classes[w.Name] = s.classForLocked(o.key(), w.Name)
 			if _, present := s.objects[o.key()]; !present {
 				o.defaulted = append(o.defaulted, w.Name)
 			}
 		}
 	case *declaration.Workspace:
-		if value.Spec.Class == "" {
-			value.Spec.Class = s.classForLocked(o.key(), "")
+		if o.classes[""] == "" {
+			o.classes[""] = s.classForLocked(o.key(), "")
 		}
 	}
+}
+
+// withScopesLocked is body, a write of the Bot name, with the scope the place holds of each service
+// that body states none for: what the place answers has none, and a client writes back what it read.
+// s.mu is held.
+func (s *service) withScopesLocked(name string, body []byte) []byte {
+	o, ok := s.objects[v1alpha1.KindBot+"/"+name]
+	if !ok {
+		return body
+	}
+	held, ok := o.value.(*declaration.Bot)
+	if !ok {
+		return body
+	}
+	object, err := decodedObject(body)
+	if err != nil {
+		// Admission says what is wrong with it.
+		return body
+	}
+	spec, _ := object["spec"].(map[string]any)
+	permissions, _ := spec["permissions"].(map[string]any)
+	services, _ := permissions["services"].([]any)
+	changed := false
+	for _, service := range services {
+		one, ok := service.(map[string]any)
+		if _, stated := one["scope"]; !ok || stated {
+			continue
+		}
+		for _, had := range held.Spec.Permissions.Services {
+			if len(had.Scope) > 0 && one["name"] == had.Name && one["server"] == had.Server && one["audience"] == had.Audience {
+				one["scope"], changed = had.Scope, true
+			}
+		}
+	}
+	if !changed {
+		return body
+	}
+
+	return encoded(object)
+}
+
+// decodedObject is one JSON object, each number as it is written.
+func decodedObject(document []byte) (map[string]any, error) {
+	var object map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(document))
+	decoder.UseNumber()
+	err := decoder.Decode(&object)
+
+	return object, err
 }
 
 // holdDefaultsLocked holds the daemon's own provider and sizes for each attachment o left to the place,
@@ -275,10 +320,10 @@ func (s *service) holdDefaultsLocked(o *object) {
 		if !slices.Contains(o.defaulted, w.Name) {
 			continue
 		}
-		_, declared := s.classLocked(w.Template.Class)
+		_, declared := s.classLocked(o.classes[w.Name])
 		if _, held := s.homes[o.key()].Attachments[w.Name]; !declared && !held {
 			s.holdLocked(o.key(), w.Name, keptAttachment{
-				Class: w.Template.Class, Provider: s.opts.DefaultProvider, Size: defaultSize(),
+				Class: o.classes[w.Name], Provider: s.opts.DefaultProvider, Size: defaultSize(),
 			})
 		}
 	}
@@ -296,8 +341,21 @@ func (s *service) admitWrittenLocked(old *object, written []byte) (*object, erro
 	return s.admit(written)
 }
 
-// answered is o as the release before answers it: without what that release does not know.
-func answered(value manifest.Object) manifest.Object {
+// answered is o as the release before answers it: naming its classes, and without what that release
+// does not know.
+func answered(o *object) ([]byte, error) {
+	document, err := json.Marshal(known(o.value))
+	if err != nil {
+		return nil, err
+	}
+
+	return o.form().Put(document)
+}
+
+func (o *object) form() v1alpha1.OldForm { return v1alpha1.OldForm{Classes: o.classes, Pool: o.pool} }
+
+// known is value without what the release before does not know.
+func known(value manifest.Object) manifest.Object {
 	switch value := value.(type) {
 	case *declaration.Bot:
 		old := value.DeepCopy()
@@ -332,10 +390,8 @@ func oldForm(o *object) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var object map[string]any
-	decoder := json.NewDecoder(bytes.NewReader(document))
-	decoder.UseNumber()
-	if err := decoder.Decode(&object); err != nil {
+	object, err := decodedObject(document)
+	if err != nil {
 		return nil, err
 	}
 	spec, ok := object["spec"].(map[string]any)
@@ -358,14 +414,14 @@ func oldForm(o *object) ([]byte, error) {
 	}
 	switch value := o.value.(type) {
 	case *declaration.Workspace:
-		nameClass(spec, value.Spec.Class)
+		nameClass(spec, o.classes[""])
 	case *declaration.Bot:
 		workspaces, _ := spec["workspaces"].([]any)
 		for i, w := range workspaces {
 			one, _ := w.(map[string]any)
 			template, ok := one["template"].(map[string]any)
 			if ok && i < len(value.Spec.Workspaces) && value.Spec.Workspaces[i].Template != nil {
-				nameClass(template, value.Spec.Workspaces[i].Template.Class)
+				nameClass(template, o.classes[value.Spec.Workspaces[i].Name])
 			}
 		}
 		if permissions, ok := spec["permissions"].(map[string]any); ok {

@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	"k8s.io/apimachinery/pkg/api/meta"
-	"sigs.k8s.io/yaml"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -38,9 +37,9 @@ func (s *service) Object(kind, name string) (v1alpha1.Entry, error) {
 
 // entry is an object's answer (OBJ-1). s.mu is held.
 func (s *service) entry(o *object) v1alpha1.Entry {
-	value, err := json.Marshal(answered(o.value))
+	value, err := answered(o)
 	if err != nil {
-		// An object manifest.Parse returned always encodes.
+		// An object admission returned always encodes.
 		panic(err)
 	}
 	entry := v1alpha1.Entry{Object: value, Origin: o.origin, Owner: o.owner, Revision: o.revision}
@@ -74,12 +73,12 @@ func (s *service) admit(data []byte) (*object, error) {
 			Namespace string `json:"namespace"`
 		} `json:"metadata"`
 	}
-	// A body that is not JSON is manifest.Parse's to refuse, so this read's failure is not one.
+	// A body that is not JSON is admission's to refuse, so this read's failure is not one.
 	_ = json.Unmarshal(data, &head)
 	if ns := head.Metadata.Namespace; ns != "" && ns != s.opts.Namespace {
 		return nil, fmt.Errorf("%w: the place's namespace is %s, not %s", ErrNamespaceMismatch, s.opts.Namespace, ns)
 	}
-	value, err := parse(data)
+	value, form, err := v1alpha1.ParseObject(data)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidObject, err)
 	}
@@ -92,10 +91,14 @@ func (s *service) admit(data []byte) (*object, error) {
 	}
 	o := &object{
 		kind: value.GetObjectKind().GroupVersionKind().Kind, name: value.GetName(), value: value,
-		source: data, owner: owner,
+		source: data, owner: owner, classes: form.Classes, pool: form.Pool,
 	}
 	s.nameClassesLocked(o)
 	encoded, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	encoded, err = o.form().Put(encoded)
 	if err != nil {
 		return nil, err
 	}
@@ -108,21 +111,6 @@ func (s *service) admit(data []byte) (*object, error) {
 	o.spec = whole.Spec
 	value.SetNamespace(s.opts.Namespace)
 	return o, nil
-}
-
-// parse reads data as one object of interface 1: a WorkspaceClass of the old form, or one of a
-// declared kind.
-func parse(data []byte) (manifest.Object, error) {
-	var head struct {
-		Kind string `json:"kind"`
-	}
-	// What is not YAML is manifest.Parse's to refuse.
-	_ = yaml.Unmarshal(data, &head)
-	if head.Kind == v1alpha1.KindWorkspaceClass {
-		return v1alpha1.ParseWorkspaceClass(data)
-	}
-
-	return manifest.Parse(data)
 }
 
 // put puts o at its key in the place of old, which may be nil, carrying old's generation on and
@@ -191,6 +179,9 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition) (v
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if kind == v1alpha1.KindBot {
+		body = s.withScopesLocked(name, body)
+	}
 	o, err := s.admit(body)
 	if err != nil {
 		return v1alpha1.Entry{}, false, err

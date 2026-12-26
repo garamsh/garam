@@ -10858,7 +10858,7 @@ export interface components {
         ReportedObject: {
             apiVersion: string;
             /** @enum {string} */
-            kind: "Bot" | "Workspace" | "WorkspaceClass" | "BotPool";
+            kind: "Bot" | "Workspace";
             namespace: string;
             name: string;
             uid: string;

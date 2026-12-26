@@ -378,6 +378,20 @@ func TestSyncEgress_AWorkspaceThatCannotBeClosedKeepsNoOtherOpen(t *testing.T) {
 	}
 }
 
+func TestSyncEgress_AConfinedBotLeftWithNoHostReachesNothing(t *testing.T) {
+	h := newPluginHarness(t)
+	held := h.withPolicies(nil)
+	h.bots.set(func(d *Declared) { d.Hosts = []string{namedHost} })
+	h.service.syncEgress(t.Context())
+	require.Equal(t, sandboxworkspace.Egress{Hosts: []string{namedHost}, Internet: sandboxworkspace.InternetOn}, held.held[h.name],
+		"control: it reached the host and the internet")
+
+	h.bots.set(func(d *Declared) { d.Hosts, d.HostsAlone = nil, true })
+	h.service.syncEgress(t.Context())
+
+	assert.Equal(t, sandboxworkspace.Egress{}, held.held[h.name])
+}
+
 func TestSyncEgress_ABotMadeAgainGivesTheOldOnesWorkspaceNothing(t *testing.T) {
 	h := newPluginHarness(t)
 	held := h.withPolicies(nil)

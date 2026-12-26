@@ -405,6 +405,10 @@ type object struct {
 	revision string
 	// defaulted are the attachments of a new Bot whose class the daemon chose.
 	defaulted []string
+	// classes and pool are what the old form names beside value (oldform.go), each template of a Bot and
+	// a Workspace's own being named a class once admitted.
+	classes map[string]string
+	pool    string
 }
 
 func (o *object) key() string { return o.kind + "/" + o.name }

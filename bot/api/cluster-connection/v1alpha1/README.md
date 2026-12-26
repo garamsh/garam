@@ -24,7 +24,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **Client:** a connector. One client is one cluster record of one organization.
 - **Cluster record:** the garam resource `grn:<org>/iam/<type>/<id>` that the client authenticates as. garam's is `grn:<org>/iam/instance/<id>`. A client reads nothing of the GRN but its organization.
 - **Declaration:** one object of a declared kind, written in garam and placed on one cluster record. It has an identifier and a generation.
-- **Declared kinds:** the kinds of garam-bot's interface 1 at its `v1alpha1`, Bot, Workspace, WorkspaceClass and BotPool, and no others.
+- **Declared kinds:** the kinds of garam-bot's interface 1 at its `v1alpha1`, Bot and Workspace, and no others.
 - **Owner:** `garam` or `cluster`, carried on every object by interface 1's managed-by marker. A garam-owned object's marker also names the cluster record that applied it, by GRN, beside the declaration's identifier and generation.
 - **Own object:** for a client, a garam-owned object whose marker names its own record, or a cluster-owned object in a namespace whose claim names its release (CLAIM-2).
 
@@ -171,7 +171,11 @@ The client is its cluster's token broker: the egress gateway (garamsh/sluice) as
 - **REP-8.** The server MUST ignore an outcome or an object that names a declaration identifier not placed on the reporting record. It records nothing of either.
 - **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 and REP-15 are the exceptions.
 
-REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, CTOK-1 to CTOK-6 of release 0.15.0, REP-16 of release 0.16.0, and REG-9 and WID-1 to WID-5 of release 0.17.0, CTOK-7, CTOK-8 and DECL-19 of release 0.18.0, and DECL-20 and REP-17 of release 0.19.0.
+REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, CTOK-1 to CTOK-6 of release 0.15.0, REP-16 of release 0.16.0, and REG-9 and WID-1 to WID-5 of release 0.17.0, CTOK-7, CTOK-8 and DECL-19 of release 0.18.0, and DECL-20 and REP-17 of release 0.19.0. Release 0.20.0 adds none.
+
+Release 0.20.0 (garam ADR-0442):
+
+- **DECL-7, REP-7 and REP-12, two kinds in place of four.** The declared kinds are Bot and Workspace, as interface 1 removes WorkspaceClass and BotPool in its release 0.18.0. A client of 0.19.0 or earlier may still report an object of a removed kind, which a server of 0.20.0 refuses (REP-7), and a server of 0.19.0 or earlier may still send one, which a client of 0.20.0 reports as `invalid` (DECL-12). So a record's client moves to 0.20.0 before its server does.
 
 Release 0.19.0 (garam ADR-0386):
 
@@ -257,7 +261,7 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
 
   A report's `observedAt` and a condition's `lastTransitionTime` are the client's clock. The server MUST NOT compare them with its own, nor an `observedAt` with another report's.
 
-- **REP-12.** A client SHOULD send `connector.definitions.release`: the release of interface 1's `v1alpha1`, the version DECL-7 names, that its cluster's definitions carry. It reads it from the annotation `bot.garam.sh/spec-release.v1alpha1` of the CustomResourceDefinition of each declared kind (interface 1 VER-1), and sends the lowest of the four. It MUST leave `definitions` out where it could not read all four, or where one carries no such annotation or one that is not a release `<major>.<minor>.<patch>` of whole numbers. The connector's own `version` says nothing of this: whatever installs the definitions may install them apart from the client and never upgrade them.
+- **REP-12.** A client SHOULD send `connector.definitions.release`: the release of interface 1's `v1alpha1`, the version DECL-7 names, that its cluster's definitions carry. It reads it from the annotation `bot.garam.sh/spec-release.v1alpha1` of the CustomResourceDefinition of each declared kind (interface 1 VER-1), and sends the lower of the two. It MUST leave `definitions` out where it could not read both, or where one carries no such annotation or one that is not a release `<major>.<minor>.<patch>` of whole numbers. The connector's own `version` says nothing of this: whatever installs the definitions may install them apart from the client and never upgrade them.
   - A server MUST refuse, with 400 `invalid_request`, a report whose `definitions` carries no `release` or one that is not such a release.
   - A server MAY read the value to decide which fields of interface 1 it writes on this record, since a writer writes no field newer than the release the cluster's definitions carry (interface 1, §Versioning and compatibility). It MUST read a report that leaves `definitions` out as one from a cluster whose release it does not know, and MUST NOT read the value for anything else.
 
@@ -296,7 +300,7 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A change that breaks the rule above is a new version at a new path,** `v1alpha2` or `v1`. A server serving the new version SHOULD keep serving the earlier one for 30 days.
 - **A deprecated member** is marked so in this document with the date it is removed, and is removed only by a new version.
-- **Interface 1 versions apart from this protocol.** A new version of interface 1 is carried by a new version of this protocol only if DECL-7's set of kinds changes.
+- **Interface 1 versions apart from this protocol.** A new version of interface 1 is carried by a new version of this protocol only if DECL-7's set of kinds changes. Release 0.20.0 is the one exception: garam ADR-0442 removes two kinds with both versions kept.
 
 ## Open questions
 

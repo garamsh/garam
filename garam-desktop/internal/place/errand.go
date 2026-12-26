@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -69,9 +70,9 @@ func (d Described) Files() (skills map[string]string, guide string) {
 // has. Each field is named, so one added to a Bot is not carried unseen.
 // It works where the host sandbox keeps it, whatever place the owner's
 // Bot works in.
-func errandBot(name string, of Described, soul, instructions string, auth declared.AgentAuth) declared.Bot {
+func errandBot(name string, of Described, soul, instructions string, auth declared.AgentAuth) v1alpha1.Bot {
 	was := of.object.Spec
-	bot := declared.Bot{}
+	bot := v1alpha1.Bot{}
 	bot.Name = name
 	bot.Annotations = map[string]string{
 		annotationErrand:   of.Name,
@@ -91,9 +92,8 @@ func errandBot(name string, of Described, soul, instructions string, auth declar
 	for _, host := range errandHosts {
 		bot.Spec.Permissions.Egress = append(bot.Spec.Permissions.Egress, declared.EgressPermission{Host: host})
 	}
-	bot.Spec.Workspaces = []declared.WorkspaceAttachment{{Name: homeWorkspace, Template: &declared.WorkspaceTemplate{
-		Class: KindHostSandbox.Class(), Lifetime: declared.LifetimeBot,
-	}}}
+	bot.Spec.Workspaces = []declared.WorkspaceAttachment{{Name: homeWorkspace, Template: &declared.WorkspaceTemplate{Lifetime: declared.LifetimeBot}}}
+	bot.NameClass(homeWorkspace, KindHostSandbox.Class())
 	bot.Spec.Placement = declared.PlacementShared
 	return bot
 }
@@ -126,6 +126,7 @@ func (c *Client) DeclareErrand(ctx context.Context, name, of, soul, instructions
 		return err
 	}
 	if equality.Semantic.DeepEqual(held.object.Spec, bot.Spec) &&
+		maps.Equal(held.object.OldForm.Classes, bot.OldForm.Classes) &&
 		held.object.Annotations[annotationDeclared] == bot.Annotations[annotationDeclared] {
 		return nil
 	}

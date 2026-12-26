@@ -96,7 +96,7 @@ func HomeName(svc Service, bot string, isolated bool) (provider string, name wor
 	}
 	home, ok := svc.Home(bot, first.Name)
 	if !ok {
-		return "", "", fmt.Errorf("%w: %s", ErrNoHome, noClass(first.Template.Class))
+		return "", "", fmt.Errorf("%w: %s", ErrNoHome, noClass(home.Class))
 	}
 	return home.Provider, workspaceName(svc.Place().ID, bot, info.UID, first.Name, isolated && !info.Egress), nil
 }

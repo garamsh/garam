@@ -250,7 +250,7 @@ components:
       required: [apiVersion, kind, metadata, spec]
       properties:
         apiVersion: { type: string }
-        kind: { enum: [Bot, Workspace, WorkspaceClass, BotPool] }
+        kind: { enum: [Bot, Workspace] }
         metadata:
           type: object
           required: [namespace, name]
@@ -354,7 +354,7 @@ components:
       required: [apiVersion, kind, namespace, name, uid, owner, generation, status]
       properties:
         apiVersion: { type: string }
-        kind: { enum: [Bot, Workspace, WorkspaceClass, BotPool] }
+        kind: { enum: [Bot, Workspace] }
         namespace: { type: string }
         name: { type: string }
         uid: { type: string }
@@ -409,7 +409,7 @@ components:
               type: object
               description: >-
                 The cluster's definitions of interface 1 (REP-12, release 0.10.0). Absent where the client could not
-                read the release of all four declared kinds; a server then does not know the cluster's release.
+                read the release of both declared kinds; a server then does not know the cluster's release.
               required: [release]
               properties:
                 release:

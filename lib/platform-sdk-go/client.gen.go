@@ -3277,10 +3277,8 @@ func (e ReportConnectorTrustPolicyAccess) Valid() bool {
 
 // Defines values for ReportedObjectKind.
 const (
-	ReportedObjectKindBot            ReportedObjectKind = "Bot"
-	ReportedObjectKindBotPool        ReportedObjectKind = "BotPool"
-	ReportedObjectKindWorkspace      ReportedObjectKind = "Workspace"
-	ReportedObjectKindWorkspaceClass ReportedObjectKind = "WorkspaceClass"
+	ReportedObjectKindBot       ReportedObjectKind = "Bot"
+	ReportedObjectKindWorkspace ReportedObjectKind = "Workspace"
 )
 
 // Valid indicates whether the value is a known member of the ReportedObjectKind enum.
@@ -3288,11 +3286,7 @@ func (e ReportedObjectKind) Valid() bool {
 	switch e {
 	case ReportedObjectKindBot:
 		return true
-	case ReportedObjectKindBotPool:
-		return true
 	case ReportedObjectKindWorkspace:
-		return true
-	case ReportedObjectKindWorkspaceClass:
 		return true
 	default:
 		return false

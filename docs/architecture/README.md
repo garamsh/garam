@@ -378,7 +378,7 @@ Responsibility documents:
   through the egress gateway's LLM listener, with no model gateway of
   garam's own, `ai.garam.sh` retired, and what garam does about models
 - [workspace.md](./workspace.md) — the workspace a bot runs in,
-  its WorkspaceClass and BotPool resources, the declaration paths,
+  its size, the declaration paths,
   and how a workspace reaches models; not yet built
 - [ui-words.md](./ui-words.md) — the words the desktop and the console
   show for what the code calls by other names; built in part

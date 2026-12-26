@@ -33,6 +33,7 @@ import (
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 const testOrigin = "https://place.test"
@@ -609,4 +610,25 @@ func TestAccessServer_RefusesAnotherDataVolumeAndKeepsTheWorkspace(t *testing.T)
 	assert.Contains(t, response.Body.String(), "data volume")
 	_, err = provider.Get(t.Context(), held.Name)
 	assert.NoError(t, err, "the workspace is not deleted")
+}
+
+// A confined Bot that names no host reaches nothing: its workspace is made
+// where the network is off. The declaration's schema does not admit the
+// shape yet, so the Bot is made confined behind the schema.
+func TestAccessServer_GivesAConfinedBotThatNamesNoHostNoNetwork(t *testing.T) {
+	s, place, public, isolated, svc := placeOwnedAccess(t, false)
+	bornConfined(svc.(*service), "ada", true)
+	held, _, err := svc.AccessBot("ada")
+	require.NoError(t, err)
+	require.True(t, held.Confined)
+
+	status, code := acquire(t, s, place, newKey(t))
+
+	require.Equal(t, http.StatusOK, status, "refused with %q", code)
+	assert.Zero(t, madeBy(t, public), "the provider whose network is on")
+	require.Equal(t, 1, madeBy(t, isolated), "the provider whose network is off")
+	made, err := isolated.List(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, made[0].Spec.Egress)
+	assert.Equal(t, "true", made[0].Spec.Labels[hostworkspace.LabelConfined])
 }

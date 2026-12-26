@@ -220,9 +220,11 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition) (v
 		return v1alpha1.Entry{}, false, fmt.Errorf("%w: %w", ErrInvalidObject, errConfinedOtherwise)
 	}
 	o.origin = v1alpha1.OriginAPI
+	homes := maps.Clone(s.homes)
 	s.put(o, old)
 	if err := s.saveLocked(); err != nil {
 		s.restore(o.key(), old)
+		s.homes = homes
 		return v1alpha1.Entry{}, false, err
 	}
 	s.writeStatus(o)

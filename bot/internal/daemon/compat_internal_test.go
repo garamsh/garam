@@ -489,3 +489,79 @@ func unnamed(schema *spec.Schema, path string, value any) []string {
 
 	return found
 }
+
+// A write that names no class keeps the one the object has over a restart
+// too, though the place declares it no more: the daemon's default would
+// name another provider, and the next acquire would delete the Bot's
+// workspace at the one that holds its files.
+func TestAClassLeftOutOfAWriteSurvivesARestart(t *testing.T) {
+	p := newOldPlace(t)
+	svc := p.start(t)
+	putHome(t, svc, "eve", `{"lifetime":"Bot"}`, "")
+	putWorkspace := func(spec string) {
+		_, _, err := svc.PutObject(v1alpha1.KindWorkspace, "shared", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1",`+
+			`"kind":"Workspace","metadata":{"name":"shared"},"spec":`+spec+`}`), Precondition{})
+		require.NoError(t, err)
+	}
+	putWorkspace(`{"class":"big"}`)
+	require.NoError(t, svc.DeleteObject(v1alpha1.KindWorkspaceClass, "big", "", Precondition{}))
+	putWorkspace(`{}`)
+
+	svc = p.start(t)
+
+	assert.Equal(t, "gone", answeredOf(t, svc, "eve").Spec.Workspaces[0].Template.Class)
+	_, ok := svc.Home("eve", "home")
+	assert.False(t, ok)
+	entry, err := svc.Object(v1alpha1.KindWorkspace, "shared")
+	require.NoError(t, err)
+	assert.Contains(t, string(entry.Object), `"class":"big"`)
+	_, deletes := p.acquireAll(t, svc)
+	assert.Zero(t, deletes, "eve's acquire asks no Delete")
+	for _, provider := range p.providers {
+		assert.Empty(t, provider.deleted)
+	}
+}
+
+// A write that is not kept leaves what the place holds of the Bot's home
+// as it was.
+func TestAWriteThatIsNotKeptLeavesTheHome(t *testing.T) {
+	p := newOldPlace(t)
+	svc := p.start(t)
+	putHome(t, svc, "fay", `{"lifetime":"Bot"}`, "")
+	state := filepath.Join(p.options.StateDir, "state.json")
+	require.NoError(t, os.Remove(state))
+	require.NoError(t, os.Mkdir(state, 0o700))
+
+	_, _, err := svc.PutObject(v1alpha1.KindBot, "fay", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot",`+
+		`"metadata":{"name":"fay"},"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code"},`+
+		`"workspaces":[{"name":"home","template":{"lifetime":"Bot","resources":{"disk":"100Gi"}}}]}}`), Precondition{})
+
+	require.ErrorIs(t, err, ErrNotKept)
+	assert.Equal(t, "standard host-sandbox 2 4Gi 20Gi", said(homeOf(t, svc, "fay")))
+}
+
+// The host child takes a Bot whose templates name no class, while the place
+// answers it naming one.
+func TestTheHostChildIsAssignedTheNewForm(t *testing.T) {
+	p := newOldPlace(t)
+	svc := p.start(t)
+	putHome(t, svc, "fay", newTemplate, newPermissions)
+
+	assignment, _ := svc.Assignment()
+
+	require.NotEmpty(t, assignment.Bots)
+	for _, assigned := range assignment.Bots {
+		var bot struct {
+			Spec struct {
+				Workspaces []struct {
+					Template map[string]any `json:"template"`
+				} `json:"workspaces"`
+			} `json:"spec"`
+		}
+		require.NoError(t, json.Unmarshal(assigned.Bot, &bot))
+		require.NotEmpty(t, bot.Spec.Workspaces)
+		assert.NotContains(t, bot.Spec.Workspaces[0].Template, "class", "%s", assigned.Bot)
+		assert.Contains(t, bot.Spec.Workspaces[0].Template, "lifetime", "%s", assigned.Bot)
+	}
+	assert.Equal(t, "standard", answeredOf(t, svc, "fay").Spec.Workspaces[0].Template.Class)
+}

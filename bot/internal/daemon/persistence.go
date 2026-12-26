@@ -220,7 +220,7 @@ func (s *service) restoreObjectsLocked(objects []keptObject) bool {
 		if err == nil {
 			// The object as it was written, which its old form holds less of.
 			if written := s.homes[o.key()].Written; written != nil {
-				if whole, wholeErr := s.admit(written); wholeErr == nil && whole.key() == o.key() {
+				if whole, wholeErr := s.admitWrittenLocked(o, written); wholeErr == nil && whole.key() == o.key() {
 					o = whole
 				} else {
 					s.log.Warn("an object is read in its old form, since what was written fails admission", "object", o.key(), "error", wholeErr)

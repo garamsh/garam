@@ -239,13 +239,13 @@ export const en = {
   "here.line": "Leaving ends your access on every PC.",
 
   "join.createOnGaram": "Create on garam.sh",
-  "join.signInFirst": "Sign in to join an organization.",
+  "join.signInFirst": "Sign in to see your organizations.",
   "join.unread":
     "Your organizations could not be read. Check your connection and open the app again.",
 
   "membership.title": "Your membership",
   "membership.role": "Role",
-  "membership.joined": "This PC joined",
+  "membership.joined": "Added to this PC",
   "membership.owner": "Owner",
   "membership.admin": "Admin",
   "membership.member": "Member",

@@ -111,7 +111,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "signIn.cancel": "취소",
   "signIn.title": "garam에 로그인",
   "signIn.why":
-    "로그인하면 조직에 들어가고 봇을 조직에 등록할 수 있습니다. 봇은 이 PC에서 실행되며, PC가 켜져 있는 동안 CPU와 메모리를 사용합니다.",
+    "로그인하면 속한 조직이 보이고 봇을 조직에 등록할 수 있습니다. 봇은 이 PC에서 실행되며, PC가 켜져 있는 동안 CPU와 메모리를 사용합니다.",
   "signIn.failed": "로그인하지 못했습니다: {reason}",
   "signIn.starting": "시작하는 중…",
   "signIn.signIn": "로그인",
@@ -393,10 +393,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "캔버스의 이미지는 {mib} MiB 이하의 png, jpeg, gif 또는 webp여야 합니다.",
   "error.document.stale":
     "다른 프로세스에서 문서가 바뀌었습니다. 다시 읽으세요.",
-  "error.organization.join_signed_out":
-    "조직에 참여하려면 garam.sh에 로그인하세요.",
-  "error.organization.not_member":
-    "로그인한 계정은 그 조직에 속해 있지 않습니다. 먼저 garam.sh에서 참여하세요.",
   "error.organization.rights_left":
     "팀은 바꿨지만, 자리에서 빠진 팀의 권한이 아직 남아 있습니다. 다시 눌러 주세요.",
   "error.organization.registration_none": "조직에 그 등록이 없습니다.",
@@ -414,7 +410,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "garam이 답하지 않아, 이미 처리됐을 수 있습니다. 확인한 뒤 다시 시도해 주세요.",
   "error.organization.other_account":
     "지금은 다른 계정으로 로그인해 있습니다. 이 화면을 다시 열어 주세요.",
-  "error.organization.unknown": "이 PC는 그 조직에 참여하지 않았습니다.",
+  "error.organization.unknown": "이 PC의 목록에 없는 조직입니다.",
   "error.organization.bot": "이 PC의 봇만 조직에 등록할 수 있습니다.",
   "error.product.name":
     "제품이나 프로세스에는 {max}자 이하의 이름이 필요합니다.",

@@ -101,14 +101,10 @@ type Record struct {
 }
 
 var (
-	// ErrSignedOut is a join with no account signed in.
-	ErrSignedOut = errorx.NewWithCode(errorx.KindFailedPrecondition, "organization.join_signed_out", "sign in to garam.sh to join an organization", nil)
-	// ErrNotMember is a join of an organization the signed-in account
-	// does not belong to.
-	ErrNotMember = errorx.NewWithCode(errorx.KindNotFound, "organization.not_member",
-		"the signed-in account does not belong to that organization; join it on garam.sh first", nil)
-	// ErrUnknown is an organization this PC has not joined.
-	ErrUnknown = errorx.NewWithCode(errorx.KindNotFound, "organization.unknown", "this PC has not joined that organization", nil)
+	// ErrSignedOut is a read of an organization with no account signed in.
+	ErrSignedOut = errorx.NewWithCode(errorx.KindFailedPrecondition, "organization.signed_out", "sign in to garam.sh to read the organization", nil)
+	// ErrUnknown is an organization this PC does not list.
+	ErrUnknown = errorx.NewWithCode(errorx.KindNotFound, "organization.unknown", "this PC does not list that organization", nil)
 	// ErrBot is a registered bot that is not one of this PC's bots.
 	ErrBot = errorx.NewWithCode(errorx.KindInvalidArgument, "organization.bot", "only this PC's bots can be registered with an organization", nil)
 )

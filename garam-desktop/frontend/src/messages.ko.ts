@@ -238,13 +238,13 @@ export const ko: Record<Word, string> = {
   "here.line": "탈퇴하면 모든 PC에서 접근할 수 없게 됩니다.",
 
   "join.createOnGaram": "garam.sh에서 만들기",
-  "join.signInFirst": "조직에 참여하려면 로그인해야 합니다.",
+  "join.signInFirst": "조직을 보려면 로그인해 주세요.",
   "join.unread":
     "조직 목록을 읽지 못했습니다. 인터넷 연결을 확인하고 앱을 다시 열어 주세요.",
 
   "membership.title": "내 멤버십",
   "membership.role": "역할",
-  "membership.joined": "이 PC가 참여한 날",
+  "membership.joined": "이 PC에 더한 날",
   "membership.owner": "소유자",
   "membership.admin": "관리자",
   "membership.member": "멤버",

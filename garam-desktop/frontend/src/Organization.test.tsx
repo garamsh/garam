@@ -243,7 +243,7 @@ test("offers a signed-out person the sign-in alone", async () => {
   );
 
   expect(
-    await screen.findByText("Sign in to join an organization."),
+    await screen.findByText("Sign in to see your organizations."),
   ).toBeDefined();
   expect(screen.queryByRole("button", { name: /^Create/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));

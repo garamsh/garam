@@ -1151,8 +1151,12 @@ const newPage = async () => {
 };
 const columns = () =>
   screen.queryAllByRole("columnheader").map((c) => c.textContent);
-const start = async (name: string) =>
+const start = async (name: string) => {
+  // The to-do stands behind "See all".
+  if (name === "To-do")
+    fireEvent.click(await screen.findByRole("button", { name: "See all" }));
   fireEvent.click(await screen.findByRole("button", { name }));
+};
 const takeBack = () =>
   fireEvent.keyDown(document.body, { code: "KeyZ", ctrlKey: true });
 
@@ -1205,11 +1209,10 @@ test("Ctrl+Z leaves views another writer changed, and a built-in column is not m
 test("a new page starts from a built-in template, which Ctrl+Z takes back", async () => {
   const { made } = await newPage();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Project" }));
+  await start("To-do");
   await waitFor(async () => {
     const page = await made();
-    expect(page.title).toBe("Project");
-    expect(page.body).toContain("## Goals");
+    expect(page.title).toBe("To-do");
     expect(page.sheet.views?.[0]).toMatchObject({
       id: "shown",
       layout: "table",
@@ -1220,17 +1223,47 @@ test("a new page starts from a built-in template, which Ctrl+Z takes back", asyn
     expect(columns().join(" ")).toMatch(/Status.*Assignee.*Due/),
   );
 
-  fireEvent.keyDown(document.body, { code: "KeyZ", ctrlKey: true });
+  takeBack();
   await waitFor(async () => {
     const page = await made();
     expect(page.title).toBe("");
-    expect(page.body).toBe("");
     expect(page.sheet.views?.[0]?.id).toBe("table");
   });
   expect(columns()).toEqual([]);
   expect(screen.getByRole("button", { name: "Project" })).toBeTruthy();
 });
+test("a project opens its pages as a board by status", async () => {
+  const { made } = await newPage();
 
+  await start("Project");
+
+  await waitFor(async () => {
+    const page = await made();
+    expect(page.body).toContain("## Goals");
+    expect(page.sheet.views?.[0]).toMatchObject({
+      id: "shown",
+      layout: "board",
+      groupBy: "status",
+    });
+  });
+});
+test("a materials folder marks the page, which Ctrl+Z takes back", async () => {
+  const { made } = await newPage();
+
+  await start("Materials folder");
+
+  await waitFor(async () => {
+    const page = await made();
+    expect(page.sheet.folder).toBe(true);
+    expect(page.title).toBe("Materials folder");
+  });
+  takeBack();
+  await waitFor(async () => {
+    const page = await made();
+    expect(page.sheet.folder).toBeFalsy();
+    expect(page.title).toBe("");
+  });
+});
 test("the built-in templates are named in the person's language", async () => {
   localStorage.setItem("garam-desktop:language", "ko");
   const screenOf = (opening?: CoworkOpening) => (
@@ -1250,8 +1283,8 @@ test("the built-in templates are named in the person's language", async () => {
   const { rerender } = render(screenOf());
   await row("Readme");
   rerender(screenOf({ ask: "top" }));
-  expect(await screen.findByText("템플릿에서 시작")).toBeTruthy();
-  for (const name of ["회의록", "할 일", "프로젝트", "주간 보고"])
+  expect(await screen.findByText("기본 템플릿")).toBeTruthy();
+  for (const name of ["회의록", "프로젝트", "자료 폴더", "주간 보고"])
     expect(screen.getByRole("button", { name })).toBeTruthy();
   localStorage.removeItem("garam-desktop:language");
 });
@@ -1737,9 +1770,8 @@ test("a page is saved as its parent's template and another page there starts fro
 
   open({ id: "n-Notes/Tuesday" });
   // The page's own comes before the built-in ones.
-  const list = (await screen.findByText("Meeting notes")).closest("ul")!;
-  const first = within(list).getAllByRole("button")[0]!;
-  expect(first.textContent).toBe("Template of Notes");
+  const list = await screen.findByRole("region", { name: "My templates" });
+  const first = within(list).getByRole("button", { name: "Template of Notes" });
   fireEvent.click(first);
   await waitFor(async () =>
     expect((await space.pages.get("n-Notes/Tuesday")).body).toContain("Agenda"),

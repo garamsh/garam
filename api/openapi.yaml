@@ -21393,7 +21393,7 @@ components:
           format: date-time
     OrgSkillSource:
       type: object
-      required: [skill, version, sha256, author, repository, commit, license, licenseText]
+      required: [skill, version, sha256, author, repository, commit, license]
       description: >-
         The public skill a skill was made from. A later version applied
         from the page carries it too, so `sha256` is that of the list's
@@ -21421,7 +21421,9 @@ components:
           description: The licence's SPDX identifier.
         licenseText:
           type: string
-          description: The licence in full.
+          description: >-
+            The licence in full. Absent from `listOrgSkills`; present
+            where one skill or a version of it is read.
     OrgSkillCurrent:
       type: object
       required: [version, name, summary, body, latest]

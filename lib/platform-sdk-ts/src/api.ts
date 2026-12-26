@@ -9650,8 +9650,8 @@ export interface components {
             commit: string;
             /** @description The licence's SPDX identifier. */
             license: string;
-            /** @description The licence in full. */
-            licenseText: string;
+            /** @description The licence in full. Absent from `listOrgSkills`; present where one skill or a version of it is read. */
+            licenseText?: string;
         };
         OrgSkillCurrent: {
             /** @description The version answered. */

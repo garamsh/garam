@@ -9273,9 +9273,9 @@ type OrgSkillSource struct {
 	// License The licence's SPDX identifier.
 	License string `json:"license"`
 
-	// LicenseText The licence in full.
-	LicenseText string `json:"licenseText"`
-	Repository  string `json:"repository"`
+	// LicenseText The licence in full. Absent from `listOrgSkills`; present where one skill or a version of it is read.
+	LicenseText *string `json:"licenseText,omitempty"`
+	Repository  string  `json:"repository"`
 
 	// Sha256 The SHA-256 of the list's text.
 	Sha256 string `json:"sha256"`

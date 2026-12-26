@@ -419,6 +419,7 @@ describe("the skills' page", () => {
   const draw = (
     held: ReturnType<typeof byId>,
     skills?: { current: boolean; onOpen: () => void },
+    more: { onMove?: () => void; onDrawer?: () => void } = {},
   ) =>
     mount(
       <PageTree
@@ -428,7 +429,8 @@ describe("the skills' page", () => {
         rules={{ owner: "me", orgDefault: "view" }}
         onOpen={() => {}}
         onNewPage={() => {}}
-        onMove={() => {}}
+        onMove={more.onMove ?? (() => {})}
+        onDrawer={more.onDrawer}
         onTrash={() => {}}
         skills={skills}
       />,
@@ -454,6 +456,44 @@ describe("the skills' page", () => {
     draw(kept, { current: false, onOpen: () => {} });
     expect(screen.getAllByRole("treeitem", { name: /skills/ })).toHaveLength(1);
     expect(screen.queryByText("kept")).toBeNull();
+  });
+
+  it("is not moved by Alt and an arrow", async () => {
+    const onMove = vi.fn();
+    draw(byId(makePage("a"), ...Object.values(kept)), undefined, { onMove });
+    row(/skills/).focus();
+    await userEvent.keyboard("{Alt>}{ArrowUp}{ArrowDown}{ArrowRight}{/Alt}");
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("is made no drawer", async () => {
+    draw(
+      byId(
+        makePage("a", { title: "plain" }),
+        makePage("k", { reserved: "skills" }),
+      ),
+      undefined,
+      { onDrawer: () => {} },
+    );
+    const menuOf = (name: RegExp) =>
+      userEvent.click(
+        within(row(name)).getByRole("button", { name: /pageMenu/ }),
+      );
+    await menuOf(/plain/);
+    expect(screen.getByRole("menuitem", { name: /makeDrawer/ })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await menuOf(/skills/);
+    expect(screen.queryByRole("menuitem", { name: /makeDrawer/ })).toBeNull();
+  });
+
+  it("is left upwards for the row above", async () => {
+    draw(byId(makePage("a", { title: "above" })), {
+      current: false,
+      onOpen: () => {},
+    });
+    row(/skills/).focus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(row(/above/)).toHaveFocus();
   });
 
   it("is neither dragged, moved nor trashed", async () => {

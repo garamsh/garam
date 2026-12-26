@@ -1,4 +1,5 @@
 import { MessageCircleIcon, MoreHorizontalIcon } from "lucide-react";
+import { pageTitle } from "../tree/title";
 import { type Ref } from "react";
 
 import { Button } from "../../ui/button";
@@ -88,13 +89,13 @@ export function PageHeader({
               onClick={() => go(a.id)}
               className="truncate rounded px-1 hover:bg-muted hover:text-foreground touch:min-h-11"
             >
-              {a.reserved ? t("skills") : a.title || t("untitled")}
+              {pageTitle(a, t)}
             </button>
             <span aria-hidden>/</span>
           </span>
         ))}
         <span className="min-w-12 truncate px-1 text-foreground/80">
-          {page.reserved ? t("skills") : page.title || t("untitled")}
+          {pageTitle(page, t)}
         </span>
       </nav>
       {here.length > 0 && (

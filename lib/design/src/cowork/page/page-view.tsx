@@ -1,4 +1,5 @@
 import { EyeIcon } from "lucide-react";
+import { pageTitle } from "../tree/title";
 import {
   type DragEvent,
   type ReactNode,
@@ -618,6 +619,9 @@ export function PageView({
           // holds others keeps its text on the same left line as the
           // pages below it, not centred above them.
           "w-full max-w-[40.5rem] px-6 pt-12 pointer:pl-16",
+          // What an app says above the title stands 45rem wide, with
+          // the page under it on the same left line.
+          !!notice && "max-w-[50.5rem]",
           gathers ? "mx-0 pb-0" : "mx-auto flex-1 pb-40",
         )}
       >
@@ -807,7 +811,7 @@ export function PageView({
       />
       <MarkdownView
         blocks={page.blocks}
-        titleOf={(id) => pages[id]?.title || t("untitled")}
+        titleOf={(id) => pageTitle(pages[id], t)}
         open={markdown}
         close={() => setMarkdown(false)}
         readOnly={readOnly}

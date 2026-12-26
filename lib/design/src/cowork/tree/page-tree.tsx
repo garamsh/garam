@@ -9,6 +9,7 @@ import {
   UploadIcon,
   UsersIcon,
 } from "lucide-react";
+import { pageTitle } from "./title";
 import {
   type ComponentType,
   type ReactNode,
@@ -357,12 +358,10 @@ export function PageTree({
           <span
             className={cn(
               "min-w-0 flex-1 truncate",
-              !p.title && "text-muted-foreground",
+              !p.title && !kept && "text-muted-foreground",
             )}
           >
-            {kept
-              ? t("skills")
-              : p.title || t(p.drawer ? "untitledDrawer" : "untitled")}
+            {p.drawer && !p.title ? t("untitledDrawer") : pageTitle(p, t)}
           </span>
           {into && (
             <span

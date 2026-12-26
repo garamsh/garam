@@ -30,6 +30,8 @@ const pages = byId(
   makePage("blank", { title: "", at: now - 40, blocks: text("") }),
 );
 
+const word = (name: string) => name;
+
 describe("finding pages", () => {
   it("lists the pages touched last where nothing is typed, at most seven", () => {
     const many = byId(
@@ -37,7 +39,7 @@ describe("finding pages", () => {
         makePage(`p${i}`, { title: `P${i}`, at: now - i }),
       ),
     );
-    expect(findPages(many, "  ", "untitled").map((p) => p.id)).toEqual([
+    expect(findPages(many, "  ", word).map((p) => p.id)).toEqual([
       "p0",
       "p1",
       "p2",
@@ -49,27 +51,27 @@ describe("finding pages", () => {
   });
 
   it("puts a title that starts with the query before one that holds it, and that before a body that does", () => {
-    expect(findPages(pages, "plan", "untitled").map((p) => p.id)).toEqual([
+    expect(findPages(pages, "plan", word).map((p) => p.id)).toEqual([
       "plans",
       "planet",
       "deep-plan",
     ]);
-    expect(findPages(pages, "budget", "untitled").map((p) => p.id)).toEqual([
+    expect(findPages(pages, "budget", word).map((p) => p.id)).toEqual([
       "kickoff",
     ]);
   });
 
   it("reads the text of a line and not its marks", () => {
-    expect(findPages(pages, "b>", "untitled")).toEqual([]);
-    expect(
-      findPages(pages, "plan inside", "untitled").map((p) => p.id),
-    ).toEqual(["deep-plan"]);
+    expect(findPages(pages, "b>", word)).toEqual([]);
+    expect(findPages(pages, "plan inside", word).map((p) => p.id)).toEqual([
+      "deep-plan",
+    ]);
   });
 
   it("finds an untitled page by the word for untitled", () => {
-    expect(findPages(pages, "untitled", "Untitled").map((p) => p.id)).toEqual([
-      "blank",
-    ]);
+    expect(
+      findPages(pages, "untitled", () => "Untitled").map((p) => p.id),
+    ).toEqual(["blank"]);
   });
 
   it("cuts the list after leaving out what may not be picked", () => {
@@ -80,11 +82,11 @@ describe("finding pages", () => {
     );
     const late = (p: { id: string }) => Number(p.id.slice(1)) >= 10;
     for (const query of ["", "p1"])
-      expect(findPages(many, query, "untitled", late)[0]?.id).toBe("p10");
+      expect(findPages(many, query, word, late)[0]?.id).toBe("p10");
   });
 
   it("leaves out pages in the trash", () => {
-    expect(findPages(pages, "old", "untitled")).toEqual([]);
+    expect(findPages(pages, "old", word)).toEqual([]);
   });
 
   it("lists the trash on its own name, and else the trashed pages that match", () => {
@@ -98,8 +100,8 @@ describe("finding pages", () => {
   });
 
   it("gives a page's place as the titles above it", () => {
-    expect(pathOf(pages, pages.kickoff, "untitled")).toBe("Plans");
-    expect(pathOf(pages, pages.plans, "untitled")).toBe("");
+    expect(pathOf(pages, pages.kickoff, word)).toBe("Plans");
+    expect(pathOf(pages, pages.plans, word)).toBe("");
   });
 });
 

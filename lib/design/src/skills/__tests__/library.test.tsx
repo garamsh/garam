@@ -262,6 +262,7 @@ describe("one public skill", () => {
     library({ bots: undefined, mine: undefined, orgs: undefined });
     await show(user);
     expect(screen.queryByRole("button", { name: "library.add" })).toBeNull();
+    expect(await screen.findByText("library.mine.desktop")).toBeVisible();
   });
 
   test("shows the new text where the old one was refused", async () => {

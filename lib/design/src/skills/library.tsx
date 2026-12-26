@@ -274,7 +274,15 @@ export function SkillLibrary({
         </span>
       );
     const to = !!port.bots || (source.kind === "public" && !!orgs.data?.length);
-    if (!to) return null;
+    if (!to) {
+      // An app that keeps none of the person's bots says where they are,
+      // once it has answered that there is no organization either.
+      return !port.bots && source.kind === "public" && orgs.data ? (
+        <p className="text-sm text-muted-foreground">
+          {t("library.mine.desktop")}
+        </p>
+      ) : null;
+    }
     return (
       <Button
         disabled={old}

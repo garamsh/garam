@@ -121,7 +121,7 @@ describe("a bot's skills", () => {
     const all = region("skills.bot.every")!;
     for (const name of ["skills.from.team Sales", "skills.from.org Garam"])
       expect(within(region(name)!).queryByRole("switch")).toBeNull();
-    expect(counted).toHaveBeenLastCalledWith(6);
+    await vi.waitFor(() => expect(counted).toHaveBeenLastCalledWith(6));
     await user.click(
       within(mine).getByRole("switch", { name: "skills.switch name-off" }),
     );

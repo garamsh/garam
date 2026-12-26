@@ -278,31 +278,20 @@ func keep(e *Entry, t *platformsdk.SessionToken, now time.Time) {
 }
 
 // unexpected is an answer of the token endpoints no other case reads.
+// One asking to wait says for how long, in whole minutes rounded up.
 func unexpected(resp *http.Response) error {
-	if resp.StatusCode == http.StatusTooManyRequests {
-		return errorx.New(errorx.KindResourceExhausted,
-			"the platform takes no more requests for now; try again in "+wait(resp.Header.Get("Retry-After")))
+	seconds, err := strconv.Atoi(resp.Header.Get("Retry-After"))
+	if resp.StatusCode != http.StatusTooManyRequests || err != nil || seconds <= 0 {
+		return errorx.New(errorx.KindUnavailable, "the platform answered "+resp.Status)
 	}
-	return errorx.New(errorx.KindUnavailable, "the platform answered "+resp.Status)
-}
-
-// wait words a Retry-After header, which is seconds or a date, in
-// minutes rounded up, and "a few minutes" where it says neither.
-func wait(header string) string {
-	var left time.Duration
-	if seconds, err := strconv.Atoi(header); err == nil {
-		left = time.Duration(seconds) * time.Second
-	} else if at, err := http.ParseTime(header); err == nil {
-		left = time.Until(at)
+	minutes := (seconds + 59) / 60
+	unit := "minutes"
+	if minutes == 1 {
+		unit = "minute"
 	}
-	switch minutes := int((left + time.Minute - 1) / time.Minute); {
-	case left <= 0:
-		return "a few minutes"
-	case minutes == 1:
-		return "1 minute"
-	default:
-		return strconv.Itoa(minutes) + " minutes"
-	}
+	return errorx.NewWithCode(errorx.KindUnavailable, "session.try_later",
+		fmt.Sprintf("too many requests to the platform; try again in %d %s", minutes, unit),
+		map[string]string{"minutes": strconv.Itoa(minutes)})
 }
 
 // Org is the organization the CLI's `garam orgs use` saved for the

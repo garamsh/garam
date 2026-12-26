@@ -138,7 +138,7 @@ func (w Webhooks) Requests(ctx context.Context) ([]automation.Request, error) {
 	if resp.JSON200 == nil {
 		return nil, webhookRefusal(resp.HTTPResponse, resp.Body)
 	}
-	ahead := aheadOf(resp.HTTPResponse)
+	ahead := clockAhead(resp.HTTPResponse, time.Now())
 	out := make([]automation.Request, 0, len(resp.JSON200.Items))
 	for _, r := range resp.JSON200.Items {
 		request := automation.Request{
@@ -150,6 +150,18 @@ func (w Webhooks) Requests(ctx context.Context) ([]automation.Request, error) {
 		out = append(out, request)
 	}
 	return out, nil
+}
+
+// clockAhead is how far this PC's clock is ahead of garam's, read off
+// the date of an answer that came at now; zero where it names none. The
+// date is in whole seconds, so it errs toward a PC further ahead, and a
+// request received just before an automation was turned on may be taken.
+func clockAhead(resp *http.Response, now time.Time) time.Duration {
+	sent, err := http.ParseTime(resp.Header.Get("Date"))
+	if err != nil {
+		return 0
+	}
+	return now.Sub(sent)
 }
 
 // Take implements automation.Webhooks.
@@ -172,15 +184,4 @@ func (w Webhooks) Take(ctx context.Context, id string) error {
 		return webhookRefusal(resp.HTTPResponse, resp.Body)
 	}
 	return nil
-}
-
-// aheadOf is how far this PC's clock is ahead of the clock that dated
-// resp, and nothing where resp is not dated. The date is in whole
-// seconds, cut short, so it errs toward a later time.
-func aheadOf(resp *http.Response) time.Duration {
-	dated, err := http.ParseTime(resp.Header.Get("Date"))
-	if err != nil {
-		return 0
-	}
-	return time.Since(dated)
 }

@@ -503,23 +503,29 @@ func TestClose_WaitsForARefreshUnderWayAndLetsNoneStart(t *testing.T) {
 	s.Close()
 }
 
-func TestAuthorize_SaysWhenToTryAgainAfterA429(t *testing.T) {
-	for name, c := range map[string]struct{ header, said string }{
-		"seconds":        {"150", "try again in 3 minutes"},
-		"under a minute": {"20", "try again in 1 minute"},
-		"a date":         {time.Now().Add(10 * time.Minute).UTC().Format(http.TimeFormat), "try again in 10 minutes"},
-		"nothing":        {"", "try again in a few minutes"},
+// A platform asking to wait is told as for how long, and any other
+// answer no case reads by its status.
+func TestSession_SaysHowLongAPlatformAskingToWaitAsks(t *testing.T) {
+	for _, c := range []struct {
+		status           int
+		after, code, say string
+	}{
+		{http.StatusTooManyRequests, "90", "session.try_later", "try again in 2 minutes"},
+		{http.StatusTooManyRequests, "1", "session.try_later", "try again in 1 minute"},
+		{http.StatusTooManyRequests, "", "", "429"},
+		{http.StatusServiceUnavailable, "90", "", "503"},
 	} {
-		t.Run(name, func(t *testing.T) {
-			s, _ := nativeSession(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Retry-After", c.header)
-				w.WriteHeader(http.StatusTooManyRequests)
-			}))
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Retry-After", c.after)
+			w.WriteHeader(c.status)
+		}))
+		t.Cleanup(srv.Close)
+		s := session.New(app, srv.URL, filepath.Join(t.TempDir(), "garam", "credentials"), srv.Client())
 
-			_, err := s.Authorize(t.Context())
+		_, err := s.Start(context.Background())
 
-			require.ErrorContains(t, err, c.said)
-			assert.True(t, errorx.IsKind(err, errorx.KindResourceExhausted))
-		})
+		require.ErrorContains(t, err, c.say)
+		code, _, _ := errorx.CodeOf(err)
+		assert.Equal(t, c.code, code, "%d %q", c.status, c.after)
 	}
 }

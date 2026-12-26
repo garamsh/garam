@@ -22,6 +22,7 @@ import (
 func webhookServer(t *testing.T, answers map[string]struct {
 	status int
 	body   string
+	date   string
 },
 ) (account.Webhooks, *[]string) {
 	t.Helper()
@@ -41,8 +42,11 @@ func webhookServer(t *testing.T, answers map[string]struct {
 			return
 		}
 		w.Header().Set("Content-Type", asJSON)
-		// garam's clock, which need not be this PC's.
-		w.Header().Set("Date", garamNow)
+		// Unnamed, the answer carries no date and no time is shifted.
+		w.Header()["Date"] = nil
+		if answer.date != "" {
+			w.Header().Set("Date", answer.date)
+		}
 		w.WriteHeader(answer.status)
 		_, _ = io.WriteString(w, answer.body)
 	}))
@@ -56,10 +60,10 @@ func webhookServer(t *testing.T, answers map[string]struct {
 type answered = struct {
 	status int
 	body   string
+	date   string
 }
 
 const (
-	garamNow         = "Sat, 26 Dec 2026 02:00:00 GMT"
 	hookedAutomation = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	requestID        = "0190c5b1-7b1f-7c3a-9c43-6c0d8b7d5e11"
 	aWebhook         = `{"automation":"` + hookedAutomation + `","bot":"grn:/iam/bot/b1",` +
@@ -68,13 +72,13 @@ const (
 
 func TestWebhooks_AreMadeReadAndRemovedAsThePerson(t *testing.T) {
 	hooks, calls := webhookServer(t, map[string]answered{
-		"PUT webhooks/" + hookedAutomation:              {http.StatusCreated, `{"secret":"s-1","webhook":` + aWebhook + `}`},
-		"GET webhooks?pc=pc-1":                          {http.StatusOK, `{"items":[` + aWebhook + `]}`},
-		"POST webhooks/" + hookedAutomation + "/secret": {http.StatusOK, `{"secret":"s-2"}`},
-		"DELETE webhooks/" + hookedAutomation:           {http.StatusNoContent, ""},
+		"PUT webhooks/" + hookedAutomation:              {http.StatusCreated, `{"secret":"s-1","webhook":` + aWebhook + `}`, ""},
+		"GET webhooks?pc=pc-1":                          {http.StatusOK, `{"items":[` + aWebhook + `]}`, ""},
+		"POST webhooks/" + hookedAutomation + "/secret": {http.StatusOK, `{"secret":"s-2"}`, ""},
+		"DELETE webhooks/" + hookedAutomation:           {http.StatusNoContent, "", ""},
 		"GET webhook-requests?pc=pc-1": {http.StatusOK, `{"items":[{"id":"` + requestID + `","automation":"` +
-			hookedAutomation + `","receivedAt":"2026-12-26T01:00:00Z","event":"push","body":"words","cut":true}]}`},
-		"DELETE webhook-requests/" + requestID: {http.StatusNoContent, ""},
+			hookedAutomation + `","receivedAt":"2026-12-26T01:00:00Z","event":"push","body":"words","cut":true}]}`, ""},
+		"DELETE webhook-requests/" + requestID: {http.StatusNoContent, "", ""},
 	})
 	ctx := t.Context()
 
@@ -89,12 +93,9 @@ func TestWebhooks_AreMadeReadAndRemovedAsThePerson(t *testing.T) {
 	assert.Equal(t, "s-2", secret)
 	requests, err := hooks.Requests(ctx)
 	require.NoError(t, err)
-	require.Len(t, requests, 1)
-	// An hour old by garam's clock is an hour old by this PC's.
-	assert.WithinDuration(t, time.Now().Add(-time.Hour), requests[0].ReceivedAt, time.Minute)
-	requests[0].ReceivedAt = time.Time{}
 	assert.Equal(t, []automation.Request{{
 		ID: requestID, Automation: hookedAutomation, Event: "push", Body: "words", Cut: true,
+		ReceivedAt: time.Date(2026, time.December, 26, 1, 0, 0, 0, time.UTC),
 	}}, requests)
 	require.NoError(t, hooks.Take(ctx, requestID))
 	require.NoError(t, hooks.Delete(ctx, hookedAutomation))
@@ -102,9 +103,26 @@ func TestWebhooks_AreMadeReadAndRemovedAsThePerson(t *testing.T) {
 	assert.Equal(t, `PUT webhooks/`+hookedAutomation+` {"bot":"grn:/iam/bot/b1"}`, (*calls)[0])
 }
 
+// A request's time is compared with when its automation was turned on,
+// which this PC's clock said.
+func TestWebhooks_ARequestsTimeIsToldByThisPCsClock(t *testing.T) {
+	garamNow := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
+	hooks, _ := webhookServer(t, map[string]answered{
+		"GET webhook-requests?pc=pc-1": {http.StatusOK, `{"items":[{"id":"` + requestID + `","automation":"` +
+			hookedAutomation + `","receivedAt":"` + garamNow.Format(time.RFC3339) + `","body":"words","cut":false}]}`,
+			garamNow.Format(http.TimeFormat)},
+	})
+
+	requests, err := hooks.Requests(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, requests, 1)
+	assert.WithinDuration(t, time.Now(), requests[0].ReceivedAt, 10*time.Second)
+}
+
 func TestWebhooks_OneThatWasThereAnswersNoSecret(t *testing.T) {
 	hooks, _ := webhookServer(t, map[string]answered{
-		"PUT webhooks/" + hookedAutomation: {http.StatusOK, `{"webhook":` + aWebhook + `}`},
+		"PUT webhooks/" + hookedAutomation: {http.StatusOK, `{"webhook":` + aWebhook + `}`, ""},
 	})
 
 	address, secret, err := hooks.Put(t.Context(), hookedAutomation, "grn:/iam/bot/b1")

@@ -23,7 +23,6 @@ import { useCallback, useContext, useEffect, useState } from "react";
 
 import { ClaudeInstall } from "./ClaudeInstall";
 import { ClaudeLogin } from "./ClaudeLogin";
-import { EngineLogo } from "./EngineLogo";
 import { useFormat, useT } from "./i18n";
 import { codeOf, message } from "./message";
 import type { Word } from "./messages.en";
@@ -191,7 +190,6 @@ function Unread({
       className="flex flex-col rounded-2xl border bg-card"
     >
       <div className="flex min-h-15 items-center gap-3 px-5">
-        <EngineLogo harness={harness} />
         <h2 className="flex-1 text-base font-title">{name}</h2>
       </div>
       <div role="alert" className="flex items-center gap-3 px-5 pb-4">
@@ -353,7 +351,6 @@ function Engine({
       className="flex flex-col rounded-2xl border bg-card"
     >
       <div className="flex min-h-15 items-center gap-3 px-5">
-        <EngineLogo harness={harness} />
         <h2 className="flex-1 text-base font-title">{name}</h2>
         {notInstalled ? null : none ? (
           signsIn && (

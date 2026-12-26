@@ -34,6 +34,9 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 	if err != nil {
 		return Secret{}, err
 	}
+	if shaped.Kind == KindModel && isOAuthToken(n.Value) {
+		return Secret{}, ErrOAuthToken
+	}
 	if err := s.keyring.Available(ctx); err != nil {
 		return Secret{}, err
 	}
@@ -142,6 +145,9 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	changed, err := shape(was.Kind, was.Provider, c.Sites, c.AllowedModels, c.Limits)
 	if err != nil {
 		return Secret{}, err
+	}
+	if was.Kind == KindModel && isOAuthToken(c.Value) {
+		return Secret{}, ErrOAuthToken
 	}
 	if c.Value != "" {
 		if err := s.keyring.Set(ctx, ref(id), Value(c.Value)); err != nil {

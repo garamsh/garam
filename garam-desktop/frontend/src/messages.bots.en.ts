@@ -291,7 +291,7 @@ export const botsEn = {
   "botScreen.pauseButton": "Pause",
   "suggestions.label": "Suggest what to say next",
   "suggestions.hint":
-    "When a Claude Code bot answers, the empty message box shows what you might say next; Tab puts it in. It can use more of the engine’s limit.",
+    "When a bot that uses Claude Code answers, the empty message box shows what you might say next; Tab puts it in. It can use more of the engine’s limit.",
   "suggestions.readFailed": "Couldn’t read the setting: {reason}",
   "suggestions.saveFailed": "Couldn’t save the setting: {reason}",
   "screen.tab": "Screen",

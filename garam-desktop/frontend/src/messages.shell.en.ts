@@ -123,6 +123,7 @@ export const shellEn = {
   "error.secret.name_required":
     "A secret needs a name of at most 200 characters.",
   "error.secret.value_required": "A secret needs a value of at most 16 KiB.",
+  "error.secret.oauth_token": "A model key takes an API key, not an OAuth token.",
   "error.secret.not_found": "There is no such secret.",
   "error.secret.taken": "Another secret already has this identifier.",
   "error.connector.name_required": "A connector needs a name.",

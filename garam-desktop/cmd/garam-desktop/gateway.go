@@ -30,6 +30,10 @@ const gatewayRetry = time.Minute
 // nothing is due: its organization may have taken it back.
 const gatewayRecheck = 10 * time.Minute
 
+// cloudRenew is how often the key of the cloud the bots run on is looked
+// at, which is made anew ten minutes before it ends.
+const cloudRenew = 4 * time.Minute
+
 // gatewayStart is the gateway's part of the app's start, once the
 // window is up: the egress gateway started as the owner's process (bot
 // ADR 0096) with the token broker it asks served beside it
@@ -51,6 +55,9 @@ type gatewayStart struct {
 	// try, which changes whose organizations' decisions can be asked for;
 	// nil never does.
 	account chan struct{}
+	// cloud keeps the key of the cloud the bots run on from ending until
+	// the app ends; nil keeps none.
+	cloud *app.CloudService
 	// done closes when the start has ended.
 	done chan struct{}
 }
@@ -114,6 +121,14 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 			m.retry(ctx, time.Tick(gatewayRetry), time.Tick(gatewayRecheck))
 		}()
 		defer func() { <-retried }()
+		if m.cloud != nil {
+			followed := make(chan struct{})
+			go func() {
+				defer close(followed)
+				m.cloud.Follow(ctx, time.Tick(cloudRenew))
+			}()
+			defer func() { <-followed }()
+		}
 		if m.usage != nil {
 			m.usage.Run(ctx)
 		}

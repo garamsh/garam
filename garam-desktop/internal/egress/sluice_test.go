@@ -250,6 +250,57 @@ func TestSluice_GivesAnErrandItsBotsModelKeyAndNothingElse(t *testing.T) {
 	assert.Equal(t, http.StatusBadGateway, status, said)
 }
 
+// The engine asks such a cloud itself, so the bot has the key at its proxy
+// socket, for the cloud's host alone, and so has its errand's, which has
+// nothing else of its.
+func TestSluice_CarriesACloudsKeyToTheCloudAloneForABotAndItsErrands(t *testing.T) {
+	dir := sluice(t)
+	key, mail := modelKey("ann"), httpSecret("mail", "ann", "mail.invalid")
+	key.LLM.Direct = &secret.Direct{API: secret.ProviderVertex, BaseURL: "https://" + modelSite + "/v1", PathPrefix: "/v1/projects/p/", Region: "global", Project: "p"}
+	left, err := egress.New(dir).Set(t.Context(), []secret.Copy{key, mail}, map[string][]string{"ann": {"errand-1"}})
+	require.NoError(t, err)
+	require.Empty(t, left)
+	connect := func(bot, site string) int {
+		conn, err := net.Dial("unix", egresssocket.Proxy(dir, bot))
+		require.NoError(t, err)
+		defer func() { _ = conn.Close() }()
+		_, err = io.WriteString(conn, "CONNECT "+site+":443 HTTP/1.1\r\nHost: "+site+":443\r\n\r\n")
+		require.NoError(t, err)
+		answer, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		require.NoError(t, err)
+		return answer.StatusCode
+	}
+
+	listed := map[string][]egresssocket.Model{}
+	for bot, others := range map[string]int{"ann": http.StatusBadGateway, "errand-1": http.StatusForbidden} {
+		assert.Equal(t, http.StatusBadGateway, connect(bot, modelSite), "it went on to the cloud")
+		assert.Equal(t, others, connect(bot, "mail.invalid"), bot)
+		assert.Equal(t, http.StatusForbidden, connect(bot, "elsewhere.invalid"), bot)
+		status, _ := ask(t, dir, bot, key.Binding.Gateway, key.Binding.Placeholder)
+		assert.Equal(t, http.StatusNotFound, status, "the LLM listener has no such key")
+		listed[bot], err = egresssocket.ReadModels(dir, bot)
+		require.NoError(t, err)
+	}
+	require.Len(t, listed["ann"], 1)
+	assert.Equal(t, &egresssocket.Cloud{API: "vertex", BaseURL: "https://" + modelSite + "/v1", Region: "global", Project: "p"}, listed["ann"][0].Cloud)
+	assert.Equal(t, listed["ann"], listed["errand-1"])
+	hosts, err := egresssocket.ReadHosts(dir, "errand-1")
+	require.NoError(t, err)
+	assert.Equal(t, []string{modelSite}, hosts)
+
+	// A bot with a key of its own runs on that, and so do its errands.
+	own := modelKey("ann")
+	left, err = egress.New(dir).Set(t.Context(), []secret.Copy{own, func() secret.Copy {
+		c := key
+		c.Binding.Gateway, c.Binding.Placeholder = secret.GatewayName("cloud", "ann"), secret.StandIn("cloud", "ann")
+		return c
+	}()}, map[string][]string{"ann": {"errand-1"}})
+	require.NoError(t, err)
+	require.Empty(t, left)
+	status, said := ask(t, dir, "errand-1", own.Binding.Gateway, own.Binding.Placeholder)
+	assert.Equal(t, http.StatusBadGateway, status, said)
+}
+
 // A gateway that starts again makes its sockets anew, and an errand
 // reaches its bot's by then or none.
 func TestSluice_AnErrandFollowsItsBotsSocket(t *testing.T) {

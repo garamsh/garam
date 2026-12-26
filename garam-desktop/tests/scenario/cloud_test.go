@@ -4,11 +4,13 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/cloudkey"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
@@ -22,10 +24,9 @@ func TestCloud_TheBotsOnClaudeCodeRunOnItWhereTheOwnerChoosesIt(t *testing.T) {
 	written := []byte(`{"env": {"CLAUDE_CODE_USE_FOUNDRY": "1", "ANTHROPIC_FOUNDRY_RESOURCE": "team-east",
 		"ANTHROPIC_FOUNDRY_API_KEY": "made-up", "ANTHROPIC_DEFAULT_OPUS_MODEL": "our-opus"}}`)
 	require.NoError(t, os.WriteFile(settings, written, 0o600))
-	s := beginWith(t, func(parts *app.HubParts) {
-		parts.Foundry = app.FoundryOf(func() (string, error) { return home, nil })
-	})
-	clouds := app.NewCloudService(s.hub.Secrets, s.hub.Participants)
+	keys := cloudkey.New(func() (string, error) { return home, nil }, time.Now)
+	s := beginWith(t, func(parts *app.HubParts) { parts.Cloud = app.CloudOf(keys) })
+	clouds := app.NewCloudService(s.hub.Secrets, s.hub.Participants, keys)
 	make := func(name, harness string, hosts ...string) string {
 		made, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: name, Harness: harness, Internet: hosts})
 		require.NoError(t, err)
@@ -47,12 +48,12 @@ func TestCloud_TheBotsOnClaudeCodeRunOnItWhereTheOwnerChoosesIt(t *testing.T) {
 
 	found, err := clouds.List(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []app.CloudAccount{{ID: app.CloudFoundry, Where: "team-east"}}, found)
+	assert.Equal(t, []app.CloudAccount{{ID: "foundry", Where: "team-east"}}, found)
 	assert.Empty(t, on())
 
 	found, err = clouds.Use(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []app.CloudAccount{{ID: app.CloudFoundry, Where: "team-east", InUse: true}}, found)
+	assert.Equal(t, []app.CloudAccount{{ID: "foundry", Where: "team-east", InUse: true}}, found)
 	assert.Equal(t, []string{ann}, on())
 	bob := make("bob", "claude-code")
 	assert.Equal(t, []string{ann, bob}, on())
@@ -62,7 +63,7 @@ func TestCloud_TheBotsOnClaudeCodeRunOnItWhereTheOwnerChoosesIt(t *testing.T) {
 
 	found, err = clouds.Leave(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []app.CloudAccount{{ID: app.CloudFoundry, Where: "team-east"}}, found)
+	assert.Equal(t, []app.CloudAccount{{ID: "foundry", Where: "team-east"}}, found)
 	assert.Empty(t, on())
 	make("dan", "")
 	assert.Empty(t, on())

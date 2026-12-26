@@ -147,9 +147,9 @@ type HubParts struct {
 	Keyring connectors.Keyring
 	// Values keeps the secrets' values.
 	Values secret.Keyring
-	// Foundry reads the Microsoft Foundry resource the owner's settings of
-	// Claude Code name (FoundryOf); nil has none.
-	Foundry func() (*secret.FoundrySettings, error)
+	// Cloud reads the cloud the owner's settings of Claude Code name
+	// (CloudOf); nil has none.
+	Cloud func() (*secret.CloudSettings, error)
 	// Sites carries the requests bots send with a secret, and
 	// http.DefaultTransport where it is nil.
 	Sites http.RoundTripper
@@ -357,7 +357,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				return registered, err
 			}),
 			secret.WithErrands(errandBots(workspaces, requestBots)),
-			secret.WithFoundry(parts.Foundry),
+			secret.WithCloud(parts.Cloud),
 			secret.WithClock(parts.Now))...)
 	cloud.secrets = secrets
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now,

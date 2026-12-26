@@ -31,6 +31,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/administration"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation/filestore"
+	"github.com/garamsh/garam/garam-desktop/internal/cloudkey"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
@@ -118,7 +119,8 @@ func main() {
 	gateway := gatewayRunner(run.Tool() != "")
 	var wails *application.App
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
-	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, gateway.Dir(), app.HubParts{
+	clouds := cloudkey.New(os.UserHomeDir, time.Now)
+	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, gateway.Dir(), clouds, app.HubParts{
 		PublicSkills: publicSkills, Tongue: speech.Tongue, OrgSkills: account.SkillAdmin{Client: signedIn},
 	}, notices{
 		opened: func(n app.Notice) {
@@ -255,6 +257,7 @@ func main() {
 		},
 	}, closing, handed)
 	daemon := app.NewDaemonUpdate(run, app.ExecRunner{}, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
+	cloudService := app.NewCloudService(hub.Secrets, hub.Participants, clouds)
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -277,7 +280,7 @@ func main() {
 			app.Bound(app.NewEngineAccountService(local, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
 			})),
-			app.Bound(app.NewCloudService(hub.Secrets, hub.Participants)),
+			app.Bound(cloudService),
 			app.Bound(app.NewMemoryService(local)),
 			app.Bound(app.NewScreenService(local, func(event string, data any) {
 				wails.Event.Emit(event, data)
@@ -300,7 +303,7 @@ func main() {
 			})),
 			parts.of(&skillList{publicSkills}),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
-			parts.of(&gatewayStart{secrets: hub.Secrets, gateway: gateway, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
+			parts.of(&gatewayStart{secrets: hub.Secrets, gateway: gateway, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged, cloud: cloudService}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases),
 				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)), app.WithDaemon(daemon),
@@ -495,7 +498,7 @@ type notices struct {
 // operating system's user as the owner and the egress gateway in
 // egressDir, and opens the personal Cowork kept beside it. It answers
 // the folder the automations are kept in, beside it too.
-func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, egressDir string, skills app.HubParts,
+func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, egressDir string, clouds *cloudkey.Keys, skills app.HubParts,
 	notify notices,
 ) (*sql.DB, app.Hub, *disk.Store, string, error) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
@@ -536,7 +539,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
-		Foundry: app.FoundryOf(os.UserHomeDir),
+		Cloud:   app.CloudOf(clouds),
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: garam, Errands: garam.Errands(), Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,

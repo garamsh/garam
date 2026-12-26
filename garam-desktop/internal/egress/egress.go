@@ -378,10 +378,11 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	if len(keys) == 0 {
 		return nil, ErrNoKey
 	}
-	table, files, left := tableOf(g.dir, keys[0], g.copies, apps)
+	table, files, left := tableOf(g.dir, keys[0], withErrands(g.copies, g.errands), apps)
 	for bot, errands := range g.errands {
 		f := files[bot]
-		if f == nil || len(f.models) == 0 {
+		if f == nil || len(f.models) == 0 || f.models[0].Cloud != nil {
+			// An errand bot has the cloud of withErrands.
 			continue
 		}
 		// The gateway counts use by the workspace a request came for, so an
@@ -403,6 +404,29 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	}
 	g.took = true
 	return left, errors.Join(g.writeFiles(ctx, files), writeGranted(g.dir, grants), endOthers(g.dir, among(grants)))
+}
+
+// withErrands is copies with one of each cloud's key for the errand bots of
+// a bot that runs on it. A key the LLM listener puts in is reached by the
+// bot's own socket instead.
+func withErrands(copies []secret.Copy, errands map[string][]string) []secret.Copy {
+	listener := map[string]bool{}
+	for _, c := range copies {
+		if c.Binding.Model != "" && (c.LLM == nil || c.LLM.Direct == nil) {
+			listener[c.Bot] = true
+		}
+	}
+	all := slices.Clone(copies)
+	for _, c := range copies {
+		if c.LLM == nil || c.LLM.Direct == nil || listener[c.Bot] {
+			continue
+		}
+		for _, errand := range errands[c.Bot] {
+			c.Bot = errand
+			all = append(all, c)
+		}
+	}
+	return all
 }
 
 // wanted says of a grant whether its secret is one of g.copies or apps
@@ -492,14 +516,20 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 			}
 			continue
 		}
-		table.Secrets = append(table.Secrets, s)
+		if !slices.ContainsFunc(table.Secrets, func(have egressapi.Secret) bool { return have.SecretRef == s.SecretRef }) {
+			table.Secrets = append(table.Secrets, s)
+		}
 		w := workspace(c.Bot)
 		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: c.Binding.Placeholder, Secret: s.SecretRef, Paused: pauseOf(c)})
 		if c.LLM != nil {
 			// A model key is put in at the LLM listener alone, which refuses
-			// a host the workspace does not have.
+			// a host the workspace does not have, but for a cloud the engine
+			// asks itself, through the bot's proxy socket.
 			w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
 			files[c.Bot].models = append(files[c.Bot].models, modelOf(c))
+			if c.LLM.Direct != nil {
+				files[c.Bot].hosts = addHosts(files[c.Bot].hosts, c.Binding.Sites)
+			}
 			continue
 		}
 		w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
@@ -547,7 +577,11 @@ func pauseOf(c secret.Copy) *egressapi.Pause {
 
 // modelOf is the model key c as the daemon hands it the bot's engine.
 func modelOf(c secret.Copy) egresssocket.Model {
-	return egresssocket.Model{Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder, Runs: c.LLM.Runs}
+	m := egresssocket.Model{Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder, Runs: c.LLM.Runs}
+	if d := c.LLM.Direct; d != nil {
+		m.Cloud = &egresssocket.Cloud{API: string(d.API), BaseURL: d.BaseURL, Region: d.Region, Project: d.Project}
+	}
+	return m
 }
 
 // missingWord is why in the words the daemon reads.
@@ -630,12 +664,14 @@ func appFits(w *egressapi.Workspace, a App) bool {
 }
 
 // sealedSecret is c as the gateway's secret: an HTTP secret put in as
-// it is, or a model key with its LLM settings, its value sealed to key
+// it is, as a cloud's key below its path, or a model key with its LLM settings, its value sealed to key
 // under every other field of it. The owner's limit of a day is the
 // app's to hold (ADR-0444), so the gateway is given none.
 func sealedSecret(key egressapi.Key, c secret.Copy) (egressapi.Secret, error) {
 	s := egressapi.Secret{SecretRef: egressapi.SecretRef{Caller: Caller, Name: c.Binding.Gateway}, Hosts: slices.Clone(c.Binding.Sites), KeyID: key.ID}
-	if c.LLM != nil {
+	if c.LLM != nil && c.LLM.Direct != nil {
+		s.PathPrefix = c.LLM.Direct.PathPrefix
+	} else if c.LLM != nil {
 		models := slices.Clone(c.LLM.AllowedModels)
 		slices.Sort(models)
 		s.Provider = egressapi.ProviderLLM

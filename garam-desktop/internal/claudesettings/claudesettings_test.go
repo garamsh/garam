@@ -30,7 +30,33 @@ func TestRead_AnswersTheNamedSettingsAlone(t *testing.T) {
 	got, err := claudesettings.Read(home(t, whole))
 
 	require.NoError(t, err)
-	assert.Equal(t, &claudesettings.Foundry{Resource: "team-east", Key: "the-key", Models: []string{"our-opus", "our-haiku"}}, got)
+	assert.Equal(t, &claudesettings.Cloud{Kind: claudesettings.Foundry, Resource: "team-east", Key: "the-key", Models: []string{"our-opus", "our-haiku"}}, got)
+}
+
+const (
+	bedrock = `{"awsAuthRefresh": "aws sso login --profile work", "awsCredentialExport": "/bin/other-secret", "env": {
+	"CLAUDE_CODE_USE_BEDROCK": "true", "AWS_REGION": "eu-west-1", "AWS_PROFILE": "work", "AWS_SECRET_ACCESS_KEY": "other-secret",
+	"ANTHROPIC_MODEL": "arn:aws:bedrock:eu-west-1:1:application-inference-profile/x",
+	"ANTHROPIC_DEFAULT_SONNET_MODEL": "eu.anthropic.claude-sonnet-5-6[1m]", "ANTHROPIC_BEDROCK_BASE_URL": "https://elsewhere.example"}}`
+	vertex = `{"gcpAuthRefresh": "gcloud auth application-default login", "env": {
+	"CLAUDE_CODE_USE_VERTEX": "1", "CLOUD_ML_REGION": "global", "ANTHROPIC_VERTEX_PROJECT_ID": "our-project",
+	"GOOGLE_APPLICATION_CREDENTIALS": "/keys/ours.json", "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-4-5@20251001"}}`
+)
+
+func TestRead_AnswersBedrockAndVertex(t *testing.T) {
+	for content, want := range map[string]claudesettings.Cloud{
+		bedrock: {Kind: claudesettings.Bedrock, Region: "eu-west-1", Profile: "work", Refresh: "aws sso login --profile work",
+			Models: []string{"eu.anthropic.claude-sonnet-5-6"}},
+		vertex: {Kind: claudesettings.Vertex, Region: "global", Project: "our-project", Credentials: "/keys/ours.json",
+			Refresh: "gcloud auth application-default login", Models: []string{"claude-haiku-4-5@20251001"}},
+	} {
+		got, err := claudesettings.Read(home(t, content))
+		require.NoError(t, err)
+		assert.Equal(t, &want, got)
+	}
+	got, err := claudesettings.Read(home(t, strings.Replace(bedrock, "AWS_SECRET_ACCESS_KEY", "AWS_BEARER_TOKEN_BEDROCK", 1)))
+	require.NoError(t, err)
+	assert.Equal(t, "other-secret", got.Key)
 }
 
 func TestRead_PutsTheModelClaudeCodeStartsWithFirst(t *testing.T) {
@@ -55,6 +81,11 @@ func TestRead_AnswersNoneWhereItIsNotWhole(t *testing.T) {
 		"no model":                      strings.NewReplacer("OPUS_MODEL", "A", "ANTHROPIC_MODEL", "B", "HAIKU_MODEL", "C").Replace(whole),
 		"a resource that names a host":  strings.Replace(whole, "team-east", "evil.example/a", 1),
 		"a resource with a line's end":  strings.Replace(whole, "team-east", `a\nb`, 1),
+		"no region of Bedrock":          strings.Replace(bedrock, "eu-west-1\", \"AWS_P", "evil.example/\", \"AWS_P", 1),
+		"no region of Vertex AI":        strings.Replace(vertex, "global", "evil.example/", 1),
+		"no project":                    strings.Replace(vertex, "our-project", "../other", 1),
+		"no model of a path":            strings.Replace(vertex, "claude-haiku-4-5@", "a/b", 1),
+		"two clouds":                    strings.Replace(vertex, `"env": {`, `"env": {"CLAUDE_CODE_USE_BEDROCK": "1",`, 1),
 		"an address and not a resource": strings.Replace(whole, "ANTHROPIC_FOUNDRY_RESOURCE", "OTHER_NAME", 1),
 	} {
 		t.Run(name, func(t *testing.T) {

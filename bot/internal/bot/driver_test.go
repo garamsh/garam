@@ -1255,6 +1255,28 @@ func TestDriver_RunsAModelTheRouteIsFor(t *testing.T) {
 	}
 }
 
+func TestDriver_NamesTheCloudToAnAdapterThatAsksOne(t *testing.T) {
+	for release, takes := range map[string]bool{"0.20.0": true, "0.19.0": false} {
+		t.Run(release, func(t *testing.T) {
+			p := startAdapter(t)
+			p.release.Store(&release)
+			p.space.Model = access.Model{BaseURL: "https://cloud.example/v1", Cloud: &access.Cloud{API: access.CloudVertex, Region: "global", Project: "our-project"}}
+			driver := runDriver(t, p, driverBot(agentfake.Harness), t.TempDir(), &sleeps{}, &logs{})
+
+			if !takes {
+				require.Eventually(t, func() bool { return driver.Status().Reason == bot.ReasonAdapterUnavailable }, 5*time.Second, time.Millisecond)
+				_, opened := p.session()
+				assert.False(t, opened)
+				return
+			}
+			require.Eventually(t, func() bool { _, ok := p.session(); return ok }, 5*time.Second, time.Millisecond)
+			session, _ := p.session()
+			assert.Equal(t, "https://cloud.example/v1", session.Spec.Model.BaseURL)
+			assert.Equal(t, &agent.Cloud{API: agent.CloudVertex, Region: "global", Project: "our-project"}, session.Spec.Model.Cloud)
+		})
+	}
+}
+
 func TestDriver_SendsTheBotsHomeToAnAdapterOfRelease0_9_0AndItsInstructionsToAnEarlierOne(t *testing.T) {
 	for release, home := range map[string]bool{"0.9.0": true, "1.0.0": true, "0.8.0": false} {
 		t.Run(release, func(t *testing.T) {

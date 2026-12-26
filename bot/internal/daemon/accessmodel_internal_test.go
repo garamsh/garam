@@ -76,6 +76,24 @@ func TestAccessServer_NamesTheModelsOfTheKeyWhereTheDesktopDoes(t *testing.T) {
 	assert.Equal(t, access.Model{BaseURL: "http://egress/llm/gfoundry/", Runs: []string{"our-opus", "our-haiku"}}, ws.Model)
 }
 
+func TestAccessServer_NamesTheCloudTheBotsEngineAsksItself(t *testing.T) {
+	s, place, _ := gatewayAccess(t, "", []egresssocket.Model{{
+		Provider: "anthropic", Secret: "gvertex", Placeholder: "garam-secret-v", Runs: []string{"claude-sonnet-5-6"},
+		Cloud: &egresssocket.Cloud{API: "vertex", BaseURL: "https://aiplatform.googleapis.com/v1", Region: "global", Project: "our-project"},
+	}})
+	key := newKey(t)
+
+	assert.Equal(t, access.Model{
+		BaseURL: "https://aiplatform.googleapis.com/v1", Runs: []string{"claude-sonnet-5-6"},
+		Cloud: &access.Cloud{API: access.CloudVertex, Region: "global", Project: "our-project"},
+	}, acquired(t, s, place, key).Model)
+	code, body := sessionTokens(t, s, place, key)
+	require.Equal(t, http.StatusOK, code, "%s", body)
+	var tokens access.SessionTokens
+	require.NoError(t, json.Unmarshal(body, &tokens))
+	assert.Equal(t, "garam-secret-v", tokens.Model.Token)
+}
+
 func TestAccessServer_NamesNoModelWhereTheBotHasNoKeyOfItsHarnesssModelAPI(t *testing.T) {
 	for name, models := range map[string][]egresssocket.Model{
 		"no list":         nil,

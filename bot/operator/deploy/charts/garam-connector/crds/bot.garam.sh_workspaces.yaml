@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    bot.garam.sh/spec-release.v1alpha1: 0.17.0
+    bot.garam.sh/spec-release.v1alpha1: 0.18.0
     controller-gen.kubebuilder.io/version: v0.21.0
   name: workspaces.bot.garam.sh
 spec:
@@ -18,9 +18,6 @@ spec:
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.class
-      name: Class
-      type: string
     - jsonPath: .metadata.creationTimestamp
       name: Age
       type: date
@@ -29,7 +26,7 @@ spec:
       openAPIV3Schema:
         description: |-
           Workspace is one workspace that outlives a session: an isolated computer a bot's agent works in,
-          made from a WorkspaceClass and attached to bots by reference.
+          attached to bots by reference.
         properties:
           apiVersion:
             description: |-
@@ -51,13 +48,6 @@ spec:
           spec:
             description: WorkspaceSpec is the declared state of a Workspace.
             properties:
-              class:
-                description: |-
-                  Class names the WorkspaceClass, in the workspace's namespace, the workspace is made from.
-                  From release 0.18.0 it may be left out, for the place's own way of making a workspace.
-                maxLength: 253
-                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
-                type: string
               resources:
                 description: |-
                   Resources are what the workspace asks for, each value left out being the place's default

@@ -23,7 +23,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 ## Scope and implementations
 
 - **The client is the host process, and the server is its place's connector** (ADR 0047 decision 5).
-  - **At a cluster,** the server is the cluster connector, and the host is the garam-bot run of a BotPool's Pod or a Dedicated Bot's own.
+  - **At a cluster,** the server is the cluster connector, and the host is the garam-bot run of a Bot's Pod.
   - **At a PC,** the server is the daemon, and the host is the child it runs (ADR 0047 decision 8).
   - **The host's parts.** A host runs one part for each Bot assigned to it. A part speaks interfaces 6 and 7 for its bot, under the host's credential, naming its bot in the `Garam-Bot` header (ADR 0047 decision 6).
 - **What the protocol carries:**

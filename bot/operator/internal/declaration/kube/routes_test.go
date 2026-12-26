@@ -14,7 +14,7 @@ import (
 
 	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/declaration/kube"
-	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 )
 
 const (
@@ -22,29 +22,29 @@ const (
 	readyType       = "Ready"
 	anthropic       = "anthropic"
 	openai          = "openai"
-	hostsKey        = "hosts"
 )
 
-// egressRoute writes an EgressRoute named name with spec, and with status where it is not nil, as the
-// cluster's administrator and its node agents do, and removes it when the test ends.
-func egressRoute(t *testing.T, name string, spec, status map[string]any) {
+// modelProvider writes a ModelProvider named name with spec, and with status where it is not nil, as the
+// cluster's administrator and its sandbox implementation do, and removes it when the test ends.
+func modelProvider(t *testing.T, name string, spec, status map[string]any) {
 	t.Helper()
 	ctx := context.Background()
-	route := &unstructured.Unstructured{Object: map[string]any{specKey: spec}}
-	route.SetAPIVersion(sandboxGroup + "/v1alpha1")
-	route.SetKind("EgressRoute")
-	route.SetName(name)
-	require.NoError(t, k8sClient.Create(ctx, route))
-	t.Cleanup(func() { _ = k8sClient.Delete(context.Background(), route) })
+	provider := &unstructured.Unstructured{Object: map[string]any{specKey: spec}}
+	provider.SetAPIVersion(sandboxGroup + "/v1alpha1")
+	provider.SetKind("ModelProvider")
+	provider.SetName(name)
+	require.NoError(t, k8sClient.Create(ctx, provider))
+	t.Cleanup(func() { _ = k8sClient.Delete(context.Background(), provider) })
 	if status != nil {
-		route.Object[statusKey] = status
-		require.NoError(t, k8sClient.Status().Update(ctx, route))
+		provider.Object[statusKey] = status
+		require.NoError(t, k8sClient.Status().Update(ctx, provider))
 	}
 }
 
-// llm is an EgressRoute's model API of provider, allowing model.
-func llm(provider, model string) map[string]any {
-	return map[string]any{"provider": provider, "allowedModels": []any{model}}
+// modelAPI is a ModelProvider's spec: the model API of kind at host, allowing model, its key in Secret.
+func modelAPI(kind, host, model, secret string) map[string]any {
+	return map[string]any{"provider": kind, "host": host, "allowedModels": []any{model},
+		secretRefKey: map[string]any{nameField: secret, keyField: apiKeyKey}}
 }
 
 // objectsAs is Objects impersonating a ServiceAccount of its own, granted rules cluster-wide.
@@ -64,77 +64,50 @@ func objectsAs(t *testing.T, name string, rules []rbacv1.PolicyRule) *kube.Objec
 	return objects
 }
 
-// The connector lists the cluster's routes under the chart's ClusterRole (operator ADR 0120) and reports
-// each by name, hosts, model API and Ready condition, never where its key is kept; without the role the
-// routes are unreadable rather than none (cluster-connection REP-15), as they are with get alone.
-func TestRoutes_ReadsEachRouteByNameAndNeverWhereItsKeyIsKept(t *testing.T) {
+// The connector lists the cluster's model providers under the chart's ClusterRole (operator ADR 0120) and
+// reports each by name, its one host, its model API and its Ready condition, never where its key is kept;
+// without the role they are unreadable rather than none (cluster-connection REP-15), as with get alone.
+func TestRoutes_ReadsEachModelProviderByNameAndNeverWhereItsKeyIsKept(t *testing.T) {
 	ctx := context.Background()
-	egressRoute(t, openai, map[string]any{hostsKey: []any{"api.openai.com"},
-		llmKey:       llm(openai, "gpt-5"),
-		secretRefKey: map[string]any{nameField: "openai-admin-key", keyField: apiKeyKey}},
+	modelProvider(t, openai, modelAPI(openai, "api.openai.com", "gpt-5", "openai-admin-key"),
 		map[string]any{"conditions": []any{map[string]any{"type": readyType, "status": "False", "reason": "KeyMissing",
 			"message": "the Secret openai-admin-key holds no key api-key", "lastTransitionTime": "2026-12-18T00:00:00Z"}}})
-	egressRoute(t, anthropic, map[string]any{hostsKey: []any{"api.anthropic.com"},
-		llmKey:       llm(anthropic, "claude-sonnet"),
-		secretRefKey: map[string]any{nameField: "anthropic-admin-key", keyField: apiKeyKey}}, nil)
-	egressRoute(t, "github", map[string]any{hostsKey: []any{"api.github.com"}, "connection": "github-app"},
-		map[string]any{"conditions": []any{map[string]any{"type": readyType, "status": "True", "reason": "Accepted",
-			"message": "", "lastTransitionTime": "2026-12-18T00:00:00Z"}}})
-	routes := func(verbs ...string) []rbacv1.PolicyRule {
-		return []rbacv1.PolicyRule{{APIGroups: []string{sandboxGroup}, Resources: []string{egressRoutes}, Verbs: verbs}}
+	modelProvider(t, anthropic, modelAPI(anthropic, "api.anthropic.com", "claude-sonnet", "anthropic-admin-key"), nil)
+	relayed := modelAPI(anthropic, "models.example.com:8443", "claude-sonnet", "relay-key")
+	relayed["basePath"], relayed["keyHeader"], relayed["remoteTools"] = "/api", "authorization", "deny"
+	modelProvider(t, "relayed", relayed, map[string]any{"conditions": []any{map[string]any{"type": readyType,
+		"status": "True", "reason": "Accepted", "message": "", "lastTransitionTime": "2026-12-18T00:00:00Z"}}})
+	rules := func(verbs ...string) []rbacv1.PolicyRule {
+		return []rbacv1.PolicyRule{{APIGroups: []string{sandboxGroup}, Resources: []string{modelProviders}, Verbs: verbs}}
 	}
-	reader := objectsAs(t, "routes-read", routes(verbGet, verbList, verbWatch))
-	getter := objectsAs(t, "routes-get", routes(verbGet))
+	reader := objectsAs(t, "providers-read", rules(verbGet, verbList, verbWatch))
+	getter := objectsAs(t, "providers-get", rules(verbGet))
 
 	var listed []connection.Route
 	require.Eventually(t, func() bool {
 		var err error
 		listed, err = reader.Routes(ctx)
 		return err == nil && len(listed) == 3
-	}, eventually, tick, "the binding reaches the authorizer, and the three routes are listed")
+	}, eventually, tick, "the binding reaches the authorizer, and the three providers are listed")
 
 	assert.Equal(t, []connection.Route{
 		{Name: anthropic, Hosts: []string{"api.anthropic.com"},
 			LLM:   &connection.RouteLLM{Provider: anthropic, AllowedModels: []string{"claude-sonnet"}},
 			Ready: connection.RouteReady{Status: connection.RouteReadyUnknown}},
-		{Name: "github", Hosts: []string{"api.github.com"},
-			Ready: connection.RouteReady{Status: connection.RouteReadyTrue, Reason: "Accepted"}},
 		{Name: openai, Hosts: []string{"api.openai.com"},
 			LLM: &connection.RouteLLM{Provider: openai, AllowedModels: []string{"gpt-5"}},
 			Ready: connection.RouteReady{Status: connection.RouteReadyFalse, Reason: "KeyMissing",
 				Message: "the Secret openai-admin-key holds no key api-key"}},
+		{Name: "relayed", Hosts: []string{"models.example.com:8443"},
+			LLM:   &connection.RouteLLM{Provider: anthropic, AllowedModels: []string{"claude-sonnet"}},
+			Ready: connection.RouteReady{Status: connection.RouteReadyTrue, Reason: "Accepted"}},
 	}, listed, "by name, with no condition read as Unknown")
 	encoded, err := json.Marshal(listed)
 	require.NoError(t, err)
 	assert.NotContains(t, string(encoded), "anthropic-admin-key", "no route names where its key is kept")
-	assert.NotContains(t, string(encoded), "github-app", "nor the app connection it takes its token from")
 
 	_, err = getter.Routes(ctx)
-	assert.ErrorIs(t, err, egressroute.ErrUnreadable, "without list, the routes are not known")
-}
-
-// A route's llm may name where its API is, the header its key goes in and whether its model may run
-// tools elsewhere; a report carries none of them and reads the rest of the route as without them.
-func TestRoutes_ReadsAnLLMRouteThatNamesABasePathKeyHeaderAndRemoteTools(t *testing.T) {
-	spec := llm(anthropic, "claude-sonnet")
-	spec["basePath"] = "/api"
-	spec["keyHeader"] = "authorization"
-	spec["remoteTools"] = "deny"
-	egressRoute(t, "relayed", map[string]any{hostsKey: []any{"models.example.com"}, llmKey: spec,
-		secretRefKey: map[string]any{nameField: "relay-key", keyField: apiKeyKey}}, nil)
-	reader := objectsAs(t, "routes-llm-fields", []rbacv1.PolicyRule{{APIGroups: []string{sandboxGroup},
-		Resources: []string{egressRoutes}, Verbs: []string{verbGet, verbList, verbWatch}}})
-
-	var listed []connection.Route
-	require.Eventually(t, func() bool {
-		var err error
-		listed, err = reader.Routes(context.Background())
-		return err == nil && len(listed) == 1
-	}, eventually, tick, "the binding reaches the authorizer, and the route is listed")
-
-	assert.Equal(t, []connection.Route{{Name: "relayed", Hosts: []string{"models.example.com"},
-		LLM:   &connection.RouteLLM{Provider: anthropic, AllowedModels: []string{"claude-sonnet"}},
-		Ready: connection.RouteReady{Status: connection.RouteReadyUnknown}}}, listed)
+	assert.ErrorIs(t, err, modelprovider.ErrUnreadable, "without list, the model providers are not known")
 }
 
 // The connector reads the capabilities its RuntimeClass announces in the annotation

@@ -175,7 +175,7 @@ export function Conversation({
       <div className="flex items-center text-muted-foreground">
         <span className="flex-1">
           {t("comment.count", { n: thread?.count ?? comments.length })}
-          {thread?.unshared && ` · ${t("comment.unshared")}`}
+          {thread?.unshared && `, ${t("comment.unshared")}`}
         </span>
         {makeTask && first && !first.deleted && (
           <Button

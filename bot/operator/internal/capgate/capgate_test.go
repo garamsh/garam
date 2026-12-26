@@ -10,6 +10,9 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/capgate"
 )
 
+// egressV1 is the announcement of the egress policies the gate knows.
+const egressV1 = "egress/v1"
+
 func gateOf(entries []string, read bool) (*capgate.Gate, *bytes.Buffer) {
 	var out bytes.Buffer
 	return capgate.New(func() ([]string, bool) { return entries, read }, slog.New(slog.NewTextHandler(&out, nil))), &out
@@ -24,7 +27,7 @@ func TestOn_IsOnWhereTheAnnouncementIsNotRead(t *testing.T) {
 }
 
 func TestOn_IsOnForEachCapabilityAnnouncedAtAVersionGaramKnows(t *testing.T) {
-	gate, out := gateOf([]string{"node-api/v1", "plugins/v1", "plugins/v2", "egress/v1"}, true)
+	gate, out := gateOf([]string{"node-api/v1", "plugins/v1", "plugins/v2", egressV1}, true)
 
 	assert.True(t, gate.On("node-api"))
 	assert.True(t, gate.On("plugins"))
@@ -62,4 +65,25 @@ func TestOn_LogsWhenACapabilityComesBack(t *testing.T) {
 
 	assert.True(t, gate.On("plugins"))
 	assert.Contains(t, out.String(), "a capability is on")
+}
+
+func TestAnnounced_TellsAnAnnouncementNotReadFromOneWithoutTheCapabilityAndLogsOnce(t *testing.T) {
+	unread, out := gateOf(nil, false)
+	announced, read := unread.Announced("internet-egress")
+	assert.False(t, announced, "what is not known to be announced is not turned on")
+	assert.False(t, read)
+	assert.Empty(t, out.String())
+
+	without, out := gateOf([]string{egressV1}, true)
+	for range 2 {
+		announced, read = without.Announced("internet-egress")
+		assert.False(t, announced)
+		assert.True(t, read)
+	}
+	assert.Equal(t, 1, bytes.Count(out.Bytes(), []byte("capability=internet-egress")), out.String())
+
+	with, _ := gateOf([]string{egressV1, "internet-egress/v1"}, true)
+	announced, read = with.Announced("internet-egress")
+	assert.True(t, announced)
+	assert.True(t, read)
 }

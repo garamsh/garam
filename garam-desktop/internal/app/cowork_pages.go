@@ -50,7 +50,10 @@ type OrgPages interface {
 	OrgChangePage(ctx context.Context, org, id string, edit document.CoworkPageEdit) (document.CoworkPage, error)
 	OrgSetPageValues(ctx context.Context, org, id string, values map[string]json.RawMessage) (document.CoworkPage, error)
 	OrgSetPageSheet(ctx context.Context, org, id string, sheet cowork.Sheet, version int) (document.CoworkPage, error)
-	OrgMovePage(ctx context.Context, org, id, parent, after string) (document.CoworkPage, error)
+	OrgMovePage(ctx context.Context, org, id, parent, after, confirmed string) (document.CoworkPage, error)
+	OrgPreviewMove(ctx context.Context, org, id, parent, after string) (document.CoworkMoveEffect, error)
+	OrgMenu(ctx context.Context, org string) (document.CoworkMenu, error)
+	OrgChangeMenu(ctx context.Context, org string, patch document.CoworkMenuPatch) (document.CoworkMenu, error)
 	OrgTrashPage(ctx context.Context, org, id string) error
 	OrgRestorePage(ctx context.Context, org, id string) error
 	OrgPageVersions(ctx context.Context, org, id string) ([]document.CoworkPageVersion, error)
@@ -62,6 +65,12 @@ type OrgPages interface {
 	OrgSearchPages(ctx context.Context, org, under, query string) ([]document.CoworkPage, error)
 }
 
+// CoworkMenus keeps how the menu of the person's own Cowork stands.
+type CoworkMenus interface {
+	Menu(ctx context.Context) (document.CoworkMenu, error)
+	ChangeMenu(ctx context.Context, patch document.CoworkMenuPatch) (document.CoworkMenu, error)
+}
+
 // CoworkPageService is what the page's CoworkPort calls: the pages of
 // the person's own space, whose ID is empty, or of an organization.
 type CoworkPageService struct {
@@ -71,6 +80,7 @@ type CoworkPageService struct {
 	opening sync.Mutex
 	own     PageStore
 	orgs    OrgPages
+	menus   CoworkMenus
 	// changes tells the page of a write to the person's own space.
 	changes *CoworkService
 	// unlocked runs what a locked Cowork put off, nil where nothing was.
@@ -78,8 +88,8 @@ type CoworkPageService struct {
 }
 
 // NewCoworkPageService returns the service over both spaces' pages.
-func NewCoworkPageService(own PageStore, orgs OrgPages, changes *CoworkService) *CoworkPageService {
-	return &CoworkPageService{own: own, orgs: orgs, changes: changes}
+func NewCoworkPageService(own PageStore, orgs OrgPages, changes *CoworkService, menus CoworkMenus) *CoworkPageService {
+	return &CoworkPageService{own: own, orgs: orgs, changes: changes, menus: menus}
 }
 
 // WithUnlocked has s run then once the person's Cowork is unlocked. It
@@ -233,14 +243,41 @@ func (s *CoworkPageService) SetSheet(ctx context.Context, space, id string, shee
 	})
 }
 
-// Move puts a page under parent after the sibling after.
-func (s *CoworkPageService) Move(ctx context.Context, space, id, parent, after string) (document.CoworkPage, error) {
+// Move puts a page under parent after the sibling after. confirmed is
+// the stamp of the change of access the person agreed to (PreviewMove).
+func (s *CoworkPageService) Move(ctx context.Context, space, id, parent, after, confirmed string) (document.CoworkPage, error) {
 	if space != "" {
-		return s.orgs.OrgMovePage(ctx, space, id, parent, after)
+		return s.orgs.OrgMovePage(ctx, space, id, parent, after, confirmed)
 	}
 	return s.written(func() (document.CoworkPage, error) {
 		return s.own.MovePage(ctx, participant.OwnerID, id, parent, after)
 	})
+}
+
+// PreviewMove says what a move would change of who may reach the page.
+// Nobody but its owner reaches the person's own, which changes nothing.
+func (s *CoworkPageService) PreviewMove(ctx context.Context, space, id, parent, after string) (document.CoworkMoveEffect, error) {
+	if space != "" {
+		return s.orgs.OrgPreviewMove(ctx, space, id, parent, after)
+	}
+	return document.CoworkMoveEffect{}, nil
+}
+
+// Menu is how the person's menu of a space stands.
+func (s *CoworkPageService) Menu(ctx context.Context, space string) (document.CoworkMenu, error) {
+	if space != "" {
+		return s.orgs.OrgMenu(ctx, space)
+	}
+	return s.menus.Menu(ctx)
+}
+
+// ChangeMenu applies patch to that menu and answers it as it then
+// stands.
+func (s *CoworkPageService) ChangeMenu(ctx context.Context, space string, patch document.CoworkMenuPatch) (document.CoworkMenu, error) {
+	if space != "" {
+		return s.orgs.OrgChangeMenu(ctx, space, patch)
+	}
+	return s.menus.ChangeMenu(ctx, patch)
 }
 
 // Trash moves a page to the trash.

@@ -28,7 +28,7 @@ const (
 // declaredAPIVersion and declaredKinds are DECL-7's kinds, interface 1's at v1alpha1.
 var (
 	declaredAPIVersion = v1alpha1.GroupVersion.String()
-	declaredKinds      = []string{"Bot", "Workspace", "WorkspaceClass", "BotPool"}
+	declaredKinds      = []string{"Bot", "Workspace"}
 )
 
 // traceparentForm is the W3C traceparent of DECL-18, version, trace id, span id and flags in lower-case hex.

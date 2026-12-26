@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// The statuses a route's ready member takes (REP-15): those of the EgressRoute's Ready condition, and
+// The statuses a route's ready member takes (REP-15): those of the ModelProvider's Ready condition, and
 // Unknown for a route whose condition no node agent wrote yet.
 const (
 	RouteReadyTrue    = "True"
@@ -18,11 +18,11 @@ const (
 const MaxRoutesPerReport = 1000
 
 // routeName is REP-15's form of a route's name: a DNS label of at most 63 characters, as a cluster names an
-// EgressRoute an EgressPolicy names.
+// ModelProvider an EgressPolicy names.
 var routeName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 
-// Route is Route of openapi.yaml: one model or API route of the cluster, the cluster-scoped
-// EgressRoute, by its name and never its key (REP-15).
+// Route is Route of openapi.yaml: one model route of the cluster, the cluster-scoped
+// ModelProvider, by its name and never its key (REP-15).
 type Route struct {
 	Name  string     `json:"name"`
 	Hosts []string   `json:"hosts"`
@@ -30,14 +30,14 @@ type Route struct {
 	Ready RouteReady `json:"ready"`
 }
 
-// RouteLLM is a model route's model API and the models it allows, as the EgressRoute's spec.llm names
+// RouteLLM is a model route's model API and the models it allows, as the ModelProvider's spec names
 // them.
 type RouteLLM struct {
 	Provider      string   `json:"provider"`
 	AllowedModels []string `json:"allowedModels"`
 }
 
-// RouteReady is the EgressRoute's Ready condition: its status, and the reason and message the node
+// RouteReady is the ModelProvider's Ready condition: its status, and the reason and message the node
 // agents wrote, which never hold a key or a part of one.
 type RouteReady struct {
 	Status  string `json:"status"`

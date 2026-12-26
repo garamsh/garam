@@ -46,7 +46,7 @@ export const ko: Record<Word, string> = {
   "commands.title": "명령",
   "commands.viewAs": "보기: {view}",
   "commands.findInCowork": "찾기, 이동, 만들기…",
-  "commands.find": "페이지·봇·사람·설정 찾기",
+  "commands.find": "페이지, 봇, 사람, 설정 찾기",
   "commands.found": "찾은 것",
   "commands.none": "찾은 것이 없어요",
   "commands.pages": "페이지",
@@ -297,6 +297,8 @@ export const ko: Record<Word, string> = {
   "error.skill.changed": "본 뒤에 글이 바뀌었습니다. 다시 확인하세요.",
   "error.skill.tooMany": "스킬을 더 보관할 수 없습니다.",
   "error.skill.botFull": "봇에게 스킬을 더 줄 수 없습니다.",
+  "error.skill.botFullReferred":
+    "이 PC에서 어느 계정이든 켠 조직 스킬까지 더해, 봇에게 스킬을 더 줄 수 없습니다.",
   "error.skill.text":
     "스킬로 쓸 수 없는 글입니다. 이름은 100자, 본문은 64KB까지이고 보이지 않는 글자가 없어야 합니다.",
   "error.skill.textLine": "본문 {line}번째 줄에 보이지 않는 글자가 있습니다.",

@@ -18,7 +18,7 @@ import (
 
 // TestConformanceOnACluster runs interface 3's suite against a cluster that runs agent-sandbox and
 // mvmd's RuntimeClass, as the namespaced ServiceAccount of testdata/rbac.yaml. The environment names
-// the cluster, the RuntimeClass, the two images, pushed by digest, and an EgressRoute of the cluster
+// the cluster, the RuntimeClass, the two images, pushed by digest, and a ModelProvider of the cluster
 // that the suite's secret binding names.
 func TestConformanceOnACluster(t *testing.T) {
 	kubeconfig := os.Getenv("SANDBOX_WORKSPACE_KUBECONFIG")

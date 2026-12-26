@@ -28,6 +28,6 @@ type Repository interface {
 	PutReference(ctx context.Context, r Reference) error
 	// RemoveReference forgets the reference to the skill id of org.
 	RemoveReference(ctx context.Context, account, org, id string) error
-	// RemoveOrganization forgets every reference to org.
-	RemoveOrganization(ctx context.Context, org string) error
+	// RemoveOrganization forgets account's references to org.
+	RemoveOrganization(ctx context.Context, account, org string) error
 }

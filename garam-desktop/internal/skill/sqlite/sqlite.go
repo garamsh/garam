@@ -237,8 +237,9 @@ func (r *Repository) RemoveReference(ctx context.Context, account, org, id strin
 }
 
 // RemoveOrganization implements skill.Repository.
-func (r *Repository) RemoveOrganization(ctx context.Context, org string) error {
-	if _, err := r.db.ExecContext(ctx, "DELETE FROM skill_acceptances WHERE org = ?", org); err != nil {
+func (r *Repository) RemoveOrganization(ctx context.Context, account, org string) error {
+	if _, err := r.db.ExecContext(ctx,
+		"DELETE FROM skill_acceptances WHERE account = ? AND org = ?", account, org); err != nil {
 		return fmt.Errorf("remove the references to %s: %w", org, err)
 	}
 	return nil

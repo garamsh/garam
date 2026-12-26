@@ -106,6 +106,11 @@ var (
 	// ErrBotFull is a skill one of whose bots is given MaxForABot.
 	ErrBotFull = errorx.NewWithCode(errorx.KindInvalidArgument, "skill.botFull",
 		"a bot is given as many skills as it can be", nil)
+	// ErrBotFullReferred is ErrBotFull of a skill that would fit but for
+	// the organizations' skills turned on here, which another account's
+	// are among and are not listed to this one.
+	ErrBotFullReferred = errorx.NewWithCode(errorx.KindInvalidArgument, "skill.botFullReferred",
+		"with the organizations' skills turned on here, by any account, a bot is given as many as it can be", nil)
 	// ErrNotABot is a target that is no bot of the person's own.
 	ErrNotABot = errorx.New(errorx.KindInvalidArgument, "a skill is given to bots of your own")
 )

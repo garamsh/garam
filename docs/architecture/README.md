@@ -378,7 +378,7 @@ Responsibility documents:
   through the egress gateway's LLM listener, with no model gateway of
   garam's own, `ai.garam.sh` retired, and what garam does about models
 - [workspace.md](./workspace.md) — the workspace a bot runs in,
-  its WorkspaceClass and BotPool resources, the declaration paths,
+  its size, the declaration paths,
   and how a workspace reaches models; not yet built
 - [ui-words.md](./ui-words.md) — the words the desktop and the console
   show for what the code calls by other names; built in part
@@ -2587,7 +2587,7 @@ ADRs:
   part; accepted (#2954)
 - [0341](./adr/0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)
   — an organization registers its model routes and their keys on its
-  own cluster as mvmd `EgressRoute`s, and garam never receives a key:
+  own cluster as `ModelProvider`s, and garam never receives a key:
   the model-key API, CLI, console input, sealing and stored values go;
   the connector reports each route by name, hosts, model API and state
   (cluster-connection REP-15), `listModelRoutes` lists them, a bot
@@ -3158,6 +3158,11 @@ ADRs:
   with the tabs Doing, Skills and Settings, and the panel beside a chat
   stays, with a line of the bot's skills; supersedes in part 0365;
   accepted, built
+- [0436](./adr/0436-a-cowork-template-is-a-page-whose-sealed-sheet-says-so-saved-from-any-page-a-person-reads-and-listed-only-where-a-page-is-started.md)
+  — a Cowork template is a page whose sealed sheet says so, saved by a
+  person from any page they read, narrowed to its maker, and left out of
+  the tree, lists, search and live notices by the server; accepted, not
+  built
 - [0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)
   — a Cowork page's columns, note and collection place are marked lines
   of its one Markdown body; a mark that is part of no group is an

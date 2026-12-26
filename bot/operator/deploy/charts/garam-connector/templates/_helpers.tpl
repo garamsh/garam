@@ -126,13 +126,11 @@ capabilities:
 
 
 {{/*
-readRoutes answers "true" where the connector reads the cluster's EgressRoutes: connector.readRoutes, or a
-connector.tokenBroker.senders gateway, whose services the connector binds a route of by name (bot ADR
-0108), so the broker cannot be set up with its routes unread. Garam off, it answers nothing.
+readModelProviders answers "true" where the connector reads the cluster's ModelProviders:
+connector.readModelProviders, with garam on and the agent-sandbox place on, whose workspaces alone use one.
 */}}
-{{- define "garam-connector.readRoutes" -}}
-{{- $c := .Values.connector -}}
-{{- if and (or $c.readRoutes $c.tokenBroker.senders) (include "garam-connector.garamOn" .) -}}
+{{- define "garam-connector.readModelProviders" -}}
+{{- if and .Values.connector.readModelProviders .Values.workspaces.agentSandbox.namespace (include "garam-connector.garamOn" .) -}}
 true
 {{- end -}}
 {{- end -}}
@@ -202,6 +200,25 @@ refuses the old workspaces.<provider>.modelGatewayURL, which a render would othe
 true
 {{- else if and .Values.connector.enabled (or .Values.images.workspaceHelper .Values.images.agents $w.pod.egressLLMURL $w.pod.toolProxyURL $w.pod.egress $w.agentSandbox.namespace $w.agentSandbox.egressLLMURL $w.agentSandbox.toolProxyURL) -}}
 {{- fail "images.workspaceHelper, images.agents, workspaces.pod or workspaces.agentSandbox is set without workspaces.namespace" -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+workspaceProvider is the provider new workspaces are made at: workspaces.provider, or the Pod provider
+where it is the only one that is on.
+*/}}
+{{- define "garam-connector.workspaceProvider" -}}
+{{- $w := .Values.workspaces -}}
+{{- if and (eq $w.provider "agent-sandbox") (not $w.agentSandbox.namespace) -}}
+{{- fail "workspaces.provider is agent-sandbox without workspaces.agentSandbox.namespace" -}}
+{{- else if has $w.provider (list "pod" "agent-sandbox") -}}
+{{- $w.provider -}}
+{{- else if $w.provider -}}
+{{- fail (printf "workspaces.provider %q is neither pod nor agent-sandbox" $w.provider) -}}
+{{- else if $w.agentSandbox.namespace -}}
+{{- fail "workspaces.provider is required where workspaces.agentSandbox.namespace is set: pod or agent-sandbox" -}}
+{{- else -}}
+pod
 {{- end -}}
 {{- end -}}
 

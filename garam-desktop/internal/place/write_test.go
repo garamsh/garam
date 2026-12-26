@@ -15,21 +15,21 @@ import (
 )
 
 func botDeclaring(name, role string) place.Declaration {
-	return place.OfBot(declared.Bot{
+	return place.OfBot(v1alpha1.Bot{Bot: declared.Bot{
 		ObjectMeta: metav1.ObjectMeta{Name: name},
 		Spec: declared.BotSpec{
 			Persona: declared.Persona{Role: role},
 			Agent:   declared.Agent{Harness: "claude-code"},
 		},
-	})
+	}})
 }
 
 func classDeclaring(name, cpu string) place.Declaration {
-	return place.OfWorkspaceClass(declared.WorkspaceClass{
+	return place.OfWorkspaceClass(v1alpha1.WorkspaceClass{
 		ObjectMeta: metav1.ObjectMeta{Name: name},
-		Spec: declared.WorkspaceClassSpec{
+		Spec: v1alpha1.WorkspaceClassSpec{
 			Provider: "container",
-			Resources: declared.WorkspaceResources{
+			Resources: v1alpha1.WorkspaceResources{
 				CPU:    resource.MustParse(cpu),
 				Memory: resource.MustParse("4Gi"),
 				Disk:   resource.MustParse("20Gi"),

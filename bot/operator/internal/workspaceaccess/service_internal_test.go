@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -36,16 +35,15 @@ func (p pods) Pod(_ context.Context, _, name string) (Pod, bool, error) {
 
 type noKeys struct{}
 
-func (noKeys) Keys(context.Context) (Issuer, error) { return Issuer{Keys: jose.JSONWebKeySet{}}, nil }
+func (noKeys) Keys(context.Context) (Issuer, error) {
+	return Issuer{URL: "https://issuer.invalid"}, nil
+}
 
 type noBots struct{}
 
 func (noBots) Served(context.Context, string) (bool, error)     { return true, nil }
 func (noBots) UID(context.Context, Bot) (string, bool, error)   { return "", false, nil }
 func (noBots) Bot(context.Context, Bot) (Declared, bool, error) { return Declared{}, false, nil }
-func (noBots) Class(context.Context, string, string) (Class, bool, error) {
-	return Class{}, false, nil
-}
 
 // pinsService is a Service over held, its key pins kept in store.
 func pinsService(t *testing.T, held Pods, store keypins.Store, change ...func(*Config)) *service {
@@ -53,6 +51,7 @@ func pinsService(t *testing.T, held Pods, store keypins.Store, change ...func(*C
 	cfg := Config{
 		Release: sweepRelease, Namespaces: []string{team}, Origins: []string{testOrigin}, Pins: keypins.Stores{store},
 		Keys: noKeys{}, Pods: held, Bots: noBots{}, LiveBots: noBots{},
+		Places: map[string]Place{podPlace: {}}, Provider: podPlace, DefaultResources: testDefaults,
 	}
 	for _, c := range change {
 		c(&cfg)
@@ -66,7 +65,7 @@ func pinsService(t *testing.T, held Pods, store keypins.Store, change ...func(*C
 
 // podOf is the Pod name of the Bot mira, by its UID.
 func podOf(name, uid string) pinnedPod {
-	return pinnedPod{bot: Bot{Namespace: team, Name: "mira"}, name: name, uid: uid}
+	return pinnedPod{bot: Bot{Namespace: team, Name: miraName}, name: name, uid: uid}
 }
 
 var (
@@ -159,7 +158,7 @@ func TestRecheckPins_NeitherReadsNorDropsAPodOfANamespaceNotWatched(t *testing.T
 	store := keypins.NewMemory(time.Now())
 	reads := &podReads{pods: pods{}}
 	s := pinsService(t, reads, store)
-	elsewhere := pinnedPod{bot: Bot{Namespace: "left-team", Name: "mira"}, name: livingPod, uid: livingUID}
+	elsewhere := pinnedPod{bot: Bot{Namespace: "left-team", Name: miraName}, name: livingPod, uid: livingUID}
 	pinTo(t, s, elsewhere, "key-elsewhere")
 
 	s.recheckPins(context.Background())

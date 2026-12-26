@@ -142,28 +142,48 @@ func (a SkillAdmin) Skill(ctx context.Context, account, org, id string) (organiz
 
 var _ skill.Organizations = SkillAdmin{}
 
-// Account implements skill.Organizations.
-func (a SkillAdmin) Account(ctx context.Context) (string, error) {
+// SignedIn implements skill.Organizations.
+func (a SkillAdmin) SignedIn(ctx context.Context) (skill.Reader, error) {
 	if a.Client == nil {
-		return "", organization.ErrSignedOut
+		return nil, organization.ErrSignedOut
 	}
-	return a.Client.Identity(ctx)
+	ctx, cancel := a.Client.bounded(ctx)
+	defer cancel()
+	api, err := a.Client.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	me, err := api.MeWithResponse(ctx)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read who is signed in", errorx.KindUnavailable)
+	}
+	if me.JSON200 == nil {
+		return nil, refusal(me.HTTPResponse, me.Body)
+	}
+	return skillReader{client: a.Client, api: api, account: me.JSON200.Grn}, nil
 }
 
-// Current implements skill.Organizations. It reads as account, which
-// the platform requires to be a person (ADR-0431 decision 4).
-func (a SkillAdmin) Current(ctx context.Context, account, org, id string, accepted int) (skill.Applied, error) {
+// skillReader reads with the bearer that account was read with.
+type skillReader struct {
+	client  *Client
+	api     *platformsdk.ClientWithResponses
+	account string
+}
+
+// Account implements skill.Reader.
+func (r skillReader) Account() string { return r.account }
+
+// Current implements skill.Reader. The platform requires a person for it
+// (ADR-0431 decision 4).
+func (r skillReader) Current(ctx context.Context, org, id string, accepted int) (skill.Applied, error) {
 	var none skill.Applied
-	call, err := a.as(ctx, account)
-	if err != nil {
-		return none, err
-	}
-	defer call.done()
+	ctx, cancel := r.client.bounded(ctx)
+	defer cancel()
 	params := &platformsdk.GetCurrentOrgSkillParams{}
 	if accepted > 0 {
 		params.Accepted = &accepted
 	}
-	resp, err := call.api.GetCurrentOrgSkillWithResponse(call.ctx, org, id, params)
+	resp, err := r.api.GetCurrentOrgSkillWithResponse(ctx, org, id, params)
 	if err != nil {
 		return none, errorx.Wrap(err, "read the skill in use", errorx.KindUnavailable)
 	}

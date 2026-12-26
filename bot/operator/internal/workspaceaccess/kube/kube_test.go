@@ -23,6 +23,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/kube"
@@ -35,12 +36,14 @@ const (
 	// releaseNamespace holds the gateway's trust ConfigMap.
 	releaseNamespace = "garam-system"
 	team             = "game-team"
-	release          = "garam-system/garam"
+	// absentName names no object, and codehubName a service a Bot declares.
+	absentName  = "absent"
+	codehubName = "codehub"
+	release     = "garam-system/garam"
 	// mira names the Bot, its StatefulSet and its ServiceAccount.
 	mira      = "mira"
 	botUID    = "bot-uid"
 	runtimeID = "containerd://runtime"
-	standard  = "standard"
 	rin       = "rin"
 )
 
@@ -166,8 +169,8 @@ func TestBots_ReadsTheBotsAttachmentsAndToolsAndRefusesWhatThisReleaseDoesNotSer
 		Spec: botv1.BotSpec{
 			Agent: botv1.Agent{Harness: "claude-code"},
 			Workspaces: []botv1.WorkspaceAttachment{
-				{Name: "main", Template: &botv1.WorkspaceTemplate{Class: standard, Lifetime: botv1.LifetimeBot}},
-				{Name: "scratch", Template: &botv1.WorkspaceTemplate{Class: standard, Lifetime: botv1.LifetimeSession}},
+				{Name: "main", Template: &botv1.WorkspaceTemplate{Lifetime: botv1.LifetimeBot}},
+				{Name: "scratch", Template: &botv1.WorkspaceTemplate{Lifetime: botv1.LifetimeSession}},
 				{Name: "shared", Ref: &botv1.WorkspaceRef{Name: "repo"}},
 			},
 			Permissions: botv1.Permissions{Tools: []botv1.ToolPermission{{Name: "github"}, {Name: "linear"}}},
@@ -182,7 +185,7 @@ func TestBots_ReadsTheBotsAttachmentsAndToolsAndRefusesWhatThisReleaseDoesNotSer
 	assert.Equal(t, botUID, declared.UID)
 	assert.Equal(t, "claude-code", declared.Harness)
 	assert.Equal(t, []string{"github", "linear"}, declared.Tools)
-	assert.Equal(t, workspaceaccess.Attachment{Class: standard}, declared.Attachments["main"])
+	assert.Equal(t, workspaceaccess.Attachment{}, declared.Attachments["main"])
 	assert.NotEmpty(t, declared.Attachments["scratch"].Unsupported, "the Session lifetime")
 	assert.NotEmpty(t, declared.Attachments["shared"].Unsupported, "a ref")
 	_, ok, err = bots.Bot(context.Background(), workspaceaccess.Bot{Namespace: team, Name: rin})
@@ -190,25 +193,109 @@ func TestBots_ReadsTheBotsAttachmentsAndToolsAndRefusesWhatThisReleaseDoesNotSer
 	assert.False(t, ok, "a Bot that does not exist")
 }
 
-func TestBots_ReadsAClassInWholeCPUsAndBytesRoundedUp(t *testing.T) {
-	class := &botv1.WorkspaceClass{
-		Namespace: team, Name: standard,
-		Spec: botv1.WorkspaceClassSpec{Provider: "pod", Resources: botv1.WorkspaceResources{
-			CPU: resource.MustParse("1500m"), Memory: resource.MustParse("1Gi"), Disk: resource.MustParse("1.5k"),
-		}},
+func TestBots_ReadsWhatABotMayReachAndKeepsAListedOrConfinedOneToItsHosts(t *testing.T) {
+	for name, test := range map[string]struct {
+		internet   botv1.Internet
+		confined   bool
+		hostsAlone bool
+		noHost     bool
+	}{
+		"open":               {internet: botv1.InternetOpen},
+		absentName:           {},
+		"listed":             {internet: botv1.InternetListed, hostsAlone: true},
+		"confined, absent":   {confined: true, hostsAlone: true},
+		"confined, and open": {internet: botv1.InternetOpen, confined: true, hostsAlone: true},
+		"confined, no host":  {confined: true, hostsAlone: true, noHost: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			egress, hosts := []botv1.EgressPermission{{Host: "example.org"}}, []string{"example.org"}
+			if test.noHost {
+				egress, hosts = []botv1.EgressPermission{}, nil
+			}
+			bots := kube.Bots{Reader: reader(t, &botv1.Bot{Namespace: team, Name: mira, UID: botUID, Spec: botv1.BotSpec{
+				Agent: botv1.Agent{Confined: test.confined},
+				Permissions: botv1.Permissions{
+					Internet: test.internet, Egress: egress,
+					Services: []botv1.ServicePermission{{Name: codehubName, Server: "https://hub.example", Audience: codehubName, Scope: []string{"repo.read"}}},
+				},
+			}})}
+
+			declared, ok, err := bots.Bot(context.Background(), workspaceaccess.Bot{Namespace: team, Name: mira})
+
+			require.NoError(t, err)
+			require.True(t, ok)
+			assert.Equal(t, test.hostsAlone, declared.HostsAlone)
+			assert.Equal(t, hosts, declared.Hosts)
+			assert.Equal(t, []workspaceaccess.DeclaredService{{
+				Name: codehubName, Server: "https://hub.example", Audience: codehubName, Scope: []string{"repo.read"},
+			}}, declared.Services)
+		})
 	}
-	bots := kube.Bots{Reader: reader(t, class)}
+}
 
-	read, ok, err := bots.Class(context.Background(), team, standard)
+func TestBots_ReadsTheResourcesAskedInWholeCPUsAndBytesRoundedUp(t *testing.T) {
+	asked := func(cpu, memory, disk string) botv1.ResourceRequests {
+		var out botv1.ResourceRequests
+		for value, field := range map[string]**resource.Quantity{cpu: &out.CPU, memory: &out.Memory, disk: &out.Disk} {
+			if value != "" {
+				quantity := resource.MustParse(value)
+				*field = &quantity
+			}
+		}
+		return out
+	}
+	template := func(name string, resources botv1.ResourceRequests) botv1.WorkspaceAttachment {
+		return botv1.WorkspaceAttachment{Name: name, Template: &botv1.WorkspaceTemplate{
+			Resources: resources, Lifetime: botv1.LifetimeBot,
+		}}
+	}
+	bots := kube.Bots{Reader: reader(t, &botv1.Bot{Namespace: team, Name: mira, UID: botUID, Spec: botv1.BotSpec{
+		Workspaces: []botv1.WorkspaceAttachment{template("main", asked("1500m", "1Gi", "1.5k")), template("bare", botv1.ResourceRequests{})},
+	}})}
+
+	declared, _, err := bots.Bot(context.Background(), workspaceaccess.Bot{Namespace: team, Name: mira})
 
 	require.NoError(t, err)
-	require.True(t, ok)
-	assert.Equal(t, workspaceaccess.Class{Provider: "pod", Resources: workspace.Resources{
-		CPU: 2, MemoryBytes: 1 << 30, DiskBytes: 1500,
-	}}, read)
-	_, ok, err = bots.Class(context.Background(), team, "large")
-	require.NoError(t, err)
-	assert.False(t, ok, "a class that does not exist")
+	assert.Equal(t, map[string]workspaceaccess.Attachment{
+		"main": {Resources: workspace.Resources{CPU: 2, MemoryBytes: 1 << 30, DiskBytes: 1500}},
+		"bare": {},
+	}, declared.Attachments)
+}
+
+func TestBots_SaysWhichBotsGaramDidNotDeclareWhereGaramIsOn(t *testing.T) {
+	const record = "grn:acme/iam/cluster/c1"
+	marked := func(change func(*botv1.Bot)) *botv1.Bot {
+		bot := &botv1.Bot{Namespace: team, Name: mira, UID: botUID}
+		require.NoError(t, declaration.Mark(bot, "Bot", declaration.Origin{Cluster: record, ID: "b1", Generation: 1}))
+		change(bot)
+		return bot
+	}
+	garamOn := func() string { return record }
+	for name, test := range map[string]struct {
+		bot    *botv1.Bot
+		record func() string
+		want   bool
+	}{
+		"this record's":                    {marked(func(*botv1.Bot) {}), garamOn, false},
+		"another record's":                 {marked(func(b *botv1.Bot) { b.Annotations[declaration.AnnotationRecord] = "grn:acme/iam/cluster/c2" }), garamOn, true},
+		"without the record":               {marked(func(b *botv1.Bot) { delete(b.Annotations, declaration.AnnotationRecord) }), garamOn, true},
+		"without a source":                 {marked(func(b *botv1.Bot) { delete(b.Annotations, botv1.AnnotationSource) }), garamOn, true},
+		"without a generation":             {marked(func(b *botv1.Bot) { delete(b.Annotations, botv1.AnnotationSourceGeneration) }), garamOn, true},
+		"without an owner":                 {marked(func(b *botv1.Bot) { delete(b.Labels, botv1.LabelManagedBy) }), garamOn, true},
+		"written by hand":                  {&botv1.Bot{Namespace: team, Name: mira, UID: botUID}, garamOn, true},
+		"written by hand, garam off":       {&botv1.Bot{Namespace: team, Name: mira, UID: botUID}, nil, false},
+		"this record's, before it is read": {marked(func(*botv1.Bot) {}), func() string { return "" }, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bots := kube.Bots{Reader: reader(t, test.bot), Record: test.record}
+
+			declared, ok, err := bots.Bot(context.Background(), workspaceaccess.Bot{Namespace: team, Name: mira})
+
+			require.NoError(t, err)
+			require.True(t, ok)
+			assert.Equal(t, test.want, declared.NotFromGaram)
+		})
+	}
 }
 
 func TestBots_AnswersABotBeingDeletedAsAbsent(t *testing.T) {
@@ -255,7 +342,7 @@ func TestPublishedRoots_AnswersTheRootsTheGatewayPublishedAndNoneBeforeIt(t *tes
 	require.NoError(t, err)
 	assert.Equal(t, "the roots", read)
 
-	_, err = kube.PublishedRoots{Kube: kubefake.NewClientset(), Namespace: releaseNamespace, Name: "absent", Key: trustKey}.
+	_, err = kube.PublishedRoots{Kube: kubefake.NewClientset(), Namespace: releaseNamespace, Name: absentName, Key: trustKey}.
 		Roots(context.Background())
 	assert.Error(t, err, "a ConfigMap that does not exist is no absent root")
 }
@@ -278,7 +365,7 @@ func TestToolCatalogs_AnswersTheBotsCatalogByItsUIDAndNoneForNoneOrOneOfAnotherF
 	assert.True(t, ok)
 	assert.Equal(t, held, read)
 	for name, of := range map[string]string{
-		"no catalog": "absent", "one of another form": "malformed", "one in another namespace": "elsewhere",
+		"no catalog": absentName, "one of another form": "malformed", "one in another namespace": "elsewhere",
 		"a UID no name can carry": "A/../b",
 	} {
 		_, ok, err := catalogs.Catalog(context.Background(), of)
@@ -309,7 +396,7 @@ func TestToolCatalogs_WarnsOfACatalogNotOfItsFormByItsNameAlone(t *testing.T) {
 	assert.NotContains(t, log.String(), "held-data-1", "no value of the ConfigMap is logged")
 
 	log.Reset()
-	_, ok, err = catalogs.Catalog(context.Background(), "absent")
+	_, ok, err = catalogs.Catalog(context.Background(), absentName)
 	require.NoError(t, err)
 	assert.False(t, ok)
 	assert.Empty(t, log.String(), "an absent catalog is not warned of: the manager has not written it yet")

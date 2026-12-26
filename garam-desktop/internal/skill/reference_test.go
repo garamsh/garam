@@ -51,7 +51,7 @@ func TestReferences_KeepTheirBotsAsTheyAreAddedAndDropWithTheirOrganization(t *t
 	s.Removed("noor")
 	assert.Empty(t, referredIDs(t, s, "noor"))
 
-	require.NoError(t, s.Left(t.Context(), "acme"))
+	require.NoError(t, s.Left(t.Context(), me, "acme"))
 	refs, err = s.References(t.Context())
 	require.NoError(t, err)
 	require.Len(t, refs, 1)
@@ -68,7 +68,7 @@ func TestReferences_CountWithTheSkillsABotIsGiven(t *testing.T) {
 
 	require.ErrorIs(t, s.Refer(t.Context(), reference("over", "mira")), skill.ErrBotFull)
 	_, err = s.Create(t.Context(), draft("over"), skill.Target{Bots: []string{"mira"}})
-	require.ErrorIs(t, err, skill.ErrBotFull)
+	require.ErrorIs(t, err, skill.ErrBotFullReferred)
 	// Turning on again what reaches the bot adds nothing to it.
 	require.NoError(t, s.Refer(t.Context(), reference("0", "mira")))
 }
@@ -126,5 +126,5 @@ func TestReferences_OfAnotherAccountAreNotCountedAgainstABot(t *testing.T) {
 	_, err := s.Create(t.Context(), draft("last"), skill.Target{Bots: []string{"mira"}})
 	require.NoError(t, err)
 	_, err = s.Create(t.Context(), draft("over"), skill.Target{Bots: []string{"mira"}})
-	require.ErrorIs(t, err, skill.ErrBotFull)
+	require.ErrorIs(t, err, skill.ErrBotFullReferred)
 }

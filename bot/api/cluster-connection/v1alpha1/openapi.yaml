@@ -250,7 +250,7 @@ components:
       required: [apiVersion, kind, metadata, spec]
       properties:
         apiVersion: { type: string }
-        kind: { enum: [Bot, Workspace, WorkspaceClass, BotPool] }
+        kind: { enum: [Bot, Workspace] }
         metadata:
           type: object
           required: [namespace, name]
@@ -354,7 +354,7 @@ components:
       required: [apiVersion, kind, namespace, name, uid, owner, generation, status]
       properties:
         apiVersion: { type: string }
-        kind: { enum: [Bot, Workspace, WorkspaceClass, BotPool] }
+        kind: { enum: [Bot, Workspace] }
         namespace: { type: string }
         name: { type: string }
         uid: { type: string }
@@ -409,7 +409,7 @@ components:
               type: object
               description: >-
                 The cluster's definitions of interface 1 (REP-12, release 0.10.0). Absent where the client could not
-                read the release of all four declared kinds; a server then does not know the cluster's release.
+                read the release of both declared kinds; a server then does not know the cluster's release.
               required: [release]
               properties:
                 release:
@@ -448,7 +448,7 @@ components:
           type: array
           maxItems: 1000
           description: >-
-            Every model or API route of the client's cluster, its EgressRoute, by name and never its key (REP-15,
+            Every model route of the client's cluster, its ModelProvider, by name and never its key (REP-15,
             release 0.13.0). Absent where the client could not list them; a server then does not know the cluster's
             routes. Empty where the cluster has none.
           items: { $ref: "#/components/schemas/Route" }
@@ -501,7 +501,7 @@ components:
         name:
           type: string
           pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
-          description: The EgressRoute's name, unique in the report.
+          description: The ModelProvider's name, unique in the report.
         hosts:
           type: array
           items: { type: string }
@@ -515,11 +515,11 @@ components:
             allowedModels: { type: array, items: { type: string } }
         ready:
           type: object
-          description: The EgressRoute's Ready condition.
+          description: The ModelProvider's Ready condition.
           required: [status]
           properties:
             status: { enum: ["True", "False", Unknown], description: "Unknown where no node agent wrote it yet." }
-            reason: { type: string, description: "Accepted, KeyMissing or Rejected as the cluster's EgressRoute reports them. Display data (REP-9)." }
+            reason: { type: string, description: "Accepted, KeyMissing or Rejected as the cluster's ModelProvider reports them. Display data (REP-9)." }
             message: { type: string, description: "The cause, never a key or a part of one. Display data (REP-9)." }
     ConnectionTokenRequest:
       type: object

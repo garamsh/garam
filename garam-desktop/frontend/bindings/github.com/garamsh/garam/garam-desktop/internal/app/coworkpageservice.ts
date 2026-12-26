@@ -33,6 +33,14 @@ export function Change(space: string, id: string, edit: document$0.CoworkPageEdi
 }
 
 /**
+ * ChangeMenu applies patch to that menu and answers it as it then
+ * stands.
+ */
+export function ChangeMenu(space: string, patch: document$0.CoworkMenuPatch): $CancellablePromise<document$0.CoworkMenu> {
+    return $Call.ByID(1989826962, space, patch);
+}
+
+/**
  * Children answers the pages under parent alone, in their order,
  * without their bodies.
  */
@@ -56,10 +64,18 @@ export function CreateFolder(space: string, parent: string, after: string): $Can
 }
 
 /**
- * Move puts a page under parent after the sibling after.
+ * Menu is how the person's menu of a space stands.
  */
-export function Move(space: string, id: string, parent: string, after: string): $CancellablePromise<document$0.CoworkPage> {
-    return $Call.ByID(2130602004, space, id, parent, after);
+export function Menu(space: string): $CancellablePromise<document$0.CoworkMenu> {
+    return $Call.ByID(9979194, space);
+}
+
+/**
+ * Move puts a page under parent after the sibling after. confirmed is
+ * the stamp of the change of access the person agreed to (PreviewMove).
+ */
+export function Move(space: string, id: string, parent: string, after: string, confirmed: string): $CancellablePromise<document$0.CoworkPage> {
+    return $Call.ByID(2130602004, space, id, parent, after, confirmed);
 }
 
 /**
@@ -89,6 +105,14 @@ export function Page(space: string, id: string): $CancellablePromise<document$0.
  */
 export function Pages(space: string, trashed: boolean): $CancellablePromise<document$0.CoworkPageList> {
     return $Call.ByID(1482509791, space, trashed);
+}
+
+/**
+ * PreviewMove says what a move would change of who may reach the page.
+ * Nobody but its owner reaches the person's own, which changes nothing.
+ */
+export function PreviewMove(space: string, id: string, parent: string, after: string): $CancellablePromise<document$0.CoworkMoveEffect> {
+    return $Call.ByID(625964654, space, id, parent, after);
 }
 
 /**

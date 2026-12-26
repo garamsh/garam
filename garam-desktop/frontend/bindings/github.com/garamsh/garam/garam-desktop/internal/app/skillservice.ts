@@ -24,10 +24,12 @@ import * as $models from "./models.js";
 
 /**
  * AddOrg turns the organization's skill on for the bots of t, at the
- * version that was shown.
+ * version that was shown. The bots it reaches already read that version
+ * from then on. org is one this PC lists, and account the one the screen
+ * read, as it is for each step below.
  */
-export function AddOrg(org: string, id: string, seen: string, t: skill$0.Target): $CancellablePromise<void> {
-    return $Call.ByID(1769845223, org, id, seen, t);
+export function AddOrg(account: string, org: string, id: string, seen: string, t: skill$0.Target): $CancellablePromise<void> {
+    return $Call.ByID(1769845223, account, org, id, seen, t);
 }
 
 /**
@@ -94,8 +96,8 @@ export function Give(id: string, t: skill$0.Target): $CancellablePromise<skill$0
 /**
  * GiveOrg changes who the organization's skill reaches.
  */
-export function GiveOrg(org: string, id: string, t: skill$0.Target): $CancellablePromise<void> {
-    return $Call.ByID(3916364077, org, id, t);
+export function GiveOrg(account: string, org: string, id: string, t: skill$0.Target): $CancellablePromise<void> {
+    return $Call.ByID(3916364077, account, org, id, t);
 }
 
 /**
@@ -148,8 +150,8 @@ export function ReadPublic(): $CancellablePromise<void> {
 /**
  * RemoveOrg turns the organization's skill off for all.
  */
-export function RemoveOrg(org: string, id: string): $CancellablePromise<void> {
-    return $Call.ByID(1929759566, org, id);
+export function RemoveOrg(account: string, org: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(1929759566, account, org, id);
 }
 
 /**
@@ -178,8 +180,8 @@ export function SwitchAll(id: string, on: boolean): $CancellablePromise<skill$0.
  * TakeOrgVersion has the bots given the skill read the version in use,
  * which the person was shown.
  */
-export function TakeOrgVersion(org: string, id: string, seen: string): $CancellablePromise<void> {
-    return $Call.ByID(930103577, org, id, seen);
+export function TakeOrgVersion(account: string, org: string, id: string, seen: string): $CancellablePromise<void> {
+    return $Call.ByID(930103577, account, org, id, seen);
 }
 
 /**

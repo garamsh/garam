@@ -561,8 +561,10 @@ export function coworkPort(
       ),
     trashPage: (id) => call(cowork.pages.trash(id)),
     restorePage: (id) => call(cowork.pages.restore(id)),
-    movePage: async (id, parent, after) => {
-      keep(await call(cowork.pages.move(id, parent ?? "", after ?? "")));
+    movePage: async (id, parent, after, confirmed) => {
+      keep(
+        await call(cowork.pages.move(id, parent ?? "", after ?? "", confirmed)),
+      );
     },
     openLive: (id, onChange, onLost, onCursors) => {
       const lost = (e: Error) => {

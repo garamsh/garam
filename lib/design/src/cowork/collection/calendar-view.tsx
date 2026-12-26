@@ -204,7 +204,7 @@ export function CalendarView({
               {!readOnly && (
                 <button
                   type="button"
-                  aria-label={`${t("newPage")} · ${iso}`}
+                  aria-label={`${t("newPage")}, ${iso}`}
                   onClick={() => create({ [date.id]: { start: iso } })}
                   className="absolute inset-0 sm:hidden"
                 />

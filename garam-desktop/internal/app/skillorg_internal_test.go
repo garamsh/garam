@@ -49,6 +49,10 @@ type orgGaram struct {
 	srv    *httptest.Server
 	// who is the person the session is of, u-1 where empty.
 	who string
+	// whoFails answers nobody who is signed in.
+	whoFails bool
+	// whoAsked is how often that was asked.
+	whoAsked int
 }
 
 func (g *orgGaram) signIn(who string) {
@@ -130,6 +134,14 @@ func orgSignedIn(t *testing.T) (*orgGaram, *account.Client) {
 		case isCurrent:
 			g.current(w, r, id)
 		case path == "/v1/me":
+			g.mu.Lock()
+			g.whoAsked++
+			fails := g.whoFails
+			g.mu.Unlock()
+			if fails {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"grn":"grn:user:` + g.me() + `","nickname":"sam"}`))
 		default:
@@ -148,6 +160,9 @@ func orgSignedIn(t *testing.T) (*orgGaram, *account.Client) {
 	require.NoError(t, client.FinishSignIn(t.Context()))
 	return g, client
 }
+
+// signedIn is the account a screen reads while g has it signed in.
+func signedIn(g *orgGaram) string { return "grn:user:" + g.me() }
 
 // listedOrgs are the organizations this PC lists.
 type listedOrgs []string
@@ -188,7 +203,9 @@ func turnOn(t *testing.T, s *SkillService, id string, target skill.Target) {
 	t.Helper()
 	shown, err := s.PreviewOrg(t.Context(), "acme", id)
 	require.NoError(t, err)
-	require.NoError(t, s.AddOrg(t.Context(), "acme", id, shown.Seen, target))
+	as, err := skill.SignedIn(t.Context(), s.from.Applied)
+	require.NoError(t, err)
+	require.NoError(t, s.AddOrg(t.Context(), as.Account(), "acme", id, shown.Seen, target))
 }
 
 func listedIDs(t *testing.T, o ownSkills, bot string) ([]string, int) {
@@ -231,10 +248,10 @@ func TestOrgSkills_AreReadAtEachCallAtTheAcceptedVersionAndNeverKept(t *testing.
 	assert.Equal(t, orgWords("mail", 2), shown[0].Newer.Body)
 
 	garam.set("mail", orgSkill{latest: 3})
-	assert.ErrorIs(t, s.TakeOrgVersion(t.Context(), "acme", "mail", shown[0].Newer.Seen), skill.ErrChanged)
+	assert.ErrorIs(t, s.TakeOrgVersion(t.Context(), signedIn(garam), "acme", "mail", shown[0].Newer.Seen), skill.ErrChanged)
 	shown, err = s.OrgReferences(t.Context())
 	require.NoError(t, err)
-	require.NoError(t, s.TakeOrgVersion(t.Context(), "acme", "mail", shown[0].Newer.Seen))
+	require.NoError(t, s.TakeOrgVersion(t.Context(), signedIn(garam), "acme", "mail", shown[0].Newer.Seen))
 	text, err = bots.Read(t.Context(), "mira", "mail")
 	require.NoError(t, err)
 	assert.Equal(t, orgWords("mail", 3), text.Body)
@@ -257,7 +274,7 @@ func TestOrgSkills_AreNotAddedFromATextThatChangedSinceItWasShown(t *testing.T) 
 	require.NoError(t, err)
 	garam.set("mail", orgSkill{latest: 2})
 
-	err = s.AddOrg(t.Context(), "acme", "mail", shown.Seen, skill.Target{AllBots: true})
+	err = s.AddOrg(t.Context(), signedIn(garam), "acme", "mail", shown.Seen, skill.Target{AllBots: true})
 
 	assert.ErrorIs(t, err, skill.ErrChanged)
 	ids, _ := listedIDs(t, bots, "mira")
@@ -295,7 +312,7 @@ func TestOrgSkills_OffIsNotGivenAndOnAgainIsAndLostPermissionIsUnread(t *testing
 	require.NoError(t, err)
 	assert.Equal(t, skillDenied, shown[0].State)
 
-	require.NoError(t, s.RemoveOrg(t.Context(), "acme", "mail"))
+	require.NoError(t, s.RemoveOrg(t.Context(), signedIn(garam), "acme", "mail"))
 	ids, unread = listedIDs(t, bots, "mira")
 	assert.Empty(t, ids)
 	assert.Zero(t, unread)
@@ -339,8 +356,11 @@ func TestOrgSkills_SignedOutAndOfflineAreUnreadAndNeverSaidToBeNone(t *testing.T
 			_, err := bots.Read(t.Context(), "mira", "mail")
 			assert.ErrorIs(t, err, hubtool.ErrSkillsUnread)
 			assert.Len(t, garam.requests(), before)
-			_, err = s.OrgReferences(t.Context())
-			assert.Error(t, err, "whose they are is not told")
+			shown, err := s.OrgReferences(t.Context())
+			require.NoError(t, err)
+			require.Len(t, shown, 1)
+			assert.Equal(t, skillUnread, shown[0].State, "not drawn as turned off")
+			assert.Empty(t, shown[0].Body)
 		})
 	}
 }
@@ -389,6 +409,7 @@ func TestOrgSkills_AnotherAccountOfTheOrganizationIsGivenNoneOfThem(t *testing.T
 	shownBefore, err := s.PreviewOrg(t.Context(), "acme", "mail")
 	require.NoError(t, err)
 
+	stale := signedIn(garam)
 	garam.signIn("u-2")
 	before := len(garam.requests())
 
@@ -401,24 +422,84 @@ func TestOrgSkills_AnotherAccountOfTheOrganizationIsGivenNoneOfThem(t *testing.T
 	require.NoError(t, err)
 	assert.Empty(t, shown)
 	assert.Len(t, garam.requests(), before, "the skill is not read for them")
-	assert.ErrorIs(t, s.TakeOrgVersion(t.Context(), "acme", "mail", shownBefore.Seen), skill.ErrUnknown)
-	assert.ErrorIs(t, s.GiveOrg(t.Context(), "acme", "mail", skill.Target{}), skill.ErrUnknown)
-	require.NoError(t, s.RemoveOrg(t.Context(), "acme", "mail"))
+	// A screen still showing the first person's changes nothing.
+	for step, err := range map[string]error{
+		"add":    s.AddOrg(t.Context(), stale, "acme", "mail", shownBefore.Seen, skill.Target{}),
+		"take":   s.TakeOrgVersion(t.Context(), stale, "acme", "mail", shownBefore.Seen),
+		"give":   s.GiveOrg(t.Context(), stale, "acme", "mail", skill.Target{}),
+		"remove": s.RemoveOrg(t.Context(), stale, "acme", "mail"),
+	} {
+		assert.ErrorIs(t, err, organization.ErrOtherAccount, step)
+	}
+	assert.ErrorIs(t, s.TakeOrgVersion(t.Context(), signedIn(garam), "acme", "mail", shownBefore.Seen), skill.ErrUnknown)
+	assert.ErrorIs(t, s.GiveOrg(t.Context(), signedIn(garam), "acme", "mail", skill.Target{}), skill.ErrUnknown)
+	require.NoError(t, s.RemoveOrg(t.Context(), signedIn(garam), "acme", "mail"))
 
 	garam.signIn("u-1")
 	ids, _ = listedIDs(t, bots, "mira")
 	assert.Equal(t, []string{"mail"}, ids, "the first person's stays theirs")
 }
 
-func TestOrgSkills_AReferenceIsNotReadAsAnotherAccount(t *testing.T) {
-	_, _, garam, client, _ := referring(t, nil)
+func TestOrgSkills_AsksWhoIsSignedInOnceForAList(t *testing.T) {
+	s, bots, garam, _, _ := referring(t, nil)
 	garam.set("mail", orgSkill{latest: 1})
+	garam.set("news", orgSkill{latest: 1})
+	turnOn(t, s, "mail", skill.Target{AllBots: true})
+	turnOn(t, s, "news", skill.Target{AllBots: true})
+	// The one in use is read too, which asks no more of who it is.
+	garam.set("mail", orgSkill{latest: 2})
+	asked := func() int { garam.mu.Lock(); defer garam.mu.Unlock(); return garam.whoAsked }
+
+	before := asked()
+	shown, err := s.OrgReferences(t.Context())
+	require.NoError(t, err)
+	require.Len(t, shown, 2)
+	assert.NotNil(t, shown[0].Newer)
+	assert.Equal(t, 1, asked()-before)
+
+	before = asked()
+	ids, _ := listedIDs(t, bots, "mira")
+	assert.Len(t, ids, 2)
+	assert.Equal(t, 1, asked()-before)
+}
+
+func TestOrgSkills_AnAccountOutsideTheOrganizationForgetsNothingOfAnothers(t *testing.T) {
+	s, bots, garam, client, _ := referring(t, nil)
+	garam.set("mail", orgSkill{latest: 1})
+	turnOn(t, s, "mail", skill.Target{AllBots: true})
+	left := LeftSkills(s.skills, account.SkillAdmin{Client: client})
+
+	// u-2's list of organizations holds no acme, so this PC lets it go.
 	garam.signIn("u-2")
+	require.NoError(t, left(t.Context(), "acme"))
+	garam.signIn("u-1")
+	ids, _ := listedIDs(t, bots, "mira")
+	assert.Equal(t, []string{"mail"}, ids)
 
-	_, err := account.SkillAdmin{Client: client}.Current(t.Context(), "grn:user:u-1", "acme", "mail", 1)
+	require.NoError(t, left(t.Context(), "acme"))
+	ids, _ = listedIDs(t, bots, "mira")
+	assert.Empty(t, ids, "one's own is forgotten as its organization is left")
+}
 
-	assert.ErrorIs(t, err, organization.ErrOtherAccount)
-	assert.Empty(t, garam.requests())
+func TestOrgSkills_AreShownAsUnreadWhereWhoIsSignedInCannotBeRead(t *testing.T) {
+	s, _, garam, _, _ := referring(t, nil)
+	garam.set("mail", orgSkill{latest: 1})
+	turnOn(t, s, "mail", skill.Target{Bots: []string{"mira"}})
+	garam.signIn("u-2")
+	turnOn(t, s, "mail", skill.Target{Bots: []string{"noor"}})
+	garam.mu.Lock()
+	garam.whoFails = true
+	garam.mu.Unlock()
+	before := len(garam.requests())
+
+	shown, err := s.OrgReferences(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, shown, 1)
+	assert.Equal(t, skillUnread, shown[0].State)
+	assert.Equal(t, []string{"mira", "noor"}, shown[0].Bots)
+	assert.Empty(t, shown[0].Body)
+	assert.Len(t, garam.requests(), before)
 }
 
 func TestOrgSkills_AreTurnedOnOnlyFromAnOrganizationThisPCLists(t *testing.T) {
@@ -428,7 +509,7 @@ func TestOrgSkills_AreTurnedOnOnlyFromAnOrganizationThisPCLists(t *testing.T) {
 	require.NoError(t, err)
 	s.from.Listed = listedOrgs{"other"}
 
-	err = s.AddOrg(t.Context(), "acme", "mail", shown.Seen, skill.Target{AllBots: true})
+	err = s.AddOrg(t.Context(), signedIn(garam), "acme", "mail", shown.Seen, skill.Target{AllBots: true})
 
 	assert.ErrorIs(t, err, organization.ErrUnknown)
 	kept, err := s.OrgReferences(t.Context())

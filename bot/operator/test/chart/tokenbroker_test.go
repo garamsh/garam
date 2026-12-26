@@ -44,17 +44,12 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 	}
 
 	name := releaseName + "-connector-token-review"
-	// The routes read comes with the broker: the connector binds each service of a Bot by the route of its
-	// name, and reads none without the right (bot ADR 0108).
-	routes := releaseName + "-connector-routes"
-	ownRoles := []string{
-		"ClusterRole " + name, "ClusterRoleBinding " + name, "ClusterRole " + routes, "ClusterRoleBinding " + routes,
-	}
+	ownRoles := []string{"ClusterRole " + name, "ClusterRoleBinding " + name}
 	found := beyondDefinitionsRead(objects)
 	slices.Sort(found)
 	slices.Sort(ownRoles)
 	if !slices.Equal(found, ownRoles) {
-		t.Fatalf("the cluster rights rendered = %q, want the TokenReview and routes ClusterRoles and their bindings", found)
+		t.Fatalf("the cluster rights rendered = %q, want the TokenReview ClusterRole and its binding", found)
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{{
@@ -153,6 +148,19 @@ func TestChart_RefusesTokenBrokerSendersItCannotServe(t *testing.T) {
 	}
 }
 
+// connector.tokenBroker.services has no effect, so an installation that still sets it is refused rather than
+// left without the services it names. The empty list an earlier chart's defaults held is not.
+func TestChart_RefusesTheServicesTheTokenBrokerNoLongerTakes(t *testing.T) {
+	const services = "--set-json=connector.tokenBroker.services="
+	_, err := template(t, append(slices.Clone(sandboxWorkspaceValues), services+`[{"name":"codehub"}]`)...)
+	if err == nil || !strings.Contains(err.Error(), "connector.tokenBroker.services") {
+		t.Errorf("helm template = %v, want refused for connector.tokenBroker.services", err)
+	}
+	if _, err := template(t, append(slices.Clone(sandboxWorkspaceValues), services+"[]")...); err != nil {
+		t.Errorf("helm template with an empty list = %v", err)
+	}
+}
+
 // gatewayNamespace is the namespace the tests give connector.tokenBroker.caNamespaces: the chart has no default.
 const gatewayNamespace = "egress-gateway"
 
@@ -242,11 +250,6 @@ func TestChart_RefusesATokenBrokerCANamespaceNoGatewayMounts(t *testing.T) {
 	}
 }
 
-// brokerServices names one connection the broker exchanges for itself (bot ADR 0107).
-const brokerServices = `--set-json=connector.tokenBroker.services=` +
-	`{"garam":{"audience":"https://api.garam.example","scope":["pages:read"],"hosts":["api.garam.example"],` +
-	`"header":{"name":"Authorization","scheme":"DPoP"}}}`
-
 // workloadVolume is the volume the connector proves its workload by, and its mount.
 func workloadVolume(t *testing.T, connector appsv1.Deployment) (corev1.Volume, corev1.VolumeMount) {
 	t.Helper()
@@ -268,11 +271,11 @@ func workloadVolume(t *testing.T, connector appsv1.Deployment) (corev1.Volume, c
 	return volume, mount
 }
 
-// With connector.tokenBroker.services the connector proves its workload to garam by a projected ServiceAccount
+// With garam on the connector proves its workload to garam by a projected ServiceAccount
 // token of garam's token URL by default, and by a SPIFFE SVID where the chart is told so.
 func TestChart_ProvesTheWorkloadByEitherMethod(t *testing.T) {
 	t.Run("a projected ServiceAccount token", func(t *testing.T) {
-		objects := render(t, append(slices.Clone(brokerValues), brokerServices,
+		objects := render(t, append(slices.Clone(brokerValues),
 			`--set=connector.workloadIdentity.audience=https://garam.example/oauth/token`)...)
 		connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
 		args := connector.Spec.Template.Spec.Containers[0].Args
@@ -282,9 +285,6 @@ func TestChart_ProvesTheWorkloadByEitherMethod(t *testing.T) {
 				t.Errorf("the connector's arguments = %q, want %s", args, want)
 			}
 		}
-		if !slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--token-broker-services={") }) {
-			t.Errorf("the connector's arguments = %q, want --token-broker-services", args)
-		}
 		volume, _ := workloadVolume(t, connector)
 		sources := volume.Projected.Sources
 		if len(sources) != 1 || sources[0].ServiceAccountToken == nil ||
@@ -293,7 +293,7 @@ func TestChart_ProvesTheWorkloadByEitherMethod(t *testing.T) {
 		}
 	})
 	t.Run("a SPIFFE SVID", func(t *testing.T) {
-		objects := render(t, append(slices.Clone(brokerValues), brokerServices,
+		objects := render(t, append(slices.Clone(brokerValues),
 			`--set=connector.workloadIdentity.method=spiffe`,
 			`--set-json=connector.workloadIdentity.spiffe.volume={"csi":{"driver":"csi.spiffe.io","readOnly":true}}`)...)
 		connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
@@ -314,11 +314,11 @@ func TestChart_ProvesTheWorkloadByEitherMethod(t *testing.T) {
 		args []string
 		want string
 	}{
-		"no audience and no machine origin": {append(slices.Clone(brokerValues), brokerServices,
+		"no audience and no machine origin": {append(slices.Clone(brokerValues),
 			`--set=connector.workloadIdentity.audience=`), "connector.workloadIdentity.audience is required"},
-		"spiffe without a volume": {append(slices.Clone(brokerValues), brokerServices,
+		"spiffe without a volume": {append(slices.Clone(brokerValues),
 			`--set=connector.workloadIdentity.method=spiffe`), "spiffe.volume is required"},
-		"a method that is neither": {append(slices.Clone(brokerValues), brokerServices,
+		"a method that is neither": {append(slices.Clone(brokerValues),
 			`--set=connector.workloadIdentity.method=oidc`), "must be kubernetes or spiffe"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -328,7 +328,7 @@ func TestChart_ProvesTheWorkloadByEitherMethod(t *testing.T) {
 		})
 	}
 	t.Run("the audience is garam's token endpoint under the machine origin where none is set", func(t *testing.T) {
-		objects := render(t, append(slices.Clone(brokerValues), brokerServices,
+		objects := render(t, append(slices.Clone(brokerValues),
 			`--set=connector.workloadIdentity.audience=`,
 			`--set=connector.garamMachine.origin=https://machine.garam.example`,
 			`--set=connector.garamMachine.url=https://machine.garam.example`)...)
@@ -337,20 +337,6 @@ func TestChart_ProvesTheWorkloadByEitherMethod(t *testing.T) {
 		got := volume.Projected.Sources[0].ServiceAccountToken.Audience
 		if got != "https://machine.garam.example/oauth/token" {
 			t.Errorf("the workload identity volume's audience = %q, want the machine origin's token endpoint", got)
-		}
-	})
-	t.Run("no services", func(t *testing.T) {
-		objects := render(t, brokerValues...)
-		connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
-		args := connector.Spec.Template.Spec.Containers[0].Args
-		for _, arg := range args {
-			if strings.HasPrefix(arg, "--token-broker-services") {
-				t.Errorf("without services the connector is given %s", arg)
-			}
-		}
-		// Every bot's token is exchanged under the workload proof, so garam on is enough to carry it.
-		if !slices.Contains(args, "--workload-proof=kubernetes") {
-			t.Errorf("the connector's arguments = %q, want --workload-proof=kubernetes", args)
 		}
 	})
 }

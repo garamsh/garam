@@ -17,12 +17,14 @@ import (
 // renewing its token does not, and answers once released.
 type deaf struct{ released chan struct{} }
 
-func (d deaf) Account(context.Context) (string, error) {
+func (d deaf) SignedIn(context.Context) (skill.Reader, error) {
 	<-d.released
-	return "", nil
+	return d, nil
 }
 
-func (d deaf) Current(context.Context, string, string, string, int) (skill.Applied, error) {
+func (d deaf) Account() string { return me }
+
+func (d deaf) Current(context.Context, string, string, int) (skill.Applied, error) {
 	<-d.released
 	return skill.Applied{}, nil
 }
@@ -35,7 +37,7 @@ func TestRead_GivesUpOnWhatDoesNotHeedItsContext(t *testing.T) {
 	done := make(chan []error, 1)
 
 	go func() {
-		_, err := skill.Account(ctx, from)
+		_, err := skill.SignedIn(ctx, from)
 		done <- []error{err, skill.Read(ctx, from, []skill.Reference{reference("a")})[0].Err}
 	}()
 
@@ -55,9 +57,9 @@ type counting struct {
 	now, most int
 }
 
-func (c *counting) Account(context.Context) (string, error) { return me, nil }
+func (c *counting) Account() string { return me }
 
-func (c *counting) Current(context.Context, string, string, string, int) (skill.Applied, error) {
+func (c *counting) Current(context.Context, string, string, int) (skill.Applied, error) {
 	c.mu.Lock()
 	c.now++
 	c.most = max(c.most, c.now)

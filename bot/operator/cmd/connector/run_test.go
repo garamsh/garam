@@ -37,6 +37,7 @@ const (
 	offWatched     = "bots"
 	offWorkspaces  = "bot-workspaces"
 	offService     = "garam-connector"
+	trustName      = "garam-connector-trust"
 )
 
 // startAPIServer starts envtest with the chart's CRDs, points the connector's client configuration at
@@ -75,7 +76,7 @@ func startAPIServer(t *testing.T) kubernetes.Interface {
 		require.NoError(t, err)
 	}
 	_, err = kube.CoreV1().ConfigMaps(offRelease).Create(ctx, &corev1.ConfigMap{
-		Name: "garam-connector-trust",
+		Name: trustName,
 	}, metav1.CreateOptions{})
 	require.NoError(t, err)
 	_, err = kube.CoordinationV1().Leases(offWatched).Create(ctx, &coordinationv1.Lease{
@@ -117,7 +118,7 @@ func published(t *testing.T, kube kubernetes.Interface) *http.Client {
 	t.Helper()
 	var bundle string
 	require.Eventually(t, func() bool {
-		trust, err := kube.CoreV1().ConfigMaps(offRelease).Get(context.Background(), "garam-connector-trust",
+		trust, err := kube.CoreV1().ConfigMaps(offRelease).Get(context.Background(), trustName,
 			metav1.GetOptions{})
 		bundle = trust.Data[trustKey]
 		return err == nil && bundle != ""
@@ -154,9 +155,10 @@ func TestRun_ServesTheWorkspacesAndNoBotTokenWithGaramOff(t *testing.T) {
 		releaseNamespace: offRelease, releaseName: offReleaseName, watchNamespaces: offWatched,
 		rotationPeriod: time.Hour, identitySecret: "garam-connector-identity",
 		botTokenAddress: address, botTokenService: offService, botTokenAudience: bottoken.DefaultAudience,
-		trustConfigMap: "garam-connector-trust", keyPinsSecrets: pinsSecretOne + "," + pinsSecretTwo,
+		trustConfigMap: trustName, keyPinsSecrets: pinsSecretOne + "," + pinsSecretTwo,
 		workspaces: workspaceOptions{
-			namespace: offWorkspaces, audience: "garam-workspace",
+			defaultCPU: "1", defaultMemory: defaultSize, defaultDisk: defaultSize,
+			namespace: offWorkspaces, audience: workspaceAudience,
 			helperImage:       "registry.invalid/helper:1@sha256:" + sixtyFourZeros,
 			podEnforcesEgress: true, podEgressLLMURL: "https://gateway.invalid", podToolProxyURL: "https://tools.invalid",
 			maxDials: 8,

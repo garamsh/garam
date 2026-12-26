@@ -69,6 +69,7 @@ function Card({
   from,
   icon,
   added,
+  adds,
   open,
 }: {
   name: string;
@@ -76,6 +77,8 @@ function Card({
   from: string;
   icon: ReactNode;
   added?: boolean;
+  // Whether it can be added from here.
+  adds: boolean;
   // Absent where the app cannot show this skill's text.
   open?: () => void;
 }) {
@@ -108,6 +111,7 @@ function Card({
             {t("library.added")}
           </span>
         ) : (
+          adds &&
           open && (
             <Button
               variant="outline"
@@ -275,7 +279,15 @@ export function SkillLibrary({
         </span>
       );
     const to = !!port.bots || (source.kind === "public" && !!orgs.data?.length);
-    if (!to) return null;
+    if (!to) {
+      // An app that keeps none of the person's bots says where they are,
+      // once it has answered that there is no organization either.
+      return !port.bots && source.kind === "public" && orgs.data ? (
+        <p className="text-sm text-muted-foreground">
+          {t("library.mine.desktop")}
+        </p>
+      ) : null;
+    }
     return (
       <Button
         disabled={old}
@@ -493,6 +505,7 @@ export function SkillLibrary({
         from={from}
         icon={<Icon aria-hidden />}
         added={skill.added}
+        adds={!!port.bots || !!orgs.data?.length}
         open={() => show({ of: "public", id: skill.id })}
       />
     );
@@ -504,6 +517,7 @@ export function SkillLibrary({
         from={skill.target}
         icon={<UsersIcon aria-hidden />}
         added={skill.added}
+        adds={!!port.bots}
         open={
           port.preview &&
           (() => read({ kind: "org", org: skill.org, skill: skill.id }))

@@ -30,14 +30,20 @@ type Applied struct {
 	Latest  int
 }
 
-// Organizations reads an organization's skill as the signed-in person.
+// Organizations reads organizations' skills as who is signed in.
 type Organizations interface {
-	// Account answers who is signed in.
-	Account(ctx context.Context) (string, error)
-	// Current answers, reading as account, the version accepted, or the
-	// one in use where accepted is 0. It fails where another account is
-	// signed in. One the organization no longer gives is ErrGone.
-	Current(ctx context.Context, account, org, skill string, accepted int) (Applied, error)
+	// SignedIn asks who that is, once, and answers what reads as them.
+	SignedIn(ctx context.Context) (Reader, error)
+}
+
+// Reader reads as the account it was answered for, whoever signs in
+// after.
+type Reader interface {
+	// Account is who reads, as the platform names the person.
+	Account() string
+	// Current answers the version accepted, or the one in use where
+	// accepted is 0. One the organization no longer gives is ErrGone.
+	Current(ctx context.Context, org, skill string, accepted int) (Applied, error)
 }
 
 var (
@@ -65,30 +71,30 @@ const readAtOnce = 16
 // errLate is an answer that did not come within readWithin.
 var errLate = errorx.New(errorx.KindUnavailable, "the organization did not answer in time")
 
-// Account asks from who is signed in, waiting readWithin.
+// SignedIn asks from who is signed in, waiting readWithin.
 //
 // The wait is given up whether or not from answers its context: a
 // session renewing its token goes on past it.
-func Account(ctx context.Context, from Organizations) (string, error) {
+func SignedIn(ctx context.Context, from Organizations) (Reader, error) {
 	if from == nil {
-		return "", errNoOrganizations
+		return nil, errNoOrganizations
 	}
 	ctx, cancel := context.WithTimeout(ctx, readWithin)
 	defer cancel()
 	type answer struct {
-		account string
-		err     error
+		as  Reader
+		err error
 	}
 	answered := make(chan answer, 1)
 	go func() {
-		account, err := from.Account(ctx)
-		answered <- answer{account, err}
+		as, err := from.SignedIn(ctx)
+		answered <- answer{as, err}
 	}()
 	select {
 	case a := <-answered:
-		return a.account, a.err
+		return a.as, a.err
 	case <-ctx.Done():
-		return "", errLate
+		return nil, errLate
 	}
 }
 
@@ -97,22 +103,15 @@ func Accepted(refs []Reference, account string) []Reference {
 	return slices.DeleteFunc(slices.Clone(refs), func(r Reference) bool { return r.Account != account })
 }
 
-// Read asks from of the references, readAtOnce at a time, and waits
-// readWithin for them all, whether or not from answers its context. The
-// readings are in the order of refs.
-func Read(ctx context.Context, from Organizations, refs []Reference) []Reading {
+// Read asks as of the references, readAtOnce at a time, and waits
+// readWithin for them all, whether or not as answers its context. refs
+// are those as's account accepted, and the readings are in their order.
+func Read(ctx context.Context, as Reader, refs []Reference) []Reading {
 	ctx, cancel := context.WithTimeout(ctx, readWithin)
 	defer cancel()
 	out := make([]Reading, len(refs))
-	unanswered := errLate
-	if from == nil {
-		unanswered = errNoOrganizations
-	}
 	for i, ref := range refs {
-		out[i] = Reading{Reference: ref, Err: unanswered}
-	}
-	if from == nil {
-		return out
+		out[i] = Reading{Reference: ref, Err: errLate}
 	}
 	type answer struct {
 		of      int
@@ -130,7 +129,7 @@ func Read(ctx context.Context, from Organizations, refs []Reference) []Reading {
 				return
 			}
 			defer func() { <-turns }()
-			applied, err := from.Current(ctx, ref.Account, ref.Org, ref.Skill, ref.Version)
+			applied, err := as.Current(ctx, ref.Org, ref.Skill, ref.Version)
 			answered <- answer{i, applied, err}
 		}()
 	}
@@ -232,10 +231,10 @@ func (s *service) Unrefer(ctx context.Context, account, org, id string) error {
 	return s.repository.RemoveReference(ctx, account, org, id)
 }
 
-func (s *service) Left(ctx context.Context, org string) error {
+func (s *service) Left(ctx context.Context, account, org string) error {
 	s.writing.Lock()
 	defer s.writing.Unlock()
-	return s.repository.RemoveOrganization(ctx, org)
+	return s.repository.RemoveOrganization(ctx, account, org)
 }
 
 func (s *service) Referred(ctx context.Context, bot string) ([]Reference, error) {

@@ -168,7 +168,10 @@ func TestBind_BindsTheServicesToEveryBotOfThisPCPersonalOnesIncluded(t *testing.
 	assert.Equal(t, []string{"garam"}, bound("pat-local"))
 	assert.Empty(t, bound("dee-local"), "an ended registration is bound nothing")
 	assert.Contains(t, gw.set[0], egress.App{Bot: "pat-local", Registration: "grn:root/iam/bot/p1", Organization: "root",
-		Connection: "garam", Hosts: []string{"api.garam.example"}})
+		Connection: "garam", Hosts: []string{"api.garam.example"}, OwnersHosts: true})
+	for _, a := range gw.set[0] {
+		assert.Equal(t, a.Connection == "garam", a.OwnersHosts, "%s: an organization names no host of the owner's network", a.Connection)
+	}
 }
 
 func TestBind_TheServiceAnswersTheConnectionOfItsNameAndNoOrganizationsOne(t *testing.T) {

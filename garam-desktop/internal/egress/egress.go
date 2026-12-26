@@ -67,6 +67,9 @@ type App struct {
 	Connection   string
 	// Hosts are the provider's hosts, in the gateway's hosts grammar.
 	Hosts []string
+	// OwnersHosts says that this PC's settings name Hosts, and not an
+	// organization, so that they may be on the owner's own network.
+	OwnersHosts bool
 }
 
 // AppStandIn is what a bot writes as the whole value of the header an
@@ -101,20 +104,6 @@ var (
 	ErrNoKey = errorx.NewWithCode(errorx.KindFailedPrecondition, "egress.no_key",
 		"the egress gateway holds no key to seal a secret to", nil)
 )
-
-// forbidden are the prefixes no destination of a bot's may resolve
-// into: the private, shared and link-local networks a PC's LAN is on.
-// The gateway refuses loopback and the PC's own addresses whatever the
-// table says.
-var forbidden = []netip.Prefix{
-	netip.MustParsePrefix("10.0.0.0/8"),
-	netip.MustParsePrefix("100.64.0.0/10"),
-	netip.MustParsePrefix("169.254.0.0/16"),
-	netip.MustParsePrefix("172.16.0.0/12"),
-	netip.MustParsePrefix("192.168.0.0/16"),
-	netip.MustParsePrefix("fc00::/7"),
-	netip.MustParsePrefix("fe80::/10"),
-}
 
 // callLimit bounds one call of the gateway's control API, and the calls
 // for the bots' CAs together: a gateway that takes a call and never
@@ -236,7 +225,7 @@ func (g *Gateway) Leave(ctx context.Context, names []string) error {
 // bot's file changes, so a request that needs a secret is refused and
 // goes nowhere else. Set gives back what the bots have.
 func (g *Gateway) empty(ctx context.Context) error {
-	err := g.put(ctx, egressapi.Table{Forbidden: slices.Clone(forbidden), Workspaces: g.bare()})
+	err := g.put(ctx, egressapi.Table{Forbidden: []netip.Prefix{}, Workspaces: g.bare()})
 	switch {
 	case notRunning(err):
 		// One that starts holds nothing.
@@ -439,7 +428,7 @@ type botFiles struct {
 // never costs the owner's secrets their table.
 func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (egressapi.Table, map[string]*botFiles, secret.LeftOut) {
 	left := secret.LeftOut{}
-	table := egressapi.Table{Forbidden: slices.Clone(forbidden), Workspaces: []egressapi.Workspace{}}
+	table := egressapi.Table{Forbidden: []netip.Prefix{}, Workspaces: []egressapi.Workspace{}}
 	byBot := map[string]*egressapi.Workspace{}
 	files := map[string]*botFiles{}
 	filesOf := func(bot string) *botFiles {
@@ -497,6 +486,7 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 			continue
 		}
 		w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
+		w.Internal = addHosts(w.Internal, internal(c.Binding.Sites))
 		files[c.Bot].hosts = addHosts(files[c.Bot].hosts, c.Binding.Sites)
 	}
 	brokered := map[egressapi.SecretRef]bool{}
@@ -515,6 +505,9 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 		w.Sandbox = &egressapi.Sandbox{Namespace: SandboxNamespace, Name: w.ID, UID: a.Registration}
 		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: AppStandIn(a.Connection), Secret: ref})
 		w.Hosts = addHosts(w.Hosts, a.Hosts)
+		if a.OwnersHosts {
+			w.Internal = addHosts(w.Internal, internal(a.Hosts))
+		}
 		files[a.Bot].hosts = addHosts(files[a.Bot].hosts, a.Hosts)
 	}
 	for _, bot := range bots {
@@ -556,6 +549,24 @@ func copyFits(w *egressapi.Workspace, c secret.Copy, s egressapi.Secret) error {
 		return errorx.Wrap(ErrRefused, "the bot has more secrets or sites than the gateway takes for one")
 	}
 	return nil
+}
+
+// internal are those of sites the owner named exactly, each with its
+// port: 443 where the site has none, as the gateway reads it. The
+// gateway reaches these on the owner's own network too, and any other
+// destination at a public address alone (ADR-0442 decision 8).
+func internal(sites []string) []string {
+	var exact []string
+	for _, site := range sites {
+		if strings.HasPrefix(site, "*.") {
+			continue
+		}
+		if !strings.Contains(site, ":") {
+			site += ":443"
+		}
+		exact = append(exact, site)
+	}
+	return exact
 }
 
 // addHosts adds each of hosts to have that it lacks.

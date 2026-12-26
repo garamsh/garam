@@ -121,6 +121,10 @@ jobs:
       - uses: ./.github/actions/restore-cache
         with:
           name: pnpm
+      # As in bot-ci.yml: garam-desktop's tests give the egress gateway a
+      # network of its own in a user namespace, which Ubuntu 24.04 refuses
+      # an unconfined process by default.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - env:
           MODULES: ${{ matrix.modules }}
         run: make ci MODULES="$MODULES"

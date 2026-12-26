@@ -554,6 +554,12 @@ and not in the same place on every surface.
   out, and the choices it says where they say all of it, for a caller
   who may write that kind
   ([ADR-0438](./adr/0438-an-organizations-permit-or-guardrail-is-checked-before-it-is-saved-and-the-policy-service-alone-reads-it-into-choices.md)).
+- **A permit or a guardrail is tried without being stored.**
+  `tryIamPolicy` is specified, and garam-server does not serve it yet.
+  It answers what is decided now and what would be with the text in
+  force, about what the asker may already see, and every answered trial
+  is in the organization's audit
+  ([ADR-0441](./adr/0441-a-guardrail-or-a-permit-is-tried-unsaved-and-answered-only-about-what-the-asker-can-already-see.md)).
 - **Every list pages one way.** A paged list takes `pageSize` (absent
   or 0 is the list's bound, 100 unless the list names its own; negative
   is a 400) and `pageToken`, the `nextPageToken` the previous page

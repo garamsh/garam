@@ -28,6 +28,12 @@ import * as place$0 from "../place/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as secret$0 from "../secret/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as skill$0 from "../skill/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as catalog$0 from "../skill/catalog/models.js";
 
 /**
  * AccountsAnswer is a harness's accounts, or why there are none to show.
@@ -421,6 +427,20 @@ export interface Handed {
 }
 
 /**
+ * Import is where a text that is not of the public list is from: a
+ * GitHub address, or a file the person picks.
+ */
+export interface Import {
+    "kind": skill$0.Kind;
+    "url": string;
+
+    /**
+     * Path is the SKILL.md of the repository, where one was chosen.
+     */
+    "path": string;
+}
+
+/**
  * IsolationState is how a bot's isolation reads on its status. It is
  * shown and never refuses anything (garam#2481, comment 7654545498,
  * points 2 and 6).
@@ -737,6 +757,17 @@ export interface MixedOrganizations {
 }
 
 /**
+ * NewerSkill is a later version of a public skill than the one kept.
+ */
+export interface NewerSkill {
+    "version": number;
+    "name": string;
+    "summary": string;
+    "body": string;
+    "seen": string;
+}
+
+/**
  * Offer is what the owner gives to register a bot: its name and the
  * SOUL text, and nothing else of it.
  */
@@ -785,6 +816,35 @@ export interface OrganizationDecisions {
      * tab to show.
      */
     "labels": { [_ in string]?: string } | null;
+}
+
+/**
+ * OwnSkill is a skill the person keeps, and the newer version of it.
+ */
+export interface OwnSkill {
+    "id": string;
+    "name": string;
+    "summary": string;
+    "body": string;
+
+    /**
+     * SHA256 is that of Body.
+     */
+    "sha256": string;
+    "kind": skill$0.Kind;
+    "source": skill$0.Source;
+    "allBots": boolean;
+    "bots": string[] | null;
+
+    /**
+     * AllOff is the giving to all bots turned off, and Off the bots the
+     * skill is turned off for. Turning off keeps the text and the target.
+     */
+    "allOff": boolean;
+    "off": string[] | null;
+    "createdAt": string;
+    "changedAt": string;
+    "newer"?: NewerSkill | null;
 }
 
 /**
@@ -898,6 +958,53 @@ export interface PreparedUpdate {
      * empty where it does not.
      */
     "package": PackageReason;
+}
+
+/**
+ * PublicRef is an entry of the public list as it was shown.
+ */
+export interface PublicRef {
+    "id": string;
+    "seen": string;
+}
+
+/**
+ * PublicSkill is an entry of the public list, and whether it is kept.
+ */
+export interface PublicSkill {
+    "id": string;
+    "version": number;
+    "name": catalog$0.Words;
+    "summary": catalog$0.Words;
+    "categories": string[] | null;
+    "body": string;
+    "sha256": string;
+
+    /**
+     * Left counts the files of the source's folder that are not taken.
+     */
+    "left": number;
+    "source": catalog$0.Source;
+    "license": catalog$0.License;
+    "added": boolean;
+
+    /**
+     * Seen is handed back to add it.
+     */
+    "seen": string;
+}
+
+/**
+ * PublicSkills is the public list as it was last read.
+ */
+export interface PublicSkills {
+    "items": PublicSkill[] | null;
+
+    /**
+     * ReadAt is when it was read, and zero where it never was.
+     */
+    "readAt": string;
+    "state": catalog$0.State;
 }
 
 /**
@@ -1017,6 +1124,33 @@ export interface Sender {
      * holds (ADR-0321).
      */
     "mailOnly": boolean;
+}
+
+/**
+ * SkillImport answers a Preview: the text, or the paths of the skills
+ * to choose one of, and neither where no file was picked.
+ */
+export interface SkillImport {
+    "preview"?: SkillPreview | null;
+    "choose"?: string[] | null;
+}
+
+/**
+ * SkillPreview is a text shown before it is added.
+ */
+export interface SkillPreview {
+    "from": Import;
+    "name": string;
+    "summary": string;
+    "body": string;
+    "seen": string;
+    "source": skill$0.Source;
+
+    /**
+     * CommitNamed is an address that named the commit itself: it is not
+     * known to be on a branch of the repository, and may be a fork's.
+     */
+    "commitNamed": boolean;
 }
 
 /**

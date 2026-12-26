@@ -200,6 +200,15 @@ func Check(t Text) error {
 	return nil
 }
 
+// Plain says whether s is one line with no character nobody sees, as
+// what is shown beside a text is to be: a path, an author, a licence's
+// name.
+func Plain(s string) bool { return !strings.ContainsAny(s, "\r\n") && Visible(s) }
+
+// Visible says whether every character of s is one a reader sees, by the
+// rule of a skill's text.
+func Visible(s string) bool { return unseenLine(s) == 0 }
+
 // Sum answers the SHA-256 of body's bytes in lower-case hex, by which a
 // text is told from another.
 func Sum(body string) string {

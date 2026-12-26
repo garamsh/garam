@@ -152,14 +152,24 @@ func TestTakeNew_TakesTheTextThatWasSeen(t *testing.T) {
 
 	newer := skill.Content{Draft: draft("new"), Kind: skill.KindPublic, Source: source}
 	newer.Source.Version = 2
-	_, err = s.TakeNew(t.Context(), added.ID, newer, skilltext.Sum("another text\n"))
-	assert.ErrorIs(t, err, skill.ErrChanged)
+	seen := skill.Seen(newer.Draft, 2)
+	renamed, resaid, rewritten := newer.Draft, newer.Draft, newer.Draft
+	renamed.Name, resaid.Summary, rewritten.Body = "another name", "another line", "another text\n"
+	for why, shown := range map[string]string{
+		"another name":    skill.Seen(renamed, 2),
+		"another summary": skill.Seen(resaid, 2),
+		"another text":    skill.Seen(rewritten, 2),
+		"another version": skill.Seen(newer.Draft, 3),
+	} {
+		_, err = s.TakeNew(t.Context(), added.ID, newer, shown)
+		assert.ErrorIs(t, err, skill.ErrChanged, why)
+	}
 	other := newer
 	other.Kind = skill.KindGitHub
-	_, err = s.TakeNew(t.Context(), added.ID, other, skilltext.Sum(newer.Body))
+	_, err = s.TakeNew(t.Context(), added.ID, other, seen)
 	assert.ErrorIs(t, err, skill.ErrKind)
 
-	taken, err := s.TakeNew(t.Context(), added.ID, newer, skilltext.Sum(newer.Body))
+	taken, err := s.TakeNew(t.Context(), added.ID, newer, seen)
 	require.NoError(t, err)
 	assert.Equal(t, 2, taken.Source.Version)
 	assert.Equal(t, skilltext.Sum(newer.Body), taken.SHA256)

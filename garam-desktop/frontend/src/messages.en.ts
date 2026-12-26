@@ -294,6 +294,26 @@ export const en = {
   "members.readFailed": "Couldn’t read the members: {reason}",
   "members.changeFailed": "Couldn’t change the members: {reason}",
   "error.app.unanswered": "no answer in time",
+  "error.skill.changed": "The text changed since you saw it. Read it again.",
+  "error.skill.tooMany": "You keep as many skills as can be kept.",
+  "error.skill.botFull": "A bot is given as many skills as it can take.",
+  "error.skill.text":
+    "This text can’t be a skill. A skill has a name of up to 100 characters and a text of up to 64 KB, with no hidden characters.",
+  "error.skill.textLine": "Line {line} of the text holds a hidden character.",
+  "error.skill.listOld": "Read the list again before you add from it.",
+  "error.skill.notListed": "This skill is no longer in the list.",
+  "error.skill.address":
+    "Enter the address of a repository, a folder or a SKILL.md on github.com.",
+  "error.skill.githubNotFound": "There is nothing public at that address.",
+  "error.skill.githubNoSkill": "There is no SKILL.md at that address.",
+  "error.skill.githubWide":
+    "The repository is too large to list. Enter the address of a folder in it.",
+  "error.skill.githubLimited":
+    "GitHub is not taking requests for now. Try again in a few minutes.",
+  "error.skill.githubUnreached": "Couldn’t reach GitHub.",
+  "error.skill.tooBig": "The file is too large for a skill.",
+  "error.skill.fileKind": "Choose a .md or .txt file.",
+  "error.skill.fileRead": "Couldn’t read the file.",
   "error.internal": "The app hit an internal error. Restart it and try again.",
   ...settingsEn,
   ...chatEn,

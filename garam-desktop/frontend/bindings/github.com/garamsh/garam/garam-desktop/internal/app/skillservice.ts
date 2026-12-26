@@ -15,6 +15,26 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as skill$0 from "../skill/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
+/**
+ * AddPreviewed keeps what Preview showed as from, by its Seen. What was
+ * not shown is refused as changed.
+ */
+export function AddPreviewed($from: $models.Import, seen: string, t: skill$0.Target): $CancellablePromise<skill$0.Skill> {
+    return $Call.ByID(2098749956, $from, seen, t);
+}
+
+/**
+ * AddPublic keeps the skill of the public list that was shown. One the
+ * list holds otherwise by now is refused as changed.
+ */
+export function AddPublic($of: $models.PublicRef, t: skill$0.Target): $CancellablePromise<skill$0.Skill> {
+    return $Call.ByID(1843527542, $of, t);
+}
+
 /**
  * Create keeps a skill the person wrote.
  */
@@ -44,9 +64,26 @@ export function Give(id: string, t: skill$0.Target): $CancellablePromise<skill$0
 }
 
 /**
- * Skills answers every skill kept, with who each reaches.
+ * Preview answers the text of a GitHub address or of a file the person
+ * picks, and keeps nothing.
  */
-export function Skills(): $CancellablePromise<skill$0.Skill[] | null> {
+export function Preview($from: $models.Import): $CancellablePromise<$models.SkillImport> {
+    return $Call.ByID(2188008956, $from);
+}
+
+/**
+ * Public answers the public list, read again where the last read is
+ * old enough. A read that fails answers the last one.
+ */
+export function Public(): $CancellablePromise<$models.PublicSkills> {
+    return $Call.ByID(3490142569);
+}
+
+/**
+ * Skills answers every skill kept, with who each reaches, and for one of
+ * the public list the newer version it holds.
+ */
+export function Skills(): $CancellablePromise<$models.OwnSkill[] | null> {
     return $Call.ByID(261511490);
 }
 
@@ -62,4 +99,12 @@ export function Switch(id: string, bot: string, on: boolean): $CancellablePromis
  */
 export function SwitchAll(id: string, on: boolean): $CancellablePromise<skill$0.Skill> {
     return $Call.ByID(2138260287, id, on);
+}
+
+/**
+ * TakeVersion puts the list's version of a public skill in the place of
+ * the kept one. seen is that of the version the person was shown.
+ */
+export function TakeVersion(id: string, seen: string): $CancellablePromise<skill$0.Skill> {
+    return $Call.ByID(526136149, id, seen);
 }

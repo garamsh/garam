@@ -3156,3 +3156,9 @@ ADRs:
   of its one Markdown body; a mark that is part of no group is an
   ordinary line, and a change of layout moves the line taken alone;
   accepted, not built
+- [0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)
+  — a Cowork drawer is called a folder, with the old names still taken,
+  answered and kept in the sealed sheet; a folder is one at any depth,
+  the top folders are sections of the left menu in an order of each
+  person's own, and a move that changes who can see is confirmed first;
+  supersedes 0388 in part; accepted, the names built

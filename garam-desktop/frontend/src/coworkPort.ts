@@ -182,9 +182,9 @@ const sortKey = (sort: ViewSort | undefined) =>
 export interface Port extends CoworkPort {
   // Every page outside the trash, or in it, without its lines.
   all: (trashed?: boolean) => Promise<Page[]>;
-  // Whether the space is known to keep drawers, as the pages last read
+  // Whether the space is known to keep folders, as the pages last read
   // outside the trash said; false before any were.
-  drawers: () => boolean;
+  folders: () => boolean;
   // The page as the core last answered it.
   stored: (id: string) => StoredPage | undefined;
   // Whom a block made here is by.
@@ -292,10 +292,10 @@ export function coworkPort(
           view: kept,
         }),
       order: stored.order,
-      drawer:
+      folder:
         stored.kind === "page" &&
         !stored.parent &&
-        stored.sheet?.drawer === true,
+        stored.sheet?.folder === true,
       // The core reads no reserved page but the skills'.
       ...(stored.reserved === "skills" && { reserved: "skills" as const }),
       ...(stored.file && { file: stored.file }),
@@ -345,12 +345,12 @@ export function coworkPort(
     return page;
   };
 
-  let drawers = false;
+  let folders = false;
   const all = async (trashed = false) => {
     const known = [...held.values()].filter((p) => !!p.trashedAt === trashed);
     const read = await cowork.pages.list(trashed);
     const listed = read.pages;
-    if (!trashed) drawers = read.drawers;
+    if (!trashed) folders = read.folders;
     // A list is every page the person may read: one held that it no
     // longer names is held no more.
     const named = new Set(listed.map((p) => p.id));
@@ -367,13 +367,13 @@ export function coworkPort(
     });
   };
 
-  // A server that knows no drawers answers a sheet without the mark;
+  // A server that knows no folders answers a sheet without the mark;
   // the page it made or changed stays.
   const marked = (stored: StoredPage, on: boolean) => {
     const page = keep(stored);
-    if (on && stored.sheet?.drawer !== true)
-      throw Object.assign(new Error("no drawers"), {
-        code: "cowork.drawer_unknown",
+    if (on && stored.sheet?.folder !== true)
+      throw Object.assign(new Error("no folders"), {
+        code: "cowork.folder_unknown",
       });
     return page;
   };
@@ -414,7 +414,7 @@ export function coworkPort(
         .filter((one) => has(one.name, query))
         .map((one) => ({ id: one.id, name: one.name }))
         .sort(startsFirst(query)),
-    drawers: () => drawers,
+    folders: () => folders,
     searchUnder: async (under, query) =>
       (await call(cowork.pages.search(under, query))).map((p) => {
         const parent = p.parent && p.parent !== under ? p.parent : "";
@@ -469,16 +469,16 @@ export function coworkPort(
     },
     getPage,
     createPage: async (parent, after, options) =>
-      options?.drawer
-        ? marked(await call(cowork.pages.createDrawer(after ?? "")), true)
+      options?.folder
+        ? marked(await call(cowork.pages.createFolder(after ?? "")), true)
         : keep(await call(cowork.pages.create(parent ?? "", after ?? ""))),
-    setDrawer: async (id, on) => {
+    setFolder: async (id, on) => {
       const now = await call(cowork.pages.get(id));
       return marked(
         await call(
           cowork.pages.setSheet(
             id,
-            { ...now.sheet, drawer: on } as Sheet,
+            { ...now.sheet, folder: on } as Sheet,
             now.version,
           ),
         ),

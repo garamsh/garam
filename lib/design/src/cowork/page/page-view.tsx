@@ -51,7 +51,7 @@ import {
   type BuiltinTemplate,
   templateLines,
 } from "./builtin-templates";
-import { droppedFiles, sendToDrawer } from "../files/drawer-uploads";
+import { droppedFiles, sendToFolder } from "../files/folder-uploads";
 import { useKeeps } from "../files/use-keeps";
 import { type SaveState, PageHeader } from "./header";
 import { MarkdownView } from "./markdown-view";
@@ -285,9 +285,9 @@ export function PageView({
     go: actions.go,
   });
   const children = childrenOf(pages, page.id);
-  // A drawer always shows what it holds, though that be nothing.
+  // A folder always shows what it holds, though that be nothing.
   const gathers =
-    !!page.drawer ||
+    !!page.folder ||
     listed(children, page.blocks).length > 0 ||
     page.collection;
   // A page with an assignee is a task, whose status shows whatever it is.
@@ -338,24 +338,24 @@ export function PageView({
     seen[0].type === "p" &&
     seen[0].text === "" &&
     !gathers;
-  // A drawer without words offers to write some, and shows a reader
+  // A folder without words offers to write some, and shows a reader
   // none (ADR-0388 decision 5).
   const [writing, setWriting] = useState<string>();
   const keeps = useKeeps(env.files);
   const offersWords =
-    !!page.drawer &&
+    !!page.folder &&
     !preview &&
     writing !== page.id &&
     seen.length === 1 &&
     seen[0].type === "p" &&
     seen[0].text === "";
-  // Files let go anywhere on a drawer become its pages, whatever line
+  // Files let go anywhere on a folder become its pages, whatever line
   // they land on: caught before the lines are asked. Where they are not
   // taken they are held all the same, or the browser opens them.
-  const takesDrop = !!page.drawer && !readOnly && !!env.files && keeps;
-  const [folder, setFolder] = useState<string>();
+  const takesDrop = !!page.folder && !readOnly && !!env.files && keeps;
+  const [noDirectory, setNoDirectory] = useState<string>();
   const dragged = (e: DragEvent) =>
-    !!page.drawer && e.dataTransfer.types.includes("Files");
+    !!page.folder && e.dataTransfer.types.includes("Files");
   const access = grantsOf(pages, page);
   const visitors = here.filter(
     (who, i, all) => who !== viewer && all.indexOf(who) === i,
@@ -565,7 +565,7 @@ export function PageView({
       }}
       className="flex h-8 items-center rounded px-1.5 text-sm text-muted-foreground hover:bg-muted touch:h-11"
     >
-      {t("drawer.writeAbout")}
+      {t("folder.writeAbout")}
     </button>
   );
   return (
@@ -584,8 +584,8 @@ export function PageView({
         e.stopPropagation();
         if (!takesDrop) return;
         const dropped = droppedFiles(e.dataTransfer);
-        setFolder(dropped.folder ? page.id : undefined);
-        sendToDrawer(env, page.id, dropped.files);
+        setNoDirectory(dropped.directory ? page.id : undefined);
+        sendToFolder(env, page.id, dropped.files);
       }}
     >
       <PageHeader
@@ -664,7 +664,7 @@ export function PageView({
               page.reserved ? t("skills") : preview ? preview.title : page.title
             }
             label={t("title")}
-            placeholder={t(page.drawer ? "untitledDrawer" : "untitled")}
+            placeholder={t(page.folder ? "untitledFolder" : "untitled")}
             onChange={actions.setTitle}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -764,9 +764,9 @@ export function PageView({
 
         <div className="mt-6">{comments ? comments.over(lines) : lines}</div>
         {footer}
-        {folder === page.id && (
+        {noDirectory === page.id && (
           <p role="status" className="py-1 text-sm text-muted-foreground">
-            {t("drawer.noFolders")}
+            {t("folder.noDirectories")}
           </p>
         )}
 

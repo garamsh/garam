@@ -120,7 +120,7 @@ tags:
       to a group, with the unread state of each conversation (ADR-0274).
   - name: cowork
     description: >-
-      An organization's Cowork: a tree of drawers, pages, chat rooms,
+      An organization's Cowork: a tree of folders, pages, chat rooms,
       schedules, to-dos, files and canvases keyed by path, every node a
       markdown body plus properties and every change a version (ADR-0287).
   - name: product
@@ -12495,7 +12495,7 @@ paths:
           required: false
           description: >-
             List the organization's pages that changed last, the latest
-            first, rather than a page's children: no drawer, task, file
+            first, rather than a page's children: no folder, task, file
             under a page or page in the trash, and `parentTitle` where the
             caller may read the page above. Answered in one page of at most
             `pageSize` (20 where absent, at most 50) with no token; a caller
@@ -12556,7 +12556,7 @@ paths:
         properties its parent's sheet defines beside the built-in ones, each
         checked by its kind (400 `cowork.property`); its own sheet starts
         with no properties and a table, a board and a calendar, and with
-        `drawer` a list before them (400 `cowork.drawer` under a `parent` or
+        `folder` a list before them (400 `cowork.folder` under a `parent` or
         with another `kind`, ADR-0388). A page holds
         at most 5,000 children (409 `cowork.page_full`), nothing is made in
         the bots' memory here, and the organization's Cowork holds at most
@@ -12848,12 +12848,13 @@ paths:
         is given one. A child's value for a property that is gone, or for a
         select option that is gone, is no longer read. A sheet that does not
         hold is refused with 400 `cowork.sheet`, and a view that does not fit
-        it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out
+        it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out
         keeps the page's mark as it is, and `ownProperties` left out keeps
         the page's own definitions, which follow the same rules as its
         children's (ADR-0409). Marking a page under another, one of
         another kind or the page of the bots' memory is refused with 400
-        `cowork.drawer`; a page already marked is not (ADR-0388).
+        `cowork.folder`; a page already marked is not (ADR-0388). Where the
+        sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -26587,12 +26588,19 @@ components:
           type: string
           maxLength: 131072
           description: The body a new child starts with.
-        drawer:
+        folder:
           type: boolean
           description: >-
-            Marks the page a drawer, which a page at the top is drawn as
-            (ADR-0388). A sheet written without the field leaves the mark as
-            it is; `false` clears it.
+            Marks the page a folder, which a page at the top is drawn as
+            (ADR-0388). A sheet written without the mark, under this name or
+            `drawer`, leaves it as it is; `false` clears it.
+        drawer:
+          type: boolean
+          deprecated: true
+          description: >-
+            The name `folder` had before ADR-0439. Answered with the value of
+            `folder` and read where `folder` is absent; a sheet whose two
+            differ is refused with 400 `cowork.folder`.
     CoworkRun:
       type: object
       required: [bot, at, outcome]
@@ -26717,11 +26725,17 @@ components:
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
-        drawers:
+        folders:
           type: boolean
           description: >-
-            Sent `true` by a server that knows drawers (ADR-0388). Absent
-            means it is not known whether the server does.
+            Sent `true` by a server that knows folders (ADR-0388). Absent,
+            with `drawers` absent too, means it is not known whether the
+            server does.
+        drawers:
+          type: boolean
+          deprecated: true
+          description: >-
+            The name `folders` had before ADR-0439, sent with its value.
         partial:
           type: boolean
           description: >-
@@ -26749,12 +26763,19 @@ components:
           maxLength: 131072
         properties:
           $ref: '#/components/schemas/CoworkPropertyValues'
-        drawer:
+        folder:
           type: boolean
           description: >-
-            Makes the page a drawer: its sheet is marked and has a list as its
-            first view. Refused with 400 `cowork.drawer` under a `parent` or
+            Makes the page a folder: its sheet is marked and has a list as its
+            first view. Refused with 400 `cowork.folder` under a `parent` or
             with a `kind` other than `page` (ADR-0388).
+        drawer:
+          type: boolean
+          deprecated: true
+          description: >-
+            The name `folder` had before ADR-0439, read where `folder` is
+            absent; its refusal is `cowork.drawer`. A draft whose two differ
+            is refused with 400 `cowork.folder`.
     CoworkPageChange:
       type: object
       required: [version]

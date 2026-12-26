@@ -28,7 +28,16 @@ func TestOrgPages_ReadsTheTreeAndLeavesTheReservedAndWhatIsUnderItOut(t *testing
 	assert.Equal(t, []string{"/Plans", "/Notes", "a/Q1"}, titled(list.Pages))
 	assert.Equal(t, "edit", list.Pages[0].Role)
 	assert.Nil(t, list.Pages[0].Body, "a list asked for no bodies")
-	assert.True(t, list.Drawers)
+	assert.True(t, list.Folders)
+}
+
+func TestOrgPages_ReadsThatAServerKnowsFoldersByTheirNewName(t *testing.T) {
+	api := &coworkAPI{renamed: true}
+
+	list, err := api.client(t).OrgPages(t.Context(), "acme", false)
+
+	require.NoError(t, err)
+	assert.True(t, list.Folders)
 }
 
 func TestOrgPages_WalksEveryLevelOfAServerWithoutTheTree(t *testing.T) {
@@ -41,7 +50,7 @@ func TestOrgPages_WalksEveryLevelOfAServerWithoutTheTree(t *testing.T) {
 	assert.Equal(t, []string{"/Plans", "/Notes", "a/Q1"}, titled(list.Pages))
 	pages := list.Pages
 	assert.Equal(t, []int{1, 2, 1}, []int{pages[0].Order, pages[1].Order, pages[2].Order})
-	assert.False(t, list.Drawers, "a server that says nothing is not known to keep drawers")
+	assert.False(t, list.Folders, "a server that says nothing is not known to keep folders")
 }
 
 func TestOrgPageChildren_ReadsThoseOfOnePageAlone(t *testing.T) {

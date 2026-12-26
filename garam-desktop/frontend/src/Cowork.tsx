@@ -1,7 +1,7 @@
 import { CoworkProvider, type CoworkEnv } from "@garam/design/cowork/env/env";
 import type { Word as CoworkWord } from "@garam/design/cowork/env/words";
 import type { FilePort } from "@garam/design/cowork/files/port";
-import { drawerCommands } from "@garam/design/cowork/palette/drawer-commands";
+import { folderCommands } from "@garam/design/cowork/palette/folder-commands";
 import {
   Palette,
   type PaletteCommand,
@@ -24,7 +24,7 @@ import {
   childrenOf,
   countUnder,
 } from "@garam/design/cowork/tree/tree";
-import { sendToDrawer } from "@garam/design/cowork/files/drawer-uploads";
+import { sendToFolder } from "@garam/design/cowork/files/folder-uploads";
 import { useUploads } from "@garam/design/cowork/files/upload";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import { SkillsProvider } from "@garam/design/skills/env";
@@ -39,7 +39,7 @@ import { forgetHeld, useHeldScroll } from "@garam/design/hooks/use-held";
 import { cn } from "@garam/design/lib/utils";
 import { MenuProvider } from "@garam/design/menu/env";
 import { Button } from "@garam/design/ui/button";
-import { ArchiveIcon } from "lucide-react";
+import { FolderIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { CanvasImages } from "./canvasImages";
@@ -239,7 +239,7 @@ export type CoworkOpening =
         | "trash"
         | "page"
         | "top"
-        | "drawer"
+        | "folder"
         | NodeType.NodeChatRoom
         | NodeType.NodeSchedule
         | NodeType.NodeCanvas;
@@ -414,9 +414,9 @@ function SpaceCowork({
   }>();
   // The page just made, whose title takes the focus.
   const [made, setMade] = useState<string>();
-  // Whether the space keeps drawers: nothing that makes one is drawn
+  // Whether the space keeps folders: nothing that makes one is drawn
   // until it is known to.
-  const [drawers, setDrawers] = useState(false);
+  const [folders, setFolders] = useState(false);
   // An organization's skills, where its server has them.
   const skills = useSkills(core.skills, owner, space);
   const skillsEnv = useSkillsEnv();
@@ -426,7 +426,7 @@ function SpaceCowork({
   );
   // The skills' row is open while the organization has made none.
   const [starting, setStarting] = useState(false);
-  // The + is open, at the drawer's default type or the one asked for.
+  // The + is open, at the folder's default type or the one asked for.
   const [adding, setAdding] = useState<{ type?: NodeType }>();
   const [gone, setGone] = useState<Undoable>();
   const [sharing, setSharing] = useState<PageSharing>();
@@ -441,11 +441,11 @@ function SpaceCowork({
         if (sent !== loads.current) return;
         setPages(Object.fromEntries(list.map((p) => [p.id, p])));
         setRead(true);
-        setDrawers(port.drawers());
+        setFolders(port.folders());
       },
       (error: unknown) => {
         if (sent !== loads.current) return;
-        setDrawers(false);
+        setFolders(false);
         setFailure(t("cowork.readFailed", { reason: message(error, t) }));
       },
     );
@@ -456,12 +456,12 @@ function SpaceCowork({
     pins.refresh();
   };
   useEffect(load, [load]);
-  // A file sent into a drawer is a new page, and the drawer may not be
+  // A file sent into a folder is a new page, and the folder may not be
   // the one open. The pages are read once, when nothing is on its way
   // any more: a finished file keeps its line until the order of its
   // batch is mended.
   const sending = useUploads(keptFor(core, space, owner).files).some(
-    (s) => s.drawer && s.state !== "failed" && s.state !== "cancelFailed",
+    (s) => s.folder && s.state !== "failed" && s.state !== "cancelFailed",
   );
   const sent = useRef(sending);
   useEffect(() => {
@@ -508,8 +508,8 @@ function SpaceCowork({
         return void newPage(current);
       case "top":
         return void newPage(null);
-      case "drawer":
-        return void newDrawer();
+      case "folder":
+        return void newFolder();
       default:
         setAdding({ type: opening.ask });
     }
@@ -578,7 +578,7 @@ function SpaceCowork({
     const from = pages[id]?.parent ?? null;
     const row = childrenOf(pages, from);
     const after = row[row.findIndex((p) => p.id === id) - 1]?.id;
-    const drawerNested = !!pages[id]?.drawer && parent !== null;
+    const folderNested = !!pages[id]?.folder && parent !== null;
     void write(
       (async () => {
         const changesAccess =
@@ -590,7 +590,7 @@ function SpaceCowork({
         );
         const notice = movedNotice(
           env.t,
-          { changesAccess, drawerNested },
+          { changesAccess, folderNested },
           (port.stored(id)?.role as Role) || null,
           parent ? pages[parent]?.title || t("cowork.untitled") : title,
         );
@@ -608,21 +608,21 @@ function SpaceCowork({
       })(),
     );
   };
-  // A server that knows no drawers leaves a page behind, and is said
+  // A server that knows no folders leaves a page behind, and is said
   // so.
-  const drawerRefused = (error: unknown) => {
-    if ((error as { code?: string }).code !== "cowork.drawer_unknown")
+  const folderRefused = (error: unknown) => {
+    if ((error as { code?: string }).code !== "cowork.folder_unknown")
       throw error;
     changed();
-    setFailure(t("cowork.noDrawers"));
+    setFailure(t("cowork.noFolders"));
   };
-  const newDrawer = () => {
+  const newFolder = () => {
     const last = childrenOf(pages, null).at(-1)?.id;
     return write(
-      port.createPage(null, last, { drawer: true }).then((page) => {
+      port.createPage(null, last, { folder: true }).then((page) => {
         setMade(page.id);
         go(page.id);
-      }, drawerRefused),
+      }, folderRefused),
     );
   };
 
@@ -630,7 +630,7 @@ function SpaceCowork({
   const current = place.at === "page" ? place.id : null;
   // What the core marks: a page of that kind, not a file, a room or a
   // canvas, and no to-do or schedule (ADR-0410).
-  const mayBeDrawer = (p: Page) =>
+  const mayBeFolder = (p: Page) =>
     port.stored(p.id)?.kind === "page" &&
     !["assignee", "status", "accountable", "when"].some((id) => id in p.values);
   // The palette runs what the tree's button and a row's menu do
@@ -640,28 +640,28 @@ function SpaceCowork({
   const marked =
     shown &&
     !shown.trashed &&
-    (shown.drawer || mayBeDrawer(shown)) &&
+    (shown.folder || mayBeFolder(shown)) &&
     canEdit((port.stored(shown.id)?.role as Role) ?? null)
       ? shown
       : null;
-  const drawn = useRef({ newDrawer, pages });
-  drawn.current = { newDrawer, pages };
+  const drawn = useRef({ newFolder, pages });
+  drawn.current = { newFolder, pages };
   useEffect(() => {
-    if (!drawers) return;
+    if (!folders) return;
     offerCommands?.(
-      drawerCommands(
+      folderCommands(
         (word, vars) => t(`cowork.ui.${word}` as Word, vars),
         marked,
         {
-          newDrawer: () => void drawn.current.newDrawer(),
-          setDrawer: (id, on) =>
-            port.setDrawer &&
-            void write(port.setDrawer(id, on).catch(drawerRefused)),
+          newFolder: () => void drawn.current.newFolder(),
+          setFolder: (id, on) =>
+            port.setFolder &&
+            void write(port.setFolder(id, on).catch(folderRefused)),
         },
       ),
     );
     return () => offerCommands?.();
-  }, [drawers, marked?.id, marked?.drawer, marked?.parent, offerCommands, t]);
+  }, [folders, marked?.id, marked?.folder, marked?.parent, offerCommands, t]);
   const currentNode = nodes.find((n) => n.id === current);
   const pinned = (pins.data ?? []).flatMap((id) =>
     pages[id] ? [pages[id]] : [],
@@ -806,7 +806,7 @@ function SpaceCowork({
           }}
           favorites={pinned.map((p) => ({
             id: p.id,
-            icon: p.drawer ? ArchiveIcon : kindIcon(port.stored(p.id)?.kind),
+            icon: p.folder ? FolderIcon : kindIcon(port.stored(p.id)?.kind),
             title: p.title,
             current: current === p.id,
             onSelect: () => go(p.id),
@@ -873,17 +873,17 @@ function SpaceCowork({
                 iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
                 onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
                 onTrash={(id) => void trashFromTree(id)}
-                onDrawer={
-                  drawers
+                onFolder={
+                  folders
                     ? (id, on) =>
-                        port.setDrawer &&
-                        void write(port.setDrawer(id, on).catch(drawerRefused))
+                        port.setFolder &&
+                        void write(port.setFolder(id, on).catch(folderRefused))
                     : undefined
                 }
-                mayBeDrawer={mayBeDrawer}
-                onFiles={(id, files, folder) => {
-                  if (folder) setFailure(env.t("drawer.noFolders"));
-                  sendToDrawer(env, id, files);
+                mayBeFolder={mayBeFolder}
+                onFiles={(id, files, directory) => {
+                  if (directory) setFailure(env.t("folder.noDirectories"));
+                  sendToFolder(env, id, files);
                 }}
               />,
             )}

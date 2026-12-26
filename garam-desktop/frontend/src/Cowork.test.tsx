@@ -828,11 +828,11 @@ test("a view looked at is the person's own until it is made the page's", async (
   );
 });
 
-test("a list made a drawer's view is written on its sheet, over the one there", async () => {
-  const { space, drawer } = await withDrawer(coworkNode("Readme"));
+test("a list made a folder's view is written on its sheet, over the one there", async () => {
+  const { space, folder } = await withFolder(coworkNode("Readme"));
   space.nodes.push(coworkNode("Papers/Zoo"));
   const views = async () =>
-    (await space.pages.get(drawer)).sheet.views?.map((v) => String(v.layout));
+    (await space.pages.get(folder)).sheet.views?.map((v) => String(v.layout));
   show(space);
   fireEvent.click(await row("Papers"));
   const makeDefault = async (view: string) => {
@@ -1239,7 +1239,7 @@ test("the share dialog's link box publishes an organization's page and takes it 
 });
 
 // The files a space keeps, as a drop reaches it: what was started is
-// recorded, and a finished file becomes a page of its drawer.
+// recorded, and a finished file becomes a page of its folder.
 const dropped = (space: ReturnType<typeof fakeCowork>) => {
   const started: { name: string; parent: string }[] = [];
   const files = {
@@ -1264,8 +1264,8 @@ const dropped = (space: ReturnType<typeof fakeCowork>) => {
     putPart: async () => {},
     finishUpload: async (name: string) => {
       const { parent } = started.find((s) => s.name === name)!;
-      const drawer = space.nodes.find((n) => n.id === parent)!;
-      const made = coworkNode(`${drawer.path}/${name}`, NodeType.NodeFile);
+      const folder = space.nodes.find((n) => n.id === parent)!;
+      const made = coworkNode(`${folder.path}/${name}`, NodeType.NodeFile);
       space.nodes.push(made);
       return {
         page: made.id,
@@ -1279,35 +1279,35 @@ const dropped = (space: ReturnType<typeof fakeCowork>) => {
   return { files, started };
 };
 
-// A space with a drawer made through the pages' own door, so that it
+// A space with a folder made through the pages' own door, so that it
 // carries the mark the core would give it.
-const withDrawer = async (...nodes: ReturnType<typeof coworkNode>[]) => {
+const withFolder = async (...nodes: ReturnType<typeof coworkNode>[]) => {
   const space = fakeCowork(nodes);
-  const drawer = await space.pages.createDrawer(nodes.at(-1)?.id ?? "");
-  await space.pages.change(drawer.id, {
+  const folder = await space.pages.createFolder(nodes.at(-1)?.id ?? "");
+  await space.pages.change(folder.id, {
     title: "Papers",
     body: null,
-    version: drawer.version,
+    version: folder.version,
   });
-  return { space, drawer: drawer.id };
+  return { space, folder: folder.id };
 };
 
-test("the menu's new drawer makes one at the top, ready to name", async () => {
+test("the menu's new folder makes one at the top, ready to name", async () => {
   const space = sample();
-  const createDrawer = vi.spyOn(space.pages, "createDrawer");
+  const createFolder = vi.spyOn(space.pages, "createFolder");
   const ask = show(space);
   await row("Readme");
 
-  act(() => ask({ ask: "drawer" }));
+  act(() => ask({ ask: "folder" }));
 
-  await waitFor(() => expect(createDrawer).toHaveBeenCalledOnce());
+  await waitFor(() => expect(createFolder).toHaveBeenCalledOnce());
   const title = await screen.findByRole("textbox", { name: "Title" });
   await waitFor(() => expect(document.activeElement).toBe(title));
-  expect(await row("Untitled drawer")).toBeTruthy();
+  expect(await row("Untitled folder")).toBeTruthy();
 });
 
-test("files dropped on a drawer's row are sent into it, and a folder is said not to be", async () => {
-  const { space, drawer } = await withDrawer(coworkNode("Readme"));
+test("files dropped on a folder's row are sent into it, and a directory is said not to be", async () => {
+  const { space, folder } = await withFolder(coworkNode("Readme"));
   const { files, started } = dropped(space);
   render(
     <Cowork
@@ -1340,20 +1340,22 @@ test("files dropped on a drawer's row are sent into it, and a folder is said not
   });
 
   await waitFor(() =>
-    expect(started).toEqual([{ name: "scan.pdf", parent: drawer }]),
+    expect(started).toEqual([{ name: "scan.pdf", parent: folder }]),
   );
-  expect(await screen.findByText("Folders can't be added")).toBeTruthy();
-  // The file is listed by its drawer and left out of the tree.
+  expect(
+    await screen.findByText("Folders on this PC can't be added"),
+  ).toBeTruthy();
+  // The file is listed by its folder and left out of the tree.
   fireEvent.click(await row("Papers"));
   expect(await screen.findByText("scan.pdf")).toBeTruthy();
   expect(within(screen.getByRole("tree")).queryByText("scan.pdf")).toBeNull();
 });
 
-test("a row moved out of a shared drawer says what changed and goes back", async () => {
-  const { space, drawer } = await withDrawer(coworkNode("Readme"));
+test("a row moved out of a shared folder says what changed and goes back", async () => {
+  const { space, folder } = await withFolder(coworkNode("Readme"));
   const inside = coworkNode("Papers/Minutes");
   space.nodes.push(inside);
-  await space.setShares(drawer, [
+  await space.setShares(folder, [
     { recipient: "grn:acme/iam/user/bob", role: ShareRole.RoleComment },
   ]);
   show(space);
@@ -1378,8 +1380,8 @@ test("a row moved out of a shared drawer says what changed and goes back", async
   );
 });
 
-test("a drawer's list takes the picked order from the core", async () => {
-  const { space } = await withDrawer(coworkNode("Readme"));
+test("a folder's list takes the picked order from the core", async () => {
+  const { space } = await withFolder(coworkNode("Readme"));
   space.nodes.push(coworkNode("Papers/Zoo"), coworkNode("Papers/Ant"));
   const queryView = vi.spyOn(space.pages, "queryView");
   show(space);
@@ -1402,8 +1404,8 @@ test("a drawer's list takes the picked order from the core", async () => {
   });
 });
 
-test("the order picked for a drawer's list is kept on this PC", async () => {
-  const { space } = await withDrawer(coworkNode("Readme"));
+test("the order picked for a folder's list is kept on this PC", async () => {
+  const { space } = await withFolder(coworkNode("Readme"));
   space.nodes.push(coworkNode("Papers/Zoo"), coworkNode("Papers/Ant"));
   show(space);
   fireEvent.click(await row("Papers"));
@@ -1425,22 +1427,22 @@ test("the order picked for a drawer's list is kept on this PC", async () => {
   );
 });
 
-test("a drawer's find button searches the pages below it and opens one", async () => {
-  const { space, drawer } = await withDrawer(coworkNode("Readme"));
+test("a folder's find button searches the pages below it and opens one", async () => {
+  const { space, folder } = await withFolder(coworkNode("Readme"));
   space.nodes.push(coworkNode("Papers/Minutes"));
   const search = vi.spyOn(space.pages, "search");
   show(space);
   fireEvent.click(await row("Papers"));
 
   fireEvent.click(
-    await screen.findByRole("button", { name: "Find in this drawer" }),
+    await screen.findByRole("button", { name: "Find in this folder" }),
   );
   fireEvent.change(await screen.findByRole("combobox"), {
     target: { value: "min" },
   });
   fireEvent.click(await screen.findByRole("option", { name: "Minutes" }));
 
-  expect(search).toHaveBeenCalledWith(drawer, "min");
+  expect(search).toHaveBeenCalledWith(folder, "min");
   await waitFor(() =>
     expect(
       screen.getByRole<HTMLInputElement>("textbox", { name: "Title" })
@@ -1449,7 +1451,7 @@ test("a drawer's find button searches the pages below it and opens one", async (
   );
 });
 
-test("the palette is offered the drawer commands for the page open", async () => {
+test("the palette is offered the folder commands for the page open", async () => {
   const space = sample();
   const offered = vi.fn();
   render(
@@ -1464,18 +1466,18 @@ test("the palette is offered the drawer commands for the page open", async () =>
   );
   const labels = () =>
     offered.mock.lastCall?.[0]?.map((one: { label: string }) => one.label);
-  await waitFor(() => expect(labels()).toEqual(["New drawer"]));
+  await waitFor(() => expect(labels()).toEqual(["New folder"]));
 
   fireEvent.click(await row("Readme"));
   await waitFor(() =>
-    expect(labels()).toEqual(["New drawer", "Make it a drawer"]),
+    expect(labels()).toEqual(["New folder", "Make it a folder"]),
   );
 
-  const setDrawer = vi.spyOn(space.pages, "setSheet");
+  const setFolder = vi.spyOn(space.pages, "setSheet");
   offered.mock.lastCall![0][1].run();
-  await waitFor(() => expect(setDrawer).toHaveBeenCalled());
+  await waitFor(() => expect(setFolder).toHaveBeenCalled());
   await waitFor(() =>
-    expect(labels()).toEqual(["New drawer", "Make it a page"]),
+    expect(labels()).toEqual(["New folder", "Make it a page"]),
   );
 });
 
@@ -1505,7 +1507,7 @@ test.each([
       properties: { when: { start: "2026-12-24" } } as never,
     }),
   ],
-])("the palette offers no drawer mark on %s", async (_, as) => {
+])("the palette offers no folder mark on %s", async (_, as) => {
   const space = sample();
   const { list, get } = space.pages;
   space.pages.list = async (trashed) => {
@@ -1536,11 +1538,11 @@ test.each([
   await waitFor(() =>
     expect(
       offered.mock.lastCall?.[0]?.map((one: { label: string }) => one.label),
-    ).toEqual(["New drawer"]),
+    ).toEqual(["New folder"]),
   );
 });
 
-test("the palette offers no drawer mark on a page opened in the trash", async () => {
+test("the palette offers no folder mark on a page opened in the trash", async () => {
   // Trashed by someone else: the read of the page says so.
   const space = sample();
   const { list, get } = space.pages;
@@ -1574,7 +1576,7 @@ test("the palette offers no drawer mark on a page opened in the trash", async ()
 
   expect(
     offered.mock.lastCall?.[0]?.map((one: { label: string }) => one.label),
-  ).toEqual(["New drawer"]);
+  ).toEqual(["New folder"]);
 });
 
 // The ⋯ of a tree row, opened: its menu.
@@ -1586,32 +1588,32 @@ const rowMenu = async (name: string) => {
   return screen.findByRole("menu");
 };
 
-test("a space not known to keep drawers offers no way to make one", async () => {
+test("a space not known to keep folders offers no way to make one", async () => {
   const space = sample();
   const { list } = space.pages;
   space.pages.list = async (trashed) => ({
     ...(await list(trashed)),
-    drawers: false,
+    folders: false,
   });
   show(space);
 
   // Asked before the menu opens, which hides the rest of the screen.
   await row("Readme");
-  expect(screen.queryByRole("button", { name: "New drawer" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "New folder" })).toBeNull();
   const menu = await rowMenu("Readme");
   expect(
-    within(menu).queryByRole("menuitem", { name: "Make it a drawer" }),
+    within(menu).queryByRole("menuitem", { name: "Make it a folder" }),
   ).toBeNull();
 });
 
-test("only a page is offered to be made a drawer", async () => {
+test("only a page is offered to be made a folder", async () => {
   show(
     fakeCowork([
       coworkNode("Readme", NodeType.NodePage),
       coworkNode("Scan.pdf", NodeType.NodeFile),
     ]),
   );
-  const offered = { name: "Make it a drawer" };
+  const offered = { name: "Make it a folder" };
 
   const file = await rowMenu("Scan.pdf");
   expect(within(file).queryByRole("menuitem", offered)).toBeNull();
@@ -1621,8 +1623,8 @@ test("only a page is offered to be made a drawer", async () => {
   expect(within(page).getByRole("menuitem", offered)).toBeTruthy();
 });
 
-test("files sent into a drawer have the pages read once, after the last", async () => {
-  const { space } = await withDrawer(coworkNode("Readme"));
+test("files sent into a folder have the pages read once, after the last", async () => {
+  const { space } = await withFolder(coworkNode("Readme"));
   const { files, started } = dropped(space);
   const list = vi.spyOn(space.pages, "list");
   render(
@@ -1634,10 +1636,10 @@ test("files sent into a drawer have the pages read once, after the last", async 
       title="You"
     />,
   );
-  const drawer = await row("Papers");
+  const folder = await row("Papers");
   const before = list.mock.calls.length;
 
-  fireEvent.drop(drawer, {
+  fireEvent.drop(folder, {
     dataTransfer: {
       types: ["Files"],
       items: [],

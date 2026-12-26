@@ -240,7 +240,7 @@ export function PageScreen({
     ...p.page,
     ...(pages[id] && { parent: pages[id].parent }),
     ...(shown.picked && { collection: true }),
-    // A drawer shows its collection before there is anything in it.
+    // A folder shows its collection before there is anything in it.
     ...(node?.type === NodeType.NodeDrawer && { collection: true }),
     ...(p.shares.length > 0 && { share: p.shares }),
     ...(sharing?.listedOnly && { restricted: true, share: p.shares }),
@@ -468,11 +468,11 @@ export function PageScreen({
     if (now) p.adopt(port.page(now));
   };
   // Makes a view the one the page opens with: the sheet's first, for
-  // everyone. A server that knows no drawers holds no list view, so
+  // everyone. A server that knows no folders holds no list view, so
   // there a list is kept on this PC.
   const opensWith = (next: ViewType) => {
     shown.showView(next);
-    if (next === "list" && !port.drawers()) return choose({ view: next });
+    if (next === "list" && !port.folders()) return choose({ view: next });
     port.choose(id, { view: undefined });
     quietly(
       changeSheet(id, (sheet) => {

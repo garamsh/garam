@@ -48,10 +48,10 @@ export function Create(space: string, parent: string, after: string): $Cancellab
 }
 
 /**
- * CreateDrawer makes a blank drawer at the top after the sibling after.
+ * CreateFolder makes a blank folder at the top after the sibling after.
  */
-export function CreateDrawer(space: string, after: string): $CancellablePromise<document$0.CoworkPage> {
-    return $Call.ByID(2821198856, space, after);
+export function CreateFolder(space: string, after: string): $CancellablePromise<document$0.CoworkPage> {
+    return $Call.ByID(1937963733, space, after);
 }
 
 /**

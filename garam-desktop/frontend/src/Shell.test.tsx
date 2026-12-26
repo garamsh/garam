@@ -559,7 +559,7 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
       ["New chat roomCowork", "false"],
     ]);
   });
-  // A drawer is found too, as the menu shows it among the pages.
+  // A folder is found too, as the menu shows it among the pages.
   typeIn("plans");
   expect(options()).toEqual([["PlansCowork", "true"]]);
   typeIn("zzz");
@@ -786,7 +786,7 @@ test("Cowork's menu makes a page and goes home, and its row to the trash", async
   );
   expect(
     (await screen.findAllByRole("menuitem")).map((one) => one.textContent),
-  ).toEqual(["New drawer", "Trash"]);
+  ).toEqual(["New folder", "Trash"]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Trash" }));
   expect(await screen.findByText("The trash is empty")).toBeDefined();
 });
@@ -844,10 +844,10 @@ test("Cowork's search finds its pages and nothing else", async () => {
 });
 
 // What has the focus once the row's menu entered Cowork: the way back,
-// or the title of the drawer it made.
+// or the title of the folder it made.
 test.each([
   ["Trash", "button", "Back"],
-  ["New drawer", "textbox", "Title"],
+  ["New folder", "textbox", "Title"],
 ])(
   "keeps the focus where the row's menu enters Cowork by %s",
   async (item, role, name) => {

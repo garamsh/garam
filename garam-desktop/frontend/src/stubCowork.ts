@@ -176,10 +176,10 @@ function fakePages(space: {
       pages: space.nodes
         .filter((n) => (inTrash ? trashed(n) : !hidden(n)))
         .map((n) => stored(n, false)),
-      drawers: true,
+      folders: true,
     }),
     get: async (id) => stored(find(id)),
-    createDrawer: async (after) => {
+    createFolder: async (after) => {
       made += 1;
       const n = coworkNode(`untitled-${made}`, NodeType.NodePage, {
         id: `made-${made}`,
@@ -187,7 +187,7 @@ function fakePages(space: {
       });
       space.nodes.push(n);
       place(n.id, after);
-      sheets.set(n.id, { drawer: true, properties: [], views: [] } as Sheet);
+      sheets.set(n.id, { folder: true, properties: [], views: [] } as Sheet);
       return stored(find(n.id));
     },
     create: async (parent, after) => {
@@ -475,7 +475,7 @@ export function fakeCowork(
       const parent = space.nodes.find((n) => n.path === draft.parent);
       const path = draft.parent ? `${draft.parent}/${draft.name}` : draft.name;
       if (space.nodes.some((n) => n.path === path))
-        throw new Error("This drawer already holds an item with that name.");
+        throw new Error("This folder already holds an item with that name.");
       made += 1;
       const n = coworkNode(
         path,

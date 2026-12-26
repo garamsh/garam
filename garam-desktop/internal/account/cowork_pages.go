@@ -69,7 +69,7 @@ func answeredPage(err error, resp *http.Response, body []byte, p *platformsdk.Co
 }
 
 // orgPageList reads every page of one listing, and says whether the
-// server sent word that it knows drawers.
+// server sent word that it knows folders.
 func (c *Client) orgPageList(ctx context.Context, org string, params platformsdk.ListCoworkPagesParams) (document.CoworkPageList, error) {
 	out := document.CoworkPageList{Pages: []document.CoworkPage{}}
 	api, err := c.session.SignedIn(ctx)
@@ -84,7 +84,7 @@ func (c *Client) orgPageList(ctx context.Context, org string, params platformsdk
 		if resp.JSON200 == nil {
 			return out, refusal(resp.HTTPResponse, resp.Body)
 		}
-		out.Drawers = out.Drawers || knowsDrawers(*resp.JSON200)
+		out.Folders = out.Folders || knowsFolders(*resp.JSON200)
 		for _, p := range resp.JSON200.Pages {
 			if hidden(p) {
 				continue
@@ -102,8 +102,9 @@ func (c *Client) orgPageList(ctx context.Context, org string, params platformsdk
 	}
 }
 
-func knowsDrawers(l platformsdk.CoworkPageList) bool {
-	return l.Drawers != nil && *l.Drawers
+func knowsFolders(l platformsdk.CoworkPageList) bool {
+	// A server from before ADR-0439 says `drawers` alone.
+	return l.Folders != nil && *l.Folders || l.Drawers != nil && *l.Drawers //nolint:staticcheck // the old name
 }
 
 // hidden says p is a reserved page the screens do not show: every one
@@ -137,7 +138,7 @@ func (c *Client) orgPageTree(ctx context.Context, org string) (document.CoworkPa
 	if len(resp.JSON200.Pages) >= treeBound {
 		return out, false, nil
 	}
-	out = document.CoworkPageList{Pages: []document.CoworkPage{}, Drawers: knowsDrawers(*resp.JSON200)}
+	out = document.CoworkPageList{Pages: []document.CoworkPage{}, Folders: knowsFolders(*resp.JSON200)}
 	// What is under a hidden page is left out with it: a parent comes
 	// before its children.
 	reserved := map[string]bool{}
@@ -240,15 +241,16 @@ func (c *Client) OrgCreatePage(ctx context.Context, org, parent, after string) (
 	return answeredPage(nil, resp.HTTPResponse, resp.Body, resp.JSON201)
 }
 
-// OrgCreateDrawer makes a blank drawer at the top after the sibling
+// OrgCreateFolder makes a blank folder at the top after the sibling
 // after.
-func (c *Client) OrgCreateDrawer(ctx context.Context, org, after string) (document.CoworkPage, error) {
+func (c *Client) OrgCreateFolder(ctx context.Context, org, after string) (document.CoworkPage, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.CoworkPage{}, err
 	}
-	drawer := true
-	resp, err := api.CreateCoworkPageWithResponse(ctx, org, platformsdk.CoworkPageDraft{Drawer: &drawer, After: optional(after)})
+	// Both names, so that a server from before ADR-0439 makes a folder too.
+	marked := true
+	resp, err := api.CreateCoworkPageWithResponse(ctx, org, platformsdk.CoworkPageDraft{Folder: &marked, Drawer: &marked, After: optional(after)})
 	if err != nil {
 		return answeredPage(err, nil, nil, nil)
 	}

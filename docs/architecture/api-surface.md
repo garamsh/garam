@@ -966,10 +966,16 @@ The browser listener's contract is versioned by its paths
   `ownProperties`, which a write that leaves it out keeps. Not built in
   garam-server until it pins the revision that carries the field.
 - **A sheet's views do not change what its page is, and a to-do or a
-  schedule is not marked a drawer**
+  schedule is not marked a folder**
   ([ADR-0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)). Not
   built in garam-server until it pins the revision that carries the
   rule.
+- **A drawer is called a folder**
+  ([ADR-0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)):
+  `folder`, `folders` and `cowork.folder`, with `drawer`, `drawers` and
+  `cowork.drawer` still taken and answered, deprecated. A sealed sheet
+  holds the mark under both. A folder at any depth, and whether a move
+  changes who can see, asked before it, are decided and not built.
 - **A page's layout is in its body's lines**
   ([ADR-0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)):
   `listCoworkPageBlocks` answers a mark line as any line,

@@ -9,15 +9,15 @@ import type { TreeMove } from "./page-tree";
 // let back, so anyone else is told a manager can move it.
 export function movedNotice(
   t: ReturnType<typeof useT>["t"],
-  move: Pick<TreeMove, "changesAccess" | "drawerNested">,
+  move: Pick<TreeMove, "changesAccess" | "folderNested">,
   role: Role | null,
   place: string,
 ): { text: string; undo: boolean } | null {
-  if (!move.changesAccess && !move.drawerNested) return null;
+  if (!move.changesAccess && !move.folderNested) return null;
   const undo = !move.changesAccess || role === "manage";
   const said = [
     move.changesAccess && t("moved.access", { place }),
-    move.drawerNested && t("moved.nested"),
+    move.folderNested && t("moved.nested"),
     !undo && t("moved.manager"),
   ];
   return { text: said.filter(Boolean).join(". "), undo };

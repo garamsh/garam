@@ -86,7 +86,7 @@ edges no workspace file declares.
     ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md));
   - `lib/cowork/`, the rules of a Cowork page the platform and the
     desktop app's personal store both apply: the kinds of a property
-    and their checks, a page's sheet, which sheets make a page a drawer
+    and their checks, a page's sheet, which sheets make a page a folder
     ([ADR-0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)),
     what a page's values name (what its parent defines and what it
     defines for itself,

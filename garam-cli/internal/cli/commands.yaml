@@ -21,6 +21,7 @@ exclude:
   getMyDeletion: only a browser session may call it (ADR-0420)
   requestMyDeletion: only a browser session may call it (ADR-0420)
   cancelMyDeletion: only a browser session may call it (ADR-0420)
+  checkIamPolicy: an editor asks it as a person types a policy, and a save answers the same refusals (ADR-0438)
   watchBot: a server-sent event stream the console renders, not an answer a command prints
   streamCoworkLive: a server-sent event stream the editor renders, not an answer a command prints
   streamPresence: a server-sent event stream the apps draw, not an answer a command prints

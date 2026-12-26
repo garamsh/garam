@@ -9,6 +9,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -22,6 +23,9 @@ import (
 // read.
 func (s *service) callHub(ctx context.Context, c Call, limited bool, standing error) Answer {
 	place := hubtool.Place{Messages: messagesAs{service: s, call: c, limited: limited}}
+	if s.cards != nil {
+		place.Asks = asksAs{service: s, call: c, limited: limited}
+	}
 	switch {
 	case !limited:
 		place.Contacts = personalContacts{service: s, bot: c.Bot}
@@ -113,6 +117,7 @@ func (m messagesAs) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, 
 	}
 	out := hubtool.Sent{ID: made.ID, State: string(made.State)}
 	if made.State == message.StateHeld {
+		m.service.heldCard(ctx, m.call.Bot, ask.RefHeldMessage, made.ID)
 		out.Note = "held for the owner's approval: it goes when the owner approves it, and not if they refuse it"
 	}
 	return out, nil

@@ -606,19 +606,52 @@ The app around them is [desktop-app.md](./desktop-app.md).
   asked. Only then does the hub call the server, with the token it
   reads from the keyring, and hand the bot the answer; no token reaches
   the daemon, the list, the arguments or the answer by the hub's doing.
-  `list_connectors` tells a bot which connectors it is given, and
-  `ask_for_connector` asks the owner for one it is not, refused with
-  `needs-grant` until the owner gives it. `ask_owner` puts a question
-  with buttons of the bot's words to the owner in a task of the personal
-  Cowork, the one the bot names or a new one it asked for (ADR 0377
-  decision 15), named by its title or the question's start. The same
-  question and buttons, while they wait for the owner, are answered with
-  the task they wait in and not asked again.
-  **Decided, not built:** `ask_in_chat` takes the place of `ask_owner`
-  and `ask_for_connector`. The hub keeps a card, the chat and the Inbox
-  draw that one record, and a press answers it, does what the hub
-  looked up and gives the bot its next turn in one step
+  `list_connectors` tells a bot which connectors it is given.
+- **A bot asks its owner with one tool, `ask_in_chat`**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
+  `internal/ask/` keeps each question as a card in the hub's database.
+  - A bot asks only from a task of the owner's chat with it
+    (`message.OfOwnersChat`, an automation's firing included), once a
+    task. A new card takes back the open one before it, held sends
+    apart, and a unique index holds a bot to one.
+  - `choose` carries the bot's labels, `contact` IDs among those the bot
+    can write to, and `connector` points at the request for that
+    connector. A registered bot is offered `choose` and `contact`. With
+    a `task` the question is asked on the task page (ADR 0377 decision
+    4), and the card draws that question.
+  - The hub makes a `send` card of a mail, task or comment held in such
+    a task. It names the recipient and shows the whole of what is sent.
+    One held outside a chat waits in the Inbox alone.
+  - What a press does is the row's `effect`, which no screen or bot is
+    told, and the card's facts are what the hub looked up. The revision
+    is a digest of both. A press reads the facts again: where they
+    changed it is refused and the new card shown, and where the target
+    is gone the card is withdrawn.
+  - Keeping the answer, a grant, a release or refusal of a held mail and
+    the owner's next message are one transaction. A held task or
+    comment and a task's question are kept outside the database: the
+    press is made first, in the store that records how far it got, and
+    the answer after it.
+  - The bot goes on once the last open card of the asking task is
+    answered. The message is the owner's and says in words what was
+    chosen; the hub's note before it quotes the bot's labels. It copies
+    `Own` and `Automation` of the asking message, so the same allow list
+    and the same holds apply, and picking a contact grants nothing.
+    A press starts the turn of a bot signed in with a subscription too.
+  - A message the owner writes beside an open card leaves it open, and
+    the bot is told it still waits. Deleting the chat or retiring the
+    bot refuses what open cards point at and drops the cards.
+  - `MessageService` lists what waits as `Cards` and `OpenCards` and
+    answers with `AnswerCard`, which no tool calls. `HeldMessages`,
+    `HeldTasks`, `HeldComments` and `GrantRequests` leave out what an
+    open card points at, so one question is listed once.
+  - `ask_owner` and `ask_for_connector` are listed to no bot. A call by
+    either name, from a conversation that knew them, asks with a card
+    where the task may, and else goes as it did: `ask_owner` puts a
+    question with buttons to the owner in a task of the personal Cowork
+    (ADR 0377 decision 15), and `ask_for_connector` files the request.
+    An automation that allows one of the old names allows that kind of
+    `ask_in_chat`.
 - The hub keeps no products, processes, items or orders. They live on the
   platform and a registered bot works them through `internal/bottool/`'s
   `Board`, which `internal/account/` implements with the platform SDK
@@ -1119,7 +1152,7 @@ hub decides is how a bot reaches them:
     `running` or `unknown` nothing more waits and the bot is told which.
   - Held tasks are kept sealed with the personal Cowork's files (ADR
     0371), and none is held while the Cowork is locked (ADR 0385). The
-    Inbox does not show them yet.
+    Inbox lists them.
   - A bot registered with an organization is given no task of the
     personal Cowork, which it could not see.
 - **Tasks in the Inbox are decided and not built**
@@ -1171,7 +1204,7 @@ hub decides is how a bot reaches them:
     units each), is dropped with the reason. The same comment called for
     again is held to the rule of the same task. One cut short on a page
     whose comments do not open is answered as `unknown` until they do,
-    and stops nothing else that waits. The Inbox does not show them yet.
+    and stops nothing else that waits. The Inbox lists them.
 - **`list_inbox` answers a bot's notices beside its mail**: who
   mentioned it, who replied where it wrote, and what a task tells it,
   from `document.TaskService` for the personal Cowork and from

@@ -1,6 +1,7 @@
 package bottool_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -59,6 +60,8 @@ type messages struct {
 	// bot reach, as bot and whom.
 	held    *bottool.HeldTasks
 	allowed [][2]string
+	// state is what a send is kept as, sent where empty.
+	state message.State
 }
 
 func (m *messages) allow(_ context.Context, bot, to string) error {
@@ -103,7 +106,7 @@ func (m *messages) Send(_ context.Context, d message.Draft) (message.Message, er
 	if m.refuse != nil {
 		return message.Message{}, m.refuse
 	}
-	return message.Message{ID: "m1", State: message.StateSent}, nil
+	return message.Message{ID: "m1", State: cmp.Or(m.state, message.StateSent)}, nil
 }
 
 func (m *messages) Inbox(context.Context, string) ([]message.Mail, error) { return m.inbox, nil }
@@ -188,7 +191,7 @@ func names(tools []bottool.Tool) []string {
 // hubTools is the names of the hub's own tools.
 var hubTools = append([]string{
 	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListContacts, bottool.FindContacts,
-	bottool.ListConnectors, bottool.AskForConnector, bottool.AskOwner, bottool.ApplyForSeat, bottool.ListSecrets, bottool.SendWithSecret,
+	bottool.ListConnectors, hubtool.AskInChat, bottool.ApplyForSeat, bottool.ListSecrets, bottool.SendWithSecret,
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
 	bottool.SuggestChange, bottool.ListSuggestions, bottool.DecideSuggestion,
 	bottool.WriteDraft, bottool.ReadDraft, bottool.DecideDraft, bottool.ListVersions, bottool.UndoVersion, bottool.ReadCanvas, bottool.ExportCanvasPage,
@@ -630,7 +633,7 @@ func TestLists_ARestrictedBotIsAdvertisedTheMessagingBoardAndCoworkTools(t *test
 		bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
 		bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
 		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder, bottool.ListAppConnections, hubtool.NameWork,
-		hubtool.ListSkills, hubtool.ReadSkill,
+		hubtool.ListSkills, hubtool.ReadSkill, hubtool.AskInChat,
 	}, coworkTools...), names("mira"))
 	assert.Contains(t, names("noor"), bottool.ListDocuments, "a bot that is not restricted is advertised them all")
 	assert.NotContains(t, names("noor"), bottool.ListProducts, "a bot with no registration has no board to reach")

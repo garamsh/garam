@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -15,10 +16,12 @@ import (
 	"github.com/garamsh/garam/lib/card"
 )
 
-// Service asks and answers cards. Everything that changes one holds the
-// lock every decision of the messages is made under, so a card is
-// answered once and no held message is decided beside it.
+// Service asks and answers cards, one at a time, so a card is answered
+// once. What it reads and writes of the messages is under the lock
+// every decision of theirs is made under, so no held message is decided
+// beside it.
 type Service struct {
+	mu          sync.Mutex
 	repository  Repository
 	messages    Messages
 	permissions Permissions
@@ -54,10 +57,17 @@ func (s *Service) turn(ctx context.Context, bot, task string) error {
 	return nil
 }
 
+// locked runs f holding both locks.
+func (s *Service) locked(f func() error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.messages.Deciding(f)
+}
+
 // Askable refuses a turn that may not ask, before anything is made for
 // its card.
 func (s *Service) Askable(ctx context.Context, bot, task string) error {
-	return s.messages.Deciding(func() error { return s.turn(ctx, bot, task) })
+	return s.locked(func() error { return s.turn(ctx, bot, task) })
 }
 
 // Ask keeps the card bot asks d with in the turn task, and takes back
@@ -78,7 +88,7 @@ func (s *Service) Ask(ctx context.Context, bot, task string, d card.Draft) error
 			return err
 		}
 	}
-	return s.messages.Deciding(func() error {
+	return s.locked(func() error {
 		if err := s.turn(ctx, bot, task); err != nil {
 			return err
 		}
@@ -129,7 +139,7 @@ func (s *Service) file(ctx context.Context, bot, connector string) (string, erro
 // Question keeps the card of the question the turn task asked on the
 // task page, with its buttons.
 func (s *Service) Question(ctx context.Context, bot, task, page, question, text string, buttons []string) error {
-	return s.messages.Deciding(func() error {
+	return s.locked(func() error {
 		if err := s.turn(ctx, bot, task); err != nil {
 			return err
 		}
@@ -146,7 +156,7 @@ func (s *Service) Question(ctx context.Context, bot, task, page, question, text 
 // where the turn in hand is of the owner's chat. One held outside a
 // chat waits in the inbox alone.
 func (s *Service) Held(ctx context.Context, bot string, ref Ref, id string) error {
-	return s.messages.Deciding(func() error {
+	return s.locked(func() error {
 		m, ok, err := s.messages.InHandOf(ctx, bot)
 		if err != nil || !ok || !message.OfOwnersChat(m, bot) {
 			return err
@@ -225,7 +235,7 @@ func (s *Service) OpenCards(ctx context.Context) ([]Card, error) {
 
 func (s *Service) list(ctx context.Context, rows func() ([]Row, error)) ([]Card, error) {
 	out := []Card{}
-	err := s.messages.Deciding(func() error {
+	err := s.locked(func() error {
 		all, err := rows()
 		if err != nil {
 			return err
@@ -263,13 +273,19 @@ func HasOpen(ctx context.Context, r Repository, bot string) (bool, error) {
 func (s *Service) Answer(
 	ctx context.Context, id, revision string, a card.Answer, said string,
 ) (Card, error) {
-	var out Card
-	err := s.messages.Deciding(func() error {
-		r, err := s.repository.Get(ctx, id)
-		if err != nil {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var (
+		r   Row
+		e   effect
+		w   Writes
+		out Card
+	)
+	check := func() error {
+		var err error
+		if r, err = s.repository.Get(ctx, id); err != nil {
 			return err
 		}
-		e := effect{}
 		if r.State == card.StateOpen {
 			if r, e, err = s.read(ctx, r); err != nil {
 				return err
@@ -285,32 +301,52 @@ func (s *Service) Answer(
 			return ErrSaid
 		}
 		r.Card.Card = answered
-		w := Writes{Card: id, Answer: a, Bot: r.Bot}
+		w = Writes{Card: id, Answer: a, Bot: r.Bot}
 		asked, err := s.messages.Turn(ctx, r.Task)
 		if err != nil {
 			return err
 		}
 		// The message is made before the press, so that nothing is done
 		// whose answer could not then be said.
-		next, err := s.following(ctx, r, e, asked, said, &w)
-		if err != nil {
-			return err
-		}
-		if err := kinds[r.Kind].press(s, ctx, r, e, a, &w); err != nil {
-			return err
-		}
-		w.Message = next
+		w.Message, err = s.following(ctx, r, e, asked, said, &w)
+		return err
+	}
+	press := func() error { return kinds[r.Kind].press(s, ctx, r, e, a, &w) }
+	commit := func() error {
 		done, err := s.repository.Commit(ctx, w)
-		if err != nil {
+		if err == nil && !done {
+			err = card.ErrAnswered
+		}
+		if err == nil {
+			out = r.Card
+		}
+		return err
+	}
+	err := s.messages.Deciding(func() error {
+		if err := check(); err != nil || outside(r) {
 			return err
 		}
-		if !done {
-			return card.ErrAnswered
+		if err := press(); err != nil {
+			return err
 		}
-		out = r.Card
-		return nil
+		return commit()
 	})
+	if err != nil || !outside(r) {
+		return out, err
+	}
+	// A press outside the hub's database may wait on a server, which the
+	// messages' lock is not held for. The store it goes to keeps where it
+	// stands, so one cut short is never done again.
+	if err := press(); err != nil {
+		return out, err
+	}
+	err = s.messages.Deciding(commit)
 	return out, err
+}
+
+// outside says whether r's press is kept outside the hub's database.
+func outside(r Row) bool {
+	return r.RefKind == RefHeldTask || r.RefKind == RefHeldComment || r.RefKind == RefQuestion
 }
 
 // following is the owner's next message, which tells the bot of every
@@ -354,7 +390,7 @@ func (s *Service) following(
 // Forget drops the cards of the owner's chat with bot, and refuses what
 // an open one points at: the chat or the bot is being deleted.
 func (s *Service) Forget(ctx context.Context, bot string) error {
-	return s.messages.Deciding(func() error {
+	return s.locked(func() error {
 		all, err := s.repository.Of(ctx, bot)
 		if err != nil {
 			return err

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
+	asksqlite "github.com/garamsh/garam/garam-desktop/internal/ask/sqlite"
 	"io"
 	"net"
 	"net/http"
@@ -142,7 +144,8 @@ func (h *hub) run(t *testing.T, republish time.Duration) {
 		opts = append(opts, daemon.WithErrands(h.errands))
 	}
 	tools := daemon.New(
-		bottool.NewService(h.messages, h.participants, h.documents, noBoard{}, bottool.Coworks{}, h.connectors, h.secrets, never),
+		bottool.NewService(h.messages, h.participants, h.documents, noBoard{}, bottool.Coworks{}, h.connectors, h.secrets, never,
+			bottool.WithCards(cardask.NewService(asksqlite.New(h.db), h.messages, h.permissions, connectorWorld{}, time.Now))),
 		h.participants,
 		place.New(nil), place.ClockSleep, opts...)
 	if republish > 0 {

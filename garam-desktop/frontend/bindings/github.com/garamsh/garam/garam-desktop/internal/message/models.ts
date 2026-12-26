@@ -128,6 +128,12 @@ export interface Deletion {
  */
 export interface Entry {
     /**
+     * Card is the card this message answers, and CardNote garam's line on
+     * it, which the bot's input alone carries.
+     */
+    "Card": string;
+
+    /**
      * ID is also the identifier of the message's task, where it has one.
      */
     "id": string;
@@ -324,6 +330,12 @@ export enum Kind {
  */
 export interface Mail {
     /**
+     * Card is the card this message answers, and CardNote garam's line on
+     * it, which the bot's input alone carries.
+     */
+    "Card": string;
+
+    /**
      * ID is also the identifier of the message's task, where it has one.
      */
     "id": string;
@@ -386,6 +398,12 @@ export interface Mail {
  * Message is one thing a participant said to another.
  */
 export interface Message {
+    /**
+     * Card is the card this message answers, and CardNote garam's line on
+     * it, which the bot's input alone carries.
+     */
+    "Card": string;
+
     /**
      * ID is also the identifier of the message's task, where it has one.
      */

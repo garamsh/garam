@@ -46,7 +46,7 @@ func (chatsRead) ReadsChat(_ context.Context, _, id string) (bool, error) { retu
 // tasksOfMira are a bot of the owner's tools over the tasks of a
 // personal Cowork in a new folder. The bot reg alone is registered with
 // an organization.
-func tasksOfMira(t *testing.T) (bottool.Service, *document.TaskService, *disk.Store, *messages) {
+func tasksOfMira(t *testing.T, options ...bottool.Option) (bottool.Service, *document.TaskService, *disk.Store, *messages) {
 	t.Helper()
 	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
@@ -57,7 +57,7 @@ func tasksOfMira(t *testing.T) (bottool.Service, *document.TaskService, *disk.St
 	coworks := bottool.Coworks{Personal: personal, PersonalTasks: bottool.PersonalTasks{Service: tasks, Cowork: personal}}
 	sent.held = bottool.NewHeldTasks(store, coworks, registered, sent.allow, time.Now)
 	s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(), coworks, &servers{}, nil, registered,
-		bottool.WithHeldTasks(sent.held))
+		append(options, bottool.WithHeldTasks(sent.held))...)
 	return s, tasks, store, sent
 }
 

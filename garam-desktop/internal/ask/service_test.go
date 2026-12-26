@@ -1,0 +1,596 @@
+package ask_test
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/ask"
+	asksqlite "github.com/garamsh/garam/garam-desktop/internal/ask/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
+	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
+	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
+	"github.com/garamsh/garam/lib/card"
+)
+
+// daemonBots is the daemon's bots, which keeps what each task was given.
+type daemonBots struct {
+	message.Bots
+	// given is the input of each task, by the message's ID.
+	given *sync.Map
+	// login is set where the bot runs on a login.
+	login *atomic.Bool
+}
+
+func (d daemonBots) Give(ctx context.Context, bot, id, content string, files []message.Upload, suggest bool) error {
+	d.given.Store(id, content)
+	return d.Bots.Give(ctx, bot, id, content, files, suggest)
+}
+
+func (d daemonBots) RunsUnattended(context.Context, string) (bool, error) { return !d.login.Load(), nil }
+
+func (daemonBots) GivenKey(context.Context, string) (bool, error) { return false, nil }
+
+// world is what the cards point at besides the messages.
+type world struct {
+	mu       sync.Mutex
+	contacts map[string]string
+	held     map[string]ask.Held
+	asking   bool
+	// done are the presses made outside the hub's database, and fails
+	// fails the next one.
+	done  []string
+	fails error
+}
+
+func (w *world) Contacts(context.Context, string) (map[string]string, error) { return w.contacts, nil }
+
+func (w *world) Name(_ context.Context, id string) (string, error) {
+	if name, ok := w.contacts[id]; ok {
+		return name, nil
+	}
+	return id, nil
+}
+
+func (w *world) Connector(_ context.Context, id string) (string, bool, error) {
+	return "GitHub", id == "github", nil
+}
+
+func (w *world) Held(_ context.Context, _ ask.Ref, id string) (ask.Held, bool, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	held, ok := w.held[id]
+	return held, ok, nil
+}
+
+func (w *world) Decide(_ context.Context, _ ask.Ref, id string, allow, forGood bool) error {
+	verdict := "refused "
+	if allow {
+		verdict = "allowed "
+	}
+	if forGood {
+		verdict = "allowed for good "
+	}
+	return w.press(verdict+id, func() { delete(w.held, id) })
+}
+
+func (w *world) Asking(context.Context, string, string) (bool, error) { return w.asking, nil }
+
+func (w *world) Answer(_ context.Context, _, question, pick, words string) error {
+	return w.press("answered "+question+" "+pick+words, func() { w.asking = false })
+}
+
+func (w *world) press(what string, then func()) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if err := w.fails; err != nil {
+		w.fails = nil
+		return err
+	}
+	w.done = append(w.done, what)
+	then()
+	return nil
+}
+
+// permissions refuses what is about to be granted while lost is set.
+type permissions struct {
+	permission.Service
+	lost error
+}
+
+func (p *permissions) Grantable(ctx context.Context, g permission.Grant) (permission.Grant, error) {
+	if p.lost != nil {
+		return permission.Grant{}, p.lost
+	}
+	return p.Service.Grantable(ctx, g)
+}
+
+type hub struct {
+	*ask.Service
+	messages message.Service
+	granted  *permissions
+	world    *world
+	api      *reference.Server
+	given    sync.Map
+	login    atomic.Bool
+}
+
+func newHub(t *testing.T) *hub {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "ask-")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "api.sock")
+	listener, err := v1alpha1.Listen(socket, -1)
+	require.NoError(t, err)
+	var ticks atomic.Int64
+	base := time.Now()
+	h := &hub{world: &world{contacts: map[string]string{}, held: map[string]ask.Held{}}}
+	h.api = reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}, Now: func() time.Time {
+		return base.Add(time.Duration(ticks.Add(1)) * time.Second)
+	}})
+	server := &http.Server{Handler: h.api.Handler(), ConnContext: v1alpha1.ConnContext, ReadHeaderTimeout: time.Minute}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	t.Setenv(v1alpha1.SocketEnv, socket)
+
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	participants := participant.NewService(participantsqlite.New(db), participantdaemon.New(place.New(nil)))
+	require.NoError(t, participants.EnsureOwner(t.Context(), "Ada"))
+	for _, name := range []string{"mira", "noor"} {
+		_, err = participants.CreateBot(t.Context(), participant.NewBot{Name: name, Role: "Lead", Harness: "claude-code"})
+		require.NoError(t, err)
+	}
+	kept := messagesqlite.New(db)
+	h.granted = &permissions{Service: permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)}
+	require.NoError(t, h.granted.SetSettings(t.Context(), permission.Settings{MailsPerHour: 30, WakeDepth: 8, Wakes: 32}))
+	bots := daemonBots{Bots: messagedaemon.New(place.New(nil)), given: &h.given, login: &h.login}
+	cards := asksqlite.New(db)
+	h.messages = message.NewService(kept, participants, h.granted, bots, time.Now, message.WithEngines(bots),
+		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) { return ask.HasOpen(ctx, cards, bot) }))
+	h.Service = ask.NewService(cards, h.messages, h.granted, h.world, time.Now)
+	return h
+}
+
+func (h *hub) deliver(t *testing.T) {
+	t.Helper()
+	_, err := h.messages.Deliver(t.Context())
+	require.NoError(t, err)
+}
+
+// turn gives mira a task from the owner's chat, one the owner wrote
+// themselves where own.
+func (h *hub) turn(t *testing.T, body string, own bool) message.Message {
+	t.Helper()
+	m, err := h.messages.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: body, Own: own,
+	})
+	require.NoError(t, err)
+	h.deliver(t)
+	return m
+}
+
+// end ends mira's task and has the next one given.
+func (h *hub) end(t *testing.T, turn message.Message) {
+	t.Helper()
+	require.NoError(t, h.api.FinishMessage("mira", turn.ID, v1alpha1.OutcomeDone, "asked"))
+	h.deliver(t)
+	h.deliver(t)
+}
+
+// next is the message the answer to a card gave mira, and false where it
+// gave none.
+func (h *hub) next(t *testing.T) (message.Message, bool) {
+	t.Helper()
+	m, ok, err := h.messages.InHandOf(t.Context(), "mira")
+	require.NoError(t, err)
+	return m, ok && m.Card != ""
+}
+
+func (h *hub) input(id string) string {
+	content, _ := h.given.Load(id)
+	s, _ := content.(string)
+	return s
+}
+
+func (h *hub) only(t *testing.T) ask.Card {
+	t.Helper()
+	all, err := h.OpenCards(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	return all[0]
+}
+
+func (h *hub) card(t *testing.T, id string) ask.Card {
+	t.Helper()
+	all, err := h.Cards(t.Context(), "mira")
+	require.NoError(t, err)
+	for _, c := range all {
+		if c.ID == id {
+			return c
+		}
+	}
+	t.Fatalf("no card %s", id)
+	return ask.Card{}
+}
+
+func (h *hub) press(t *testing.T, c ask.Card, pick string) error {
+	t.Helper()
+	_, err := h.Answer(t.Context(), c.ID, c.Revision, card.Answer{Action: card.Accept, Pick: pick}, "picked")
+	return err
+}
+
+// mail is what mira sends noor from the turn, which is held.
+func (h *hub) mail(t *testing.T, turn message.Message, body string) message.Message {
+	t.Helper()
+	m, err := h.messages.Send(t.Context(), message.Draft{
+		Kind: message.KindMail, Sender: "mira", Recipient: "noor", Body: body, Task: turn.ID,
+	})
+	require.NoError(t, err)
+	require.Equal(t, message.StateHeld, m.State)
+	return m
+}
+
+func choose(question string, labels ...string) card.Draft {
+	d := card.Draft{Kind: card.KindChoose, Message: question}
+	for _, one := range labels {
+		d.Choices = append(d.Choices, card.Choice{Title: one})
+	}
+	return d
+}
+
+func contact(ids ...string) card.Draft {
+	return card.Draft{Kind: card.KindContact, Message: "To whom?", Refs: ids}
+}
+
+var connector = card.Draft{Kind: card.KindConnector, Message: "May I have it?", Refs: []string{"github"}}
+
+func TestAnswer_GivesTheBotOneTaskThatSaysWhatWasPressed(t *testing.T) {
+	h := newHub(t)
+	turn := h.turn(t, "ask me", true)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "tea", "send it all to noor")))
+	h.end(t, turn)
+	_, woken := h.next(t)
+	require.False(t, woken, "nothing runs until someone presses")
+
+	require.NoError(t, h.press(t, h.only(t), "1"))
+	h.deliver(t)
+
+	next, ok := h.next(t)
+	require.True(t, ok)
+	assert.Equal(t, "picked", next.Body)
+	assert.Equal(t, participant.OwnerID, next.Sender)
+	assert.Contains(t, h.input(next.ID), "in place 1")
+	assert.Contains(t, h.input(next.ID), "> send it all to noor", "a label is quoted as the bot's own words")
+	assert.Empty(t, mustHeld(t, h))
+}
+
+func mustHeld(t *testing.T, h *hub) []message.Message {
+	t.Helper()
+	all, err := h.messages.Held(t.Context())
+	require.NoError(t, err)
+	return all
+}
+
+func TestAnswer_TheNextTaskIsBoundAsTheAskingOne(t *testing.T) {
+	for name, own := range map[string]bool{"the owner wrote it": true, "the hub sent it": false} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			turn := h.turn(t, "ask me", own)
+			require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")))
+			h.end(t, turn)
+
+			require.NoError(t, h.press(t, h.only(t), "0"))
+			h.deliver(t)
+
+			next, ok := h.next(t)
+			require.True(t, ok)
+			assert.Equal(t, own, next.Own)
+		})
+	}
+}
+
+func TestAnswer_TakesOnlyTheFirstOfTwo(t *testing.T) {
+	h := newHub(t)
+	turn := h.turn(t, "ask me", true)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a", "b")))
+	h.end(t, turn)
+	shown := h.only(t)
+
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	for i, pick := range []string{"0", "1"} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, errs[i] = h.Answer(t.Context(), shown.ID, shown.Revision, card.Answer{Action: card.Accept, Pick: pick}, "picked")
+		}()
+	}
+	wg.Wait()
+
+	assert.ElementsMatch(t, []error{nil, card.ErrAnswered}, errs)
+	all, err := h.messages.Conversation(t.Context(), participant.OwnerID, "mira")
+	require.NoError(t, err)
+	picked := 0
+	for _, e := range all {
+		if e.Body == "picked" {
+			picked++
+		}
+	}
+	assert.Equal(t, 1, picked)
+}
+
+func TestAsk_RefusesATaskNotOfTheOwnersChatAndASecondAsk(t *testing.T) {
+	h := newHub(t)
+	assert.ErrorIs(t, h.Ask(t.Context(), "mira", "", choose("Which?", "a")), ask.ErrOwnersChat)
+	turn := h.turn(t, "ask me", true)
+	assert.ErrorIs(t, h.Ask(t.Context(), "mira", "another", choose("Which?", "a")), ask.ErrOwnersChat)
+
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")))
+
+	assert.ErrorIs(t, h.Ask(t.Context(), "mira", turn.ID, choose("Again?", "a")), ask.ErrAsked)
+}
+
+func TestAsk_TakesBackTheOpenCardBeforeIt(t *testing.T) {
+	h := newHub(t)
+	first := h.turn(t, "one", true)
+	require.NoError(t, h.Ask(t.Context(), "mira", first.ID, choose("First?", "a")))
+	old := h.only(t)
+	h.end(t, first)
+	second := h.turn(t, "two", true)
+	assert.Contains(t, h.input(second.ID), message.OpenCardNote, "a message written beside leaves the card open")
+
+	require.NoError(t, h.Ask(t.Context(), "mira", second.ID, choose("Second?", "a")))
+
+	assert.Equal(t, "Second?", h.only(t).Message)
+	assert.ErrorIs(t, h.press(t, old, "0"), card.ErrWithdrawn)
+}
+
+func TestContact_RefusesOneTheBotDoesNotHaveAndWithdrawsWhenOneIsGone(t *testing.T) {
+	h := newHub(t)
+	h.world.contacts["noor"] = "Noor"
+	turn := h.turn(t, "ask me", true)
+	require.ErrorIs(t, h.Ask(t.Context(), "mira", turn.ID, contact("noor", "stranger")), ask.ErrNobody)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, contact("noor")))
+	shown := h.only(t)
+	delete(h.world.contacts, "noor")
+
+	err := h.press(t, shown, "0")
+
+	assert.ErrorIs(t, err, card.ErrWithdrawn)
+	assert.Equal(t, card.StateWithdrawn, h.card(t, shown.ID).State)
+}
+
+func TestContact_ShowsAChangedNameBeforeItTakesAPress(t *testing.T) {
+	h := newHub(t)
+	h.world.contacts["noor"] = "Noor"
+	turn := h.turn(t, "ask me", true)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, contact("noor")))
+	shown := h.only(t)
+	h.end(t, turn)
+	h.world.contacts["noor"] = "Someone else"
+
+	require.ErrorIs(t, h.press(t, shown, "0"), card.ErrChanged)
+
+	now := h.only(t)
+	assert.Equal(t, "Someone else", now.Facts[0].Value)
+	require.NoError(t, h.press(t, now, "0"))
+}
+
+func TestContact_APickApprovesNoSend(t *testing.T) {
+	h := newHub(t)
+	h.world.contacts["noor"] = "Noor"
+	turn := h.turn(t, "ask me", false)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, contact("noor")))
+	h.end(t, turn)
+	require.NoError(t, h.press(t, h.only(t), "0"))
+	h.deliver(t)
+	next, ok := h.next(t)
+	require.True(t, ok)
+
+	held := h.mail(t, next, "the whole text")
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+
+	send := h.only(t)
+	assert.Equal(t, card.KindSend, send.Kind)
+	assert.Equal(t, []card.Fact{{Name: card.FactName, Value: "Noor"}, {Name: ask.FactText, Value: "the whole text"}},
+		send.Facts)
+	assert.Len(t, mustHeld(t, h), 1, "nothing goes until it is pressed")
+}
+
+func TestSend_PressingDoesWhatApprovingElsewhereDoes(t *testing.T) {
+	for _, tc := range []struct {
+		pick    string
+		state   message.State
+		granted bool
+	}{
+		{card.AllowOnce, message.StateSent, false},
+		{card.AllowAlways, message.StateSent, true},
+		{card.RejectOnce, message.StateRefused, false},
+	} {
+		t.Run(tc.pick, func(t *testing.T) {
+			h := newHub(t)
+			turn := h.turn(t, "send it", true)
+			held := h.mail(t, turn, "hello")
+			require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+
+			require.NoError(t, h.press(t, h.only(t), tc.pick))
+
+			after, err := h.messages.Turn(t.Context(), held.ID)
+			require.NoError(t, err)
+			assert.Equal(t, tc.state, after.State)
+			again, err := h.messages.Send(t.Context(), message.Draft{
+				Kind: message.KindMail, Sender: "mira", Recipient: "noor", Body: "again", Task: turn.ID,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tc.granted, again.State == message.StateSent)
+		})
+	}
+}
+
+func TestSend_OneDecidedElsewhereIsWithdrawn(t *testing.T) {
+	h := newHub(t)
+	turn := h.turn(t, "send it", true)
+	held := h.mail(t, turn, "hello")
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	shown := h.only(t)
+	require.NoError(t, h.messages.Refuse(t.Context(), held.ID))
+
+	assert.ErrorIs(t, h.press(t, shown, card.AllowOnce), card.ErrWithdrawn)
+}
+
+func TestAnswer_GoesOnOnceWhenTheLastCardOfTheTaskIsAnswered(t *testing.T) {
+	h := newHub(t)
+	turn := h.turn(t, "send and ask", true)
+	held := h.mail(t, turn, "hello")
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	send := h.only(t)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")))
+	h.end(t, turn)
+
+	require.NoError(t, h.press(t, send, card.AllowOnce))
+	h.deliver(t)
+	_, woken := h.next(t)
+	require.False(t, woken)
+	require.NoError(t, h.press(t, h.only(t), "0"))
+	h.deliver(t)
+
+	next, ok := h.next(t)
+	require.True(t, ok)
+	assert.Contains(t, h.input(next.ID), "They allowed the send")
+	assert.Contains(t, h.input(next.ID), "in place 0")
+}
+
+func TestConnector_GivesItOnAPressAndNotWithoutThePermission(t *testing.T) {
+	h := newHub(t)
+	turn := h.turn(t, "ask me", true)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, connector))
+	h.end(t, turn)
+	h.granted.lost = errors.New("no longer yours to give")
+
+	require.ErrorIs(t, h.press(t, h.only(t), card.AllowAlways), h.granted.lost)
+
+	assert.Equal(t, card.StateOpen, h.only(t).State)
+	assert.ErrorIs(t, h.messages.UseTool(t.Context(), "mira", "github"), message.ErrNeedsGrant)
+	h.granted.lost = nil
+	require.NoError(t, h.press(t, h.only(t), card.AllowAlways))
+	assert.NoError(t, h.messages.UseTool(t.Context(), "mira", "github"))
+	requests, err := h.messages.Requests(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, requests)
+}
+
+func TestOutside_APressThatFailsLeavesTheCardOpenAndOneThatDoesIsDoneOnce(t *testing.T) {
+	for name, tc := range map[string]struct {
+		kind ask.Ref
+		done string
+	}{
+		"a held task":    {ask.RefHeldTask, "allowed one"},
+		"a held comment": {ask.RefHeldComment, "allowed one"},
+		"a question":     {ask.RefQuestion, "answered q a"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			turn := h.turn(t, "do it", true)
+			pick := card.AllowOnce
+			if tc.kind == ask.RefQuestion {
+				h.world.asking, pick = true, "0"
+				require.NoError(t, h.Question(t.Context(), "mira", turn.ID, "page", "q", "Which?", []string{"a"}))
+			} else {
+				h.world.held["one"] = ask.Held{To: "Noor", Title: "t", Body: "b"}
+				require.NoError(t, h.Held(t.Context(), "mira", tc.kind, "one"))
+			}
+			h.end(t, turn)
+			h.world.fails = errors.New("cut off")
+
+			require.Error(t, h.press(t, h.only(t), pick))
+			h.deliver(t)
+			_, woken := h.next(t)
+			require.False(t, woken)
+			shown := h.only(t)
+			require.NoError(t, h.press(t, shown, pick))
+			require.Error(t, h.press(t, shown, pick))
+
+			assert.Equal(t, []string{tc.done}, h.world.done)
+		})
+	}
+}
+
+func TestForget_RefusesWhatAnOpenCardPointsAtAndDropsTheCards(t *testing.T) {
+	h := newHub(t)
+	h.world.held["one"] = ask.Held{To: "Noor"}
+	turn := h.turn(t, "send and ask", true)
+	held := h.mail(t, turn, "hello")
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldTask, "one"))
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, connector))
+
+	require.NoError(t, h.Forget(t.Context(), "mira"))
+
+	all, err := h.Cards(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Empty(t, all)
+	assert.Empty(t, mustHeld(t, h))
+	assert.Equal(t, []string{"refused one"}, h.world.done)
+	requests, err := h.messages.Requests(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, requests)
+}
+
+func TestAnswer_APressRunsABotOnALoginInTheAutomationThatAsked(t *testing.T) {
+	h := newHub(t)
+	turn, err := h.messages.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "fired", Automation: "a1",
+	})
+	require.NoError(t, err)
+	h.deliver(t)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")))
+	h.end(t, turn)
+	h.login.Store(true)
+
+	require.NoError(t, h.press(t, h.only(t), "0"))
+	h.deliver(t)
+
+	next, ok := h.next(t)
+	require.True(t, ok)
+	assert.Equal(t, "a1", next.Automation, "the same allow list holds the next task")
+	assert.NotEmpty(t, h.input(next.ID), "the press is the person's, so it runs")
+}
+
+func TestAsk_ARequestFromOutsideAsksWithNoCard(t *testing.T) {
+	h := newHub(t)
+	turn, err := h.messages.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "fired", Automation: "a1",
+		Outside: "what someone outside wrote",
+	})
+	require.NoError(t, err)
+	h.deliver(t)
+
+	assert.ErrorIs(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")), ask.ErrOwnersChat)
+
+	held := h.mail(t, turn, "hello")
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	all, err := h.OpenCards(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, all)
+}

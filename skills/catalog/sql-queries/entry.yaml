@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "SQL 질의 쓰기"
+  en: "SQL queries"
+summary:
+  ko: "데이터베이스 종류에 맞는 정확하고 빠른 SQL을 씁니다"
+  en: "Writes correct and fast SQL for the database you use"
+categories: [development, research]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: data/skills/sql-queries
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

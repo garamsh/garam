@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "기술 부채 정리"
+  en: "Technical debt"
+summary:
+  ko: "코드의 빚을 찾아 분류하고 갚을 순서를 정합니다"
+  en: "Finds and sorts technical debt and orders what to pay off first"
+categories: [development]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: engineering/skills/tech-debt
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

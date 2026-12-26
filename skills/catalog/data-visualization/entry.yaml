@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "데이터 시각화"
+  en: "Data visualization"
+summary:
+  ko: "데이터에 맞는 그래프를 고르고 읽기 쉽게 그리는 법을 따릅니다"
+  en: "Chooses the right chart for the data and makes it easy to read"
+categories: [design, research]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: data/skills/data-visualization
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

@@ -119,6 +119,9 @@ edges no workspace file declares.
   desktop app and garam-bot's daemon together
   ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md),
   `packaging/README.md`).
+- **`skills/`**, garam's list of public skills as it is published
+  (`skills/catalog/README.md`,
+  [ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
 - **`tooling/`**, the repository's Go tools and scripts, and
   **`docs/`**.
 - **`go.work`** and **`pnpm-workspace.yaml`** at the root, naming every
@@ -129,7 +132,7 @@ The rules the tree keeps:
 - **A top-level folder is one responsibility**, of one of two kinds
   here (ADR-0132): an executable unit (`garam-desktop/`, `garam-cli/`,
   `garam-launch/`, `bot/`), or a supporting responsibility (`api/`,
-  `lib/`, `packaging/`, `tooling/`, `docs/`).
+  `lib/`, `packaging/`, `skills/`, `tooling/`, `docs/`).
 - **`lib/` holds code libraries, and no binary.** Each package in it is
   named for what it is. A Go library is a module of its own, its
   package at the module root, as `docs/convention/stack-go.md` §1 lays

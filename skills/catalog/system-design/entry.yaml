@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "시스템 설계"
+  en: "System design"
+summary:
+  ko: "요구를 정리하고 서비스의 구조와 고를 것들의 득실을 설계합니다"
+  en: "Works out requirements and designs a service, with what each choice costs"
+categories: [development]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: engineering/skills/system-design
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

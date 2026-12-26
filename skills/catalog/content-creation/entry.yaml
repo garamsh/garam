@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "홍보 글 쓰기"
+  en: "Marketing writing"
+summary:
+  ko: "블로그, 소셜, 소식지, 안내 글을 채널에 맞춰 초안으로 씁니다"
+  en: "Drafts blog posts, social posts, newsletters and pages for each channel"
+categories: [docs, mail]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: marketing/skills/content-creation
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

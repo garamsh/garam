@@ -16,7 +16,7 @@ Decided for garamsh/garam#2935, whose decision comment of 2026-12-15 (Orca Theo)
 
 1. **`workspaces.pod.growDisk`, false by default, renders the one cluster right**: a ClusterRole `<release>-connector-storage-classes` holding `get` and `list` on `storageclasses` of `storage.k8s.io` and nothing else, and a ClusterRoleBinding of it to the connector's ServiceAccount alone. It is rendered only where the bots' workspaces are on.
 2. **ADR 0091 decision 1 is amended for it alone.** The chart's runtime rights stay Roles in named namespaces, but for this read where the administrator turns it on, and the default cluster's organization read. Neither program gains any other cluster-scoped right, and the manager gains nothing.
-3. **Off, nothing changes.** The chart renders no cluster right, the connector's provider reports `GrowDisk` false, and a WorkspaceClass's larger disk is answered 422 `unsupported` naming the difference, its data kept.
+3. **Off, nothing changes.** The chart renders no cluster right and tells the connector so (`--pod-workspace-grow-disk=false`), whose provider then reads no storage class, reports `GrowDisk` false, and a WorkspaceClass's larger disk is answered 422 `unsupported` naming the difference, its data kept.
 
 ## Consequences
 

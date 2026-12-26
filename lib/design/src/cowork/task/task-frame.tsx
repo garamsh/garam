@@ -4,7 +4,7 @@ import { Face } from "../env/env";
 import type { Stage } from "../port/model";
 import { StageIcon } from "./stage";
 
-const FRAME = "flex flex-col gap-3 rounded-card border border-edge px-5 py-4.5";
+const FRAME = "flex flex-col gap-3 rounded-card border border-edge px-5 py-4";
 
 function Head({
   stage,
@@ -23,7 +23,7 @@ function Head({
   headingRef?: Ref<HTMLHeadingElement>;
 }) {
   return (
-    <span className="flex w-full items-center gap-2.25">
+    <span className="flex w-full items-center gap-2">
       {mark ?? (stage && <StageIcon stage={stage} />)}
       <Title
         ref={headingRef}

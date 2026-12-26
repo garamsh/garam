@@ -254,7 +254,7 @@ export function BlockLine({
       );
     case "note":
       return (
-        <div className="my-1 flex gap-3 rounded-row bg-brand/10 px-4 py-3.5">
+        <div className="my-1 flex gap-3 rounded-row bg-brand/10 px-4 py-3">
           <LightbulbIcon
             aria-hidden
             className="mt-1 size-4.5 shrink-0 text-brand"

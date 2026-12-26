@@ -41,6 +41,55 @@ export type BotRow = {
   works?: Row["works"];
 };
 
+// The one menu of a bot of this PC, on its row and on its own page.
+export function BotMenu({
+  name,
+  bot,
+  working,
+  start,
+  pause,
+  remove,
+  chat,
+}: {
+  name: string;
+  bot: Bot;
+  working?: boolean;
+  start: () => void;
+  pause: () => void;
+  remove: () => void;
+  // Given on a bot's own page, whose narrow bar has no room beside the
+  // name for the button.
+  chat?: () => void;
+}) {
+  const t = useT();
+  const paused = bot.stopped || bot.stopping;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          data-more
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("bots.actions", { name })}
+        >
+          <EllipsisIcon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-44">
+        {chat && (
+          <DropdownMenuItem onSelect={chat}>{t("menu.chat")}</DropdownMenuItem>
+        )}
+        <DropdownMenuItem disabled={working} onSelect={paused ? start : pause}>
+          {t(paused ? "bots.start" : "botScreen.pauseButton")}
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onSelect={remove}>
+          {t("bots.delete")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 // The Bots screen (ADR-0365): every bot at once, how each is, which AI
 // runs it and where, with several chosen to start or pause together. A
 // bot is opened in its profile, which children draw beside the list;
@@ -143,31 +192,15 @@ export function BotTable({
   const menu = (row: BotRow) => {
     const bot = row.bot;
     if (!bot) return undefined;
-    const paused = bot.stopped || bot.stopping;
     return (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            data-more
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("bots.actions", { name: row.name })}
-          >
-            <EllipsisIcon aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-auto min-w-44">
-          <DropdownMenuItem
-            disabled={working}
-            onSelect={() => (paused ? startBots : pauseBots)([bot])}
-          >
-            {t(paused ? "bots.start" : "botScreen.pauseButton")}
-          </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onSelect={() => remove(bot)}>
-            {t("bots.delete")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <BotMenu
+        name={row.name}
+        bot={bot}
+        working={working}
+        start={() => startBots([bot])}
+        pause={() => pauseBots([bot])}
+        remove={() => remove(bot)}
+      />
     );
   };
   return (

@@ -12,6 +12,9 @@ import type * as skill from "../bindings/github.com/garamsh/garam/garam-desktop/
 // garam's public list (ADR-0431).
 export const skillLibraryCore = {
   public: async () => await SkillService.Public(),
+  readPublic: async () => {
+    await SkillService.ReadPublic();
+  },
   skills: async () => (await SkillService.Skills()) ?? [],
   addPublic: async (of: app.PublicRef, target: skill.Target) => {
     await SkillService.AddPublic(of, target);
@@ -49,11 +52,19 @@ export const skillLibraryCore = {
   remove: async (id: string) => {
     await SkillService.Delete(id);
   },
+  switch: async (id: string, bot: string, on: boolean) => {
+    await SkillService.Switch(id, bot, on);
+  },
+  switchAll: async (id: string, on: boolean) => {
+    await SkillService.SwitchAll(id, on);
+  },
   participants: async () => (await ParticipantService.Participants()) ?? [],
   ownBots: async (ids: string[]) => (await SkillService.OwnBots(ids)) ?? [],
   organizations: async () =>
     (await OrganizationService.Overview()).joined ?? [],
   teams: async (org: string) => (await TeamService.Teams(org)) ?? [],
+  teamMembers: async (org: string, team: string) =>
+    (await TeamService.Members(org, team)) ?? [],
 };
 
 export type LibraryCalls = typeof skillLibraryCore;

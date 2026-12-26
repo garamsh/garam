@@ -456,7 +456,7 @@ test("opens the screen of the bot a notification names", async () => {
   act(() => open("tester"));
 
   expect(
-    screen.getByRole("complementary", { name: "Profile of tester" }),
+    screen.getByRole("heading", { level: 1, name: "tester" }),
   ).toBeDefined();
 });
 

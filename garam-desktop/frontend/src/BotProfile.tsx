@@ -1,13 +1,16 @@
 import { type Kept, useTellKept } from "./KeptNotices";
 import { useStars } from "./stars";
 import { usePanelKeys } from "./usePanelKeys";
+import { SettingsButton } from "@garam/design/settings/frame";
 import {
+  BotPage,
+  type BotTab,
   PlaceTag as Tag,
   ProfilePanel,
   ProfileTop,
 } from "@garam/design/bots/profile";
 import { Button } from "@garam/design/ui/button";
-import { useHeldScroll } from "@garam/design/hooks/use-held";
+import { useHeld, useHeldScroll } from "@garam/design/hooks/use-held";
 import { MessageSquareIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useDropDraftsTo } from "./drafts";
@@ -15,6 +18,7 @@ import { useDropDraftsTo } from "./drafts";
 import { declaredAI, useAIWords } from "./botAI";
 import { BotScreen } from "./BotScreen";
 import { BotSettings } from "./BotSettings";
+import { BotMenu } from "./BotTable";
 import { BotWords } from "./BotWords";
 import { BotWork } from "./BotWork";
 import { CheckTasks } from "./CheckTasks";
@@ -36,6 +40,13 @@ import { StarButton } from "./StarButton";
 import { dayClock } from "./dayClock";
 import { botStateWord, clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
+
+// What holds the tab of a bot's own page that shows.
+export const botPageTab = (name: string) => ({
+  org: "",
+  screen: "botPage",
+  id: name,
+});
 
 // The reasons a stopped workspace is started again on the word of one
 // who administers the bot's organization (bot ADR 0093): its place's
@@ -142,6 +153,16 @@ export function ChatButton({ chat }: { chat: () => void }) {
   );
 }
 
+// What a bot's own page takes beside what its panel does.
+export interface BotPageOf {
+  // The list it was opened from.
+  back: { label: string; go: () => void };
+  // What the bot is for, in a line.
+  about?: string;
+  // The Skills tab, which says how many it lists.
+  skills: (counted: (count: number) => void) => ReactNode;
+}
+
 // The profile of a bot of this PC: how it is, Pause or Resume, what it
 // works on and its settings. chat opens its chat where the profile is
 // not beside it; children are what the space adds, its registration
@@ -158,6 +179,8 @@ export function BotProfile({
   quote,
   removing,
   asked: removeAsked,
+  page,
+  skillsLine,
   children,
 }: {
   core: Core;
@@ -175,6 +198,10 @@ export function BotProfile({
   // The list's row asked to delete the bot; asked says it was heard.
   removing?: boolean;
   asked?: () => void;
+  // The bot's own page in place of the panel (ADR-0435).
+  page?: BotPageOf;
+  // The panel's line of the bot's skills.
+  skillsLine?: ReactNode;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -228,6 +255,7 @@ export function BotProfile({
   const [askedFor, setAskedFor] = useState<string>();
   const asked = !!bot?.available && askedFor === bot.available.since;
   const called = useNames(core)(name);
+  const [tab, setTab] = useHeld<BotTab>(botPageTab(name), "doing");
   if (!bot) {
     return (
       <Panel name={called} close={close}>
@@ -269,51 +297,36 @@ export function BotProfile({
     (at) => clock(at, format.time),
     (at) => dayClock(at, format),
   );
-  return (
-    <Panel name={called} close={close}>
-      <Top
-        star
-        avatar={name}
-        name={called}
-        state={
-          state.kind !== "unreported" && (
-            <span className="flex items-center gap-1.5">
-              <Dot kind={state.kind} />
-              {botStateWord(state.kind, t)}
-            </span>
-          )
-        }
-        ai={words(declaredAI(bot))}
-      >
-        {chat && <ChatButton chat={chat} />}
-        <CheckTasks core={core} to={name} />
-        {admin && startable(bot) && !asked && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => startWorkspace(bot.garam!, bot.available!.since)}
-          >
-            {t("botScreen.startWorkspace")}
-          </Button>
-        )}
-        {bot.stopped ? (
-          <Button size="sm" variant="outline" onClick={start}>
-            {t("botScreen.resume")}
-          </Button>
-        ) : bot.stopping ? (
-          <Button size="sm" variant="outline" onClick={start}>
-            {t("botScreen.dontPause")}
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setAsking("pause")}
-          >
-            {t("botScreen.pauseButton")}
-          </Button>
-        )}
-      </Top>
+  const head = state.kind !== "unreported" && (
+    <span className="flex items-center gap-1.5">
+      <Dot kind={state.kind} />
+      {botStateWord(state.kind, t)}
+    </span>
+  );
+  const startButton = admin && startable(bot) && !asked && (
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={() => startWorkspace(bot.garam!, bot.available!.since)}
+    >
+      {t("botScreen.startWorkspace")}
+    </Button>
+  );
+  const pauseButton = bot.stopped ? (
+    <Button size="sm" variant="outline" onClick={start}>
+      {t("botScreen.resume")}
+    </Button>
+  ) : bot.stopping ? (
+    <Button size="sm" variant="outline" onClick={start}>
+      {t("botScreen.dontPause")}
+    </Button>
+  ) : (
+    <Button size="sm" variant="outline" onClick={() => setAsking("pause")}>
+      {t("botScreen.pauseButton")}
+    </Button>
+  );
+  const notices = (
+    <>
       {bot.garam && (
         <ClusterState core={core} org={bot.garam.org} id={bot.garam.id} />
       )}
@@ -351,19 +364,30 @@ export function BotProfile({
       {children && (
         <div className="flex flex-col gap-2 border-b px-5 py-4">{children}</div>
       )}
+    </>
+  );
+  const work = (
+    <>
       <section aria-label={t("work.tab")} className="border-b pb-2">
         <h3 className="px-4 pt-3 text-sm font-semibold">{t("work.tab")}</h3>
         <BotWork core={core} bot={bot} openLink={core.openLink} quote={quote} />
       </section>
       <BotScreen core={core} bot={name} />
-      <BotSettings
-        core={core}
-        bot={bot}
-        now={now}
-        changed={changed}
-        restart={() => setAsking("restart")}
-        remove={() => setAsking("delete")}
-      />
+    </>
+  );
+  const settings = (
+    <BotSettings
+      core={core}
+      bot={bot}
+      now={now}
+      changed={changed}
+      restart={() => setAsking("restart")}
+      remove={() => setAsking("delete")}
+      pause={page && pauseButton}
+    />
+  );
+  const dialogs = (
+    <>
       {(asking === "pause" || asking === "stop-now") && (
         <PauseDialog
           bot={{ ...bot, name: called }}
@@ -428,6 +452,79 @@ export function BotProfile({
           close={closeDialog}
         />
       )}
+    </>
+  );
+  if (page)
+    return (
+      <BotWords>
+        <BotPage
+          avatar={<HubAvatar id={name} size={52} />}
+          name={called}
+          about={page.about}
+          back={page.back}
+          actions={
+            chat && (
+              <SettingsButton
+                className="rounded-row max-md:hidden"
+                onClick={chat}
+              >
+                {t("menu.chat")}
+              </SettingsButton>
+            )
+          }
+          more={
+            <BotMenu
+              name={called}
+              bot={bot}
+              start={start}
+              pause={() => setAsking("pause")}
+              remove={() => setAsking("delete")}
+              chat={chat}
+            />
+          }
+          tab={tab}
+          show={setTab}
+          doing={
+            <div className="flex flex-col">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 pb-3 text-[13px] text-muted-foreground">
+                {head}
+                <PlaceTag />
+                <span>{words(declaredAI(bot))}</span>
+                <span className="ml-auto flex items-center gap-2">
+                  <CheckTasks core={core} to={name} />
+                  {startButton}
+                  <StarButton kind="bot" id={name} name={called} />
+                </span>
+              </div>
+              {notices}
+              {work}
+            </div>
+          }
+          skills={page.skills}
+          settings={settings}
+        />
+        {dialogs}
+      </BotWords>
+    );
+  return (
+    <Panel name={called} close={close}>
+      <Top
+        star
+        avatar={name}
+        name={called}
+        state={head}
+        ai={words(declaredAI(bot))}
+      >
+        {chat && <ChatButton chat={chat} />}
+        <CheckTasks core={core} to={name} />
+        {startButton}
+        {pauseButton}
+      </Top>
+      {notices}
+      {skillsLine}
+      {work}
+      {settings}
+      {dialogs}
     </Panel>
   );
 }

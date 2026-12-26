@@ -98,6 +98,7 @@ const preview = {
 
 function library(over: Record<string, unknown> = {}) {
   return {
+    readPublic: vi.fn(async () => {}),
     public: vi.fn(async () => ({
       items: [listed],
       readAt: new Date().toISOString(),
@@ -170,6 +171,12 @@ test("a list never read has no time of reading, and an unreadable one says so", 
 
   expect(read).toMatchObject({ public: [], publicUnreadable: true });
   expect(read.publicAsOf).toBeUndefined();
+});
+
+test("asking to read the list again reads it anew", async () => {
+  const calls = library();
+  await libraryPort(calls, "en").reread!();
+  expect(calls.readPublic).toHaveBeenCalledOnce();
 });
 
 test("a public skill goes to an organization's teams", async () => {

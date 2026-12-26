@@ -30,6 +30,8 @@ export type Word =
   | "library.old"
   | "library.commitNamed"
   | "library.unreadable"
+  | "library.unread"
+  | "library.reread"
   | "library.unchecked"
   | "library.unchecked.read"
   | "library.left"

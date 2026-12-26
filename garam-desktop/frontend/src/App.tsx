@@ -60,6 +60,7 @@ import type { OfferViews } from "./CoworkPageScreen";
 import { BotList } from "./BotList";
 import { BotProfile, ClusterProfile } from "./BotProfile";
 import { Skills } from "./Skills";
+import { type BotSkillsSource, SkillsLine } from "./botSkills";
 import { Inbox } from "./Inbox";
 import { OrgBots } from "./OrgBots";
 import { OrgHome } from "./OrgHome";
@@ -280,6 +281,30 @@ function Screens({ core }: { core: Core }) {
   const admitAsked = useRef(false);
   // The stars are kept for each user apart, so nothing
   // is read or kept until it is known whose they are.
+  // What a bot's screens read and give its skills with.
+  const skillsFrom: BotSkillsSource | undefined = core.library && {
+    library: core.library,
+    skills: core.skills,
+    account: person?.id,
+  };
+  // The line a bot's panel beside its chat says of its skills.
+  const skillsLineOf = (id: string) => {
+    const bot = state.read?.bots.find((one) => one.name === id);
+    return (
+      bot &&
+      skillsFrom && (
+        <SkillsLine
+          from={skillsFrom}
+          bot={bot}
+          registrations={core.registrations}
+          open={() => {
+            enter(screenOf("bots"));
+            setOpen(id);
+          }}
+        />
+      )
+    );
+  };
   const user =
     signedIn === false
       ? "local"
@@ -1375,6 +1400,7 @@ function Screens({ core }: { core: Core }) {
                             paused={paused}
                             close={close}
                             quote={quote}
+                            skillsLine={skillsLineOf(id)}
                           />
                         )
                       }
@@ -1551,6 +1577,7 @@ function Screens({ core }: { core: Core }) {
                       paused={paused}
                       admitAsked={admitAsked}
                       chat={chatWith}
+                      skills={skillsFrom}
                     />
                   )}
                   <Commands
@@ -1608,7 +1635,9 @@ function Content({
   admitAsked,
   newBot,
   chat,
+  skills,
 }: {
+  skills?: BotSkillsSource;
   state: State;
   retry: () => void;
   core: Core;
@@ -1664,6 +1693,7 @@ function Content({
         changed={retry}
         paused={paused}
         chat={chat}
+        skills={skills}
       />
     </>
   );

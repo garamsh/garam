@@ -98,7 +98,11 @@ const told = (over: Partial<Registration> = {}) =>
     ...over,
   });
 
-const korean = (held: Registration[], registrations = async () => held) =>
+const korean = (
+  held: Registration[],
+  registrations = async () => held,
+  selected?: string,
+) =>
   render(
     <LanguageProvider
       core={
@@ -113,7 +117,7 @@ const korean = (held: Registration[], registrations = async () => held) =>
         bots={[
           { ...scout, activity: { finished: [] }, fault: "" } as unknown as Bot,
         ]}
-        selected="scout"
+        selected={selected}
         open={() => {}}
         newBot={() => {}}
         changed={() => {}}
@@ -124,11 +128,14 @@ const korean = (held: Registration[], registrations = async () => held) =>
   );
 
 test("a bot's list and profile say its model alone, and not that this PC reports it", async () => {
-  korean([told()]);
+  // Once in the list, and once on the bot's page.
+  for (const selected of [undefined, "scout"]) {
+    korean([told()], undefined, selected);
 
-  // Once in the list and once in the profile.
-  expect(await screen.findAllByText("Claude Opus 5.5")).toHaveLength(2);
-  expect(screen.queryByText(/Anthropic|PC가 알려/)).toBeNull();
+    expect(await screen.findAllByText("Claude Opus 5.5")).toHaveLength(1);
+    expect(screen.queryByText(/Anthropic|PC가 알려/)).toBeNull();
+    cleanup();
+  }
 });
 
 test("the profile of a cluster's bot says the model garam answered, without its company", async () => {

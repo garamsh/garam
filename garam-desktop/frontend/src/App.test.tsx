@@ -249,15 +249,18 @@ test("does not call a bot ready that is not", async () => {
 test("opens a bot's profile on a click, and another on the next", async () => {
   await show([bot("helper"), bot("reviewer")]);
 
-  expect(screen.queryByRole("complementary")).toBeNull();
+  const opened = (name: string) =>
+    screen.getByRole("heading", { level: 1, name });
   fireEvent.click(pick(/^helper/));
-  expect(
-    screen.getByRole("complementary", { name: "Profile of helper" }),
-  ).toBeDefined();
+  expect(opened("helper")).toBeDefined();
+  fireEvent.click(
+    within(screen.getByRole("navigation", { name: "breadcrumb" })).getByRole(
+      "button",
+      { name: "My bots" },
+    ),
+  );
   fireEvent.click(pick(/^reviewer/));
-  expect(
-    screen.getByRole("complementary", { name: "Profile of reviewer" }),
-  ).toBeDefined();
+  expect(opened("reviewer")).toBeDefined();
 });
 
 test("says how to get a first bot where the place holds none", async () => {
@@ -432,13 +435,16 @@ test("carries no bot's failure to the next bot opened", async () => {
       name: /^first/,
     }),
   );
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pause or remove" }));
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Doing" }));
   expect((await screen.findByRole("alert")).textContent).toBe("no room");
 
   act(() => openBot("second"));
 
   expect(
-    screen.getByRole("complementary", { name: "Profile of second" }),
+    screen.getByRole("heading", { level: 1, name: "second" }),
   ).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
 });

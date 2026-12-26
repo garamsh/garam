@@ -485,6 +485,8 @@ export const settingsEn = {
   "library.commitNamed":
     "Whether this commit is on a branch of this repository was not checked",
   "library.unreadable": "Update the app to see the list",
+  "library.unread": "The list could not be loaded",
+  "library.reread": "Read again",
   "library.unchecked": "garam has not checked this skill",
   "library.unchecked.read": "Read the text below before adding it",
   "library.left": "{count} programs and files are left out",

@@ -140,6 +140,7 @@ export function libraryPort(
         organization: [],
       };
     },
+    reread: () => answeredInTime(calls.readPublic()),
     add: async ({ source, sha256, to }) => {
       if (source.kind === "public") {
         const ref = { id: source.id, seen: sha256 };

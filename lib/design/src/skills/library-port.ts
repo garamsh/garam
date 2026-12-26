@@ -122,6 +122,8 @@ export interface LibraryPort {
     // The list is of a format this app does not read.
     publicUnreadable?: boolean;
   }>;
+  // Reads the public list anew, however lately it was tried.
+  reread?: () => Promise<unknown>;
   // Refused as changed where the text is no longer what was shown.
   add: (of: {
     source: SkillRef;

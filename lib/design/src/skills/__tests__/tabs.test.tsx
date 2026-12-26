@@ -211,6 +211,20 @@ describe("a bot's skills", () => {
     expect(library.add).not.toHaveBeenCalled();
   });
 
+  test("says the public list was never read, not that it is empty", async () => {
+    const user = userEvent.setup();
+    const library = libraryPort({
+      browse: vi.fn(async () => ({ public: [], organization: [] })),
+    });
+    bot({ library });
+    await user.click(await screen.findByRole("button", { name: "skills.add" }));
+    await user.click(
+      await screen.findByRole("tab", { name: "skills.pick.public" }),
+    );
+    expect(screen.getByText("library.unread")).toBeVisible();
+    expect(screen.queryByText("library.none")).toBeNull();
+  });
+
   test("does not add from an old public list", async () => {
     const user = userEvent.setup();
     const library = libraryPort({

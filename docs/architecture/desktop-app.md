@@ -511,9 +511,12 @@ A bot is talked to in Chat alone
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)).
 A row of a bot of this PC ends in a ⋯, which a right click and a long
 press open too: Pause or Start, and Delete, which its profile asks
-about. Its details are one profile panel (`BotProfile.tsx`), opened
-beside the chat by the bot's name in the Chat header and beside the table
-by a row of Bots: its look, name, state, where it runs and which AI runs it, with
+about. Its details are drawn by one component (`BotProfile.tsx`): a
+panel beside the chat, opened by the bot's name in the Chat header, and
+beside the table of an organization's Bots; and a page of the bot's own,
+opened by a row of the person's own Bots
+([ADR-0435](./adr/0435-my-bots-opens-a-bot-on-its-own-page-and-the-chat-keeps-the-panel.md)).
+They hold its look, name, state, where it runs and which AI runs it, with
 who says so; Chat, which opens its
 chat; Check tasks now, which sends it a chat with a fixed instruction to
 look at its tasks, none of the owner's own words, so what it gives
@@ -528,9 +531,13 @@ it called
 #2832); the automations that run next; the tasks and items done; each
 quotable into the chat where the panel is beside it); and its settings
 as sections that unfold (instructions, memory, model, workspace,
-connectors, who may reach it, restart and delete). The panel takes
-focus as it opens, closes on Escape outside a field, and gives focus
-back to the row or header that opened it.
+connectors, who may reach it, restart and delete). The page shows them
+under the tabs Doing, Skills and Settings, with Pause in Settings, and
+a line above it goes back to the table. The panel beside a chat says how
+many skills the bot has, which opens the page's Skills tab
+(`botSkills.tsx`). The panel takes focus as it opens, closes on Escape
+outside a field, and gives focus back to the row or header that opened
+it.
 
 The Store is an icon at the column's foot that opens the shop window
 for the
@@ -581,18 +588,19 @@ Where a bot runs is "This PC" or "Organization cluster", and nothing is
 said of where for one that neither this PC holds nor a cluster runs.
 How it is isolated is said only where this PC holds it.
 
-A row opens the Bot's profile: its state, its current task, and the
-tasks it finished in the daemon's last 24 hours with their outcomes and
-links, which open in the system's browser. A link whose title or address
-stands in the task's summary is made of those words; another follows
-the summary. Opening a row changes nothing; the stop, start and
-restart are in the profile, the start as a button on a paused Bot's
-state and the others in a menu. Pause and restart ask in a dialog first.
-A pause waits for the current task unless the person chooses now, and
-the shell then offers an undo, which is a start. The daemon's API has no
-restart: the core stops the Bot at once, waits the 5 seconds in which
-the daemon takes a stopped Bot from its host, and starts it. If the app
-ends in that wait, the Bot stays stopped.
+A row opens the Bot's page, or in an organization its profile: its
+state, its current task, and the tasks it finished in the daemon's last
+24 hours with their outcomes and links, which open in the system's
+browser. A link whose title or address stands in the task's summary is
+made of those words; another follows the summary. Opening a row changes
+nothing; the stop, start and restart are in the profile, the start as a
+button on a paused Bot's state and the others in a menu. Pause and
+restart ask in a dialog first. A pause waits for the current task unless
+the person chooses now, and the shell then offers an undo, which is a
+start. The daemon's API has no restart: the core stops the Bot at once,
+waits the 5 seconds in which the daemon takes a stopped Bot from its
+host, and starts it. If the app ends in that wait, the Bot stays
+stopped.
 
 A person who is signed out is offered the sign-in at the column's foot.
 The

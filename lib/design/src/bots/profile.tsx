@@ -131,6 +131,7 @@ export function BotPage({
   about,
   back,
   actions,
+  more,
   doing,
   skills,
   settings,
@@ -145,6 +146,8 @@ export function BotPage({
   back?: { label: string; go: () => void };
   // What can be done with the bot, at the head's end.
   actions?: ReactNode;
+  // The bot's menu, on the narrow screen's bar.
+  more?: ReactNode;
   doing: ReactNode;
   // Drawn while another tab shows too, and says how many it lists.
   skills: (counted: (count: number) => void) => ReactNode;
@@ -176,6 +179,7 @@ export function BotPage({
               <span className="min-w-0 flex-1 truncate text-base font-semibold">
                 {name}
               </span>
+              {more}
             </div>
             <Breadcrumb className="mb-3.5 max-md:hidden">
               <BreadcrumbList>
@@ -220,7 +224,10 @@ export function BotPage({
           <TabsContent value="skills" forceMount hidden={here !== "skills"}>
             {skills(setCount)}
           </TabsContent>
-          <TabsContent value="settings">{settings}</TabsContent>
+          {/* Kept while hidden, so that an edit not yet saved survives. */}
+          <TabsContent value="settings" forceMount hidden={here !== "settings"}>
+            {settings}
+          </TabsContent>
         </Tabs>
       </div>
     </div>

@@ -45,6 +45,8 @@ export interface BotSkill {
   // Read for the person's own, whether for this bot alone or for all of
   // their bots; a received skill is not turned off here.
   on?: boolean;
+  // Text garam has not checked, which its text is said with.
+  unchecked?: boolean;
 }
 
 // What a bot is given, by where it is from.
@@ -65,6 +67,8 @@ export interface BotSkillsPort {
   // Turns one of the person's own off or on. One given to all of their
   // bots is turned off for all of them.
   change: (id: string, on: boolean) => Promise<unknown>;
+  // The text the bot is given of a skill, where the app can show it.
+  read?: (id: string) => Promise<string>;
 }
 
 // The bot the tab is of. Its role and introduction are what the
@@ -97,6 +101,7 @@ export function BotSkillsTab({
   const [failed, setFailed] = useState<string>();
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState(false);
+  const [opened, setOpened] = useState<{ skill: BotSkill; body: string }>();
   const data = read.data;
   const own = seat ? [] : (data?.own ?? []);
   const every = seat ? [] : (data?.every ?? []);
@@ -140,6 +145,13 @@ export function BotSkillsTab({
         read.reload();
       });
   };
+  const open = (skill: BotSkill) => {
+    setFailed(undefined);
+    port.read!(skill.id).then(
+      (body) => setOpened({ skill, body }),
+      (error: unknown) => setFailed(t("skills.failed", { reason: why(error) })),
+    );
+  };
   const row = (skill: BotSkill, switched?: boolean) => (
     <SkillRow
       key={skill.id}
@@ -150,7 +162,9 @@ export function BotSkillsTab({
           <SkillTag icon="public">{t("skills.tag.public")}</SkillTag>
         )
       }
-      show={show && (() => show(skill))}
+      show={
+        show ? () => show(skill) : port.read ? () => open(skill) : undefined
+      }
       toggle={
         switched
           ? { on: !!skill.on, busy, run: (on) => flip(skill, on) }
@@ -161,7 +175,9 @@ export function BotSkillsTab({
   const addable = !seat && !!library;
 
   return (
-    <div>
+    // The drawn space under the tabs, which the narrow screen's gap
+    // between them and a tab's content falls short of.
+    <div className="max-md:pt-5">
       {failed && (
         <div className="mb-3">
           <SettingsFailure>{failed}</SettingsFailure>
@@ -261,6 +277,22 @@ export function BotSkillsTab({
               {t("skills.bot.garam")}
             </DialogDescription>
             <Bare read label={t("library.body")} after={data.garam} />
+          </DialogContent>
+        </Dialog>
+      )}
+      {opened && (
+        <Dialog open onOpenChange={(open) => !open && setOpened(undefined)}>
+          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-2xl">
+            <DialogTitle className="pr-8 text-lg font-[650]">
+              {opened.skill.name}
+            </DialogTitle>
+            <DialogDescription className="text-sm break-words text-muted-foreground">
+              {opened.skill.summary}
+            </DialogDescription>
+            {opened.skill.unchecked && (
+              <p className="text-sm font-medium">{t("library.unchecked")}</p>
+            )}
+            <Bare read label={t("library.body")} after={opened.body} />
           </DialogContent>
         </Dialog>
       )}
@@ -448,6 +480,7 @@ function BotPick({
       id: "public",
       label: t("skills.pick.public"),
       picks: read.public.map(publicPick),
+      unread: !read.publicAsOf && !read.publicUnreadable,
     });
   }
 

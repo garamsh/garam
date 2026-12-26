@@ -53,6 +53,8 @@ export interface PickTab {
   id: string;
   label: string;
   picks: Pick[];
+  // Its list was never read, which an empty one is not.
+  unread?: boolean;
 }
 
 // The window skills are picked from. Nothing is added from a row: a row
@@ -218,7 +220,13 @@ export function PickDialog({
                         text.toLowerCase().includes(words),
                       ),
                     )}
-                    none={words ? "library.noMatch" : "library.none"}
+                    none={
+                      tab.unread
+                        ? "library.unread"
+                        : words
+                          ? "library.noMatch"
+                          : "library.none"
+                    }
                     open={open}
                   />
                 </TabsContent>
@@ -257,7 +265,7 @@ function List({
 }: {
   label: string;
   picks: Pick[];
-  none: "library.none" | "library.noMatch";
+  none: "library.none" | "library.noMatch" | "library.unread";
   open: (pick: Pick) => void;
 }) {
   const { t } = useEnv();

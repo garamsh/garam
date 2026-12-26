@@ -203,6 +203,39 @@ export function MembersSettings({
                     {one.name}
                   </span>
                 }
+                // Held where there is nothing to do too, so the roles
+                // stand in one column.
+                menu={
+                  <div className="w-8 shrink-0">
+                    {one.actions.length > 0 && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={busy}
+                            aria-label={t("prefs.more", { name: one.name })}
+                          >
+                            <EllipsisIcon aria-hidden />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-max">
+                          {one.actions.map((action) => (
+                            <DropdownMenuItem
+                              key={action.key}
+                              variant={
+                                action.destructive ? "destructive" : "default"
+                              }
+                              onSelect={action.run}
+                            >
+                              {action.label}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </div>
+                }
                 detail={[
                   ...(one.you ? [t("prefs.you")] : []),
                   ...(one.teams?.map((held) => held.label) ?? []),
@@ -234,36 +267,6 @@ export function MembersSettings({
                       one.role}
                   </span>
                 )}
-                {/* Holds its place so the roles stand in one column. */}
-                <div className="w-8 shrink-0">
-                  {one.actions.length > 0 && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={busy}
-                          aria-label={t("prefs.more", { name: one.name })}
-                        >
-                          <EllipsisIcon aria-hidden />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-max">
-                        {one.actions.map((action) => (
-                          <DropdownMenuItem
-                            key={action.key}
-                            variant={
-                              action.destructive ? "destructive" : "default"
-                            }
-                            onSelect={action.run}
-                          >
-                            {action.label}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                </div>
               </SettingsRow>
             ))}
           </SettingsGroup>

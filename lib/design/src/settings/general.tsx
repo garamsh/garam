@@ -69,7 +69,8 @@ export function GeneralSettings({
           >
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-xs"
+              className="text-muted-foreground"
               aria-label={t(copied ? "prefs.copied" : "prefs.copy")}
               onClick={() =>
                 void copy(site).then(
@@ -84,7 +85,11 @@ export function GeneralSettings({
                 )
               }
             >
-              {copied ? <CheckIcon /> : <CopyIcon />}
+              {copied ? (
+                <CheckIcon className="size-4" />
+              ) : (
+                <CopyIcon className="size-4" />
+              )}
             </Button>
           </SettingsRow>
         </SettingsGroup>

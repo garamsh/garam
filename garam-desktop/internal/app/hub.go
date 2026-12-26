@@ -53,6 +53,8 @@ import (
 	registeredbotsqlite "github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	secretsqlite "github.com/garamsh/garam/garam-desktop/internal/secret/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/skill"
+	skillsqlite "github.com/garamsh/garam/garam-desktop/internal/skill/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 )
@@ -77,6 +79,8 @@ type Hub struct {
 	// owner's pages, nil on a PC that keeps no Cowork.
 	BotComments *BotComments
 	Connectors  connectors.Service
+	// Skills is the person's own skills.
+	Skills skill.Service
 	// Board is the platform as each registered bot itself reads and
 	// moves the organization's products and orders (ADR-0275).
 	Board   bottool.Board
@@ -347,6 +351,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		local = parts.Daemon
 	}
 	apps, broker := appsOf(platform2, registered, gateway, local, participants, parts.TokenServices, parts.PersonalRemovals)
+	ownKept := skill.NewService(skillsqlite.New(db), ownBots(participants, registeredBots{registered}.Registered), parts.Now)
 	toolOptions := []bottool.Option{
 		bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
 		bottool.WithApplications(applicationAsks{
@@ -355,6 +360,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		bottool.WithChannels(registrations.channel),
 		bottool.WithContacts(contactsOf(platform2, registered)),
 		bottool.WithSkills(skillsOf(platform2, registered)),
+		bottool.WithOwnSkills(ownSkills{skills: ownKept}),
 		bottool.WithRemotes(registered.Remote),
 		bottool.WithLeftMemory(registered.LeftAtGaram),
 	}
@@ -441,6 +447,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Cards:            cards,
 		BotComments:      botComments,
 		Connectors:       connected,
+		Skills:           ownKept,
 		Secrets:          secrets,
 		LLMUsage:         usage,
 		Apps:             apps,

@@ -28,6 +28,9 @@ type Policy struct {
 	Status string `json:"status"`
 	// Version is the version in force.
 	Version int `json:"version"`
+	// ManagedBy names what the platform wrote the rule for, empty on a
+	// rule a person made.
+	ManagedBy string `json:"managedBy"`
 }
 
 // Check is one action to ask whether the person may take, on the

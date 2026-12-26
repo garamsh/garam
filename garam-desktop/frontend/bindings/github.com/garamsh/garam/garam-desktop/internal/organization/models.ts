@@ -143,6 +143,20 @@ export interface Presence {
 }
 
 /**
+ * Profile is what garam says of an organization itself.
+ */
+export interface Profile {
+    "name": string;
+
+    /**
+     * Errands says whether members may give their own bots the
+     * organization's tasks, and is absent from a garam that gives no
+     * errands.
+     */
+    "errands": boolean | null;
+}
+
+/**
  * Seat is a place an organization keeps for a member's bot (ADR-0394),
  * as who keeps seats reads it.
  */

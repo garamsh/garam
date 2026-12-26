@@ -227,3 +227,15 @@ test.each([
     expect(setSuggestions).toHaveBeenCalledWith("grn:acme/iam/bot/c", false);
   },
 );
+
+test("names the engine alone in a column headed AI, where no model is set", async () => {
+  function Column() {
+    return (
+      <p data-testid="ai">
+        {useAIWords(stubCore())({ engine: "codex", model: "" }, "column")}
+      </p>
+    );
+  }
+  render(<Column />);
+  await said("Codex");
+});

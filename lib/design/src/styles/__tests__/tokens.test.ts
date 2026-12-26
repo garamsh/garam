@@ -109,6 +109,15 @@ describe("theme tokens", () => {
         }
       });
 
+      it("keeps an organization's letters at 4.5:1 on each of its tiles", () => {
+        for (const hue of ["blue", "amber", "sky", "green"]) {
+          expect(
+            contrast(get("--org-foreground"), get(`--org-${hue}`)),
+            hue,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      });
+
       it("keeps button text at 4.5:1 on the primary colour", () => {
         expect(
           contrast(get("--primary-foreground"), get("--primary")),

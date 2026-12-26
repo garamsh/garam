@@ -94,13 +94,15 @@ How garam-server stores, wakes and judges these is garam-server's
   accepting. **Decided, not built:** garam-server answers none of the
   routes, which the tools tell apart from having no skill, and the web
   draws none of it.
-  - **Decided, not built: a personal bot has the skills its owner gives
-  it, through the same two tools**
+- **A personal bot has the skills its owner gives it, through the same
+  two tools**
   ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
-  They are written, imported or taken from garam's list of public texts,
-  are kept on the owner's PC at the version that was added, and are text
-  alone. garam checks none of them and says so. A member may turn an
-  organization's skill on for a personal bot of theirs.
+  They are kept on the owner's PC, are text alone, and each is answered
+  with who it is from. garam checks none of them. **Decided, not
+  built:** the screens that write and give them and say so, taking one
+  from a file, from garam's list of public texts or from GitHub, and a
+  member turning an organization's skill on for a personal bot of
+  theirs.
 - **Decided, not built: a bot asks in a chat with a card**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   One tool asks for a choice, a contact, a skill or a connector, and a

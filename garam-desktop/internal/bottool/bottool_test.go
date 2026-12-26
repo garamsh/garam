@@ -191,6 +191,7 @@ func names(tools []bottool.Tool) []string {
 // hubTools is the names of the hub's own tools.
 var hubTools = append([]string{
 	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListContacts, bottool.FindContacts,
+	hubtool.ListSkills, hubtool.ReadSkill,
 	bottool.ListConnectors, hubtool.AskInChat, bottool.ApplyForSeat, bottool.ListSecrets, bottool.SendWithSecret,
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
 	bottool.SuggestChange, bottool.ListSuggestions, bottool.DecideSuggestion,
@@ -637,11 +638,38 @@ func TestLists_ARestrictedBotIsAdvertisedTheMessagingBoardAndCoworkTools(t *test
 	}, coworkTools...), names("mira"))
 	assert.Contains(t, names("noor"), bottool.ListDocuments, "a bot that is not restricted is advertised them all")
 	assert.NotContains(t, names("noor"), bottool.ListProducts, "a bot with no registration has no board to reach")
-	assert.NotContains(t, names("noor"), hubtool.ListSkills, "a skill is an organization's, and the bot is in none")
-	assert.NotContains(t, names("noor"), hubtool.ReadSkill)
+	assert.Contains(t, names("noor"), hubtool.ListSkills, "a bot of the owner's is given their skills")
+	assert.Contains(t, names("noor"), hubtool.ReadSkill)
 }
 
-func TestCall_ABotOfTheOwnersIsRefusedTheSkills(t *testing.T) {
+// skillsNamed is a Skills that answers every bot one skill of its name.
+type skillsNamed string
+
+func (n skillsNamed) List(context.Context, string) ([]hubtool.Skill, error) {
+	return []hubtool.Skill{{ID: string(n), Name: string(n)}}, nil
+}
+
+func (n skillsNamed) Read(context.Context, string, string) (hubtool.SkillText, error) {
+	return hubtool.SkillText{Name: string(n)}, nil
+}
+
+func TestCall_AReaderGetsTheSkillsOfWhoseBotItIs(t *testing.T) {
+	for who, registered := range map[string]bool{"the-organizations": true, "the-owners": false} {
+		s := bottool.NewService(&messages{}, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil,
+			func(context.Context, string) (bool, error) { return registered, nil },
+			bottool.WithSkills(skillsNamed("the-organizations")), bottool.WithOwnSkills(skillsNamed("the-owners")))
+
+		listed := s.Call(t.Context(), call(hubtool.ListSkills, `{}`))
+
+		require.False(t, listed.Failed, listed.Text)
+		assert.Contains(t, string(listed.Structured), who)
+		if registered {
+			assert.NotContains(t, string(listed.Structured), "the-owners")
+		}
+	}
+}
+
+func TestCall_WithNoStoreABotOfTheOwnersReachesNoSkills(t *testing.T) {
 	s := bottool.NewService(&messages{}, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, never)
 
 	for name, arguments := range map[string]string{hubtool.ListSkills: `{}`, hubtool.ReadSkill: `{"skill":"s"}`} {

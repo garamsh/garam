@@ -21,7 +21,7 @@ export const declaredAI = (bot: { harness: string; model: string }): BotAI => ({
 
 // useAIWords says an AI as its model (ADR-0412): "Claude Opus 5.5", and
 // the engine's own where no model is set, by the name the catalog gives
-// the engine.
+// the engine. A column headed AI names the engine alone.
 export function useAIWords(core: Pick<Core, "engines">) {
   const t = useT();
   const [catalog, setCatalog] = useState<Engine[]>();
@@ -38,14 +38,15 @@ export function useAIWords(core: Pick<Core, "engines">) {
     };
   }, [core]);
   return useMemo(
-    () => (ai: BotAI | null | undefined) => {
+    () => (ai: BotAI | null | undefined, column?: "column") => {
       if (!ai?.engine) return t("ai.unknown");
       if (ai.model) return modelLabel(ai.model).name;
       // Until the catalog answers nothing is said, so that no engine
       // shows by its ID for a moment.
       if (!catalog) return "";
       const engine = catalog.find((one) => one.id === ai.engine);
-      return t("model.engineOwn", { engine: engine?.name ?? ai.engine });
+      const name = engine?.name ?? ai.engine;
+      return column ? name : t("model.engineOwn", { engine: name });
     },
     [catalog, t],
   );

@@ -81,6 +81,11 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-org-blue: var(--org-blue);
+  --color-org-amber: var(--org-amber);
+  --color-org-sky: var(--org-sky);
+  --color-org-green: var(--org-green);
+  --color-org-foreground: var(--org-foreground);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   /* Status colours carry meaning only, and always beside a label. */
@@ -89,7 +94,7 @@
   --color-danger: var(--danger);
   --color-info: var(--info);
   /* Secondary text is 13px, as tables are; the caption is for number
-     badges alone. */
+     badges and the names over a menu's groups. */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.25rem;
   --text-table: 0.8125rem;
@@ -178,6 +183,13 @@
   --ring: oklch(0.55 0.19 264);
   --brand: oklch(0.55 0.19 264);
   --brand-foreground: oklch(0.99 0.003 264);
+  /* An organization's mark: a solid tile that holds its letters at
+     4.5:1. */
+  --org-blue: oklch(0.55 0.19 264);
+  --org-amber: oklch(0.53 0.13 60);
+  --org-sky: oklch(0.53 0.12 240);
+  --org-green: oklch(0.53 0.14 150);
+  --org-foreground: oklch(0.99 0.003 264);
   --ok: oklch(0.6 0.15 150);
   --warn: oklch(0.64 0.15 60);
   --danger: oklch(0.5 0.19 27);
@@ -224,6 +236,11 @@
   --ring: oklch(0.68 0.16 264);
   --brand: oklch(0.68 0.16 264);
   --brand-foreground: oklch(0.17 0.02 264);
+  --org-blue: oklch(0.68 0.16 264);
+  --org-amber: oklch(0.8 0.14 80);
+  --org-sky: oklch(0.72 0.12 240);
+  --org-green: oklch(0.72 0.15 150);
+  --org-foreground: oklch(0.17 0.02 264);
   --ok: oklch(0.72 0.15 150);
   --warn: oklch(0.8 0.14 80);
   --danger: oklch(0.74 0.16 25);

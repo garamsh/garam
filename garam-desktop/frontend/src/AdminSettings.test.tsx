@@ -46,6 +46,7 @@ test("Permissions lists the rules and what the person may do, asked of the organ
         kind: "permit",
         status: "active",
         version: 3,
+        managedBy: "",
       },
       {
         id: "p2",
@@ -53,6 +54,7 @@ test("Permissions lists the rules and what the person may do, asked of the organ
         kind: "guardrail",
         status: "draft",
         version: 1,
+        managedBy: "",
       },
     ],
     checkPermissions,

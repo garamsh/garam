@@ -10,6 +10,7 @@ import {
 } from "@garam/design/ui/alert-dialog";
 import { dayClock } from "./dayClock";
 import { Badge } from "@garam/design/ui/badge";
+import { SettingsSwitch } from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 import {
   DropdownMenu,
@@ -250,20 +251,15 @@ function AutoSwitch({
           </p>
         )}
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={auto}
-        aria-label={t("aiAccounts.auto")}
-        className="inline-flex h-5.5 w-9.5 shrink-0 items-center rounded-full bg-muted-foreground/30 p-0.75 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-checked:bg-primary aria-checked:justify-end"
-        onClick={() => {
-          if (auto) setAuto(false);
+      <SettingsSwitch
+        label={t("aiAccounts.auto")}
+        checked={auto}
+        onChange={(on) => {
+          if (!on) setAuto(false);
           else if (asked()) setAuto(true);
           else setAsking(true);
         }}
-      >
-        <span className="size-4 rounded-full bg-background shadow-sm" />
-      </button>
+      />
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -577,7 +573,7 @@ function Row({
             </span>
           )}
           {account.inUse && (
-            <Badge className="h-5.5 rounded-lg text-caption font-semibold">
+            <Badge className="h-5.5 rounded-lg bg-foreground text-caption font-semibold text-background">
               {t("aiAccounts.inUse")}
             </Badge>
           )}

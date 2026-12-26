@@ -96,3 +96,21 @@ describe("a team's tabs", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("a team's page", () => {
+  it("is as wide and its head as tall on either tab", async () => {
+    show("t1", { skills: (team) => <p>skills of {team.name}</p> });
+    const user = userEvent.setup();
+    const tab = await screen.findByRole("tab", { name: /team.skills/ });
+    const drawn = () => {
+      const page = document.querySelector("[data-team-page]")!;
+      const mail = screen.getByRole("button", { name: "team.mail.action" });
+      return [page.className, mail.className.match(/(?<![:-])h-[\d.]+/g)];
+    };
+    const before = drawn();
+
+    await user.click(tab);
+
+    expect(drawn()).toEqual(before);
+  });
+});

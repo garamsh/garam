@@ -83,6 +83,12 @@ func (r *Repository) Unconfirm(ctx context.Context) error {
 	return nil
 }
 
+// Rename implements organization.Repository.
+func (r *Repository) Rename(ctx context.Context, id, name string) error {
+	result, err := r.db.ExecContext(ctx, "UPDATE organizations SET name = ? WHERE id = ?", name, id)
+	return changed(result, err, "rename the organization")
+}
+
 // List implements organization.Repository.
 func (r *Repository) List(ctx context.Context) (all []organization.Record, err error) {
 	rows, err := r.db.QueryContext(ctx,

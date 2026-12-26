@@ -15,6 +15,9 @@ type Repository interface {
 	Confirmed(ctx context.Context) (bool, error)
 	// Unconfirm says the account may have changed since it was read.
 	Unconfirm(ctx context.Context) error
+	// Rename keeps name as the name of id. An id not joined is
+	// ErrUnknown.
+	Rename(ctx context.Context, id, name string) error
 	// List answers every joined organization, in the order they were
 	// joined.
 	List(ctx context.Context) ([]Record, error)

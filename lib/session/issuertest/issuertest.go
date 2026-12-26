@@ -68,7 +68,7 @@ type Issuer struct {
 	// garam refuses a bot that is switched off or revoked.
 	Refuses func(bot string) bool
 	// RefusesScope, where set, says which scopes are refused, as garam
-	// refuses an action it does not know.
+	// refuses an action it does not know: as an invalid_request.
 	RefusesScope func(scope []string) bool
 	// Exchanges are the bot assertions the token endpoint accepted, in
 	// order.
@@ -254,7 +254,12 @@ type Exchange struct {
 // is answered; i.mu is held.
 func (i *Issuer) exchange(w http.ResponseWriter, r *http.Request, base string, proved Proof) {
 	refuse := func() { send(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"}) }
-	if !strings.HasPrefix(r.Form.Get("subject_token"), "access-") || r.Form.Get("scope") == "" {
+	scope := strings.Fields(r.Form.Get("scope"))
+	if len(scope) == 0 || i.RefusesScope != nil && i.RefusesScope(scope) {
+		send(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
+		return
+	}
+	if !strings.HasPrefix(r.Form.Get("subject_token"), "access-") {
 		refuse()
 		return
 	}
@@ -299,19 +304,15 @@ func (i *Issuer) exchange(w http.ResponseWriter, r *http.Request, base string, p
 		refuse()
 		return
 	}
-	if i.RefusesScope != nil && i.RefusesScope(strings.Fields(r.Form.Get("scope"))) {
-		send(w, http.StatusBadRequest, map[string]string{"error": "invalid_scope"})
-		return
-	}
 	i.spent["assertion:"+claims.ID] = true
 	jkt := base64.RawURLEncoding.EncodeToString(bound)
 	i.Exchanges = append(i.Exchanges, Exchange{Bot: claims.Subject, Audience: r.Form.Get("audience"),
-		Scope: strings.Fields(r.Form.Get("scope")), Bound: jkt, JWK: sent, Errand: r.Form.Get("errand")})
+		Scope: scope, Bound: jkt, JWK: sent, Errand: r.Form.Get("errand")})
 	now := time.Now()
 	delegated := map[string]any{"iss": base, "sub": Subject, "act": map[string]any{"sub": claims.Subject},
 		"aud": r.Form.Get("audience"), "scope": r.Form.Get("scope"), "client_id": Client, "cnf": map[string]any{"jkt": jkt},
 		"iat": now.Unix(), "exp": now.Add(10 * time.Minute).Unix(), "jti": "d-" + strconv.Itoa(len(i.Exchanges)), "sid": "s1"}
-	answer := map[string]any{"token_type": "DPoP", "expires_in": 600, "issued_token_type": "urn:ietf:params:oauth:token-type:jwt"}
+	answer := map[string]any{"token_type": "DPoP", "expires_in": 600, "issued_token_type": "urn:ietf:params:oauth:token-type:access_token"}
 	if i.Exchanged != nil {
 		i.Exchanged(delegated, answer)
 	}

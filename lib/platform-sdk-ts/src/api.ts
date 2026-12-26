@@ -7782,7 +7782,7 @@ export interface components {
             access_token: string;
             /** @enum {string} */
             issued_token_type: "urn:ietf:params:oauth:token-type:access_token";
-            /** @description Always `Bearer`. */
+            /** @description `DPoP` for a token bound to a key by `cnf.jkt`, which a desktop's exchange for a bot answers (RFC 9449 §5), and `Bearer` for any other. */
             token_type: string;
             /** @description Seconds the token lives: at most 300, at most 600 for a desktop's exchange for a bot, and no more than the session has left. */
             expires_in: number;

@@ -57,11 +57,16 @@ func unanswered(resp *http.Response, body []byte) error {
 	return garamRefused(resp, body)
 }
 
+// codeScopeUnknown is what garam refuses an exchange with whose scope
+// names an action it does not know (garam-server ADR-0372). Nothing
+// else about the app's exchanges is refused so.
+const codeScopeUnknown = "invalid_request"
+
 // as is BotTasks.as for a read of contacts. A garam of before them
 // refuses their scope first.
 func (b BotContacts) as(ctx context.Context, bot string) (*platformsdk.ClientWithResponses, registeredbot.Acting, error) {
 	api, a, err := BotTasks(b).as(ctx, bot, contactScope...)
-	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok && refusal.Code == "invalid_scope" {
+	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok && refusal.Code == codeScopeUnknown {
 		return nil, a, hubtool.ErrNotAnswered
 	}
 	return api, a, err

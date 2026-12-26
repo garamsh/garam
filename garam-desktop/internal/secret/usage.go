@@ -59,8 +59,9 @@ type DayTokens struct {
 // while the app does not run (ADR-0444).
 type UsageStore interface {
 	// CountUsed adds used, and keeps with it that the records of the
-	// gateway of epoch are counted up to through. It forgets the days
-	// before the newest of used.
+	// gateway of epoch are counted up to through. It forgets all
+	// but the last days with a count, and keeps more than one of them: a
+	// clock that went ahead comes back to a day before.
 	CountUsed(ctx context.Context, epoch string, through int64, used []DayTokens) error
 	// Counted answers up to where the records of the gateway of epoch
 	// are counted, 0 for none.

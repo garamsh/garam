@@ -653,7 +653,7 @@ describe("an app that cannot keep a file", () => {
     try {
       const { a } = body([p("a", "one")]);
       fireEvent.paste(line(), {
-        clipboardData: { files: [file], getData: () => "" },
+        clipboardData: { types: [], files: [file], getData: () => "" },
       });
       expect(screen.getByRole("status")).toHaveTextContent("noFiles");
       expect(a.setBlocks).not.toHaveBeenCalled();
@@ -689,7 +689,7 @@ describe("an app that cannot keep a file", () => {
     document.execCommand = exec as unknown as typeof document.execCommand;
     const { a } = body([p("a", "one")]);
     fireEvent.paste(line(), {
-      clipboardData: { files: [file], getData: () => "words" },
+      clipboardData: { types: [], files: [file], getData: () => "words" },
     });
     expect(exec).toHaveBeenCalledWith("insertHTML", false, "words");
     expect(a.setBlocks).not.toHaveBeenCalled();

@@ -11,18 +11,21 @@ import (
 
 var _ secret.UsageStore = (*Repository)(nil)
 
+// daysKept is how many of the newest days with a count are kept. A PC
+// whose clock went ahead and came back is on a day before the newest.
+const daysKept = 7
+
 // CountUsed implements secret.UsageStore.
 func (r *Repository) CountUsed(ctx context.Context, epoch string, through int64, used []secret.DayTokens) error {
 	return r.inTx(ctx, "keep what the bots used of their model keys", func(tx *sql.Tx) error {
-		newest := ""
 		for _, u := range used {
 			if _, err := tx.ExecContext(ctx, "INSERT INTO model_key_tokens (binding, day, tokens) VALUES (?, ?, ?) "+
 				"ON CONFLICT (binding, day) DO UPDATE SET tokens = tokens + excluded.tokens", u.Binding, u.Day, u.Tokens); err != nil {
 				return err
 			}
-			newest = max(newest, u.Day)
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM model_key_tokens WHERE day < ?", newest); err != nil {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM model_key_tokens WHERE day NOT IN "+
+			"(SELECT DISTINCT day FROM model_key_tokens ORDER BY day DESC LIMIT ?)", daysKept); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, "INSERT INTO model_key_counted (epoch, through) VALUES (?, ?) "+

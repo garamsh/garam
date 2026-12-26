@@ -19,6 +19,7 @@ import {
 } from "./hub";
 import { Secrets } from "./Secrets";
 import { loginPlaceOf, placeOf } from "./secretPlace";
+import { clock, dayLimitEnds } from "./state";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
 import { stubRegisteredBots } from "./stubRegisteredBots";
@@ -532,7 +533,18 @@ test("changes a model key's models and limit and keeps its value", async () => {
   expect(
     within(card).getByRole("list", { name: "Allowed models" }).textContent,
   ).toBe("Claude Sonnet 5.5");
-  expect(within(card).getByText("3000 tokens per day")).toBeTruthy();
+  expect(
+    within(card).getByText(
+      `3000 tokens per day, counted anew at ${clock(
+        dayLimitEnds(),
+        (at, options) =>
+          new Date(at).toLocaleTimeString("en-US", {
+            hourCycle: "h23",
+            ...options,
+          }),
+      )}`,
+    ),
+  ).toBeTruthy();
   expect(within(card).queryByRole("button", { name: "Edit sites" })).toBeNull();
   press(card, "Edit models and limit");
   const form = within(card).getByRole("form", {

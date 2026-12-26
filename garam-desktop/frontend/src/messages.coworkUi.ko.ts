@@ -230,6 +230,7 @@ export const coworkWordsKo: Record<Word, string> = {
   dragToMove: "끌어서 옮기기",
   turnInto: "바꾸기",
   removeLine: "줄 지우기",
+  linesPicked: "줄 {n}개 선택함",
   "todo.tick": "체크",
   "todo.untick": "체크 해제",
   "canvas.empty": "빈 캔버스",

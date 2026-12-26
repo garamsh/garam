@@ -230,6 +230,7 @@ export const coworkWordsEn: Record<Word, string> = {
   dragToMove: "Drag to move",
   turnInto: "Turn into",
   removeLine: "Delete line",
+  linesPicked: "{n} lines selected",
   "todo.tick": "Check",
   "todo.untick": "Uncheck",
   "canvas.empty": "An empty canvas",

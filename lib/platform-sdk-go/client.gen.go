@@ -6080,6 +6080,21 @@ type CoworkMeetingDraft struct {
 	Properties *CoworkProperties `json:"properties,omitempty"`
 }
 
+// CoworkMenu One organization's Cowork menu as one person keeps it: page IDs and no name. An ID of a page the person has none of is passed over.
+type CoworkMenu struct {
+	// Collapsed The folders drawn folded.
+	Collapsed *[]string `json:"collapsed,omitempty"`
+
+	// Favorites The person's favorites. Absent while they have none of their own, when a client shows the organization's pins.
+	Favorites *[]string `json:"favorites,omitempty"`
+
+	// Hidden The folders left out of the menu.
+	Hidden *[]string `json:"hidden,omitempty"`
+
+	// Order The top folders in the person's order.
+	Order *[]string `json:"order,omitempty"`
+}
+
 // CoworkNode defines model for CoworkNode.
 //
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -6562,8 +6577,20 @@ type CoworkPageMove struct {
 	// After The ID of the sibling it follows, first where absent.
 	After *string `json:"after,omitempty"`
 
+	// Confirmed The `stamp` of the preview the person confirmed. Where the move would now change access otherwise, it is refused with 409 `cowork.move_changed`. A move without it is made as it stands. `previewCoworkPageMove` passes it over.
+	Confirmed *string `json:"confirmed,omitempty"`
+
 	// Parent The ID of the page it goes under, the top where absent.
 	Parent *string `json:"parent,omitempty"`
+}
+
+// CoworkPageMovePreview defines model for CoworkPageMovePreview.
+type CoworkPageMovePreview struct {
+	// ChangesAccess Whether who may reach the page would change.
+	ChangesAccess bool `json:"changesAccess"`
+
+	// Stamp Names that change, for `confirmed` of the move.
+	Stamp string `json:"stamp"`
 }
 
 // CoworkPageRevert Where to take the page back to: `version`, a version of this page, or `at`, a moment; exactly one is set. Under the page, a version names the moment it closed.
@@ -9905,6 +9932,9 @@ type PolicyStatus string
 
 // Preferences defines model for Preferences.
 type Preferences struct {
+	// Cowork How the person's Cowork menu stands, keyed by organization slug (ADR-0439), for the organizations they are a member of. One they chose nothing in has no entry.
+	Cowork *map[string]CoworkMenu `json:"cowork,omitempty"`
+
 	// Language The language of the apps' words: English, Korean, or the one the computer uses.
 	Language Language `json:"language"`
 
@@ -9914,6 +9944,9 @@ type Preferences struct {
 
 // PreferencesPatch defines model for PreferencesPatch.
 type PreferencesPatch struct {
+	// Cowork Menus keyed by organization slug. Each list an entry names replaces that list whole; a list left out, and every other organization's entry, stays.
+	Cowork *map[string]CoworkMenu `json:"cowork,omitempty"`
+
 	// Language The language of the apps' words: English, Korean, or the one the computer uses.
 	Language      *Language           `json:"language,omitempty"`
 	Notifications *NotificationsPatch `json:"notifications,omitempty"`
@@ -12451,6 +12484,9 @@ type PushCoworkPageLiveJSONRequestBody = CoworkLiveUpdate
 
 // MoveCoworkPageJSONRequestBody defines body for MoveCoworkPage for application/json ContentType.
 type MoveCoworkPageJSONRequestBody = CoworkPageMove
+
+// PreviewCoworkPageMoveJSONRequestBody defines body for PreviewCoworkPageMove for application/json ContentType.
+type PreviewCoworkPageMoveJSONRequestBody = CoworkPageMove
 
 // SetCoworkPagePropertiesJSONRequestBody defines body for SetCoworkPageProperties for application/json ContentType.
 type SetCoworkPagePropertiesJSONRequestBody = CoworkPropertyPatch
@@ -15481,7 +15517,7 @@ type ClientInterface interface {
 
 	// MoveCoworkPageWithBody Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 	//
-	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page neither go into a folder nor take one in: 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15490,12 +15526,30 @@ type ClientInterface interface {
 
 	// MoveCoworkPage Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 	//
-	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page neither go into a folder nor take one in: 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
 	MoveCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, body MoveCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewCoworkPageMoveWithBody Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
+	//
+	// Takes what the move takes and refuses what it would refuse. It answers whether who may reach the page would change, naming no page the caller may not read, and leaves no version, event or audit entry (ADR-0439).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move/preview (the `PreviewCoworkPageMove` operationId).
+	PreviewCoworkPageMoveWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewCoworkPageMove Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
+	//
+	// Takes what the move takes and refuses what it would refuse. It answers whether who may reach the page would change, naming no page the caller may not read, and leaves no version, event or audit entry (ADR-0439).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move/preview (the `PreviewCoworkPageMove` operationId).
+	PreviewCoworkPageMove(ctx context.Context, org Org, coworkPageID CoworkPageID, body PreviewCoworkPageMoveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetCoworkPagePropertiesWithBody Set or clear some of a page's values. Requires `iam:document.write`.
 	//
@@ -23855,7 +23909,7 @@ func (c *Client) PushCoworkPageLive(ctx context.Context, org Org, coworkPageID C
 
 // MoveCoworkPageWithBody Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 //
-// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page neither go into a folder nor take one in: 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -23874,13 +23928,51 @@ func (c *Client) MoveCoworkPageWithBody(ctx context.Context, org Org, coworkPage
 
 // MoveCoworkPage Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 //
-// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page neither go into a folder nor take one in: 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
 func (c *Client) MoveCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, body MoveCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMoveCoworkPageRequest(c.Server, org, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewCoworkPageMoveWithBody Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
+//
+// Takes what the move takes and refuses what it would refuse. It answers whether who may reach the page would change, naming no page the caller may not read, and leaves no version, event or audit entry (ADR-0439).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move/preview (the `PreviewCoworkPageMove` operationId).
+func (c *Client) PreviewCoworkPageMoveWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewCoworkPageMoveRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewCoworkPageMove Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
+//
+// Takes what the move takes and refuses what it would refuse. It answers whether who may reach the page would change, naming no page the caller may not read, and leaves no version, event or audit entry (ADR-0439).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move/preview (the `PreviewCoworkPageMove` operationId).
+func (c *Client) PreviewCoworkPageMove(ctx context.Context, org Org, coworkPageID CoworkPageID, body PreviewCoworkPageMoveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewCoworkPageMoveRequest(c.Server, org, coworkPageID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -41415,6 +41507,60 @@ func NewMoveCoworkPageRequestWithBody(server string, org Org, coworkPageID Cowor
 	return req, nil
 }
 
+// NewPreviewCoworkPageMoveRequest calls the generic PreviewCoworkPageMove builder with application/json body
+func NewPreviewCoworkPageMoveRequest(server string, org Org, coworkPageID CoworkPageID, body PreviewCoworkPageMoveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewCoworkPageMoveRequestWithBody(server, org, coworkPageID, "application/json", bodyReader)
+}
+
+// NewPreviewCoworkPageMoveRequestWithBody constructs an http.Request for the PreviewCoworkPageMove method, with any body, and a specified content type
+func NewPreviewCoworkPageMoveRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/move/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSetCoworkPagePropertiesRequest calls the generic SetCoworkPageProperties builder with application/json body
 func NewSetCoworkPagePropertiesRequest(server string, org Org, coworkPageID CoworkPageID, body SetCoworkPagePropertiesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -56948,7 +57094,7 @@ type ClientWithResponsesInterface interface {
 
 	// MoveCoworkPageWithBodyWithResponse Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 	//
-	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page neither go into a folder nor take one in: 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -56957,12 +57103,30 @@ type ClientWithResponsesInterface interface {
 
 	// MoveCoworkPageWithResponse Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 	//
-	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page neither go into a folder nor take one in: 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
 	MoveCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body MoveCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCoworkPageResponse, error)
+
+	// PreviewCoworkPageMoveWithBodyWithResponse Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
+	//
+	// Takes what the move takes and refuses what it would refuse. It answers whether who may reach the page would change, naming no page the caller may not read, and leaves no version, event or audit entry (ADR-0439).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move/preview (the `PreviewCoworkPageMove` operationId).
+	PreviewCoworkPageMoveWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewCoworkPageMoveResponse, error)
+
+	// PreviewCoworkPageMoveWithResponse Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
+	//
+	// Takes what the move takes and refuses what it would refuse. It answers whether who may reach the page would change, naming no page the caller may not read, and leaves no version, event or audit entry (ADR-0439).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move/preview (the `PreviewCoworkPageMove` operationId).
+	PreviewCoworkPageMoveWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body PreviewCoworkPageMoveJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewCoworkPageMoveResponse, error)
 
 	// SetCoworkPagePropertiesWithBodyWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 	//
@@ -75312,6 +75476,89 @@ func (r MoveCoworkPageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r MoveCoworkPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewCoworkPageMoveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkPageMovePreview
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewCoworkPageMoveResponse) GetJSON200() *CoworkPageMovePreview {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PreviewCoworkPageMoveResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PreviewCoworkPageMoveResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PreviewCoworkPageMoveResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PreviewCoworkPageMoveResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PreviewCoworkPageMoveResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PreviewCoworkPageMoveResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewCoworkPageMoveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewCoworkPageMoveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewCoworkPageMoveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewCoworkPageMoveResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -98091,7 +98338,7 @@ func (c *ClientWithResponses) PushCoworkPageLiveWithResponse(ctx context.Context
 
 // MoveCoworkPageWithBodyWithResponse Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 //
-// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page neither go into a folder nor take one in: 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -98106,7 +98353,7 @@ func (c *ClientWithResponses) MoveCoworkPageWithBodyWithResponse(ctx context.Con
 
 // MoveCoworkPageWithResponse Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
 //
-// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page neither go into a folder nor take one in: 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -98117,6 +98364,36 @@ func (c *ClientWithResponses) MoveCoworkPageWithResponse(ctx context.Context, or
 		return nil, err
 	}
 	return ParseMoveCoworkPageResponse(rsp)
+}
+
+// PreviewCoworkPageMoveWithBodyWithResponse Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
+//
+// Takes what the move takes and refuses what it would refuse. It answers whether who may reach the page would change, naming no page the caller may not read, and leaves no version, event or audit entry (ADR-0439).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move/preview (the `PreviewCoworkPageMove` operationId).
+func (c *ClientWithResponses) PreviewCoworkPageMoveWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewCoworkPageMoveResponse, error) {
+	rsp, err := c.PreviewCoworkPageMoveWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewCoworkPageMoveResponse(rsp)
+}
+
+// PreviewCoworkPageMoveWithResponse Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
+//
+// Takes what the move takes and refuses what it would refuse. It answers whether who may reach the page would change, naming no page the caller may not read, and leaves no version, event or audit entry (ADR-0439).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move/preview (the `PreviewCoworkPageMove` operationId).
+func (c *ClientWithResponses) PreviewCoworkPageMoveWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body PreviewCoworkPageMoveJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewCoworkPageMoveResponse, error) {
+	rsp, err := c.PreviewCoworkPageMove(ctx, org, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewCoworkPageMoveResponse(rsp)
 }
 
 // SetCoworkPagePropertiesWithBodyWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
@@ -115576,6 +115853,74 @@ func ParseMoveCoworkPageResponse(rsp *http.Response) (*MoveCoworkPageResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest CoworkPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewCoworkPageMoveResponse parses an HTTP response from a PreviewCoworkPageMoveWithResponse call
+func ParsePreviewCoworkPageMoveResponse(rsp *http.Response) (*PreviewCoworkPageMoveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewCoworkPageMoveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkPageMovePreview
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

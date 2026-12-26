@@ -22,7 +22,9 @@ export function Bare({
     <section aria-label={label} className="flex min-w-0 flex-col gap-1">
       <h3
         className={
-          read ? "text-name font-semibold" : "text-xs text-muted-foreground"
+          read
+            ? "flex min-h-8 items-center text-name font-semibold"
+            : "text-xs text-muted-foreground"
         }
       >
         {label}

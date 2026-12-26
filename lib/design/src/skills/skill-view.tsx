@@ -155,6 +155,7 @@ export function SkillView({
   action,
   notice,
   children,
+  foot,
 }: {
   // The screens above this one, each with the way back to it.
   crumbs: { label: string; go: () => void }[];
@@ -172,13 +173,15 @@ export function SkillView({
   notice?: ReactNode;
   // What stands between the rows and the text.
   children?: ReactNode;
+  // What stands under the text.
+  foot?: ReactNode;
 }) {
   const { t } = useEnv();
   const [licensed, setLicensed] = useState(false);
   const { license } = origin;
   const rows = unchecked || left > 0 || used || origin.kind !== "own";
   return (
-    <div className="mx-auto w-full max-w-220 pt-10 pb-16 max-md:pt-4">
+    <div className="mx-auto w-full max-w-220 pt-3 pb-16 max-md:pt-4">
       <Breadcrumb>
         <BreadcrumbList>
           {crumbs.map((crumb) => (
@@ -215,7 +218,7 @@ export function SkillView({
       )}
       {notice}
       {rows && (
-        <div className="mt-6">
+        <div className="mt-7">
           <SettingsList label={name}>
             {unchecked && (
               <Line
@@ -261,6 +264,7 @@ export function SkillView({
       <div className="mt-8">
         <Bare read label={t("library.body")} after={body} />
       </div>
+      {foot}
       {licensed && license && (
         <LicenseDialog license={license} close={() => setLicensed(false)} />
       )}

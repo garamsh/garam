@@ -6,6 +6,8 @@ import { type SkillsEnv, SkillsProvider } from "../env";
 import { SkillLibrary } from "../library";
 import type { LibraryPort, OwnSkill, PublicSkill } from "../library-port";
 
+type Preview = NonNullable<LibraryPort["preview"]>;
+
 afterEach(cleanup);
 
 class Stale extends Error {}
@@ -278,8 +280,8 @@ describe("one public skill", () => {
 describe("a new skill", () => {
   test("from GitHub asks which, then shows its text", async () => {
     const user = userEvent.setup();
-    const preview = vi.fn(async (source: { path?: string }) =>
-      source.path
+    const preview = vi.fn(async (source: Parameters<Preview>[0]) =>
+      source.kind === "github" && source.path
         ? {
             ref: {
               kind: "github" as const,

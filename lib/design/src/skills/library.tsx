@@ -1,4 +1,10 @@
-import { CheckIcon, GlobeIcon, SearchIcon, UsersIcon } from "lucide-react";
+import {
+  BotIcon,
+  CheckIcon,
+  GlobeIcon,
+  SearchIcon,
+  UsersIcon,
+} from "lucide-react";
 import { type ReactNode, useCallback, useId, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
@@ -8,6 +14,7 @@ import {
   SettingsButton,
   SettingsEmpty,
   SettingsFailure,
+  SETTINGS_FIELD,
 } from "../settings/frame";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -74,7 +81,7 @@ function Card({
   const { t } = useEnv();
   const title = useId();
   return (
-    <li className="relative flex min-w-0 flex-col rounded-2xl border bg-card p-4 pb-3 has-[button]:hover:bg-muted">
+    <li className="relative flex min-w-0 flex-col rounded-2xl border bg-card pt-4 pr-4 pb-3.5 pl-4.5 max-md:pb-3 has-[button]:hover:bg-muted">
       <h3 id={title} className="text-name leading-5.5 font-semibold">
         {open ? (
           <button
@@ -88,7 +95,7 @@ function Card({
           <span className="block truncate">{name}</span>
         )}
       </h3>
-      <p className="mt-1 line-clamp-2 h-10 text-sm leading-5 wrap-anywhere text-muted-foreground">
+      <p className="mt-1 line-clamp-2 text-sm md:h-10 leading-5 wrap-anywhere text-muted-foreground">
         {summary}
       </p>
       <div className="mt-3 flex min-h-8 items-center gap-2 text-xs text-muted-foreground [&>svg]:size-3.5 [&>svg]:shrink-0">
@@ -105,7 +112,7 @@ function Card({
               variant="outline"
               aria-describedby={title}
               onClick={open}
-              className="relative h-8 rounded-row px-3 text-xs font-[550] text-foreground max-md:h-9 max-md:px-4"
+              className="relative h-8 rounded-row px-3 text-xs font-[550] text-foreground max-md:h-9 max-md:px-3.5"
             >
               {t("library.add")}
             </Button>
@@ -130,15 +137,18 @@ function Group({
   const [open, setOpen] = useState(false);
   const cut = !all && children.length > SHOWN;
   return (
-    <section aria-label={title} className="mt-8 first:mt-10 max-md:first:mt-6">
-      <div className="mb-2 flex min-h-8 items-center justify-between gap-3">
+    <section
+      aria-label={title}
+      className="mt-8 first-of-type:mt-10 max-md:first-of-type:mt-6"
+    >
+      <div className="mb-3 flex min-h-8 items-center justify-between gap-3 max-md:mb-2">
         <h2 className="min-w-0 truncate text-name font-semibold">{title}</h2>
         {cut && (
           <button
             type="button"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
-            className="shrink-0 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="shrink-0 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t("library.more")}
           </button>
@@ -261,7 +271,7 @@ export function SkillLibrary({
           setMoved(false);
           setOpen({ of: "add", source, sha256, unchecked });
         }}
-        className="h-9 rounded-row px-4 font-[550]"
+        className="h-9 rounded-row px-3.5 font-[550]"
       >
         {t("library.add")}
       </Button>
@@ -269,10 +279,8 @@ export function SkillLibrary({
   };
 
   const back = [
-    {
-      label: t(here.tab === "mine" ? "library.mine" : "library.title"),
-      go: () => show(undefined),
-    },
+    { label: t("library.title"), go: () => move({ tab: "browse" }) },
+    { label: t(`library.${here.tab}`), go: () => show(undefined) },
   ];
 
   const viewed = () => {
@@ -367,6 +375,18 @@ export function SkillLibrary({
           )
         }
         notice={notices}
+        foot={
+          port.remove && (
+            <div className="mt-6 flex justify-end">
+              <SettingsButton
+                className="text-danger"
+                onClick={() => setOpen({ of: "remove", own: skill })}
+              >
+                {t("library.remove")}
+              </SettingsButton>
+            </div>
+          )
+        }
       >
         {newer && (
           <div className="mt-8 flex flex-col items-start gap-3">
@@ -396,16 +416,6 @@ export function SkillLibrary({
                 {t("library.newer.use")}
               </SettingsButton>
             )}
-          </div>
-        )}
-        {port.remove && (
-          <div className="mt-6 flex justify-end">
-            <SettingsButton
-              className="text-danger"
-              onClick={() => setOpen({ of: "remove", own: skill })}
-            >
-              {t("library.remove")}
-            </SettingsButton>
           </div>
         )}
       </SkillView>
@@ -444,13 +454,17 @@ export function SkillLibrary({
             bots.data ?? [],
             list.data.public.filter((skill) => !skill.added),
           );
-    const publicCard = (skill: PublicSkill, from = skill.author) => (
+    const publicCard = (
+      skill: PublicSkill,
+      from = skill.author,
+      Icon = GlobeIcon,
+    ) => (
       <Card
         key={skill.id}
         name={skill.name}
         summary={skill.summary}
         from={from}
-        icon={<GlobeIcon aria-hidden />}
+        icon={<Icon aria-hidden />}
         added={skill.added}
         open={() => show({ of: "public", id: skill.id })}
       />
@@ -475,7 +489,7 @@ export function SkillLibrary({
     const none = !list.data.public.length && !list.data.organization.length;
     return (
       <>
-        <div className="relative mt-4">
+        <div className="relative mt-6 max-md:mt-4">
           <SearchIcon
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -486,13 +500,16 @@ export function SkillLibrary({
             placeholder={t("library.search")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="h-12 rounded-row pl-9 text-name"
+            className={cn(
+              SETTINGS_FIELD,
+              "h-11.5 rounded-row pl-9 text-name md:text-name",
+            )}
           />
         </div>
         <div
           role="group"
           aria-label={t("library.categories")}
-          className="mt-3 flex flex-wrap gap-1.5"
+          className="mt-4 flex shrink-0 max-md:mt-3 flex-wrap gap-1.5 max-md:flex-nowrap max-md:overflow-x-auto"
         >
           {[undefined, ...CATEGORIES].map((one) => (
             <button
@@ -501,7 +518,7 @@ export function SkillLibrary({
               aria-pressed={category === one}
               onClick={() => setCategory(one)}
               className={cn(
-                "h-8 rounded-full border px-3 text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-md:h-10",
+                "h-8 shrink-0 rounded-full border px-3 text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-md:h-10",
                 category === one &&
                   "border-transparent bg-primary font-medium text-primary-foreground",
               )}
@@ -513,7 +530,11 @@ export function SkillLibrary({
         {!!suited.length && (
           <Group title={t("library.suits")} all>
             {suited.map(({ skill, bot }) =>
-              publicCard(skill, t("library.suits.bot", { name: bot.name })),
+              publicCard(
+                skill,
+                t("library.suits.bot", { name: bot.name }),
+                BotIcon,
+              ),
             )}
           </Group>
         )}
@@ -570,7 +591,7 @@ export function SkillLibrary({
         <Tabs
           value={here.tab}
           onValueChange={(tab) => move({ tab: tab as LibraryAt["tab"] })}
-          className="mt-4 gap-0 max-md:mt-2"
+          className="mt-5 gap-0 max-md:mt-3"
         >
           <TabsList
             variant="line"
@@ -580,7 +601,7 @@ export function SkillLibrary({
               <TabsTrigger
                 key={tab}
                 value={tab}
-                className="h-full flex-none rounded-none px-0 text-name data-active:font-semibold group-data-horizontal/tabs:after:-bottom-px max-md:text-base"
+                className="h-full flex-none rounded-none border-0 px-0 text-name font-normal data-active:font-semibold group-data-horizontal/tabs:after:-bottom-px max-md:text-base"
               >
                 {t(`library.${tab}`)}
                 {tab === "mine" && mine.data && " "}

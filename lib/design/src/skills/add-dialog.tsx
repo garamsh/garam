@@ -31,7 +31,7 @@ function Option({
   children: ReactNode;
 }) {
   return (
-    <label className="flex h-11 shrink-0 cursor-pointer items-center gap-3 rounded-row px-3 text-name has-checked:bg-muted">
+    <label className="flex h-11 shrink-0 cursor-pointer items-center gap-3 rounded-row px-3 text-name max-md:h-12 max-md:text-base has-checked:bg-muted">
       <input
         type="radio"
         name="skill-who"
@@ -69,7 +69,7 @@ function Chips({
             aria-pressed={on}
             onClick={() => toggle(one.id)}
             className={cn(
-              "flex h-8 max-w-full items-center gap-1.5 rounded-full border px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              "flex h-8 max-w-full items-center gap-1.5 rounded-full border px-3 text-sm max-md:h-10 max-md:text-name outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
               on && "border-transparent bg-primary text-primary-foreground",
             )}
           >

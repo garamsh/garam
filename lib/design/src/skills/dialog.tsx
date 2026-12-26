@@ -17,7 +17,11 @@ import {
 } from "../ui/dialog";
 import { useEnv } from "./env";
 
-const NARROW = "h-9 rounded-row px-4 font-[550]";
+const NARROW =
+  "h-9 rounded-row px-4 font-[550] max-md:h-12 max-md:flex-1 max-md:text-base";
+// A sheet from the bottom on a narrow screen.
+const SHEET =
+  "pb-5 sm:max-w-120 max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:px-4 max-md:pt-5 max-md:pb-6";
 
 // The window a step of a skill is taken in. Its refusal is said here
 // and the window stays.
@@ -78,7 +82,7 @@ export function SkillDialog({
       <DialogContent
         className={cn(
           "max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto p-6 sm:max-w-2xl",
-          narrow && "rounded-3xl pb-5 sm:max-w-120",
+          narrow && SHEET,
         )}
       >
         <DialogTitle

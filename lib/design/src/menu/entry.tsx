@@ -57,6 +57,7 @@ export function MenuEntry({
   label,
   current,
   page,
+  onPick,
   ...to
 }: MenuPlace & {
   icon: LucideIcon;
@@ -64,9 +65,11 @@ export function MenuEntry({
   current?: boolean;
   // A page kept at hand, as tall as a row of the tree under it.
   page?: boolean;
+  // Told of a press, before the row leads where it does.
+  onPick?: () => void;
 }) {
   return (
-    <li>
+    <li onClickCapture={onPick}>
       <Place
         to={to}
         data-row

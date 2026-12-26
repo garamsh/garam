@@ -492,7 +492,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "library.pickedFile": "직접 고른 파일",
   "library.license": "라이선스",
   "library.body": "봇이 읽는 글",
-  "library.who": "누가 쓰나요?",
+  "library.who": "누가 씁니까?",
   "library.who.mine": "내 봇",
   "library.who.org": "{org} 조직",
   "library.who.allBots": "모든 봇",

@@ -269,27 +269,52 @@ describe("SpaceMenu rows", () => {
   it("lays the arrow over a folded row's end, where its mark gives way", () => {
     show({
       mine: [
-        { key: "chat", href: "/chat", nests: true, unread: "2 unread" },
+        {
+          key: "documents",
+          href: "/documents",
+          nests: true,
+          unread: "2 unread",
+        },
         { key: "inbox", href: "/inbox", count: { text: "3", label: "3" } },
       ],
     });
     const part = (name: RegExp, selector: string) =>
       screen.getByRole("link", { name }).querySelector(selector);
 
-    expect(part(/menu\.chat/, "svg.lucide-chevron-right")).toHaveClass(
+    expect(part(/menu\.documents/, "svg.lucide-chevron-right")).toHaveClass(
       "absolute",
       "touch:opacity-100",
     );
-    expect(part(/menu\.chat/, "[data-slot=unread-dot]")).toHaveClass(
+    expect(part(/menu\.documents/, "[data-slot=unread-dot]")).toHaveClass(
       "group-hover/row:opacity-0",
       "touch:opacity-100!",
     );
     // Neither row keeps room beside its end, but where nothing hovers.
-    for (const name of [/menu\.chat/, /menu\.inbox/])
+    for (const name of [/menu\.documents/, /menu\.inbox/])
       expect(part(name, "[data-room]")).toHaveClass("hidden", "touch:block");
     expect(part(/menu\.inbox/, ".tabular-nums")).not.toHaveClass(
       "group-hover/row:opacity-0",
     );
+  });
+
+  it("keeps no arrow on the chats, whose button is always there", () => {
+    show({
+      mine: [
+        {
+          key: "chat",
+          href: "/chat",
+          nests: true,
+          list: { out: false, content: null },
+          action: { content: <button type="button">new</button>, buttons: 1 },
+        },
+      ],
+    });
+    const row = screen.getByRole("link", { name: "menu.chat" });
+    const button = screen.getByRole("button", { name: "new" });
+
+    expect(row.querySelector("svg.lucide-chevron-right")).toBeNull();
+    expect(button.parentElement).toHaveClass("right-1");
+    expect(button.parentElement).not.toHaveClass("opacity-0");
   });
 });
 

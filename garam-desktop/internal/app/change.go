@@ -75,12 +75,25 @@ type Change struct {
 	Forward func(to func(args []string))
 	// Quit ends the app.
 	Quit func()
+	// Copying says whether the data is still being copied, or put back,
+	// for the app that follows, once that took CopyingAfter.
+	Copying      func(bool)
+	CopyingAfter time.Duration
 }
+
+// DataCopying is emitted while the data is copied for the app that
+// follows.
+const DataCopying = "data-copying"
+
+// copyingAfter is how long a copy takes before the window says so, where
+// Change names no other.
+const copyingAfter = 3 * time.Second
 
 // Follower is an app that was started to follow this one
 // (handover.Next).
 type Follower interface {
 	Shown(limit time.Duration) error
+	Begun() <-chan struct{}
 	Launched(args []string)
 }
 
@@ -187,9 +200,46 @@ func (s *ChangeService) follow(view handover.View, undoes string) bool {
 		return false
 	}
 	s.change.Forward(next.Launched)
-	if err := next.Shown(handover.Limit); err != nil {
+	heard := s.tellCopying(next.Begun())
+	err = next.Shown(handover.Limit)
+	heard()
+	if err != nil {
 		slog.Error("the app that follows did not show itself", "undoes", undoes, "error", err)
 		return false
 	}
 	return true
+}
+
+// tellCopying says that the data is being copied where begun is not
+// closed in time, and takes it back once it is, or once the call it
+// answers is made.
+func (s *ChangeService) tellCopying(begun <-chan struct{}) (stop func()) {
+	if s.change.Copying == nil {
+		return func() {}
+	}
+	after := s.change.CopyingAfter
+	if after == 0 {
+		after = copyingAfter
+	}
+	stopped, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		select {
+		case <-begun:
+			return
+		case <-stopped:
+			return
+		case <-time.After(after):
+		}
+		s.change.Copying(true)
+		select {
+		case <-begun:
+		case <-stopped:
+		}
+		s.change.Copying(false)
+	}()
+	return func() {
+		close(stopped)
+		<-done
+	}
 }

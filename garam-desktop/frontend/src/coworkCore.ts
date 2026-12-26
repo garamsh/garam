@@ -212,6 +212,14 @@ export interface CoworkPages {
   revert: (id: string, version: number, under: boolean) => Promise<StoredPage>;
   takeBack: (id: string, who: string, since: number) => Promise<StoredPage>;
   createFolder: (parent: string, after: string) => Promise<StoredPage>;
+  // An organization's templates, without their bodies (ADR-0436).
+  templates: () => Promise<StoredPage[]>;
+  saveTemplate: (id: string) => Promise<StoredPage>;
+  startTemplate: (
+    template: string,
+    parent: string,
+    after: string,
+  ) => Promise<StoredPage>;
   // The pages below `under` whose name or body holds `query`.
   search: (under: string, query: string) => Promise<StoredPage[]>;
   queryView: (
@@ -269,6 +277,11 @@ const pagesOf = (space: string) => ({
     await CoworkPageService.Create(space, parent, after),
   createFolder: async (parent: string, after: string) =>
     await CoworkPageService.CreateFolder(space, parent, after),
+  templates: async () => (await CoworkPageService.Templates(space)) ?? [],
+  saveTemplate: async (id: string) =>
+    await CoworkPageService.SaveTemplate(space, id),
+  startTemplate: async (template: string, parent: string, after: string) =>
+    await CoworkPageService.StartTemplate(space, template, parent, after),
   search: async (under: string, query: string) =>
     (await CoworkPageService.Search(space, under, query)) ?? [],
   change: async (

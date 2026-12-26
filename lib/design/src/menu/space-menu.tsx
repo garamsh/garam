@@ -465,13 +465,16 @@ function Row({ row }: { row: MenuRow }) {
   // gives way to that one, and what folds it shows on approach where
   // there is a pointer to approach with. What starts a chat stays.
   const quiet = out && row.key === "chat";
+  // The chats keep no arrow: what starts one stands at their row's end,
+  // and pressing the row or Left and Right fold the list.
+  const arrow = !!row.nests && row.key !== "chat";
   // The arrow lies over the row's end. A folded row with nothing beside
   // it gives it no room, so its count and unread mark, which give way to
   // the arrow, end where every other row's do. Where nothing can hover
   // the arrow is always shown, and every row gives it room.
-  const room = !!row.nests && (out || !!action);
+  const room = arrow && (out || !!action);
   const giveWay =
-    row.nests && !room
+    arrow && !room
       ? "group-focus-within/row:opacity-0 group-hover/row:opacity-0 touch:opacity-100!"
       : undefined;
   return (
@@ -535,13 +538,12 @@ function Row({ row }: { row: MenuRow }) {
             data-room
             className={cn("size-4 shrink-0", !room && "hidden touch:block")}
           />
-          {row.nests && (
+          {arrow && (
             <ChevronRightIcon
               aria-hidden
               className={cn(
                 "absolute right-2.5 size-4 text-muted-foreground opacity-0 transition-[opacity,rotate] duration-200 ease-out group-focus-within/row:opacity-100 group-hover/row:opacity-100 touch:opacity-100 motion-reduce:transition-none",
-                out && "rotate-90",
-                out && !quiet && "opacity-100",
+                out && "rotate-90 opacity-100",
               )}
             />
           )}
@@ -550,7 +552,7 @@ function Row({ row }: { row: MenuRow }) {
           <div
             className={cn(
               "absolute top-1/2 flex -translate-y-1/2 items-center gap-1",
-              row.nests ? "right-7" : "right-1",
+              arrow ? "right-7" : "right-1",
               // Under a finger it opens by holding the row instead.
               action.quiet &&
                 "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100 touch:pointer-events-none touch:opacity-0!",

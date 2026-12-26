@@ -126,7 +126,7 @@ test("a spent balance is said for why a message failed", () => {
     />,
   );
   expect(
-    screen.getByText("이 키의 잔액이 부족해요. 충전한 뒤 다시 보내 주세요."),
+    screen.getByText("이 키의 잔액이 부족합니다. 충전한 뒤 다시 보내 주세요."),
   ).toBeTruthy();
   expect(screen.queryByText(/답하지 못했습니다/)).toBeNull();
 });
@@ -149,7 +149,7 @@ test("a key whose limit of the day is used up is said for why a message failed",
     />,
   );
   expect(
-    screen.getByText("이 봇이 쓰는 키의 하루 한도를 다 써서 답하지 못했어요"),
+    screen.getByText("이 봇이 쓰는 키의 하루 한도를 다 써서 답하지 못했습니다"),
   ).toBeTruthy();
   expect(screen.queryByText(/이 메시지에 답하지/)).toBeNull();
 });

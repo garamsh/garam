@@ -38,6 +38,7 @@ export type Word =
   | "ownTemplates"
   | "builtinTemplates"
   | "allTemplates"
+  | "newTemplate"
   | "template.folder"
   | `template.${"meeting" | "todo" | "project" | "folder" | "weekly"}.about`
   | "templateFailed"

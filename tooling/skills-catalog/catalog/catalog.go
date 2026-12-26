@@ -203,9 +203,10 @@ func (e entry) check() error {
 	return nil
 }
 
-// Build answers the published file of the list in dir. The same list and
-// sequence give the same bytes. An app takes no list of a lower sequence
-// than the one it holds, so a later publication carries a higher one.
+// Build answers the published file of the list in dir. The same list
+// and sequence give the same bytes. An app takes no list of a lower
+// sequence than the one it holds, so a later publication carries a
+// higher one.
 func Build(dir string, sequence int64) ([]byte, error) {
 	if sequence < 1 {
 		return nil, errors.New("the sequence is 1 or more")

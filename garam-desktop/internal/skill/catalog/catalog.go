@@ -1,8 +1,8 @@
 // Package catalog reads garam's list of public skills (ADR-0431
-// decision 6) and keeps the last one read in a file, so that it is shown
-// without a network. An entry whose text does not match its hash or the
-// rules of a skill's text is left out, and a list published before the
-// one held is not taken.
+// decision 6) and keeps the last one read in a file, so that it is
+// shown without a network. An entry whose text does not match its hash
+// or the rules of a skill's text is left out, and a list published
+// before the one held is not taken.
 package catalog
 
 import (
@@ -203,7 +203,8 @@ func (c *Catalog) Get() List {
 	return l
 }
 
-// Addable answers the skill id of a list that a skill can be added from.
+// Addable answers the skill id of a list that a skill can be added
+// from.
 func (c *Catalog) Addable(id string) (Item, error) {
 	l := c.Get()
 	if l.State != Current {
@@ -281,8 +282,8 @@ func (c *Catalog) fetch(ctx context.Context) ([]byte, []Item, int64, error) {
 	return raw, items, sequence, err
 }
 
-// parse answers the entries of a list that are as the list says, and the
-// list's sequence, zero where it names none.
+// parse answers the entries of a list that are as the list says, and
+// the list's sequence, zero where it names none.
 func parse(raw []byte) ([]Item, int64, error) {
 	var form struct {
 		Format int `json:"format"`

@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 
+import { cn } from "../../lib/utils";
 import { useT } from "../env/env";
 import type { BlockType } from "../port/model";
 import type { BuiltinTemplate } from "./builtin-templates";
@@ -88,24 +89,27 @@ function Card({
         onClick={() => apply(card.id)}
         aria-labelledby={`${id}name`}
         aria-describedby={card.about ? `${id}about` : undefined}
-        className="block h-full w-full overflow-hidden rounded-xl touch:min-h-11 border bg-card pb-3 text-left hover:border-brand focus-visible:border-brand"
+        className="block h-full w-full overflow-hidden rounded-xl border bg-card text-left touch:min-h-11 hover:border-brand focus-visible:border-brand"
       >
         <span
           aria-hidden
-          className="block h-32 overflow-hidden bg-muted/50 px-4 pt-4"
+          className="block h-32 overflow-hidden bg-muted/70 px-4 pt-4"
         >
           <Sketch lines={card.lines} makes={card.makes} />
         </span>
         <span
           id={`${id}name`}
-          className="block truncate px-3 pt-3 text-sm font-medium"
+          className={cn(
+            "block truncate px-3 pt-3 text-sm font-medium",
+            !card.about && "pb-3",
+          )}
         >
           {card.name}
         </span>
         {card.about && (
           <span
             id={`${id}about`}
-            className="block truncate px-3 text-[0.8125rem] text-muted-foreground"
+            className="block truncate px-3 pt-0.5 pb-3 text-xs leading-4.5 text-muted-foreground"
           >
             {card.about}
           </span>
@@ -150,13 +154,13 @@ export function Templates({
       )}
       {sections.map(({ title, cards }, first) => (
         <section key={title} aria-label={title}>
-          <div className="mt-8 mb-3 flex items-center gap-2 text-[0.8125rem] text-muted-foreground">
+          <div className="mt-8 mb-3 flex items-center gap-2 text-xs text-muted-foreground">
             <h2 className="min-w-0 flex-1 truncate">{title}</h2>
             {first === 0 && further && !all && (
               <button
                 type="button"
                 onClick={() => setAll(true)}
-                className="rounded px-1 text-sm text-foreground hover:bg-muted touch:h-11"
+                className="text-sm text-foreground hover:bg-muted touch:h-11"
               >
                 {t("allTemplates")}
               </button>

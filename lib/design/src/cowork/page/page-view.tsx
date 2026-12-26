@@ -707,7 +707,7 @@ export function PageView({
           // What an app says above the title stands 45rem wide, with
           // the page under it on the same left line.
           !!notice && !wide && "max-w-202",
-          roomy && "max-w-250 px-10 pt-9 pointer:pl-10",
+          roomy && "max-w-250 px-10 pt-10 pointer:pl-10",
           // A folder's cards take the width, and its buttons the end of
           // the title's line.
           !!page.folder && "max-w-none px-10 pt-7 pointer:pl-10",
@@ -732,7 +732,7 @@ export function PageView({
             </button>
           </p>
         )}
-        <div className="group/head">
+        <div className="group/head relative">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div
               // Narrower than this beside a folder's buttons, they go under.
@@ -762,12 +762,21 @@ export function PageView({
                     first?.focus();
                   }
                 }}
-                className="screen-title data-[empty=true]:before:content-[attr(data-placeholder)]"
+                className="page-title data-[empty=true]:before:content-[attr(data-placeholder)]"
               />
             </div>
             {!!page.folder && <div ref={setTools} />}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <div
+            className={cn(
+              "mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground",
+              // On a page opened blank the line comes to a pointer or
+              // the focus and takes no room, so the writing stands
+              // under the title.
+              roomy &&
+                "pointer:absolute pointer:inset-x-0 pointer:top-full pointer:-mt-1 pointer:opacity-0 pointer:group-hover/head:opacity-100 pointer:focus-within:opacity-100",
+            )}
+          >
             {/* Who changed it last opens what changed: the versions. */}
             <button
               type="button"

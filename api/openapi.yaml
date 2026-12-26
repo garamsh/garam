@@ -18676,11 +18676,13 @@ components:
         those of them that are here, and one that names none reaches
         them all. Empty under `listed`, no bot reaches any. `listed`
         covers every address a bot reaches: a screen target keeps the
-        hosts that are here alone, a tool or service on a server whose
-        host is neither here nor garam's own is left out of what the
-        cluster is given, and a declaration naming one is refused. A
-        list sent takes the place of the one before. Absent from a garam
-        that has no such setting.
+        hosts that are here alone, and a tool or service whose server,
+        or token endpoint, is on another host is left out of what the
+        cluster is given, and a declaration naming one is refused. For
+        a tool or service, garam's own hosts and those of the app
+        servers its operator configured need not be here. A list sent
+        takes the place of the one before. Absent from a garam that has
+        no such setting.
     CoworkDefaultRole:
       type: string
       enum: [view, comment, edit]

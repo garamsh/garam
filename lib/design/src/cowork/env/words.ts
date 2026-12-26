@@ -108,9 +108,8 @@ export type Word =
   | "makeFolder"
   | "makePage"
   | "untitledFolder"
-  | "moved.access"
+  | `section.${"newPage" | "upload" | "hide" | "hidden" | "show"}`
   | "moved.manager"
-  | "moved.nested"
   | `folder.${"empty" | "writeAbout" | "find" | "noDirectories"}`
   | `folder.${"shareNote" | "showMore" | "new"}`
   | `folder.sort.${"order" | "title" | "changed" | "type" | "size"}`
@@ -141,6 +140,7 @@ export type Word =
   | "dragToMove"
   | "turnInto"
   | "removeLine"
+  | "linesPicked"
   | "todo.tick"
   | "todo.untick"
   | "canvas.empty"

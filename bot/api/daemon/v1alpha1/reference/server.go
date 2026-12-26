@@ -115,6 +115,7 @@ type changeKey struct{ typ, key string }
 type object struct {
 	kind, name string
 	value      manifest.Object
+	form       v1alpha1.OldForm
 	spec       []byte
 	origin     v1alpha1.Origin
 	owner      string
@@ -339,7 +340,7 @@ func (s *Server) place(w http.ResponseWriter, _ *http.Request) {
 
 // entry is an object's answer (OBJ-1). s.mu is held.
 func (s *Server) entry(o *object) v1alpha1.Entry {
-	value, err := json.Marshal(o.value)
+	value, err := encoded(o.value, o.form)
 	if err != nil {
 		panic(err)
 	}
@@ -447,7 +448,7 @@ func (s *Server) admit(data []byte) (*object, error) {
 	if ns := head.Metadata.Namespace; ns != "" && ns != s.opts.Namespace {
 		return nil, refuse(http.StatusConflict, v1alpha1.ErrNamespaceMismatch, "the place's namespace is %s, not %s", s.opts.Namespace, ns)
 	}
-	value, err := manifest.Parse(data)
+	value, form, err := v1alpha1.ParseObject(data)
 	if err != nil {
 		return nil, refuse(http.StatusBadRequest, v1alpha1.ErrInvalidObject, "%v", err)
 	}
@@ -461,18 +462,27 @@ func (s *Server) admit(data []byte) (*object, error) {
 	var whole struct {
 		Spec json.RawMessage `json:"spec"`
 	}
-	encoded, err := json.Marshal(value)
+	document, err := encoded(value, form)
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(encoded, &whole); err != nil {
+	if err := json.Unmarshal(document, &whole); err != nil {
 		return nil, err
 	}
 	value.SetNamespace(s.opts.Namespace)
 	return &object{
-		kind: value.GetObjectKind().GroupVersionKind().Kind, name: value.GetName(), value: value,
+		kind: value.GetObjectKind().GroupVersionKind().Kind, name: value.GetName(), value: value, form: form,
 		spec: whole.Spec, owner: owner,
 	}, nil
+}
+
+// encoded is value as JSON, with what form holds beside it.
+func encoded(value manifest.Object, form v1alpha1.OldForm) ([]byte, error) {
+	document, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	return form.Put(document)
 }
 
 // store keeps o in the place of what was stored at its key, with its generation (DMN-1) and status.

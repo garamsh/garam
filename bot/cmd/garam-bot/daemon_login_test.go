@@ -62,3 +62,20 @@ func TestDaemonOptions_KeepsNoLoginWithoutAFolder(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, opts.Accounts)
 }
+
+// TestDaemonOptions_TakesTheProvidersAPCLinks holds that --workspace-provider names a provider the
+// daemon links, and nothing else.
+func TestDaemonOptions_TakesTheProvidersAPCLinks(t *testing.T) {
+	cfg := daemonConfig{}
+	cfg.options.Kind = v1alpha1.PlacePC
+	cfg.options.StateDir = filepath.Join(t.TempDir(), "state")
+	for _, provider := range []string{hostProvider, containerProvider} {
+		cfg.options.DefaultProvider = provider
+		opts, err := daemonOptions(cfg)
+		require.NoError(t, err)
+		assert.Equal(t, provider, opts.DefaultProvider)
+	}
+	cfg.options.DefaultProvider = "cluster"
+	_, err := daemonOptions(cfg)
+	assert.ErrorContains(t, err, "--workspace-provider")
+}

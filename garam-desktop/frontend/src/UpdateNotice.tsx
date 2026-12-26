@@ -219,7 +219,11 @@ function NewerNotice({ core }: { core: Pick<Core, "openLink"> }) {
       work={workOf(prepared.update)}
     />
   ) : (
-    <ReadyNotice update={prepared.update} />
+    <ReadyNotice
+      core={core}
+      update={prepared.update}
+      downloads={update.downloadUrl}
+    />
   );
 }
 
@@ -280,7 +284,16 @@ function PackageNotice({
   );
 }
 
-function ReadyNotice({ update }: { update: PreparedUpdate }) {
+function ReadyNotice({
+  core,
+  update,
+  downloads,
+}: {
+  core: Pick<Core, "openLink">;
+  update: PreparedUpdate;
+  // The page that offers each version under its own heading.
+  downloads: string;
+}) {
   const t = useT();
   const { change } = useVersionChange();
   const says = useReady("work")(update);
@@ -288,13 +301,22 @@ function ReadyNotice({ update }: { update: PreparedUpdate }) {
   if (dismissed === update.version) return null;
   return (
     <Toast
-      card
       title={t("update.available", { latest: update.version })}
       text={says}
       action={{
         label: t("update.turnOn"),
         run: () => change(update.version, update.asksPassword),
       }}
+      card
+      also={
+        downloads
+          ? {
+              label: t("update.changes"),
+              run: () =>
+                void core.openLink(`${downloads}#release-${update.version}`),
+            }
+          : undefined
+      }
       close={() => setDismissed(update.version)}
     />
   );

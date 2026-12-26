@@ -193,7 +193,7 @@ export function MembersSettings({
                 key={one.id}
                 leading={
                   <Avatar aria-hidden className="size-8">
-                    <AvatarFallback className="text-caption font-medium">
+                    <AvatarFallback className="text-xs font-normal">
                       {initials(one.name)}
                     </AvatarFallback>
                   </Avatar>

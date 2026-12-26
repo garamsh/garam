@@ -92,6 +92,32 @@ func TestCheckUpdate(t *testing.T) {
 	}
 }
 
+// 0.2.0 is above 0.1.6 (ADR-0443). Only a PC on a pre-release is told of
+// a pre-release.
+func TestCheckUpdateTakesTheNextMinorLine(t *testing.T) {
+	development := `{"releases":[
+ {"version":"0.2.0-dev.1","prerelease":true,"files":[{"product":"garam"}]},
+ {"version":"0.1.6","prerelease":false,"files":[{"product":"garam"}]}
+]}`
+	released := `{"releases":[
+ {"version":"0.1.6","prerelease":false,"files":[{"product":"garam"}]},
+ {"version":"0.2.0","prerelease":false,"files":[{"product":"garam"}]},
+ {"version":"0.2.0-dev.1","prerelease":true,"files":[{"product":"garam"}]}
+]}`
+	for _, tc := range []struct{ list, current, latest string }{
+		{development, "0.1.5-dev.7", "0.2.0-dev.1"},
+		{development, "0.1.5", "0.1.6"},
+		{released, "0.1.5", "0.2.0"},
+		{released, "0.1.6", "0.2.0"},
+		{released, "0.2.0-dev.1", "0.2.0"},
+	} {
+		got, err := NewUpdateService(tc.current, sources(serve(t, http.StatusOK, tc.list)), nil, nil).CheckUpdate(context.Background())
+		if err != nil || !got.Available || got.Latest != tc.latest {
+			t.Fatalf("from %s: got %+v, %v, want %s", tc.current, got, err, tc.latest)
+		}
+	}
+}
+
 func TestCheckUpdateSaysTheSystemUpdateBringsIt(t *testing.T) {
 	url := serve(t, http.StatusOK, list)
 	for _, via := range []bool{true, false} {

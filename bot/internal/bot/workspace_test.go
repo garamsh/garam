@@ -437,7 +437,7 @@ func TestWorkspace_OfAUserLoginWritesTheModelTokenOfAWorkspaceThatNamesAModel(t 
 // miraWithAWorkspace is mira with one attachment.
 const miraWithAWorkspace = mira + `  workspaces:
     - name: main
-      template: {class: standard, lifetime: Bot}
+      template: {lifetime: Bot}
 `
 
 func TestRun_DrivesTheBotsWorkspaceWithNoGaramIdentityAndReportsItWithNoToken(t *testing.T) {

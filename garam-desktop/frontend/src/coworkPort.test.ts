@@ -316,7 +316,7 @@ test("an open page is not asked again while the read before is out", async () =>
   }
 });
 
-test("a folder is a marked top page, and a server that drops the mark is told of", async () => {
+test("a folder is a marked page, and a server that drops the mark is told of", async () => {
   const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
   const stored = await space.pages.get("n-Readme");
   const marked = { ...stored, sheet: { ...stored.sheet, folder: true } };

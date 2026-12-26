@@ -18,7 +18,7 @@ func TestRules_EveryRuleOfTheDefinitionsHasAnImplementation(t *testing.T) {
 	}
 	// The control: the walk finds the rules the definitions are known to carry.
 	assert.True(t, found["has(self.ref) != has(self.template)"])
-	assert.True(t, found["duration(self.sleepAfter) > duration('0s')"])
+	assert.True(t, found["!(has(self.secretRef) && has(self.federated))"])
 	for rule := range found {
 		if !transitions[rule] {
 			assert.Contains(t, rules, rule)
@@ -57,5 +57,5 @@ func TestCheckChange_KeepsWhetherABotIsConfined_CONF1(t *testing.T) {
 	assert.Error(t, CheckChange(bot(false, ""), bot(true, "")))
 	assert.Error(t, CheckChange(bot(true, ""), bot(false, "")))
 	assert.NoError(t, CheckChange(bot(true, "one"), bot(true, "two")))
-	assert.NoError(t, CheckChange(&v1alpha1.WorkspaceClass{}, &v1alpha1.WorkspaceClass{}))
+	assert.NoError(t, CheckChange(&v1alpha1.Workspace{}, &v1alpha1.Workspace{}))
 }

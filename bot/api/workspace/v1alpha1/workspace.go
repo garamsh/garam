@@ -111,7 +111,7 @@ type SocketDir struct {
 
 // Resources are what one workspace gets, each more than zero.
 type Resources struct {
-	// CPU is whole CPUs. A caller rounds a WorkspaceClass's quantity up to it.
+	// CPU is whole CPUs. A caller rounds the quantity asked up to it.
 	CPU uint32
 	// MemoryBytes is the workspace's memory.
 	MemoryBytes uint64

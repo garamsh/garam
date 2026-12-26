@@ -12,10 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCreateFolder_MarksATopPageWithAListFirst(t *testing.T) {
+func TestCreateFolder_MarksAPageWithAListFirst(t *testing.T) {
 	s, root := open(t)
 
-	d, err := s.CreateFolder(t.Context(), "owner", "")
+	d, err := s.CreateFolder(t.Context(), "owner", "", "")
 	require.NoError(t, err)
 
 	assert.True(t, d.Sheet.Marked())
@@ -28,7 +28,7 @@ func TestCreateFolder_MarksATopPageWithAListFirst(t *testing.T) {
 
 func TestSetPageSheet_KeepsTheFolderMarkAWriteLeavesOut(t *testing.T) {
 	s, _ := open(t)
-	d, err := s.CreateFolder(t.Context(), "owner", "")
+	d, err := s.CreateFolder(t.Context(), "owner", "", "")
 	require.NoError(t, err)
 
 	got, err := s.SetPageSheet(t.Context(), "owner", d.ID, cowork.NewSheet(), d.Version)
@@ -37,21 +37,28 @@ func TestSetPageSheet_KeepsTheFolderMarkAWriteLeavesOut(t *testing.T) {
 	assert.True(t, got.Sheet.Marked())
 }
 
-func TestSetPageSheet_RefusesToMarkAPageUnderAnother(t *testing.T) {
+func TestFolder_StandsUnderAnyPageButNotAFile(t *testing.T) {
 	s, _ := open(t)
 	top := createPage(t, s, "", "", "top")
-	child := createPage(t, s, top.ID, "", "child")
-	now, err := s.Page(t.Context(), child.ID)
+	file := create(t, s, document.NodeDraft{Name: "report.pdf", Type: document.NodeFile})
+
+	inner, err := s.CreateFolder(t.Context(), "owner", top.ID, "")
 	require.NoError(t, err)
+	assert.True(t, inner.Sheet.Marked())
+	child := createPage(t, s, inner.ID, "", "child")
+	marked, err := mark(t, s, child.ID, true)
+	require.NoError(t, err)
+	assert.True(t, marked.Sheet.Marked())
 
-	_, err = s.SetPageSheet(t.Context(), "owner", child.ID, cowork.NewFolder(), now.Version)
-
+	_, err = s.CreateFolder(t.Context(), "owner", file.ID, "")
+	assert.ErrorIs(t, err, cowork.ErrFolder)
+	_, err = s.MovePage(t.Context(), "owner", inner.ID, file.ID, "")
 	assert.ErrorIs(t, err, cowork.ErrFolder)
 }
 
 func TestQueryPageView_OrdersByAFactOfEachPage(t *testing.T) {
 	s, _ := open(t)
-	d, err := s.CreateFolder(t.Context(), "owner", "")
+	d, err := s.CreateFolder(t.Context(), "owner", "", "")
 	require.NoError(t, err)
 	b := createPage(t, s, d.ID, "", "b")
 	createPage(t, s, d.ID, b.ID, "a")
@@ -68,7 +75,7 @@ func TestQueryPageView_OrdersByAFactOfEachPage(t *testing.T) {
 // by path, and its files say neither its title nor what it is.
 func TestFolder_IsStillOneAfterAWriteByPathAndARestartWithNothingInPlaintext(t *testing.T) {
 	s, root := open(t)
-	d, err := s.CreateFolder(t.Context(), "owner", "")
+	d, err := s.CreateFolder(t.Context(), "owner", "", "")
 	require.NoError(t, err)
 	title := "Quokka ledger"
 	_, err = s.ChangePage(t.Context(), "owner", d.ID, document.CoworkPageEdit{Title: &title, Version: d.Version})
@@ -145,7 +152,7 @@ func TestSetPageSheet_AToDoStaysOneByItsViewsAndIsNotMarked(t *testing.T) {
 func TestSetPageSheet_APageInTheTrashIsTurnedNeitherWay(t *testing.T) {
 	s, _ := open(t)
 	plain := createPage(t, s, "", "", "plain")
-	d, err := s.CreateFolder(t.Context(), "owner", "")
+	d, err := s.CreateFolder(t.Context(), "owner", "", "")
 	require.NoError(t, err)
 	require.NoError(t, s.TrashPage(t.Context(), "owner", plain.ID))
 	require.NoError(t, s.TrashPage(t.Context(), "owner", d.ID))
@@ -170,7 +177,7 @@ func TestCreateNode_ADrawerWithNoFieldStaysOneAfterItsViewsAreWritten(t *testing
 
 func TestRevertPage_BringsTheFolderMarkBackUnderBothNames(t *testing.T) {
 	s, root := open(t)
-	d, err := s.CreateFolder(t.Context(), "owner", "")
+	d, err := s.CreateFolder(t.Context(), "owner", "", "")
 	require.NoError(t, err)
 	off, err := mark(t, s, d.ID, false)
 	require.NoError(t, err)

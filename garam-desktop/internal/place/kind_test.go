@@ -9,9 +9,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
@@ -186,4 +188,28 @@ func TestThroughGateway_ReportsABotOfTheHostSandbox(t *testing.T) {
 	through, err := client.ThroughGateway(t.Context(), "mira")
 	require.NoError(t, err)
 	assert.True(t, through, "a bot of the host sandbox")
+}
+
+func TestSetKind_MovesABotOfAnotherClass(t *testing.T) {
+	serveProviders(t, v1alpha1.Provider{Name: "host-sandbox", Ready: true})
+	client := place.New(nil)
+	bot := v1alpha1.Bot{Bot: declared.Bot{
+		ObjectMeta: metav1.ObjectMeta{Name: "mira"},
+		Spec: declared.BotSpec{
+			Persona: declared.Persona{Role: "Game Lead"}, Agent: declared.Agent{Harness: "claude-code"},
+			Workspaces: []declared.WorkspaceAttachment{{
+				Name: "home", Template: &declared.WorkspaceTemplate{Lifetime: declared.LifetimeSession},
+			}},
+		},
+	}}
+	bot.NameClass("home", "big")
+	_, err := client.Create(t.Context(), place.OfBot(bot))
+	require.NoError(t, err)
+
+	require.NoError(t, client.SetKind(t.Context(), "mira", place.KindHostSandbox))
+
+	after := rawBot(t, "mira")
+	assert.Equal(t, map[string]string{"home": place.StandardClass}, after.OldForm.Classes)
+	require.Len(t, after.Spec.Workspaces, 1)
+	assert.Equal(t, declared.LifetimeSession, after.Spec.Workspaces[0].Template.Lifetime, "its files last as before")
 }

@@ -168,7 +168,6 @@ describe("the tree of pages", () => {
       parent: null,
       before: "a",
       changesAccess: false,
-      folderNested: false,
     });
     fireEvent.keyDown(row(/Beta/), { key: "ArrowRight", altKey: true });
     expect(move).toHaveBeenLastCalledWith({
@@ -176,7 +175,6 @@ describe("the tree of pages", () => {
       parent: "a",
       before: null,
       changesAccess: true,
-      folderNested: false,
     });
   });
 
@@ -286,7 +284,7 @@ describe("folders in the tree", () => {
     expect(row(/untitledFolder/)).toBeInTheDocument();
   });
 
-  it("turns a top page into a folder and back from the keyboard", async () => {
+  it("turns a page into a folder and back from the keyboard", async () => {
     const calls = folders();
     let open = await menu(/Plain/);
     await userEvent.click(within(open).getByText("makeFolder"));
@@ -296,20 +294,27 @@ describe("folders in the tree", () => {
     expect(calls.folder).toHaveBeenLastCalledWith("d", false);
   });
 
-  it.each([/Under/, /Photo/])("offers %s no folder", async (name) => {
+  it("offers a page under another a folder", async () => {
+    const calls = folders();
+    const open = await menu(/Under/);
+    await userEvent.click(within(open).getByText("makeFolder"));
+    expect(calls.folder).toHaveBeenLastCalledWith("under", true);
+  });
+
+  it("offers a page that may not be one no folder", async () => {
     folders();
-    const open = await menu(name);
+    const open = await menu(/Photo/);
     expect(within(open).queryByText("makeFolder")).toBeNull();
   });
 
-  it("says a folder moved under a page is nested", () => {
+  it("keeps a folder moved under a page a folder", () => {
     const calls = folders();
     fireEvent.keyDown(row(/untitledFolder/), {
       key: "ArrowRight",
       altKey: true,
     });
     expect(calls.move).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: "d", parent: "p", folderNested: true }),
+      expect.objectContaining({ id: "d", parent: "p" }),
     );
   });
 });

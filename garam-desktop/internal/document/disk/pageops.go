@@ -262,11 +262,11 @@ func (s *Store) CreatePage(_ context.Context, author, parent, after string) (doc
 	return s.createPage(author, parent, after, nil)
 }
 
-// CreateFolder makes a blank folder at the top after the sibling after,
-// first where empty.
-func (s *Store) CreateFolder(_ context.Context, author, after string) (document.CoworkPage, error) {
+// CreateFolder makes a blank folder under parent, the top where empty,
+// after the sibling after, first where empty.
+func (s *Store) CreateFolder(_ context.Context, author, parent, after string) (document.CoworkPage, error) {
 	sheet := cowork.NewFolder()
-	return s.createPage(author, "", after, &sheet)
+	return s.createPage(author, parent, after, &sheet)
 }
 
 func (s *Store) createPage(author, parent, after string, sheet *cowork.Sheet) (document.CoworkPage, error) {
@@ -279,6 +279,9 @@ func (s *Store) createPage(author, parent, after string, sheet *cowork.Sheet) (d
 		if _, err := s.pageByID(parent); err != nil {
 			return document.CoworkPage{}, err
 		}
+	}
+	if sheet != nil && sheet.Marked() && !s.holdsFolder(parent) {
+		return document.CoworkPage{}, cowork.ErrFolder
 	}
 	id, err := uuid.NewRandom()
 	if err != nil {
@@ -375,7 +378,7 @@ func (s *Store) SetPageSheet(_ context.Context, editor, id string, sheet cowork.
 		return document.CoworkPage{}, document.ErrStalePage
 	}
 	sheet = sheet.Keep(p.Sheet)
-	if err := cowork.CheckFolder(p.Kind, s.parentOf(p), p.Reserved, cowork.Tasked(p.Properties), sheet, p.Sheet); err != nil {
+	if err := cowork.CheckFolder(p.Kind, p.Reserved, cowork.Tasked(p.Properties), s.holdsFolder(s.parentOf(p)), sheet, p.Sheet); err != nil {
 		return document.CoworkPage{}, err
 	}
 	// A page in the trash is turned neither way.
@@ -440,11 +443,27 @@ func (s *Store) MovePage(_ context.Context, editor, id, parent, after string) (d
 		}
 		at = up.Parent
 	}
+	if p.Sheet != nil && cowork.IsFolder(p.Kind, p.Sheet) && !s.holdsFolder(parent) {
+		return document.CoworkPage{}, cowork.ErrFolder
+	}
 	p.Parent = parent
 	if err := s.place(&p, after); err != nil {
 		return document.CoworkPage{}, err
 	}
 	return s.keepPage(editor, document.VersionMove, p)
+}
+
+// holdsFolder says whether a folder may stand under the page id, the
+// top where empty (ADR-0439 decision 6).
+func (s *Store) holdsFolder(id string) bool {
+	if id == "" {
+		return true
+	}
+	up, err := s.pageByID(id)
+	if err != nil {
+		return false
+	}
+	return cowork.HoldsFolder(up.Kind, up.Reserved)
 }
 
 // TrashPage moves a page, with what it holds, to the trash.

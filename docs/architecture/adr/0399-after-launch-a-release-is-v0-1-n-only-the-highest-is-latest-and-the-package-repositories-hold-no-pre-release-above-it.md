@@ -1,7 +1,7 @@
 # ADR 0399: After launch a release is `v0.1.N`, only the highest is latest, and the package repositories hold no pre-release above it
 
-> Status: accepted; built in `tooling/release-version.sh`,
-> `tooling/repo-publish.sh` and `.github/workflows/release.yml`
+> Status: superseded by
+> [ADR-0443](./0443-a-release-is-vh-m-l-most-releases-raise-l-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)
 > Date: 2026-12-23
 
 It supersedes in part

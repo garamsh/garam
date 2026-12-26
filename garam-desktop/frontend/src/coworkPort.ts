@@ -301,10 +301,7 @@ export function coworkPort(
           view: kept,
         }),
       order: stored.order,
-      folder:
-        stored.kind === "page" &&
-        !stored.parent &&
-        stored.sheet?.folder === true,
+      folder: stored.kind === "page" && stored.sheet?.folder === true,
       // The core reads no reserved page but the skills'.
       ...(stored.reserved === "skills" && { reserved: "skills" as const }),
       ...(stored.file && { file: stored.file }),
@@ -513,7 +510,10 @@ export function coworkPort(
     getPage,
     createPage: async (parent, after, options) =>
       options?.folder
-        ? marked(await call(cowork.pages.createFolder(after ?? "")), true)
+        ? marked(
+            await call(cowork.pages.createFolder(parent ?? "", after ?? "")),
+            true,
+          )
         : keep(await call(cowork.pages.create(parent ?? "", after ?? ""))),
     setFolder: async (id, on) => {
       const now = await call(cowork.pages.get(id));
@@ -561,8 +561,10 @@ export function coworkPort(
       ),
     trashPage: (id) => call(cowork.pages.trash(id)),
     restorePage: (id) => call(cowork.pages.restore(id)),
-    movePage: async (id, parent, after) => {
-      keep(await call(cowork.pages.move(id, parent ?? "", after ?? "")));
+    movePage: async (id, parent, after, confirmed) => {
+      keep(
+        await call(cowork.pages.move(id, parent ?? "", after ?? "", confirmed)),
+      );
     },
     openLive: (id, onChange, onLost, onCursors) => {
       const lost = (e: Error) => {

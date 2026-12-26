@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -168,6 +169,9 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 	want := map[string]wanted{}
 	claimed := map[string]string{}
 	for i, b := range a.Bots {
+		if a.PC {
+			b.Bot = withoutClasses(b.Bot)
+		}
 		// The name and generation are read apart from the Bot, so one that is refused is still
 		// reported under them.
 		var head struct {
@@ -233,6 +237,30 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		h.failed(w.name, w.generation, Reason(AvailabilityStarting), "")
 		h.startLocked(ctx, sl, w.bot)
 	}
+}
+
+// withoutClasses is the Bot raw with no `template.class`, which a PC's daemon of a release up to 0.1.5 still
+// gives a host of a later one and interface 1 has no more: the daemon makes the workspace, so the host has no
+// use for it. Everything else raw states is left for judge to read.
+func withoutClasses(raw json.RawMessage) json.RawMessage {
+	var bot map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&bot); err != nil {
+		return raw
+	}
+	spec, _ := bot["spec"].(map[string]any)
+	workspaces, _ := spec["workspaces"].([]any)
+	for _, w := range workspaces {
+		attachment, _ := w.(map[string]any)
+		template, _ := attachment["template"].(map[string]any)
+		delete(template, "class")
+	}
+	encoded, err := json.Marshal(bot)
+	if err != nil {
+		return raw
+	}
+	return encoded
 }
 
 // canonical is raw with its members in one order, so a rewriting that changes nothing restarts nothing.

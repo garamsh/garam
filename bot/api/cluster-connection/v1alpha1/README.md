@@ -24,7 +24,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **Client:** a connector. One client is one cluster record of one organization.
 - **Cluster record:** the garam resource `grn:<org>/iam/<type>/<id>` that the client authenticates as. garam's is `grn:<org>/iam/instance/<id>`. A client reads nothing of the GRN but its organization.
 - **Declaration:** one object of a declared kind, written in garam and placed on one cluster record. It has an identifier and a generation.
-- **Declared kinds:** the kinds of garam-bot's interface 1 at its `v1alpha1`, Bot, Workspace, WorkspaceClass and BotPool, and no others.
+- **Declared kinds:** the kinds of garam-bot's interface 1 at its `v1alpha1`, Bot and Workspace, and no others.
 - **Owner:** `garam` or `cluster`, carried on every object by interface 1's managed-by marker. A garam-owned object's marker also names the cluster record that applied it, by GRN, beside the declaration's identifier and generation.
 - **Own object:** for a client, a garam-owned object whose marker names its own record, or a cluster-owned object in a namespace whose claim names its release (CLAIM-2).
 
@@ -171,7 +171,11 @@ The client is its cluster's token broker: the egress gateway (garamsh/sluice) as
 - **REP-8.** The server MUST ignore an outcome or an object that names a declaration identifier not placed on the reporting record. It records nothing of either.
 - **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 and REP-15 are the exceptions.
 
-REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, CTOK-1 to CTOK-6 of release 0.15.0, REP-16 of release 0.16.0, and REG-9 and WID-1 to WID-5 of release 0.17.0, CTOK-7, CTOK-8 and DECL-19 of release 0.18.0, and DECL-20 and REP-17 of release 0.19.0.
+REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, CTOK-1 to CTOK-6 of release 0.15.0, REP-16 of release 0.16.0, and REG-9 and WID-1 to WID-5 of release 0.17.0, CTOK-7, CTOK-8 and DECL-19 of release 0.18.0, and DECL-20 and REP-17 of release 0.19.0. Release 0.20.0 adds none.
+
+Release 0.20.0 (garam ADR-0442):
+
+- **DECL-7, REP-7 and REP-12, two kinds in place of four.** The declared kinds are Bot and Workspace, as interface 1 removes WorkspaceClass and BotPool in its release 0.18.0. A client of 0.19.0 or earlier may still report an object of a removed kind, which a server of 0.20.0 refuses (REP-7), and a server of 0.19.0 or earlier may still send one, which a client of 0.20.0 reports as `invalid` (DECL-12). So a record's client moves to 0.20.0 before its server does.
 
 Release 0.19.0 (garam ADR-0386):
 
@@ -257,7 +261,7 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
 
   A report's `observedAt` and a condition's `lastTransitionTime` are the client's clock. The server MUST NOT compare them with its own, nor an `observedAt` with another report's.
 
-- **REP-12.** A client SHOULD send `connector.definitions.release`: the release of interface 1's `v1alpha1`, the version DECL-7 names, that its cluster's definitions carry. It reads it from the annotation `bot.garam.sh/spec-release.v1alpha1` of the CustomResourceDefinition of each declared kind (interface 1 VER-1), and sends the lowest of the four. It MUST leave `definitions` out where it could not read all four, or where one carries no such annotation or one that is not a release `<major>.<minor>.<patch>` of whole numbers. The connector's own `version` says nothing of this: whatever installs the definitions may install them apart from the client and never upgrade them.
+- **REP-12.** A client SHOULD send `connector.definitions.release`: the release of interface 1's `v1alpha1`, the version DECL-7 names, that its cluster's definitions carry. It reads it from the annotation `bot.garam.sh/spec-release.v1alpha1` of the CustomResourceDefinition of each declared kind (interface 1 VER-1), and sends the lower of the two. It MUST leave `definitions` out where it could not read both, or where one carries no such annotation or one that is not a release `<major>.<minor>.<patch>` of whole numbers. The connector's own `version` says nothing of this: whatever installs the definitions may install them apart from the client and never upgrade them.
   - A server MUST refuse, with 400 `invalid_request`, a report whose `definitions` carries no `release` or one that is not such a release.
   - A server MAY read the value to decide which fields of interface 1 it writes on this record, since a writer writes no field newer than the release the cluster's definitions carry (interface 1, §Versioning and compatibility). It MUST read a report that leaves `definitions` out as one from a cluster whose release it does not know, and MUST NOT read the value for anything else.
 
@@ -273,30 +277,30 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
   - A client that holds events it has not yet sent MAY bound them, dropping the oldest. It then sends `usageDropped`, the number it dropped since the last report the server accepted, a whole number of 1 or more, and starts that count again at the 204.
   - A server MUST refuse, with 400 `invalid_request`, a report whose `usage` holds more than 1000 items, an item missing `id`, `source`, `type` or `time`, or an item of a type this rule names whose `data` is missing or misses `declarationId`, `route` or `model`, carries a count below 0, or names a `limit` this rule does not name. It MUST ignore an item of a type it does not know, and an item whose `declarationId` is not a Bot declaration placed on the reporting record (REP-8).
   - A server MUST keep an event of the record at most once by its `source` and `id`: an event it kept and receives again, in the same report or another, changes nothing. It MAY show the events, and MUST treat `route` and `model` as display data (REP-9).
-- **REP-15.** A client SHOULD send `routes`: every model or API route its cluster's administrator registered, the cluster-scoped `EgressRoute` (`sandbox.garam.sh/v1alpha1`), where it can list them, and MUST leave the member out where it could not, so that a server tells a cluster with no route from one whose routes it does not know. Each item carries:
+- **REP-15.** A client SHOULD send `routes`: every model route its cluster's administrator registered, the cluster-scoped `ModelProvider` (`sandbox.garam.sh/v1alpha1`), where it can list them, and MUST leave the member out where it could not, so that a server tells a cluster with no route from one whose routes it does not know. Each item carries:
   - `name`, the route's name, the name an `EgressPolicy` names it by;
-  - `hosts`, the route's hosts as its spec names them;
-  - `llm`, for a model route alone, with its `provider` and its `allowedModels` as the route's `spec.llm` names them;
+  - `hosts`, the provider's `spec.host`, as a list of one;
+  - `llm`, with its `provider` and its `allowedModels` as the provider's spec names them. A server reads an item without it, as a client of a release before the `ModelProvider` sends for a route to another API, as no model route;
   - `ready`, the route's `Ready` condition: its `status`, `True`, `False` or `Unknown` where no condition is written yet, and its `reason` and `message` as the cluster wrote them.
 
-  An item carries no key, nor where the key is kept: neither the route's `secretRef` nor its `connection`. A route's key never leaves its cluster, and the client never reads it.
+  An item carries no key, nor where the key is kept: not the provider's `secretRef`. A route's key never leaves its cluster, and the client never reads it.
   - A server MUST refuse, with 400 `invalid_request`, a report whose `routes` holds more than 1000 items, an item whose `name` is not a DNS label of at most 63 characters or names the same route as another item, or an item whose `ready.status` is not one of the three.
   - A server MAY read an item's `name`, `llm` and `ready.status` to offer the route to the record's Bots as an account (interface 1's ACCT-1) and to check a Bot's model against the models it allows, and MUST NOT read them for anything else. It MUST NOT offer a route of a report that does not name it, nor one of another record. `hosts`, `reason` and `message` are display data (REP-9).
 
 ## Compatibility
 
-- **REP-16.** A client SHOULD send `capabilities`: what its cluster's sandbox implementation announces, where it can read it, and MUST leave the member out where it could not, so that a server tells a cluster that announces nothing from one whose announcement it does not know. The announcement is the annotation `sandbox.garam.sh/capabilities` of the RuntimeClass the client places workspaces on, a comma-separated list of `<name>/v<N>` entries (the capabilities specification of [specs/sandbox-capabilities](https://github.com/garamsh/garam/tree/specs/sandbox-capabilities/v1.0.0-rc.2/specs/sandbox-capabilities), ANN-4).
+- **REP-16.** A client SHOULD send `capabilities`: what its cluster's sandbox implementation announces, where it can read it, and MUST leave the member out where it could not, so that a server tells a cluster that announces nothing from one whose announcement it does not know. The announcement is the annotation `sandbox.garam.sh/capabilities` of the RuntimeClass the client places workspaces on, a comma-separated list of `<name>/v<N>` entries (the capabilities specification of [specs/sandbox-capabilities](https://github.com/garamsh/garam/tree/dev/specs/sandbox-capabilities), ANN-4).
 - **REP-17.** A client that serves the tool `hub` to every Bot it applied from a declaration, whether or not the declaration names it, MUST send `connector.hub` true, and any other MUST NOT. A server MUST keep it, and reads it only to decide whether it names `hub` in the Bot declarations it writes for the record (release 0.19.0).
   - A name is lower-case kebab-case and a version a whole number from 1. The client sends each valid entry once as announced, one for each name and version, and drops an entry that is not valid, a name it does not know among those it keeps. An announcement of several versions of one name is sent as all of them. At most 100 entries.
   - A server MUST refuse, with 400 `invalid_request`, a report whose `capabilities` holds more than 100 entries, an entry that is not `<name>/v<N>` in that form, or an entry twice.
-  - A server MUST ignore a name it does not know and a version of a known name it does not know. For a name it knows, it enables the highest version announced that it also knows, and for a capability that is not announced it offers no function that needs it: without `grow-disk` a workspace's disk is not grown, and without `suspend-memory` a workspace is suspended rather than paused. The names of version 1 are `node-api`, `suspend-memory`, `snapshot`, `template-restore`, `node-wake`, `plugins`, `display`, `grow-disk`, `egress`, `trust-policy` and `multi-container`.
+  - A server MUST ignore a name it does not know and a version of a known name it does not know. For a name it knows, it enables the highest version announced that it also knows, and for a capability that is not announced it offers no function that needs it: without `grow-disk` a workspace's disk is not grown, and without `suspend-memory` a workspace is suspended rather than paused. The names of version 1 are `node-api`, `suspend-memory`, `snapshot`, `template-restore`, `node-wake`, `plugins`, `display`, `grow-disk`, `egress`, `internet-egress`, `trust-policy` and `multi-container`.
   - Absent `capabilities`, a server offers the basic functions alone.
 - **Within `v1alpha1`,** a release of either side MAY add an optional member, an error code or an outcome value. It MUST NOT remove or rename a member, or change what one means.
 - **A correction is not a break.** A release MAY change what a member means where the earlier meaning could not be implemented correctly. Release notes name each such change. REP-5 is one: no conforming server could order reports by a client's clock across the replacement of a Pod, so it keeps the report it accepted last.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A change that breaks the rule above is a new version at a new path,** `v1alpha2` or `v1`. A server serving the new version SHOULD keep serving the earlier one for 30 days.
 - **A deprecated member** is marked so in this document with the date it is removed, and is removed only by a new version.
-- **Interface 1 versions apart from this protocol.** A new version of interface 1 is carried by a new version of this protocol only if DECL-7's set of kinds changes.
+- **Interface 1 versions apart from this protocol.** A new version of interface 1 is carried by a new version of this protocol only if DECL-7's set of kinds changes. Release 0.20.0 is the one exception: garam ADR-0442 removes two kinds with both versions kept.
 
 ## Open questions
 

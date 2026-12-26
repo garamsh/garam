@@ -192,11 +192,19 @@ var runtimeClassRead = []string{
 	"ClusterRoleBinding " + releaseName + "-connector-runtime-class",
 }
 
-// beyondDefinitionsRead names what forbidden names in objects other than definitionsRead and
-// runtimeClassRead.
+// modelProvidersRead is the connector's read of the cluster's ModelProviders, its ClusterRole and its
+// binding, which a render with garam on and the agent-sandbox place on holds by default (operator ADR 0120).
+var modelProvidersRead = []string{
+	"ClusterRole " + releaseName + "-connector-model-providers",
+	"ClusterRoleBinding " + releaseName + "-connector-model-providers",
+}
+
+// beyondDefinitionsRead names what forbidden names in objects other than definitionsRead,
+// runtimeClassRead and modelProvidersRead.
 func beyondDefinitionsRead(objects []unstructured.Unstructured) []string {
 	return slices.DeleteFunc(forbidden(objects), func(found string) bool {
-		return slices.Contains(definitionsRead, found) || slices.Contains(runtimeClassRead, found)
+		return slices.Contains(definitionsRead, found) || slices.Contains(runtimeClassRead, found) ||
+			slices.Contains(modelProvidersRead, found)
 	})
 }
 
@@ -682,6 +690,33 @@ func TestChart_KeepsTheKeyPinsInEmptySecretsTheConnectorMayGetAndUpdateByName(t 
 		if len(rules) != 1 || !slices.Equal(rules[0].Resources, []string{resourceSecrets}) ||
 			!slices.Equal(rules[0].Verbs, []string{"get", "update"}) {
 			t.Errorf("the connector's rights on %s = %v, want get and update on secrets", name, rules)
+		}
+	}
+}
+
+// No step of an upgrade or an uninstall deletes a definition, and with it every object of its kind: the
+// chart renders no hook and no Job, and gives no program a right to change one (garam ADR 0442 decision 15).
+func TestChart_RendersNothingThatDeletesADefinition(t *testing.T) {
+	for name, args := range map[string][]string{
+		"the default values": nil, "every workspace place": sandboxWorkspaceValues, "the tool proxy": sandboxProxyValues,
+		caseGaramOff: garamOffValues, caseConnectorOff: {connectorOffFlag},
+	} {
+		objects := render(t, args...)
+		for _, object := range objects {
+			_, hook := object.GetAnnotations()["helm.sh/hook"]
+			if hook || object.GetKind() == "Job" || object.GetKind() == "CronJob" {
+				t.Errorf("%s: %s %s is rendered, a hook or a Job", name, object.GetKind(), object.GetName())
+			}
+			if object.GetKind() == "CustomResourceDefinition" {
+				t.Errorf("%s: the definition %s is a template, which helm deletes with its release", name, object.GetName())
+			}
+		}
+		for _, role := range typed[rbacv1.ClusterRole](t, objects, "ClusterRole") {
+			for _, granted := range rights(role.Rules) {
+				if granted.resource == definitionsResource && granted.verb != verbGet {
+					t.Errorf("%s: %s may %s a definition", name, role.Name, granted.verb)
+				}
+			}
 		}
 	}
 }

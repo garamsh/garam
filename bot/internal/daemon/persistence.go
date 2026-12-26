@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
@@ -43,6 +45,8 @@ type kept struct {
 	ConfinedBots []string `json:"confinedBots,omitempty"`
 	// Tools are the tool lists of each Bot's controller-mode entries (TOOLS-4).
 	Tools map[string]map[string]v1alpha1.ToolList `json:"tools,omitempty"`
+	// Homes are, by kind and name, what the old form of an object has no place for (garam ADR-0442).
+	Homes map[string]keptHome `json:"homes,omitempty"`
 }
 
 // keptObject is one object of origin api: its file form as it was written, which is admitted again
@@ -94,11 +98,20 @@ func (s *service) saveLocked() error {
 			k.Stopping[name] = message
 		}
 	}
+	written := map[string][]byte{}
 	for _, key := range slices.Sorted(maps.Keys(s.objects)) {
 		if o := s.objects[key]; o.origin == v1alpha1.OriginAPI {
-			k.Objects = append(k.Objects, keptObject{Source: o.source, Generation: o.value.GetGeneration()})
+			source, err := oldForm(o)
+			if err != nil {
+				return fmt.Errorf("%w: %v", ErrNotKept, err)
+			}
+			if !bytes.Equal(source, o.source) {
+				written[key] = o.source
+			}
+			k.Objects = append(k.Objects, keptObject{Source: source, Generation: o.value.GetGeneration()})
 		}
 	}
+	k.Homes = s.keptHomesLocked(written)
 	for _, name := range slices.Sorted(maps.Keys(s.bindings)) {
 		if b := s.bindings[name]; b.Origin == v1alpha1.OriginAPI {
 			b.Origin, b.Revision = "", ""
@@ -126,6 +139,25 @@ func (s *service) saveLocked() error {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	return nil
+}
+
+// keptHomesLocked is the homes of the Bots the place still holds, with written beside the objects whose
+// old form is not what was written. s.mu is held.
+func (s *service) keptHomesLocked(written map[string][]byte) map[string]keptHome {
+	homes := map[string]keptHome{}
+	for key, home := range s.homes {
+		name := strings.TrimPrefix(key, v1alpha1.KindBot+"/")
+		if _, ok := s.objects[key]; ok || s.withheld[name] || s.unread {
+			homes[key] = keptHome{Attachments: home.Attachments}
+		}
+	}
+	for key, source := range written {
+		home := homes[key]
+		home.Written = source
+		homes[key] = home
+	}
+
+	return homes
 }
 
 // writeAtomic replaces dir's file name with data, mode 0600, so that a crash leaves the old file or
@@ -185,6 +217,16 @@ func (s *service) restoreObjectsLocked(objects []keptObject) bool {
 	dropped := false
 	for _, k := range objects {
 		o, err := s.admit(k.Source)
+		if err == nil {
+			// The object as it was written, which its old form holds less of.
+			if written := s.homes[o.key()].Written; written != nil {
+				if whole, wholeErr := s.admitWrittenLocked(o, written); wholeErr == nil && whole.key() == o.key() {
+					o = whole
+				} else {
+					s.log.Warn("an object is read in its old form, since what was written fails admission", "object", o.key(), "error", wholeErr)
+				}
+			}
+		}
 		if err != nil {
 			s.log.Warn("a kept object fails admission and is dropped", "error", err)
 			dropped = true

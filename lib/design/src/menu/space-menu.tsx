@@ -198,7 +198,7 @@ export function SpaceMenu({
     <span
       aria-hidden
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-md text-xs leading-none font-bold",
+        "flex shrink-0 items-center justify-center rounded-md text-xs leading-none font-normal",
         size,
         orgColor(one.id),
       )}

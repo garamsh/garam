@@ -136,20 +136,6 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 	return answer, true, nil
 }
 
-func (s *service) WorkspaceClass(name string) (declaration.WorkspaceClassSpec, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	o, ok := s.objects[v1alpha1.KindWorkspaceClass+"/"+name]
-	if !ok {
-		return declaration.WorkspaceClassSpec{}, false
-	}
-	class, ok := o.value.(*declaration.WorkspaceClass)
-	if !ok {
-		return declaration.WorkspaceClassSpec{}, false
-	}
-	return class.Spec, true
-}
-
 func (s *service) SetProvider(provider v1alpha1.Provider) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

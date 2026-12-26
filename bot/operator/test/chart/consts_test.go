@@ -11,6 +11,8 @@ const (
 	verbDelete = "delete"
 
 	kindRole = "Role"
+	// definitionsResource is the resource of the kinds' definitions.
+	definitionsResource = "customresourcedefinitions"
 
 	resourcePods    = "pods"
 	resourceSecrets = "secrets"

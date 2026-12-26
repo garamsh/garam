@@ -7,7 +7,8 @@
 > ADR 0108 decision 5 and the chart's `tokenBroker.services` of its
 > decision 1, operator ADR 0120 decisions 1 to 3 where they name the
 > `EgressRoute`, operator ADR 0099 decision 1 where garam is on, and bot
-> ADR 0047 where it names the `BotPool`
+> ADR 0047 where it names the `BotPool`, and bot ADR 0115 decision 5
+> where it refuses a confined bot that names no host
 > Date: 2026-12-26
 
 garam-server ADR 0431 decides garam-server's part. The wire is
@@ -332,3 +333,11 @@ closed when the installation lists it or a provider names it.
 - **Accept `template.class` on a cluster for one release.** It closes
   step 5's wait and leaves the removed name in the CRD, which decision 2
   rules out.
+
+## Errata
+
+- 2026-12-26 — decision 7's list of ranges was not whole when written,
+  and it reads `64:ff9b:1::/48` by the IPv4 address it carries, whose
+  place in that range each network chooses (RFC 8215). The table of
+  `specs/sandbox-capabilities/capabilities.md`, §internet-egress, names
+  the exact ranges, and `64:ff9b:1::/48` is refused whole.

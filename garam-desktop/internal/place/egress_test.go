@@ -19,7 +19,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
-func hostsOf(bot declared.Bot) []string {
+func hostsOf(bot v1alpha1.Bot) []string {
 	hosts := []string{}
 	for _, e := range bot.Spec.Permissions.Egress {
 		hosts = append(hosts, e.Host)
@@ -128,7 +128,7 @@ func withScreenTargets(t *testing.T, client *place.Client, name string, targets 
 	require.NoError(t, err)
 }
 
-func screenHosts(bot declared.Bot, kind string) []string {
+func screenHosts(bot v1alpha1.Bot, kind string) []string {
 	hosts := []string{}
 	for _, tg := range bot.Spec.ScreenTargets {
 		if tg.Kind == kind {

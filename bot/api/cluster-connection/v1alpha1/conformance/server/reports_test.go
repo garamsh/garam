@@ -181,6 +181,8 @@ func refusesUndeclaredReportKind(t *testing.T) {
 	refusedReports(t, map[string]map[string]any{
 		"Deployment":                       clusterObject("apps/v1", "Deployment", "app"),
 		"a declared kind in another group": clusterObject("example.com/v1alpha1", "Bot", "lookalike"),
+		"a kind release 0.20.0 removed":    clusterObject("bot.garam.sh/v1alpha1", "WorkspaceClass", "standard"),
+		"the other kind it removed":        clusterObject("bot.garam.sh/v1alpha1", "BotPool", "team"),
 	})
 }
 

@@ -113,7 +113,7 @@ test("lists the applications the Inbox answers, and stays while it does", async 
   expect(needs.textContent).toContain("Rowan");
   expect(needs.textContent).toContain("Ops");
   expect(needs.textContent).not.toContain("Old");
-  expect(await screen.findByText("1 bots · 2 people")).toBeDefined();
+  expect(await screen.findByText("1 bots, 2 people")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Review" }));
   expect(did.review).toHaveBeenCalled();
   expect(did.nothing).not.toHaveBeenCalled();

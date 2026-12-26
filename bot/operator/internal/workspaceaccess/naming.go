@@ -56,17 +56,17 @@ func digest(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// specOf is the interface 3 spec of a workspace of class for the Bot's harness at place: the harness's
+// specOf is the interface 3 spec of a workspace of resources for the Bot's harness at place: the harness's
 // image, interface 2's port, and the egress the place gives that provider's workspaces (WS-1). Where the
 // provider serves gateway hosts and the place names its gateway's proxy, the workspace reaches
 // the place's gateway hosts through that proxy alone: its HTTPS_PROXY names it, and NO_PROXY holds the
 // loopback names alone, which the workspace reaches directly and the proxy cannot (the adapter's own
 // listener for its harness is one). No other name is in it, since a name the workspace reaches
 // directly it cannot reach at all.
-func specOf(image, harness string, class Class, place Place, caps workspace.Capabilities) workspace.Spec {
+func specOf(image, harness string, resources workspace.Resources, place Place, caps workspace.Capabilities) workspace.Spec {
 	spec := workspace.Spec{
 		Image:     image,
-		Resources: class.Resources,
+		Resources: resources,
 		Ports:     []uint16{agent.Port},
 		Egress:    slices.Clone(place.Egress),
 	}

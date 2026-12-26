@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Block } from "../../port/model";
-import { moveLine } from "../../blocks/move";
+import { moveLines } from "../../blocks/move";
 import {
   beside,
   collectionOf,
@@ -64,7 +64,7 @@ describe("the line that places the pages inside", () => {
       "collection",
     ]);
     const blocks = read(lines(HERE, "a  "));
-    const moved = moveLine(blocks, blocks[0].id, blocks[1].id, true)!;
+    const moved = moveLines(blocks, [blocks[0].id], blocks[1].id, true)!;
     expect(body(settle(blocks, moved))).toBe(lines("a", HERE));
   });
 
@@ -79,10 +79,10 @@ describe("the line that places the pages inside", () => {
     const BODY = lines(HERE, "top", OPEN, "a", NEXT, "b", END, "end");
     const blocks = read(BODY);
     const here = blocks[0].id;
-    expect(body(moveLine(blocks, here, idOf(blocks, "a"), true)!)).toBe(
+    expect(body(moveLines(blocks, [here], idOf(blocks, "a"), true)!)).toBe(
       lines("top", OPEN, "a", NEXT, "b", END, HERE, "end"),
     );
-    expect(body(moveLine(blocks, here, idOf(blocks, "b"), false)!)).toBe(
+    expect(body(moveLines(blocks, [here], idOf(blocks, "b"), false)!)).toBe(
       lines("top", HERE, OPEN, "a", NEXT, "b", END, "end"),
     );
   });

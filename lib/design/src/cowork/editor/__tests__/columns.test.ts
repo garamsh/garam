@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Block } from "../../port/model";
-import { moveLine } from "../../blocks/move";
+import { moveLines } from "../../blocks/move";
 import {
   addColumns,
   beside,
@@ -126,7 +126,7 @@ describe("a change of layout", () => {
 
   it("drops a column its last line leaves, and the group with one", () => {
     const doc = read(DOC);
-    const out = moveLine(doc, at(doc, "e"), at(doc, "f"), true)!;
+    const out = moveLines(doc, [at(doc, "e")], at(doc, "f"), true)!;
     expect(body(settle(doc, out))).toBe(lines("a", "b", "c", "d", "f", "e"));
   });
 
@@ -198,8 +198,8 @@ describe("a change of layout", () => {
         const all = [
           beside(doc, a.id, b.id, "left", "me"),
           beside(doc, a.id, b.id, "right", "me"),
-          moveLine(doc, a.id, b.id, false),
-          moveLine(doc, a.id, b.id, true),
+          moveLines(doc, [a.id], b.id, false),
+          moveLines(doc, [a.id], b.id, true),
         ];
         for (const next of all) {
           if (!next) continue;

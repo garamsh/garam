@@ -268,8 +268,7 @@ func reportsAfterRestart(t *testing.T) {
 }
 
 // definitionNames are the CustomResourceDefinitions of the declared kinds, whose release REP-12 reports.
-var definitionNames = []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh", "workspaceclasses.bot.garam.sh",
-	"botpools.bot.garam.sh"}
+var definitionNames = []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh"}
 
 func carriesDefinitionsRelease(t *testing.T) {
 	h := newHarness(t)

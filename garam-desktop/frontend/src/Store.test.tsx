@@ -146,7 +146,7 @@ test("orders as an organization the person may order for", async () => {
   );
   expect(await screen.findByText("Thrown and glazed by hand.")).toBeTruthy();
   expect(
-    screen.getByText("Free for now · no payment in this version"),
+    screen.getByText("Free for now, no payment in this version"),
   ).toBeTruthy();
   await user.type(screen.getByLabelText("Title"), "Two mugs");
   expect(screen.getAllByRole("radio").map((chip) => chip.textContent)).toEqual([
@@ -425,7 +425,7 @@ test("shows how a product is made, how long it takes and who makes it", async ()
   expect(screen.getByText("Sketch")).toBeTruthy();
   expect(screen.getByText(/Glaze/)).toBeTruthy();
   expect(screen.getByText("Usually 2 days")).toBeTruthy();
-  expect(screen.getByText("3 products · 4 people · 2 bots")).toBeTruthy();
+  expect(screen.getByText("3 products, 4 people, 2 bots")).toBeTruthy();
 });
 
 test("sends the documents attached to an order", async () => {

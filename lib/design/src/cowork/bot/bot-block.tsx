@@ -135,9 +135,9 @@ export function BotBlock({
       <Face id={bot.who} size={16} />
       {bot.state === "working"
         ? progress && progress.at > 0
-          ? `${t("botWorking", { bot: name(bot.who) })} · ${progress.at}/${progress.of}${t("lineUnit")}`
+          ? `${t("botWorking", { bot: name(bot.who) })}, ${progress.at}/${progress.of}${t("lineUnit")}`
           : t("botWorking", { bot: name(bot.who) })
-        : `${t("botDone", { bot: name(bot.who) })} · ${t("botLines", { n: bot.lines ?? 0 })} · “${bot.ask}”`}
+        : `${t("botDone", { bot: name(bot.who) })}, ${t("botLines", { n: bot.lines ?? 0 })}, “${bot.ask}”`}
       {since !== undefined && (
         <button
           type="button"

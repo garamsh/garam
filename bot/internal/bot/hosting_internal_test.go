@@ -459,6 +459,60 @@ func TestAssign_RunsAPartForEachAssignedBotAndRestartsOnlyAChangedOne(t *testing
 	}, 5*time.Second, time.Millisecond)
 }
 
+// before0442 is the assignment a PC's daemon of 0.1.4 and of 0.1.5 answered for a Bot of the packaged class.
+const before0442 = `{"cursor":"e3b74b7dd4ab9b83af477a276dfc6321","namespace":"default","pc":true,"bots":[{"bot":` +
+	`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"mira","namespace":"default","generation":1},` +
+	`"spec":{"persona":{"role":"Lead"},"agent":{"harness":"claude-code"},` +
+	`"workspaces":[{"name":"home","template":{"class":"standard","lifetime":"Bot"}}],"placement":"Shared"}}}]}`
+
+func TestAssign_RunsTheBotOfAPCsDaemonThatStillNamesAClass(t *testing.T) {
+	named := `"template":{"class":"standard",`
+	for name, c := range map[string]struct {
+		change func(a string) string
+		runs   bool
+	}{
+		"as the daemon of before gives it": {change: func(a string) string { return a }, runs: true},
+		"at a place that is no PC":         {change: func(a string) string { return strings.Replace(a, `"pc":true,`, "", 1) }},
+		"with a class of the Bot itself": {change: func(a string) string {
+			return strings.Replace(a, `"placement"`, `"class":"standard","placement"`, 1)
+		}},
+		"with another unknown field of the template": {change: func(a string) string {
+			return strings.Replace(a, named, named+`"size":"big",`, 1)
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var given hosting.Assignment
+			require.NoError(t, json.Unmarshal([]byte(c.change(before0442)), &given))
+			reports := newTestReports(t, startStandIn(t).client(t, &fakeClock{at: time.Now()}))
+			h := &host{options: Options{
+				StatusFile: filepath.Join(t.TempDir(), "status.json"), HeartbeatInterval: 10 * time.Millisecond,
+				Now: time.Now, Logger: slog.New(slog.DiscardHandler),
+			}, slots: map[string]*slot{}, awaiting: true}
+			var started []*v1alpha1.Bot
+			h.prepare = func(_ *service, bot *v1alpha1.Bot) { started = append(started, bot) }
+			var refused []Reason
+			h.failed = func(_ string, _ int64, reason Reason, _ string) { refused = append(refused, reason) }
+			t.Cleanup(h.stopAll)
+
+			h.assign(t.Context(), given, reports)
+			if !c.runs {
+				assert.Empty(t, started)
+				assert.Equal(t, []Reason{ReasonBotInvalid}, refused)
+				return
+			}
+			require.Len(t, started, 1)
+			assert.Equal(t, []v1alpha1.WorkspaceAttachment{{Name: "home", Template: &v1alpha1.WorkspaceTemplate{
+				Lifetime: v1alpha1.LifetimeBot,
+			}}}, started[0].Spec.Workspaces)
+
+			first := h.slots["mira"]
+			given.Bots[0].Bot = json.RawMessage(strings.Replace(string(given.Bots[0].Bot), named, `"template":{`, 1))
+			h.assign(t.Context(), given, reports)
+			assert.Same(t, first, h.slots["mira"], "the same Bot from a daemon that names no class restarts no part")
+		})
+	}
+}
+
 // outcomes are the messages and outcomes of the task reports sent for mira, one for each, as the tasks they
 // are of are numbered from 1.
 func (s *hostingStandIn) outcomes() []string {

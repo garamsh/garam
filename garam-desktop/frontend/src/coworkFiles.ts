@@ -50,7 +50,7 @@ export const filePort = (space: string): FilePort => {
         (page) => page.id,
       ),
     movePage: async (page, parent, after) => {
-      await call(CoworkPageService.Move(space, page, parent, after));
+      await call(CoworkPageService.Move(space, page, parent, after, ""));
     },
     startUpload: async ({ name, size, target }) =>
       upload(

@@ -263,6 +263,40 @@ export interface CoworkFileRoom {
 }
 
 /**
+ * CoworkMenu is how one person's Cowork menu of a space stands
+ * (ADR-0439 decision 10): page IDs and no name. Favorites is absent
+ * while they have none of their own.
+ */
+export interface CoworkMenu {
+    "order": string[] | null;
+    "collapsed": string[] | null;
+    "hidden": string[] | null;
+    "favorites"?: string[] | null;
+}
+
+/**
+ * CoworkMenuPatch is a change of a menu: each list it names replaces
+ * that list whole, and a list it leaves out stays.
+ */
+export interface CoworkMenuPatch {
+    "order"?: string[] | null;
+    "collapsed"?: string[] | null;
+    "hidden"?: string[] | null;
+    "favorites"?: string[] | null;
+}
+
+/**
+ * CoworkMoveEffect is what a move of a page would change, asked before
+ * it is made (ADR-0439 decision 12). Stamp confirms that change in the
+ * move. Unknown says the space's server cannot answer.
+ */
+export interface CoworkMoveEffect {
+    "changesAccess": boolean;
+    "stamp"?: string;
+    "unknown"?: boolean;
+}
+
+/**
  * CoworkPage is one page.
  */
 export interface CoworkPage {

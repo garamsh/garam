@@ -179,7 +179,7 @@ export interface Page {
   at: number;
   trashed?: boolean;
   // A folder (ADR-0388), which the app sets as `IsFolder` of lib/cowork
-  // rules: the sheet marks the page and it is at the top. No screen
+  // rules: the sheet marks the page, at any depth (ADR-0439). No screen
   // works it out again.
   folder?: boolean;
   // The page garam keeps for the organization's skills (ADR-0429),

@@ -185,6 +185,9 @@ func refusesUndeclaredKind(t *testing.T) {
 		"Deployment": withBot(func(o, _ map[string]any) {
 			o["apiVersion"], o["kind"] = "apps/v1", "Deployment"
 		}),
+		"a kind release 0.20.0 removed": withBot(func(o, _ map[string]any) {
+			o["kind"], o["spec"] = "BotPool", map[string]any{"maxBotsPerPod": 5}
+		}),
 		"a declared kind in another group": withBot(func(o, _ map[string]any) {
 			o["apiVersion"] = "example.com/v1alpha1"
 		}),

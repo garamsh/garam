@@ -165,11 +165,11 @@ func TestAcquire_MovesAWorkspaceOfAnEarlierImageToTheCurrentOneKeepingItsData(t 
 	assert.Equal(t, data, got, "its data is kept")
 }
 
-// A class that asks another data volume than the workspace holds is refused, naming the difference, and
+// A Bot that asks another data volume than the workspace holds is refused, naming the difference, and
 // the data is not deleted to make it.
 func TestAcquire_RefusesAnotherDataVolumeAsUnsupportedNamingIt(t *testing.T) {
 	h := newHarness(t, options{})
-	p := h.instance(h.bot())
+	p := h.instance(h.botAsking(defaultResources))
 	current, data := heldBefore(t, h, p, func(s *workspace.Spec) { s.Resources.DiskBytes *= 2 })
 
 	refused := p.acquire()
@@ -182,14 +182,14 @@ func TestAcquire_RefusesAnotherDataVolumeAsUnsupportedNamingIt(t *testing.T) {
 	assert.Equal(t, data, got, "its data is kept")
 }
 
-// A class whose disk grew reaches the workspace where the place's provider grows a data volume in
+// A larger disk a Bot asks reaches the workspace where the place's provider grows a data volume in
 // place: the acquire is answered, the workspace holds the larger disk, and its data is kept (interface 3
 // LIFE-8, garamsh/garam#2935). A provider that grows none is refused as another data volume.
 func TestAcquire_GrowsTheDataVolumeWhereTheProviderCanKeepingItsData(t *testing.T) {
 	for _, grows := range []bool{true, false} {
 		t.Run(map[bool]string{true: "grows", false: "grows none"}[grows], func(t *testing.T) {
 			h := newHarness(t, options{growDisk: grows})
-			p := h.instance(h.bot())
+			p := h.instance(h.botAsking(defaultResources))
 			current, data := heldBefore(t, h, p, func(s *workspace.Spec) { s.Resources.DiskBytes /= 2 })
 
 			answered := p.acquire()
@@ -198,7 +198,7 @@ func TestAcquire_GrowsTheDataVolumeWhereTheProviderCanKeepingItsData(t *testing.
 			require.NoError(t, err)
 			if grows {
 				assert.Equal(t, http.StatusOK, answered.status, answered.raw)
-				assert.Equal(t, current.Spec.Resources.DiskBytes, ws.Spec.Resources.DiskBytes, "the workspace holds the class's disk")
+				assert.Equal(t, current.Spec.Resources.DiskBytes, ws.Spec.Resources.DiskBytes, "the workspace holds the disk asked")
 			} else {
 				assert.Equal(t, http.StatusUnprocessableEntity, answered.status, answered.raw)
 				assert.Contains(t, answered.raw, "does not grow in place", "the refusal says why")

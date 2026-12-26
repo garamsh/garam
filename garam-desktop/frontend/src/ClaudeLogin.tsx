@@ -203,7 +203,7 @@ export function ClaudeLogin({
         <ClaudeInstall
           openLink={core.openLink}
           about={t("claude.notInstalled")}
-          onCheck={() => void read().then(checked)}
+          onCheck={() => read().then(checked)}
         />
       </Frame>
     );

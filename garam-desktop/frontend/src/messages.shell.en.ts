@@ -61,6 +61,7 @@ export const shellEn = {
   "update.download": "Download",
   "update.install": "Download the package and install it.",
   "update.turnOn": "Update",
+  "update.changes": "What changed",
   "update.goesOn": "Your bots go on with their work.",
   "update.cuts": "Installing it ends the work your bots have in hand.",
   "update.wentBack":
@@ -464,6 +465,7 @@ export const shellEn = {
   "error.product.unknown_item": "There is no such item.",
   "error.document.canvas_line":
     "Line {line} of this canvas is not a page or an element that can be kept.",
+  "error.session.try_later": "Too many requests. Try again in {minutes} min.",
   "error.session.proof_refused":
     "garam.sh refused this PC's sign-in. Check that the PC's clock is right and that the app is the latest version, then try again.",
   "error.document.image_id":

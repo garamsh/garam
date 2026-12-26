@@ -330,7 +330,7 @@ export function ShareDialog({
                         : from
                           ? t("share.inherited", { page: parentTitle(from) })
                           : t("share.orgDefault")}
-                  {" · "}
+                  {", "}
                   {t("share.orgDefaultWhere")}
                 </span>
               </span>

@@ -237,13 +237,16 @@ export interface Environment {
     "files": v1alpha1$1.Lifetime;
 
     /**
-     * Size is the WorkspaceClass the bot works in.
+     * Size is the WorkspaceClass the bot works in, empty for a bot that
+     * names none.
      */
     "size": string;
 
     /**
      * Kind is where the work runs, read from the class: empty for a
-     * class the app did not make.
+     * class the app did not make. A bot that names no class has the one
+     * the daemon answers its workspace is made in, and none before it
+     * has a workspace.
      */
     "kind": WorkspaceKind;
     "image": string;

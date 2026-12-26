@@ -679,7 +679,9 @@ func TestDriver_WaitsForAnEndThatCannotBeReadForAWhile(t *testing.T) {
 	require.NoError(t, err)
 	kept := filepath.Join(dir, ".end")
 	require.NoError(t, os.Rename(kept, kept+"s"))
-	require.NoError(t, os.Mkdir(kept, 0o700))
+	// A link to itself cannot be read, and a rename replaces it at once: the driver never finds no file, which
+	// would tell it that no end was kept.
+	require.NoError(t, os.Symlink(filepath.Base(kept), kept))
 	inbox := h.inbox
 	h.inbox = t.TempDir()
 	h.start(driverBot(agentfake.Harness), nil)
@@ -688,8 +690,8 @@ func TestDriver_WaitsForAnEndThatCannotBeReadForAWhile(t *testing.T) {
 	h.start(driverBot(agentfake.Harness), nil)
 	h.eventually(func() bool { return len(h.tasks.all()) > 0 }, "the message is taken")
 	time.Sleep(50 * time.Millisecond)
-	require.DirExists(t, kept, "what cannot be read is not dropped")
-	require.NoError(t, os.Remove(kept))
+	_, err = os.Readlink(kept)
+	require.NoError(t, err, "what cannot be read is not dropped")
 	require.NoError(t, os.Rename(kept+"s", kept))
 	h.eventually(h.done("m1"), "it is read once it can be")
 	assert.Equal(t, "one", h.record("m1").Result)

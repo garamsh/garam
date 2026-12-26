@@ -22,6 +22,11 @@ const (
 	miraName         = "mira"
 )
 
+// podPlace is the one place the tests inside the package run, and testDefaults its default resources.
+const podPlace = "pod"
+
+var testDefaults = workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}
+
 var (
 	sweepRelease = Release{Namespace: releaseNamespace, Name: "garam"}
 	mira         = Bot{Namespace: team, Name: miraName}
@@ -34,6 +39,8 @@ type apiServer struct {
 	live      map[Bot]string
 	failing   bool
 	unclaimed map[string]bool
+	// notFromGaram marks every live Bot as one garam did not declare.
+	notFromGaram bool
 }
 
 func (a *apiServer) UID(_ context.Context, b Bot) (string, bool, error) {
@@ -52,9 +59,11 @@ func (a *apiServer) Served(_ context.Context, namespace string) (bool, error) {
 	return !a.unclaimed[namespace], nil
 }
 
-func (a *apiServer) Bot(context.Context, Bot) (Declared, bool, error) { return Declared{}, false, nil }
-func (a *apiServer) Class(context.Context, string, string) (Class, bool, error) {
-	return Class{}, false, nil
+func (a *apiServer) Bot(_ context.Context, b Bot) (Declared, bool, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	uid, ok := a.live[b]
+	return Declared{UID: uid, NotFromGaram: a.notFromGaram}, ok, nil
 }
 
 func (a *apiServer) set(change func(*apiServer)) {
@@ -80,8 +89,8 @@ func newSweepHarness(t *testing.T, caps workspace.Capabilities) *sweepHarness {
 	built, err := NewService(Config{
 		Release: sweepRelease, Namespaces: []string{team, "other-team"}, Origins: []string{"https://garam.invalid"},
 		Keys: noKeys{}, Pods: pods{}, Bots: h.api, LiveBots: h.api,
-		Places: map[string]Place{"pod": {Provider: h.provider}},
-		Now:    func() time.Time { return h.now },
+		Places: map[string]Place{podPlace: {Provider: h.provider}}, Provider: podPlace, DefaultResources: testDefaults,
+		Now: func() time.Time { return h.now },
 	})
 	require.NoError(t, err)
 	s, ok := built.(*service)
@@ -277,4 +286,16 @@ func TestSweep_KeepsAFindingThroughAnAPIServerThatDoesNotAnswer(t *testing.T) {
 	h.passAt(sweepGrace)
 
 	assert.False(t, h.exists(name), "the grace counts from the first finding")
+}
+
+// A Bot garam did not declare still exists, so its workspace and files outlive every grace.
+func TestSweep_KeepsTheWorkspaceOfABotGaramDidNotDeclare(t *testing.T) {
+	h := newSweepHarness(t, workspace.Capabilities{Labels: true})
+	h.api.set(func(a *apiServer) { a.live[mira], a.notFromGaram = miraUID, true })
+	name := h.workspace(mira, miraUID, nil)
+
+	h.passAt(0)
+	h.passAt(sweepGrace + time.Minute)
+
+	assert.True(t, h.exists(name))
 }

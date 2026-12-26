@@ -290,6 +290,11 @@ func TestChart_GivesTheManagerTheConnectorsAPIAudiences(t *testing.T) {
 	if got := managerArgs(t, off); slices.ContainsFunc(got, apiAudience) {
 		t.Errorf("with toolProxy off the manager's arguments = %v, want no API audience", got)
 	}
+	connector = slices.DeleteFunc(workspaceArgs(t, off), func(arg string) bool { return !apiAudience(arg) })
+	if strings.Join(connector, " ") != want {
+		t.Errorf("with toolProxy off the connector's API audiences = %v, want %s: a Bot's service may name none",
+			connector, want)
+	}
 }
 
 // connectorRoles are the connector's Roles in the proxy's namespaces (ADR 0103): its read of the roots
@@ -643,6 +648,7 @@ const (
 // sandboxProxyValues give the agent-sandbox place the chart's tool proxy (operator ADR 0123): proxyValues
 // with the place on and no tool proxy URL of its own, with the egress gateway's proxy and the nodes' range.
 var sandboxProxyValues = append(slices.Clone(proxyValues),
+	"--set=workspaces.provider=agent-sandbox",
 	"--set=workspaces.agentSandbox.namespace="+sandboxNamespace,
 	"--set=workspaces.agentSandbox.runtimeClass="+sandboxRuntimeClass,
 	"--set=workspaces.agentSandbox.egressLLMURL=https://gateway.sandbox.example",

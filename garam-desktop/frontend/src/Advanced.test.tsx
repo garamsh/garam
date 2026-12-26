@@ -244,6 +244,11 @@ it("says nothing of a version it brings until it is ready, and changes to it at 
   expect(
     screen.getByText("You have 0.1.0, signed on Nov 2, 2026."),
   ).toBeDefined();
+  // The version's own place on the download page says what changed.
+  fireEvent.click(screen.getByRole("button", { name: "What changed" }));
+  expect(c.openLink).toHaveBeenCalledWith(
+    "https://garam.sh/download#release-0.1.1",
+  );
   // The system update goes on beside it and is not what is asked for.
   expect(screen.queryByText("Get it through your system update.")).toBeNull();
   expect(c.prepareChange).not.toHaveBeenCalled();

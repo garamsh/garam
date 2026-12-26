@@ -48,7 +48,7 @@ export function AccountMenu({
       >
         <span
           aria-hidden
-          className="flex size-6 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-semibold uppercase"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full border bg-background text-caption font-normal uppercase"
         >
           {[...(person?.name ?? "")][0]}
         </span>

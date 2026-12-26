@@ -3,7 +3,7 @@ import type { orgEn } from "./messages.org.en";
 // 조직 공간의 봇, 사람, 관리 화면의 말입니다. messages.ko.ts에서 `ko`에 합칩니다.
 export const orgKo: Record<keyof typeof orgEn, string> = {
   "orgHome.title": "홈",
-  "orgHome.size": "봇 {bots} · 사람 {people}",
+  "orgHome.size": "봇 {bots}, 사람 {people}",
   "orgHome.needsYou": "확인할 것",
   "orgHome.review": "보기",
   "orgHome.today": "오늘",
@@ -75,7 +75,7 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "requests.soul": "지침",
   "requests.isolation": "격리",
   "requests.isolated": "격리됨",
-  "requests.onThisPc": "PC의 샌드박스 · 약함",
+  "requests.onThisPc": "PC의 샌드박스 (약함)",
   "requests.accept": "수락",
   "requests.decline": "거절",
   "requests.failed": "처리하지 못했습니다: {reason}",
@@ -154,7 +154,7 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "invitations.as.member": "구성원으로 초대",
   "invitations.as.admin": "관리자로 초대",
   "invitations.as.owner": "소유자로 초대",
-  "invitations.row": "{sent} {by} 님이 보냄, {expires} 만료",
+  "invitations.row": "{sent} {by} 보냄, {expires} 만료",
   "invitations.revokeOf": "초대 취소: {role}, {sent}에 보냄",
   "invitations.revokeTitle": "초대를 취소하시겠습니까?",
   "invitations.revokeAsk":

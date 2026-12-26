@@ -93,10 +93,13 @@ type Environment struct {
 	// Files is how long the bot's files last: Bot keeps them, Session
 	// drops them with each task.
 	Files declared.Lifetime `json:"files"`
-	// Size is the WorkspaceClass the bot works in.
+	// Size is the WorkspaceClass the bot works in, empty for a bot that
+	// names none.
 	Size string `json:"size"`
 	// Kind is where the work runs, read from the class: empty for a
-	// class the app did not make.
+	// class the app did not make. A bot that names no class has the one
+	// the daemon answers its workspace is made in, and none before it
+	// has a workspace.
 	Kind    WorkspaceKind `json:"kind"`
 	Image   string        `json:"image"`
 	Runtime string        `json:"runtime"`
@@ -126,7 +129,7 @@ type Described struct {
 	// ScreenHosts is the hosts the owner declared for the Bot's screen
 	// targets, each once, in the order the targets name them.
 	ScreenHosts []string `json:"-"`
-	object      declared.Bot
+	object      v1alpha1.Bot
 	// confinedReason is ConfinedReason's.
 	confinedReason string
 }
@@ -148,15 +151,20 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 	if err := json.Unmarshal(a.body, &entry); err != nil {
 		return Described{}, fmt.Errorf("read the Bot: %w", err)
 	}
-	var bot declared.Bot
+	var bot v1alpha1.Bot
 	if err := json.Unmarshal(entry.Object, &bot); err != nil || bot.Kind != v1alpha1.KindBot {
 		return Described{}, errors.Join(errors.New("the answer holds no Bot"), err)
 	}
-	settings := settingsOf(bot.Spec)
-	if hosts, ok := declaredEgress(bot); ok {
+	settings := settingsOf(bot)
+	if hosts, ok := declaredEgress(bot.Bot); ok {
 		settings.Environment.Internet = hosts
 	}
-	settings.Screen = screenSettingOf(bot)
+	settings.Screen = screenSettingOf(bot.Bot)
+	if namesNoClass(bot) {
+		if settings.Environment.Kind, err = c.madeIn(ctx, name); err != nil {
+			return Described{}, err
+		}
+	}
 	return Described{
 		Name:        bot.Name,
 		Held:        heldOf(entry),
@@ -164,14 +172,38 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 		Stopped:     entry.Stopped,
 		Stopping:    entry.Stopping,
 		Accounts:    bot.Spec.Agent.Accounts,
-		ScreenHosts: screenHostsOf(bot),
+		ScreenHosts: screenHostsOf(bot.Bot),
 		object:      bot,
 
 		confinedReason: entry.ConfinedReason,
 	}, nil
 }
 
-func settingsOf(spec declared.BotSpec) Settings {
+// namesNoClass reports whether bot's home workspace is one of a
+// template that names no WorkspaceClass.
+func namesNoClass(bot v1alpha1.Bot) bool {
+	return slices.ContainsFunc(bot.Spec.Workspaces, func(w declared.WorkspaceAttachment) bool {
+		return w.Name == homeWorkspace && w.Template != nil && bot.OldForm.Classes[w.Name] == ""
+	})
+}
+
+// madeIn is the kind the daemon answers a workspace of the Bot name is
+// made in, and "" where it holds none of a kind of Kinds.
+func (c *Client) madeIn(ctx context.Context, name string) (WorkspaceKind, error) {
+	var held v1alpha1.List[v1alpha1.Workspace]
+	if err := c.read(ctx, v1alpha1.Prefix+"/workspaces", &held); err != nil {
+		return "", err
+	}
+	for _, w := range held.Items {
+		if kind := WorkspaceKind(w.Provider); w.For.Kind == v1alpha1.KindBot && w.For.Name == name && kind.Valid() {
+			return kind, nil
+		}
+	}
+	return "", nil
+}
+
+func settingsOf(bot v1alpha1.Bot) Settings {
+	spec := bot.Spec
 	s := Settings{
 		Definition: Definition{
 			Role:         spec.Persona.Role,
@@ -194,7 +226,7 @@ func settingsOf(spec declared.BotSpec) Settings {
 	}
 	for _, w := range spec.Workspaces {
 		if w.Name == homeWorkspace && w.Template != nil {
-			s.Environment.Files, s.Environment.Size = w.Template.Lifetime, w.Template.Class
+			s.Environment.Files, s.Environment.Size = w.Template.Lifetime, bot.OldForm.Classes[w.Name]
 		}
 	}
 	s.Environment.Kind = KindOfClass(s.Environment.Size)
@@ -204,10 +236,11 @@ func settingsOf(spec declared.BotSpec) Settings {
 	return s
 }
 
-// apply writes s onto spec and leaves what a form does not edit as it
+// apply writes s onto bot's spec and leaves what a form does not edit as it
 // was: secrets, services, placement, any other workspace and every
 // tools entry, to which it adds the hub's where the Bot declares none.
-func apply(spec *declared.BotSpec, s Settings) {
+func apply(bot *v1alpha1.Bot, s Settings) {
+	spec := &bot.Spec
 	declareHub(spec)
 	spec.Persona.Role = s.Definition.Role
 	spec.Persona.Soul = s.Definition.Soul
@@ -219,11 +252,16 @@ func apply(spec *declared.BotSpec, s Settings) {
 	for _, host := range s.Environment.Internet {
 		spec.Permissions.Egress = append(spec.Permissions.Egress, declared.EgressPermission{Host: host})
 	}
-	home := declared.WorkspaceAttachment{Name: homeWorkspace, Template: &declared.WorkspaceTemplate{
-		Class: s.Environment.Size, Lifetime: s.Environment.Files,
-	}}
+	home := declared.WorkspaceAttachment{Name: homeWorkspace, Template: &declared.WorkspaceTemplate{Lifetime: s.Environment.Files}}
+	before := bot.OldForm.Classes[homeWorkspace]
+	bot.NameClass(homeWorkspace, s.Environment.Size)
 	for i, w := range spec.Workspaces {
 		if w.Name == homeWorkspace {
+			// What the workspace states of its resources is kept while its
+			// class is; a new class says its own.
+			if w.Template != nil && before == s.Environment.Size {
+				home.Template.Resources = w.Template.Resources
+			}
 			spec.Workspaces[i] = home
 			return
 		}
@@ -246,10 +284,10 @@ func declareHub(spec *declared.BotSpec) {
 }
 
 // standardClass is the class the packaged place declares.
-func standardClass() declared.WorkspaceClass {
-	class := declared.WorkspaceClass{Spec: declared.WorkspaceClassSpec{
+func standardClass() v1alpha1.WorkspaceClass {
+	class := v1alpha1.WorkspaceClass{Spec: v1alpha1.WorkspaceClassSpec{
 		Provider: standardProvider,
-		Resources: declared.WorkspaceResources{
+		Resources: v1alpha1.WorkspaceResources{
 			CPU:    resource.MustParse("2"),
 			Memory: resource.MustParse("4Gi"),
 			Disk:   resource.MustParse("20Gi"),
@@ -261,9 +299,18 @@ func standardClass() declared.WorkspaceClass {
 
 // ensureClass makes sure the place holds the class a form names. A
 // place that holds it, from a file or from the app, is left as it is;
-// one without the standard class gets it. Another size that is missing is ErrNoClass.
+// one without the standard class gets it. Another size that is missing
+// is ErrNoClass. A bot that names no class needs none, and neither does
+// a daemon that holds no such kind and answers that it does not know
+// it.
 func (c *Client) ensureClass(ctx context.Context, name string) error {
+	if name == "" {
+		return nil
+	}
 	classes, err := c.WorkspaceClasses(ctx)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -285,11 +332,11 @@ func (c *Client) ensureClass(ctx context.Context, name string) error {
 const annotationDeclaration = "garam.sh/declaration"
 
 // CreateOption sets what a new Bot carries beside its settings.
-type CreateOption func(*declared.Bot)
+type CreateOption func(*v1alpha1.Bot)
 
 // DeclaredAs marks a new Bot as the one the declaration id wrote.
 func DeclaredAs(id string) CreateOption {
-	return func(bot *declared.Bot) {
+	return func(bot *v1alpha1.Bot) {
 		if id != "" {
 			bot.Annotations = map[string]string{annotationDeclaration: id}
 		}
@@ -316,9 +363,9 @@ func (c *Client) CreateBot(ctx context.Context, name string, s Settings, opts ..
 	if err := c.ensureClass(ctx, s.Environment.Size); err != nil {
 		return Held{}, err
 	}
-	bot := declared.Bot{}
+	bot := v1alpha1.Bot{}
 	bot.Name = name
-	apply(&bot.Spec, s)
+	apply(&bot, s)
 	bot.Spec.Placement = declared.PlacementShared
 	for _, opt := range opts {
 		opt(&bot)
@@ -366,7 +413,7 @@ func (c *Client) RequireSandbox(ctx context.Context, name string) error {
 // RequiringSandbox declares a new Bot that requires a sandbox.
 func RequiringSandbox() CreateOption { return requireSandbox }
 
-func requireSandbox(bot *declared.Bot) {
+func requireSandbox(bot *v1alpha1.Bot) {
 	if bot.Annotations == nil {
 		bot.Annotations = map[string]string{}
 	}
@@ -406,18 +453,18 @@ func (c *Client) UpdateBot(ctx context.Context, name string, s Settings) error {
 		}
 	}
 	return c.editObject(ctx, name, func() error { return c.ensureClass(ctx, s.Environment.Size) }, nil,
-		func(bot *declared.Bot) {
-			_, narrowedBefore := declaredEgress(*bot)
+		func(bot *v1alpha1.Bot) {
+			_, narrowedBefore := declaredEgress(bot.Bot)
 			before := egressOf(bot.Spec)
-			screen := screenBefore(*bot)
-			apply(&bot.Spec, s)
+			screen := screenBefore(bot.Bot)
+			apply(bot, s)
 			delete(bot.Annotations, AnnotationDeclaredEgress)
 			if narrowedBefore {
 				// An organization governs this Bot: the form writes the
 				// owner's hosts and the Bot stays as narrowed as it was.
-				keepNarrowed(bot, before)
+				keepNarrowed(&bot.Bot, before)
 			}
-			applyScreen(bot, s.Screen, screen)
+			applyScreen(&bot.Bot, s.Screen, screen)
 		})
 }
 
@@ -497,12 +544,12 @@ func (c *Client) edit(ctx context.Context, name string, ready func() error, chan
 // the turn, after every change queued before this one has ended, so it
 // does not judge a Bot an earlier change is about to alter.
 func (c *Client) editUnless(ctx context.Context, name string, ready func() error, done func(Described) bool, change func(*declared.BotSpec)) error {
-	return c.editObject(ctx, name, ready, done, func(bot *declared.Bot) { change(&bot.Spec) })
+	return c.editObject(ctx, name, ready, done, func(bot *v1alpha1.Bot) { change(&bot.Spec) })
 }
 
 // editObject is editUnless for a change that reads or writes more of
 // the object than its spec.
-func (c *Client) editObject(ctx context.Context, name string, ready func() error, done func(Described) bool, change func(*declared.Bot)) error {
+func (c *Client) editObject(ctx context.Context, name string, ready func() error, done func(Described) bool, change func(*v1alpha1.Bot)) error {
 	if c.guard.isDeleting(name) {
 		return errorx.Wrap(ErrBotBusy, name)
 	}
@@ -625,7 +672,7 @@ func (c *Client) awaitStopped(ctx context.Context, name string) error {
 
 // replaceBot reads the Bot again, since a pending stop changed its
 // revision (ACT-7), and replaces it, changed by change, at that revision.
-func (c *Client) replaceBot(ctx context.Context, name string, change func(*declared.Bot)) error {
+func (c *Client) replaceBot(ctx context.Context, name string, change func(*v1alpha1.Bot)) error {
 	now, err := c.Describe(ctx, name)
 	if err != nil {
 		return err

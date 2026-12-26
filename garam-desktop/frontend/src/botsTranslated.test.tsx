@@ -62,7 +62,7 @@ test("the bot stops are in Korean, with the notice's date in Korean", async () =
 
   expect(await screen.findByText("봇 멈춤")).toBeTruthy();
   expect(
-    screen.getByText(/rev 작업 공간 중지됨: 디스크를 가득 채움 · 3월 4일/),
+    screen.getByText(/rev 작업 공간 중지됨: 디스크를 가득 채움, 3월 4일/),
   ).toBeTruthy();
 });
 

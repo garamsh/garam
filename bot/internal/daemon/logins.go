@@ -132,6 +132,11 @@ func (s *service) Logins() []v1alpha1.Login {
 
 // Login is one login (LOGIN-1).
 func (s *service) Login(harness string) (v1alpha1.Login, error) {
+	// An engine that could not run is asked again as its login is read, so that one the person just
+	// installed or updated is said at once rather than at the guard's next look.
+	if s.guard != nil && s.guard.unfitted(harness) != nil {
+		s.guard.askTakes(harness)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l, err := s.sessionLoginLocked(harness, true)

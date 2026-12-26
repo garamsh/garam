@@ -17,6 +17,7 @@ import (
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/issuertrust"
@@ -76,12 +77,15 @@ type Claims interface {
 	Claim(ctx context.Context, namespace string) (string, bool, error)
 }
 
-// Bots reads Bots and WorkspaceClasses from the cache of the watched namespaces, and their claims.
+// Bots reads Bots from the cache of the watched namespaces, and their claims.
 type Bots struct {
 	Reader client.Reader
 	Claims Claims
 	// Release is this release's <release-namespace>/<release-name>, which a claim names.
 	Release string
+	// Record answers the cluster's record at garam, which the marker of each Bot garam declared names,
+	// and is nil where garam is off and every Bot is served. While it answers none, no Bot is garam's.
+	Record func() string
 }
 
 var _ workspaceaccess.Bots = Bots{}
@@ -110,6 +114,7 @@ func (b Bots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess
 		Role:        read.Spec.Persona.Role,
 		Attachments: map[string]workspaceaccess.Attachment{},
 	}
+	declared.NotFromGaram = b.Record != nil && !declaration.OfRecord(&read, b.Record())
 	for _, attachment := range read.Spec.Workspaces {
 		declared.Attachments[attachment.Name] = attachmentOf(attachment)
 	}
@@ -117,8 +122,14 @@ func (b Bots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess
 		declared.Tools = append(declared.Tools, tool.Name)
 	}
 	for _, service := range read.Spec.Permissions.Services {
-		declared.Services = append(declared.Services, service.Name)
+		declared.Services = append(declared.Services, workspaceaccess.DeclaredService{
+			Name: service.Name, Server: service.Server, Audience: service.Audience, Scope: service.Scope,
+		})
 	}
+	for _, egress := range read.Spec.Permissions.Egress {
+		declared.Hosts = append(declared.Hosts, egress.Host)
+	}
+	declared.HostsAlone = read.Spec.Agent.Confined || read.Spec.Permissions.Internet == botv1.InternetListed
 	if read.Spec.WorkspaceStart != nil {
 		declared.WorkspaceStart = read.Spec.WorkspaceStart.Time
 	}
@@ -138,31 +149,31 @@ func attachmentOf(a botv1.WorkspaceAttachment) workspaceaccess.Attachment {
 	case a.Template.Lifetime != botv1.LifetimeBot:
 		return workspaceaccess.Attachment{Unsupported: fmt.Sprintf("the %s lifetime is not served in this release", a.Template.Lifetime)}
 	}
-	return workspaceaccess.Attachment{Class: a.Template.Class}
+	return workspaceaccess.Attachment{Resources: resourcesOf(a.Template.Resources)}
 }
 
-func (b Bots) Class(ctx context.Context, namespace, name string) (workspaceaccess.Class, bool, error) {
-	var read botv1.WorkspaceClass
-	err := b.Reader.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, &read)
-	switch {
-	case apierrors.IsNotFound(err):
-		return workspaceaccess.Class{}, false, nil
-	case err != nil:
-		return workspaceaccess.Class{}, false, fmt.Errorf("read the WorkspaceClass %s/%s: %w", namespace, name, err)
+// resourcesOf are the resources a declaration asks, in whole CPUs and in bytes, each 0 where it asks none.
+func resourcesOf(r botv1.ResourceRequests) workspace.Resources {
+	var out workspace.Resources
+	if r.CPU != nil {
+		out.CPU = uint32(WholeCPUs(*r.CPU))
 	}
-	r := read.Spec.Resources
-	return workspaceaccess.Class{Provider: read.Spec.Provider, Resources: workspace.Resources{
-		CPU: uint32(wholeCPUs(r.CPU)), MemoryBytes: bytesOf(r.Memory), DiskBytes: bytesOf(r.Disk),
-	}}, true, nil
+	if r.Memory != nil {
+		out.MemoryBytes = Bytes(*r.Memory)
+	}
+	if r.Disk != nil {
+		out.DiskBytes = Bytes(*r.Disk)
+	}
+	return out
 }
 
-// wholeCPUs is q rounded up to whole CPUs, as interface 3's Resources.CPU is.
-func wholeCPUs(q resource.Quantity) int64 {
+// WholeCPUs is q rounded up to whole CPUs, as interface 3's Resources.CPU is.
+func WholeCPUs(q resource.Quantity) int64 {
 	return max(0, (q.MilliValue()+999)/1000)
 }
 
-// bytesOf is q in bytes, rounded up, and 0 where it is negative.
-func bytesOf(q resource.Quantity) uint64 {
+// Bytes is q in bytes, rounded up, and 0 where it is negative.
+func Bytes(q resource.Quantity) uint64 {
 	return uint64(max(0, q.Value()))
 }
 

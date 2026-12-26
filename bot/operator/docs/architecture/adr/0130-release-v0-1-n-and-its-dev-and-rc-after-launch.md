@@ -1,6 +1,6 @@
 # ADR 0130: Release 0.1.N and its -dev.M and -rc.M after launch
 
-> Status: accepted
+> Status: superseded by [ADR 0133](0133-release-h-m-l-and-its-dev-and-rc.md)
 > Date: 2026-12-23
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

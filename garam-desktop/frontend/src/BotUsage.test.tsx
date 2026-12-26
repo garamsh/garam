@@ -39,7 +39,7 @@ test("names the bot of each stop of a workspace for its egress", async () => {
   const notices = await screen.findByRole("list", { name: "Notices" });
   expect(
     within(notices).getByText(
-      /^rev’s workspace stopped: it went past the network use its place allows · /,
+      /^rev’s workspace stopped: it went past the network use its place allows, /,
     ),
   ).toBeDefined();
   expect(within(notices).getByText(/^mira’s workspace stopped/)).toBeDefined();
@@ -54,9 +54,7 @@ test("names the bot of each stop for a disk it filled", async () => {
 
   const notices = await screen.findByRole("list", { name: "Notices" });
   expect(
-    within(notices).getByText(
-      /^rev’s workspace stopped: it filled its disk · /,
-    ),
+    within(notices).getByText(/^rev’s workspace stopped: it filled its disk, /),
   ).toBeDefined();
 });
 

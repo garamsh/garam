@@ -185,6 +185,8 @@ export type ToastProps = Acts & {
   card?: boolean;
   /** What stands under the words. */
   children?: ReactNode;
+  /** A quieter way to go on, before the action. A card with an action has it. */
+  also?: { label: string; run: () => void };
   /** A problem interrupts; anything else waits its turn to be read. */
   alert?: boolean;
   /** How long it stays, in milliseconds. Without one it stays until closed. */
@@ -249,6 +251,7 @@ function ToastCard({
   text,
   icon,
   action,
+  also,
   open,
   card,
   children,
@@ -428,7 +431,20 @@ function ToastCard({
             <p className="mt-1.5 text-sm text-muted-foreground">{text}</p>
           )}
           {children}
-          {action && <div className="mt-4 flex justify-end">{act}</div>}
+          {action && (
+            <div className="mt-4 flex justify-end gap-2">
+              {also && (
+                <Button
+                  variant="ghost"
+                  className="h-8 shrink-0 rounded-row px-3 max-md:h-10 max-md:w-full"
+                  onClick={also.run}
+                >
+                  {also.label}
+                </Button>
+              )}
+              {act}
+            </div>
+          )}
         </>
       ) : (
         <div

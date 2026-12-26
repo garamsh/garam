@@ -123,6 +123,10 @@ func main() {
 		"The place's controller bindings, a JSON array the chart renders from its controllers value (ADR 0113). "+
 			"A Bot whose bot.garam.sh/managed-by names one is given its controller's token and message source. "+
 			"Unset, the place holds no binding, and every Bot runs on its inbox.")
+	flag.BoolVar(&bots.garamConnected, "garam-connected", false,
+		"Whether the connector is connected to garam. The manager then runs a Bot only where it carries the "+
+			"marker of the cluster's record, which the connector publishes to trust-configmap, and builds no "+
+			"process for any other, deleting nothing of it.")
 	opts := zap.Options{
 		Development: true,
 	}
@@ -315,6 +319,7 @@ type botOptions struct {
 	workspaceAudience, toolCredentialsNamespace                                                   string
 	apiAudiences                                                                                  []string
 	bindingsFile                                                                                  string
+	garamConnected                                                                                bool
 }
 
 // trustKey is the key of the connector's trust ConfigMap its serving certificates are published under.
@@ -354,6 +359,9 @@ func checkBotOptions(bots botOptions) error {
 		return errors.New("bot-image, release-namespace and release-name are required wherever the Bot kind " +
 			"is served")
 	}
+	if bots.garamConnected && bots.connectorURL == "" {
+		return errors.New("garam-connected needs connector-url: the connector is what connects to garam")
+	}
 	for name := range strings.SplitSeq(bots.watchNamespaces, ",") {
 		if strings.TrimSpace(name) == bots.releaseNamespace {
 			return fmt.Errorf("watch-namespaces holds the release namespace %s: the manager could run a Pod "+
@@ -390,6 +398,7 @@ func setupBots(mgr ctrl.Manager, bots botOptions) error {
 		ConnectorURL:      bots.connectorURL,
 		Audience:          bots.audience,
 		WorkspaceAudience: bots.workspaceAudience,
+		GaramConnected:    bots.garamConnected,
 	}
 	for i := range bindings {
 		// Each binding's trust is read and watched through a cache of its own, holding that ConfigMap

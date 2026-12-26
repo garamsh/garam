@@ -8,7 +8,7 @@ import (
 	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 )
 
 const (
@@ -28,7 +28,7 @@ func routesOf(r map[string]any) ([]any, bool) {
 
 func TestRun_ReportsTheClustersRoutesAndNoneWhereTheyCannotBeListed(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	h.objects.setRoutes([]connection.Route{anthropicRoute}, nil)
 	cfg, _ := pacedReports(h.config())
 
@@ -39,7 +39,7 @@ func TestRun_ReportsTheClustersRoutesAndNoneWhereTheyCannotBeListed(t *testing.T
 		return ok && len(routes) == 1
 	})
 	routes, _ := routesOf(report)
-	assert.Equal(t, map[string]any{"name": anthropic, "hosts": []any{"api.anthropic.com"},
+	assert.Equal(t, map[string]any{memberName: anthropic, "hosts": []any{"api.anthropic.com"},
 		"llm":   map[string]any{"provider": anthropic, "allowedModels": []any{sonnet}},
 		"ready": map[string]any{"status": "True", "reason": "Accepted"}}, routes[0], "REP-15: the route as read")
 
@@ -49,7 +49,7 @@ func TestRun_ReportsTheClustersRoutesAndNoneWhereTheyCannotBeListed(t *testing.T
 		return ok && len(routes) == 0
 	})
 
-	h.objects.setRoutes(nil, fmt.Errorf("%w: forbidden", egressroute.ErrUnreadable))
+	h.objects.setRoutes(nil, fmt.Errorf("%w: forbidden", modelprovider.ErrUnreadable))
 	h.lastReport(func(r map[string]any) bool {
 		_, ok := routesOf(r)
 		return !ok && carries("a")(r)

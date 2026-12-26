@@ -1,5 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 
+import { useState } from "react";
+
 import { useT } from "./i18n";
 
 // Claude Code's own installer and its guide. It puts the command in
@@ -18,10 +20,19 @@ export function ClaudeInstall({
   openLink?: (url: string) => void;
   // What this screen says of the missing install.
   about: string;
-  // Reads the PC's login again.
-  onCheck: () => void;
+  // Reads the PC's login again; the button waits for what it answers.
+  onCheck: () => unknown;
 }) {
   const t = useT();
+  const [checking, setChecking] = useState(false);
+  const check = async () => {
+    setChecking(true);
+    try {
+      await onCheck();
+    } finally {
+      setChecking(false);
+    }
+  };
   return (
     <div role="status" className="flex flex-col gap-2 text-sm">
       <p>{about}</p>
@@ -30,8 +41,13 @@ export function ClaudeInstall({
         {CLAUDE_INSTALL}
       </code>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" onClick={onCheck}>
-          {t("claude.checkAgain")}
+        <Button
+          type="button"
+          size="sm"
+          disabled={checking}
+          onClick={() => void check()}
+        >
+          {checking ? t("claude.checking") : t("claude.checkAgain")}
         </Button>
         {openLink && (
           <Button

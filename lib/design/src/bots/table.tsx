@@ -288,6 +288,14 @@ const WIDTHS: Record<Column, string> = {
   "bots.where": "xl:min-w-59.5",
 };
 
+// On a wide screen the name and what the bot is at keep their share of
+// the table, so the second does not start further right the wider the
+// screen is. The other columns take what is left.
+const SHARES: Partial<Record<Column, string>> = {
+  "bots.name": "xl:w-[26%]",
+  "bots.state": "xl:w-[38%]",
+};
+
 // The box a row is picked by: an empty one is an outline alone, and the
 // browser draws the mark in a ticked one.
 const BOX =
@@ -417,7 +425,7 @@ export function BotsTable({
                       ? "descending"
                       : "ascending"
                 }
-                className={`px-2 font-medium sm:px-2 lg:px-3 ${column === "bots.name" ? "" : "max-md:hidden"}`}
+                className={`px-2 font-medium sm:px-2 lg:px-3 ${column === "bots.name" ? "" : "max-md:hidden"} ${chosen ? "" : (SHARES[column] ?? "")}`}
               >
                 <button
                   type="button"
@@ -498,7 +506,7 @@ export function BotsTable({
                       </td>
                     )}
                     <td
-                      className={`px-2 sm:px-2 lg:px-3 md:w-full md:max-w-0 md:whitespace-nowrap md:max-xl:w-auto md:max-xl:max-w-none max-md:min-w-0 max-md:px-0 ${row.menu ? "max-md:pr-10" : ""} ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
+                      className={`px-2 sm:px-2 lg:px-3 md:max-w-0 md:whitespace-nowrap ${chosen ? "md:w-full md:max-xl:w-auto" : ""} md:max-xl:max-w-none max-md:min-w-0 max-md:px-0 ${row.menu ? "max-md:pr-10" : ""} ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
                     >
                       <span className="flex min-w-0 items-center md:max-xl:max-w-32">
                         <Name row={row} chosen={chosen} choose={choose} />

@@ -100,22 +100,15 @@ func (s *service) SetLoginless(p *WorkspaceProvider) {
 	s.loginProvider, s.loginless, s.modelKeys = p.Name, true, p.EgressGateway
 }
 
-// providerLocked is the provider of the Bot's workspace, and empty where the place holds no class of it.
+// providerLocked is the provider of the Bot's workspace, and empty where the place cannot tell it.
 // s.mu is held.
 func (s *service) providerLocked(bot *declaration.Bot) string {
-	if len(bot.Spec.Workspaces) == 0 || bot.Spec.Workspaces[0].Template == nil {
+	if len(bot.Spec.Workspaces) == 0 {
 		return ""
 	}
-	o, ok := s.objects[v1alpha1.KindWorkspaceClass+"/"+bot.Spec.Workspaces[0].Template.Class]
-	if !ok {
-		return ""
-	}
-	class, ok := o.value.(*declaration.WorkspaceClass)
-	if !ok {
-		return ""
-	}
+	home, _ := s.homeLocked(bot, bot.Spec.Workspaces[0])
 
-	return class.Spec.Provider
+	return home.Provider
 }
 
 // worksElsewhere reports whether the provider is another than the one whose workspaces the place's logins

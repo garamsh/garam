@@ -67,6 +67,7 @@ func (s *service) forgetUIDLocked(name string) {
 	delete(s.botUIDs, name)
 	delete(s.botConfined, name)
 	delete(s.withheld, name)
+	delete(s.homes, v1alpha1.KindBot+"/"+name)
 }
 
 // wantedLocked are the accounts the Bot may run on, as accounts.Store takes them: the list it declares,

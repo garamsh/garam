@@ -797,6 +797,22 @@ func TestFolderLogin_NoBotRunsOnAnEngineThatTakesNoLoginFolder_LOGIN2(t *testing
 	}
 }
 
+// The person installs the engine and reads its login: the answer says it, without the guard's next
+// look.
+func TestFolderLogin_AReadOfTheLoginAsksAnUnfitEngineAgain(t *testing.T) {
+	e := &loginEngine{}
+	s, g := guardedPlace(t, e)
+	e.set(func() { e.unfit = ErrNoEngine })
+	g.look(hostworkspace.ClaudeHarness, accounts.DefaultID)
+	loginState(t, s, v1alpha1.LoginNotInstalled)
+	e.set(func() { e.unfit = nil })
+
+	l, err := s.Login(hostworkspace.ClaudeHarness)
+
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.LoginMissing, l.State)
+}
+
 // A login that was there is looked at again once the engine takes it, and is not refused meanwhile.
 func TestFolderLogin_ALoginOutlastsAnEngineThatTakesNone(t *testing.T) {
 	e := &loginEngine{}

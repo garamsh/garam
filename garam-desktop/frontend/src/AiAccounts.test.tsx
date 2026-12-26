@@ -1034,3 +1034,28 @@ test("says in one line that a folder did not open", async () => {
     "Could not open the folder.",
   );
 });
+
+test("says it is checking while Claude Code is being looked for", async () => {
+  const missing = {
+    state: LoginState.LoginRead,
+    login: { harness: "claude-code", state: "notInstalled" },
+    detail: "",
+  };
+  let answer: (read: typeof missing) => void = () => {};
+  let reads = 0;
+  await show(
+    core([account({ state: "missing" })], {
+      login: () =>
+        ++reads === 1
+          ? Promise.resolve(missing)
+          : new Promise<typeof missing>((resolve) => (answer = resolve)),
+    }),
+  );
+
+  await click("Check again");
+  const checking = screen.getByRole("button", { name: "Checking…" });
+  expect((checking as HTMLButtonElement).disabled).toBe(true);
+
+  await act(async () => answer(missing));
+  expect(screen.getByRole("button", { name: "Check again" })).toBeDefined();
+});

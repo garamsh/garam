@@ -5,14 +5,13 @@ import (
 )
 
 // Workspace is one workspace that outlives a session: an isolated computer a bot's agent works in,
-// made from a WorkspaceClass and attached to bots by reference.
+// attached to bots by reference.
 //
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:scope=Namespaced,categories=garam
-// +kubebuilder:printcolumn:name="Class",type=string,JSONPath=`.spec.class`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.17.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.18.0"
 type Workspace struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -24,13 +23,6 @@ type Workspace struct {
 
 // WorkspaceSpec is the declared state of a Workspace.
 type WorkspaceSpec struct {
-	// Class names the WorkspaceClass, in the workspace's namespace, the workspace is made from.
-	// From release 0.18.0 it may be left out, for the place's own way of making a workspace.
-	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
-	Class string `json:"class,omitempty"`
-
 	// Resources are what the workspace asks for, each value left out being the place's default
 	// (RES-1). Added in release 0.18.0.
 	// +optional

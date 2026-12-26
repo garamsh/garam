@@ -2,7 +2,7 @@
 // in English. Merged into `en` in messages.en.ts.
 export const orgEn = {
   "orgHome.title": "Home",
-  "orgHome.size": "{bots} bots · {people} people",
+  "orgHome.size": "{bots} bots, {people} people",
   "orgHome.needsYou": "Needs you",
   "orgHome.review": "Review",
   "orgHome.today": "Today",
@@ -75,7 +75,7 @@ export const orgEn = {
   "requests.soul": "Instructions",
   "requests.isolation": "Isolation",
   "requests.isolated": "Isolated",
-  "requests.onThisPc": "Sandbox on the PC · weak",
+  "requests.onThisPc": "Sandbox on the PC (weak)",
   "requests.accept": "Accept",
   "requests.decline": "Decline",
   "requests.failed": "Couldn’t do that: {reason}",

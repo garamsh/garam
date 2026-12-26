@@ -70,7 +70,7 @@ export function AiAccounts({ core }: { core: Core }) {
   const [commands, setCommands] = useState<Record<string, string>>({});
 
   const readLogin = useCallback(() => {
-    void core.login().then(
+    return core.login().then(
       (answer) =>
         setLogin({
           forbidden: answer.state === "forbidden",
@@ -80,7 +80,7 @@ export function AiAccounts({ core }: { core: Core }) {
     );
   }, [core]);
   useEffect(() => {
-    readLogin();
+    void readLogin();
     refresh();
   }, [readLogin, refresh, place]);
   useEffect(() => {
@@ -320,7 +320,7 @@ function Engine({
   // What the owner runs to sign the engine in, where the app does not.
   command: string;
   notInstalled: boolean;
-  onCheck: () => void;
+  onCheck: () => unknown;
 }) {
   const t = useT();
   const { engines, signing, signIn, change } = useAccounts();

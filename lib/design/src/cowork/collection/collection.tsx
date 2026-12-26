@@ -267,7 +267,7 @@ export function Collection({
                 role="tab"
                 aria-selected={view === v}
                 aria-keyshortcuts={`Control+Alt+${i + 1}`}
-                title={`${t(`view.${v}`)} · ${VIEW_KEYS[i]}`}
+                title={`${t(`view.${v}`)} (${VIEW_KEYS[i]})`}
                 onClick={() => actions.showView(v)}
                 className={cn(
                   "flex h-7 items-center justify-center gap-2 rounded px-2 touch:h-11 touch:min-w-11 touch:px-3",

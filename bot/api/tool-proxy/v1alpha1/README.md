@@ -222,11 +222,11 @@ A controller-mode tool's server is the place's own client: at a PC, the daemon's
   - link-local, `169.254.0.0/16` and `fe80::/10`, the cloud metadata services among them;
   - private, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `fc00::/7`;
   - multicast and broadcast;
-  - special-purpose: shared address space `100.64.0.0/10`, `192.0.0.0/24`, benchmarking `198.18.0.0/15` and `2001:2::/48`, the documentation ranges, reserved `240.0.0.0/4`, discard-only `100::/64`, ORCHID, and the deprecated site-local `fec0::/10`;
-  - the 6to4 and Teredo ranges, `2002::/16` and `2001::/32`, refused outright, since the IPv4 end they relay to is not the proxy's to check;
+  - special-purpose of IPv4: shared address space `100.64.0.0/10`, `192.0.0.0/24`, benchmarking `198.18.0.0/15`, the documentation ranges, reserved `240.0.0.0/4`, the 6to4 relay anycast `192.88.99.0/24`, and `168.63.129.16`, a cloud's own host service;
+  - every IPv6 address outside global unicast `2000::/3`, but those of `64:ff9b::/96` below, and in it the protocol assignments `2001::/23`, Teredo, benchmarking and ORCHID among them, documentation `2001:db8::/32` and `3fff::/20`, and 6to4 `2002::/16`, refused outright, since the IPv4 end it relays to is not the proxy's to check;
   - one of the ranges the place gives it as its own, at a cluster its Service range and its Pod range.
 
-  An IPv4 address mapped into IPv6 is read as the IPv4 address it maps. One embedded in NAT64's well-known prefix `64:ff9b::/96`, in a `/96` of its local-use range `64:ff9b:1::/48`, or in an IPv4-compatible address of `::/96`, is checked as that IPv4 address too, so a NAT64 route to a public server is taken and one to the place's own network is not. `RefusedPrefixes` lists the special-purpose ranges and `CheckDialAddress` is the check.
+  An IPv4 address mapped into IPv6 is read as the IPv4 address it maps. One embedded in NAT64's well-known prefix `64:ff9b::/96` is checked as that IPv4 address, so a NAT64 route to a public server is taken and one to the place's own network is not. The local-use range `64:ff9b:1::/48` is refused whole, since where it embeds an IPv4 address is each network's own. `RefusedPrefixes` lists the special-purpose ranges and `CheckDialAddress` is the check.
   - **It checks the address it dials.** The check is made on each connection, on the address the proxy is about to connect to after the name has been resolved, never on the name or on an earlier lookup. So a name that resolves to such an address, at the first lookup or after a DNS rebinding, reaches nothing.
   - **No HTTP proxy.** The proxy connects to the tools' servers and issuers directly, through no HTTP proxy, so the address it checks is the one it reaches.
   - **The answer.** A call refused this way is answered as CALL-4 answers a server that cannot be reached, 502 `bad_gateway`, and an exchange as FED-1 answers an issuer that cannot be reached, 502 `exchange_failed`. Nothing is sent.

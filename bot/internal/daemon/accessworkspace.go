@@ -35,8 +35,7 @@ const maxFilesBody = 4 * access.MaxContentBytes
 // target is the workspace a caller's attachment names, and what it is made from.
 type target struct {
 	name     workspace.Name
-	class    string
-	spec     declaration.WorkspaceClassSpec
+	home     Home
 	provider *WorkspaceProvider
 }
 
@@ -57,20 +56,20 @@ func (s *accessServer) targetOf(c caller) (target, error) {
 	case attachment.Template.Lifetime != declaration.LifetimeBot:
 		return target{}, unsupported("the daemon serves the Bot lifetime alone")
 	}
-	class, ok := c.place.WorkspaceClass(attachment.Template.Class)
+	home, ok := c.place.Home(c.name, c.attachment)
 	if !ok {
-		return target{}, unsupported(fmt.Sprintf("the place declares no WorkspaceClass %q", attachment.Template.Class))
+		return target{}, unsupported(noClass(home.Class))
 	}
-	provider, ok := s.providers[class.Provider]
+	provider, ok := s.providers[home.Provider]
 	if !ok {
-		return target{}, unsupported(fmt.Sprintf("the daemon runs no %q provider", class.Provider))
+		return target{}, unsupported(fmt.Sprintf("the daemon runs no %q provider", home.Provider))
 	}
 	if provider.Unsandboxed && c.bot.SandboxRequired {
 		return target{}, waiting(noSandbox)
 	}
 	return target{
-		name:  workspaceName(c.place.Place().ID, c.name, c.bot.UID, c.attachment, provider.Isolated != nil && !c.bot.Egress),
-		class: attachment.Template.Class, spec: class, provider: provider,
+		name: workspaceName(c.place.Place().ID, c.name, c.bot.UID, c.attachment, provider.Isolated != nil && !c.bot.Egress),
+		home: home, provider: provider,
 	}, nil
 }
 
@@ -190,9 +189,9 @@ func (s *accessServer) specOf(c caller, t target, image string, caps workspace.C
 	spec := workspace.Spec{
 		Image: image,
 		Resources: workspace.Resources{
-			CPU:         uint32(max(0, (t.spec.Resources.CPU.MilliValue()+999)/1000)), //nolint:gosec // a class's CPUs fit
-			MemoryBytes: bytesOf(t.spec.Resources.Memory),
-			DiskBytes:   bytesOf(t.spec.Resources.Disk),
+			CPU:         uint32(max(0, (t.home.Resources.CPU.MilliValue()+999)/1000)), //nolint:gosec // a workspace's CPUs fit
+			MemoryBytes: bytesOf(t.home.Resources.Memory),
+			DiskBytes:   bytesOf(t.home.Resources.Disk),
 		},
 		Ports: []uint16{agent.Port},
 	}
@@ -397,7 +396,7 @@ func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target,
 		version = provider.Version(t.name)
 	}
 	if err := c.place.PutWorkspace(v1alpha1.Workspace{
-		Name: string(t.name), Provider: t.provider.Name, Class: t.class, Phase: string(phase), Reason: ws.Status.Reason,
+		Name: string(t.name), Provider: t.provider.Name, Class: t.home.Class, Phase: string(phase), Reason: ws.Status.Reason,
 		For: v1alpha1.Ref{Kind: v1alpha1.KindBot, Name: c.name}, Version: version,
 	}); err != nil {
 		return err

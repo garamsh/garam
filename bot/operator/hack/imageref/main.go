@@ -1,5 +1,5 @@
 // Command imageref refuses an image reference ADR 0078's tag rule forbids a push of (#401). Under
-// garam/bot/operator-<image> the tag decides: a release version (0.1.N, 0.1.N-dev.M or 0.1.N-rc.M, ADR 0130)
+// garam/bot/operator-<image> the tag decides: a release version (H.M.L, H.M.L-dev.N or H.M.L-rc.N, ADR 0133)
 // only in the repository's .github/workflows/operator-release.yml run for the git tag bot/operator/v<version>,
 // or the 12-hex commit hash alone. The connector chart's repository, garam/charts/garam-connector, takes
 // a release version in that run and nothing else, since a chart has no development form (ADR 0118).
@@ -77,9 +77,9 @@ func check(ref, workflowRef string) (string, error) {
 		if releaseversion.Valid(tag) && workflowRef == releaseWorkflow+tag {
 			return "a release of the chart, pushed by the release workflow", nil
 		}
-		return "", fmt.Errorf("%s holds the chart of a release alone: a release version (0.1.N, 0.1.N-dev.M "+
-			"or 0.1.N-rc.M) pushed by .github/workflows/operator-release.yml in its run for the git tag "+
-			"bot/operator/v<version> (ADR 0130, ADR 0118); install a chart you build from a checkout instead",
+		return "", fmt.Errorf("%s holds the chart of a release alone: a release version (H.M.L, H.M.L-dev.N "+
+			"or H.M.L-rc.N) pushed by .github/workflows/operator-release.yml in its run for the git tag "+
+			"bot/operator/v<version> (ADR 0133, ADR 0118); install a chart you build from a checkout instead",
 			chartRepository)
 	}
 	if !strings.HasPrefix(path, publishingRepository) {
@@ -91,13 +91,13 @@ func check(ref, workflowRef string) (string, error) {
 			return "a release, pushed by the release workflow", nil
 		}
 		return "", fmt.Errorf("a release version tag is pushed only by .github/workflows/operator-release.yml in its run "+
-			"for the git tag operator/v%s (ADR 0078, ADR 0130); push a development image as %s:<12-hex commit hash> instead",
+			"for the git tag operator/v%s (ADR 0078, ADR 0133); push a development image as %s:<12-hex commit hash> instead",
 			tag, path)
 	case commitHash.MatchString(tag):
 		return "a development image", nil
 	default:
-		return "", fmt.Errorf("a tag under %s is a release version (0.1.N, 0.1.N-dev.M or 0.1.N-rc.M) or a "+
-			"development image's 12-hex commit hash alone, with no dev- prefix (ADR 0078, ADR 0130), "+
+		return "", fmt.Errorf("a tag under %s is a release version (H.M.L, H.M.L-dev.N or H.M.L-rc.N) or a "+
+			"development image's 12-hex commit hash alone, with no dev- prefix (ADR 0078, ADR 0133), "+
 			"not %q; push %s:<12-hex commit hash> instead",
 			publishingRepository, tag, path)
 	}

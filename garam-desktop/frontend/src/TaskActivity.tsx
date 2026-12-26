@@ -68,13 +68,12 @@ export function LiveActivity({
       </span>
       {working && (
         <span className="shrink-0 tabular-nums">
-          ·{" "}
           {length(
             Math.max(0, Math.floor((now - Date.parse(work.since!)) / 1000)),
           )}
         </span>
       )}
-      {last && <span className="truncate">· {step(last)}</span>}
+      {last && <span className="truncate">{step(last)}</span>}
     </p>
   );
 }

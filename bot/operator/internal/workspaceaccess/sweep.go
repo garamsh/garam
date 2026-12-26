@@ -63,7 +63,7 @@ func (s *service) sweep(ctx context.Context, skew time.Duration) {
 		}
 		for _, ws := range all {
 			key := swept{provider: provider, name: ws.Name}
-			o, ok := s.ownerOf(ws)
+			o, ok := s.ownerOf(ws.Name, ws.Spec.Labels)
 			if !ok || !s.stillServed(ctx, o.bot) {
 				continue
 			}
@@ -99,21 +99,20 @@ func (s *service) sweep(ctx context.Context, skew time.Duration) {
 	maps.DeleteFunc(s.sweeper.found, func(key swept, _ time.Time) bool { return !held[key] })
 }
 
-// ownerOf answers the owner a workspace's labels name, where the workspace is this release's: its name
+// ownerOf answers the owner the labels of the workspace name name, where the workspace is this release's: its name
 // begins with the release's prefix, its labels name the release, and the name is the one the labels'
 // Bot and attachment are given.
-func (s *service) ownerOf(ws workspace.Workspace) (owner, bool) {
-	labels := ws.Spec.Labels
+func (s *service) ownerOf(name workspace.Name, labels map[string]string) (owner, bool) {
 	o := owner{
 		bot: Bot{Namespace: labels[LabelBotNamespace], Name: labels[LabelBotName]},
 		uid: labels[LabelBotUID], attachment: labels[LabelAttachment],
 	}
 	release := s.cfg.Release
 	switch {
-	case !strings.HasPrefix(string(ws.Name), release.Prefix()),
+	case !strings.HasPrefix(string(name), release.Prefix()),
 		labels[LabelReleaseNamespace] != release.Namespace || labels[LabelReleaseName] != release.Name,
 		o.bot.Namespace == "" || o.bot.Name == "" || o.uid == "" || o.attachment == "",
-		workspaceName(release, o.bot, o.uid, o.attachment) != ws.Name:
+		workspaceName(release, o.bot, o.uid, o.attachment) != name:
 		return owner{}, false
 	}
 	return o, true

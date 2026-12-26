@@ -127,6 +127,10 @@ func newHarness(t *testing.T, opts ...func(*options)) *harness {
 		require.NoError(t, kube.Create(context.Background(), &corev1.Secret{
 			Namespace: h.releaseNS, Name: name}))
 	}
+	for _, name := range configMaps {
+		require.NoError(t, kube.Create(context.Background(), &corev1.ConfigMap{
+			Namespace: h.releaseNS, Name: name}))
+	}
 	for i := range o.claimed + o.unclaimed + o.elsewhere {
 		ns := fmt.Sprintf("watched-%d-%d", n, i)
 		h.namespace(ns)

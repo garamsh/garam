@@ -384,7 +384,7 @@ function Orders({
                     {order.title}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {t("maker.from", { name: last(order.placedBy) })} ·{" "}
+                    {t("maker.from", { name: last(order.placedBy) })},{" "}
                     {new Date(order.placedAt).toLocaleDateString()}
                   </span>
                 </span>
@@ -574,7 +574,7 @@ function ReceivedOrder({
         {messages.map((one) => (
           <li key={one.id} className="rounded-md border p-3 text-sm">
             <div className="text-xs text-muted-foreground">
-              {last(one.author)} · {when(one.at)}
+              {last(one.author)}, {when(one.at)}
             </div>
             <p className="whitespace-pre-wrap">{one.body}</p>
           </li>

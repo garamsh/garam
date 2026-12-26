@@ -15,7 +15,6 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
-	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -248,8 +247,9 @@ type Service interface {
 	// SetEgressRemade records that the Bot's workspace was remade to change its egress, so its
 	// EgressNarrowed condition says so.
 	SetEgressRemade(name string)
-	// WorkspaceClass is the spec of the place's WorkspaceClass name.
-	WorkspaceClass(name string) (declaration.WorkspaceClassSpec, bool)
+	// Home is where the workspace of a Bot's attachment is made, and false where the place cannot
+	// tell its provider.
+	Home(bot, attachment string) (Home, bool)
 	// SetWorkspaceSigner records what signs Claude Code in inside a Bot's workspace, which the daemon
 	// links after the service is made (LOGIN-11).
 	SetWorkspaceSigner(signer WorkspaceSigner)
@@ -310,6 +310,8 @@ type service struct {
 	hostReason string
 	workspaces map[string]v1alpha1.Workspace
 	botUIDs    map[string]string
+	// homes are, by kind and name, where each Bot's workspaces are made (homeLocked).
+	homes map[string]keptHome
 	// botConfined names the Bots of botUIDs that are confined, and withheld those that a declaration file
 	// declares with another confinement than theirs, which the place does not hold.
 	botConfined map[string]bool
@@ -401,6 +403,12 @@ type object struct {
 	origin   v1alpha1.Origin
 	owner    string
 	revision string
+	// defaulted are the attachments of a new Bot whose class the daemon chose.
+	defaulted []string
+	// classes and pool are what the old form names beside value (oldform.go), each template of a Bot and
+	// a Workspace's own being named a class once admitted.
+	classes map[string]string
+	pool    string
 }
 
 func (o *object) key() string { return o.kind + "/" + o.name }
@@ -429,6 +437,9 @@ func NewService(opts Options) (Service, error) {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
+	if opts.DefaultProvider == "" {
+		opts.DefaultProvider = HostSandboxProvider
+	}
 	s := &service{
 		opts:          opts,
 		log:           opts.Logger,
@@ -451,6 +462,7 @@ func NewService(opts Options) (Service, error) {
 		wakes:         map[string]int64{},
 		workspaces:    map[string]v1alpha1.Workspace{},
 		botUIDs:       map[string]string{},
+		homes:         map[string]keptHome{},
 		botConfined:   map[string]bool{},
 		withheld:      map[string]bool{},
 		egress:        map[string]egressEntry{},
@@ -500,12 +512,18 @@ func (s *service) start() error {
 	for _, name := range kept.ConfinedBots {
 		s.botConfined[name] = true
 	}
+	if kept.Homes != nil {
+		s.homes = kept.Homes
+	}
 	dropped := s.scanBindingsLocked()
 	dropped = s.restoreBindingsLocked(kept.Bindings) || dropped
 	dropped = s.scanDeclarationsLocked() || dropped
 	dropped = s.restoreObjectsLocked(kept.Objects) || dropped
 	dropped = s.restoreStoppedLocked(kept.Stopped, kept.Stopping) || dropped
 	dropped = s.restoreToolsLocked(kept.Tools) || dropped
+	// What an upgrade finds in the classes is kept at once, so that a class gone later takes no Bot's
+	// home with it.
+	dropped = s.holdHomesLocked() || dropped
 	if !s.unread {
 		if err := s.dropAbsentLocked(); err != nil {
 			return err

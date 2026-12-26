@@ -50,6 +50,9 @@ type Options struct {
 	// where its class's provider is among them and names an image, empty for the host's own tools,
 	// for its harness. Empty, the daemon links none and no Bot has a workspace.
 	WorkspaceProviders map[string]map[string]string
+	// DefaultProvider is the provider of a new Bot's workspace where nothing names one; host-sandbox
+	// where empty.
+	DefaultProvider string
 	// LoginOwners are the uids the place names as its login's (T-5). Empty, no peer reaches a login.
 	LoginOwners []int
 	// Accounts holds the accounts of the engines whose login the place keeps, in the engines' login

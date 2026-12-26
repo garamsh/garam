@@ -777,9 +777,9 @@ test("Cowork's menu makes a page and goes home, and its row to the trash", async
   const tree = () => within(spaceMenu()).findByRole("tree");
   await tree();
 
-  // The title line's, outside the list below it.
+  // The "Pages" title line's: the menu's own title line has none.
   fireEvent.click(
-    within(spaceMenu().parentElement!).getByRole("button", {
+    within(spaceMenu()).getByRole("button", {
       name: "New page",
     }),
   );

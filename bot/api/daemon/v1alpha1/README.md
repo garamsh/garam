@@ -25,7 +25,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 - **Daemon:** the server.
 - **Client:** any program connected to the daemon's socket.
 - **Place:** the execution place the daemon serves: a PC (ADR 0039). A place holds one namespace (ADR 0047).
-- **Object:** an object of interface 1's four kinds: Bot, Workspace, WorkspaceClass and BotPool.
+- **Object:** an object of interface 1's kinds, Bot and Workspace, or of the two its release 0.18.0 removed, WorkspaceClass and BotPool, which this interface keeps for a PC (OBJ-3).
 - **Origin:** where an object came from. `api` means it was applied through this API. `file` means it was read from the daemon's declarations directory.
 - **Owner:** an object's `bot.garam.sh/managed-by` value. It is `cluster` for the place's own object (interface 1 OWN-1) and otherwise the name of a controller binding.
 - **Controller binding:** the place configuration of one controller (ADR 0051 decision 2). It has a name, which is a DNS label and never `cluster`.
@@ -149,6 +149,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
 `GET /daemon/v1alpha1/objects`, `GET /daemon/v1alpha1/objects/{kind}`, and `GET`, `PUT` and `DELETE` on `/daemon/v1alpha1/objects/{kind}/{name}`. `{kind}` is `Bot`, `Workspace`, `WorkspaceClass` or `BotPool`.
 
+`garam-bot daemon` takes a Bot or a Workspace in either of two forms: the old one, of interface 1 before its release 0.18.0, whose template names a WorkspaceClass, and interface 1's own, which names none and states `resources`, `permissions.internet` or a service's `scope`. It keeps and answers the form with a class, which the release before reads: it names a class where the write named none, and leaves those three members out of what it answers. It holds them, and applies `resources` to the workspaces it makes; a PC's workspaces reach the network as `permissions.egress` says either way, and nothing at a PC reads a service's `scope` ([garam ADR-0442](../../../../docs/architecture/adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)). A client therefore sends the whole object on each `PUT` (OBJ-2): one that sends back what it read sends none of the three, and the daemon then drops them, except a disk once stated, and the `scope` of a service whose `name`, `server` and `audience` are the same, which it keeps.
+
 - **OBJ-1.** A read answers each object in an entry with these members:
 
   | Member | Type | What |
@@ -165,7 +167,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
   A list answers `{"items": [...]}`, sorted by kind and then name.
 - **OBJ-2.** `PUT` takes one object in interface 1's JSON file form as its body. `{kind}` and `{name}` MUST equal its `kind` and `metadata.name`, or the daemon answers 400 `invalid_request`. It answers 201 with the entry when it creates the object, and 200 when it replaces one. The new object takes the place of the old one whole: `PUT` is not a merge.
-- **OBJ-3.** The daemon MUST apply interface 1's admission to the object, as a file-form reader does (FILE-1 and SCH-1 to SCH-6), and answer 400 `invalid_object` to one that fails. If the object carries `metadata.namespace`, the value MUST be the place's namespace, or the daemon answers 409 `namespace_mismatch`. The daemon MUST ignore `status` in a `PUT` (SCH-6).
+- **OBJ-3.** The daemon MUST apply interface 1's admission to the object, as a file-form reader does (FILE-1 and SCH-1 to SCH-6), and answer 400 `invalid_object` to one that fails. Beside it, it takes what the old form has: the kinds WorkspaceClass and BotPool, `class` on a template and on a Workspace, `pool` on a Bot that is not Dedicated, and a service with no `scope`. A Bot whose service has none is kept and answered, and its host reports it unavailable until a write states one. If the object carries `metadata.namespace`, the value MUST be the place's namespace, or the daemon answers 409 `namespace_mismatch`. The daemon MUST ignore `status` in a `PUT` (SCH-6).
 - **OBJ-4.** The object's owner is its managed-by marker. The daemon MUST answer 409 `unknown_binding` to an owner that is neither `cluster` nor a binding the place holds. While interface 1's release names `garam` as a managed-by value (garam-bot#1366), `garam` is accepted as a binding's name and nothing more.
 - **OBJ-5.** The daemon MUST answer 409 `owner_conflict` to a `PUT` whose owner differs from the existing object's. It MUST also answer it to a `DELETE` of an object of another owner when the request carries `?owner=<name>` naming a different one. A controller sends `?owner=` with every write it makes (CLI-5).
 - **OBJ-6.** An object of origin `file` MUST be answered 403 `read_only` to `PUT` and `DELETE`. When a file and an API write name the same kind and name, the file wins: the daemon answers 403 `read_only` to the write. When it finds such a conflict on start, it keeps the file's object and drops the API's.

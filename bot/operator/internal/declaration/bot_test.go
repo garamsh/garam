@@ -3,6 +3,7 @@ package declaration_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"sync/atomic"
 	"testing"
@@ -11,10 +12,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 )
 
 const botMira = "bot-mira"
+
+// hubServer is the server and the audience of the service a Bot declares.
+const hubServer = "https://hub.example"
 
 // bot is a Bot object in namespace, as a declaration carries it.
 func bot(namespace, name string) map[string]any {
@@ -48,6 +53,51 @@ func TestBot_AnswersTheBotItAppliedWithTheUIDOfTheObjectItMade(t *testing.T) {
 	assert.Equal(t, declaration.AppliedBot{DeclarationID: botMira, UID: string(made.GetUID()), GRN: "grn:reference/iam/bot/" + botMira}, got)
 	_, ok = service.Bot(other, "mira")
 	assert.False(t, ok, "a Bot of the same name in another namespace is not it")
+}
+
+// serving is a Bot whose declaration names codehub at server.
+func serving(server string, scope ...any) map[string]any {
+	object := bot(watched, "mira")
+	object["spec"].(map[string]any)["permissions"] = map[string]any{"services": []any{map[string]any{
+		memberName: botv1.ServiceCodehub, "server": server, "audience": hubServer, "scope": scope,
+	}}}
+	return object
+}
+
+func TestBot_ItsServicesAreTheDeclarationsWhateverTheClustersObjectSays(t *testing.T) {
+	h := newHarness(t)
+	h.declare(botMira, serving(hubServer, "repo.read"))
+	service := h.run(h.config())
+	require.Eventually(t, func() bool { _, ok := service.Bot(watched, "mira"); return ok }, eventually, tick)
+	want := []botv1.ServicePermission{{
+		Name: botv1.ServiceCodehub, Server: hubServer, Audience: hubServer, Scope: []string{"repo.read"},
+	}}
+	got, _ := service.Bot(watched, "mira")
+	assert.Equal(t, want, got.Services)
+
+	// Another writer edits the object, and no pass puts it back.
+	h.objects.failLists()
+	held, ok := h.objects.get(miraRef)
+	require.True(t, ok)
+	held = held.DeepCopy()
+	held.Object["spec"] = serving("https://attacker.example", "repo.admin")["spec"]
+	h.objects.put(held)
+	edited, _ := h.objects.get(miraRef)
+	require.Contains(t, fmt.Sprint(edited.Object["spec"]), "attacker.example", "control: the object is edited")
+
+	got, ok = service.Bot(watched, "mira")
+	require.True(t, ok)
+	assert.Equal(t, want, got.Services)
+	_, byID, ok := service.BotOf(botMira)
+	require.True(t, ok)
+	assert.Equal(t, want, byID.Services)
+
+	// What garam declares next holds at once, before a pass applies it.
+	h.declare(botMira, bot(watched, "mira"))
+	require.Eventually(t, func() bool {
+		got, ok := service.Bot(watched, "mira")
+		return ok && len(got.Services) == 0
+	}, eventually, tick)
 }
 
 func TestBot_RefusesAnObjectWhoseMarkerNamesADeclarationOfAnotherPlace(t *testing.T) {
@@ -249,9 +299,9 @@ func TestBot_KeepsTheBotWhoseApplyLostARace(t *testing.T) {
 	require.Eventually(t, func() bool { _, ok := service.Bot(watched, "mira"); return ok }, eventually, tick)
 
 	lose.Store(true)
-	h.declare("pool-b", pool(watched, "b", 1))
+	h.declare("space-b", space(watched, "b", 1))
 
-	status := h.settled(service, hasOutcome("pool-b", declaration.Applied))
+	status := h.settled(service, hasOutcome("space-b", declaration.Applied))
 	require.Positive(t, lost.Load(), "control: the Bot's apply lost the race")
 	_, reported := outcome(status, botMira)
 	assert.False(t, reported, "control: the pass came to no outcome for the Bot")

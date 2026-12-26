@@ -9,6 +9,9 @@
 {{- $mounts := or $garam $tools -}}
 {{- $wid := $c.workloadIdentity -}}
 {{- $delegating := $garam -}}
+{{- if $c.tokenBroker.services }}
+{{- fail "connector.tokenBroker.services is no longer read: the token broker takes each service from the Bot's declaration, so remove the value" }}
+{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -127,9 +130,6 @@ spec:
             {{- end }}
             {{- end }}
             {{- if $delegating }}
-            {{- if $c.tokenBroker.services }}
-            - --token-broker-services={{ toJson $c.tokenBroker.services }}
-            {{- end }}
             - --workload-proof={{ include "garam-connector.workloadProof" $ }}
             - --workload-proof-file={{ include "garam-connector.workloadProofFile" $ }}
             {{- if eq (include "garam-connector.workloadProof" $) "spiffe" }}
@@ -139,7 +139,16 @@ spec:
             {{- if include "garam-connector.workspacesOn" . }}
             {{- with .Values.workspaces }}
             - --workspace-namespace={{ .namespace }}
+            - --workspace-provider={{ include "garam-connector.workspaceProvider" $ }}
+            {{- with .defaultResources }}
+            - --workspace-default-cpu={{ required "workspaces.defaultResources.cpu is required" .cpu }}
+            - --workspace-default-memory={{ required "workspaces.defaultResources.memory is required" .memory }}
+            - --workspace-default-disk={{ required "workspaces.defaultResources.disk is required" .disk }}
+            {{- end }}
             - --workspace-audience={{ include "garam-connector.workspaceAudience" $ }}
+            {{- range $.Values.toolProxy.apiAudiences }}
+            - --api-audience={{ . }}
+            {{- end }}
             {{- range $harness, $ref := $.Values.images.agents }}
             - --agent-image={{ $harness }}={{ include "garam-connector.image" (dict "name" (printf "agents.%s" $harness) "ref" $ref) }}
             {{- end }}
@@ -164,9 +173,6 @@ spec:
             {{- end }}
             - --tool-relay-address=:{{ include "garam-connector.toolRelayPort" $ }}
             {{- end }}
-            {{- range $.Values.toolProxy.apiAudiences }}
-            - --api-audience={{ . }}
-            {{- end }}
             {{- else }}
             - --pod-tool-proxy-url={{ required "workspaces.pod.toolProxyURL is required where workspaces.namespace is set and toolProxy is off" .pod.toolProxyURL }}
             {{- end }}
@@ -187,6 +193,7 @@ spec:
             {{- end }}
             {{- if $node }}
             - --agent-sandbox-node-api-credential-file=/var/run/secrets/sandbox-node-api/token
+            - --agent-sandbox-node-api-audience={{ required "workspaces.agentSandbox.nodeAPI.audience is required where the node API is on" .nodeAPI.audience }}
             - --agent-sandbox-node-api-ca-file=/etc/garam-connector/node-api-roots/{{ required "workspaces.agentSandbox.nodeAPI.caConfigMap.key is required where the node API is on" .nodeAPI.caConfigMap.key }}
             {{- end }}
             {{- end }}

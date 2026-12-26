@@ -224,6 +224,14 @@ describe("a line dragged by its handle", () => {
     expect(order()).toBe("acbeh");
   });
 
+  // WebKitGTK says nothing of a drag that was given up.
+  it("stays where it is when words are dragged after it was given up", () => {
+    lift("h");
+    letGo(words("a"), 3, take(words("b"), 6, 14));
+    expect(order()).toBe("abceh");
+    expect(text("b")).toBe("bravo delta");
+  });
+
   it("is taken back by one Ctrl+Z", () => {
     dropOn("h", lift("b"), true);
     expect(order()).toBe("acehb");

@@ -848,7 +848,7 @@ function UsageList({ bot, usage }: { bot: string; usage: ModelUsage[] }) {
             since: format.date(u.since),
           })}
           {u.limitAt &&
-            ` · ${
+            `, ${
               u.limit
                 ? t("secrets.limitReachedNamed", {
                     limit: limitName(t, u.limit),

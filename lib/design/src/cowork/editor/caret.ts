@@ -64,6 +64,32 @@ export function placeCaret(el: HTMLElement, at: number | "start" | "end") {
   sel.addRange(range);
 }
 
+// The place in the words under a point of the screen.
+export function caretPointAt(x: number, y: number) {
+  const spot = document.caretPositionFromPoint?.(x, y);
+  if (spot) return { node: spot.offsetNode, offset: spot.offset };
+  const range = document.caretRangeFromPoint?.(x, y);
+  return range
+    ? { node: range.startContainer, offset: range.startOffset }
+    : null;
+}
+
+// Whether the end of the selection that moves is in the first (-1) or
+// the last (1) row that the element's words are drawn in.
+export function focusAtEdge(el: HTMLElement, by: -1 | 1): boolean {
+  const sel = getSelection();
+  if (!sel?.focusNode || !el.contains(sel.focusNode)) return false;
+  const at = document.createRange();
+  at.setStart(sel.focusNode, sel.focusOffset);
+  const row = at.getClientRects()[0];
+  // An empty line has no row to be in.
+  if (!row) return true;
+  const box = el.getBoundingClientRect();
+  return by < 0
+    ? row.top - row.height / 2 < box.top
+    : row.bottom + row.height / 2 > box.bottom;
+}
+
 export function rangeOf(el: HTMLElement, start: number, end: number) {
   const range = document.createRange();
   const [sNode, sOffset] = pointAt(el, start);

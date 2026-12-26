@@ -146,13 +146,13 @@ export interface CoworkPort extends Partial<TaskPort & CommentPort> {
     },
   ): Promise<Page[]>;
   getPage(id: string): Promise<Page>;
-  // `folder` makes it a folder, at the top alone (ADR-0388).
+  // `folder` makes it a folder (ADR-0439).
   createPage(
     parent: string | null,
     after?: string,
     options?: { folder?: boolean },
   ): Promise<Page>;
-  // Makes a top page a folder or back; absent where the app makes none.
+  // Makes a page a folder or back; absent where the app makes none.
   setFolder?(id: string, on: boolean): Promise<Page>;
   changePage(
     id: string,
@@ -165,7 +165,14 @@ export interface CoworkPort extends Partial<TaskPort & CommentPort> {
   ): Promise<Page>;
   trashPage(id: string): Promise<void>;
   restorePage(id: string): Promise<void>;
-  movePage(id: string, parent: string | null, after?: string): Promise<void>;
+  // `confirmed` is the stamp of a change of access the person agreed to
+  // before the move.
+  movePage(
+    id: string,
+    parent: string | null,
+    after?: string,
+    confirmed?: string,
+  ): Promise<void>;
 
   // The page as the person has it open: what others and bots write
   // reaches `onChange` as it happens, and `close` ends the watch. A port

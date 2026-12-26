@@ -21,12 +21,12 @@ type oneBot struct {
 
 func (b *oneBot) AccessBot(string) (AccessBot, bool, error) {
 	return AccessBot{UID: "u1", Harness: b.harness, Attachments: []declaration.WorkspaceAttachment{
-		{Name: "main", Template: &declaration.WorkspaceTemplate{Class: "standard", Lifetime: declaration.LifetimeBot}},
+		{Name: "main", Template: &declaration.WorkspaceTemplate{Lifetime: declaration.LifetimeBot}},
 	}}, true, nil
 }
 
-func (b *oneBot) WorkspaceClass(string) (declaration.WorkspaceClassSpec, bool) {
-	return declaration.WorkspaceClassSpec{Provider: "host"}, true
+func (b *oneBot) Home(string, string) (Home, bool) {
+	return Home{Provider: "host"}, true
 }
 
 func (b *oneBot) Place() v1alpha1.Place { return v1alpha1.Place{ID: "place"} }

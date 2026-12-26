@@ -34,7 +34,7 @@ type served struct {
 	// keeps none for.
 	accounts []v1alpha1.Account
 	// written is the last Bot written by its name.
-	written map[string]declared.Bot
+	written map[string]v1alpha1.Bot
 }
 
 func serve(t *testing.T) *served {
@@ -45,13 +45,13 @@ func serve(t *testing.T) *served {
 	socket := filepath.Join(dir, "api.sock")
 	listener, err := v1alpha1.Listen(socket, -1)
 	require.NoError(t, err)
-	s := &served{Server: reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}}), written: map[string]declared.Bot{}}
+	s := &served{Server: reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}}), written: map[string]v1alpha1.Bot{}}
 	api := s.Handler()
 	server := &http.Server{ConnContext: v1alpha1.ConnContext, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPut && filepath.Dir(r.URL.Path) == v1alpha1.Prefix+"/objects/Bot" {
 			var body bytes.Buffer
 			_, _ = body.ReadFrom(r.Body)
-			var bot declared.Bot
+			var bot v1alpha1.Bot
 			if json.Unmarshal(body.Bytes(), &bot) == nil {
 				s.written[bot.Name] = bot
 			}
@@ -90,7 +90,7 @@ func serve(t *testing.T) *served {
 // scout is a bot of the owner's with everything a bot can have.
 func scout(t *testing.T, client *place.Client) {
 	t.Helper()
-	bot := declared.Bot{}
+	bot := v1alpha1.Bot{}
 	bot.Name = "scout"
 	bot.Annotations = map[string]string{"garam.sh/definition": "d1"}
 	start := metav1.Now()
@@ -110,10 +110,11 @@ func scout(t *testing.T, client *place.Client) {
 			Egress:  []declared.EgressPermission{{Host: "github.com"}},
 		},
 		Workspaces: []declared.WorkspaceAttachment{{Name: "home", Template: &declared.WorkspaceTemplate{
-			Class: place.StandardClass, Lifetime: declared.LifetimeBot,
+			Lifetime: declared.LifetimeBot,
 		}}},
 		Placement: declared.PlacementShared, WorkspaceStart: &start,
 	}
+	bot.NameClass("home", place.StandardClass)
 	_, err := client.Create(t.Context(), place.OfBot(bot))
 	require.NoError(t, err)
 }
@@ -147,10 +148,11 @@ func TestDeclare_GivesTheErrandsBotNothingButWhoItIs(t *testing.T) {
 			Egress: []declared.EgressPermission{{Host: "api.anthropic.com"}, {Host: "platform.claude.com"}},
 		},
 		Workspaces: []declared.WorkspaceAttachment{{Name: "home", Template: &declared.WorkspaceTemplate{
-			Class: place.StandardClass, Lifetime: declared.LifetimeBot,
+			Lifetime: declared.LifetimeBot,
 		}}},
 		Placement: declared.PlacementShared,
 	}, written.Spec, "a field that is not named here is one the errand's bot must not have")
+	assert.Equal(t, v1alpha1.OldForm{Classes: map[string]string{"home": place.StandardClass}}, written.OldForm)
 	assert.NotContains(t, written.Spec.Persona.Instructions, participant.MemoryNote)
 }
 
@@ -280,7 +282,7 @@ func TestDeclare_WorksInTheHostSandboxWhateverPlaceItsOwnersBotWorksIn(t *testin
 	require.NoError(t, err)
 	s.tell = func(path string, answer map[string]any) { elsewhere(path, answer) }
 	require.NoError(t, p.Declare(t.Context(), "errand-1", "scout", persona, errand.Tools()))
-	assert.Equal(t, place.StandardClass, s.written["errand-1"].Spec.Workspaces[0].Template.Class)
+	assert.Equal(t, place.StandardClass, s.written["errand-1"].OldForm.Classes["home"])
 }
 
 // elsewhere has scout work in a place this app did not make.

@@ -58,6 +58,7 @@ export function SkillPart({ card, port, busy, press }: PartProps) {
               />
             }
             summary={factOf(card, "summary", choice.const)}
+            clip
             below={
               <>
                 {(unchecked || read) && (
@@ -137,8 +138,8 @@ function SourceTag({
   }
   if (!label) return null;
   return (
-    <span className="inline-flex items-center gap-1.25 text-caption font-medium text-muted-foreground">
-      <Icon aria-hidden className="size-3.5" />
+    <span className="inline-flex items-center gap-1.25 text-caption leading-5.25 font-medium text-muted-foreground">
+      <Icon aria-hidden className="size-3" />
       <bdi>{label}</bdi>
     </span>
   );

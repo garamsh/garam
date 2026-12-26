@@ -23,16 +23,14 @@ export function ConnectorPart({ card, port, busy, press }: PartProps) {
         nameId={`${id}name`}
         summary={factOf(card, "source")}
         button={
-          <span className="flex shrink-0 flex-wrap justify-end gap-2">
+          <span className="flex shrink-0 justify-end gap-2 max-md:flex-col-reverse max-md:py-2">
             {offered("reject_once") && (
               <Button
                 type="button"
                 variant="ghost"
                 className={cardButton}
                 disabled={busy}
-                onClick={() =>
-                  press({ action: "accept", pick: "reject_once" })
-                }
+                onClick={() => press({ action: "accept", pick: "reject_once" })}
               >
                 {port.say("card.notGive")}
               </Button>

@@ -90,10 +90,7 @@ const PRESSES: Record<string, [string, object]> = {
   choose: ["Red", { action: "accept", pick: "0" }],
   contact: ["card.pick Min", { action: "accept", pick: "0" }],
   skill: ["card.add Receipts", { action: "accept", pick: "0" }],
-  connector: [
-    "card.give Calendar",
-    { action: "accept", pick: "allow_always" },
-  ],
+  connector: ["card.give Calendar", { action: "accept", pick: "allow_always" }],
   send: ["card.send", { action: "accept", pick: "allow_once" }],
 };
 

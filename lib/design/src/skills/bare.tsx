@@ -48,9 +48,7 @@ export function Bare({
               </span>
             )}
             <span className="min-w-0">
-              {mark !== " " && (
-                <Marked mark={mark} />
-              )}
+              {mark !== " " && <Marked mark={mark} />}
               {line}
             </span>
           </div>

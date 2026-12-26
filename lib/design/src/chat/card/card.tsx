@@ -1,6 +1,7 @@
 import { CheckIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import { cn } from "../../lib/utils";
 import { Button } from "../../ui/button";
 import { Textarea } from "../../ui/textarea";
 import { type Card, type CardAnswer, type CardPort, chosen } from "./port";
@@ -84,7 +85,10 @@ export function ChatCard({
         </>
       ) : (
         <div
-          className={`${cardBox} flex items-center gap-2 py-3 text-sm text-muted-foreground`}
+          className={cn(
+            cardBox,
+            "flex items-center gap-2 py-3 text-sm text-muted-foreground",
+          )}
         >
           {card.state === "withdrawn" ? (
             port.say("card.withdrawn")
@@ -137,8 +141,7 @@ function Foot({
         className="flex w-full max-w-138 flex-col gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          if (draft.trim())
-            press({ action: "accept", words: draft.trim() });
+          if (draft.trim()) press({ action: "accept", words: draft.trim() });
         }}
       >
         <Textarea

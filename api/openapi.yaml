@@ -7476,7 +7476,7 @@ paths:
       tags: [bot]
       summary: List the model routes the organization's clusters reported. Requires the `member` role.
       description: >-
-        Each model route, an `EgressRoute` with a model API, of
+        Each model route, a `ModelProvider` of the cluster, of
         each of the organization's instances, as the latest report the
         instance's connector sent carries it (cluster-connection
         REP-15), sorted by instance and name: its name, hosts, provider,
@@ -8554,6 +8554,16 @@ paths:
         report. A Bot naming `spec.plugins`
         or `spec.workspaceRestart` on an instance not known to carry
         interface 1 release 0.15.0 answers 409 `plugins_unsupported`.
+        A Bot on an instance whose latest report names an interface 1
+        release before 0.18.0, or none, answers 409
+        `cluster_update_needed`. A Bot names a service in
+        `spec.permissions.services` by `name`, and garam fills in its
+        `server`, `audience` and `scope`: where the organization has no
+        installed app of that name it answers 409
+        `service_not_installed`, and a value of the three that differs
+        from garam's answers 400. One naming
+        `spec.permissions.internet` answers 400, as the organization's
+        `botInternet` decides it (ADR-0442).
         Authorized as `iam:bot.place` on the instance, of an instance whose
         installation hosts bots (`iam:bot.host`); one whose installation
         does not answers 403.
@@ -18563,6 +18573,10 @@ components:
             them (ADR-0398 decision 17). True unless an administrator turned
             it off, which stops what is under way with its next request. Absent
             from a garam that gives no errands.
+        botInternet:
+          $ref: '#/components/schemas/BotInternet'
+        botHosts:
+          $ref: '#/components/schemas/BotHosts'
         createdAt:
           type: string
           format: date-time
@@ -18587,6 +18601,37 @@ components:
             Whether members may have bots of their own do the tasks assigned to
             them (ADR-0398 decision 17). True unless an administrator turned
             it off, which stops what is under way with its next request.
+        botInternet:
+          $ref: '#/components/schemas/BotInternet'
+        botHosts:
+          $ref: '#/components/schemas/BotHosts'
+    BotInternet:
+      type: string
+      enum: [open, listed]
+      x-enum-varnames: [BotInternetOpen, BotInternetListed]
+      description: >-
+        How far the organization's bots on its clusters reach: `open`,
+        the default, any public address, or `listed`, the hosts of
+        `botHosts` alone (ADR-0442 decision 11). A change reaches the
+        bots that are there. Absent from a garam that has no such
+        setting.
+    BotHosts:
+      type: array
+      maxItems: 64
+      uniqueItems: true
+      items:
+        type: string
+        maxLength: 253
+        pattern: '^([a-z0-9]([-a-z0-9]*[a-z0-9])?\.)*[a-z]([-a-z0-9]*[a-z0-9])?$'
+      example: [github.com, registry.npmjs.org]
+      description: >-
+        The hosts the organization's bots reach while `botInternet` is
+        `listed`, each a DNS name in the form of a Bot's
+        `permissions.egress`. A bot that names hosts of its own reaches
+        those of them that are here, and one that names none reaches
+        them all. Empty under `listed`, no bot reaches any. A list sent
+        takes the place of the one before. Absent from a garam that has
+        no such setting.
     CoworkDefaultRole:
       type: string
       enum: [view, comment, edit]
@@ -22908,7 +22953,7 @@ components:
     ClusterRoute:
       type: object
       description: >-
-        A route of the cluster, an `EgressRoute`, by name: never
+        A route of the cluster, a `ModelProvider`, by name: never
         its key or where the key is kept (cluster-connection REP-15).
         Display data.
       required: [name, hosts, ready]

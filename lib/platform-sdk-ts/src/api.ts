@@ -733,14 +733,14 @@ export interface paths {
         post?: never;
         /**
          * Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
-         * @description Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`.
+         * @description Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`. Removing a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         delete: operations["removeOrgMember"];
         options?: never;
         head?: never;
         /**
          * Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
-         * @description An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role.
+         * @description An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role. Giving a role above member, to oneself included, and changing whoever holds one also require `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         patch: operations["updateOrgMember"];
         trace?: never;
@@ -755,13 +755,13 @@ export interface paths {
         get?: never;
         /**
          * Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
-         * @description A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+         * @description A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Suspending a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         put: operations["suspendOrgMember"];
         post?: never;
         /**
          * Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
-         * @description Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+         * @description Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Resuming a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         delete: operations["resumeOrgMember"];
         options?: never;
@@ -1856,7 +1856,7 @@ export interface paths {
         put?: never;
         /**
          * Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
-         * @description A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
+         * @description A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         post: operations["addGroupMember"];
         delete?: never;
@@ -4284,7 +4284,7 @@ export interface paths {
         put?: never;
         /**
          * Create an invitation. Requires the `admin` role.
-         * @description Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`.
+         * @description Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`. An invitation to a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         post: operations["createInvitation"];
         delete?: never;

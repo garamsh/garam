@@ -1790,6 +1790,10 @@ paths:
         with no owner: demoting its last one is refused with 409
         `last_owner`. A member who is not in the organization is 404.
         The answer waits until the policy service holds the new role.
+        Giving a role above member, to oneself included, and changing
+        whoever holds one also require `iam:org.update`, asked of a
+        role's own authority and not of a permit's (garam-server
+        ADR-0436).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/member'
@@ -1827,6 +1831,9 @@ paths:
         sessions and their memberships in other organizations stand. A
         policy attached to the member stays. Removing the last owner is
         refused with 409 `last_owner`; a member leaves with `leaveOrg`.
+        Removing a member who holds a role above member also requires
+        `iam:org.update`, asked of a role's own authority and not of a
+        permit's (garam-server ADR-0436).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/member'
@@ -1859,6 +1866,9 @@ paths:
         who is not suspended, so suspending the last one is refused with
         409 `last_owner`. A member who is not in the organization is
         404. The answer waits until the policy service holds the change.
+        Suspending a member who holds a role above member also requires
+        `iam:org.update`, asked of a role's own authority and not of a
+        permit's (garam-server ADR-0436).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/member'
@@ -1889,6 +1899,9 @@ paths:
         suspended changes nothing. A member who is not in the
         organization is 404. The answer waits until the policy service
         holds the change.
+        Resuming a member who holds a role above member also requires
+        `iam:org.update`, asked of a role's own authority and not of a
+        permit's (garam-server ADR-0436).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/member'
@@ -4252,6 +4265,9 @@ paths:
         organization is refused with 409 `failed_precondition`, and
         nothing is stored. A root-owned GRN, such as a user's, belongs
         to no organization and is admitted.
+        Where one of the team's grants is `admin`, it also requires
+        `iam:org.update`, asked of a role's own authority and not of a
+        permit's (garam-server ADR-0436).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/group'
@@ -9731,6 +9747,9 @@ paths:
         ADR-0359).
         An account whose deletion was asked for invites nobody: 403
         `account_closing`.
+        An invitation to a role above member also requires
+        `iam:org.update`, asked of a role's own authority and not of a
+        permit's (garam-server ADR-0436).
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:

@@ -49,7 +49,7 @@ export function WorkCount({
 }
 
 const ROW =
-  "flex w-full min-w-0 items-center gap-2.25 rounded-row px-2 text-left text-xs max-md:min-h-11 max-md:text-read";
+  "flex w-full min-w-0 items-center gap-2 rounded-row px-2 text-left text-xs max-md:min-h-11 max-md:text-read";
 
 const ended = (work: Work) =>
   work.state !== "running" && work.state !== "waiting";
@@ -119,7 +119,7 @@ export function WorkRows({
   return (
     <ul aria-label={say("work.record")} className="flex flex-col">
       {works.map((work) => {
-        const row = cn(ROW, "min-h-7.5");
+        const row = cn(ROW, "min-h-8");
         const inside = (
           <>
             <WorkName work={work} say={say} />
@@ -180,7 +180,7 @@ export function WorkRecord({
             <button
               type="button"
               onClick={() => open(work.id)}
-              className="flex min-h-10 w-full min-w-0 items-center gap-2.75 rounded-row px-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-12"
+              className="flex min-h-10 w-full min-w-0 items-center gap-3 rounded-row px-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-12"
             >
               <WorkMark state={work.state} say={say} />
               <span className="min-w-0 flex-1 truncate">

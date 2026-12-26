@@ -56,7 +56,7 @@ export function ChatQuote({
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center gap-2 border-l-2 border-input pl-2.5 text-xs text-muted-foreground",
+        "flex min-w-0 items-center gap-2 border-l-2 border-input pl-2 text-xs text-muted-foreground",
         className,
       )}
     >

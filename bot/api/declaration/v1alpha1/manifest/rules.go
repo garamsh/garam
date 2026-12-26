@@ -88,6 +88,17 @@ var rules = map[string]func(self any) bool{
 
 		return true
 	},
+	"!has(self.agent.confined) || !self.agent.confined || !has(self.permissions) || !has(self.permissions.internet) || self.permissions.internet != 'Open'": func(self any) bool {
+		object, _ := self.(map[string]any)
+		agent, _ := object["agent"].(map[string]any)
+		confined, _ := agent["confined"].(bool)
+		permissions, _ := object["permissions"].(map[string]any)
+
+		return !confined || permissions["internet"] != "Open"
+	},
+	"!has(self.cpu) || (type(self.cpu) == int ? self.cpu > 0 : quantity(self.cpu).isGreaterThan(quantity('0')))":             positiveWhereSet("cpu"),
+	"!has(self.memory) || (type(self.memory) == int ? self.memory > 0 : quantity(self.memory).isGreaterThan(quantity('0')))": positiveWhereSet("memory"),
+	"!has(self.disk) || (type(self.disk) == int ? self.disk > 0 : quantity(self.disk).isGreaterThan(quantity('0')))":         positiveWhereSet("disk"),
 	"!(has(self.secretRef) && has(self.federated))": func(self any) bool {
 		object, _ := self.(map[string]any)
 		_, secretRef := object["secretRef"]
@@ -152,6 +163,20 @@ var rules = map[string]func(self any) bool{
 
 		return err == nil && sleepAfter > 0
 	},
+}
+
+// positiveWhereSet admits an object whose quantity of name is absent or more than zero.
+func positiveWhereSet(name string) func(self any) bool {
+	return func(self any) bool {
+		object, _ := self.(map[string]any)
+		asked, present := object[name]
+		if !present {
+			return true
+		}
+		value, err := resource.ParseQuantity(fmt.Sprint(asked))
+
+		return err == nil && value.Sign() > 0
+	}
 }
 
 // placeHost matches a URL whose host is one of the place's own network: localhost, *.svc,

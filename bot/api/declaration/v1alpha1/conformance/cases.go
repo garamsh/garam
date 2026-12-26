@@ -258,6 +258,18 @@ func Cases() []Case {
 			Manifest: bot("  permissions:\n    services:\n" +
 				"    - {name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com}\n" +
 				"    - {name: codehub, server: \"https://other.example.com\", audience: other.example.com}\n")},
+		{Requirement: "SVC-1", Name: "a service with a scope is admitted", Admit: true,
+			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com, scope: [\"repo:read\", \"repo:write\"]")},
+		{Requirement: "SVC-1", Name: "a service with an empty scope is refused",
+			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com, scope: []")},
+		{Requirement: "SVC-1", Name: "a scope token named twice is refused",
+			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com, scope: [\"repo:read\", \"repo:read\"]")},
+		{Requirement: "SVC-1", Name: "a scope token with a space is refused",
+			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com, scope: [\"repo:read repo:write\"]")},
+		{Requirement: "SVC-1", Name: "a scope of 33 tokens is refused",
+			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com, scope: [" + scopeTokens(33) + "]")},
+		{Requirement: "SVC-1", Name: "a scope of 32 tokens is admitted", Admit: true,
+			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com, scope: [" + scopeTokens(32) + "]")},
 		{Requirement: "SVC-1", Name: "an audience with a space is refused",
 			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: \"a b\"")},
 
@@ -305,9 +317,52 @@ func Cases() []Case {
 		{Requirement: "SCREEN-1", Name: "a target that does not say whether it is on is refused", Manifest: bot("  screenTargets:\n  - {kind: browser}\n")},
 		{Requirement: "SCREEN-1", Name: "more than 64 hosts are refused", Manifest: bot("  screenTargets:\n  - kind: browser\n    enabled: true\n    hosts:\n" + strings.Repeat("    - {host: example.com}\n", 1) + hostsBeyond64())},
 
+		{Requirement: "RES-1", Name: "a template with no class and no resources is admitted", Admit: true,
+			Manifest: bot("  workspaces: [{name: main, template: {lifetime: Bot}}]\n")},
+		{Requirement: "RES-1", Name: "a template's resources are kept as declared, one left out staying out", Admit: true,
+			Manifest: bot("  workspaces: [{name: main, template: {lifetime: Bot, resources: {cpu: \"2\", disk: 20Gi}}}]\n"),
+			WantSpec: `{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code"},"placement":"Shared","workspaces":[{"name":"main","template":{"lifetime":"Bot","resources":{"cpu":"2","disk":"20Gi"}}}]}`},
+		{Requirement: "RES-1", Name: "a template with a class and resources is admitted", Admit: true,
+			Manifest: bot("  workspaces: [{name: main, template: {class: small, lifetime: Bot, resources: {memory: 4Gi}}}]\n")},
+		{Requirement: "RES-1", Name: "a Workspace with resources and no class is admitted", Admit: true,
+			Manifest: header + "kind: Workspace\nmetadata: {name: neocity-main}\nspec: {resources: {cpu: 2, memory: 4Gi, disk: 20Gi}}\n"},
+		{Requirement: "RES-1", Name: "a zero resource of a template is refused",
+			Manifest: bot("  workspaces: [{name: main, template: {lifetime: Bot, resources: {disk: 0}}}]\n")},
+		{Requirement: "RES-1", Name: "a zero resource of a Workspace, written as text, is refused",
+			Manifest: header + "kind: Workspace\nmetadata: {name: neocity-main}\nspec: {resources: {cpu: \"0\"}}\n"},
+		{Requirement: "RES-1", Name: "a negative resource of a template is refused",
+			Manifest: bot("  workspaces: [{name: main, template: {lifetime: Bot, resources: {memory: -1Gi}}}]\n")},
+		{Requirement: "RES-1", Name: "a resource the release does not name is refused",
+			Manifest: bot("  workspaces: [{name: main, template: {lifetime: Bot, resources: {gpu: 1}}}]\n")},
+
+		{Requirement: "INET-1", Name: "a Bot open to the internet is admitted", Admit: true,
+			Manifest: bot("  permissions: {internet: Open, egress: [{host: github.com}]}\n")},
+		{Requirement: "INET-1", Name: "Listed with no egress is admitted and kept", Admit: true,
+			Manifest: bot("  permissions: {internet: Listed}\n"),
+			WantSpec: `{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code"},"placement":"Shared","permissions":{"internet":"Listed"}}`},
+		{Requirement: "INET-1", Name: "an absent internet stays absent", Admit: true,
+			Manifest: bot("  permissions: {egress: [{host: github.com}]}\n"),
+			WantSpec: `{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code"},"placement":"Shared","permissions":{"egress":[{"host":"github.com"}]}}`},
+		{Requirement: "INET-1", Name: "an internet outside its enum is refused",
+			Manifest: bot("  permissions: {internet: Closed}\n")},
+		{Requirement: "INET-1", Name: "a confined Bot open to the internet is refused",
+			Manifest: strings.Replace(bot("  permissions: {internet: Open, egress: [{host: github.com}]}\n"), "{harness: claude-code}", "{harness: claude-code, confined: true}", 1)},
+		{Requirement: "INET-1", Name: "a confined Bot that is Listed is admitted", Admit: true,
+			Manifest: strings.Replace(bot("  permissions: {internet: Listed, egress: [{host: github.com}]}\n"), "{harness: claude-code}", "{harness: claude-code, confined: true}", 1)},
+
 		{Requirement: "OWN-4", Name: "a malformed ownership marker does not refuse the object", Admit: true,
 			Manifest: strings.Replace(bot(""), "{name: mira}", "{name: mira, labels: {bot.garam.sh/managed-by: Example}}", 1)},
 	}
+}
+
+// scopeTokens is n distinct scope tokens, the items of a YAML flow sequence.
+func scopeTokens(n int) string {
+	tokens := make([]string, n)
+	for i := range tokens {
+		tokens[i] = fmt.Sprintf("s%d", i)
+	}
+
+	return strings.Join(tokens, ", ")
 }
 
 // hostsBeyond64 is 64 more distinct hosts, so a target that names them after one host names 65.

@@ -548,6 +548,11 @@ and not in the same place on every surface.
   and the store and tables behind them wait for round 14 of #1796
   ([ADR-0169](./adr/0169-the-platform-relays-an-organizations-role-links-guardrails-and-permits-to-the-policy-service.md),
   garam-server's `authz.md` §Managing policies over HTTP).
+- **A permit or a guardrail is checked without being stored.** Decided
+  and not yet served: `checkIamPolicy` answers what a save would refuse
+  by line and column, the text laid out, and the choices it says where
+  they say all of it, for a caller who may write that kind
+  ([ADR-0438](./adr/0438-an-organizations-permit-or-guardrail-is-checked-before-it-is-saved-and-the-policy-service-alone-reads-it-into-choices.md)).
 - **Every list pages one way.** A paged list takes `pageSize` (absent
   or 0 is the list's bound, 100 unless the list names its own; negative
   is a 400) and `pageToken`, the `nextPageToken` the previous page

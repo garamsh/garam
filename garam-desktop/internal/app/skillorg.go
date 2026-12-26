@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"slices"
 
 	"github.com/garamsh/garam/garam-desktop/internal/skill"
 )
@@ -49,15 +51,19 @@ func (s *SkillService) OrgReferences(ctx context.Context) ([]ReferredSkill, erro
 	if err != nil {
 		return nil, err
 	}
-	// Whose they are cannot be told apart without knowing who is signed
-	// in, so none is answered then.
-	if refs, err = acceptedBySignedIn(ctx, s.from.Applied, refs); err != nil {
-		return nil, err
+	if len(refs) == 0 {
+		return []ReferredSkill{}, nil
 	}
+	as, err := skill.SignedIn(ctx, s.from.Applied)
+	if err != nil {
+		slog.WarnContext(ctx, "who is signed in could not be read, so no organization's skill was", "error", err)
+		return unreadSkills(refs), nil
+	}
+	refs = skill.Accepted(refs, as.Account())
 	out := make([]ReferredSkill, len(refs))
 	var behind []skill.Reference
 	var at []int
-	for i, r := range skill.Read(ctx, s.from.Applied, refs) {
+	for i, r := range skill.Read(ctx, as, refs) {
 		one := ReferredSkill{Org: r.Org, Skill: r.Skill, Version: r.Version, Target: r.Target}
 		switch {
 		case errors.Is(r.Err, skill.ErrGone):
@@ -74,7 +80,7 @@ func (s *SkillService) OrgReferences(ctx context.Context) ([]ReferredSkill, erro
 		}
 		out[i] = one
 	}
-	for i, r := range skill.Read(ctx, s.from.Applied, behind) {
+	for i, r := range skill.Read(ctx, as, behind) {
 		// One whose newer text was not read is offered none.
 		if r.Err != nil {
 			continue
@@ -88,28 +94,48 @@ func (s *SkillService) OrgReferences(ctx context.Context) ([]ReferredSkill, erro
 	return out, nil
 }
 
-// acceptedBySignedIn answers those of refs the signed-in account
-// accepted. It asks who that is only where there is one to tell apart.
-func acceptedBySignedIn(ctx context.Context, from skill.Organizations, refs []skill.Reference) ([]skill.Reference, error) {
-	if len(refs) == 0 {
-		return nil, nil
+// unreadSkills answers refs as ones that could not be read, so that none
+// is drawn as turned off. Which account is signed in is not known, so one
+// that several accounts turned on is answered once, for the bots of all.
+func unreadSkills(refs []skill.Reference) []ReferredSkill {
+	out := []ReferredSkill{}
+	at := map[[2]string]int{}
+	for _, r := range refs {
+		i, met := at[[2]string{r.Org, r.Skill}]
+		if !met {
+			i = len(out)
+			at[[2]string{r.Org, r.Skill}] = i
+			out = append(out, ReferredSkill{Org: r.Org, Skill: r.Skill, State: skillUnread})
+		}
+		out[i].AllBots = out[i].AllBots || r.AllBots
+		out[i].Bots = slices.Compact(slices.Sorted(slices.Values(slices.Concat(out[i].Bots, r.Bots))))
 	}
-	account, err := skill.Account(ctx, from)
-	if err != nil {
-		return nil, err
+	return out
+}
+
+// LeftSkills forgets what the signed-in account accepted of an
+// organization its list no longer holds. Another account's stays theirs,
+// and all of it stays where who is signed in cannot be read.
+func LeftSkills(skills skill.Service, from skill.Organizations) func(context.Context, string) error {
+	return func(ctx context.Context, org string) error {
+		as, err := skill.SignedIn(ctx, from)
+		if err != nil {
+			slog.WarnContext(ctx, "who is signed in could not be read, so the accepted skills stay", "error", err)
+			return nil
+		}
+		return skills.Left(ctx, as.Account(), org)
 	}
-	return skill.Accepted(refs, account), nil
 }
 
 // inUse reads the version of the organization's skill that is in use,
 // and answers the account that read it.
 func (s *SkillService) inUse(ctx context.Context, org, id string) (string, skill.Applied, error) {
-	account, err := skill.Account(ctx, s.from.Applied)
+	as, err := skill.SignedIn(ctx, s.from.Applied)
 	if err != nil {
 		return "", skill.Applied{}, err
 	}
-	r := skill.Read(ctx, s.from.Applied, []skill.Reference{{Account: account, Org: org, Skill: id}})[0]
-	return account, r.Applied, r.Err
+	r := skill.Read(ctx, as, []skill.Reference{{Org: org, Skill: id}})[0]
+	return as.Account(), r.Applied, r.Err
 }
 
 // shownApplied reads the version in use and holds it to seen, the Seen
@@ -158,18 +184,18 @@ func (s *SkillService) TakeOrgVersion(ctx context.Context, org, id, seen string)
 
 // GiveOrg changes who the organization's skill reaches.
 func (s *SkillService) GiveOrg(ctx context.Context, org, id string, t skill.Target) error {
-	account, err := skill.Account(ctx, s.from.Applied)
+	as, err := skill.SignedIn(ctx, s.from.Applied)
 	if err != nil {
 		return err
 	}
-	return s.skills.Retarget(ctx, account, org, id, t)
+	return s.skills.Retarget(ctx, as.Account(), org, id, t)
 }
 
 // RemoveOrg turns the organization's skill off for all.
 func (s *SkillService) RemoveOrg(ctx context.Context, org, id string) error {
-	account, err := skill.Account(ctx, s.from.Applied)
+	as, err := skill.SignedIn(ctx, s.from.Applied)
 	if err != nil {
 		return err
 	}
-	return s.skills.Unrefer(ctx, account, org, id)
+	return s.skills.Unrefer(ctx, as.Account(), org, id)
 }

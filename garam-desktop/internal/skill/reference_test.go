@@ -51,7 +51,7 @@ func TestReferences_KeepTheirBotsAsTheyAreAddedAndDropWithTheirOrganization(t *t
 	s.Removed("noor")
 	assert.Empty(t, referredIDs(t, s, "noor"))
 
-	require.NoError(t, s.Left(t.Context(), "acme"))
+	require.NoError(t, s.Left(t.Context(), me, "acme"))
 	refs, err = s.References(t.Context())
 	require.NoError(t, err)
 	require.Len(t, refs, 1)

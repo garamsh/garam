@@ -75,8 +75,9 @@ type Service interface {
 	TakeVersion(ctx context.Context, account, org, id string, version int) error
 	// Unrefer forgets the reference.
 	Unrefer(ctx context.Context, account, org, id string) error
-	// Left forgets every account's references to the organization org.
-	Left(ctx context.Context, org string) error
+	// Left forgets account's references to the organization org, and no
+	// other account's.
+	Left(ctx context.Context, account, org string) error
 	// Referred answers the references of every account that reach bot, as
 	// For orders the skills.
 	Referred(ctx context.Context, bot string) ([]Reference, error)

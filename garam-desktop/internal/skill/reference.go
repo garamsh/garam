@@ -31,14 +31,20 @@ type Applied struct {
 	Latest  int
 }
 
-// Organizations reads an organization's skill as the signed-in person.
+// Organizations reads organizations' skills as who is signed in.
 type Organizations interface {
-	// Account answers who is signed in.
-	Account(ctx context.Context) (string, error)
-	// Current answers, reading as account, the version accepted, or the
-	// one in use where accepted is 0. It fails where another account is
-	// signed in. One the organization no longer gives is ErrGone.
-	Current(ctx context.Context, account, org, skill string, accepted int) (Applied, error)
+	// SignedIn asks who that is, once, and answers what reads as them.
+	SignedIn(ctx context.Context) (Reader, error)
+}
+
+// Reader reads as the account it was answered for, whoever signs in
+// after.
+type Reader interface {
+	// Account is who reads, as the platform names the person.
+	Account() string
+	// Current answers the version accepted, or the one in use where
+	// accepted is 0. One the organization no longer gives is ErrGone.
+	Current(ctx context.Context, org, skill string, accepted int) (Applied, error)
 }
 
 var (
@@ -59,14 +65,14 @@ type Reading struct {
 // readWithin is how long the references of a list are waited for.
 const readWithin = 5 * time.Second
 
-// Account asks from who is signed in, waiting readWithin.
-func Account(ctx context.Context, from Organizations) (string, error) {
+// SignedIn asks from who is signed in, waiting readWithin.
+func SignedIn(ctx context.Context, from Organizations) (Reader, error) {
 	if from == nil {
-		return "", errNoOrganizations
+		return nil, errNoOrganizations
 	}
 	ctx, cancel := context.WithTimeout(ctx, readWithin)
 	defer cancel()
-	return from.Account(ctx)
+	return from.SignedIn(ctx)
 }
 
 // Accepted answers those of refs that account accepted, in their order.
@@ -74,20 +80,18 @@ func Accepted(refs []Reference, account string) []Reference {
 	return slices.DeleteFunc(slices.Clone(refs), func(r Reference) bool { return r.Account != account })
 }
 
-// Read asks from of every reference at once and waits readWithin for
-// them all. The readings are in the order of refs.
-func Read(ctx context.Context, from Organizations, refs []Reference) []Reading {
+// Read asks as of every reference at once and waits readWithin for them
+// all. refs are those as's account accepted, and the readings are in
+// their order.
+func Read(ctx context.Context, as Reader, refs []Reference) []Reading {
 	ctx, cancel := context.WithTimeout(ctx, readWithin)
 	defer cancel()
 	out := make([]Reading, len(refs))
 	var wait sync.WaitGroup
 	for i, ref := range refs {
-		out[i] = Reading{Reference: ref, Err: errNoOrganizations}
-		if from == nil {
-			continue
-		}
+		out[i] = Reading{Reference: ref}
 		wait.Go(func() {
-			out[i].Applied, out[i].Err = from.Current(ctx, ref.Account, ref.Org, ref.Skill, ref.Version)
+			out[i].Applied, out[i].Err = as.Current(ctx, ref.Org, ref.Skill, ref.Version)
 		})
 	}
 	wait.Wait()
@@ -181,10 +185,10 @@ func (s *service) Unrefer(ctx context.Context, account, org, id string) error {
 	return s.repository.RemoveReference(ctx, account, org, id)
 }
 
-func (s *service) Left(ctx context.Context, org string) error {
+func (s *service) Left(ctx context.Context, account, org string) error {
 	s.writing.Lock()
 	defer s.writing.Unlock()
-	return s.repository.RemoveOrganization(ctx, org)
+	return s.repository.RemoveOrganization(ctx, account, org)
 }
 
 func (s *service) Referred(ctx context.Context, bot string) ([]Reference, error) {

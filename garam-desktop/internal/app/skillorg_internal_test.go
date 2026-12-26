@@ -21,7 +21,6 @@ import (
 	"github.com/garamsh/garam/lib/session/issuertest"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
-	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/skill"
 	skillsqlite "github.com/garamsh/garam/garam-desktop/internal/skill/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -48,6 +47,10 @@ type orgGaram struct {
 	srv    *httptest.Server
 	// who is the person the session is of, u-1 where empty.
 	who string
+	// whoFails answers nobody who is signed in.
+	whoFails bool
+	// whoAsked is how often that was asked.
+	whoAsked int
 }
 
 func (g *orgGaram) signIn(who string) {
@@ -129,6 +132,14 @@ func orgSignedIn(t *testing.T) (*orgGaram, *account.Client) {
 		case isCurrent:
 			g.current(w, r, id)
 		case path == "/v1/me":
+			g.mu.Lock()
+			g.whoAsked++
+			fails := g.whoFails
+			g.mu.Unlock()
+			if fails {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"grn":"grn:user:` + g.me() + `","nickname":"sam"}`))
 		default:
@@ -325,8 +336,11 @@ func TestOrgSkills_SignedOutAndOfflineAreUnreadAndNeverSaidToBeNone(t *testing.T
 			_, err := bots.Read(t.Context(), "mira", "mail")
 			assert.ErrorIs(t, err, hubtool.ErrSkillsUnread)
 			assert.Len(t, garam.requests(), before)
-			_, err = s.OrgReferences(t.Context())
-			assert.Error(t, err, "whose they are is not told")
+			shown, err := s.OrgReferences(t.Context())
+			require.NoError(t, err)
+			require.Len(t, shown, 1)
+			assert.Equal(t, skillUnread, shown[0].State, "not drawn as turned off")
+			assert.Empty(t, shown[0].Body)
 		})
 	}
 }
@@ -396,13 +410,64 @@ func TestOrgSkills_AnotherAccountOfTheOrganizationIsGivenNoneOfThem(t *testing.T
 	assert.Equal(t, []string{"mail"}, ids, "the first person's stays theirs")
 }
 
-func TestOrgSkills_AReferenceIsNotReadAsAnotherAccount(t *testing.T) {
-	_, _, garam, client, _ := referring(t, nil)
+func TestOrgSkills_AsksWhoIsSignedInOnceForAList(t *testing.T) {
+	s, bots, garam, _, _ := referring(t, nil)
 	garam.set("mail", orgSkill{latest: 1})
+	garam.set("news", orgSkill{latest: 1})
+	turnOn(t, s, "mail", skill.Target{AllBots: true})
+	turnOn(t, s, "news", skill.Target{AllBots: true})
+	// The one in use is read too, which asks no more of who it is.
+	garam.set("mail", orgSkill{latest: 2})
+	asked := func() int { garam.mu.Lock(); defer garam.mu.Unlock(); return garam.whoAsked }
+
+	before := asked()
+	shown, err := s.OrgReferences(t.Context())
+	require.NoError(t, err)
+	require.Len(t, shown, 2)
+	assert.NotNil(t, shown[0].Newer)
+	assert.Equal(t, 1, asked()-before)
+
+	before = asked()
+	ids, _ := listedIDs(t, bots, "mira")
+	assert.Len(t, ids, 2)
+	assert.Equal(t, 1, asked()-before)
+}
+
+func TestOrgSkills_AnAccountOutsideTheOrganizationForgetsNothingOfAnothers(t *testing.T) {
+	s, bots, garam, client, _ := referring(t, nil)
+	garam.set("mail", orgSkill{latest: 1})
+	turnOn(t, s, "mail", skill.Target{AllBots: true})
+	left := LeftSkills(s.skills, account.SkillAdmin{Client: client})
+
+	// u-2's list of organizations holds no acme, so this PC lets it go.
 	garam.signIn("u-2")
+	require.NoError(t, left(t.Context(), "acme"))
+	garam.signIn("u-1")
+	ids, _ := listedIDs(t, bots, "mira")
+	assert.Equal(t, []string{"mail"}, ids)
 
-	_, err := account.SkillAdmin{Client: client}.Current(t.Context(), "grn:user:u-1", "acme", "mail", 1)
+	require.NoError(t, left(t.Context(), "acme"))
+	ids, _ = listedIDs(t, bots, "mira")
+	assert.Empty(t, ids, "one's own is forgotten as its organization is left")
+}
 
-	assert.ErrorIs(t, err, organization.ErrOtherAccount)
-	assert.Empty(t, garam.requests())
+func TestOrgSkills_AreShownAsUnreadWhereWhoIsSignedInCannotBeRead(t *testing.T) {
+	s, _, garam, _, _ := referring(t, nil)
+	garam.set("mail", orgSkill{latest: 1})
+	turnOn(t, s, "mail", skill.Target{Bots: []string{"mira"}})
+	garam.signIn("u-2")
+	turnOn(t, s, "mail", skill.Target{Bots: []string{"noor"}})
+	garam.mu.Lock()
+	garam.whoFails = true
+	garam.mu.Unlock()
+	before := len(garam.requests())
+
+	shown, err := s.OrgReferences(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, shown, 1)
+	assert.Equal(t, skillUnread, shown[0].State)
+	assert.Equal(t, []string{"mira", "noor"}, shown[0].Bots)
+	assert.Empty(t, shown[0].Body)
+	assert.Len(t, garam.requests(), before)
 }

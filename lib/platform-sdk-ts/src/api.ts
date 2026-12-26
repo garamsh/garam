@@ -4708,10 +4708,32 @@ export interface paths {
          * Follow the edits made to a page or a canvas. Requires `iam:document.write`.
          * @description The Yjs updates of the node made by the other editors and by bots, as server-sent events, for as long as the caller holds the response open. An update reaches the stream whichever garam-server process kept it. Each `update` event carries `data` of the JSON `CoworkLiveEvent`: the update and the revision it was kept at, which moves by one with every update. A bot that writes a whole body sends one update.
          *     Two more events carry no text. A `writing` event carries a `CoworkLiveWriting`: the blocks a bot is writing and until when; the marks that hold when the stream is opened are sent first. A `page` event carries a `CoworkLivePage`: a page whose title, properties, sheet, views or place changed, this one or one that is or was directly under it, sent only where the caller may read that page, so a reader reads it again. A client passes over an event whose name it does not know.
+         *     A `cursor` event carries a `CoworkLiveCursor`: where a person who may edit the node is in it, as `putCoworkCursor` took it (garam-server ADR-0428). It is sent to the streams of people's own sessions alone, a bot's stream and a delegated token's getting none, and none is kept or replayed.
+         *     Before garam writes an event it asks again whether the caller is still accepted and may still read the node, holding the answer for one second at most, and closes the stream where it is not so or cannot be told.
          *     The stream begins at the node's revision when it is opened and replays nothing, like the stream of a bot's work (`watchBot`), and it drops events for a subscriber that falls behind and marks no gap. An editor therefore reads `revision`: one that is not the previous plus one, or a stream that was cut, is made up for by the catch-up, which answers what was missed from the editor's state vector. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
          */
         get: operations["streamCoworkLive"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/nodes/{node}/live/cursor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say where the person is in a page or a canvas. Requires `iam:document.write`.
+         * @description Gives the place to the node's live streams as a `cursor` event, and keeps it nowhere (garam-server ADR-0428). Only a person's own session sends one: a bot's credential and a delegated token are refused. The sender says where and never who: garam names the person and picks their colour from the session. An editor sends its place when it moves, again every 10 seconds while its window has the focus, and no `at` when the window loses the focus or the page closes; a reader drops a cursor 30 seconds after the last it heard of it. garam takes five a second from one connection and twenty from one person, and refuses what is past either with 429. A server without this route answers 404, and an editor then stops sending. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+         */
+        put: operations["putCoworkCursor"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11677,6 +11699,34 @@ export interface components {
              * @description The revision the update was kept at.
              */
             revision: number;
+        };
+        CoworkCursor: {
+            /**
+             * Format: uuid
+             * @description An ID the editor made for this open screen. It tells the person's screens apart, and two people's never meet.
+             */
+            connection: string;
+            /**
+             * Format: byte
+             * @description A Yjs relative position in the node's `content` text, base64 of 200 bytes at most. Absent takes the cursor away.
+             */
+            at?: string;
+        };
+        /** @description The `data` of a `cursor` event of `streamCoworkLive`: where a person's screen is. A later event of the same `connection` replaces it. */
+        CoworkLiveCursor: {
+            /** @description The screen the cursor is of, made by garam from the person and the ID their editor sent. */
+            connection: string;
+            /** @description The GRN of the person. */
+            person: string;
+            /** @description What a comment or a task calls the person. */
+            name: string;
+            /** @description The same for one person everywhere. */
+            color: number;
+            /**
+             * Format: byte
+             * @description The position as sent, which garam does not read. Absent says the cursor is gone. A reader drops one it cannot read.
+             */
+            at?: string;
         };
         /** @description The `data` of a `writing` event of `streamCoworkLive`: a bot is writing these blocks. A later event of the same bot replaces it for the blocks it names. */
         CoworkLiveWriting: {
@@ -22162,6 +22212,39 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putCoworkCursor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCursor"];
+            };
+        };
+        responses: {
+            /** @description The place was passed on. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

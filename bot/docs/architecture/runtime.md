@@ -147,6 +147,8 @@ ADR 0047. `--bots-dir` is built (garam-bot#1355), as are `--hosting-url`, interf
 
   Of an assignment, a part is restarted where its Bot or its binding changed, and a change of `drain` reaches the running part, which then takes no new message and finishes the task in hand. Where the place is a PC, each part's session asks for the user's own login (interface 2's `model.userLogin`), and an adapter of a release before 0.4.0 is opened no session.
 
+  Of an assignment of a PC alone, a host passes over `template.class`: a package can be upgraded while the daemon of 0.1.5 or before runs on, and that daemon gives its next host Bots that still name a class ([garam ADR-0442](../../../docs/architecture/adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)). It is taken out once no upgrade from 0.1.5 or a version before it is supported. A Bot file and every other place's assignment that names one are refused.
+
   A fault the runtime cannot catch ends the host and every part.
 - **Status.**
   - `--status-file` holds the host's `state` and `heartbeat`, its `namespace`, and its `bots`: each file read, or each Bot assigned, with the `name` and `generation` of its Bot, the `state` of its part, `Starting`, `Running`, `Stopped` or the reason it could not start, its `message`, and `since`, when it entered that state. It is written every 5 seconds, replacing it by a rename. A host of an assignment that has read none yet says `awaitingAssignment`.

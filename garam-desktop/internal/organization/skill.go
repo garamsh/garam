@@ -99,7 +99,7 @@ type SkillApplied struct {
 type SkillDetail struct {
 	Skill
 	// Draft is absent where the account may not read the page.
-	Draft    *SkillDraft    `json:"draft,omitempty"`
+	Draft *SkillDraft `json:"draft,omitempty"`
 	// Empty, and present, for who may apply a skill never applied.
 	Versions []SkillApplied `json:"versions,omitzero"`
 }

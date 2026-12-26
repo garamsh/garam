@@ -5679,6 +5679,15 @@ type CoworkCopyWrite struct {
 	Version int `json:"version"`
 }
 
+// CoworkCursor defines model for CoworkCursor.
+type CoworkCursor struct {
+	// At A Yjs relative position in the node's `content` text, base64 of 200 bytes at most. Absent takes the cursor away.
+	At *[]byte `json:"at,omitempty"`
+
+	// Connection An ID the editor made for this open screen. It tells the person's screens apart, and two people's never meet.
+	Connection openapi_types.UUID `json:"connection"`
+}
+
 // CoworkDateValue A date: a day as `YYYY-MM-DD` or a time in RFC 3339, and an end of the same form not before it.
 type CoworkDateValue struct {
 	End   *string `json:"end,omitempty"`
@@ -5905,6 +5914,24 @@ type CoworkFilesUsage struct {
 
 // CoworkFilterOperator How a condition compares. A text takes `is`, `is_not`, `contains` and `does_not_contain`, ignoring case; a number `is`, `is_not` and the four comparisons; a checkbox `is`; a date `is`, `before`, `after`, `on_or_before` and `on_or_after`, by the time it covers in the query's time zone; a person, a status and a select `is` and `is_not`; people `contains` and `does_not_contain`. Every kind but a checkbox takes `is_empty` and `is_not_empty`, which carry no value (ADR-0363).
 type CoworkFilterOperator string
+
+// CoworkLiveCursor The `data` of a `cursor` event of `streamCoworkLive`: where a person's screen is. A later event of the same `connection` replaces it.
+type CoworkLiveCursor struct {
+	// At The position as sent, which garam does not read. Absent says the cursor is gone. A reader drops one it cannot read.
+	At *[]byte `json:"at,omitempty"`
+
+	// Color The same for one person everywhere.
+	Color int `json:"color"`
+
+	// Connection The screen the cursor is of, made by garam from the person and the ID their editor sent.
+	Connection string `json:"connection"`
+
+	// Name What a comment or a task calls the person.
+	Name string `json:"name"`
+
+	// Person The GRN of the person.
+	Person string `json:"person"`
+}
 
 // CoworkLiveEvent defines model for CoworkLiveEvent.
 type CoworkLiveEvent struct {
@@ -12302,6 +12329,9 @@ type CommentCoworkNodeJSONRequestBody = CoworkCommentDraft
 // ChangeCoworkCommentJSONRequestBody defines body for ChangeCoworkComment for application/json ContentType.
 type ChangeCoworkCommentJSONRequestBody = CoworkCommentChange
 
+// PutCoworkCursorJSONRequestBody defines body for PutCoworkCursor for application/json ContentType.
+type PutCoworkCursorJSONRequestBody = CoworkCursor
+
 // CatchUpCoworkLiveJSONRequestBody defines body for CatchUpCoworkLive for application/json ContentType.
 type CatchUpCoworkLiveJSONRequestBody = CoworkLiveVector
 
@@ -14957,6 +14987,24 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/live (the `JoinCoworkLive` operationId).
 	JoinCoworkLive(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PutCoworkCursorWithBody Say where the person is in a page or a canvas. Requires `iam:document.write`.
+	//
+	// Gives the place to the node's live streams as a `cursor` event, and keeps it nowhere (garam-server ADR-0428). Only a person's own session sends one: a bot's credential and a delegated token are refused. The sender says where and never who: garam names the person and picks their colour from the session. An editor sends its place when it moves, again every 10 seconds while its window has the focus, and no `at` when the window loses the focus or the page closes; a reader drops a cursor 30 seconds after the last it heard of it. garam takes five a second from one connection and twenty from one person, and refuses what is past either with 429. A server without this route answers 404, and an editor then stops sending. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/live/cursor (the `PutCoworkCursor` operationId).
+	PutCoworkCursorWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutCoworkCursor Say where the person is in a page or a canvas. Requires `iam:document.write`.
+	//
+	// Gives the place to the node's live streams as a `cursor` event, and keeps it nowhere (garam-server ADR-0428). Only a person's own session sends one: a bot's credential and a delegated token are refused. The sender says where and never who: garam names the person and picks their colour from the session. An editor sends its place when it moves, again every 10 seconds while its window has the focus, and no `at` when the window loses the focus or the page closes; a reader drops a cursor 30 seconds after the last it heard of it. garam takes five a second from one connection and twenty from one person, and refuses what is past either with 429. A server without this route answers 404, and an editor then stops sending. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/live/cursor (the `PutCoworkCursor` operationId).
+	PutCoworkCursor(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PutCoworkCursorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CatchUpCoworkLiveWithBody Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
 	//
 	// Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
@@ -14979,6 +15027,8 @@ type ClientInterface interface {
 	//
 	// The Yjs updates of the node made by the other editors and by bots, as server-sent events, for as long as the caller holds the response open. An update reaches the stream whichever garam-server process kept it. Each `update` event carries `data` of the JSON `CoworkLiveEvent`: the update and the revision it was kept at, which moves by one with every update. A bot that writes a whole body sends one update.
 	// Two more events carry no text. A `writing` event carries a `CoworkLiveWriting`: the blocks a bot is writing and until when; the marks that hold when the stream is opened are sent first. A `page` event carries a `CoworkLivePage`: a page whose title, properties, sheet, views or place changed, this one or one that is or was directly under it, sent only where the caller may read that page, so a reader reads it again. A client passes over an event whose name it does not know.
+	// A `cursor` event carries a `CoworkLiveCursor`: where a person who may edit the node is in it, as `putCoworkCursor` took it (garam-server ADR-0428). It is sent to the streams of people's own sessions alone, a bot's stream and a delegated token's getting none, and none is kept or replayed.
+	// Before garam writes an event it asks again whether the caller is still accepted and may still read the node, holding the answer for one second at most, and closes the stream where it is not so or cannot be told.
 	// The stream begins at the node's revision when it is opened and replays nothing, like the stream of a bot's work (`watchBot`), and it drops events for a subscriber that falls behind and marks no gap. An editor therefore reads `revision`: one that is not the previous plus one, or a stream that was cut, is made up for by the catch-up, which answers what was missed from the editor's state vector. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/live/stream (the `StreamCoworkLive` operationId).
@@ -22824,6 +22874,44 @@ func (c *Client) JoinCoworkLive(ctx context.Context, org Org, coworkNodeID Cowor
 	return c.Client.Do(req)
 }
 
+// PutCoworkCursorWithBody Say where the person is in a page or a canvas. Requires `iam:document.write`.
+//
+// Gives the place to the node's live streams as a `cursor` event, and keeps it nowhere (garam-server ADR-0428). Only a person's own session sends one: a bot's credential and a delegated token are refused. The sender says where and never who: garam names the person and picks their colour from the session. An editor sends its place when it moves, again every 10 seconds while its window has the focus, and no `at` when the window loses the focus or the page closes; a reader drops a cursor 30 seconds after the last it heard of it. garam takes five a second from one connection and twenty from one person, and refuses what is past either with 429. A server without this route answers 404, and an editor then stops sending. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/live/cursor (the `PutCoworkCursor` operationId).
+func (c *Client) PutCoworkCursorWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCoworkCursorRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutCoworkCursor Say where the person is in a page or a canvas. Requires `iam:document.write`.
+//
+// Gives the place to the node's live streams as a `cursor` event, and keeps it nowhere (garam-server ADR-0428). Only a person's own session sends one: a bot's credential and a delegated token are refused. The sender says where and never who: garam names the person and picks their colour from the session. An editor sends its place when it moves, again every 10 seconds while its window has the focus, and no `at` when the window loses the focus or the page closes; a reader drops a cursor 30 seconds after the last it heard of it. garam takes five a second from one connection and twenty from one person, and refuses what is past either with 429. A server without this route answers 404, and an editor then stops sending. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/live/cursor (the `PutCoworkCursor` operationId).
+func (c *Client) PutCoworkCursor(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PutCoworkCursorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCoworkCursorRequest(c.Server, org, coworkNodeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CatchUpCoworkLiveWithBody Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
 //
 // Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
@@ -22866,6 +22954,8 @@ func (c *Client) CatchUpCoworkLive(ctx context.Context, org Org, coworkNodeID Co
 //
 // The Yjs updates of the node made by the other editors and by bots, as server-sent events, for as long as the caller holds the response open. An update reaches the stream whichever garam-server process kept it. Each `update` event carries `data` of the JSON `CoworkLiveEvent`: the update and the revision it was kept at, which moves by one with every update. A bot that writes a whole body sends one update.
 // Two more events carry no text. A `writing` event carries a `CoworkLiveWriting`: the blocks a bot is writing and until when; the marks that hold when the stream is opened are sent first. A `page` event carries a `CoworkLivePage`: a page whose title, properties, sheet, views or place changed, this one or one that is or was directly under it, sent only where the caller may read that page, so a reader reads it again. A client passes over an event whose name it does not know.
+// A `cursor` event carries a `CoworkLiveCursor`: where a person who may edit the node is in it, as `putCoworkCursor` took it (garam-server ADR-0428). It is sent to the streams of people's own sessions alone, a bot's stream and a delegated token's getting none, and none is kept or replayed.
+// Before garam writes an event it asks again whether the caller is still accepted and may still read the node, holding the answer for one second at most, and closes the stream where it is not so or cannot be told.
 // The stream begins at the node's revision when it is opened and replays nothing, like the stream of a bot's work (`watchBot`), and it drops events for a subscriber that falls behind and marks no gap. An editor therefore reads `revision`: one that is not the previous plus one, or a stream that was cut, is made up for by the catch-up, which answers what was missed from the editor's state vector. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/live/stream (the `StreamCoworkLive` operationId).
@@ -39262,6 +39352,60 @@ func NewJoinCoworkLiveRequest(server string, org Org, coworkNodeID CoworkNodeID)
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewPutCoworkCursorRequest calls the generic PutCoworkCursor builder with application/json body
+func NewPutCoworkCursorRequest(server string, org Org, coworkNodeID CoworkNodeID, body PutCoworkCursorJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutCoworkCursorRequestWithBody(server, org, coworkNodeID, "application/json", bodyReader)
+}
+
+// NewPutCoworkCursorRequestWithBody constructs an http.Request for the PutCoworkCursor method, with any body, and a specified content type
+func NewPutCoworkCursorRequestWithBody(server string, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "node", coworkNodeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/nodes/" + pathParam1 + "/live/cursor"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -56165,6 +56309,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/live (the `JoinCoworkLive` operationId).
 	JoinCoworkLiveWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*JoinCoworkLiveResponse, error)
 
+	// PutCoworkCursorWithBodyWithResponse Say where the person is in a page or a canvas. Requires `iam:document.write`.
+	//
+	// Gives the place to the node's live streams as a `cursor` event, and keeps it nowhere (garam-server ADR-0428). Only a person's own session sends one: a bot's credential and a delegated token are refused. The sender says where and never who: garam names the person and picks their colour from the session. An editor sends its place when it moves, again every 10 seconds while its window has the focus, and no `at` when the window loses the focus or the page closes; a reader drops a cursor 30 seconds after the last it heard of it. garam takes five a second from one connection and twenty from one person, and refuses what is past either with 429. A server without this route answers 404, and an editor then stops sending. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/live/cursor (the `PutCoworkCursor` operationId).
+	PutCoworkCursorWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkCursorResponse, error)
+
+	// PutCoworkCursorWithResponse Say where the person is in a page or a canvas. Requires `iam:document.write`.
+	//
+	// Gives the place to the node's live streams as a `cursor` event, and keeps it nowhere (garam-server ADR-0428). Only a person's own session sends one: a bot's credential and a delegated token are refused. The sender says where and never who: garam names the person and picks their colour from the session. An editor sends its place when it moves, again every 10 seconds while its window has the focus, and no `at` when the window loses the focus or the page closes; a reader drops a cursor 30 seconds after the last it heard of it. garam takes five a second from one connection and twenty from one person, and refuses what is past either with 429. A server without this route answers 404, and an editor then stops sending. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/live/cursor (the `PutCoworkCursor` operationId).
+	PutCoworkCursorWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PutCoworkCursorJSONRequestBody, reqEditors ...RequestEditorFn) (*PutCoworkCursorResponse, error)
+
 	// CatchUpCoworkLiveWithBodyWithResponse Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
 	//
 	// Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
@@ -56187,6 +56349,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// The Yjs updates of the node made by the other editors and by bots, as server-sent events, for as long as the caller holds the response open. An update reaches the stream whichever garam-server process kept it. Each `update` event carries `data` of the JSON `CoworkLiveEvent`: the update and the revision it was kept at, which moves by one with every update. A bot that writes a whole body sends one update.
 	// Two more events carry no text. A `writing` event carries a `CoworkLiveWriting`: the blocks a bot is writing and until when; the marks that hold when the stream is opened are sent first. A `page` event carries a `CoworkLivePage`: a page whose title, properties, sheet, views or place changed, this one or one that is or was directly under it, sent only where the caller may read that page, so a reader reads it again. A client passes over an event whose name it does not know.
+	// A `cursor` event carries a `CoworkLiveCursor`: where a person who may edit the node is in it, as `putCoworkCursor` took it (garam-server ADR-0428). It is sent to the streams of people's own sessions alone, a bot's stream and a delegated token's getting none, and none is kept or replayed.
+	// Before garam writes an event it asks again whether the caller is still accepted and may still read the node, holding the answer for one second at most, and closes the stream where it is not so or cannot be told.
 	// The stream begins at the node's revision when it is opened and replays nothing, like the stream of a bot's work (`watchBot`), and it drops events for a subscriber that falls behind and marks no gap. An editor therefore reads `revision`: one that is not the previous plus one, or a stream that was cut, is made up for by the catch-up, which answers what was missed from the editor's state vector. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -72166,6 +72330,82 @@ func (r JoinCoworkLiveResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r JoinCoworkLiveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutCoworkCursorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutCoworkCursorResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutCoworkCursorResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutCoworkCursorResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutCoworkCursorResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r PutCoworkCursorResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutCoworkCursorResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutCoworkCursorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutCoworkCursorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutCoworkCursorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutCoworkCursorResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -96820,6 +97060,36 @@ func (c *ClientWithResponses) JoinCoworkLiveWithResponse(ctx context.Context, or
 	return ParseJoinCoworkLiveResponse(rsp)
 }
 
+// PutCoworkCursorWithBodyWithResponse Say where the person is in a page or a canvas. Requires `iam:document.write`.
+//
+// Gives the place to the node's live streams as a `cursor` event, and keeps it nowhere (garam-server ADR-0428). Only a person's own session sends one: a bot's credential and a delegated token are refused. The sender says where and never who: garam names the person and picks their colour from the session. An editor sends its place when it moves, again every 10 seconds while its window has the focus, and no `at` when the window loses the focus or the page closes; a reader drops a cursor 30 seconds after the last it heard of it. garam takes five a second from one connection and twenty from one person, and refuses what is past either with 429. A server without this route answers 404, and an editor then stops sending. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/live/cursor (the `PutCoworkCursor` operationId).
+func (c *ClientWithResponses) PutCoworkCursorWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCoworkCursorResponse, error) {
+	rsp, err := c.PutCoworkCursorWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutCoworkCursorResponse(rsp)
+}
+
+// PutCoworkCursorWithResponse Say where the person is in a page or a canvas. Requires `iam:document.write`.
+//
+// Gives the place to the node's live streams as a `cursor` event, and keeps it nowhere (garam-server ADR-0428). Only a person's own session sends one: a bot's credential and a delegated token are refused. The sender says where and never who: garam names the person and picks their colour from the session. An editor sends its place when it moves, again every 10 seconds while its window has the focus, and no `at` when the window loses the focus or the page closes; a reader drops a cursor 30 seconds after the last it heard of it. garam takes five a second from one connection and twenty from one person, and refuses what is past either with 429. A server without this route answers 404, and an editor then stops sending. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/live/cursor (the `PutCoworkCursor` operationId).
+func (c *ClientWithResponses) PutCoworkCursorWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body PutCoworkCursorJSONRequestBody, reqEditors ...RequestEditorFn) (*PutCoworkCursorResponse, error) {
+	rsp, err := c.PutCoworkCursor(ctx, org, coworkNodeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutCoworkCursorResponse(rsp)
+}
+
 // CatchUpCoworkLiveWithBodyWithResponse Receive what a page or a canvas holds that the editor does not. Requires `iam:document.write`.
 //
 // Takes the editor's Yjs state vector and answers, as one update, the edits the node's state holds that the vector does not, with the revision they bring the editor to. An editor whose stream was cut calls it before it reads the stream again, so what happened meanwhile is received once and nothing is missed. A vector Yjs cannot read is refused with 400 `cowork.live_update`; a node that is not a page or a canvas, with 400 `cowork.not_live`.
@@ -96854,6 +97124,8 @@ func (c *ClientWithResponses) CatchUpCoworkLiveWithResponse(ctx context.Context,
 //
 // The Yjs updates of the node made by the other editors and by bots, as server-sent events, for as long as the caller holds the response open. An update reaches the stream whichever garam-server process kept it. Each `update` event carries `data` of the JSON `CoworkLiveEvent`: the update and the revision it was kept at, which moves by one with every update. A bot that writes a whole body sends one update.
 // Two more events carry no text. A `writing` event carries a `CoworkLiveWriting`: the blocks a bot is writing and until when; the marks that hold when the stream is opened are sent first. A `page` event carries a `CoworkLivePage`: a page whose title, properties, sheet, views or place changed, this one or one that is or was directly under it, sent only where the caller may read that page, so a reader reads it again. A client passes over an event whose name it does not know.
+// A `cursor` event carries a `CoworkLiveCursor`: where a person who may edit the node is in it, as `putCoworkCursor` took it (garam-server ADR-0428). It is sent to the streams of people's own sessions alone, a bot's stream and a delegated token's getting none, and none is kept or replayed.
+// Before garam writes an event it asks again whether the caller is still accepted and may still read the node, holding the answer for one second at most, and closes the stream where it is not so or cannot be told.
 // The stream begins at the node's revision when it is opened and replays nothing, like the stream of a bot's work (`watchBot`), and it drops events for a subscriber that falls behind and marks no gap. An editor therefore reads `revision`: one that is not the previous plus one, or a stream that was cut, is made up for by the catch-up, which answers what was missed from the editor's state vector. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -112766,6 +113038,70 @@ func ParseJoinCoworkLiveResponse(rsp *http.Response) (*JoinCoworkLiveResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutCoworkCursorResponse parses an HTTP response from a PutCoworkCursorWithResponse call
+func ParsePutCoworkCursorResponse(rsp *http.Response) (*PutCoworkCursorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutCoworkCursorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

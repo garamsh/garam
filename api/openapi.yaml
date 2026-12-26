@@ -10686,6 +10686,17 @@ paths:
         so a reader reads it again. A client passes over an event whose
         name it does not know.
 
+        A `cursor` event carries a `CoworkLiveCursor`: where a person who
+        may edit the node is in it, as `putCoworkCursor` took it
+        (garam-server ADR-0428). It is sent to the streams of people's own
+        sessions alone, a bot's stream and a delegated token's getting
+        none, and none is kept or replayed.
+
+        Before garam writes an event it asks again whether the caller is
+        still accepted and may still read the node, holding the answer for
+        one second at most, and closes the stream where it is not so or
+        cannot be told.
+
         The stream begins at the node's revision when it is opened and
         replays nothing, like the stream of a bot's work (`watchBot`), and
         it drops events for a subscriber that falls behind and marks no
@@ -10713,6 +10724,52 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/nodes/{node}/live/cursor:
+    put:
+      operationId: putCoworkCursor
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Say where the person is in a page or a canvas. Requires `iam:document.write`.
+      description: >-
+        Gives the place to the node's live streams as a `cursor` event, and
+        keeps it nowhere (garam-server ADR-0428). Only a person's own
+        session sends one: a bot's credential and a delegated token are
+        refused. The sender says where and never who: garam names the
+        person and picks their colour from the session. An editor sends its
+        place when it moves, again every 10 seconds while its window has
+        the focus, and no `at` when the window loses the focus or the page
+        closes; a reader drops a cursor 30 seconds after the last it heard
+        of it. garam takes five a second from one connection and twenty
+        from one person, and refuses what is past either with 429. A
+        server without this route answers 404, and an editor then stops
+        sending. A node that is not a page or a canvas is refused with 400
+        `cowork.not_live`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkNode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkCursor'
+      responses:
+        '204':
+          description: The place was passed on.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -25491,6 +25548,53 @@ components:
           format: int64
           minimum: 1
           description: The revision the update was kept at.
+    CoworkCursor:
+      type: object
+      required: [connection]
+      properties:
+        connection:
+          type: string
+          format: uuid
+          description: >-
+            An ID the editor made for this open screen. It tells the
+            person's screens apart, and two people's never meet.
+        at:
+          type: string
+          format: byte
+          maxLength: 268
+          description: >-
+            A Yjs relative position in the node's `content` text, base64 of
+            200 bytes at most. Absent takes the cursor away.
+    CoworkLiveCursor:
+      type: object
+      required: [connection, person, name, color]
+      description: >-
+        The `data` of a `cursor` event of `streamCoworkLive`: where a
+        person's screen is. A later event of the same `connection`
+        replaces it.
+      properties:
+        connection:
+          type: string
+          description: >-
+            The screen the cursor is of, made by garam from the person and
+            the ID their editor sent.
+        person:
+          type: string
+          description: The GRN of the person.
+        name:
+          type: string
+          description: What a comment or a task calls the person.
+        color:
+          type: integer
+          minimum: 0
+          maximum: 5
+          description: The same for one person everywhere.
+        at:
+          type: string
+          format: byte
+          description: >-
+            The position as sent, which garam does not read. Absent says
+            the cursor is gone. A reader drops one it cannot read.
     CoworkLiveWriting:
       type: object
       required: [by, blocks, until]

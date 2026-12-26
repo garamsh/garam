@@ -141,6 +141,38 @@ test("offers only what the bot's model key allows, with no model of the engine's
   expect(options()).toEqual(["Claude Opus 5.5"]);
 });
 
+test("offers an opencode bot the models of each provider's key it was given, and none of its own", async () => {
+  const key = (provider: SecretProvider, bot: string, model: string) => ({
+    id: `${provider}-${bot}`,
+    name: "A key",
+    kind: SecretKind.KindModel,
+    provider,
+    allowedModels: [model],
+    limits: { requestsPerMinute: 0, tokensPerDay: 0 },
+    sites: [],
+    uses: [{ bot, usage: [] }],
+  });
+  await open(
+    fake(botSettings("opencode"), {
+      secrets: async () => [
+        key(SecretProvider.ProviderAnthropic, "other", "claude-sonnet-5-5"),
+        key(SecretProvider.ProviderAnthropic, "reviewer", "claude-opus-5-5"),
+        key(SecretProvider.ProviderOpenAI, "reviewer", "gpt-9"),
+      ],
+    }).core,
+  );
+
+  await unfold();
+  expect(options()).toEqual(["Claude Opus 5.5", "openai/gpt-9"]);
+});
+
+test("offers an opencode bot given no key the models it can choose a key for", async () => {
+  await open(fake(botSettings("opencode")).core);
+
+  await unfold();
+  expect(options()).toEqual(["Claude Opus 5.5", "Claude Sonnet 5.5"]);
+});
+
 test("shows nothing for an engine that offers no model and a bot that names none", async () => {
   await open(fake(botSettings("codex")).core);
 

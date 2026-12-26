@@ -43,7 +43,7 @@ func TestGaramBotDaemon_RunsAsThePersonInTheirOwnFolders(t *testing.T) {
 			"spec:\n  persona: {role: Writer}\n  agent: {harness: claude-code, auth: subscription}\n" +
 			"  workspaces: [{name: main, template: {class: standard, lifetime: Bot}}]\n",
 		"bea.yaml": "apiVersion: bot.garam.sh/v1alpha1\nkind: Bot\nmetadata: {name: bea, namespace: default}\n" +
-			"spec:\n  persona: {role: Writer}\n  agent: {harness: opencode}\n" +
+			"spec:\n  persona: {role: Writer}\n  agent: {harness: opencode, model: ollama/x}\n" +
 			"  workspaces: [{name: main, template: {class: standard, lifetime: Bot}}]\n",
 	} {
 		require.NoError(t, os.WriteFile(filepath.Join(declarations, name), []byte(manifest), 0o600))

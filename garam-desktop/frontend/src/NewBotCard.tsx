@@ -87,7 +87,7 @@ export function NewBotCard({
   // lists the core's default before. With none, the core decides.
   const engine = engines.find((each) => each.id === picked) ?? engines[0];
   // A bot not yet made holds no model key.
-  const { ids: models } = botModels(engine);
+  const { ids: models, named } = botModels(engine);
   const words = useModelWords();
   useEffect(() => {
     core.workspaceDefault().then(setWorkspace, () => setWorkspace(undefined));
@@ -106,7 +106,9 @@ export function NewBotCard({
         ? t("newBot.needsName")
         : signsInHere && !signsInWorkspace && needsSignIn
           ? t("newBot.needsSignIn")
-          : undefined;
+          : named && !model
+            ? t("newBot.needsModel")
+            : undefined;
   const ready = missing === undefined;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -146,6 +148,23 @@ export function NewBotCard({
       <BotWorkspaceSignIn core={core} bot={made} done={() => created(made)} />
     );
   }
+  const modelField = models.length > 0 && (
+    <div className="flex flex-col gap-1.5 text-sm font-medium">
+      <label htmlFor={`${form}-model`}>{t("newBot.model")}</label>
+      <ModelPicker
+        id={`${form}-model`}
+        models={models}
+        value={model}
+        unset={
+          named
+            ? undefined
+            : t("newBot.modelOwn", { engine: engine?.name ?? "" })
+        }
+        words={words}
+        onChange={setModel}
+      />
+    </div>
+  );
   const Chevron = more ? ChevronDownIcon : ChevronRightIcon;
   return (
     <div className="flex flex-col gap-4 pt-2">
@@ -186,6 +205,13 @@ export function NewBotCard({
         <p className="text-sm text-muted-foreground">{t("botSignIn.after")}</p>
       ) : signsInHere ? (
         <ClaudeLogin core={core} choose={setNeedsSignIn} />
+      ) : named ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {t("newBot.runsOnKey", { engine: engine.name })}
+          </p>
+          {modelField}
+        </>
       ) : // A bot that works apart from the PC uses no login of it.
       inWorkspace ? null : SIGNS_IN.includes(engine.id) ? (
         <div className="flex flex-col gap-2">
@@ -243,19 +269,7 @@ export function NewBotCard({
               </select>
             </label>
           )}
-          {models.length > 0 && (
-            <div className="flex flex-col gap-1.5 text-sm font-medium">
-              <label htmlFor={`${form}-model`}>{t("newBot.model")}</label>
-              <ModelPicker
-                id={`${form}-model`}
-                models={models}
-                value={model}
-                unset={t("newBot.modelOwn", { engine: engine?.name ?? "" })}
-                words={words}
-                onChange={setModel}
-              />
-            </div>
-          )}
+          {!named && modelField}
           {models.length > 0 && (
             <div className="flex flex-col gap-1.5 text-sm font-medium">
               <label htmlFor={`${form}-workerModel`}>

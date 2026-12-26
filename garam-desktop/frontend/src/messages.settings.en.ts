@@ -332,6 +332,8 @@ export const settingsEn = {
   "engine.signInFirst": "Sign in to {engine} first, from a bot’s screen.",
   "engine.signInSettings":
     "Sign in to {engine} first, under AI accounts in Settings.",
+  "engine.runsOnKey":
+    "{engine} runs on a model key, not on your login. Afterwards, choose the bot’s model and give it that model’s key.",
   "engine.signInWith": "Sign in first with",
   "engine.onThisPc": " on this PC.",
   "workspace.hostSandbox": "OS sandbox",

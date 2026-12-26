@@ -66,6 +66,7 @@ export function Transcript({
   resent,
   signInWaiting,
   limitEnds,
+  keyAlone,
   told,
   explained,
   all = entries,
@@ -95,6 +96,9 @@ export function Transcript({
   signInWaiting?: boolean;
   // When the usage limit the other waits for ends, where it does.
   limitEnds?: string;
+  // The other's engine runs on a model key alone, so one that waits for
+  // a key may need its model chosen first.
+  keyAlone?: boolean;
   // Why nothing is answered, and what to do about it, is said elsewhere.
   told?: boolean;
   // The messages that reason was said of, once it is gone.
@@ -215,7 +219,11 @@ export function Transcript({
                 ? t("transcript.usageLimitUntil", {
                     time: dayClock(limitEnds, format),
                   })
-                : t(wait)}
+                : t(
+                    wait === "transcript.noKey" && keyAlone
+                      ? "transcript.noModelOrKey"
+                      : wait,
+                  )}
             </span>
           )}
           {entry.restarted && !held && (

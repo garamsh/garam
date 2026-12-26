@@ -218,6 +218,9 @@ func (s *accessServer) specOf(c caller, t target, image string, caps workspace.C
 			spec.Labels[hostworkspace.LabelAccount] = account
 		}
 		if t.provider.Logins != nil {
+			if enginesOwnModel(c.bot.Harness, c.bot.Model) {
+				spec.Labels[hostworkspace.LabelEngineHosts] = "true"
+			}
 			if why := t.provider.Logins.Ready(t.name, c.name, c.bot.Harness, account); why != "" {
 				return spec, waiting(why)
 			}
@@ -258,9 +261,9 @@ func (s *accessServer) specOf(c caller, t target, image string, caps workspace.C
 
 // loginAccount is the engine account the Bot's workspace runs on (bot ADR 0070), empty for none. A Bot
 // whose accounts all rest or were refused waits, and has no workspace until one resumes. Where the
-// workspaces run on login folders a Bot on a model key has none, and one of an engine that keeps its
-// login among its conversations has the person's own (bot ADR 0109). Where they have no login at all a
-// Bot on no model key waits, so that none of its messages is lost to a run that cannot reach a model.
+// workspaces run on login folders a Bot on a model key has none (bot ADR 0109). Where they have no login at
+// all, or none for its engine (bot ADR 0138), a Bot on no model key waits, so that none of its messages is
+// lost to a run that cannot reach a model.
 //
 // A provider that has neither, such as the container one, is given no account: a Bot there signs in inside
 // its workspace (LOGIN-11), which the place's accounts say nothing of.
@@ -288,19 +291,17 @@ func (s *accessServer) loginAccount(c caller, t target) (string, error) {
 		c.place.LeaveEngineAccount(c.name)
 		return "", waiting("the place holds no model key for the bot, which declares that it runs on one")
 	}
-	if t.provider.Loginless {
+	keyOnly := hostworkspace.Profiles[c.bot.Harness].KeyOnly()
+	if t.provider.Loginless || keyOnly {
 		c.place.LeaveEngineAccount(c.name)
-		if needsLogin(c.bot.Harness, c.bot.Model) {
+		switch {
+		case !needsLogin(c.bot.Harness, c.bot.Model, c.bot.Subscription):
+			return "", nil
+		case keyOnly:
+			return "", waiting(noModel)
+		default:
 			return "", waiting(noLogin)
 		}
-		return "", nil
-	}
-	if t.provider.Logins.OwnLogin(c.bot.Harness) {
-		return hostworkspace.DefaultAccount, nil
-	}
-	if t.provider.Logins.LacksLogin(c.bot.Harness) && needsLogin(c.bot.Harness, c.bot.Model) {
-		c.place.LeaveEngineAccount(c.name)
-		return "", waiting(noLogin)
 	}
 	account, err := c.place.EngineAccount(c.name)
 	if errors.Is(err, ErrAuthExhausted) {
@@ -312,6 +313,9 @@ func (s *accessServer) loginAccount(c caller, t target) (string, error) {
 
 // noLogin is why a Bot waits whose workspace would have no login and no model key.
 const noLogin = "the place keeps no login for the bot, and it was given no model key"
+
+// noModel is noLogin of an engine that runs on a model key alone, whose Bot's model says which key.
+const noModel = "the bot's engine runs on a model key alone: choose its model, and give it a model key of that model's provider"
 
 // remakeHeld judges the workspace the provider holds against the spec the Bot now declares and
 // answers whether spec asks for a workspace that differs from the one held, touching nothing. The

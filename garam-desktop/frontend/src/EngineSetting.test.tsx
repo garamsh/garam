@@ -178,6 +178,22 @@ test("tells to sign in to Claude Code where the place has no login", async () =>
   expect(dialog().textContent).toContain("Sign in to Claude Code first");
 });
 
+test("says that opencode runs on a model key, and names no sign-in", async () => {
+  await open(
+    fake(botSettings(), {
+      engines: async () =>
+        catalog.map((each) => ({ ...each, installed: true })),
+    }).core,
+  );
+
+  await pick("opencode");
+
+  expect(dialog().textContent).toContain(
+    "opencode runs on a model key, not on your login.",
+  );
+  expect(dialog().textContent).not.toContain("Sign in");
+});
+
 test("gives no sign-in hint for Claude Code where the place is signed in", async () => {
   await open(fake(botSettings("codex")).core);
 

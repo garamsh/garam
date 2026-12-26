@@ -332,6 +332,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "engine.signInFirst": "먼저 봇 화면에서 {engine}에 로그인해 주세요.",
   "engine.signInSettings":
     "먼저 설정의 AI 계정에서 {engine}에 로그인해 주세요.",
+  "engine.runsOnKey":
+    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. 변경한 뒤 봇의 모델을 고르고 그 모델의 키를 주세요.",
   "engine.signInWith": "먼저 이 PC에서",
   "engine.onThisPc": "로 로그인해 주세요.",
   "workspace.hostSandbox": "OS 샌드박스",

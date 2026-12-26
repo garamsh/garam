@@ -91,9 +91,10 @@ func hostImages() map[string]string {
 }
 
 // hostEngines is each other harness's adapter and the person's own folder of the engine on this host,
-// (Profile.HostLogin: below their home, or below their XDG_DATA_HOME for a data folder). A place without
-// login folders is named only one that exists; one with them looks for it while a Bot waits. An engine with login folders is given only its records of it, and opencode runs on it (bot
-// ADR 0109 decision 9). The daemon runs as the person (ADR 0100), so their home is its own.
+// (Profile.HostLogin: below their home, or below their XDG_DATA_HOME for a data folder), which the records
+// of earlier runs are copied from. A place without login folders is named only one that exists; one with
+// them looks for it while a Bot waits. An engine that runs on a key alone is named none (bot ADR 0138). The
+// daemon runs as the person (ADR 0100), so their home is its own.
 func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
 	home, err := os.UserHomeDir()
 	if cfg.userLoginDir == "" {
@@ -102,7 +103,8 @@ func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
 	engines := map[string]hostworkspace.Engine{}
 	for _, h := range engineHarnesses {
 		e := hostworkspace.Engine{Entrypoint: []string{cfg.sandbox.acpEntrypoint, h}}
-		if login := hostworkspace.Profiles[h].HostLogin(home); err == nil && login != "" {
+		profile := hostworkspace.Profiles[h]
+		if login := profile.HostLogin(home); err == nil && login != "" && !profile.KeyOnly() {
 			if info, statErr := os.Stat(login); cfg.loginsDir != "" || statErr == nil && info.IsDir() {
 				e.LoginDir = login
 			}

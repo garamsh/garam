@@ -306,7 +306,7 @@ func TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault(t *testing.T) 
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{{
-		APIGroups: []string{"apiextensions.k8s.io"}, Resources: []string{"customresourcedefinitions"},
+		APIGroups: []string{"apiextensions.k8s.io"}, Resources: []string{definitionsResource},
 		ResourceNames: []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh"},
 		Verbs:         []string{verbGet},
 	}}

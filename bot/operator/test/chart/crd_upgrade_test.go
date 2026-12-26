@@ -49,11 +49,13 @@ spec:
 var upgraded = []string{
 	`{apiVersion: bot.garam.sh/v1alpha1, kind: WorkspaceClass, metadata: {name: standard, namespace: default},
 	  spec: {provider: agent-sandbox, resources: {cpu: 1, memory: 2Gi, disk: 2Gi}}}`,
-	`{apiVersion: bot.garam.sh/v1alpha1, kind: BotPool, metadata: {name: team, namespace: default}, spec: {maxBotsPerPod: 5}}`,
+	`{apiVersion: bot.garam.sh/v1alpha1, kind: BotPool, metadata: {name: team, namespace: default},
+	  spec: {maxBotsPerPod: 5}}`,
 	`{apiVersion: bot.garam.sh/v1alpha1, kind: Bot, metadata: {name: mira, namespace: default},
 	  spec: {persona: {role: Lead}, agent: {harness: claude-code}, pool: team,
 	    workspaces: [{name: main, template: {class: standard, lifetime: Bot}}]}}`,
-	`{apiVersion: bot.garam.sh/v1alpha1, kind: Workspace, metadata: {name: repo, namespace: default}, spec: {class: standard}}`,
+	`{apiVersion: bot.garam.sh/v1alpha1, kind: Workspace, metadata: {name: repo, namespace: default},
+	  spec: {class: standard}}`,
 	`{apiVersion: agents.x-k8s.io/v1beta1, kind: Sandbox, metadata: {name: ws-mira, namespace: default}}`,
 	`{apiVersion: v1, kind: PersistentVolumeClaim, metadata: {name: workspace-ws-mira, namespace: default},
 	  spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 2Gi}}}}`,
@@ -101,7 +103,8 @@ func TestCRDs_ReplacingTheDefinitionsOf017KeepsEveryObject(t *testing.T) {
 		}
 		return nil
 	}))
-	must(t, c.Patch(ctx, renewed, client.Apply, client.FieldOwner("garam"), client.ForceOwnership)) //nolint:staticcheck // an unstructured apply
+	must(t, c.Patch(ctx, renewed, client.Apply, //nolint:staticcheck // an unstructured apply
+		client.FieldOwner("garam"), client.ForceOwnership))
 
 	for _, manifest := range upgraded {
 		object := objectOf(t, manifest)
@@ -147,7 +150,7 @@ func definitionsIn(t *testing.T, dir string) []*apiextensionsv1.CustomResourceDe
 	if len(files) == 0 {
 		t.Fatalf("%s holds no definition", dir)
 	}
-	var out []*apiextensionsv1.CustomResourceDefinition
+	out := make([]*apiextensionsv1.CustomResourceDefinition, 0, len(files))
 	for _, file := range files {
 		data, err := os.ReadFile(file)
 		must(t, err)
@@ -182,7 +185,7 @@ func established(t *testing.T, c client.Client, name string) {
 				return nil
 			}
 		}
-		return apierrors.NewNotFound(schema.GroupResource{Resource: "customresourcedefinitions"}, name)
+		return apierrors.NewNotFound(schema.GroupResource{Resource: definitionsResource}, name)
 	}))
 }
 

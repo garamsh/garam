@@ -45,7 +45,7 @@ export function SettingsPage({
   return (
     <section
       aria-label={title}
-      className="mx-auto flex w-full max-w-220 flex-col gap-8.5"
+      className="mx-auto flex w-full max-w-220 flex-col gap-8"
     >
       <div className="flex min-h-11 items-center gap-3">
         <h1 className="screen-title">{title}</h1>

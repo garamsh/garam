@@ -2,9 +2,9 @@
 // sluice.token.v1.TokenBroker/IssueToken to its cluster's egress gateway, admits only the gateway's
 // ServiceAccount by a TokenReview, names the Bot whose workspace asks from its own objects, and asks
 // garam for the token by interface 4's connection token call (garam root ADR-0344, mvmd ADR 0174,
-// sluice ADR 0008). A connection the connector is configured to exchange itself is answered by the
-// delegation exchange of garam-server ADR-0362 under the bot's GRN instead, bound to the key the gateway
-// sent (bot ADR 0107). It stores no token and logs none.
+// sluice ADR 0008). A service the Bot's declaration names is answered by the delegation exchange of
+// garam-server ADR-0362 under the bot's GRN instead, bound to the key the gateway sent, for the audience,
+// scope and host the declaration says (garam ADR 0442 decision 12). It stores no token and logs none.
 package tokenbroker
 
 import (
@@ -57,11 +57,13 @@ type Garam interface {
 	Issue(ctx context.Context, request connection.ConnectionTokenRequest) (connection.ConnectionToken, error)
 }
 
-// Bot is a garam-owned Bot this record applied: the declaration identifier garam knows it by, its GRN and its UID.
+// Bot is a garam-owned Bot this record applied: the declaration identifier garam knows it by, its GRN, its
+// UID, and the services its declaration names, by name.
 type Bot struct {
 	DeclarationID string
 	GRN           string
 	UID           string
+	Services      map[string]Service
 }
 
 // Delegator exchanges the instance's access token and an assertion for a bot's token bound to jwk
@@ -70,14 +72,19 @@ type Delegator interface {
 	Exchange(ctx context.Context, bot string, jwk any, jkt, audience string, scope []string) (machinetoken.Delegated, error)
 }
 
-// Service is a connection the connector exchanges for itself, as garam's own API: the audience and scope
-// garam's exchange names, and where and how the gateway presents the token.
+// Service is a service a Bot's declaration names: the audience and scope garam's exchange names, and where
+// the gateway presents the token.
 type Service struct {
 	Audience string
 	Scope    []string
 	Hosts    []string
-	Header   connection.ConnectionTokenHeader
 }
+
+// The header a service takes its token by, which is bound to a key.
+const (
+	serviceHeader = "Authorization"
+	serviceScheme = "DPoP"
+)
 
 // Config is what a Broker is made from.
 type Config struct {
@@ -94,11 +101,13 @@ type Config struct {
 	// and false for any other.
 	Bot   func(namespace, name string) (Bot, bool)
 	Garam Garam
-	// Services are the connections, by name, answered by Delegation. Every other connection is asked of
-	// garam by interface 4's connection token call.
-	Services   map[string]Service
+	// Delegation answers the services the Bot's declaration names. Every other connection is asked of garam
+	// by interface 4's connection token call.
 	Delegation Delegator
-	Log        *slog.Logger
+	// OwnAudience answers whether a service of the cluster's own accepts audience, for which no service's
+	// token is asked (interface 1 SVC-2).
+	OwnAudience func(ctx context.Context, audience string) (bool, error)
+	Log         *slog.Logger
 	// Now is time.Now when nil.
 	Now func() time.Time
 }
@@ -152,14 +161,14 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 	}
 	log := b.cfg.Log.With("connection", req.GetConnection(), "namespace", sandbox.GetNamespace(),
 		"sandbox", sandbox.GetName())
-	ask, err := b.request(ctx, req, sandbox)
+	ask, services, err := b.request(ctx, req, sandbox)
 	if err != nil {
 		code := status.Code(err)
 		log.Info("a token request is refused", "code", code.String(), "error", err)
 		return nil, err
 	}
 	log = log.With("bot", ask.Bot)
-	if service, ok := b.cfg.Services[req.GetConnection()]; ok {
+	if service, ok := services[req.GetConnection()]; ok {
 		return b.delegate(ctx, log, ask, service)
 	}
 	token, err := b.cfg.Garam.Issue(ctx, ask)
@@ -179,12 +188,31 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 	}, nil
 }
 
+// refuseService answers why no token is asked for service: a declaration that names no scope or no host a
+// token could go to, or an audience of the cluster's own.
+func (b *Broker) refuseService(ctx context.Context, log *slog.Logger, service Service) error {
+	refused := status.Error(codes.PermissionDenied, "the workspace may not use the connection")
+	if service.Audience == "" || len(service.Scope) == 0 || len(service.Hosts) == 0 {
+		log.Warn("a token request is refused: the service's declaration names no audience, no scope or no host")
+		return refused
+	}
+	own, err := b.cfg.OwnAudience(ctx, service.Audience)
+	switch {
+	case err != nil:
+		log.Warn("a token request is refused: the cluster's own audiences could not be read", "error", err)
+		return status.Error(codes.Unavailable, "garam issued no token now")
+	case own:
+		log.Warn("a token request is refused: the service's audience is one of the cluster's own", "audience", service.Audience)
+		return refused
+	}
+	return nil
+}
+
 // delegate answers a service's token by the delegation exchange: the principal is the bot's GRN, and the
 // token is bound to the key the gateway sent, which a service needs (garam-server ADR-0362).
 func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.ConnectionTokenRequest, service Service) (*tokenv1.IssueTokenResponse, error) {
-	if b.cfg.Delegation == nil {
-		log.Error("a service is configured and no delegation exchange is")
-		return nil, status.Error(codes.Unavailable, "garam issued no token now")
+	if err := b.refuseService(ctx, log, service); err != nil {
+		return nil, err
 	}
 	if ask.ProofKey == nil {
 		log.Info("a token request is refused", "code", codes.InvalidArgument.String(), "error", "the service's token is bound to a key the request does not carry")
@@ -205,7 +233,7 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.
 	}
 	return &tokenv1.IssueTokenResponse{
 		AccessToken: delegated.AccessToken, ExpiresAt: timestamppb.New(expires), Hosts: service.Hosts,
-		Header:           &tokenv1.Header{Name: service.Header.Name, Scheme: service.Header.Scheme},
+		Header:           &tokenv1.Header{Name: serviceHeader, Scheme: serviceScheme},
 		UserAgentComment: comment, TokenType: delegated.TokenType,
 	}, nil
 }
@@ -248,8 +276,9 @@ func (b *Broker) admit(ctx context.Context) error {
 }
 
 // request is CTOK-1's request for the call: the Bot the Sandbox runs, where the Sandbox is one this
-// release made, with the uid named, for a garam-owned Bot this record applied (CTOK-2).
-func (b *Broker) request(ctx context.Context, req *tokenv1.IssueTokenRequest, sandbox *tokenv1.Sandbox) (connection.ConnectionTokenRequest, error) {
+// release made, with the uid named, for a garam-owned Bot this record applied (CTOK-2). It answers the Bot's
+// services beside it.
+func (b *Broker) request(ctx context.Context, req *tokenv1.IssueTokenRequest, sandbox *tokenv1.Sandbox) (connection.ConnectionTokenRequest, map[string]Service, error) {
 	notOurs := status.Error(codes.PermissionDenied, "the workspace may not use the connection")
 	ask := connection.ConnectionTokenRequest{
 		Connection: req.GetConnection(), Principal: req.GetPrincipal(),
@@ -258,36 +287,36 @@ func (b *Broker) request(ctx context.Context, req *tokenv1.IssueTokenRequest, sa
 		Bot: "-",
 	}
 	if err := connection.CheckConnectionTokenRequest(ask); err != nil {
-		return ask, status.Error(codes.InvalidArgument, "the request does not check")
+		return ask, nil, status.Error(codes.InvalidArgument, "the request does not check")
 	}
 	ws, ok, err := b.cfg.Workspace(ctx, ask.Sandbox.Namespace, ask.Sandbox.Name)
 	switch {
 	case err != nil:
-		return ask, status.Error(codes.Unavailable, "the Sandbox could not be read")
+		return ask, nil, status.Error(codes.Unavailable, "the Sandbox could not be read")
 	case !ok || ws.UID != ask.Sandbox.UID:
-		return ask, notOurs
+		return ask, nil, notOurs
 	}
 	bot, ok := b.cfg.Bot(ws.BotNamespace, ws.BotName)
 	if !ok || bot.UID != ws.BotUID {
-		return ask, notOurs
+		return ask, nil, notOurs
 	}
 	ask.Bot = bot.DeclarationID
 	if bot.GRN == "" || ask.Principal != bot.GRN {
 		// The principal is the bot's GRN (CTOK-3): a Bot with none, or a workspace asking for another
 		// principal's token, is refused.
-		return ask, notOurs
+		return ask, nil, notOurs
 	}
 	if key := req.GetProofJwk(); key != "" {
 		parsed, err := connection.ParseProofKey([]byte(key))
 		if err != nil {
-			return ask, status.Error(codes.InvalidArgument, "the proof key does not check")
+			return ask, nil, status.Error(codes.InvalidArgument, "the proof key does not check")
 		}
 		ask.ProofKey = &parsed
 	}
 	if connection.CheckConnectionTokenRequest(ask) != nil {
-		return ask, notOurs
+		return ask, nil, notOurs
 	}
-	return ask, nil
+	return ask, bot.Services, nil
 }
 
 // Refusal is garam's answer other than a token: its status and T-5 code.

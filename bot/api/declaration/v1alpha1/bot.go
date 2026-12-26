@@ -445,8 +445,8 @@ const (
 	// ReasonNoRoute is the reason of a False condition: the place holds no route for a service, and the
 	// condition's message names the services.
 	ReasonNoRoute = "NoRoute"
-	// ReasonRoutesUnreadable is the reason of a False condition: the place may not list its routes, so
-	// it can bind none (a cluster whose connector has no read of EgressRoutes).
+	// ReasonRoutesUnreadable is the reason of a False condition: the place binds a route it must list,
+	// and may not list it. A connector that names a service's connection itself lists none.
 	ReasonRoutesUnreadable = "RoutesUnreadable"
 )
 

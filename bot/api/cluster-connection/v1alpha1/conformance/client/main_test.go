@@ -36,6 +36,8 @@ const (
 	// EnvClientSecrets names the empty Secrets the client's installer creates in its release namespace
 	// before the client starts, comma-separated.
 	EnvClientSecrets = "CONFORMANCE_CLIENT_SECRETS"
+	// EnvClientConfigMaps names the empty ConfigMaps the installer creates there, the same way.
+	EnvClientConfigMaps = "CONFORMANCE_CLIENT_CONFIGMAPS"
 )
 
 var (
@@ -44,6 +46,7 @@ var (
 	kubeconfig string
 	command    []string
 	secrets    []string
+	configMaps []string
 	setupErr   error
 )
 
@@ -53,11 +56,7 @@ func TestMain(m *testing.M) {
 
 func run(m *testing.M) int {
 	command = strings.Fields(os.Getenv(EnvClient))
-	for name := range strings.SplitSeq(os.Getenv(EnvClientSecrets), ",") {
-		if name = strings.TrimSpace(name); name != "" {
-			secrets = append(secrets, name)
-		}
-	}
+	secrets, configMaps = namesIn(EnvClientSecrets), namesIn(EnvClientConfigMaps)
 	if len(command) == 0 {
 		setupErr = fmt.Errorf("%s names the client under test, and is not set", EnvClient)
 		return suite.Main(m)
@@ -205,4 +204,15 @@ func TestClient_NamesEveryTestOfConformanceMd(t *testing.T) {
 	slices.Sort(named)
 	slices.Sort(built)
 	assert.Equal(t, named, built)
+}
+
+// namesIn are the comma-separated names the environment variable env holds.
+func namesIn(env string) []string {
+	var names []string
+	for name := range strings.SplitSeq(os.Getenv(env), ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
 }

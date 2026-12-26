@@ -30,7 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
-	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 )
 
 // FieldManager is the one field manager every write is made under (ADR 0089 decision 2).
@@ -51,10 +51,8 @@ type Objects struct {
 // definitionNames are the CustomResourceDefinitions of the declared kinds, by kind: interface 1's plural
 // of each in its group.
 var definitionNames = map[string]string{
-	"Bot":            "bots.bot.garam.sh",
-	"Workspace":      "workspaces.bot.garam.sh",
-	"WorkspaceClass": "workspaceclasses.bot.garam.sh",
-	"BotPool":        "botpools.bot.garam.sh",
+	"Bot":       "bots.bot.garam.sh",
+	"Workspace": "workspaces.bot.garam.sh",
 }
 
 // ErrNotWatched is a write to a namespace the Objects do not watch, which is never sent.
@@ -216,16 +214,10 @@ func (o *Objects) WriteTrustPolicy(ctx context.Context, spec connection.TrustPol
 	return nil
 }
 
-// Routes reads the cluster's EgressRoutes from the API server: they are cluster-scoped, and the cache
+// Routes reads the cluster's ModelProviders from the API server: they are cluster-scoped, and the cache
 // holds the watched namespaces alone (REP-15).
 func (o *Objects) Routes(ctx context.Context) ([]connection.Route, error) {
-	return egressroute.List(ctx, o.direct)
-}
-
-// ConnectionRoutes reads the names of the cluster's Ready EgressRoutes backed by a connection from the
-// API server, by which a Bot's services are reached (bot ADR 0108).
-func (o *Objects) ConnectionRoutes(ctx context.Context) ([]string, error) {
-	return egressroute.ConnectionRoutes(ctx, o.direct)
+	return modelprovider.List(ctx, o.direct)
 }
 
 // Capabilities reads the RuntimeClass named class from the API server, which is cluster-scoped, and the

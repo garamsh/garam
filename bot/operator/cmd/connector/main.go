@@ -96,24 +96,18 @@ type options struct {
 	// namespaces (garam#3131).
 	tokenBrokerCANamespaces string
 	tokenBrokerCAConfigMap  string
-	// tokenBrokerServices names the connections the broker exchanges for itself, and workloadProof and
-	// workloadProofFile how the connector proves its workload to garam at that exchange (bot ADR 0107).
-	tokenBrokerServices string
-	workloadProof       string
-	workloadProofFile   string
+	// workloadProof and workloadProofFile are how the connector proves its workload to garam at the
+	// delegation exchange (bot ADR 0107).
+	workloadProof     string
+	workloadProofFile string
 	// workloadJWKSFile holds a spiffe trust domain's JWK Set, which cluster-connection WID-1 asks of the
 	// registration; a kubernetes identity reads the API server's keys itself.
 	workloadJWKSFile string
 	workspaces       workspaceOptions
 }
 
-// registerDelegation registers the flags of the broker's delegation exchange on fs.
+// registerDelegation registers the flags of garam's delegation exchange on fs.
 func (o *options) registerDelegation(fs *flag.FlagSet) {
-	fs.StringVar(&o.tokenBrokerServices, "token-broker-services", "",
-		"A JSON object of the connections the token broker exchanges for itself under garam's delegation "+
-			"exchange, by connection name: {\"<name>\":{\"audience\":\"...\",\"scope\":[\"...\"],\"hosts\":[\"...\"],"+
-			"\"header\":{\"name\":\"Authorization\",\"scheme\":\"DPoP\"}}}. Every other connection is asked of "+
-			"garam by its connection token call. Empty, there are none.")
 	fs.StringVar(&o.workloadProof, "workload-proof", workloadProofKubernetes,
 		"How the connector proves its workload to garam at the delegation exchange: "+workloadProofKubernetes+
 			" (a projected ServiceAccount token) or "+workloadProofSPIFFE+" (a JWT-SVID).")
@@ -242,7 +236,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if _, _, err := brokerDelegation(o); err != nil {
+	if _, err := workloadProof(o); err != nil {
 		return err
 	}
 	if o.rotationPeriod <= 0 {
@@ -292,16 +286,21 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	principals := &botPrincipals{}
 	announced := &announcedCapabilities{}
 	gate := capgate.New(announced.read, log)
+	bots := workspacekube.Bots{
+		Reader: objects.Reader(), Claims: objects, Release: o.releaseNamespace + "/" + o.releaseName,
+	}
+	if garamOn {
+		bots.Record = func() string { return principals.record }
+	}
 	env := workspaceEnv{
 		rest: workspaceRest, kube: workspaceKube, release: release, namespaces: namespaces,
 		keys: workspaceKeys{credentialkube.Keys{Kube: kube}}, pods: workspacekube.Pods{Kube: workspaceKube},
-		bots: workspacekube.Bots{
-			Reader: objects.Reader(), Claims: objects, Release: o.releaseNamespace + "/" + o.releaseName,
-		},
+		bots:     bots,
 		pins:     pinskube.NewStores(workspaceKube, o.releaseNamespace, pinSecrets, workspacePinsKey),
-		liveBots: liveBots, pluginStatus: pluginStatus, routes: objects,
+		liveBots: liveBots, pluginStatus: pluginStatus, providers: objects,
 		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
-		principal: principals.of, announced: gate.On, log: log,
+		serviceAudiences: serviceAudiences(o), principal: principals.of, announced: gate.On, log: log,
+		announcedInternet: func() (bool, bool) { return gate.Announced(workspaceaccess.CapabilityInternetEgress) },
 	}
 	tasks := newTaskTools(o.toolRelayAddress, &env)
 	workspaces, err := workspaceAccess(ctx, o.workspaces, env)
@@ -336,7 +335,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if garam != nil {
 		env := garamEnv{link: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
 			release: release, log: log, keys: botkube.Keys{Kube: kube}, principals: principals, announced: announced, gate: gate,
-			bots: env.bots, tasks: tasks}
+			serviceAudiences: env.serviceAudiences, bots: env.bots, tasks: tasks}
 		if err := connectGaram(ctx, o, env, &tokenConfig, group); err != nil {
 			return err
 		}
@@ -452,6 +451,8 @@ type garamEnv struct {
 	// connector's functions the cluster's announced capabilities turn on (REP-16, ADR 0356).
 	announced *announcedCapabilities
 	gate      *capgate.Gate
+	// serviceAudiences are the audiences no Bot's service may name.
+	serviceAudiences []string
 	// bots reads the cluster's Bots, and tasks is bound to them and garam where the tools are served.
 	bots  workspaceaccess.Bots
 	tasks *taskTools
@@ -480,6 +481,13 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		return err
 	}
 	env.log.Info("connected", "cluster", link.Cluster())
+	// The manager runs the Bots of this record alone (garam ADR 0442 decision 14).
+	published := botkube.TrustStore{
+		Kube: env.kube, Namespace: o.releaseNamespace, Name: o.trustConfigMap, Key: declaration.RecordKey,
+	}
+	if err := published.Publish(ctx, []byte(link.Cluster())); err != nil {
+		return fmt.Errorf("publish the cluster's record: %w", err)
+	}
 	senders, err := serviceAccounts("usage-senders", o.usageSenders)
 	if err != nil {
 		return err
@@ -513,7 +521,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		return errors.New("--garam-audience is empty while garam is on: a bot's token names garam's issuer identifier")
 	}
 	// The process's token is garam's delegation for the bot, bound to the key of its proof (bot ADR 0108).
-	_, processWorkload, err := brokerDelegation(o)
+	processWorkload, err := workloadProof(o)
 	if err != nil {
 		return err
 	}
@@ -555,14 +563,11 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		env.log.Info("the egress gateways' usage is taken", "senders", senders)
 	}
 	if len(brokerSenders) > 0 {
-		services, _, err := brokerDelegation(o)
-		if err != nil {
-			return err
-		}
 		broker := tokenBroker(o, o.workspaces, brokerEnv{
 			kube: env.kube, dynamic: dynamicClient, release: env.release, declarations: declarations,
-			garamURL: o.garamURL, garam: link.Client(), log: env.log, record: string(link.Cluster()), services: services,
-			delegation: delegation,
+			garamURL: o.garamURL, garam: link.Client(), log: env.log, record: string(link.Cluster()),
+			delegation:  delegation,
+			ownAudience: ownAudiences(env.serviceAudiences, env.keys),
 		}, brokerSenders)
 		tokens.Beside = besideWith(tokens.Beside, tokenbroker.PathPrefix, broker)
 		env.log.Info("the app connection token broker is served", "senders", brokerSenders)

@@ -59,7 +59,7 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 
 		return v1alpha1.Workspace{}, false, fmt.Errorf("create sandbox %s: %w", name, err)
 	}
-	if err := p.putPolicy(ctx, created, boundRoutes(spec), spec.GatewayHosts); err != nil {
+	if err := p.putPolicy(ctx, created, spec, spec); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
 	ws, err := p.Get(ctx, name)
@@ -86,7 +86,7 @@ func isMachineLimit(err error) bool {
 func refuseUnserved(spec v1alpha1.Spec) error {
 	switch {
 	case len(spec.Egress) > 0:
-		return fmt.Errorf("%w: egress rules (NET-1): a Sandbox leaves by its routes' EgressPolicy alone", v1alpha1.ErrUnsupported)
+		return fmt.Errorf("%w: egress rules (NET-1): a Sandbox leaves by its EgressPolicy alone", v1alpha1.ErrUnsupported)
 	case len(spec.SocketDirs) > 0:
 		return fmt.Errorf("%w: socket directories: a Sandbox runs on a node, not on the caller's host", v1alpha1.ErrUnsupported)
 	case spec.FromSnapshot != "":
@@ -121,7 +121,7 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 	}
 	// The policy is written again even for the same spec, so one a failed Create left unwritten is
 	// written by the next.
-	if err := p.putPolicy(ctx, existing, boundRoutes(spec), spec.GatewayHosts); err != nil {
+	if err := p.putPolicy(ctx, existing, held, spec); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
 	if v1alpha1.SameSpec(held, spec) {
@@ -418,11 +418,30 @@ func (p *Provider) List(ctx context.Context) ([]v1alpha1.Workspace, error) {
 			continue
 		}
 		if err != nil {
-			return nil, err
+			p.cfg.Log.Warn("a Sandbox whose record of its workspace cannot be read is left out of the list",
+				"sandbox", sandbox.GetName(), "error", err)
+			continue
 		}
 		out = append(out, workspaceOf(name, spec, sandbox))
 	}
 	slices.SortFunc(out, func(a, b v1alpha1.Workspace) int { return strings.Compare(string(a.Name), string(b.Name)) })
+
+	return out, nil
+}
+
+// Labels returns the labels of every workspace of the provider's namespace, by name. It reads no record, so
+// a workspace List leaves out is among them.
+func (p *Provider) Labels(ctx context.Context) (map[v1alpha1.Name]map[string]string, error) {
+	list, err := p.resource().List(ctx, metav1.ListOptions{LabelSelector: labelWorkspace})
+	if err != nil {
+		return nil, fmt.Errorf("list sandboxes: %w", err)
+	}
+	out := make(map[v1alpha1.Name]map[string]string, len(list.Items))
+	for i := range list.Items {
+		if labels := list.Items[i].GetLabels(); labels[labelWorkspace] == list.Items[i].GetName() {
+			out[v1alpha1.Name(list.Items[i].GetName())] = labels
+		}
+	}
 
 	return out, nil
 }

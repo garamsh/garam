@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -40,15 +41,16 @@ type liveChannelEnv struct {
 }
 
 // liveChannel builds the live channel's configuration (operator ADR 0117), or answers nil where it is
-// off: the agent-sandbox place off, or no node API credential given. The node API's two files are
-// given together or not at all.
+// off: the agent-sandbox place off, or no node API credential given. The node API's two files and
+// its audience are given together or not at all.
 func liveChannel(o workspaceOptions, env liveChannelEnv) (*livechannel.Config, error) {
+	given := []string{o.sandboxNodeCredentialFile, o.sandboxNodeCAFile, o.sandboxNodeAudience}
 	switch {
-	case o.sandboxNodeCredentialFile == "" && o.sandboxNodeCAFile == "":
+	case !slices.ContainsFunc(given, func(value string) bool { return value != "" }):
 		return nil, nil
-	case o.sandboxNodeCredentialFile == "" || o.sandboxNodeCAFile == "":
-		return nil, errors.New("--agent-sandbox-node-api-credential-file and --agent-sandbox-node-api-ca-file are " +
-			"given together or not at all")
+	case slices.Contains(given, ""):
+		return nil, errors.New("--agent-sandbox-node-api-credential-file, --agent-sandbox-node-api-ca-file and " +
+			"--agent-sandbox-node-api-audience are given together or not at all")
 	case o.sandboxNamespace == "":
 		return nil, nil
 	}

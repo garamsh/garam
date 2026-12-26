@@ -2587,7 +2587,7 @@ ADRs:
   part; accepted (#2954)
 - [0341](./adr/0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)
   — an organization registers its model routes and their keys on its
-  own cluster as mvmd `EgressRoute`s, and garam never receives a key:
+  own cluster as `ModelProvider`s, and garam never receives a key:
   the model-key API, CLI, console input, sealing and stored values go;
   the connector reports each route by name, hosts, model API and state
   (cluster-connection REP-15), `listModelRoutes` lists them, a bot

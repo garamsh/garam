@@ -358,6 +358,12 @@ export interface Sheet {
     "drawer"?: boolean | null;
 
     /**
+     * AsTemplate marks the page a template (ADR-0436). It is said when the
+     * page is made and no write after changes it: see [Sheet.Keep].
+     */
+    "asTemplate"?: boolean;
+
+    /**
      * Own are the properties this page alone has, which its children
      * do not. A write that leaves them out keeps them and an empty list
      * takes them away: see [Sheet.Keep].

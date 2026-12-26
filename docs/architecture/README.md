@@ -3158,6 +3158,11 @@ ADRs:
   with the tabs Doing, Skills and Settings, and the panel beside a chat
   stays, with a line of the bot's skills; supersedes in part 0365;
   accepted, built
+- [0436](./adr/0436-a-cowork-template-is-a-page-whose-sealed-sheet-says-so-saved-from-any-page-a-person-reads-and-listed-only-where-a-page-is-started.md)
+  — a Cowork template is a page whose sealed sheet says so, saved by a
+  person from any page they read, narrowed to its maker, and left out of
+  the tree, lists, search and live notices by the server; accepted, not
+  built
 - [0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)
   — a Cowork page's columns, note and collection place are marked lines
   of its one Markdown body; a mark that is part of no group is an

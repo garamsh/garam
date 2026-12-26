@@ -77,6 +77,10 @@ var (
 			"property and a calendar places by a date property", nil)
 	ErrFolder = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.folder",
 		"a folder is a page, and not under a file, the skills or the bots' memory", nil)
+	// ErrTemplate refuses a page under or moved under a template, and a
+	// template made of a page that may not be saved as one (ADR-0436).
+	ErrTemplate = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.template",
+		"a template holds no pages, and a file page or a page garam keeps is not saved as one", nil)
 	// Deprecated: ErrDrawer is [ErrFolder] under its code from before
 	// ADR-0439: see [UnderOldName].
 	ErrDrawer = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.drawer",

@@ -12,11 +12,13 @@ import (
 	"io/fs"
 	"log"
 	"log/slog"
+	"net/url"
 	"os"
 	"os/signal"
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -362,6 +364,7 @@ func main() {
 			}
 		}
 	}()
+	options.KeyBindings = pageKeys(runtime.GOOS)
 	handKey := fileserve.Shut(&options, files.Origin())
 	wails = application.New(options)
 	window = wails.Window.NewWithOptions(placed(windowOptions(), handed))
@@ -440,7 +443,7 @@ const keyringWatch = 5 * time.Second
 func windowOptions() application.WebviewWindowOptions {
 	return application.WebviewWindowOptions{
 		Title:  "garam",
-		URL:    "/",
+		URL:    pageURL(runtime.GOOS, os.Getenv),
 		Width:  1100,
 		Height: 750,
 		// Narrower, Settings' list leaves its page too little room beside
@@ -448,6 +451,32 @@ func windowOptions() application.WebviewWindowOptions {
 		MinWidth:  900,
 		MinHeight: 600,
 	}
+}
+
+// pageURL is the window's page. On Linux its address says that the
+// engine is WebKitGTK and what GTK draws the window over, since both end
+// a drag in ways of their own (frontend/src/webkit-drags.ts).
+func pageURL(goos string, getenv func(string) string) string {
+	if goos != "linux" {
+		return "/"
+	}
+	backend, _, _ := strings.Cut(getenv("GDK_BACKEND"), ",")
+	if backend == "" && getenv("WAYLAND_DISPLAY") == "" {
+		backend = "x11"
+	}
+	return "/?webkitgtk=" + url.QueryEscape(cmp.Or(backend, "wayland"))
+}
+
+// pageKeys are the keys that Wails acts on by itself unless they are
+// bound. On Linux it takes back writing at each Ctrl+Z, also where the
+// page took back something else, so the page does it alone
+// (frontend/src/undo-writing.ts).
+func pageKeys(goos string) map[string]func(application.Window) {
+	if goos != "linux" {
+		return nil
+	}
+	left := func(application.Window) {}
+	return map[string]func(application.Window){"Ctrl+Z": left, "Ctrl+Shift+Z": left}
 }
 
 // notices are what the core shows on the screen: a personal bot opening

@@ -322,6 +322,11 @@ export function useDrag({
     };
   };
 
+  // An engine may not say that a line's drag was given up, so what is
+  // over the page is asked for, not what was taken up last.
+  const lifted = (e: ReactDrag) =>
+    e.dataTransfer.types.includes(LINE_DRAG) ? drag : null;
+
   const dropLine = (near: string, after: boolean, side?: Side) => {
     const blocks = side
       ? beside(page.blocks, drag!.id, near, side, viewer)
@@ -338,6 +343,7 @@ export function useDrag({
       setDrag({ id });
     },
     over: (e: ReactDrag, b: Block) => {
+      const drag = lifted(e);
       if (!drag) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
@@ -347,7 +353,7 @@ export function useDrag({
         setDrag({ ...drag, over: to, after, side });
     },
     drop: (e: ReactDrag, b: Block) => {
-      if (!drag) return;
+      if (!lifted(e)) return;
       e.preventDefault();
       const { after, side } = landing(e, b);
       setDrag(null);
@@ -355,11 +361,12 @@ export function useDrag({
     },
     // Between two rows a line lands where the mark shows it would.
     overGap: (e: ReactDrag) => {
-      if (!drag?.over || e.defaultPrevented) return;
+      if (!lifted(e)?.over || e.defaultPrevented) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
     },
     dropGap: (e: ReactDrag) => {
+      const drag = lifted(e);
       if (!drag?.over || e.defaultPrevented) return;
       e.preventDefault();
       setDrag(null);

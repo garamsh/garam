@@ -102,6 +102,29 @@ func TestSkillAdmin_ReadsASkillItsVersionsAndWhatWaits(t *testing.T) {
 	}}, waiting)
 }
 
+// The screens offer applying to whom the server answers versions, so the
+// empty list of a skill never applied reaches them as a list.
+func TestSkillAdmin_KeepsTheEmptyVersionsOfASkillNeverApplied(t *testing.T) {
+	for name, answered := range map[string]string{
+		"one who may apply": `,"versions":[]`,
+		"one who may not":   ``,
+	} {
+		t.Run(name, func(t *testing.T) {
+			skills, _ := skillsFake(t, func(w http.ResponseWriter, _ *http.Request) {
+				reply(w, http.StatusOK, `{"id":"k1","name":"Review","summary":"","on":false,"page":"here"`+answered+`}`)
+			})
+
+			detail, err := skills.Skill(t.Context(), kim, "acme", "k1")
+			require.NoError(t, err)
+			sent, err := json.Marshal(detail)
+			require.NoError(t, err)
+
+			assert.Equal(t, answered != "", strings.Contains(string(sent), `"versions":[]`), string(sent))
+			assert.Equal(t, answered != "", strings.Contains(string(sent), `"versions"`), string(sent))
+		})
+	}
+}
+
 func TestSkillAdmin_SendsEachStep(t *testing.T) {
 	off, seen, version := false, 2, 1
 	for name, step := range map[string]struct {

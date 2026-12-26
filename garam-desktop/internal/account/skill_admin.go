@@ -123,6 +123,7 @@ func (a SkillAdmin) Skill(ctx context.Context, account, org, id string) (organiz
 		}
 	}
 	if s.Versions != nil {
+		detail.Versions = []organization.SkillApplied{}
 		for _, v := range *s.Versions {
 			detail.Versions = append(detail.Versions, organization.SkillApplied{
 				Version: v.Version, AppliedBy: v.AppliedBy, AppliedAt: moment(v.AppliedAt),

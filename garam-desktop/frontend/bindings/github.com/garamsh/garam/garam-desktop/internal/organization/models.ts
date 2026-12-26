@@ -422,6 +422,10 @@ export interface SkillDetail {
      * Draft is absent where the account may not read the page.
      */
     "draft"?: SkillDraft | null;
+
+    /**
+     * Empty, and present, for who may apply a skill never applied.
+     */
     "versions"?: SkillApplied[] | null;
 }
 

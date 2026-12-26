@@ -100,7 +100,8 @@ type SkillDetail struct {
 	Skill
 	// Draft is absent where the account may not read the page.
 	Draft    *SkillDraft    `json:"draft,omitempty"`
-	Versions []SkillApplied `json:"versions,omitempty"`
+	// Empty, and present, for who may apply a skill never applied.
+	Versions []SkillApplied `json:"versions,omitzero"`
 }
 
 // SkillApplication puts the page's text in use. Seen is the version in

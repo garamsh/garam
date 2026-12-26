@@ -176,6 +176,7 @@ REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), RE
 Release 0.20.0 (garam ADR-0442):
 
 - **DECL-7, REP-7 and REP-12, two kinds in place of four.** The declared kinds are Bot and Workspace, as interface 1 removes WorkspaceClass and BotPool in its release 0.18.0. A client of 0.19.0 or earlier may still report an object of a removed kind, which a server of 0.20.0 refuses (REP-7), and a server of 0.19.0 or earlier may still send one, which a client of 0.20.0 reports as `invalid` (DECL-12). So a record's client moves to 0.20.0 before its server does.
+- **DECL-7 and DECL-12, an earlier server's workspace class.** Interface 1's release 0.18.0 also removes a template's and a Workspace's `class`, and a server of 0.19.0 or earlier still writes both. While such a server may be in use, a client of 0.20.0 takes each of the two out of a declaration's object before it holds the object to interface 1's SCH-3, and applies and reports the rest as it does any other. It MAY write a value it took out where the cluster's installed definition still requires one. It still refuses every other field the schema does not name. This exception is for the change from 0.19.0 alone, and a later release removes it.
 
 Release 0.19.0 (garam ADR-0386):
 

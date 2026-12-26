@@ -180,6 +180,7 @@ A record or a title below that says `sherlock` names the in-house agent and its 
 | `adr/0131-keep-the-keys-credentials-are-pinned-to-in-secrets-so-a-restarted-connector-takes-the-credentials-issued-before-it.md` | Keep the keys credentials are pinned to in Secrets, so a restarted connector takes the credentials issued before it | accepted; supersedes in part ADR-0097 and ADR-0099; amends ADR-0091 decision 2 |
 | `adr/0132-name-the-bot-of-a-usage-event-by-the-uid-of-its-workspaces-pod-from-the-releases-pods-the-connector-lists.md` | Name the Bot of a usage event by the UID of its workspace's Pod, from the release's Pods the connector lists | accepted; supersedes in part ADR-0119 |
 | `adr/0133-release-h-m-l-and-its-dev-and-rc.md` | Release `H.M.L` and its `-dev.N` and `-rc.N` | accepted; supersedes ADR-0130 |
+| `adr/0135-read-past-the-workspace-class-an-earlier-garam-server-writes-so-each-step-of-the-upgrade-keeps-every-bot-running.md` | Read past the workspace class an earlier garam-server writes, so each step of the upgrade keeps every bot running | accepted; supersedes in part garam's root ADR-0442, decision 16 |
 
 ### A note on ADR-0083
 

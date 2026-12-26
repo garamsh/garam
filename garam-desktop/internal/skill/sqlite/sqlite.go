@@ -41,7 +41,7 @@ func (r *Repository) List(ctx context.Context) (_ []skill.Skill, err error) {
 		return nil, fmt.Errorf("read what is turned off: %w", err)
 	}
 	rows, err := tx.QueryContext(ctx,
-		"SELECT id, name, summary, body, sha256, kind, source_url, source_path, source_commit, source_version, "+
+		"SELECT id, name, summary, body, sha256, kind, source_id, source_url, source_path, source_commit, source_version, "+
 			"author, license, license_text, left_out, all_bots, all_off, created_at, changed_at FROM skills ORDER BY created_at, id")
 	if err != nil {
 		return nil, fmt.Errorf("read the skills: %w", err)
@@ -51,7 +51,7 @@ func (r *Repository) List(ctx context.Context) (_ []skill.Skill, err error) {
 	for rows.Next() {
 		var s skill.Skill
 		var created, changed int64
-		if err := rows.Scan(&s.ID, &s.Name, &s.Summary, &s.Body, &s.SHA256, &s.Kind, &s.Source.URL, &s.Source.Path,
+		if err := rows.Scan(&s.ID, &s.Name, &s.Summary, &s.Body, &s.SHA256, &s.Kind, &s.Source.ID, &s.Source.URL, &s.Source.Path,
 			&s.Source.Commit, &s.Source.Version, &s.Source.Author, &s.Source.License, &s.Source.LicenseText,
 			&s.Source.Left, &s.AllBots, &s.AllOff, &created, &changed); err != nil {
 			return nil, fmt.Errorf("read a skill: %w", err)
@@ -88,10 +88,10 @@ func botsOf(ctx context.Context, tx *sql.Tx, query string) (_ map[string][]strin
 func (r *Repository) Add(ctx context.Context, s skill.Skill) error {
 	return r.write(ctx, "keep the skill "+s.ID, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx,
-			"INSERT INTO skills (id, name, summary, body, sha256, kind, source_url, source_path, source_commit, "+
+			"INSERT INTO skills (id, name, summary, body, sha256, kind, source_id, source_url, source_path, source_commit, "+
 				"source_version, author, license, license_text, left_out, all_bots, created_at, changed_at) "+
-				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			s.ID, s.Name, s.Summary, s.Body, s.SHA256, s.Kind, s.Source.URL, s.Source.Path, s.Source.Commit,
+				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			s.ID, s.Name, s.Summary, s.Body, s.SHA256, s.Kind, s.Source.ID, s.Source.URL, s.Source.Path, s.Source.Commit,
 			s.Source.Version, s.Source.Author, s.Source.License, s.Source.LicenseText, s.Source.Left, s.AllBots,
 			s.CreatedAt.UnixMilli(), s.ChangedAt.UnixMilli()); err != nil {
 			return err
@@ -104,10 +104,11 @@ func (r *Repository) Add(ctx context.Context, s skill.Skill) error {
 func (r *Repository) Update(ctx context.Context, s skill.Skill) error {
 	return r.write(ctx, "change the skill "+s.ID, func(tx *sql.Tx) error {
 		return one(tx.ExecContext(ctx,
-			"UPDATE skills SET name = ?, summary = ?, body = ?, sha256 = ?, source_url = ?, source_path = ?, "+
+			"UPDATE skills SET name = ?, summary = ?, body = ?, sha256 = ?, source_id = ?, source_url = ?, source_path = ?, "+
 				"source_commit = ?, source_version = ?, author = ?, license = ?, license_text = ?, left_out = ?, "+
 				"changed_at = ? WHERE id = ?",
-			s.Name, s.Summary, s.Body, s.SHA256, s.Source.URL, s.Source.Path, s.Source.Commit, s.Source.Version,
+			s.Name, s.Summary, s.Body, s.SHA256, s.Source.ID, s.Source.URL, s.Source.Path, s.Source.Commit,
+			s.Source.Version,
 			s.Source.Author, s.Source.License, s.Source.LicenseText, s.Source.Left, s.ChangedAt.UnixMilli(), s.ID))
 	})
 }

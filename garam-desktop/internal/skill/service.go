@@ -2,14 +2,17 @@ package skill
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/skilltext"
 )
 
@@ -314,5 +317,19 @@ func (s *service) fit(ctx context.Context, all []Skill, id string, t Target) (Ta
 func checked(d Draft) (Draft, error) {
 	d.Name, d.Summary = strings.TrimSpace(d.Name), strings.TrimSpace(d.Summary)
 	d.Body = strings.ReplaceAll(d.Body, "\r\n", "\n")
-	return d, skilltext.Check(skilltext.Text{Name: d.Name, Summary: d.Summary, Body: d.Body})
+	return d, Refused(skilltext.Check(skilltext.Text{Name: d.Name, Summary: d.Summary, Body: d.Body}))
+}
+
+// Refused answers err, a refusal of lib/skilltext, with the code the
+// page words it by.
+func Refused(err error) error {
+	var text *skilltext.Error
+	switch {
+	case !errors.As(err, &text):
+		return err
+	case text.Line > 0:
+		return errorx.WrapWithCode(err, "skill.textLine", "the skill is refused",
+			map[string]string{"line": strconv.Itoa(text.Line)})
+	}
+	return errorx.WrapWithCode(err, "skill.text", "the skill is refused", nil)
 }

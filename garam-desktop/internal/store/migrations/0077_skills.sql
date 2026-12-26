@@ -9,6 +9,9 @@ CREATE TABLE skills (
     body TEXT NOT NULL,
     sha256 TEXT NOT NULL,
     kind TEXT NOT NULL CHECK (kind IN ('own', 'file', 'github', 'public')),
+    -- The public list's ID of the skill, by which a newer version of it
+    -- is found.
+    source_id TEXT NOT NULL DEFAULT '',
     source_url TEXT NOT NULL DEFAULT '',
     source_path TEXT NOT NULL DEFAULT '',
     source_commit TEXT NOT NULL DEFAULT '',

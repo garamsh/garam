@@ -138,7 +138,7 @@ func TestRefused(t *testing.T) {
 func TestTakeNew_TakesTheTextThatWasSeen(t *testing.T) {
 	s, _ := open(t)
 	source := skill.Source{
-		URL: "https://github.com/a/b", Path: "c/SKILL.md", Commit: strings.Repeat("a", 40), Version: 1,
+		ID: "mail-reply", URL: "https://github.com/a/b", Path: "c/SKILL.md", Commit: strings.Repeat("a", 40), Version: 1,
 		Author: "A", License: "Apache-2.0", LicenseText: "text", Left: 2,
 	}
 	added, err := s.Add(t.Context(), skill.Content{Draft: draft("old"), Kind: skill.KindPublic, Source: source}, skill.Target{AllBots: true})

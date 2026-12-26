@@ -77,6 +77,10 @@ export interface Skill {
  * what was added.
  */
 export interface Source {
+    /**
+     * ID is the public list's ID of a skill taken from it.
+     */
+    "id": string;
     "url": string;
     "path": string;
     "commit": string;

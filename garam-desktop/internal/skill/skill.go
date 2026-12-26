@@ -35,6 +35,8 @@ const (
 // with the text, so that a later version of the source can be told from
 // what was added.
 type Source struct {
+	// ID is the public list's ID of a skill taken from it.
+	ID      string `json:"id"`
 	URL     string `json:"url"`
 	Path    string `json:"path"`
 	Commit  string `json:"commit"`
@@ -96,14 +98,14 @@ var (
 	// ErrKind is a text of no kind that is added.
 	ErrKind = errorx.New(errorx.KindInvalidArgument, "a skill is added from a file, a GitHub address or the public list")
 	// ErrChanged is a new version other than the one the person saw.
-	ErrChanged = errorx.NewWithReason(errorx.KindAlreadyExists, errorx.Reason{Code: "skill.changed"},
-		"the text is not the one that was shown")
+	ErrChanged = errorx.NewWithCode(errorx.KindFailedPrecondition, "skill.changed",
+		"the text is not the one that was shown", nil)
 	// ErrTooMany is one skill over MaxSkills.
-	ErrTooMany = errorx.NewWithReason(errorx.KindInvalidArgument, errorx.Reason{Code: "skill.tooMany"},
-		"you keep as many skills as can be kept")
+	ErrTooMany = errorx.NewWithCode(errorx.KindInvalidArgument, "skill.tooMany",
+		"you keep as many skills as can be kept", nil)
 	// ErrBotFull is a skill one of whose bots is given MaxForABot.
-	ErrBotFull = errorx.NewWithReason(errorx.KindInvalidArgument, errorx.Reason{Code: "skill.botFull"},
-		"a bot is given as many skills as it can be")
+	ErrBotFull = errorx.NewWithCode(errorx.KindInvalidArgument, "skill.botFull",
+		"a bot is given as many skills as it can be", nil)
 	// ErrNotABot is a target that is no bot of the person's own.
 	ErrNotABot = errorx.New(errorx.KindInvalidArgument, "a skill is given to bots of your own")
 )

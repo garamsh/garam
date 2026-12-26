@@ -2,6 +2,7 @@ import { linkTo } from "../../lib/references";
 import type { Block, BlockType } from "../port/model";
 import { block, plain } from "./blocks";
 import { inlineIn, inlineOut, type Run, runsIn } from "./inline";
+import { markOf, MARKS } from "./columns";
 
 // A page's body as the server keeps it: one Markdown text (garam-server
 // ADR 0356 decision 8, a Y.Text). The editor's lines are a view of that
@@ -19,6 +20,7 @@ const LINE: [RegExp, BlockType, ((m: RegExpMatchArray) => Partial<Block>)?][] =
     [/^-\s\[( |x)\]\s([^]*)$/, "todo", (m) => ({ checked: m[1] === "x" })],
     [/^[-*]\s([^]*)$/, "bullet"],
     [/^\d+[.)]\s([^]*)$/, "number"],
+    [/^>\s\[!note\](?:\s|$)([^]*)$/, "note"],
     [/^>\s([^]*)$/, "quote"],
   ];
 
@@ -40,6 +42,8 @@ function readLine(markdown: string): Said {
   const question = /^\[\]\(question:([^()\s]+)\)$/.exec(line);
   if (question) return { type: "question", text: "", ref: question[1] };
   if (/^<!-- bot .*-->$/.test(line)) return { type: "hidden", text: "" };
+  const mark = markOf(line);
+  if (mark) return { type: mark, text: "" };
   for (const [pattern, type, extra] of LINE) {
     const m = pattern.exec(line);
     if (m) return { type, text: inlineIn(m[m.length - 1]), ...extra?.(m) };
@@ -50,7 +54,7 @@ function readLine(markdown: string): Said {
 // The kinds of line that go on after a line break. Two spaces before
 // the end of a line are Markdown's break, and the next one is the same
 // line's.
-const BREAKS: BlockType[] = ["p", "bullet", "number", "todo", "quote"];
+const BREAKS: BlockType[] = ["p", "bullet", "number", "todo", "quote", "note"];
 const breaksOff = (line: string) => /\S.* {2}\r?$/.test(line);
 const goesOn = (line: string) =>
   line.trim() !== "" && ["p", "page"].includes(readLine(line).type);
@@ -126,6 +130,12 @@ function writeLine(
       return `- [${b.checked ? "x" : " "}] ${text}`;
     case "quote":
       return `> ${text}`;
+    case "note":
+      return `> [!note] ${text}`;
+    case "columns":
+    case "column":
+    case "columnsEnd":
+      return MARKS[b.type];
     case "divider":
       return "---";
     case "page":
@@ -298,7 +308,7 @@ function commonLines(a: string[], b: string[]): Map<number, number> {
 }
 
 // What a line says without the marker that makes its kind.
-const MARKER = /^(#{1,3}|[-*]( \[[ x]\])?|\d+[.)]|>)\s/;
+const MARKER = /^(#{1,3}|[-*]( \[[ x]\])?|\d+[.)]|>( \[!note\])?)\s/;
 const unmarked = (line: string) => line.replace(MARKER, "").trim();
 
 // How many characters two lines both begin and end with.

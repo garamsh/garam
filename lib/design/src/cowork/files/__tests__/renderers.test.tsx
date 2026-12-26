@@ -91,6 +91,18 @@ describe("markdown", () => {
   });
 });
 
+describe("a markdown note and columns", () => {
+  it("draws the note without its marker and no mark of the columns", async () => {
+    const body =
+      "> [!note] key\n<!-- columns -->\nleft\n<!-- column -->\nright\n<!-- /columns -->";
+    vi.stubGlobal("fetch", async () => new Response(body));
+    shown("a.md", "text/markdown", body.length);
+    await screen.findByText("right");
+    expect(screen.getByRole("document").textContent).toBe("keyleftright");
+    expect(screen.getByRole("document").children).toHaveLength(3);
+  });
+});
+
 describe("a markdown to-do", () => {
   it("is drawn with the editor's box, which cannot be ticked", async () => {
     vi.stubGlobal("fetch", answer("- [x] done\n- [ ] left"));

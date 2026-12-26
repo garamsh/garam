@@ -14,6 +14,7 @@ import {
 } from "react";
 
 import { offsetIn, placeCaret } from "../editor/caret";
+import { beside, settle } from "../editor/columns";
 import { pageBack } from "../editor/undo";
 import { sameLines } from "../page/rebase";
 import type { Block, Page } from "../port/model";
@@ -90,6 +91,18 @@ function offsetAt(line: HTMLElement, x: number, y: number) {
     : (line.textContent ?? "").length;
 }
 
+type Side = "left" | "right";
+
+// The side of a row a point is at, near enough to its edge to mean a
+// column there.
+function sideAt(row: Element, x: number): Side | undefined {
+  const box = row.getBoundingClientRect();
+  if (!box.width) return undefined;
+  const near = Math.min(Math.max(box.width * 0.15, 32), 96);
+  if (x < box.left + near) return "left";
+  return x > box.right - near ? "right" : undefined;
+}
+
 // The drags of a page's lines: what each takes up, what letting go
 // writes, and the Ctrl+Z that takes it back.
 export function useDrag({
@@ -111,6 +124,8 @@ export function useDrag({
     id: string;
     over?: string;
     after?: boolean;
+    // Set where the line would make a column, on that side of the other.
+    side?: Side;
   } | null>(null);
   const title = useContext(TitleContext);
   const held = useRef<Held | null>(null);
@@ -121,7 +136,8 @@ export function useDrag({
     if (next.title !== page.title) title!.write(next);
     else setBlocks(next.blocks);
   };
-  const change = (next: Words) => {
+  const change = (made: Words) => {
+    const next = { ...made, blocks: settle(page.blocks, made.blocks) };
     changes.current.push({ page: page.id, before: words(), after: next });
     write(next);
   };
@@ -292,8 +308,24 @@ export function useDrag({
     };
   }, [root]);
 
-  const dropLine = (near: string, after: boolean) => {
-    const blocks = moveLine(page.blocks, drag!.id, near, after);
+  // Where a line let go on a row would go: to a side of it where a
+  // column can be made there, else above or below.
+  const landing = (e: ReactDrag, b: Block) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const side = sideAt(e.currentTarget, e.clientX);
+    return {
+      after: e.clientY > box.top + box.height / 2,
+      side:
+        side && beside(page.blocks, drag!.id, b.id, side, viewer)
+          ? side
+          : undefined,
+    };
+  };
+
+  const dropLine = (near: string, after: boolean, side?: Side) => {
+    const blocks = side
+      ? beside(page.blocks, drag!.id, near, side, viewer)
+      : moveLine(page.blocks, drag!.id, near, after);
     if (blocks) change({ title: page.title, blocks });
   };
 
@@ -309,18 +341,17 @@ export function useDrag({
       if (!drag) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
-      const box = e.currentTarget.getBoundingClientRect();
-      const after = e.clientY > box.top + box.height / 2;
+      const { after, side } = landing(e, b);
       const to = b.id === drag.id ? undefined : b.id;
-      if (drag.over !== to || drag.after !== after)
-        setDrag({ ...drag, over: to, after });
+      if (drag.over !== to || drag.after !== after || drag.side !== side)
+        setDrag({ ...drag, over: to, after, side });
     },
     drop: (e: ReactDrag, b: Block) => {
       if (!drag) return;
       e.preventDefault();
+      const { after, side } = landing(e, b);
       setDrag(null);
-      const box = e.currentTarget.getBoundingClientRect();
-      dropLine(b.id, e.clientY > box.top + box.height / 2);
+      dropLine(b.id, after, side);
     },
     // Between two rows a line lands where the mark shows it would.
     overGap: (e: ReactDrag) => {
@@ -332,7 +363,7 @@ export function useDrag({
       if (!drag?.over || e.defaultPrevented) return;
       e.preventDefault();
       setDrag(null);
-      dropLine(drag.over, !!drag.after);
+      dropLine(drag.over, !!drag.after, drag.side);
     },
     end: () => setDrag(null),
   };

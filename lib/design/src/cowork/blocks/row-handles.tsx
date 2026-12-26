@@ -30,6 +30,8 @@ export function RowHandles({
   first,
   last,
   move,
+  column,
+  toColumn,
   turn,
   remove,
   onDragStart,
@@ -42,6 +44,9 @@ export function RowHandles({
   first: boolean;
   last: boolean;
   move: (by: -1 | 1) => void;
+  // The column the line stands in, of how many.
+  column?: { at: number; of: number };
+  toColumn: (by: -1 | 1) => void;
   turn: (type: BlockType, tick?: boolean) => void;
   remove: () => void;
   onDragStart: (e: DragEvent) => void;
@@ -107,6 +112,22 @@ export function RowHandles({
             {t("moveDown")}
             <DropdownMenuShortcut>Alt ↓</DropdownMenuShortcut>
           </DropdownMenuItem>
+          {column && (
+            <>
+              <DropdownMenuItem
+                disabled={column.at === 0}
+                onSelect={() => toColumn(-1)}
+              >
+                {t("toLeftColumn")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={column.at === column.of - 1}
+                onSelect={() => toColumn(1)}
+              >
+                {t("toRightColumn")}
+              </DropdownMenuItem>
+            </>
+          )}
           {TEXTUAL.includes(b.type) && (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>{t("turnInto")}</DropdownMenuSubTrigger>

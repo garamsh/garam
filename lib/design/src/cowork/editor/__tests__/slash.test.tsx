@@ -32,19 +32,19 @@ describe("the slash menu", () => {
     menu();
     const all = options();
     expect(all[0]).toContain("bot");
-    expect(all).toHaveLength(17);
+    expect(all).toHaveLength(20);
     expect(screen.getByRole("listbox", { name: "commands" })).toBeVisible();
   });
 
   it("does not offer a kind of line the app leaves out", () => {
     menu({ omit: ["canvas"] });
-    expect(options()).toHaveLength(16);
+    expect(options()).toHaveLength(19);
     expect(options().join()).not.toContain("canvas");
   });
 
   it("offers a file only where the page keeps files", () => {
     menu({ files: true });
-    expect(options()).toHaveLength(18);
+    expect(options()).toHaveLength(21);
     expect(options().join()).toContain("file");
   });
 

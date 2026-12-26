@@ -2,7 +2,9 @@ package declaration_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -227,4 +229,72 @@ func TestBot_TakesTheGRNTheChangeCarriesAndRefusesAGRNThatIsNotTheBots(t *testin
 			assert.Empty(t, h.objects.written(), "DECL-12: nothing of it is applied")
 		})
 	}
+}
+
+// The operator writes a new Bot's status while the connector applies its declaration again, which then
+// loses the race.
+func TestBot_KeepsTheBotWhoseApplyLostARace(t *testing.T) {
+	h := newHarness(t)
+	var lose atomic.Bool
+	var lost atomic.Int32
+	h.objects.refuse = func(op string, o *unstructured.Unstructured) error {
+		if op == "apply" && refOf(o) == miraRef && lose.Load() {
+			lost.Add(1)
+			return declaration.ErrChanged
+		}
+		return nil
+	}
+	h.declare(botMira, bot(watched, "mira"))
+	service := h.run(h.config())
+	require.Eventually(t, func() bool { _, ok := service.Bot(watched, "mira"); return ok }, eventually, tick)
+
+	lose.Store(true)
+	h.declare("pool-b", pool(watched, "b", 1))
+
+	status := h.settled(service, hasOutcome("pool-b", declaration.Applied))
+	require.Positive(t, lost.Load(), "control: the Bot's apply lost the race")
+	_, reported := outcome(status, botMira)
+	assert.False(t, reported, "control: the pass came to no outcome for the Bot")
+	_, ok := service.Bot(watched, "mira")
+	assert.True(t, ok)
+}
+
+func TestDeclares_NamesADeclaredBotNotYetAppliedAndNoOther(t *testing.T) {
+	h := newHarness(t)
+	h.objects.refuse = func(_ string, o *unstructured.Unstructured) error {
+		if refOf(o) == miraRef {
+			return errors.New("the API server is away")
+		}
+		return nil
+	}
+	h.objects.put(&unstructured.Unstructured{Object: bot(watched, "taken")})
+	h.declare(botMira, bot(watched, "mira"))
+	h.declare("bot-taken", bot(watched, "taken"))
+	service := h.run(h.config())
+
+	h.settled(service, hasOutcome("bot-taken", declaration.Conflict))
+
+	assert.True(t, service.Declares(watched, "mira"), "declared, and no pass has applied or refused it")
+	_, applied := service.Bot(watched, "mira")
+	assert.False(t, applied, "control")
+	assert.False(t, service.Declares(watched, "taken"), "a name another writer holds is refused")
+	assert.False(t, service.Declares(watched, "by-hand"))
+	assert.False(t, service.Declares(other, "mira"))
+}
+
+func TestDeclares_LeavesABotWhoseObjectSomeoneElseMadeAgain(t *testing.T) {
+	h := newHarness(t)
+	generation := h.declare(botMira, bot(watched, "mira"))
+	service := h.run(h.config())
+	require.Eventually(t, func() bool { _, ok := service.Bot(watched, "mira"); return ok }, eventually, tick)
+
+	h.objects.recreate(garamOwnedBot(watched, "mira", h.record, botMira, generation))
+	require.Eventually(t, func() bool { _, ok := service.Bot(watched, "mira"); return !ok }, eventually, tick)
+
+	status, ran := service.Status()
+	require.True(t, ran)
+	applied, reported := outcome(status, botMira)
+	require.True(t, reported)
+	require.Equal(t, declaration.Applied, applied.Outcome, "control: the pass applies over the new object")
+	assert.False(t, service.Declares(watched, "mira"))
 }

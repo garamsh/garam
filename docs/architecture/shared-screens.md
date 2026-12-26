@@ -75,10 +75,10 @@ console draw, and how one drawing serves both.
 The menu and the bot screens take rows and no port, as they read and
 change nothing themselves. A bot's model is picked in
 `components/model-picker.tsx`. A task read beside the Inbox's list is
-drawn once: the app reads it, does its moves and says which box stands at
-the foot, within a `CoworkProvider` of its own. What it opens a letter or
-a notice with, the rest of chat and a bot's settings are each app's own,
-and writing a message is the desktop's alone.
+drawn once: the app reads it, does its moves and says which box stands
+at the foot, within a `CoworkProvider` of its own. What it opens a
+letter or a notice with, the rest of chat and a bot's settings are each
+app's own, and writing a message is the desktop's alone.
 
 `skills/` also holds the screen a person browses and adds skills on,
 over a `LibraryPort` (`skills/library-port.ts`) no app mounts yet.

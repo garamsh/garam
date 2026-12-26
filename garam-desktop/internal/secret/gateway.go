@@ -258,7 +258,7 @@ type gathered struct {
 // model, which the LLM gateway does not take, and a check that failed
 // leave out that copy alone. It asks no check itself. s.step is held.
 func (s *service) copies(ctx context.Context) (gathered, error) {
-	kept, err := s.repository.List(ctx)
+	kept, err := s.kept(ctx)
 	if err != nil {
 		return gathered{}, err
 	}

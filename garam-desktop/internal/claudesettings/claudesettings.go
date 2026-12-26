@@ -41,7 +41,9 @@ var resource = regexp.MustCompile(`^[A-Za-z0-9]([-A-Za-z0-9]{0,61}[A-Za-z0-9])?$
 var families = []string{"opus", "sonnet", "fable", "haiku"}
 
 // familyModel is the setting of the model of a family.
-func familyModel(family string) string { return "ANTHROPIC_DEFAULT_" + strings.ToUpper(family) + "_MODEL" }
+func familyModel(family string) string {
+	return "ANTHROPIC_DEFAULT_" + strings.ToUpper(family) + "_MODEL"
+}
 
 // longContext ends a model's name to ask Claude Code for a longer context.
 // It is no part of the name the resource knows.

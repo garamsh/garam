@@ -107,6 +107,18 @@ func (s *service) valueOf(ctx context.Context, k Secret, foundry *FoundrySetting
 	return foundry.Key, nil
 }
 
+// kept are the secrets in identifier order, but the Foundry key last: a
+// bot takes the first of its model keys, so one given a key of its own
+// runs on that.
+func (s *service) kept(ctx context.Context) ([]Secret, error) {
+	kept, err := s.repository.List(ctx)
+	slices.SortStableFunc(kept, func(a, b Secret) int {
+		last := map[bool]int{true: 1}
+		return last[a.Provider == ProviderFoundry] - last[b.Provider == ProviderFoundry]
+	})
+	return kept, err
+}
+
 // foundryKey is the kept key of the Foundry resource the bots run on, and
 // false where they run on none.
 func (s *service) foundryKey(ctx context.Context) (Secret, bool, error) {

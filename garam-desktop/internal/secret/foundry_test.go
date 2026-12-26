@@ -31,6 +31,7 @@ const foundryKey = "made-up-foundry-key"
 type foundryHub struct {
 	secret.Service
 	p        *place
+	keys     *keyring
 	settings *secret.FoundrySettings
 	fails    error
 	path     string
@@ -38,7 +39,7 @@ type foundryHub struct {
 
 func foundryOf(t *testing.T) *foundryHub {
 	t.Helper()
-	h := &foundryHub{p: placeOf(t), path: filepath.Join(t.TempDir(), "hub.db"),
+	h := &foundryHub{p: placeOf(t), keys: &keyring{absent: true, values: map[string]string{}}, path: filepath.Join(t.TempDir(), "hub.db"),
 		settings: &secret.FoundrySettings{Resource: "Team-East", Key: foundryKey, Models: []string{"our-opus", "our-haiku"}}}
 	db, err := store.Open(t.Context(), h.path)
 	require.NoError(t, err)
@@ -51,7 +52,7 @@ func foundryOf(t *testing.T) *foundryHub {
 	}
 	permissions := permission.NewService(permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now)
 	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
-	h.Service = secret.NewService(sqlite.New(db), &keyring{absent: true, values: map[string]string{}}, permissions, messages, nil,
+	h.Service = secret.NewService(sqlite.New(db), h.keys, permissions, messages, nil,
 		secret.WithGateway(h.p.gateway),
 		secret.WithFoundry(func() (*secret.FoundrySettings, error) { return h.settings, h.fails }))
 	return h
@@ -108,6 +109,27 @@ func TestUseFoundry_HasTheBotsReachTheOneResourceByAStandIn(t *testing.T) {
 	assert.Empty(t, h.p.models(t, "ann"))
 	assert.Empty(t, h.p.table.Load().Secrets)
 	assert.Equal(t, secret.Foundry{Resource: "team-east"}, h.state(t))
+}
+
+// A bot's engine takes the first key the gateway lists of its provider.
+func TestUseFoundry_LeavesABotWithAKeyOfItsOwnOnThat(t *testing.T) {
+	h := foundryOf(t)
+	h.keys.absent = false
+	own, err := h.Add(t.Context(), secret.NewSecret{Name: "z own", Value: "v", Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
+		AllowedModels: []string{"m"}})
+	require.NoError(t, err)
+	require.Greater(t, own.ID, "microsoft-foundry")
+	require.NoError(t, h.Give(t.Context(), own.ID, "ann"))
+
+	require.NoError(t, h.UseFoundry(t.Context(), []string{"ann", "bob"}))
+
+	models := h.p.models(t, "ann")
+	require.Len(t, models, 2)
+	assert.Equal(t, secret.GatewayName(own.ID, "ann"), models[0].Secret)
+	assert.Len(t, h.p.models(t, "bob"), 1)
+	listed, err := h.List(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, own.ID, listed[0].ID)
 }
 
 // The key is in the settings alone: neither the hub nor a file the daemon

@@ -86,7 +86,7 @@ func (s *service) forget(ctx context.Context, id string) error {
 }
 
 func (s *service) List(ctx context.Context) ([]Secret, error) {
-	kept, err := s.repository.List(ctx)
+	kept, err := s.kept(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -8551,7 +8551,9 @@ paths:
         answers 422 naming what was refused: the connector would hold
         it as invalid. garam keeps only the members a declared object
         has. An organization's new Bot that names no `spec.agent.auth`
-        is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot
+        is placed with `apiKey` (garam-bot ADR 0097 decision 4), and one
+        that names `subscription` answers 400 `cluster_subscription`,
+        on every write of its declaration. A Bot
         of an organization that reaches its model by a key and names no
         account answers 409 `no_model_route` where the latest report of
         the instance carries no model route its harness calls
@@ -24285,7 +24287,10 @@ components:
             that reaches its model by a key and names no route, on an
             instance whose latest report carries no model route its
             harness calls: a screen says to register a model route and
-            its key on the cluster first. `plugins_unsupported`, on the 409
+            its key on the cluster first. `cluster_subscription`, on the 400
+            that refuses writing the declaration of a bot that runs on a
+            cluster with `spec.agent.auth` `subscription`.
+            `plugins_unsupported`, on the 409
             that refuses writing a bot's plugins or a restart of its
             workspaces where its place is not known to carry interface 1
             release 0.15.0 (`BotPlugins.pluginsSupported`).

@@ -560,6 +560,8 @@ func TestAdmit(t *testing.T) {
 		"the http secret's":   "http_request",
 		"one allowed by name": bottool.ListDocuments,
 		"the contacts":        hubtool.ListContacts,
+		"the owner's skills":  hubtool.ListSkills,
+		"one skill's text":    hubtool.ReadSkill,
 	} {
 		r.world.allow.Tools = []string{bottool.ListDocuments}
 		_, confined, err := admit("errand-a", m.ID, tool)

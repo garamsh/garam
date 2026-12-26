@@ -12,6 +12,7 @@ require (
 	github.com/garamsh/garam/lib/grn v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/platform-sdk-go v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/session v0.0.0-00010101000000-000000000000
+	github.com/garamsh/garam/lib/skilltext v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/versions v0.0.0-00010101000000-000000000000
 	github.com/garamsh/sluice/egressapi v0.1.0-dev.3
 	github.com/garamsh/sluice/sealed v0.1.0-dev.3
@@ -128,6 +129,7 @@ replace (
 	github.com/garamsh/garam/lib/grn => ../lib/grn
 	github.com/garamsh/garam/lib/platform-sdk-go => ../lib/platform-sdk-go
 	github.com/garamsh/garam/lib/session => ../lib/session
+	github.com/garamsh/garam/lib/skilltext => ../lib/skilltext
 	github.com/garamsh/garam/lib/versions => ../lib/versions
 )
 

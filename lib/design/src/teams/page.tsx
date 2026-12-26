@@ -97,8 +97,7 @@ export function TeamPage({
     ...held.keys(),
   ];
   const waiting = seats?.of(team) ?? [];
-  // The skills tab is a narrow column in the middle, head and all, with
-  // the one main button of adding a skill.
+  // The one main button of the skills tab is that of adding a skill.
   const onSkills = !!skills && tab === "skills";
   const empty =
     roll.state === "read" &&
@@ -220,13 +219,7 @@ export function TeamPage({
     </>
   );
   return (
-    <div
-      data-team-page
-      className={cn(
-        "flex grow flex-col gap-7 max-md:gap-5.5",
-        onSkills && "mx-auto w-full max-w-220",
-      )}
-    >
+    <div data-team-page className="flex grow flex-col gap-7 max-md:gap-5.5">
       {/* On a phone the way up is one bar, with the team's menu. */}
       <div
         data-own-bar={menu ? "" : undefined}
@@ -309,10 +302,11 @@ export function TeamPage({
             size="lg"
             variant={onSkills ? "outline" : "default"}
             className={cn(
-              "max-md:h-10 max-md:flex-1",
+              // As tall on both tabs, so that what is under it stays.
+              "h-9.25 max-md:h-10 max-md:flex-1",
               onSkills
-                ? "h-9.5 rounded-row border-edge px-3.75 font-[550] dark:border-edge"
-                : "h-9.25 bg-foreground px-3.5 text-background hover:bg-foreground/85",
+                ? "rounded-row border-edge px-3.75 font-[550] dark:border-edge"
+                : "bg-foreground px-3.5 text-background hover:bg-foreground/85",
             )}
             onClick={() => ask({ kind: "mail", team })}
           >

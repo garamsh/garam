@@ -32,11 +32,11 @@ type Identity struct {
 	RunsOn string `json:"runsOn,omitempty"`
 }
 
-// ListSkills is the name of hubtool's tool that lists the skills of a bot's organization. Where it is
+// ListSkills is the name of hubtool's tool that lists the skills a bot is given. Where it is
 // served, the instructions say to use it.
 const ListSkills = "list_skills"
 
-const skillsLine = "Your organization may have skills, its own ways to do certain work: call " + ListSkills +
+const skillsLine = "You may have skills, ways certain work is to be done: call " + ListSkills +
 	" before a piece of work.\n"
 
 // ThisPC is Identity.RunsOn of a bot of a PC.
@@ -51,7 +51,7 @@ func BotCluster(name string) string {
 }
 
 // Instructions is the text a server of a bot's garam tools gives its harness as the server's
-// instructions: who the bot is, that its organization may have skills where it serves their list, and the
+// instructions: who the bot is, that it may have skills where the server serves their list, and the
 // tools, by name, it serves. It holds nothing of the bot's own
 // instructions. A value that reads as an address or an email is left out. It is at most 8 KiB: where
 // the tools' names would pass that, as many as fit are given and the rest are counted.

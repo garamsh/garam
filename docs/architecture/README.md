@@ -3172,3 +3172,11 @@ ADRs:
   kind; a card reads what it draws when it comes on the screen, six at
   once at most, and the server makes no preview; supersedes 0388 in
   part; accepted
+- [0442](./adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)
+  — a cluster carries six kinds, each with one writer: its administrator
+  writes `ModelProvider` and `TrustPolicy`, garam `Bot` and `Workspace`,
+  and `EgressPolicy` and `SandboxSnapshot` are internal; a cluster's bot
+  reaches any public address and never the cluster's own network, but by
+  the two ways its administrator opens; an organization may turn on only
+  named hosts; supersedes 0341 in part, bot 0047 and 0108 and operator
+  0099 and 0120 in part; accepted

@@ -238,6 +238,18 @@ garam-server's `clusters.md`.
   Where it announces `multi-container/v1`, a workspace's Pod may hold
   several containers, and the terminal, file and file-search calls take
   `container` (CH-15, [ADR-0357](./adr/0357-the-terminal-file-and-file-search-calls-take-a-container-where-the-cluster-announces-multi-container-and-act-in-the-main-container-otherwise.md)).
+- **A cluster's administrator declares model providers and a trust
+  policy, and garam declares bots and workspaces**
+  ([ADR-0442](./adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)).
+  A model API and its key are a cluster-scoped `ModelProvider`, which
+  takes the `EgressRoute`'s place; an app connection's hosts are in the
+  internal `EgressPolicy`. Where the cluster announces
+  `internet-egress/v1`, a bot reaches any public address over TCP but on
+  port 25, and never the cluster's own network, but by a destination the
+  installation lists or a provider's host at the LLM listener. An
+  organization may keep its bots to named hosts. On a cluster connected
+  to garam, a Bot garam did not make is not run. The wire is
+  `specs/sandbox-capabilities` 1.0.0-rc.7.
 - **A PC's desktop is its gateway's token broker**
   ([ADR-0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)).
   It serves the same `TokenBroker/IssueToken` on a Unix socket of mode

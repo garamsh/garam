@@ -69,6 +69,19 @@ func (p *lastingProvider) Replaces(ctx context.Context, name workspace.Name, spe
 	return p.outdated || !workspace.SameSpec(held.Spec, spec), err
 }
 
+// What the access server asks of a provider by its methods is asked of the host sandbox.
+var _ replacer = (*hostworkspace.Provider)(nil)
+
+func (p *lastingProvider) Version(workspace.Name) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.outdated {
+		return "before"
+	}
+
+	return "now"
+}
+
 func (p *lastingProvider) Work(context.Context, workspace.Name) botsession.Work {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -225,6 +238,7 @@ func TestAccessServer_AWorkspaceOfAnotherVersionMovesOnceItsTaskEnded(t *testing
 	l.provider.works(botsession.Working)
 	require.Equal(t, http.StatusOK, l.acquire())
 	assert.Equal(t, 1, l.provider.made)
+	assert.Equal(t, "before", l.place.put.Version, "WS-3")
 	l.provider.works(botsession.Idle)
 	l.look()
 	assert.Equal(t, workspace.PhaseStopped, l.held().Status.Phase)

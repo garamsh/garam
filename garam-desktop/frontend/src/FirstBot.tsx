@@ -1,3 +1,4 @@
+import { useHanded } from "@garam/design/hooks/use-handed";
 import { BotAvatar } from "@garam/design/components/bot-avatar";
 import { BOT_CHARACTERS } from "@garam/design/lib/bot-look";
 import { Button } from "@garam/design/ui/button";
@@ -39,9 +40,10 @@ export function FirstBot({
 }) {
   const t = useT();
   const place = useContext(PlaceStateContext);
-  const [name, setName] = useState("");
+  const [name, setName] = useHanded("firstBot.name", "");
   // A look drawn at random; the bot's screen changes it.
-  const [look] = useState(
+  const [look] = useHanded(
+    "firstBot.look",
     () =>
       BOT_CHARACTERS[Math.floor(Math.random() * BOT_CHARACTERS.length)]!.look,
   );
@@ -64,8 +66,8 @@ export function FirstBot({
   // offers what is left.
   const [serviceDown, setServiceDown] = useState(false);
   // The bot made, and the step after it, if one is left.
-  const [made, setMade] = useState<Participant>();
-  const [step, setStep] = useState<"claude" | "workspace">();
+  const [made, setMade] = useHanded<Participant>("firstBot.made");
+  const [step, setStep] = useHanded<"claude" | "workspace">("firstBot.step");
   // Whether the Claude sign-in was seen to be needed, so its end is
   // told apart from its first, unread answer.
   const needed = useRef(false);

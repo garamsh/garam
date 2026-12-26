@@ -1,3 +1,4 @@
+import { useHanded } from "@garam/design/hooks/use-handed";
 import type { Said } from "@garam/design/chat/made";
 import { MessageBox } from "@garam/design/chat/message-box";
 import { PanelToggle } from "@garam/design/chat/panel";
@@ -191,10 +192,12 @@ export function Conversation({
   // press before the first is drawn.
   const resent = useResent(core, other.id);
   // The files chosen to go with the next message.
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useHanded<File[]>(`chat.files ${other.id}`, []);
   // The message the next one quotes, in the chat it was chosen in.
   // It is held with its words, which stay where it leaves the latest page.
-  const [chosen, setChosen] = useState<{ chat: string; entry: Entry }>();
+  const [chosen, setChosen] = useHanded<{ chat: string; entry: Entry }>(
+    `chat.quote ${other.id}`,
+  );
   const box = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);

@@ -1,3 +1,4 @@
+import { useBusyHands } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import {
@@ -74,6 +75,8 @@ export function ClaudeLogin({
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
+  // It is typed into this window alone, and is given to no other.
+  useBusyHands(code !== "");
   // Why the daemon refused the latest start or code.
   const [refusal, setRefusal] = useState<string>();
   // Whether another account was chosen over the PC's login.

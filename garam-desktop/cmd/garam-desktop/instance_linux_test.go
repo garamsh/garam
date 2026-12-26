@@ -145,3 +145,24 @@ func TestHandOver_AnAppThatDoesNotAnswerEndsTheLaunchInTime(t *testing.T) {
 		t.Fatal("the launch waits on an app that does not answer")
 	}
 }
+
+func TestQueue_AnAppThatFollowsIsTheOneOnceTheAppBeforeEnds(t *testing.T) {
+	secretservicetest.Bus(t)
+	before, conn := &app.Links{}, onBus(t)
+	_, err := handOver(conn, before, nil, time.Second)
+	require.NoError(t, err)
+	after := &app.Links{}
+	queue(onBus(t), after)
+
+	address := []string{"garam-desktop", "garam://inbox/seat/acme/r1"}
+	handed, err := handOver(onBus(t), &app.Links{}, address, time.Second)
+	require.NoError(t, err)
+	require.True(t, handed)
+	assert.NotNil(t, app.NewLinkService(before).Take(t.Context()), "the app before is still the one")
+
+	require.NoError(t, conn.Close())
+	handed, err = handOver(onBus(t), &app.Links{}, address, time.Second)
+	require.NoError(t, err)
+	assert.True(t, handed, "no other launch gets the name in between")
+	assert.NotNil(t, app.NewLinkService(after).Take(t.Context()))
+}

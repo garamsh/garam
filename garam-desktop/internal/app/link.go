@@ -19,6 +19,10 @@ type SeatLink struct {
 	Request      string `json:"request"`
 }
 
+func (s SeatLink) address() string {
+	return "garam://inbox/seat/" + s.Organization + "/" + s.Request
+}
+
 // seatLink is the whole of an address the app takes: an organization's
 // identifier and a request's, each at most 63 and 64 characters.
 var seatLink = regexp.MustCompile(`^garam://inbox/seat/` +
@@ -32,6 +36,20 @@ type Links struct {
 	pending *SeatLink
 	raise   func()
 	told    func()
+	// forward takes a launch in the window's place once it is set.
+	forward func(args []string)
+}
+
+// Forward has every later launch told to to, which is another app that
+// takes this one's place, and with it the address the page did not
+// take.
+func (l *Links) Forward(to func(args []string)) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.forward = to
+	if l.pending != nil {
+		to([]string{"garam-desktop", l.pending.address()})
+	}
 }
 
 // Attach gives Links the window: raise brings it to the front and told
@@ -66,7 +84,12 @@ func (l *Links) Launched(args []string) {
 		l.pending = opened
 	}
 	raise, told := l.raise, l.told
+	forward := l.forward
 	l.mu.Unlock()
+	if forward != nil {
+		forward(args)
+		return
+	}
 	if raise == nil {
 		return
 	}

@@ -77,3 +77,17 @@ func TestClosingService_TellsTheRunOfThePageAndOfEachEnd(t *testing.T) {
 		})
 	}
 }
+
+func TestClosingService_ASignalEndsAnAppThatIsBeingChangedAtOnce(t *testing.T) {
+	asked, quit := 0, 0
+	s := app.NewClosingService(func(bool) { asked++ }, func() { quit++ })
+	s.Watch()
+	s.Changes()
+	assert.True(t, s.Hold())
+
+	s.Signal()
+
+	assert.Equal(t, 1, quit)
+	assert.Zero(t, asked, "the page wrote what it holds before")
+	assert.False(t, s.Hold())
+}

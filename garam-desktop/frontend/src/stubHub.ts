@@ -108,6 +108,7 @@ export const stubHub: HubCore = {
     available: false,
     downloadUrl: "https://garam.sh/download",
     viaSystem: false,
+    managed: false,
     inApp: false,
   }),
   prepareUpdate: async () => {
@@ -117,9 +118,19 @@ export const stubHub: HubCore = {
   tryUpdateAgain: async () => {
     throw new Error("no hub");
   },
-  turnOnUpdate: async () => {
+  daemonWentBackFrom: async () => "",
+  tryDaemonAgain: async () => {
     throw new Error("no hub");
   },
+  onDaemonChanged: () => () => {},
+  prepareChange: async () => {
+    throw new Error("no hub");
+  },
+  stayOnVersion: async () => {},
+  changeVersion: async () => {
+    throw new Error("no hub");
+  },
+  takeHanded: async () => ({ page: "", missed: "" }),
   addSecret: async () => {
     throw new Error("no hub");
   },

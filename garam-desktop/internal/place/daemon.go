@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
@@ -27,7 +28,15 @@ type DaemonStatus struct {
 	// KeepsSandboxed says the daemon runs a Bot that requires a sandbox
 	// in no workspace without one (OBJ-10).
 	KeepsSandboxed bool `json:"-"`
+	// Behind are the Bots whose workspaces another version than the
+	// daemon's still runs, in order: each moves once its task has ended
+	// (WS-3).
+	Behind []string `json:"behind,omitempty"`
 }
+
+// workspaceVersionSince is the release whose workspaces say which
+// version runs them (WS-3).
+const workspaceVersionSince = "0.43.0"
 
 // developerModeSince is the release whose place answer holds
 // developerMode (PLACE-2).
@@ -45,14 +54,15 @@ func (c *Client) Daemon(ctx context.Context) (DaemonStatus, error) {
 		return DaemonStatus{}, err
 	}
 	var held v1alpha1.Place
-	if err := c.read(ctx, v1alpha1.Prefix+"/place", &held); err != nil {
+	err := c.read(ctx, v1alpha1.Prefix+"/place", &held)
+	if err != nil {
 		return DaemonStatus{}, err
 	}
 	providers := held.Providers
 	if providers == nil {
 		providers = []v1alpha1.Provider{}
 	}
-	status := DaemonStatus{Version: versions.Daemon.Version, Kind: held.Kind, Providers: providers}
+	status := DaemonStatus{Version: versions.Daemon.Version, Kind: held.Kind, Providers: providers, Behind: []string{}}
 	for _, v := range versions.Versions {
 		if v.Version == v1alpha1.Version && covers(v.SpecRelease, developerModeSince) {
 			status.DeveloperModeKnown, status.DeveloperMode = true, held.DeveloperMode
@@ -60,8 +70,31 @@ func (c *Client) Daemon(ctx context.Context) (DaemonStatus, error) {
 		if v.Version == v1alpha1.Version && covers(v.SpecRelease, sandboxRequiredSince) {
 			status.KeepsSandboxed = true
 		}
+		if v.Version == v1alpha1.Version && covers(v.SpecRelease, workspaceVersionSince) {
+			if status.Behind, err = c.behind(ctx, status.Version); err != nil {
+				return DaemonStatus{}, err
+			}
+		}
 	}
 	return status, nil
+}
+
+// behind are the Bots that a version other than version still runs.
+func (c *Client) behind(ctx context.Context, version string) ([]string, error) {
+	var held struct {
+		Items []v1alpha1.Workspace `json:"items"`
+	}
+	if err := c.read(ctx, v1alpha1.Prefix+"/workspaces", &held); err != nil {
+		return nil, err
+	}
+	bots := []string{}
+	for _, w := range held.Items {
+		if w.Version != "" && w.Version != version && w.For.Kind == v1alpha1.KindBot {
+			bots = append(bots, w.For.Name)
+		}
+	}
+	slices.Sort(bots)
+	return slices.Compact(bots), nil
 }
 
 // read GETs path and decodes the answer into into.

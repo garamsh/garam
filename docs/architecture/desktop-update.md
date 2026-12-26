@@ -20,12 +20,12 @@ the package manager ends no workspace, and the daemon's unit is of
 checked, a release tag publishes the signed files and the package holds
 its own `update.json`. The app downloads them, checks them, lays the
 version in the person's folder and has the launcher run it from the
-app's next start on, once the person presses. It says where it went back
-from a version and tries that one again. The launcher is built, with
-§Versions on disk and the launcher, §A version that does not start for a
-start without the button, and §Data written by a newer version but for
-what the app says of it. The button does not change the window or the
-daemon yet, and nothing says that the daemon went back. There is no
+app's next start on, once the person presses. The press changes the
+running app for the new version, and the daemon follows it. It says
+where it went back from a version, of the app or of the daemon, and
+tries that one again. The launcher is built, with §Versions on disk and
+the launcher, §A version that does not start and §Data written by a
+newer version. There is no
 egress keeper and no root helper. Each section below describes what
 [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
 decides, in the present tense of the finished design.
@@ -291,8 +291,10 @@ the task has ended (interface 12's STOP-10).
   daemon's restart between the download and the press runs what ran
   before.
 - **It runs the newer** of the version turned on and the package's, less
-  those it refused. A runner is the exception: it runs the version its
-  daemon names (§Taking runners over), if that one was turned on once.
+  those it refused. In the place of one turned on that it refused is the
+  one that last passed, where that is newer than the package's. A runner
+  is the exception: it runs the version its daemon names (§Taking
+  runners over), if that one was turned on once.
 - **Before a version's first start the launcher copies the data** the
   version will write, and only then starts it, whether a press or a
   package brought it. This start begins its trial.
@@ -514,45 +516,103 @@ The download is in the background and says nothing until it is ready.
 Then the notice shows **Update** and nothing else changes until it is
 pressed.
 
-1. The app stops taking tool calls and messages and finishes those in
-   hand. The page writes what it holds, as at a close.
-2. It closes the hub's database, records the new version as turned on
-   for the app, and starts the launcher. Its own window stays up.
-3. It gives its view over a socket pair the new process inherits, whose
-   other end only the old process holds: the space, the screen shown,
-   the scroll, what is typed and not sent, the open dialogs. The pair
-   has no name in the file system for another program to open. Nothing
-   of the view is written to disk, because a personal page's words are
-   not. The launcher passes the descriptor on and reads nothing from it.
-4. The launcher copies the data and starts the new version, which
-   migrates it, opens its window on the same view and confirms over the
-   same pair. Then the old one exits, and only then does the new core
-   begin to deliver, share and fire automations. The app is one to a
-   session bus
+1. **It waits for what cannot be handed on.** The page writes what it
+   holds, as at a close, and asks the person where something cannot be
+   kept. Then it waits for an open dialog, a sign-in or an upload in
+   progress, a code or a secret that is typed, and every write the page
+   asked of the core and has no answer to yet. Those are counted where
+   the page reaches the core, whichever screen asked. The notice says so
+   and offers **Later**, which leaves the version for the next start.
+   The bots' tool calls go on for as long as this takes.
+2. **Getting ready.** The version is recorded as turned on for the app,
+   so that the app's next start runs it whatever happens below. A
+   sign-in to garam that would be renewed soon is renewed now, while the
+   window works on. The app takes no more tool calls (interface 12's
+   CALL-11) and finishes those in hand, for 30 seconds at most. A call
+   that takes longer is made again by the bot's engine or fails there,
+   as at any end of the app. Where the person is busy again by then, the
+   app takes the calls again and is back at step 1.
+3. **The page is handed.** A still picture of it stays on the screen
+   and the page ends, so that it writes nothing any more. The app closes
+   the hub's database and starts the launcher. It gives its view over a
+   socket pair the new process inherits, whose other end only the old
+   process holds: the space, the screen shown, the scroll, what is typed
+   and not sent, the open dialogs, and where the window is. The pair has
+   no name in the file system for another program to open. Nothing of
+   the view is written to disk or a log, because a personal page's words
+   are not. A field for a secret is never in it. The launcher passes the
+   descriptor on (`GARAM_HANDOVER`) and reads nothing from it.
+4. **The new version shows itself.** The launcher copies the data and
+   starts the version, which migrates it, opens its window on the same
+   view and says over the pair that its page is drawn. Then the old
+   process exits, and only then is the version ready to the launcher and
+   does its core begin to deliver, share and fire automations. The app
+   is one to a session bus
    ([ADR-0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)):
-   the new version, started with the pair, does not take the app's name
-   until the old one has exited, and a self-check of a version is
-   answered before the name is looked at.
-5. The new version records itself as turned on for the daemon and asks
-   the user manager to restart it. An app that finds this step not done,
-   because the PC went off, does it at its next start.
+   the new version, started with the pair, waits in the bus's queue for
+   the name, which it has as the old process lets go of it. A launch
+   meanwhile reaches the old one, which passes it on over the pair. A
+   self-check of a version is answered before the name is looked at.
+5. **Where it does not show itself** within 20 seconds, or exits, the
+   old process ends it and starts the launcher again with the version's
+   number in `GARAM_HANDOVER_UNDOES`. The 20 seconds are the version's
+   alone: the launcher says `begins` over the pair as it becomes the
+   version, once the data is copied, which takes minutes for a large
+   database on a slow disk. A launcher that says nothing for 15 minutes
+   is ended too. The launcher puts the data back and starts the version
+   before, on the same view over a pair of its own. A version whose
+   launcher ended before its trial was written down is passed over at
+   this start alone, since it never ran. The old process does not go on
+   with its own window: its database is closed, and the launcher alone
+   puts data back. Where that one does not come up either, the old
+   window says to open garam again.
+6. **The daemon follows.** The new version records itself as turned on
+   for the daemon and asks the user manager to restart one that runs,
+   once no sign-in to an engine is in progress. An app that finds this
+   step not done, because the PC went off, does it at its next start.
+   Where the daemon went back, the app says so with **Try again**.
+   Settings › This PC › Advanced names the bots that still run on the
+   version before (interface 12's WS-3): until the daemon's trial is
+   over, and then until the task in hand has ended.
+
+**A release that asks not to wait** says why in the notice, and does
+nothing by itself: it is turned on by the press alone and ends no task.
+
+**A personal errand's bot** is a part of the app: it stops with it, and
+goes on in the same conversation once the next one begins.
+
+**Work that ran again.** A task goes on through all of this. Where a
+runner found no daemon for two minutes, its task is given again from the
+start, and the chat says so in one line before the answer (interface
+12's MSG-15). One that is read on says nothing.
 
 The app and the daemon are replaced one after the other, and each works
 with the other's previous version, as interface 12's releases already
 let them.
 
+**Two web views on one data folder.** While both windows exist, two
+processes hold WebKitGTK's data folder. Measured with WebKitGTK 2.52.6,
+both writing `localStorage` and IndexedDB for six seconds, three times:
+no error and nothing lost, and a third process reads what both wrote.
+The second does not see what the first writes after it opened, which is
+why the old page ends before the new version starts.
+
 **On a PC that takes garam from a repository** the button is there too,
 and the system update goes on working. The newer of the two runs, and
 neither ends a working bot. This replaces what ADR-0376 decision 10 has
 the notice say. Where an administrator turned in-app updates off, the
-notice names the system update alone, as it does now.
+notice says that they manage the updates, and names no way they come:
+such a PC may take them from no repository.
 
 ## A version that does not start
 
 A version is **on trial** from its first start until it has run for ten
-minutes in all since its last bad end. The app and the daemon have a trial
-each. **At the second bad end with no good one between, the launcher
-goes back** to the version that last passed. A bad end is any of these:
+minutes in all since its last bad end. The app and the daemon have a
+trial each. **At the second bad end with no good one between, the
+launcher goes back** to the version that ran until then. That is the one
+that last passed, or one whose own trial the new one began over, which
+then goes on from where it was. One of those that was undone, or is not
+as it was signed, is passed over. A bad end is any of these:
 
 | Part | Before it is ready | After |
 |---|---|---|
@@ -583,8 +643,9 @@ goes back** to the version that last passed. A bad end is any of these:
   install: it would decide nothing.
 
 - **At a press the first failure is enough** for the app, since the old
-  process is still there. It ends the new one, has the launcher put the
-  data back, and goes on in its own window on the same view.
+  process is still there. It ends the new one and has the launcher put
+  the data back and start the version before on the same view (§The
+  button).
 - **The daemon** is a `Type=notify` unit, ready once it has taken the
   runners over and answers its socket. systemd starts it again after a
   bad end, so going back takes no one's hand. Until it has answered on
@@ -596,7 +657,7 @@ goes back** to the version that last passed. A bad end is any of these:
   one bad end, since nothing tells it from a version that does not
   start.
 - **A package's version is on trial as well,** whoever installed it. The
-  launcher goes back to the version that last passed, in the person's
+  launcher goes back to the version that ran until then, in the person's
   folder or at `/usr/lib/garam-previous/<version>/`. Where neither has
   it any more it takes the one that passed before, and then the newest
   version on disk it has not refused. The package itself stays
@@ -792,9 +853,6 @@ Arch.
 
 ## Open questions
 
-- Whether two processes of one app may hold WebKitGTK's data folder for
-  the seconds both windows exist. If not, the new window opens on its
-  view after the old one closes, a gap of the web view's start.
 - How a PC registered to a repository gets the new signing key before
   2028-12-13. Its copy is where the person put it (ADR-0376).
 - Whether `sluice` keeps its open connections when the same table is put

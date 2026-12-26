@@ -1,3 +1,4 @@
+import { useHanded } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
 import { useEffect, useId, useState } from "react";
@@ -22,8 +23,15 @@ export function BotScreenSetting({
 }) {
   const t = useT();
   const [declared, setDeclared] = useState<BotSettings>();
-  const [enabled, setEnabled] = useState(false);
-  const [hosts, setHosts] = useState("");
+  // What the person changed of it and did not save.
+  const [changes, setChanges] = useHanded<{
+    enabled?: boolean;
+    hosts?: string;
+  }>(`screen ${bot}`, {});
+  const enabled =
+    changes.enabled ?? declared?.settings.screen?.enabled ?? false;
+  const hosts =
+    changes.hosts ?? (declared?.settings.screen?.hosts ?? []).join("\n");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -31,17 +39,13 @@ export function BotScreenSetting({
   const hostsId = useId();
 
   useEffect(() => {
-    core.readBot(bot).then(
-      (read) => {
-        setDeclared(read);
-        setEnabled(read.settings.screen?.enabled ?? false);
-        setHosts((read.settings.screen?.hosts ?? []).join("\n"));
-      },
-      (error: unknown) =>
+    core
+      .readBot(bot)
+      .then(setDeclared, (error: unknown) =>
         setFailure(
           t("screen.settingReadFailed", { reason: message(error, t) }),
         ),
-    );
+      );
   }, [core, bot]);
 
   const save = () => {
@@ -84,7 +88,9 @@ export function BotScreenSetting({
           type="checkbox"
           checked={enabled}
           disabled={!declared}
-          onChange={(event) => setEnabled(event.target.checked)}
+          onChange={(event) =>
+            setChanges((now) => ({ ...now, enabled: event.target.checked }))
+          }
         />
         {t("screen.enabled")}
       </label>
@@ -96,7 +102,9 @@ export function BotScreenSetting({
         value={hosts}
         disabled={!declared}
         placeholder="news.example"
-        onChange={(event) => setHosts(event.target.value)}
+        onChange={(event) =>
+          setChanges((now) => ({ ...now, hosts: event.target.value }))
+        }
       />
       <div>
         <Button size="sm" disabled={!declared || saving} onClick={save}>

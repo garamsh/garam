@@ -1,3 +1,4 @@
+import { useHanded } from "@garam/design/hooks/use-handed";
 import { InboxGroupHeading, InboxRule } from "@garam/design/components/inbox";
 import { SeatApplication } from "@garam/design/seats/application";
 import { InboxTabs } from "@garam/design/inbox/heading";
@@ -421,7 +422,7 @@ function InboxOf({
   );
   const isBot = (id: string) => bots.some((one) => one.id === id);
   // Whose Inbox is shown: the owner's, or a bot's.
-  const [box, setBox] = useState<string>(OWNER);
+  const [box, setBox] = useHanded<string>("inbox.box", OWNER);
   const mine = box === OWNER;
   const read = useCallback(() => core.exchanged(box), [core, box]);
   const { data: mails, failure, refresh } = usePolled(read);
@@ -561,11 +562,12 @@ function InboxOf({
     ),
   );
   const spaceName = useSpaceName();
-  const [tab, setTab] = useState<Tab>(
+  const [tab, setTab] = useHanded<Tab>(
+    "inbox.tab",
     calls && !review ? "tasks" : "notifications",
   );
-  const [selected, setSelected] = useState<string>();
-  const [others, setOthers] = useState(false);
+  const [selected, setSelected] = useHanded<string>("inbox.selected");
+  const [others, setOthers] = useHanded("inbox.others", false);
   const [markFailure, setMarkFailure] = useState<string>();
 
   // Why the notice of a comment last pressed opened no page.
@@ -634,7 +636,7 @@ function InboxOf({
     name,
     yours: orgsOfTasks.filter((one) => one.org === id && counted(one)).length,
   }));
-  const [chosenOrg, setOnly] = useState<string>();
+  const [chosenOrg, setOnly] = useHanded<string>("inbox.org");
   const only = mine && named.has(chosenOrg ?? "") ? chosenOrg : undefined;
   const inOrg = (list: typeof tasks.open) =>
     only && list.data

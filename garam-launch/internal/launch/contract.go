@@ -29,6 +29,23 @@ const (
 	EnvJoins = "GARAM_LAUNCH_JOINS"
 )
 
+// What an app that is replaced by a press tells the launcher it starts,
+// which passes both on (desktop-update.md §The button).
+const (
+	// EnvHandover is the descriptor of the app's end of the pair by which
+	// it hands its window over. That the starting process goes on for a
+	// while is then no reason to join it.
+	EnvHandover = "GARAM_HANDOVER"
+	// EnvUndoes is a version that was started before this start and did
+	// not show itself: this one failure undoes it.
+	EnvUndoes = "GARAM_HANDOVER_UNDOES"
+)
+
+// Begins is what the launcher says over that pair as it becomes the
+// app: its copy of the data, which takes as long as the data is large,
+// counts for nothing in how long the version took to show itself.
+const Begins = `{"begins":true}` + "\n"
+
 // The marks of a run, files in its folder. Each reaches the disk before
 // the program goes on.
 const (

@@ -1,3 +1,4 @@
+import { useHanded } from "@garam/design/hooks/use-handed";
 import {
   ReferenceChip,
   ReferenceText,
@@ -396,7 +397,7 @@ function Composer({
   send: (body: string) => Promise<unknown>;
 }) {
   const t = useT();
-  const [text, setText] = useState("");
+  const [text, setText] = useHanded(`room.text ${room.id}`, "");
   const [sending, setSending] = useState(false);
   const submit = () => {
     if (!text.trim() || sending) return;
@@ -483,8 +484,8 @@ function MeetingPanel({
     [cowork, meeting.page],
   );
   const page = useRead(read);
-  const [editing, setEditing] = useState<string>();
-  const [item, setItem] = useState("");
+  const [editing, setEditing] = useHanded<string>(`room.notes ${meeting.id}`);
+  const [item, setItem] = useHanded(`room.item ${meeting.id}`, "");
   const n = page.data;
   const taker = meeting.noteTaker ? nameOf(meeting.noteTaker) : undefined;
   const fields: [string, ReactNode][] = [

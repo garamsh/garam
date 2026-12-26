@@ -82,7 +82,7 @@ describe("SpaceMenu", () => {
     ).toBeNull();
   });
 
-  it("shows no shortcut the app does not give", () => {
+  it("draws no key on the search", () => {
     const { container } = show();
 
     expect(container.querySelector("kbd")).toBeNull();
@@ -219,12 +219,12 @@ describe("SpaceMenu rows", () => {
     action: { buttons: 1, content: <button type="button">new</button> },
   };
 
-  it("shows what a chat row offers where nothing can hover", () => {
+  it("keeps what a chat row offers in sight", () => {
     show({ mine: [chat] });
 
     expect(
       screen.getByRole("button", { name: "new" }).parentElement,
-    ).toHaveClass("opacity-0", "touch:opacity-100");
+    ).not.toHaveClass("opacity-0");
   });
 
   it("marks the row of the screen shown, until its list marks a chat", () => {

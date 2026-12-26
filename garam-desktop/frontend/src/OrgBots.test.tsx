@@ -137,9 +137,7 @@ test("lists this PC's bots, the requests and the cluster's bots of this organiza
   show(core, { bots: [own("painter")] });
 
   await screen.findByRole("row", { name: /Cleo/ });
-  expect(row(/painter/).textContent).toBe(
-    "painterOnlineClaude Code’s ownThis PC",
-  );
+  expect(row(/painter/).textContent).toBe("painterOnlineClaude CodeThis PC");
   expect(row(/Scribe/).textContent).toBe("ScribeWaitingNot known");
   expect(row(/Cleo/).textContent).toBe("CleoWorkinggpt-9Organization cluster");
   expect(screen.queryByText("Other")).toBeNull();
@@ -747,5 +745,19 @@ test("says that the seats' bots on other PCs could not be read", async () => {
 
   expect(
     await screen.findByText("Could not read the seats' bots on other PCs"),
+  ).toBeDefined();
+});
+
+test("Delete on the row of a bot of this PC asks in that bot's profile", async () => {
+  show(stubCore(), { bots: [own("painter")] });
+
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: "Menu of painter" }),
+    { key: "Enter" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+
+  expect(
+    await screen.findByRole("alertdialog", { name: "Delete painter?" }),
   ).toBeDefined();
 });

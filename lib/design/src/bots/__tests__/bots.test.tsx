@@ -168,32 +168,23 @@ test("a column heading sorts by what it says, and again the other way", () => {
   ).toBe("descending");
 });
 
-test("lists the bots of one place, and drops the picked that are not seen", () => {
-  Element.prototype.scrollIntoView = () => {};
-  const pick = vi.fn();
+test("draws nothing over the list to filter it by place", () => {
   render(
     <BotsProvider env={env}>
       <BotsTable
         groups={[
           {
             rows: [
-              row("loa", { where: "studio", pickable: true }),
-              row("haru", { where: "home", pickable: true }),
+              row("loa", { where: "studio" }),
+              row("haru", { where: "home" }),
             ],
           },
         ]}
-        selection={{ picked: new Set(["loa", "haru"]), pick, actions: null }}
       />
     </BotsProvider>,
   );
-  fireEvent.keyDown(screen.getByRole("combobox", { name: "bots.where" }), {
-    key: "ArrowDown",
-  });
-  fireEvent.keyDown(screen.getByRole("option", { name: "home" }), {
-    key: "Enter",
-  });
-  expect(names()).toEqual(["haru"]);
-  expect(pick).toHaveBeenCalledWith(new Set(["haru"]));
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(names()).toEqual(["loa", "haru"]);
 });
 
 test("a row's own menu stands at the row's end, where one has one", () => {

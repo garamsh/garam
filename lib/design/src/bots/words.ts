@@ -10,7 +10,6 @@ export type Word =
   | "botProfile.settings"
   | "bots.ai"
   | "bots.clear"
-  | "bots.everywhere"
   | "bots.menu"
   | "bots.name"
   | "bots.pick"

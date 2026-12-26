@@ -60,6 +60,8 @@ type Service interface {
 	// GiveFoundry has the bot run on the resource the others do, and does
 	// nothing where they run on none.
 	GiveFoundry(ctx context.Context, bot string) error
+	// TakeFoundry has the bot run on it no more.
+	TakeFoundry(ctx context.Context, bot string) error
 	// LeaveFoundry has every bot run on it no more.
 	LeaveFoundry(ctx context.Context) error
 

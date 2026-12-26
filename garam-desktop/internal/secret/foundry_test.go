@@ -89,8 +89,8 @@ func TestUseFoundry_HasTheBotsReachTheOneResourceByAStandIn(t *testing.T) {
 
 	models := h.p.models(t, "ann")
 	require.Len(t, models, 1)
-	assert.Equal(t, egresssocket.Model{Provider: "anthropic", Secret: secret.GatewayName("microsoft-foundry", "ann"),
-		Placeholder: secret.StandIn("microsoft-foundry", "ann"), Runs: []string{"our-opus", "our-haiku"}}, models[0])
+	assert.Equal(t, egresssocket.Model{Provider: "anthropic", Secret: secret.GatewayName("claude-code-cloud", "ann"),
+		Placeholder: secret.StandIn("claude-code-cloud", "ann"), Runs: []string{"our-opus", "our-haiku"}}, models[0])
 	assert.Empty(t, h.p.models(t, "bob"))
 	table := h.p.table.Load()
 	require.Len(t, table.Secrets, 1)
@@ -105,6 +105,9 @@ func TestUseFoundry_HasTheBotsReachTheOneResourceByAStandIn(t *testing.T) {
 
 	require.NoError(t, h.GiveFoundry(t.Context(), "bob"), "a bot made later")
 	assert.Len(t, h.p.models(t, "bob"), 1)
+	require.NoError(t, h.TakeFoundry(t.Context(), "bob"))
+	assert.Empty(t, h.p.models(t, "bob"))
+	assert.Len(t, h.p.models(t, "ann"), 1)
 	require.NoError(t, h.LeaveFoundry(t.Context()))
 	assert.Empty(t, h.p.models(t, "ann"))
 	assert.Empty(t, h.p.table.Load().Secrets)
@@ -118,18 +121,27 @@ func TestUseFoundry_LeavesABotWithAKeyOfItsOwnOnThat(t *testing.T) {
 	own, err := h.Add(t.Context(), secret.NewSecret{Name: "z own", Value: "v", Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
 		AllowedModels: []string{"m"}})
 	require.NoError(t, err)
-	require.Greater(t, own.ID, "microsoft-foundry")
+	require.Greater(t, own.ID, "claude-code-cloud")
 	require.NoError(t, h.Give(t.Context(), own.ID, "ann"))
 
 	require.NoError(t, h.UseFoundry(t.Context(), []string{"ann", "bob"}))
 
 	models := h.p.models(t, "ann")
-	require.Len(t, models, 2)
+	require.Len(t, models, 1)
 	assert.Equal(t, secret.GatewayName(own.ID, "ann"), models[0].Secret)
 	assert.Len(t, h.p.models(t, "bob"), 1)
 	listed, err := h.List(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, own.ID, listed[0].ID)
+
+	// Where its own key cannot be used, it waits for that and takes no other.
+	h.keys.values = map[string]string{}
+	require.NoError(t, h.SyncGateway(t.Context()))
+	assert.Equal(t, []egresssocket.Model{{Provider: "anthropic", Missing: egresssocket.MissingValue}}, h.p.models(t, "ann"))
+	h.settings = nil
+	require.NoError(t, h.SyncGateway(t.Context()))
+	assert.Len(t, h.p.models(t, "ann"), 1)
+	assert.Equal(t, []egresssocket.Model{{Provider: "anthropic", Missing: egresssocket.MissingValue}}, h.p.models(t, "bob"))
 }
 
 // The key is in the settings alone: neither the hub nor a file the daemon
@@ -171,6 +183,8 @@ func TestFoundry_FollowsTheSettings(t *testing.T) {
 	sealed := h.p.table.Load().Secrets[0].Sealed
 
 	h.settings = &secret.FoundrySettings{Resource: "team-east", Key: "another", Models: []string{"newer"}}
+	_, err := h.Bindings(t.Context())
+	require.NoError(t, err)
 	h.state(t)
 	assert.Equal(t, []string{"newer"}, h.p.models(t, "ann")[0].Runs)
 	assert.Equal(t, []string{"newer"}, h.p.table.Load().Secrets[0].LLM.AllowedModels)
@@ -192,7 +206,9 @@ func TestFoundry_FollowsTheSettings(t *testing.T) {
 
 	require.ErrorIs(t, h.UseFoundry(t.Context(), []string{"ann"}), secret.ErrNoFoundry)
 	h.settings, h.fails = other, nil
-	require.NoError(t, h.UseFoundry(t.Context(), []string{"ann"}))
+	require.NoError(t, h.UseFoundry(t.Context(), nil))
+	assert.Equal(t, secret.StandIn("claude-code-cloud", "ann"), h.p.models(t, "ann")[0].Placeholder,
+		"the bots on the one before are on this one without being given it again")
 	assert.Equal(t, []string{"elsewhere.services.ai.azure.com"}, h.p.table.Load().Secrets[0].Hosts)
 	assert.Equal(t, secret.Foundry{Resource: "elsewhere", InUse: true}, h.state(t))
 }

@@ -445,8 +445,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   ADR 0137) is one too, at the resource's host below `/anthropic`. Its
   value and its models are read from the owner's settings of Claude Code
   each time the table is set, and `hub.db` keeps its host alone, with the
-  models of when it was chosen; the keyring holds none. `UseFoundry` makes
-  and gives it, `Add` refuses it, and `LeaveFoundry` removes it.
+  models of when it was chosen; the keyring holds none. Its row is an
+  `anthropic` key's whose `cloud` is `foundry`, so that a version that
+  knows no cloud has its bots wait for the value. `UseFoundry` makes and
+  gives it, and of another resource changes the row in place, `Add`
+  refuses it, and `LeaveFoundry` removes it. A bot given an Anthropic key
+  of its own has no copy of it, whether that key can be used or not.
   `Foundry`, which the page asks, has the table set again where the
   settings changed. Settings that name another resource or none leave the
   bots' copy out as a value that is gone.

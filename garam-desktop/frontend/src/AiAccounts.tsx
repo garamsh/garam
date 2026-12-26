@@ -603,14 +603,16 @@ function CloudRow({
           </Badge>
         )}
       </div>
-      <Button
-        variant="outline"
-        disabled={busy}
-        className="mr-9.5 h-8.5 min-w-18 rounded-row border-edge text-table font-semibold dark:border-edge dark:bg-transparent"
-        onClick={cloud.inUse ? leave : use}
-      >
-        {t(cloud.inUse ? "aiAccounts.cloudLeave" : "aiAccounts.use")}
-      </Button>
+      {(cloud.inUse || cloud.canUse) && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          className="mr-9.5 h-8.5 min-w-18 rounded-row border-edge text-table font-semibold dark:border-edge dark:bg-transparent"
+          onClick={cloud.inUse ? leave : use}
+        >
+          {t(cloud.inUse ? "aiAccounts.cloudLeave" : "aiAccounts.use")}
+        </Button>
+      )}
     </div>
   );
 }

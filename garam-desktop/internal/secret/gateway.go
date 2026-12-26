@@ -246,6 +246,9 @@ type gathered struct {
 	// left are the secrets some bot given them has no copy of for a
 	// fault of the secret or its grant.
 	left LeftOut
+	// foundry are the settings a Foundry key was gathered by, nil where none
+	// was or they name its resource no longer.
+	foundry *FoundrySettings
 	// denied says that a check did not allow a bot a secret given it, or
 	// has not answered yet, so that a later one may.
 	denied bool
@@ -263,14 +266,27 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 		return gathered{}, err
 	}
 	all := gathered{left: LeftOut{}}
+	// own are the bots given a key of their own of the API the Foundry key
+	// speaks. They run on that or wait for it.
+	own := map[string]bool{}
 	for _, k := range kept {
 		if k.Kind != KindHTTP && k.Kind != KindModel {
 			continue
 		}
 		k, foundry := s.live(k)
+		if foundry != nil {
+			all.foundry = foundry
+		}
 		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
 		if err != nil {
 			return gathered{}, err
+		}
+		if k.Provider == ProviderFoundry {
+			bots = slices.DeleteFunc(bots, func(bot string) bool { return own[bot] })
+		} else if k.Provider == ProviderFoundry.API() {
+			for _, bot := range bots {
+				own[bot] = true
+			}
 		}
 		if len(bots) == 0 {
 			continue
@@ -631,6 +647,7 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	if err != nil {
 		return nil, gatewayFailed(err)
 	}
+	s.foundryRead = all.foundry
 	clear(s.given)
 	for _, c := range all.copies {
 		s.given[use{bot: c.Bot, secret: c.Binding.Secret}] = true

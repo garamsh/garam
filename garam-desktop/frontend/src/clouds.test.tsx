@@ -22,6 +22,7 @@ const cloud = (over: Partial<CloudAccount> = {}): CloudAccount => ({
   where: "team-east",
   inUse: false,
   gone: false,
+  canUse: true,
   ...over,
 });
 const login = (over: Partial<EngineAccount> = {}) =>
@@ -77,6 +78,17 @@ const account = () =>
 it("shows no cloud where the settings name none", async () => {
   await show([]);
   expect(screen.queryByRole("group", { name: NAME })).toBeNull();
+});
+
+it("offers no switch to a cloud where the daemon is too old for it", async () => {
+  await show([cloud({ canUse: false })]);
+  expect(within(row()).queryByRole("button")).toBeNull();
+});
+
+it("leaves a cloud in use whatever the daemon is", async () => {
+  const { clouds } = await show([cloud({ inUse: true, canUse: false })]);
+  await press(row(), "Stop using");
+  expect(clouds.leave).toHaveBeenCalledOnce();
 });
 
 it("puts the bots on the cloud and back on a login as the person says", async () => {

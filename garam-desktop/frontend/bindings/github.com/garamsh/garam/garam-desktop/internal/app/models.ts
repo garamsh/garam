@@ -169,6 +169,12 @@ export interface CloudAccount {
      * Gone says that the settings name it no longer, while it is in use.
      */
     "gone": boolean;
+
+    /**
+     * CanUse says that the bots can be had run on it: the daemon that runs
+     * them knows how to.
+     */
+    "canUse": boolean;
 }
 
 /**

@@ -24,6 +24,9 @@ type CloudAccount struct {
 	InUse bool   `json:"inUse"`
 	// Gone says that the settings name it no longer, while it is in use.
 	Gone bool `json:"gone"`
+	// CanUse says that the bots can be had run on it: the daemon that runs
+	// them knows how to.
+	CanUse bool `json:"canUse"`
 }
 
 // CloudService shows the owner's clouds of Claude Code and has the bots
@@ -32,11 +35,13 @@ type CloudAccount struct {
 type CloudService struct {
 	secrets      secret.Service
 	participants participant.Service
+	runs         func(context.Context) error
 }
 
-// NewCloudService returns the service over secrets and participants.
-func NewCloudService(secrets secret.Service, participants participant.Service) *CloudService {
-	return &CloudService{secrets: secrets, participants: participants}
+// NewCloudService returns the service over secrets and participants. runs
+// answers nil where the daemon has a bot run the models its key is for.
+func NewCloudService(secrets secret.Service, participants participant.Service, runs func(context.Context) error) *CloudService {
+	return &CloudService{secrets: secrets, participants: participants, runs: runs}
 }
 
 // List reads the clouds, none where the settings name none, are missing
@@ -46,12 +51,16 @@ func (s *CloudService) List(ctx context.Context) ([]CloudAccount, error) {
 	if err != nil || found.Resource == "" {
 		return []CloudAccount{}, err
 	}
-	return []CloudAccount{{ID: CloudFoundry, Where: found.Resource, InUse: found.InUse, Gone: found.Gone}}, nil
+	return []CloudAccount{{ID: CloudFoundry, Where: found.Resource, InUse: found.InUse, Gone: found.Gone,
+		CanUse: s.runs(ctx) == nil}}, nil
 }
 
 // Use has every bot on Claude Code run on the cloud, in place of the
 // logins, which stay as they are.
 func (s *CloudService) Use(ctx context.Context) ([]CloudAccount, error) {
+	if err := s.runs(ctx); err != nil {
+		return nil, err
+	}
 	all, err := s.participants.List(ctx)
 	if err != nil {
 		return nil, err
@@ -113,6 +122,17 @@ func (l *lateCloud) give(ctx context.Context, p participant.Participant) {
 	}
 }
 
+// take has p run on the cloud no more where it has left Claude Code, so
+// that no other engine of the same model API runs on it.
+func (l *lateCloud) take(ctx context.Context, p participant.Participant) {
+	if l.secrets == nil || p.Kind != participant.KindBot || onClaudeCode(p) {
+		return
+	}
+	if err := l.secrets.TakeFoundry(context.WithoutCancel(ctx), p.ID); err != nil {
+		slog.WarnContext(ctx, "the cloud was not taken back from the bot", "bot", p.ID, "error", err)
+	}
+}
+
 // cloudParticipants is a participant.Service whose new bots, and those
 // moved to Claude Code, run on the cloud the others run on.
 type cloudParticipants struct {
@@ -134,6 +154,7 @@ func (p cloudParticipants) SetEngine(ctx context.Context, id, harness string) (p
 	set, err := p.Service.SetEngine(ctx, id, harness)
 	if err == nil {
 		p.cloud.give(ctx, set)
+		p.cloud.take(ctx, set)
 	}
 	return set, err
 }

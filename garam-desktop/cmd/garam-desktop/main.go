@@ -277,7 +277,7 @@ func main() {
 			app.Bound(app.NewEngineAccountService(local, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
 			})),
-			app.Bound(app.NewCloudService(hub.Secrets, hub.Participants)),
+			app.Bound(app.NewCloudService(hub.Secrets, hub.Participants, local.RunsKeyModels)),
 			app.Bound(app.NewMemoryService(local)),
 			app.Bound(app.NewScreenService(local, func(event string, data any) {
 				wails.Event.Emit(event, data)

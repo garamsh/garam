@@ -17,7 +17,7 @@ import (
 // foundryID and foundryName are the identifier and the name of the model
 // key of the owner's Foundry resource, of which there is one at most.
 const (
-	foundryID   = "microsoft-foundry"
+	foundryID   = "claude-code-cloud"
 	foundryName = "Microsoft Foundry"
 )
 
@@ -95,12 +95,11 @@ func (s *service) live(k Secret) (Secret, *FoundrySettings) {
 }
 
 // valueOf is the value of k: of a Foundry key what the settings live
-// answered hold, and of any other what the keyring holds. s.step is held.
+// answered hold, and of any other what the keyring holds.
 func (s *service) valueOf(ctx context.Context, k Secret, foundry *FoundrySettings) (Value, error) {
 	if k.Provider != ProviderFoundry {
 		return s.keyring.Get(ctx, ref(k.ID))
 	}
-	s.foundryRead = foundry
 	if foundry == nil {
 		return "", ErrValueGone
 	}
@@ -108,8 +107,8 @@ func (s *service) valueOf(ctx context.Context, k Secret, foundry *FoundrySetting
 }
 
 // kept are the secrets in identifier order, but the Foundry key last: a
-// bot takes the first of its model keys, so one given a key of its own
-// runs on that.
+// bot takes the first of its model keys, and one given a key of its own
+// runs on that alone.
 func (s *service) kept(ctx context.Context) ([]Secret, error) {
 	kept, err := s.repository.List(ctx)
 	slices.SortStableFunc(kept, func(a, b Secret) int {
@@ -149,7 +148,6 @@ func (s *service) Foundry(ctx context.Context) (Foundry, error) {
 	s.step.Lock()
 	defer s.step.Unlock()
 	if !reflect.DeepEqual(read, s.foundryRead) {
-		s.foundryRead = read
 		if _, err := s.sync(ctx); err != nil {
 			slog.WarnContext(ctx, "the egress gateway is not in step with Claude Code's settings yet", "error", err)
 		}
@@ -170,15 +168,9 @@ func (s *service) UseFoundry(ctx context.Context, bots []string) error {
 	if err != nil {
 		return err
 	}
-	if used && !slices.Equal(was.Sites, []string{read.host()}) {
-		if err := s.Remove(ctx, was.ID); err != nil && !errors.Is(err, ErrGateway) {
-			return err
-		}
-		used = false
-	}
 	id := was.ID
-	if !used {
-		if id, err = s.addFoundry(ctx, *read); err != nil {
+	if !used || !slices.Equal(was.Sites, []string{read.host()}) {
+		if id, err = s.keepFoundry(ctx, *read, id); err != nil {
 			return err
 		}
 	}
@@ -193,23 +185,29 @@ func (s *service) UseFoundry(ctx context.Context, bots []string) error {
 	})
 }
 
-// addFoundry keeps the model key of read, without its value.
-func (s *service) addFoundry(ctx context.Context, read FoundrySettings) (string, error) {
-	added, err := shape(KindModel, ProviderFoundry, []string{read.host()}, read.Models, Limits{})
+// keepFoundry keeps the model key of read, without its value, and answers
+// its identifier. It takes the place of the one kept as id, where that is
+// not empty: the bots given that are given this at the same moment, so
+// none is without a key meanwhile and starts on a login.
+func (s *service) keepFoundry(ctx context.Context, read FoundrySettings, id string) (string, error) {
+	kept, err := shape(KindModel, ProviderFoundry, []string{read.host()}, read.Models, Limits{})
 	if err != nil {
 		return "", err
 	}
-	added.Name, added.Uses = foundryName, []Use{}
+	kept.ID, kept.Name, kept.Uses = id, foundryName, []Use{}
 	s.step.Lock()
 	defer s.step.Unlock()
+	if id != "" {
+		return id, s.repository.Change(ctx, kept)
+	}
 	for i := 1; i <= suffixes; i++ {
-		added.ID = participant.Suffixed(foundryID, i)
-		if err := s.repository.Add(ctx, added); errors.Is(err, ErrTaken) {
+		kept.ID = participant.Suffixed(foundryID, i)
+		if err := s.repository.Add(ctx, kept); errors.Is(err, ErrTaken) {
 			continue
 		} else if err != nil {
 			return "", err
 		}
-		return added.ID, s.forget(ctx, added.ID)
+		return kept.ID, s.forget(ctx, kept.ID)
 	}
 	return "", ErrTaken
 }
@@ -230,4 +228,13 @@ func (s *service) LeaveFoundry(ctx context.Context) error {
 		return err
 	}
 	return s.Remove(ctx, k.ID)
+}
+
+// TakeFoundry implements Service.
+func (s *service) TakeFoundry(ctx context.Context, bot string) error {
+	k, used, err := s.foundryKey(ctx)
+	if err != nil || !used {
+		return err
+	}
+	return s.TakeBack(ctx, k.ID, bot)
 }

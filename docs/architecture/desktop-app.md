@@ -851,8 +851,13 @@ with the accounts. "Switch" on the row has every bot on Claude Code run
 on it, also one made or moved to Claude Code later; the accounts then
 show none in use, and "Switch" on one of them, or "Stop using" on the
 row, has the bots run on the logins again. No bot goes to it or leaves
-it by itself. While it is in use and the settings no longer name the
-resource, the row says so and the bots wait.
+it by itself. A bot moved to another engine is on it no more, and one
+given a model key of its own runs on that alone. While it is in use and
+the settings no longer name the resource, the row says so and the bots
+wait. Beside a daemon older than 0.49.0, which has a bot ask for a model
+the resource does not have, the row has no "Switch". Models the settings
+name anew reach a bot whose session is open within 10 minutes, before
+its next message.
 
 What the person sets up themselves is a resource, its API key and at
 least one model's deployment, by the names Claude Code documents for

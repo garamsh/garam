@@ -24,6 +24,7 @@
       "@garam/design/menu/*": ["../../lib/design/src/menu/*"],
       "@garam/design/settings/*": ["../../lib/design/src/settings/*"],
       "@garam/design/seats/*": ["../../lib/design/src/seats/*"],
+      "@garam/design/skills/*": ["../../lib/design/src/skills/*"],
       "@garam/design/chat/*": ["../../lib/design/src/chat/*"]
     }
   },

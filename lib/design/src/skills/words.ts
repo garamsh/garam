@@ -15,6 +15,8 @@ export type Word =
   | "skills.otherTeams"
   | "skills.noTeam"
   | "skills.unknownTeam"
+  | "skills.unreadable"
+  | "skills.apply.unread"
   | "skills.switch"
   | "skills.open"
   | "skills.notApplied"

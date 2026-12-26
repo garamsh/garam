@@ -89,11 +89,12 @@ How garam-server stores, wakes and judges these is garam-server's
   time, so nothing is installed and no Pod is replaced. A seat's bot is
   given a version after its owner accepted it, and a personal bot none.
   `hub` serves `list_skills` and `read_skill`, from `bot/api/hubtool`,
-  and the instructions of a bot served them say to look. **Decided, not
-  built:** garam-server answers none of the routes, which the tools tell
-  apart from having no skill, and the desktop asks no owner to accept
-  one.
-- **Decided, not built: a personal bot has the skills its owner gives
+  and the instructions of a bot served them say to look. The desktop
+  draws the organization's skills, a skill's page and the owner's
+  accepting. **Decided, not built:** garam-server answers none of the
+  routes, which the tools tell apart from having no skill, and the web
+  draws none of it.
+  - **Decided, not built: a personal bot has the skills its owner gives
   it, through the same two tools**
   ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
   They are written, imported or taken from garam's list of public texts,

@@ -43,6 +43,9 @@ type CoworkPage struct {
 	CommentsState *CommentsState `json:"commentsState,omitempty"`
 	// File is set on a file page.
 	File *CoworkPageFile `json:"file,omitempty"`
+	// Reserved is `skills` on the page an organization's skills are
+	// made under (ADR-0429); no other reserved page is read.
+	Reserved string `json:"reserved,omitempty"`
 }
 
 // CoworkPageList is the pages of a space, and what was read of the

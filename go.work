@@ -16,6 +16,7 @@ use (
 	./lib/platform-sdk-go
 	./lib/pluginregistry
 	./lib/session
+	./lib/skilltext
 	./lib/tracing
 	./lib/versions
 	./tooling

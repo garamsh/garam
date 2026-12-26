@@ -29,7 +29,6 @@ export const ko: Record<Word, string> = {
   "chat.moreTeams": "외 {count}",
   "menu.people": "사람",
   "menu.inbox": "받은 편지함",
-  "menu.admin": "관리",
   "menu.store": "스토어",
 
   "shell.mine": "내 공간",

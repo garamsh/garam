@@ -1503,6 +1503,7 @@ function Screens({ core }: { core: Core }) {
                       }}
                       finding={settingsFinding}
                       setFinding={setSettingsFinding}
+                      openPage={openCowork}
                       overview={overview}
                       changed={readOrganizations}
                       account={{

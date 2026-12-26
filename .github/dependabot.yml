@@ -148,6 +148,7 @@ updates:
       - "/lib/pluginregistry"
       - "/lib/platform-sdk-go"
       - "/lib/session"
+      - "/lib/skilltext"
       - "/lib/tracing"
       - "/lib/versions"
       - "/garam-launch"

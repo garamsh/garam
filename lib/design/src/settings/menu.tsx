@@ -65,9 +65,9 @@ export function SettingsEntries({
       {group(t("prefs.mine"), MINE)}
       {reading ? (
         <MenuGroup label={t("prefs.organization")}>
-          <div className="px-2">
+          <li className="px-2">
             <Rows label={t("prefs.reading")} rows={3} avatar={false} />
-          </div>
+          </li>
         </MenuGroup>
       ) : (
         group(t("prefs.organization"), ORGANIZATION)

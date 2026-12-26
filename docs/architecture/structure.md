@@ -81,6 +81,9 @@ edges no workspace file declares.
   - `lib/contacts/`, how a contact is found by its name or its work and
     in what order, for the platform and the desktop app
     ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md));
+  - `lib/skilltext/`, the rules of a skill's text: how a `SKILL.md` is
+    read and which texts no bot is given
+    ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md));
   - `lib/cowork/`, the rules of a Cowork page the platform and the
     desktop app's personal store both apply: the kinds of a property
     and their checks, a page's sheet, which sheets make a page a drawer

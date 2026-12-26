@@ -3357,7 +3357,7 @@ export interface paths {
         };
         /**
          * List the model routes the organization's clusters reported. Requires the `member` role.
-         * @description Each model route, an `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+         * @description Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
          */
         get: operations["listModelRoutes"];
         put?: never;
@@ -3848,7 +3848,7 @@ export interface paths {
         put?: never;
         /**
          * Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
-         * @description Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+         * @description Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
          */
         post: operations["createInstanceDeclaration"];
         delete?: never;
@@ -8152,6 +8152,8 @@ export interface components {
             coworkDefaultRole?: components["schemas"]["CoworkDefaultRole"];
             /** @description Whether members may have bots of their own do the tasks assigned to them (ADR-0398 decision 17). True unless an administrator turned it off, which stops what is under way with its next request. Absent from a garam that gives no errands. */
             errands?: boolean;
+            botInternet?: components["schemas"]["BotInternet"];
+            botHosts?: components["schemas"]["BotHosts"];
             /** Format: date-time */
             createdAt: string;
         };
@@ -8163,7 +8165,22 @@ export interface components {
             coworkDefaultRole?: components["schemas"]["CoworkDefaultRole"];
             /** @description Whether members may have bots of their own do the tasks assigned to them (ADR-0398 decision 17). True unless an administrator turned it off, which stops what is under way with its next request. */
             errands?: boolean;
+            botInternet?: components["schemas"]["BotInternet"];
+            botHosts?: components["schemas"]["BotHosts"];
         };
+        /**
+         * @description How far the organization's bots on its clusters reach: `open`, the default, any public address, or `listed`, the hosts of `botHosts` alone (ADR-0442 decision 11). A change reaches the bots that are there. Absent from a garam that has no such setting.
+         * @enum {string}
+         */
+        BotInternet: "open" | "listed";
+        /**
+         * @description The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. A list sent takes the place of the one before. Absent from a garam that has no such setting.
+         * @example [
+         *       "github.com",
+         *       "registry.npmjs.org"
+         *     ]
+         */
+        BotHosts: string[];
         /**
          * @description The role every member holds on a page where no page says otherwise, `edit` where it was never set. Manage stays with the organization's owners and admins (ADR-0363 decision 9).
          * @enum {string}
@@ -10341,7 +10358,7 @@ export interface components {
             /** @description What the cluster said of it, never a key. */
             message?: string;
         };
-        /** @description A route of the cluster, an `EgressRoute`, by name: never its key or where the key is kept (cluster-connection REP-15). Display data. */
+        /** @description A route of the cluster, a `ModelProvider`, by name: never its key or where the key is kept (cluster-connection REP-15). Display data. */
         ClusterRoute: {
             name: string;
             hosts: string[];

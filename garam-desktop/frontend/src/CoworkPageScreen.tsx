@@ -15,6 +15,7 @@ import {
   PageView,
   type PageActions,
 } from "@garam/design/cowork/page/page-view";
+import { nothingIn } from "./nothingIn";
 import { useSavedTemplates } from "./useSavedTemplates";
 import { NotSaved, usePage } from "@garam/design/cowork/page/use-page";
 import type {
@@ -688,10 +689,14 @@ export function PageScreen({
         return;
       }
       // A page of its own is made from the template, in one write that
-      // tells nobody it names, and the blank one it was picked on goes.
+      // tells nobody it names. The blank one it was picked on goes where
+      // nothing at all is in it; the new one opens whether or not it did.
+      const narrowed = sharing?.listedOnly || sharing?.publicLink;
+      const titled = p.page?.title.trim();
       quietly(
         write(port.startTemplate(of, parent, id)).then(async (made) => {
-          await write(port.trashPage(id));
+          if (!narrowed && !titled && (await nothingIn(port, id)))
+            await write(port.trashPage(id)).catch(() => undefined);
           open(made.id);
         }),
       );

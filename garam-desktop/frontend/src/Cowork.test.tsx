@@ -1947,7 +1947,7 @@ test("an organization's page is saved as a template of its own, and a blank page
   const space = fakeCowork([
     coworkNode("Notes"),
     coworkNode("Notes/Visit", NodeType.NodePage, { body: "Agenda" }),
-    coworkNode("Blank"),
+    coworkNode("Blank", NodeType.NodePage, { name: "" }),
   ]);
   // The page above keeps a template too, which saving writes over no more.
   const above = await space.pages.get("n-Notes");
@@ -2028,4 +2028,94 @@ test("a template shared with the whole organization says so on its card", async 
       "Whole organization",
     );
   });
+});
+
+// Starts from the one template of a space on its page "Blank".
+const startOnBlank = async (
+  space: ReturnType<typeof fakeCowork>,
+  before?: () => Promise<unknown>,
+) => {
+  const source = await space.pages.saveTemplate("n-Visit");
+  const startFrom = vi.spyOn(space.pages, "startTemplate");
+  show(space, "Acme", "acme")({ id: "n-Blank" });
+  const list = await screen.findByRole("region", { name: "My templates" });
+  const card = await within(list).findByRole("button", { name: source.title });
+  // What another writes into the page while the cards stand.
+  await before?.();
+  fireEvent.click(card);
+  await waitFor(() => expect(startFrom).toHaveBeenCalled());
+  const made = (await startFrom.mock.results[0].value).id;
+  return { made };
+};
+const visit = () => coworkNode("Visit", NodeType.NodePage, { body: "Agenda" });
+const trashedIds = async (space: ReturnType<typeof fakeCowork>) =>
+  (await space.pages.list(true)).pages.map((p) => p.id);
+
+test.each([
+  ["a page", coworkNode("Blank/Inside")],
+  ["a file", coworkNode("Blank/scan.pdf", NodeType.NodeFile)],
+])(
+  "a blank page that got %s inside stays when a template is started",
+  async (_, inside) => {
+    const space = fakeCowork([
+      visit(),
+      coworkNode("Blank", NodeType.NodePage, { name: "" }),
+    ]);
+    const get = vi.spyOn(space.pages, "get");
+
+    const { made } = await startOnBlank(space, async () => {
+      space.nodes.push(inside);
+    });
+
+    await waitFor(() => expect(get).toHaveBeenCalledWith(made));
+    expect(await trashedIds(space)).toEqual([]);
+  },
+);
+
+test("a blank page another gave a title stays when a template is started", async () => {
+  const blank = coworkNode("Blank", NodeType.NodePage, { name: "" });
+  const space = fakeCowork([visit(), blank]);
+  const get = vi.spyOn(space.pages, "get");
+
+  const { made } = await startOnBlank(space, async () => {
+    space.nodes.find((n) => n.id === blank.id)!.name = "Theirs";
+  });
+
+  await waitFor(() => expect(get).toHaveBeenCalledWith(made));
+  expect(await trashedIds(space)).toEqual([]);
+});
+
+test("a blank page given a title not yet kept stays when a template is started", async () => {
+  const space = fakeCowork([
+    visit(),
+    coworkNode("Blank", NodeType.NodePage, { name: "" }),
+  ]);
+  vi.spyOn(space.pages, "change").mockReturnValue(new Promise(() => {}));
+  const trash = vi.spyOn(space.pages, "trash");
+
+  await startOnBlank(space, async () => {
+    const title = screen.getByRole("textbox", { name: "Title" });
+    title.textContent = "Mine";
+    fireEvent.input(title);
+  });
+
+  // Time for the page to be read and, were it taken for empty, moved.
+  await new Promise((done) => setTimeout(done, 200));
+  expect(trash).not.toHaveBeenCalled();
+});
+
+test("the page made of a template opens though the blank one does not go", async () => {
+  const space = fakeCowork([
+    visit(),
+    coworkNode("Blank", NodeType.NodePage, { name: "" }),
+  ]);
+  const trash = vi
+    .spyOn(space.pages, "trash")
+    .mockRejectedValue(new Error("no"));
+  const get = vi.spyOn(space.pages, "get");
+
+  const { made } = await startOnBlank(space);
+
+  await waitFor(() => expect(trash).toHaveBeenCalledWith("n-Blank"));
+  await waitFor(() => expect(get).toHaveBeenCalledWith(made));
 });

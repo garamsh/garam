@@ -1,0 +1,116 @@
+import type { ReactNode } from "react";
+
+import type { CardSay } from "../words";
+
+/**
+ * A card as garam answers it (ADR-0432). `message` and the choices'
+ * `title` and `note` are the bot's words; `facts` are what garam filled
+ * in. The two are drawn in places of their own.
+ */
+export interface Card {
+  id: string;
+  // `choose`, `contact`, `skill`, `connector` or `send`. It is no
+  // closed list, as `state` is none.
+  kind: string;
+  message: string;
+  choices: readonly CardChoice[];
+  facts: readonly CardFact[];
+  // The digest a press names.
+  revision: string;
+  state: string;
+  answer?: {
+    action: string;
+    pick?: string;
+    words?: string;
+    at: string;
+  };
+}
+
+export interface CardChoice {
+  const: string;
+  title: string;
+  note?: string;
+}
+
+/**
+ * One thing garam says of a choice's target: its `name`, the
+ * `affiliation` it belongs to, its `source` (`public`, `github`,
+ * `file`, `own` or `org`, of which `affiliation` names the
+ * organization; of a connector, its address), its `summary`, and of a
+ * held send its `title` and `text`.
+ */
+export interface CardFact {
+  name: string;
+  value: string;
+  // The `const` of the choice it is of; absent for the card as a whole.
+  of?: string;
+}
+
+export interface CardAnswer {
+  action: "accept" | "decline" | "cancel";
+  pick?: string;
+  words?: string;
+}
+
+/** What a card asks of the app that draws it. */
+export interface CardPort {
+  say: CardSay;
+  // A time as the person reads it.
+  time: (at: string) => string;
+  // The one way a press leaves a card.
+  answer: (card: Card, revision: string, answer: CardAnswer) => Promise<void>;
+  // Whether a refusal says that the card changed; the app then gives
+  // the card as it now is.
+  changed: (error: unknown) => boolean;
+  // A failed answer in the app's words.
+  why: (error: unknown) => string;
+  // The face of a contact a choice stands for.
+  face?: (card: Card, pick: string) => ReactNode;
+  // The text of a skill a choice stands for. Without it no card offers
+  // to read one.
+  read?: (card: Card, pick: string) => Promise<string>;
+}
+
+// What one kind's part of a card is given.
+export interface PartProps {
+  card: Card;
+  port: CardPort;
+  // While an answer is on its way.
+  busy: boolean;
+  press: (answer: CardAnswer) => void;
+}
+
+export function factOf(
+  card: Card,
+  name: string,
+  of?: string,
+): string | undefined {
+  return card.facts.find((fact) => fact.name === name && fact.of === of)?.value;
+}
+
+/** What the person chose, in the words the card drew it in. */
+export function chosen(card: Card, say: CardSay): string {
+  const answer = card.answer;
+  if (!answer) return "";
+  if (answer.action === "cancel") return say("card.closed");
+  if (answer.action === "decline") return say("card.declined");
+  if (answer.words) return answer.words;
+  const pick = answer.pick ?? "";
+  if (card.kind === "send") {
+    return say(
+      pick === "allow_always"
+        ? "card.send.always"
+        : pick === "reject_once"
+          ? "card.send.not"
+          : "card.send",
+    );
+  }
+  if (card.kind === "connector") {
+    return say(pick === "reject_once" ? "card.notGive" : "card.give");
+  }
+  return (
+    factOf(card, "name", pick) ??
+    card.choices.find((choice) => choice.const === pick)?.title ??
+    ""
+  );
+}

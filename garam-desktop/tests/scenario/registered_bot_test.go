@@ -158,6 +158,8 @@ func (o *orgServer) SetAI(_ context.Context, _, _ string, ai registeredbot.AI) (
 	return time.Date(2026, 12, 23, 9, len(o.ais), 0, 0, time.UTC), nil
 }
 
+func (o *orgServer) SetLook(context.Context, string, string, participant.Drawn) error { return nil }
+
 func (o *orgServer) as(org, slug string) {
 	o.bearers = append(o.bearers, org+"/"+slug)
 }

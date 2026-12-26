@@ -140,6 +140,7 @@ updates:
   # libraries.
   - package-ecosystem: "gomod"
     directories:
+      - "/lib/card"
       - "/lib/contacts"
       - "/lib/cowork"
       - "/lib/errorx"

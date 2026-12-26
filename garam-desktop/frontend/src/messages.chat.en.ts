@@ -65,6 +65,10 @@ export const chatEn = {
   "transcript.today": "Today",
   "transcript.title": "Conversation",
   "transcript.files": "Files",
+  "transcript.outside": "Request from outside",
+  "transcript.outsideCut":
+    "The request was long, so the bot got only its beginning.",
+  "transcript.waitedTooLong": "Stopped, as it was not done within a day",
   "transcript.said": "{name} said",
   "transcript.copy": "Copy",
   "transcript.reply": "Reply",

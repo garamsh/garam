@@ -1,0 +1,58 @@
+package card
+
+import (
+	"encoding/json"
+	"fmt"
+)
+
+type oneOf struct {
+	Const string `json:"const"`
+	Title string `json:"title"`
+}
+
+type property struct {
+	Type  string  `json:"type"`
+	OneOf []oneOf `json:"oneOf,omitempty"`
+}
+
+type properties struct {
+	Pick  *property `json:"pick,omitempty"`
+	Words *property `json:"words,omitempty"`
+}
+
+// Schema is the answer c asks for as the flat schema of an MCP
+// elicitation: pick is one of the buttons and words is one's own. A
+// send takes no words.
+func Schema(c Card) (json.RawMessage, error) {
+	var p properties
+	if len(c.Choices) > 0 {
+		p.Pick = &property{Type: "string"}
+		for _, choice := range c.Choices {
+			p.Pick.OneOf = append(p.Pick.OneOf, oneOf{Const: choice.Const, Title: title(c, choice)})
+		}
+	}
+	if c.Kind != KindSend {
+		p.Words = &property{Type: "string"}
+	}
+	out, err := json.Marshal(struct {
+		Type       string     `json:"type"`
+		Properties properties `json:"properties"`
+	}{"object", p})
+	if err != nil {
+		return nil, fmt.Errorf("write the card's schema: %w", err)
+	}
+	return out, nil
+}
+
+// title is a button's own, or the name garam gave its target.
+func title(c Card, choice Choice) string {
+	if choice.Title != "" {
+		return choice.Title
+	}
+	for _, f := range c.Facts {
+		if f.Name == FactName && f.Of == choice.Const {
+			return f.Value
+		}
+	}
+	return choice.Const
+}

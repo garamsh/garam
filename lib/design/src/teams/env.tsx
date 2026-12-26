@@ -54,6 +54,10 @@ export interface TeamsEnv {
     loose: TeamSeat[];
     add?: { label: string; run: (team?: Team) => void };
   };
+  // A team's "Skills" tab, where the app reads them. It is drawn while
+  // the other tab shows too, and says how many it lists. `tab` is the
+  // same function across draws.
+  skills?: (team: Team, counted: (count: number) => void) => ReactNode;
   // The button that opens the app's menu, where the app has no bar of its
   // own over a narrow screen.
   menu?: ReactNode;

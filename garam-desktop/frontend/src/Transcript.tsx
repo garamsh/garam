@@ -6,11 +6,14 @@ import type { ReactNode, Ref } from "react";
 
 import { accountLabel } from "./accounts";
 import type { MessageTasks } from "./ChatTasks";
+import { Disclosure } from "./Disclosure";
 import type { Entry } from "./hub";
 import { useFormat, useT } from "./i18n";
 import { Markdown, plainText } from "./Markdown";
+import type { Word } from "./messages.en";
 import type { Names } from "./names";
 import { dayClock } from "./dayClock";
+import { UNABLE } from "./unable";
 import type { Unanswered } from "./unanswered";
 
 // Whether a sign-in holds this message. Nothing is said under it: the
@@ -30,6 +33,15 @@ const WAITS = {
   engineUnanswered: "transcript.engineUnanswered",
   usageLimit: "transcript.usageLimit",
 } as const;
+
+// Why a request from outside was not done, by the reason its message
+// holds; none for a reason this app does not know.
+function refused({ outside, task, reason = "" }: Entry): Word | undefined {
+  if (!outside || task !== "failed") return undefined;
+  if (reason === "botInOrganization") return "automations.unable.organization";
+  if (reason === "waitedTooLong") return "transcript.waitedTooLong";
+  return UNABLE[reason];
+}
 
 function awaits(entry: Entry) {
   if (entry.task !== "pending" && entry.task !== "given") return undefined;
@@ -121,6 +133,7 @@ export function Transcript({
     const lost = entry.task === "failed" && entry.reason === "signInLost";
     const spent = entry.task === "failed" && entry.reason === "balanceEmpty";
     const under = below?.(entry);
+    const why = refused(entry);
     // A bot's files stand with its words, over the time and the
     // actions; the reader's own stay under the bubble.
     const files = entry.files && entry.files.length > 0 && (
@@ -162,6 +175,16 @@ export function Transcript({
           <div className="flex flex-col gap-2">
             <Markdown text={entry.body} />
             {files}
+          </div>
+        ) : entry.outside ? (
+          <div className="flex flex-col gap-1">
+            <Markdown text={entry.body} />
+            <Disclosure
+              label={t("transcript.outside")}
+              note={entry.outsideCut ? t("transcript.outsideCut") : undefined}
+            >
+              {entry.outside}
+            </Disclosure>
           </div>
         ) : (
           <Markdown text={entry.body} />
@@ -209,7 +232,9 @@ export function Transcript({
               {t("transcript.balanceEmpty")}
             </span>
           )}
+          {why && <span className="text-xs text-danger">{t(why)}</span>}
           {!held &&
+            !why &&
             !lost &&
             !spent &&
             !told &&
@@ -225,15 +250,17 @@ export function Transcript({
                     : t("transcript.noAnswerYet")}
               </span>
             )}
-          {/* Words alone are sent again, so none with files; nor one
-            queued, which would then be done twice. */}
+          {/* Words alone are sent again, so none with files or a request
+            from outside; nor one queued, which would then be done
+            twice. */}
           {!held &&
             !lost &&
             !told &&
             mark &&
             mark !== "queued" &&
             again &&
-            !entry.files?.length && (
+            !entry.files?.length &&
+            !entry.outside && (
               <Button
                 variant="outline"
                 size="sm"

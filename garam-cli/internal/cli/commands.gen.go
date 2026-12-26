@@ -518,6 +518,33 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listPublicSkills", Method: "GET", Path: "/v1/public-skills",
+		Words: []string{"public-skills"}, Verb: "list", Short: "List garam's public skills. Takes a person's session alone.",
+		Args: []string(nil), FromOrg: false,
+		Columns: []string{"id", "version", "name.ko", "name.en", "summary.ko", "summary.en", "body", "sha256", "left", "source.author", "source.repository", "source.path", "source.commit", "license.spdx", "license.text"},
+		Rows:    "items",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListPublicSkillsRequest(server)
+		},
+	},
+	{
+		ID: "addPublicSkill", Method: "POST", Path: "/v1/orgs/{org}/skills/public",
+		Words: []string{"skills", "public"}, Verb: "add", Short: "Apply a public skill to the organization. Requires `iam:document.write` and `iam:bot.configure` on the organization; takes a person's session alone.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "skill", In: "body", Kind: "string", Required: true, Help: "The public skill's ID in the list."},
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The list's number the caller was shown."},
+			{Name: "sha256", In: "body", Kind: "string", Required: true, Help: "The SHA-256 of the text the caller was shown."},
+			{Name: "language", In: "body", Kind: "string", Required: true, Help: "The language of the skill's name and line."},
+			{Name: "target", In: "body", Kind: "json", Required: true, Help: "Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "source.skill", "source.version", "source.sha256", "source.author", "source.repository", "source.commit", "source.license", "source.licenseText", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAddPublicSkillRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
 		ID: "listOrgSkills", Method: "GET", Path: "/v1/orgs/{org}/skills",
 		Words: []string{"skills"}, Verb: "list", Short: "List the organization's skills. Takes a person's session alone.",
 		Args: []string(nil), FromOrg: true,
@@ -525,7 +552,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
+		Columns: []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "source.skill", "source.version", "source.sha256", "source.author", "source.repository", "source.commit", "source.license", "source.licenseText", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
 		Rows:    "items",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListOrgSkillsRequest(server, path[0], nil)
@@ -539,7 +566,7 @@ var apiOperations = []apiOperation{
 			{Name: "title", In: "body", Kind: "string", Required: true, Help: "The page's title, which is the skill's name."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
+		Columns:  []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "source.skill", "source.version", "source.sha256", "source.author", "source.repository", "source.commit", "source.license", "source.licenseText", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateOrgSkillRequestWithBody(server, path[0], contentType, body)
 		},
@@ -548,7 +575,7 @@ var apiOperations = []apiOperation{
 		ID: "getOrgSkill", Method: "GET", Path: "/v1/orgs/{org}/skills/{skill}",
 		Words: []string{"skills"}, Verb: "get", Short: "Read a skill with what applying it now would give the bots. Takes a person's session alone.",
 		Args: []string{"skill"}, FromOrg: true,
-		Columns: []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
+		Columns: []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "source.skill", "source.version", "source.sha256", "source.author", "source.repository", "source.commit", "source.license", "source.licenseText", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetOrgSkillRequest(server, path[0], path[1])
 		},
@@ -564,7 +591,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: false, Help: "An applied version to take up."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
+		Columns:  []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "source.skill", "source.version", "source.sha256", "source.author", "source.repository", "source.commit", "source.license", "source.licenseText", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeOrgSkillRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -578,6 +605,18 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "getCurrentOrgSkill", Method: "GET", Path: "/v1/orgs/{org}/skills/{skill}/current",
+		Words: []string{"skills", "current"}, Verb: "get", Short: "Read the applied text of a skill for a personal bot. Requires being a member and `iam:document.read` on the page; takes a person's session alone.",
+		Args: []string{"skill"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "accepted", In: "query", Kind: "integer", Required: false, Help: "The number of the version the member accepted."},
+		},
+		Columns: []string{"version", "name", "summary", "body", "latest"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCurrentOrgSkillRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
 		ID: "applyOrgSkill", Method: "POST", Path: "/v1/orgs/{org}/skills/{skill}/versions",
 		Words: []string{"skills", "versions"}, Verb: "apply", Short: "Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.",
 		Args: []string{"skill"}, FromOrg: true,
@@ -587,7 +626,7 @@ var apiOperations = []apiOperation{
 			{Name: "target", In: "body", Kind: "json", Required: false, Help: "Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
+		Columns:  []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "source.skill", "source.version", "source.sha256", "source.author", "source.repository", "source.commit", "source.license", "source.licenseText", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewApplyOrgSkillRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -596,7 +635,7 @@ var apiOperations = []apiOperation{
 		ID: "getOrgSkillVersion", Method: "GET", Path: "/v1/orgs/{org}/skills/{skill}/versions/{version}",
 		Words: []string{"skills", "versions"}, Verb: "get", Short: "Read an applied version. Requires `iam:bot.configure` on the organization; takes a person's session alone.",
 		Args: []string{"skill", "version"}, FromOrg: true,
-		Columns: []string{"version", "name", "summary", "body", "appliedBy", "appliedAt"},
+		Columns: []string{"source.skill", "source.version", "source.sha256", "source.author", "source.repository", "source.commit", "source.license", "source.licenseText", "version", "name", "summary", "body", "appliedBy", "appliedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			p2, err := strconv.Atoi(path[2])
 			if err != nil {
@@ -1368,10 +1407,25 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"org", "orgName", "with", "withName", "name", "archived", "gone", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread", "moreTeams"},
+		Columns: []string{"org", "orgName", "with", "withName", "name", "archived", "gone", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "last.card", "unread", "moreTeams"},
 		Rows:    "conversations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyChatsRequest(server, nil)
+		},
+	},
+	{
+		ID: "listMyChatCards", Method: "GET", Path: "/v1/me/chat-cards",
+		Words: []string{"me", "chat-cards"}, Verb: "list", Short: "List the cards that wait for the caller, in every organization.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "org", "bot", "turn", "kind", "message", "revision", "state", "task.id", "task.question", "answer.action", "answer.pick", "answer.words", "answer.by", "answer.at", "askedAt", "orgName", "botName"},
+		Rows:    "cards",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyChatCardsRequest(server, nil)
 		},
 	},
 	{
@@ -1559,7 +1613,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread", "name", "archived", "gone", "withName"},
+		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "last.card", "unread", "name", "archived", "gone", "withName"},
 		Rows:    "conversations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotChatsRequest(server, path[0], path[1], nil)
@@ -1574,7 +1628,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt"},
+		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt", "card"},
 		Rows:    "messages",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotChatMessagesRequest(server, path[0], path[1], nil)
@@ -1590,7 +1644,7 @@ var apiOperations = []apiOperation{
 			{Name: "repliedTo", In: "body", Kind: "string", Required: false, Help: "The identifier of the message this one answers, in the same conversation."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt"},
+		Columns:  []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt", "card"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPostBotChatMessageRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -2363,7 +2417,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread", "name", "archived", "gone", "withName"},
+		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "last.card", "unread", "name", "archived", "gone", "withName"},
 		Rows:    "conversations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListChatsRequest(server, path[0], nil)
@@ -2404,7 +2458,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt"},
+		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt", "card"},
 		Rows:    "messages",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListChatMessagesRequest(server, path[0], nil)
@@ -2420,7 +2474,7 @@ var apiOperations = []apiOperation{
 			{Name: "repliedTo", In: "body", Kind: "string", Required: false, Help: "The identifier of the message this one answers, in the same conversation."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt"},
+		Columns:  []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt", "card"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPostChatMessageRequestWithBody(server, path[0], contentType, body)
 		},
@@ -2478,6 +2532,37 @@ var apiOperations = []apiOperation{
 		Args: []string{"message"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewStopChatWorkRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listChatCards", Method: "GET", Path: "/v1/orgs/{org}/chat/cards",
+		Words: []string{"chat", "cards"}, Verb: "list", Short: "List the cards of one conversation. Requires `iam:chat.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "org", "bot", "turn", "kind", "message", "revision", "state", "task.id", "task.question", "answer.action", "answer.pick", "answer.words", "answer.by", "answer.at", "askedAt", "orgName", "botName"},
+		Rows:    "cards",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListChatCardsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "answerChatCard", Method: "POST", Path: "/v1/orgs/{org}/chat/cards/{card}/answer",
+		Words: []string{"chat", "cards"}, Verb: "answer", Short: "Answer a card of the caller's chat. Requires `iam:chat.post` and `iam:bot.chat`.",
+		Args: []string{"card"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "revision", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "action", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "pick", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "words", In: "body", Kind: "string", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"card.id", "card.org", "card.bot", "card.turn", "card.kind", "card.message", "card.revision", "card.state", "card.askedAt", "card.orgName", "card.botName", "message.id", "message.kind", "message.sender", "message.recipient", "message.toGroup", "message.body", "message.repliedTo", "message.sentAt", "message.card"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAnswerChatCardRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{

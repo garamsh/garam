@@ -173,6 +173,7 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "team.empty": "아직 멤버가 없습니다",
   "team.more": "외 {count}",
   "team.name": "이름",
+  "team.skills": "스킬",
   "team.members": "멤버",
   "team.membersCount": "멤버 {count}",
   "team.members.reading": "멤버를 읽는 중…",

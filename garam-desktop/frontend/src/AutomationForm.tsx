@@ -6,6 +6,7 @@ import {
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
+import { type ReactNode, useCallback } from "react";
 
 import {
   type Automation,
@@ -19,6 +20,8 @@ import { useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import { WEEKDAYS } from "./schedule";
+import { UNABLE } from "./unable";
+import { usePolled } from "./usePolled";
 
 // The outputs an automation's task can be allowed, in the form's words:
 // each the hub's tools that make it.
@@ -29,12 +32,21 @@ const OUTPUTS: [string, Word][] = [
   ["todo", "automations.outputTodo"],
 ];
 
-// The schedule's kinds, in the form's words.
-const KINDS: [Schedule["every"], Word][] = [
+// Why a request from outside cannot start an automation of a bot, by the
+// core's word, where the words are not an errand's.
+const NO_WEBHOOK: Record<string, Word | undefined> = {
+  signedOut: "automations.unable.signedOut",
+  organization: "automations.unable.organization",
+  subscription: "automations.unable.subscription",
+};
+
+// What starts an automation, in the form's words.
+const KINDS: [Fields["every"], Word][] = [
   [Every.EveryMinutes, "automations.everyMinutes"],
   [Every.EveryHours, "automations.everyHours"],
   [Every.EveryDay, "automations.everyDay"],
   [Every.EveryWeek, "automations.everyWeek"],
+  ["webhook", "automations.webhook"],
 ];
 
 const NONE: Partial<Fields> = {};
@@ -51,7 +63,8 @@ const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
 // is away and until it is saved or given up.
 interface Fields {
   bot: string;
-  every: Schedule["every"];
+  // "webhook" is a request from outside in place of a schedule.
+  every: Schedule["every"] | "webhook";
   interval: string;
   at: string;
   days: number[];
@@ -73,6 +86,8 @@ export function AutomationForm({
   editing,
   save,
   cancel,
+  unusable,
+  webhook,
 }: {
   // What the form is held by.
   about: HeldAbout;
@@ -80,12 +95,19 @@ export function AutomationForm({
   editing?: Automation;
   save: (draft: AutomationDraft) => Promise<unknown>;
   cancel: () => void;
+  // The core's word for why no request can start an automation of a bot,
+  // empty where one can.
+  unusable: (bot: string) => Promise<string>;
+  // The address and secret of a saved one a request starts.
+  webhook?: ReactNode;
 }) {
   const t = useT();
   const spec = editing?.spec;
   const first: Fields = {
     bot: spec?.bot ?? bots[0]?.id ?? "",
-    every: spec?.schedule?.every ?? Every.EveryDay,
+    every: spec?.webhook
+      ? "webhook"
+      : (spec?.schedule?.every ?? Every.EveryDay),
     interval: spec?.schedule?.interval ? String(spec.schedule.interval) : "",
     at: spec?.schedule?.at || "09:00",
     days: spec?.schedule?.days ?? [],
@@ -123,26 +145,46 @@ export function AutomationForm({
     id: `${about.id}/save`,
   });
 
+  const outside = every === "webhook";
+  const read = useCallback(
+    async () => ({ bot, why: outside && bot ? await unusable(bot) : "" }),
+    [bot, outside, unusable],
+  );
+  const { data: asked } = usePolled(read);
+  // What was read of another bot says nothing of this one.
+  const why = outside && asked?.bot === bot ? asked.why : "";
+  // One that a request already starts is changed all the same.
+  const kept = !!spec?.webhook && spec.bot === bot;
   const byInterval = every === "minutes" || every === "hours";
   const whole = /^[1-9]\d*$/.test(interval);
   const complete =
     bot !== "" &&
     text.trim() !== "" &&
-    (byInterval ? whole : at !== "" && (every === "daily" || days.length > 0));
+    (outside
+      ? kept || (asked?.bot === bot && asked.why === "")
+      : byInterval
+        ? whole
+        : at !== "" && (every === "daily" || days.length > 0));
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!complete) return;
-    const schedule: Schedule = byInterval
-      ? { every, interval: Number(interval), at: "", days: null }
-      : { every, interval: 0, at, days: every === "weekly" ? days : null };
+    const schedule: Schedule | null =
+      every === "webhook"
+        ? null
+        : every === "minutes" || every === "hours"
+          ? { every, interval: Number(interval), at: "", days: null }
+          : { every, interval: 0, at, days: every === "weekly" ? days : null };
+    // A request from outside is allowed outputs alone.
     const allow: AutomationAllow = {
-      tools: tools
-        .split(",")
-        .map((one) => one.trim())
-        .filter((one) => one !== ""),
+      tools: outside
+        ? []
+        : tools
+            .split(",")
+            .map((one) => one.trim())
+            .filter((one) => one !== ""),
       outputs,
-      all: everyTool,
+      all: !outside && everyTool,
     };
     act(
       () =>
@@ -150,13 +192,14 @@ export function AutomationForm({
           spec: {
             bot,
             schedule,
+            ...(outside && { webhook: true }),
             on: spec?.on ?? true,
             when: spec?.when ?? { scope: "org", senders: null, contains: null },
             allow,
           },
           instruction: text,
         }).then(drop),
-      (error) => t("automations.saveFailed", { reason: message(error) }),
+      (error) => t("automations.saveFailed", { reason: message(error, t) }),
     );
   };
 
@@ -186,7 +229,7 @@ export function AutomationForm({
           <select
             value={every}
             onChange={(event) =>
-              change("every", event.target.value as Schedule["every"])
+              change("every", event.target.value as Fields["every"])
             }
             className={SELECT}
           >
@@ -197,7 +240,12 @@ export function AutomationForm({
             ))}
           </select>
         </label>
-        {byInterval ? (
+        {why && (
+          <p role="status" className="-mt-2.5 text-xs text-muted-foreground">
+            {t(NO_WEBHOOK[why] ?? UNABLE[why] ?? "assign.unable.other")}
+          </p>
+        )}
+        {outside ? null : byInterval ? (
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             {every === "minutes"
               ? t("automations.minutesBetween")
@@ -262,9 +310,11 @@ export function AutomationForm({
             {t("automations.allows")}
           </legend>
           <p className="text-xs text-muted-foreground">
-            {t("automations.allowsHint")}
+            {outside
+              ? t("automations.webhookAllows")
+              : t("automations.allowsHint")}
           </p>
-          {spec?.allow.all && (
+          {!outside && spec?.allow.all && (
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -275,7 +325,7 @@ export function AutomationForm({
               {t("automations.everyTool")}
             </label>
           )}
-          {!everyTool && (
+          {(outside || !everyTool) && (
             <>
               <div className="flex flex-wrap gap-x-4 gap-y-2">
                 {OUTPUTS.map(([output, words]) => (
@@ -299,18 +349,21 @@ export function AutomationForm({
                   </label>
                 ))}
               </div>
-              <label className="flex flex-col gap-1.5 text-sm font-medium">
-                {t("automations.tools")}
-                <Input
-                  value={tools}
-                  onChange={(event) => change("tools", event.target.value)}
-                  placeholder={t("automations.toolsHint")}
-                  className="font-normal"
-                />
-              </label>
+              {!outside && (
+                <label className="flex flex-col gap-1.5 text-sm font-medium">
+                  {t("automations.tools")}
+                  <Input
+                    value={tools}
+                    onChange={(event) => change("tools", event.target.value)}
+                    placeholder={t("automations.toolsHint")}
+                    className="font-normal"
+                  />
+                </label>
+              )}
             </>
           )}
         </fieldset>
+        {outside && webhook}
         {failure && (
           <p role="alert" className="text-xs text-danger">
             {failure}

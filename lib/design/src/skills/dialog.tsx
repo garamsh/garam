@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 
+import { cn } from "../lib/utils";
 import { INK } from "../seats/dialog";
 import { Button } from "../ui/button";
 import {
@@ -16,12 +17,19 @@ import {
 } from "../ui/dialog";
 import { useEnv } from "./env";
 
+const NARROW =
+  "h-9 rounded-row px-4 font-[550] max-md:h-12 max-md:flex-1 max-md:text-base";
+// A sheet from the bottom on a narrow screen.
+const SHEET =
+  "pb-5 sm:max-w-120 max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:px-4 max-md:pt-5 max-md:pb-6";
+
 // The window a step of a skill is taken in. Its refusal is said here
 // and the window stays.
 export function SkillDialog({
   title,
   action,
   destroys,
+  narrow,
   complete,
   run,
   refused,
@@ -32,6 +40,8 @@ export function SkillDialog({
   title: string;
   action: string;
   destroys?: boolean;
+  // The library's window: a short form, with taller buttons.
+  narrow?: boolean;
   // Whether what the step needs is there.
   complete: boolean;
   run: () => Promise<unknown>;
@@ -69,8 +79,18 @@ export function SkillDialog({
   };
   return (
     <Dialog open onOpenChange={(open) => !open && close(false)}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto p-6 sm:max-w-2xl">
-        <DialogTitle className="text-xl font-bold break-words break-keep">
+      <DialogContent
+        className={cn(
+          "max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto p-6 sm:max-w-2xl",
+          narrow && SHEET,
+        )}
+      >
+        <DialogTitle
+          className={cn(
+            "text-xl font-bold break-words break-keep",
+            narrow && "pr-8 text-lg font-[650]",
+          )}
+        >
           {title}
         </DialogTitle>
         <DialogDescription className="sr-only">{title}</DialogDescription>
@@ -85,6 +105,7 @@ export function SkillDialog({
             <Button
               type="button"
               variant="outline"
+              className={narrow ? NARROW : undefined}
               onClick={() => close(false)}
             >
               {t("skills.cancel")}
@@ -92,7 +113,7 @@ export function SkillDialog({
             <Button
               type="submit"
               variant={destroys ? "destructive" : "default"}
-              className={destroys ? undefined : INK}
+              className={cn(!destroys && INK, narrow && NARROW)}
               disabled={!complete || busy}
             >
               {action}

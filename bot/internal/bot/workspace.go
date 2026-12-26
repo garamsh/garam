@@ -126,6 +126,9 @@ type WorkspaceStatus struct {
 	Reason            string          `json:"reason,omitempty"`
 	WaitingForGateway bool            `json:"waitingForGateway,omitempty"`
 	MachineLimited    bool            `json:"machineLimited,omitempty"`
+	// Unsupported is whether the connector refused the latest pass as one its cluster cannot serve as
+	// the Bot is declared, an engine it has no workspace image for among them (WS-1).
+	Unsupported bool `json:"unsupported,omitempty"`
 	// ServicesUnavailable names the services the Bot declares that the place reaches by no route of its
 	// egress gateway, so the workspace holds no token for them and no file is written (bot ADR 0108).
 	ServicesUnavailable []string  `json:"servicesUnavailable,omitempty"`
@@ -211,6 +214,9 @@ func (w *Workspace) Run(ctx context.Context, report func(error)) {
 		renewIn, err := w.pass(ctx, &acquired, report)
 		var refused *refusal7
 		isRefusal := errors.As(err, &refused)
+		w.mu.Lock()
+		w.status.Unsupported = isRefusal && refused.Code == access.CodeUnsupported
+		w.mu.Unlock()
 		switch {
 		case err == nil:
 			retry.reset()

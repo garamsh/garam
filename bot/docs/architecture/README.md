@@ -158,6 +158,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0117` — A host tells its place the steps and output of a task, and a message is stopped by itself
 - `0118` — A next-message suggestion is the engine's own, handed to the person and kept nowhere
 - `0134` — What of garam's own skill a bot must act on stands in its instructions, and asking in the chat is a tool always sent
+- `0140` — A workspace the cluster cannot serve as declared reads AdapterUnavailable, and not waiting
 
 ### Modules
 

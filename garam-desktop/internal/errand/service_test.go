@@ -1398,9 +1398,10 @@ func TestRun_AnAppStartedAgainGoesOnWithNothingADaysLimitEndedToday(t *testing.T
 }
 
 // An errand's Bot acts for its owner and is given no skill of the
-// organization's (ADR-0429).
+// organization's (ADR-0429) and no way to ask in a chat (ADR-0432).
 func TestTools_HoldNoneOfTheOrganizationsSkills(t *testing.T) {
 	for _, tool := range errand.Tools() {
 		assert.False(t, hubtool.IsSkill(tool.Name), tool.Name)
+		assert.False(t, hubtool.IsAsk(tool.Name), tool.Name)
 	}
 }

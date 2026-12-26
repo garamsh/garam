@@ -11045,6 +11045,17 @@ export interface components {
             /** @description What the organization calls the instance. */
             instanceName: string;
             ai?: components["schemas"]["BotAI"];
+            availability?: components["schemas"]["ChatBotAvailability"];
+        };
+        /** @description Whether the bot can take a message, as `getBotAvailability` judges it (ADR-0197). Absent where garam did not judge it, which says nothing of the bot. */
+        ChatBotAvailability: {
+            /**
+             * @description As `BotAvailability.status`.
+             * @enum {string}
+             */
+            status: "True" | "False" | "Unknown";
+            /** @description As `BotAvailability.reason`. */
+            reason: string;
         };
         ChatBotList: {
             bots: components["schemas"]["ChatBot"][];

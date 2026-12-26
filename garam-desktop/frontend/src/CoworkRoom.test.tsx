@@ -97,6 +97,34 @@ test("people and bots talk in one room, with page links and mentions drawn as ch
   expect(space.rooms.get(room.id)?.members).toContain(people[0].id);
 });
 
+test("a bot in the room is drawn with the look garam answers", async () => {
+  const space = fakeCowork(
+    [
+      coworkNode("Team", NodeType.NodeDrawer),
+      coworkNode("Team/Launch room", NodeType.NodeChatRoom),
+    ],
+    "server",
+    [],
+    [people[0], { ...people[2], look: { color: "lime", head: "hardhat" } }],
+  );
+  const room = space.nodes.find((n) => n.name === "Launch room");
+  if (!room) throw new Error("no room");
+  await space.setRoomMembers(room.id, [people[2].id]);
+  show(space);
+  const region = await openRoom();
+  const members = () =>
+    [
+      ...within(region)
+        .getByRole("button", { name: "Who is in the room" })
+        .querySelectorAll("img"),
+    ]
+      .map((image) => image.src)
+      .join(" ");
+
+  await waitFor(() => expect(members()).toContain("body-lime"));
+  expect(members()).toContain("head-hardhat");
+});
+
 test("a meeting started in the room keeps its notes in its page, and its action items become to-dos", async () => {
   const space = sample();
   show(space);

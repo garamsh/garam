@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -58,6 +59,25 @@ func TestRegistration_KeepsThatItsBotIsGoneAndWhatOfItsMemoryMoved(t *testing.T)
 	other, err := r.MovedMemory(t.Context(), "r2")
 	require.NoError(t, err)
 	assert.Empty(t, other)
+}
+
+func TestRegistration_KeepsTheLookItsOrganizationWasTold(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	r := sqlite.New(db)
+	reg := registeredbot.Registration{ID: "r1", Organization: "acme", Slug: "s", Name: "Scout", State: registeredbot.StateActive}
+	require.NoError(t, r.Add(t.Context(), reg))
+	got, err := r.Get(t.Context(), "r1")
+	require.NoError(t, err)
+	require.Zero(t, got.Look)
+
+	got.Look = participant.Drawn{Color: "amber", Face: "glasses"}
+	require.NoError(t, r.Save(t.Context(), got))
+
+	got, err = r.Get(t.Context(), "r1")
+	require.NoError(t, err)
+	assert.Equal(t, participant.Drawn{Color: "amber", Face: "glasses"}, got.Look)
 }
 
 // A Sync saves what it read, which may be from before the owner started

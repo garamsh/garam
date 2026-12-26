@@ -3041,6 +3041,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/registered-bots/{bot}/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set how a registered bot is drawn. Requires being its owner.
+         * @description The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+         */
+        put: operations["setBotLook"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/registered-bots/{bot}/mail": {
         parameters: {
             query?: never;
@@ -9444,6 +9464,7 @@ export interface components {
             job?: string;
             isolation?: components["schemas"]["BotIsolation"];
             ai?: components["schemas"]["BotAI"];
+            look?: components["schemas"]["BotLook"];
             /** @description That the bot runs on its owner's PC, where the owner and their personal bot can open it. */
             notice?: string;
             /** @description The SOUL text. Only `getBotRegistration` answers it. */
@@ -11905,6 +11926,7 @@ export interface components {
             /** @description Their nickname or the bot's name, empty where neither is kept. */
             name: string;
             bot: boolean;
+            look?: components["schemas"]["BotLook"];
         };
         CoworkMeeting: {
             id: string;
@@ -19027,6 +19049,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BotAIBody"];
+            };
+        };
+        responses: {
+            /** @description The registration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setBotLook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotLook"];
             };
         };
         responses: {

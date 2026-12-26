@@ -50,6 +50,7 @@ export type {
     FileInfo,
     Image,
     LiveSync,
+    Look,
     Meeting,
     MeetingDraft,
     Node,

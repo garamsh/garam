@@ -1,5 +1,7 @@
 package organization
 
+import "github.com/garamsh/garam/garam-desktop/internal/document"
+
 // Team is one of an organization's teams, which the platform calls a
 // group. It is no group of this PC's hub.
 type Team struct {
@@ -24,6 +26,9 @@ type TeamBot struct {
 	// ID is the bot's GRN.
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Look is how a registered bot's owner draws it, nil where garam
+	// answers none.
+	Look *document.Look `json:"look,omitempty"`
 }
 
 // Presence is what a member or a bot of an organization last reported

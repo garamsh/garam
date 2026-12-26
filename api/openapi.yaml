@@ -6797,6 +6797,46 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/look:
+    put:
+      operationId: setBotLook
+      tags: [registration]
+      summary: Set how a registered bot is drawn. Requires being its owner.
+      description: >-
+        The desktop sends the look it draws the bot with, one the person
+        never chose among them, so that whoever may read the
+        registration draws the same face (ADR-0403). It replaces the
+        one kept, and nothing is decided by it. Allowed while the
+        registration is `requested` or `active`. A garam of before
+        answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotLook'
+      responses:
+        '200':
+          description: The registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}/mail:
     post:
       operationId: sendRegisteredBotMail
@@ -21104,6 +21144,8 @@ components:
           $ref: '#/components/schemas/BotIsolation'
         ai:
           $ref: '#/components/schemas/BotAI'
+        look:
+          $ref: '#/components/schemas/BotLook'
         notice:
           type: string
           description: >-
@@ -25987,6 +26029,8 @@ components:
           description: Their nickname or the bot's name, empty where neither is kept.
         bot:
           type: boolean
+        look:
+          $ref: '#/components/schemas/BotLook'
     CoworkMeeting:
       type: object
       required: [id, room, page, pagePath, name, startedBy, startedAt]

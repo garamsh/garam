@@ -190,6 +190,21 @@ func (h registeredHub) AI(ctx context.Context, bot string) (registeredbot.AI, er
 	return ai, nil
 }
 
+// Look implements registeredbot.Hub: the look the page draws the bot
+// with, the one its ID picks where the person chose none.
+func (h registeredHub) Look(ctx context.Context, bot string) (participant.Drawn, error) {
+	all, err := h.participants.List(ctx)
+	if err != nil {
+		return participant.Drawn{}, err
+	}
+	for _, p := range all {
+		if p.ID == bot {
+			return participant.DrawnAs(bot, p.Look), nil
+		}
+	}
+	return participant.Drawn{}, nil
+}
+
 // Ended implements registeredbot.Hub.
 func (h registeredHub) Ended(_ context.Context, org, name string) {
 	if h.ended != nil {
@@ -304,6 +319,11 @@ type signedOutPlatform struct{}
 var _ registeredbot.Platform = signedOutPlatform{}
 
 var errSignedOut = errorx.New(errorx.KindUnauthenticated, "sign in to garam.sh to register a bot with an organization")
+
+// SetLook implements registeredbot.Platform.
+func (signedOutPlatform) SetLook(context.Context, string, string, participant.Drawn) error {
+	return errSignedOut
+}
 
 func (signedOutPlatform) Identity(context.Context) (string, error) { return "", errSignedOut }
 func (signedOutPlatform) Request(context.Context, string, registeredbot.Offer) (registeredbot.Remote, error) {

@@ -2,7 +2,7 @@ import { StatusFace } from "../components/status-mark";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 
 import { BotAvatar } from "../components/bot-avatar";
-import { parseBotLook } from "../lib/bot-look";
+import { lookOfAnswer, parseBotLook } from "../lib/bot-look";
 import { useEnv, useT } from "./env";
 import type { Person, Teamwork } from "./use-teams";
 
@@ -29,7 +29,11 @@ export function Face({ person, size }: { person: Person; size: FaceSize }) {
     <span className="overflow-hidden rounded-full bg-muted">
       <BotAvatar
         botId={drawn}
-        look={parseBotLook(looks.get(person.id) ?? "", drawn)}
+        look={
+          person.look
+            ? lookOfAnswer(person.look, drawn)
+            : parseBotLook(looks.get(person.id) ?? "", drawn)
+        }
         size={size}
       />
     </span>

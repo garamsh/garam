@@ -21,6 +21,7 @@ import {
   type StoredPage,
   type StoredVersion,
   TRASH,
+  type CoworkMenuState,
 } from "./coworkCore";
 
 let made = 0;
@@ -75,6 +76,7 @@ export const coworkPeople: Person[] = [
 function fakePages(space: {
   storage: CoworkSpace["storage"];
   nodes: CoworkNode[];
+  menu: CoworkMenuState;
 }): CoworkPages {
   const sheets = new Map<string, Sheet>();
   const kept = new Map<string, StoredVersion[]>();
@@ -239,6 +241,11 @@ function fakePages(space: {
       });
       return write(id, {});
     },
+    menu: async () => ({ ...space.menu }),
+    changeMenu: async (change) => {
+      space.menu = { ...space.menu, ...change };
+    },
+    previewMove: async () => ({ changesAccess: false }),
     move: async (id, parent, after) => {
       const n = find(id);
       const at = parent ? find(parent) : undefined;
@@ -331,6 +338,7 @@ export function fakeCowork(
 ): CoworkSpace & {
   nodes: CoworkNode[];
   pinned: string[];
+  menu: CoworkMenuState;
   rooms: Map<
     string,
     { members: string[]; messages: RoomMessage[]; meetings: Meeting[] }
@@ -386,6 +394,7 @@ export function fakeCowork(
     storage,
     nodes: [...nodes],
     pinned: [...pinned],
+    menu: { order: [], collapsed: [], hidden: [] },
     asked: [] as { bot: string; id: string; question: string }[],
     refuseAsk: undefined as Error | undefined,
     askableBots: async () => [{ id: "loa", name: "Loa" }],

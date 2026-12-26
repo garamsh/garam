@@ -157,7 +157,9 @@ export function dropPlacement(
 ): { parent: string | null; before: string | null } | null {
   if (dragging === target.id || isWithin(pages, target.id, dragging))
     return null;
-  if (!mayStand(pages, dragging, where === "inside" ? target.id : target.parent))
+  if (
+    !mayStand(pages, dragging, where === "inside" ? target.id : target.parent)
+  )
     return null;
   if (where === "inside") return { parent: target.id, before: null };
   const siblings = childrenOf(pages, target.parent);

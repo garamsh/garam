@@ -163,7 +163,8 @@ test("opens on the pages changed last, its column holding the pages alone", asyn
   expect(screen.queryByText("My schedule")).toBeNull();
   expect(await row("Readme")).toBeTruthy();
   const column = within(screen.getByRole("navigation", { name: "You" }));
-  expect(column.queryByRole("button", { name: "New page" })).toBeNull();
+  // The one + stands on the "Pages" title line.
+  expect(column.getAllByRole("button", { name: "New page" })).toHaveLength(1);
   expect(column.queryByRole("button", { name: "Trash" })).toBeNull();
   expect(screen.queryByText("Stored on this PC")).toBeNull();
 });
@@ -1388,12 +1389,16 @@ test("a row moved out of a shared folder says what changed and goes back", async
   fireEvent.click(await screen.findByRole("menuitem", { name: "Move…" }));
   fireEvent.click(await screen.findByRole("option", { name: "Top level" }));
 
+  // Asked before the move, which has not been made yet.
+  expect(
+    await screen.findByText(/into You changes who can see it/),
+  ).toBeTruthy();
+  expect(space.nodes.find((n) => n.id === inside.id)?.parent).toBe("Papers");
+  button("Move");
   await waitFor(() =>
     expect(space.nodes.find((n) => n.id === inside.id)?.parent).toBe(""),
   );
-  expect(
-    await screen.findByText(/Moved\. Access now follows “You”/),
-  ).toBeTruthy();
+  expect(await screen.findByText(/Moved “Minutes” into You/)).toBeTruthy();
   button("Undo");
   await waitFor(() =>
     expect(space.nodes.find((n) => n.id === inside.id)?.parent).toBe("Papers"),
@@ -1825,4 +1830,31 @@ test("says there is no file yet where an organization has none", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Files" }));
 
   expect(await screen.findByText("No files yet")).toBeTruthy();
+});
+
+test("an organization's favorite is kept in the person's menu there, not on this PC", async () => {
+  const space = fakeCowork([coworkNode("Readme")], "server");
+  show(space, "Acme", "acme");
+  fireEvent.click(await row("Readme"));
+
+  await more();
+  fireEvent.click(await screen.findByRole("menuitem", { name: /^Favorite/ }));
+
+  await waitFor(() => expect(space.menu.favorites).toEqual(["n-Readme"]));
+  expect(space.pinned).toEqual([]);
+});
+
+test("a folder hidden from the menu is kept hidden for the person, and moved nowhere", async () => {
+  const { space, folder } = await withFolder(coworkNode("Readme"));
+  const move = vi.spyOn(space.pages, "move");
+  show(space);
+
+  fireEvent.contextMenu(await row("Papers"));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Hide" }));
+
+  await waitFor(() => expect(space.menu.hidden).toEqual([folder]));
+  expect(
+    await screen.findByRole("button", { name: "1 hidden folders" }),
+  ).toBeTruthy();
+  expect(move).not.toHaveBeenCalled();
 });

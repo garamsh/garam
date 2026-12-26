@@ -345,8 +345,17 @@ and becomes a page under it. WebKitGTK hands a page no file from a
 drag (WebKit bug 323277), so on Linux the command menu is the way in and
 the window refuses the drop, which the engine would otherwise open in
 the app's place. Under its row of the
-menu are the pages pinned on this PC and the tree. The row's + makes a
-page and its ⋯ goes to the home or the trash; a page's command menu
+menu are the favorites and the tree, whose top folders are parts of the
+menu with a title line each, before the "Pages" part of the pages in no
+folder
+([ADR-0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)).
+Each part's + makes a page in it, a folder's + also a folder or an
+upload, and New folder ends the menu. The order, folding and hiding of
+the parts are the person's alone: in their preferences for an
+organization, and in `cowork-menu.json` beside `hub.db` for the personal
+space. An organization's favorites are kept the same way; until a person
+changes them there, and in the personal space, they are the pins of this
+PC. The row's ⋯ goes to the home or the trash; a page's command menu
 (`/`) makes a chat room, a schedule or a canvas and asks a bot about
 the page; a bot's memory, its memory index and its `.memory/<bot>`
 pages, is read in that bot's settings
@@ -1133,12 +1142,13 @@ keyring, and calls the connectors' servers itself.
   ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)):
   called drawers until
   ([ADR-0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)),
-  whose folders as the menu's sections are decided and not built: a
+  whose top folders are the menu's parts, as above: a
   folder stands at any depth but under a file or a page garam keeps, the
   core marks, keeps and orders them in both spaces, the tree makes
   one and takes files let go on its row, a file under a page is no row,
-  "Move…" and the trash stand in a list's rows, and a move says what it
-  changed. An organization's pages are read as one tree, a level at a
+  "Move…" and the trash stand in a list's rows, and a move that changes
+  who can see, or that an organization's server cannot answer for, is
+  confirmed before it is made. An organization's pages are read as one tree, a level at a
   time where the server answers none or a tree at its bound, and the two
   controls that make a folder are drawn only where the listing says the
   server knows folders. The pages are read once more after files sent

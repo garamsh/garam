@@ -1,8 +1,10 @@
 import {
   BookOpenIcon,
   ChevronRightIcon,
+  EyeIcon,
   FileTextIcon,
   FolderIcon,
+  GripVerticalIcon,
   MoreHorizontalIcon,
   PlusIcon,
   TriangleAlertIcon,
@@ -12,7 +14,9 @@ import {
 import { pageTitle } from "./title";
 import {
   type ComponentType,
+  type KeyboardEvent,
   type ReactNode,
+  useRef,
   useState,
   type CSSProperties,
 } from "react";
@@ -31,7 +35,16 @@ import { reveal } from "../env/design";
 import { useDesign, useEnv, useT } from "../env/env";
 import { MenuEntries } from "../page/menu-entries";
 import { trashEntry } from "../page/more";
+import type { MenuEntry } from "../page/more";
 import type { Page, Role } from "../port/model";
+import { SectionHead } from "./section-head";
+import {
+  isSection,
+  type MenuOrder,
+  placeSection,
+  sectionsOf,
+  shownSections,
+} from "./sections";
 import {
   canEdit,
   childrenOf,
@@ -79,6 +92,8 @@ export function PageTree({
   onFiles,
   iconOf = () => FileTextIcon,
   skills,
+  sections,
+  onPickMove,
 }: {
   pages: Pages;
   current: string | null;
@@ -115,6 +130,23 @@ export function PageTree({
   // Given where the server knows skills: the skills' row, drawn while
   // the organization has no page for them yet.
   skills?: { current: boolean; onOpen: () => void };
+  // Given, the menu's shape (ADR-0439 decision 9): each folder at the
+  // top is a part under its own title line, and the other pages at the
+  // top stand under "Pages". The order, folding and hiding of the parts
+  // are the person's own.
+  sections?: {
+    menu: MenuOrder;
+    onMenu: (change: Partial<MenuOrder>) => void;
+    // Whether the person may make pages at the top.
+    mayCreate: boolean;
+    onNewTop: () => void;
+    // Absent where the app makes no folders.
+    onNewFolder?: (parent: string | null) => void;
+    onRename?: (id: string) => void;
+  };
+  // Where given, "Move…" asks the app for the place, in place of the
+  // row menu's in and out.
+  onPickMove?: (id: string) => void;
 }) {
   const { t } = useT();
   const { people, teams, files } = useEnv();
@@ -127,6 +159,12 @@ export function PageTree({
   // menu key or Shift+F10.
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const press = useLongPress();
+  const [showHidden, setShowHidden] = useState(false);
+  // What follows the pointer as a part of the menu is dragged.
+  const ghost = useRef<HTMLDivElement>(null);
+  // The folder whose + asked for files.
+  const chooser = useRef<HTMLInputElement>(null);
+  const chosenFor = useRef("");
 
   const move = (id: string, parent: string | null, before: string | null) =>
     onMove({
@@ -165,14 +203,59 @@ export function PageTree({
     run(p.id);
   };
 
+  const parts = sections && shownSections(pages, sections.menu, current);
+  // Every part's ID in the person's order, those hidden too.
+  const order = sections
+    ? sectionsOf(pages, sections.menu).map((p) => p.id)
+    : [];
+  const part = (p: Page | undefined) => !!sections && !!p && isSection(p);
+  const folded = (p: Page) =>
+    !!sections?.menu.collapsed.includes(p.id) &&
+    // A hidden part is drawn for the page open in it.
+    !sections.menu.hidden.includes(p.id);
+  const toggle = (p: Page) =>
+    sections?.onMenu({
+      collapsed: folded(p)
+        ? sections.menu.collapsed.filter((id) => id !== p.id)
+        : [...sections.menu.collapsed, p.id],
+    });
+  const reorder = (id: string, before: string | null) =>
+    sections?.onMenu({ order: placeSection(order, id, before) });
+  // One place up or down among the parts in sight.
+  const step = (p: Page, how: "up" | "down") => {
+    const ids = parts!.shown.map((s) => s.id);
+    const at = ids.indexOf(p.id);
+    if (how === "up" && at > 0) reorder(p.id, ids[at - 1]);
+    if (how === "down" && at < ids.length - 1)
+      sections!.onMenu({ order: placeSection(order, ids[at + 1], p.id) });
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(`[data-tree-row="${p.id}"]`)?.focus(),
+    );
+  };
+
   const finish = () => {
     if (dragging && drop) {
       const target = pages[drop.id];
-      const to = target && dropPlacement(pages, dragging, target, drop.where);
-      if (to) {
-        move(dragging, to.parent, to.before);
-        if (drop.where === "inside")
-          setOpen((o) => ({ ...o, [target.id]: true }));
+      if (!drop.id) {
+        // Let go on "Pages": to the top, or a part to the end.
+        if (part(pages[dragging])) reorder(dragging, null);
+        else move(dragging, null, null);
+      } else if (part(target) && drop.where !== "inside") {
+        // Between parts is the person's order; a folder from further in
+        // goes to the top there as well.
+        const next = order[order.indexOf(target.id) + 1] ?? null;
+        reorder(dragging, drop.where === "before" ? target.id : next);
+        if (!part(pages[dragging])) {
+          const to = dropPlacement(pages, dragging, target, drop.where);
+          if (to) move(dragging, to.parent, to.before);
+        }
+      } else {
+        const to = target && dropPlacement(pages, dragging, target, drop.where);
+        if (to) {
+          move(dragging, to.parent, to.before);
+          if (drop.where === "inside")
+            setOpen((o) => ({ ...o, [target.id]: true }));
+        }
       }
     }
     setDragging(null);
@@ -200,18 +283,87 @@ export function PageTree({
     return into.length ? "sending" : null;
   };
 
+  const startDrag = (p: Page, data: DataTransfer) => {
+    data.effectAllowed = "move";
+    if (part(p) && ghost.current) {
+      ghost.current.lastElementChild!.textContent =
+        p.title || t("untitledFolder");
+      data.setDragImage?.(ghost.current, 16, 17);
+    }
+    setDragging(p.id);
+  };
+  // Where on a row the pointer is, if what is dragged may land there.
+  const over = (
+    p: Page,
+    at: { clientY: number; currentTarget: HTMLElement },
+  ): Drop["where"] | null => {
+    if (!dragging || dragging === p.id) return null;
+    const box = at.currentTarget.getBoundingClientRect();
+    const y = (at.clientY - box.top) / box.height;
+    const where = y < 0.25 ? "before" : y > 0.75 ? "after" : "inside";
+    // A part goes into a folder or between parts, never among pages.
+    if (part(pages[dragging]) && !part(p)) return p.folder ? "inside" : null;
+    // A page that is no folder does not stand among the parts.
+    if (part(p) && !pages[dragging]?.folder) return "inside";
+    return where;
+  };
   const tops = childrenOf(pages, null);
+  const loose = sections ? tops.filter((p) => !isSection(p)) : tops;
   // The row Tab lands on: the page open where its row is in sight.
   const inSight = (id: string | null): boolean => {
     const p = id ? pages[id] : undefined;
     if (!p) return false;
-    return (
-      p.parent === null || (shownOpen(pages[p.parent]) && inSight(p.parent))
-    );
+    if (p.parent === null)
+      return !part(p) || !!parts?.shown.some((s) => s.id === p.id);
+    const up = pages[p.parent];
+    return (part(up) ? !folded(up) : shownOpen(up)) && inSight(p.parent);
   };
-  const tabStop = inSight(current) ? current : (tops[0]?.id ?? null);
+  const tabStop = inSight(current)
+    ? current
+    : (parts?.shown[0]?.id ?? loose[0]?.id ?? null);
 
-  const row = (p: Page, depth: number): ReactNode => {
+  const moveEntries = (p: Page, hows: [Place, "moveUp" | "moveDown"][]) =>
+    hows.map(([how, word]) => ({
+      id: how,
+      label: t(word),
+      shortcut: how === "up" ? "Alt ↑" : "Alt ↓",
+      run: () => place(p, how),
+    }));
+  const pickEntry = (p: Page): MenuEntry[] =>
+    onPickMove
+      ? [{ id: "move", label: t("row.move"), run: () => onPickMove(p.id) }]
+      : [];
+  const renameEntry = (p: Page): MenuEntry[] =>
+    sections?.onRename
+      ? [
+          {
+            id: "rename",
+            label: t("rename"),
+            run: () => sections.onRename!(p.id),
+          },
+        ]
+      : [];
+
+  // A key on any row or title line that walks the rows in sight.
+  const walk = (e: KeyboardEvent<HTMLElement>) => {
+    const rows = [
+      ...(e.currentTarget
+        .closest("[role=tree]")
+        ?.querySelectorAll<HTMLElement>("[data-tree-row]") ?? []),
+    ];
+    const at = rows.indexOf(e.currentTarget);
+    const to = {
+      ArrowDown: rows[at + 1],
+      ArrowUp: rows[at - 1],
+      Home: rows[0],
+      End: rows.at(-1),
+    }[e.key];
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return false;
+    to?.focus();
+    return true;
+  };
+
+  const row = (p: Page, depth: number, level = depth): ReactNode => {
     const kids = childrenOf(pages, p.id);
     const unfolded = shownOpen(p);
     const mark = drop?.id === p.id ? drop.where : null;
@@ -236,8 +388,7 @@ export function PageTree({
           }}
           draggable={!kept}
           onDragStart={(e) => {
-            e.dataTransfer.effectAllowed = "move";
-            setDragging(p.id);
+            startDrag(p, e.dataTransfer);
           }}
           onDragOver={(e) => {
             if (takesFiles && e.dataTransfer.types.includes("Files")) {
@@ -245,11 +396,9 @@ export function PageTree({
               e.dataTransfer.dropEffect = "copy";
               return;
             }
-            if (!dragging || dragging === p.id) return;
+            const where = over(p, e);
+            if (!where) return;
             e.preventDefault();
-            const box = e.currentTarget.getBoundingClientRect();
-            const y = (e.clientY - box.top) / box.height;
-            const where = y < 0.25 ? "before" : y > 0.75 ? "after" : "inside";
             if (drop?.id !== p.id || drop.where !== where)
               setDrop({ id: p.id, where });
           }}
@@ -263,6 +412,11 @@ export function PageTree({
           onDragEnd={() => {
             setDragging(null);
             setDrop(null);
+          }}
+          onContextMenu={(e) => {
+            if (!controls) return;
+            e.preventDefault();
+            setMenuFor(p.id);
           }}
           style={{ paddingLeft: 12 + (depth - 1) * 20 }}
           className={cn(
@@ -279,19 +433,12 @@ export function PageTree({
           tabIndex={p.id === tabStop ? 0 : -1}
           data-tree-row={p.id}
           role="treeitem"
-          aria-level={depth}
+          aria-level={level}
           aria-expanded={kids.length ? unfolded : undefined}
           aria-selected={current === p.id}
           aria-current={current === p.id ? "page" : undefined}
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget) return;
-            const rows = [
-              ...(e.currentTarget
-                .closest("[role=tree]")
-                ?.querySelectorAll<HTMLElement>("[data-tree-row]") ?? []),
-            ];
-            const at = rows.indexOf(e.currentTarget);
-            const focusRow = (el?: HTMLElement | null) => el?.focus();
             if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
               if (!controls) return;
               setMenuFor(p.id);
@@ -309,21 +456,25 @@ export function PageTree({
                 )[e.key as "ArrowUp"],
               );
             } else if (e.key === "Enter" || e.key === " ") onOpen(p.id);
-            else if (e.key === "ArrowDown") focusRow(rows[at + 1]);
-            else if (e.key === "ArrowUp") focusRow(rows[at - 1]);
-            else if (e.key === "Home") focusRow(rows[0]);
-            else if (e.key === "End") focusRow(rows.at(-1));
-            else if (e.key === "ArrowRight") {
+            else if (walk(e)) {
+              // Walked already.
+            } else if (e.key === "ArrowRight") {
               if (!kids.length) return;
               if (!unfolded) setOpen((o) => ({ ...o, [p.id]: true }));
-              else focusRow(rows[at + 1]);
+              else
+                walk({
+                  ...e,
+                  key: "ArrowDown",
+                  currentTarget: e.currentTarget,
+                });
             } else if (e.key === "ArrowLeft") {
               if (kids.length && unfolded)
                 setOpen((o) => ({ ...o, [p.id]: false }));
               else if (p.parent)
-                focusRow(
-                  rows.find((r) => r.dataset.treeRow === p.parent) ?? null,
-                );
+                e.currentTarget
+                  .closest("[role=tree]")
+                  ?.querySelector<HTMLElement>(`[data-tree-row="${p.parent}"]`)
+                  ?.focus();
             } else return;
             e.preventDefault();
           }}
@@ -461,20 +612,27 @@ export function PageTree({
                           ]
                         : []),
                       ...(movable
-                        ? (
-                            [
-                              ["up", "moveUp", "Alt ↑"],
-                              ["down", "moveDown", "Alt ↓"],
-                              ["in", "moveIn", "Alt →"],
-                              ["out", "moveOut", "Alt ←"],
-                            ] as const
-                          ).map(([how, word, shortcut]) => ({
-                            id: how,
-                            label: t(word),
-                            shortcut,
-                            run: () => place(p, how),
-                          }))
+                        ? [
+                            ...moveEntries(p, [
+                              ["up", "moveUp"],
+                              ["down", "moveDown"],
+                            ]),
+                            ...(onPickMove
+                              ? pickEntry(p)
+                              : (
+                                  [
+                                    ["in", "moveIn", "Alt →"],
+                                    ["out", "moveOut", "Alt ←"],
+                                  ] as const
+                                ).map(([how, word, shortcut]) => ({
+                                  id: how,
+                                  label: t(word),
+                                  shortcut,
+                                  run: () => place(p, how),
+                                }))),
+                          ]
                         : []),
+                      ...(movable ? renameEntry(p) : []),
                       ...(movable &&
                       onFolder &&
                       (p.folder ||
@@ -518,20 +676,15 @@ export function PageTree({
               { "--line": `${19.5 + (depth - 1) * 20}px` } as CSSProperties
             }
           >
-            {kids.map((k) => row(k, depth + 1))}
+            {kids.map((k) => row(k, depth + 1, level + 1))}
           </ul>
         )}
       </li>
     );
   };
 
-  return (
-    <ul
-      role="tree"
-      aria-label={t("pages")}
-      className="animate-in duration-200 fade-in-0"
-    >
-      {tops.map((p) => row(p, 1))}
+  const skillsRow = (
+    <>
       {skills && !Object.values(pages).some((p) => p.reserved === "skills") && (
         <li role="none">
           <div
@@ -565,6 +718,278 @@ export function PageTree({
           </div>
         </li>
       )}
-    </ul>
+    </>
+  );
+
+  if (!sections)
+    return (
+      <ul
+        role="tree"
+        aria-label={t("pages")}
+        className="animate-in duration-200 fade-in-0"
+      >
+        {tops.map((p) => row(p, 1))}
+        {skillsRow}
+      </ul>
+    );
+
+  const makeEntries = (p: Page): MenuEntry[] => [
+    {
+      id: "newPage",
+      label: t("section.newPage"),
+      icon: FileTextIcon,
+      run: () => onNewPage(p.id),
+    },
+    ...(sections.onNewFolder
+      ? [
+          {
+            id: "newFolder",
+            label: t("newFolder"),
+            icon: FolderIcon,
+            run: () => sections.onNewFolder!(p.id),
+          },
+        ]
+      : []),
+    ...(onFiles && keeps
+      ? [
+          {
+            id: "upload",
+            label: t("section.upload"),
+            icon: UploadIcon,
+            run: () => {
+              chosenFor.current = p.id;
+              chooser.current?.click();
+            },
+          },
+        ]
+      : []),
+  ];
+
+  const head = (p: Page) => {
+    const kids = childrenOf(pages, p.id);
+    const unfolded = !folded(p);
+    const editable = canEdit(roleOn(p));
+    const trashable = !!onTrash && (mayTrash ? mayTrash(p) : editable);
+    const mark = drop?.id === p.id ? drop.where : null;
+    const more: MenuEntry[] = [
+      // What + offers stands here too, for the keyboard.
+      ...(editable ? makeEntries(p) : []),
+      {
+        id: "up",
+        label: t("moveUp"),
+        shortcut: "Alt Shift ↑",
+        run: () => step(p, "up"),
+      },
+      {
+        id: "down",
+        label: t("moveDown"),
+        shortcut: "Alt Shift ↓",
+        run: () => step(p, "down"),
+      },
+      ...(editable ? pickEntry(p) : []),
+      {
+        id: "hide",
+        label: t("section.hide"),
+        run: () => sections.onMenu({ hidden: [...sections.menu.hidden, p.id] }),
+      },
+      ...(editable ? renameEntry(p) : []),
+      ...(editable && onDuplicate && mayDuplicate(p)
+        ? [
+            {
+              id: "duplicate",
+              label: t("duplicate"),
+              run: () => onDuplicate(p.id),
+            },
+          ]
+        : []),
+      ...(trashable ? [trashEntry(t, () => trash(p, onTrash))] : []),
+    ];
+    return (
+      <li key={p.id} role="none">
+        <SectionHead
+          draggable
+          onDragStart={(e) => startDrag(p, e.dataTransfer)}
+          onDragOver={(e) => {
+            if (onFiles && editable && e.dataTransfer.types.includes("Files")) {
+              e.preventDefault();
+              return;
+            }
+            const where = over(p, e);
+            if (!where) return;
+            e.preventDefault();
+            if (drop?.id !== p.id || drop.where !== where)
+              setDrop({ id: p.id, where });
+          }}
+          onDrop={(e) => {
+            if (!e.dataTransfer.types.includes("Files")) return finish();
+            e.preventDefault();
+            const dropped = droppedFiles(e.dataTransfer);
+            onFiles?.(p.id, dropped.files, dropped.directory);
+          }}
+          onDragEnd={() => {
+            setDragging(null);
+            setDrop(null);
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenuFor(p.id);
+          }}
+          role="treeitem"
+          data-tree-row={p.id}
+          tabIndex={p.id === tabStop ? 0 : -1}
+          aria-level={1}
+          aria-expanded={unfolded}
+          aria-selected={current === p.id}
+          aria-current={current === p.id ? "page" : undefined}
+          label={p.title || t("untitledFolder")}
+          onOpen={() => onOpen(p.id)}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))
+              setMenuFor(p.id);
+            else if (e.altKey && e.shiftKey && e.key === "ArrowUp")
+              step(p, "up");
+            else if (e.altKey && e.shiftKey && e.key === "ArrowDown")
+              step(p, "down");
+            else if (e.key === "Enter" || e.key === " ") onOpen(p.id);
+            else if (e.key === "ArrowRight" && !unfolded) toggle(p);
+            else if (e.key === "ArrowLeft" && unfolded) toggle(p);
+            else if (!walk(e)) return;
+            e.preventDefault();
+          }}
+          fold={{ open: unfolded, toggle: () => toggle(p) }}
+          add={editable ? makeEntries(p) : undefined}
+          more={more}
+          menu={
+            menuFor === p.id ? "more" : menuFor === `+${p.id}` ? "add" : null
+          }
+          setMenu={(which) =>
+            setMenuFor(
+              which === "more" ? p.id : which === "add" ? `+${p.id}` : null,
+            )
+          }
+          className={cn(
+            current === p.id && "bg-sidebar-accent text-foreground",
+            dragging === p.id && "opacity-40",
+            mark === "inside" && "bg-primary/10 ring-1 ring-primary/40",
+            // The line between two parts stands in the gap above each.
+            mark === "before" &&
+              "before:absolute before:inset-x-2.5 before:-top-2 before:h-0.5 before:rounded before:bg-sidebar-ring",
+            mark === "after" &&
+              "after:absolute after:inset-x-2.5 after:-bottom-2 after:h-0.5 after:rounded after:bg-sidebar-ring",
+          )}
+        />
+        {unfolded && kids.length > 0 && (
+          <ul role="group" className={cn(dragging === p.id && "opacity-40")}>
+            {kids.map((k) => row(k, 1, 2))}
+          </ul>
+        )}
+      </li>
+    );
+  };
+
+  const away = parts!.hidden;
+  return (
+    <div className="animate-in duration-200 fade-in-0">
+      <ul role="tree" aria-label={t("pages")}>
+        {parts!.shown.map(head)}
+        <li role="none">
+          <SectionHead
+            label={t("pages")}
+            addLabel={t("section.newPage")}
+            onAdd={sections.mayCreate ? sections.onNewTop : undefined}
+            onDragOver={(e) => {
+              if (!dragging) return;
+              if (!part(pages[dragging]) && pages[dragging].parent === null)
+                return;
+              e.preventDefault();
+              if (drop?.id !== "") setDrop({ id: "", where: "inside" });
+            }}
+            onDrop={finish}
+            className={cn(
+              drop?.id === "" && "bg-primary/10 ring-1 ring-primary/40",
+            )}
+          />
+          <ul role="group">
+            {loose.map((p) => row(p, 1))}
+            {skillsRow}
+          </ul>
+        </li>
+      </ul>
+      {sections.mayCreate && sections.onNewFolder && (
+        <button
+          type="button"
+          onClick={() => sections.onNewFolder!(null)}
+          className="mt-3.5 flex h-8 w-full items-center gap-1 rounded-lg px-3 text-left text-xs font-[450] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground touch:h-11"
+        >
+          <PlusIcon className="size-3.5" />
+          {t("newFolder")}
+        </button>
+      )}
+      {away.length > 0 && (
+        <>
+          <button
+            type="button"
+            aria-expanded={showHidden}
+            onClick={() => setShowHidden(!showHidden)}
+            className="flex h-8 w-full items-center gap-1 rounded-lg px-3 text-left text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground touch:h-11"
+          >
+            <ChevronRightIcon
+              className={cn("size-3.5", showHidden && "rotate-90")}
+            />
+            {t("section.hidden", { count: String(away.length) })}
+          </button>
+          {showHidden && (
+            <ul>
+              {away.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    aria-label={t("section.show", {
+                      name: p.title || t("untitledFolder"),
+                    })}
+                    onClick={() =>
+                      sections.onMenu({
+                        hidden: sections.menu.hidden.filter(
+                          (id) => id !== p.id,
+                        ),
+                      })
+                    }
+                    className="flex h-8 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm text-muted-foreground hover:bg-sidebar-accent/60 touch:h-11"
+                  >
+                    <FolderIcon className="size-4 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">
+                      {p.title || t("untitledFolder")}
+                    </span>
+                    <EyeIcon className="size-3.5 shrink-0" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      <input
+        ref={chooser}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          const chosen = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (chosen.length) onFiles?.(chosenFor.current, chosen, false);
+        }}
+      />
+      {/* The browser pictures it as the drag begins, so it is drawn,
+          out of sight. */}
+      <div
+        ref={ghost}
+        aria-hidden
+        className="pointer-events-none fixed -left-[999px] top-0 flex h-[2.125rem] w-[15.625rem] -rotate-[1.5deg] items-center gap-2 rounded-lg border bg-popover px-3 text-xs font-[550] shadow-lg"
+      >
+        <GripVerticalIcon className="size-3.5 text-muted-foreground" />
+        <span className="truncate" />
+      </div>
+    </div>
   );
 }

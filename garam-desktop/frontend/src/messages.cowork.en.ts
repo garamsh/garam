@@ -11,6 +11,12 @@ export const coworkEn = {
   "cowork.name": "Name",
   "cowork.save": "Save",
   "cowork.cancel": "Cancel",
+  "cowork.moveAsk": "Who can see it changes",
+  "cowork.moveAskAbout": "Moving “{name}” into {place} changes who can see it.",
+  "cowork.moveAskMaybe":
+    "Moving “{name}” into {place} may change who can see it.",
+  "cowork.moveYes": "Move",
+  "cowork.movedTo": "Moved “{name}” into {place}.",
   "cowork.saved": "Saved",
   "cowork.trash": "Trash",
   "cowork.home": "Recent",

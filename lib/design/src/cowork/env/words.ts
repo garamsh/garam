@@ -140,6 +140,7 @@ export type Word =
   | "dragToMove"
   | "turnInto"
   | "removeLine"
+  | "linesPicked"
   | "todo.tick"
   | "todo.untick"
   | "canvas.empty"

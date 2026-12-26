@@ -37,8 +37,8 @@ func serveWrapped(t *testing.T, wrap func(http.Handler) http.Handler) *reference
 	return daemon
 }
 
-// The daemon of 0.1.4 admits none of the members a later release added, so
-// what the app writes names a class and states none of them.
+// The daemon of 0.1.4 admits none of the members a later release added,
+// so what the app writes names a class and states none of them.
 func TestWritesTheFormTheReleaseBeforeReads(t *testing.T) {
 	var mu sync.Mutex
 	var written [][]byte
@@ -79,8 +79,8 @@ func TestWritesTheFormTheReleaseBeforeReads(t *testing.T) {
 	}
 }
 
-// A daemon that holds no WorkspaceClass kind answers that it knows none, and
-// a Bot is made and changed all the same.
+// A daemon that holds no WorkspaceClass kind answers that it knows
+// none, and a Bot is made and changed all the same.
 func TestADaemonWithNoClassKindStillTakesABot(t *testing.T) {
 	serveWrapped(t, func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -104,8 +104,8 @@ func TestADaemonWithNoClassKindStillTakesABot(t *testing.T) {
 	assert.Equal(t, "Art Director", described.Settings.Definition.Role)
 }
 
-// A Bot that names no class runs where the daemon answers, not where the app
-// would have guessed, and a change keeps what it states.
+// A Bot that names no class runs where the daemon answers, not where
+// the app would have guessed, and a change keeps what it states.
 func TestABotThatNamesNoClass(t *testing.T) {
 	daemon := serveProviders(t, v1alpha1.Provider{Name: "host-sandbox", Ready: true})
 	client := place.New(nil)

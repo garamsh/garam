@@ -179,8 +179,8 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 	}, nil
 }
 
-// namesNoClass reports whether spec's home workspace is one of a template
-// that names no WorkspaceClass.
+// namesNoClass reports whether spec's home workspace is one of a
+// template that names no WorkspaceClass.
 func namesNoClass(spec declared.BotSpec) bool {
 	return slices.ContainsFunc(spec.Workspaces, func(w declared.WorkspaceAttachment) bool {
 		return w.Name == homeWorkspace && w.Template != nil && w.Template.Class == ""
@@ -297,9 +297,9 @@ func standardClass() v1alpha1.WorkspaceClass {
 
 // ensureClass makes sure the place holds the class a form names. A
 // place that holds it, from a file or from the app, is left as it is;
-// one without the standard class gets it. Another size that is missing is
-// ErrNoClass. A bot that names no class needs none, and neither does a
-// daemon that holds no such kind and answers that it does not know it.
+// one without the standard class gets it. Another size that is missing
+// is ErrNoClass. A bot that names no class needs none, and neither does
+// a daemon that holds no such kind and answers that it does not know it.
 func (c *Client) ensureClass(ctx context.Context, name string) error {
 	if name == "" {
 		return nil

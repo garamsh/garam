@@ -159,6 +159,7 @@ const BY_REASON: Record<string, () => string> = {
     "Your change is saved but the policy service refused it, so it will not take effect on its own. Don't repeat the request; ask whoever runs garam to look at it.",
   "chat.answered": () => "This was already answered.",
   "chat.card_changed": () => "What this asks has changed. Look at it again.",
+  "chat.card_withdrawn": () => "The bot asked again and took this one back.",
   code_rejected: () =>
     "That code isn't right or is no longer good. Check it, or send another.",
   email_required: () => "Sign up with an email address, Google or Apple.",

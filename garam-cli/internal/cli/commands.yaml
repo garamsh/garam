@@ -108,6 +108,7 @@ rows:
   applyOrgSkill: ""
   declineBotSeatTerms: ""
   getChatWork: steps
+  listMyChatCards: cards
   listBotCoworkNotices: notices
   listBotCoworkTasks: tasks
   listContacts: own

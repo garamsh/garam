@@ -61,13 +61,15 @@ func personalServiceFor(personal personalBots) *PersonalBotService {
 }
 
 // ServiceShutdown ends what is asked of garam and waits for the looks
-// being sent, so that none reads the hub once it is closed. A look garam
-// did not take is sent at the next bind.
+// being sent and for a retry under way, so that none reads the hub once
+// it is closed. A look garam did not take is sent at the next bind.
 func (s *PersonalBotService) ServiceShutdown() error {
 	s.ending.Lock()
 	s.end()
 	s.ending.Unlock()
 	s.looks.Wait()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	return nil
 }
 

@@ -52,6 +52,8 @@ type hub struct {
 	// asked is whether each task asked, by its identifier.
 	suggestion string
 	asked      sync.Map
+	// restarted is what the daemon says of every task.
+	restarted bool
 	// inputs is what each task was given, by its identifier.
 	inputs sync.Map
 	// unforgetting fails every forget, and keptBy is the engine that keeps a record.
@@ -71,6 +73,8 @@ type hub struct {
 	close func()
 	// onKey and givenKey are what the bot's engine runs on and was given.
 	onKey, givenKey bool
+	// unreadable fails every read of a bot's suggestion setting.
+	unreadable error
 	// stops counts the stops asked of the daemon.
 	stops int
 	// begins has a task begin just before its stop reaches the daemon,
@@ -109,7 +113,7 @@ func (h *hub) Fits(content string) bool {
 
 func (h *hub) Read(ctx context.Context, bot, id string) (message.Result, error) {
 	result, err := daemon.New(place.New(nil)).Read(ctx, bot, id)
-	result.Reason, result.MovedTo, result.Suggestion = h.reason, h.movedTo, h.suggestion
+	result.Reason, result.MovedTo, result.Suggestion, result.Restarted = h.reason, h.movedTo, h.suggestion, h.restarted
 	return result, err
 }
 
@@ -150,7 +154,7 @@ func (h *hub) start(t *testing.T) {
 	h.kept = kept
 	h.participants = participants
 	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)
-	h.Service = message.NewService(kept, participants, h.permissions, h, time.Now, message.WithRegistrar(&h.applications),
+	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, time.Now, message.WithRegistrar(&h.applications),
 		message.WithEngines(h))
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)
@@ -158,6 +162,19 @@ func (h *hub) start(t *testing.T) {
 		_, err = participants.CreateBot(t.Context(), participant.NewBot{Name: "mira", Role: "Lead", Harness: "claude-code"})
 		require.NoError(t, err)
 	}
+}
+
+// settings is the store whose read of a suggestion setting h fails.
+type settings struct {
+	*sqlite.Repository
+	h *hub
+}
+
+func (s settings) Suggestions(ctx context.Context, bot string) (bool, error) {
+	if s.h.unreadable != nil {
+		return false, s.h.unreadable
+	}
+	return s.Repository.Suggestions(ctx, bot)
 }
 
 // listen starts a reference daemon on a socket of its own, whose place
@@ -345,6 +362,28 @@ func TestDeliver_KeepsTheAccountTheBotWentOnToWithTheMessage(t *testing.T) {
 	h.close()
 	h.start(t)
 	assert.Equal(t, "sam@example.com", moved(), "the last it went on to")
+}
+
+func TestDeliver_KeepsThatATaskRanAgainFromItsStart(t *testing.T) {
+	h := newHub(t)
+	restarted := func() bool {
+		all, err := h.Conversation(t.Context(), participant.OwnerID, "mira")
+		require.NoError(t, err)
+		return all[0].Restarted
+	}
+	m := h.send(t, "one")
+	h.deliver(t)
+	h.deliver(t)
+	assert.False(t, restarted())
+	h.restarted = true
+	h.deliver(t)
+	assert.True(t, restarted(), "it says so while the task runs")
+
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, "hi"))
+	h.deliver(t)
+	h.close()
+	h.start(t)
+	assert.True(t, restarted(), "and once it has ended")
 }
 
 func TestDeliver_KeepsWhyATaskWaitsAndWhyItFailed(t *testing.T) {
@@ -710,6 +749,23 @@ func TestDeliver_HoldsNoSuggestionTurnedOffSinceTheTaskWasGiven(t *testing.T) {
 			assert.Equal(t, test.want, h.Suggested("mira", replies[0].ID))
 		})
 	}
+}
+
+// The answer is kept before the setting is read, so a read that fails
+// costs the suggestion and not the answer.
+func TestDeliver_AnswersWhereTheSuggestionSettingCannotBeRead(t *testing.T) {
+	h := newHub(t)
+	h.suggestion = "run the tests"
+	m := h.send(t, "one")
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, "done"))
+	h.unreadable = errors.New("disk I/O error")
+
+	replies := h.deliver(t)
+
+	require.Len(t, replies, 1)
+	h.unreadable = nil
+	assert.Empty(t, h.Suggested("mira", replies[0].ID))
 }
 
 // A deleted Bot's chat is archived where its conversations are kept.

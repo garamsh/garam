@@ -33,6 +33,12 @@ function show(disabled: boolean) {
 }
 
 describe("the message box", () => {
+  test("opens with the caret behind what was written before", () => {
+    const { box } = show(false);
+    expect((box as HTMLTextAreaElement).selectionStart).toBe(2);
+    expect((box as HTMLTextAreaElement).selectionEnd).toBe(2);
+  });
+
   test("sends on Enter", () => {
     const { sent, box } = show(false);
     fireEvent.keyDown(box, { key: "Enter" });

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -54,6 +55,28 @@ func claimInstance(links *app.Links, args []string, joins bool) (handed bool, er
 		return false, nil
 	}
 	return handOver(conn, links, args, instanceWait)
+}
+
+// followInstance has this launch become the one app of its session bus
+// as the app it takes the place of ends. It asks for the name while
+// that one still holds it, so that the bus gives it to no other launch
+// in between.
+func followInstance(links *app.Links) {
+	conn, err := dbus.ConnectSessionBus()
+	if err != nil {
+		return
+	}
+	queue(conn, links)
+}
+
+func queue(conn *dbus.Conn, links *app.Links) {
+	err := conn.Export(running{links}, instancePath, instanceName)
+	if err == nil {
+		_, err = conn.RequestName(instanceName, 0)
+	}
+	if err != nil {
+		slog.Error("a later launch does not find this app", "error", err)
+	}
 }
 
 func handOver(conn *dbus.Conn, links *app.Links, args []string, wait time.Duration) (bool, error) {

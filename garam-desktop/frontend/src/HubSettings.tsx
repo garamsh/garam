@@ -1,3 +1,4 @@
+import { useHanded } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import {
@@ -31,7 +32,7 @@ const draftOf = (settings: Settings): Draft => ({
 export function HubSettings({ core }: { core: HubCore }) {
   const t = useT();
   // Absent until the core answers.
-  const [draft, setDraft] = useState<Draft>();
+  const [draft, setDraft] = useHanded<Draft>("hub.draft");
   const [readFailure, setReadFailure] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -42,7 +43,7 @@ export function HubSettings({ core }: { core: HubCore }) {
   const read = useCallback(() => {
     setReadFailure(undefined);
     core.settings().then(
-      (settings) => setDraft(draftOf(settings)),
+      (settings) => setDraft((now) => now ?? draftOf(settings)),
       (error) => setReadFailure(message(error)),
     );
   }, [core]);

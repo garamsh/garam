@@ -36,6 +36,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
 	"github.com/garamsh/garam/garam-desktop/internal/fileserve"
+	"github.com/garamsh/garam/garam-desktop/internal/handover"
 	"github.com/garamsh/garam/garam-desktop/internal/launched"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -44,6 +45,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
+	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/versions"
 )
 
@@ -55,18 +57,28 @@ func main() {
 		return
 	}
 	run := launched.FromEnvironment()
-	// Whatever answers a command line without running the app, and the
-	// start of a version that takes over from a running one
-	// (desktop-update.md §The button), goes above the claim.
+	// Whatever answers a command line without running the app goes above
+	// the claim. A version that takes over from a running one claims
+	// nothing, and waits for that one's name (desktop-update.md §The
+	// button).
 	links := &app.Links{}
-	handed, err := onlyApp(run, links, os.Args)
-	if err != nil {
-		sayNotAnswering(systemLocale())
-		log.Fatal(err)
+	follow := follows{Run: run, before: handover.FromEnvironment(links.Launched)}
+	if follow.before != nil {
+		followInstance(links)
+	} else {
+		handed, err := onlyApp(run, links, os.Args)
+		if err != nil {
+			sayNotAnswering(systemLocale())
+			log.Fatal(err)
+		}
+		if handed {
+			return
+		}
 	}
-	if handed {
-		return
-	}
+	parts := newBackground(follow.begins())
+	// The work beside the parts ends with them.
+	working, endWork := context.WithCancel(context.Background())
+	defer endWork()
 	dist, err := fs.Sub(frontend.Dist, "dist")
 	if err != nil {
 		log.Fatal(err)
@@ -134,8 +146,11 @@ func main() {
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
 	go func() {
-		<-run.Ready()
-		personalBots.Retry(context.Background())
+		select {
+		case <-parts.ready:
+			personalBots.Retry(working)
+		case <-working.Done():
+		}
 	}()
 	// The files of Cowork are served beside the app's own assets, and a
 	// document framed from there reaches nothing of the app.
@@ -183,7 +198,38 @@ func main() {
 			return app.MoveDocuments(ctx, hub.Documents, cowork)
 		}), ask)
 	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() },
-		app.WithRun(run))
+		app.WithRun(follow))
+	handed := follow.handed()
+	change := app.NewChangeService(app.Change{
+		TurnOn: run.TurnOn, HandOver: hub.Tools.HandOver, TakeBack: hub.Tools.TakeBack,
+		Window: func() app.WindowView { return viewOf(window) },
+		Settle: func(ctx context.Context) {
+			if err := signedIn.Settle(ctx); err != nil && errorx.KindOf(err) != errorx.KindUnauthenticated {
+				slog.WarnContext(ctx, "the sign-in is not renewed before the change", "error", err)
+			}
+		},
+		LetGo: func() {
+			endWork()
+			parts.handOver(partsWait)
+			// It writes to the database until it ends.
+			if err := personalBots.ServiceShutdown(); err != nil {
+				slog.Error("what is told of the personal bots did not end", "error", err)
+			}
+			signedIn.Close()
+			if err := db.Close(); err != nil {
+				slog.Error("the hub's database is not closed", "error", err)
+			}
+		},
+		Start: func(view handover.View, undoes string) (app.Follower, error) {
+			return handover.Start(run.Tool(), view, undoes)
+		},
+		Forward: links.Forward,
+		Quit: func() {
+			time.AfterFunc(quitLimit, func() { os.Exit(0) })
+			wails.Quit()
+		},
+	}, closing, handed)
+	daemon := app.NewDaemonUpdate(run, app.ExecRunner{}, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -218,13 +264,15 @@ func main() {
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
-			app.Bound(newOnceReady(run.Ready(), &gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged})),
+			parts.of(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases),
-				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)))),
-			app.Bound(newOnceReady(run.Ready(), &delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
-				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter, errands: hub.Errands})),
-			app.Bound(newOnceReady(run.Ready(), &repair{participants: hub.Participants})),
+				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)), app.WithDaemon(daemon))),
+			parts.of(&daemonFollows{daemon}),
+			parts.of(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
+				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter, errands: hub.Errands,
+				sweep: hub.SweepRequests}),
+			parts.of(&repair{participants: hub.Participants}),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
 			app.Bound(app.NewDocumentService(hub.Documents)),
 			app.Bound(coworkNodes),
@@ -238,7 +286,7 @@ func main() {
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
 			app.Bound(comments),
-			app.Bound(newOnceReady(run.Ready(), &coworkShares{sync: shareSync})),
+			parts.of(&coworkShares{sync: shareSync}),
 			app.Bound(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
@@ -258,11 +306,12 @@ func main() {
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			app.Bound(app.NewShopService(signedIn)),
 			app.Bound(app.NewMakerService(signedIn)),
-			app.Bound(newOnceReady(run.Ready(), &scheduler{automations: hub.Automations})),
-			app.Bound(newOnceReady(run.Ready(), &meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)})),
+			parts.of(&scheduler{automations: hub.Automations}),
+			parts.of(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)}),
 			app.Bound(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)),
-			app.Bound(newOnceReady(run.Ready(), botNotes)),
+			parts.of(botNotes),
 			app.Bound(closing),
+			app.Bound(change),
 			app.Bound(app.NewLinkService(links)),
 		},
 		Assets: application.AssetOptions{
@@ -272,14 +321,18 @@ func main() {
 	// An upload nothing has been sent to for a day goes.
 	go func() {
 		for range time.Tick(time.Hour) {
-			if err := cowork.SweepUploads(context.Background()); err != nil {
+			if working.Err() != nil {
+				return
+			}
+			if err := cowork.SweepUploads(working); err != nil {
 				slog.Warn("abandoned uploads were not cleared", "error", err)
 			}
 		}
 	}()
 	handKey := fileserve.Shut(&options, files.Origin())
 	wails = application.New(options)
-	window = wails.Window.NewWithOptions(windowOptions())
+	window = wails.Window.NewWithOptions(placed(windowOptions(), handed))
+	moveTo(window, handed)
 	handKey(window)
 	links.Attach(func() {
 		window.Show()
@@ -294,8 +347,12 @@ func main() {
 		}
 	})
 	go func() {
-		<-run.Ready()
-		app.WhenUnlocked(context.Background(), keyringLocked, place.ClockSleep, keyringWatch,
+		select {
+		case <-parts.ready:
+		case <-working.Done():
+			return
+		}
+		app.WhenUnlocked(working, keyringLocked, place.ClockSleep, keyringWatch,
 			app.CoworkWaiter(pages), app.GatewayWaiter(hub.Secrets))
 	}()
 	go func() {

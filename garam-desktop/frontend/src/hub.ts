@@ -2,6 +2,7 @@ import {
   AccountService,
   AutomationService,
   BotPermissionService,
+  ChangeService,
   ConnectorService,
   DocumentService,
   MaterialService,
@@ -12,6 +13,7 @@ import {
   SettingsService,
   UpdateService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import { Events } from "@wailsio/runtime";
 import { orgChatsOf } from "./orgChats";
 import type * as account from "../bindings/github.com/garamsh/garam/garam-desktop/internal/account";
 import type * as app from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
@@ -23,6 +25,9 @@ import type * as message from "../bindings/github.com/garamsh/garam/garam-deskto
 import type * as participant from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import type * as permission from "../bindings/github.com/garamsh/garam/garam-desktop/internal/permission";
 import type * as secret from "../bindings/github.com/garamsh/garam/garam-desktop/internal/secret";
+
+// app.DaemonChanged, as Go spells it.
+const DAEMON_CHANGED = "daemon-changed";
 
 // The types of what the hub takes and answers are generated from the
 // core's Go types (make -C garam-desktop gen); these are the page's
@@ -370,9 +375,24 @@ export const hubCore = {
   // Has the next start of the app run that one once more.
   tryUpdateAgain: async (version: string) =>
     await UpdateService.TryAgain(version),
-  // Has the next start of the app run it.
-  turnOnUpdate: async (version: string) =>
-    await UpdateService.TurnOnUpdate(version),
+  // The same two of the daemon, which tries it at once.
+  daemonWentBackFrom: async () => await UpdateService.DaemonWentBackFrom(),
+  tryDaemonAgain: async (version: string) =>
+    await UpdateService.TryDaemonAgain(version),
+  // Calls changed once the daemon was started anew.
+  onDaemonChanged: (changed: () => void) =>
+    Events.On(DAEMON_CHANGED, () => changed()),
+  // The change of the app to a version that was brought, in the order
+  // they are called: the first turns it on and finishes the bots' calls,
+  // and the last starts it on what the page shows. `stayOnVersion` ends
+  // the change after the first.
+  prepareChange: async (version: string) =>
+    await ChangeService.Prepare(version),
+  stayOnVersion: async () => await ChangeService.Stay(),
+  changeVersion: async (version: string, page: string) =>
+    await ChangeService.Change(version, page),
+  // What the page before gave this one, once.
+  takeHanded: async () => await ChangeService.TakeHanded(),
 };
 
 export type HubCore = typeof hubCore;

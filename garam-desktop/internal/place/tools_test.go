@@ -35,6 +35,23 @@ func TestTools_AreThePlaceOwnersAlone(t *testing.T) {
 	assert.ErrorIs(t, err, place.ErrNotAdmitted)
 }
 
+func TestTools_AHandoverEndsThePollThatWaits(t *testing.T) {
+	serveTools(t)
+	client := place.New(nil)
+	ended := make(chan time.Duration, 1)
+	go func() {
+		began := time.Now()
+		_, err := client.ToolCalls(t.Context(), 20*time.Second)
+		assert.NoError(t, err)
+		ended <- time.Since(began)
+	}()
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.NoError(c, client.HandOverToolCalls(t.Context()))
+		assert.NotEmpty(c, ended)
+	}, 10*time.Second, 50*time.Millisecond)
+	assert.Less(t, <-ended, 15*time.Second)
+}
+
 func TestTools_CarryACallAndItsAnswer(t *testing.T) {
 	daemon := serveTools(t)
 	client := place.New(nil)

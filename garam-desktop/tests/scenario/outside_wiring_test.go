@@ -25,10 +25,8 @@ func (noErrands) List(context.Context) ([]errand.Errand, error) { return nil, ni
 func (noErrands) Bots(context.Context) ([]errand.OwnBot, error) { return nil, nil }
 
 func TestOutsideRequest_TheAppsHubKeepsItFromTheOwnersBot(t *testing.T) {
-	var parts app.HubParts
 	s := beginWith(t, func(p *app.HubParts) {
 		p.Errands = noErrands{}
-		parts = *p
 	})
 	ctx := t.Context()
 	// The place keeps no login for codex, so it runs on a key.
@@ -83,10 +81,8 @@ func TestOutsideRequest_TheAppsHubKeepsItFromTheOwnersBot(t *testing.T) {
 	// A start of the app removes the confined Bot of a task that is gone.
 	records := outsidesqlite.New(s.db)
 	require.NoError(t, records.Add(ctx, outside.Record{Message: "gone", Name: "errand-gone", Bot: "mira"}))
-	_, err = app.NewHub(ctx, s.db, "Ada", parts)
+	s.hub.SweepRequests(ctx)
+	_, held, err := records.Named(ctx, "errand-gone")
 	require.NoError(t, err)
-	require.Eventually(t, func() bool {
-		_, held, err := records.Named(ctx, "errand-gone")
-		return err == nil && !held
-	}, 10*time.Second, 10*time.Millisecond)
+	assert.False(t, held)
 }

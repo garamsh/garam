@@ -1,0 +1,77 @@
+import { handsFull } from "@garam/design/hooks/use-handed";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { countWrites, NOT_WRITES } from "./countWrites";
+import type { Calls } from "./place";
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+// A core each of whose calls answers once `done` or `failed` is called.
+function slow() {
+  let done = () => {};
+  let failed = () => {};
+  const call = () =>
+    new Promise<void>((yes, no) => {
+      done = yes;
+      failed = () => no(new Error("refused"));
+    });
+  const space = { people: call, postRoomMessage: call, pages: { get: call } };
+  const calls = {
+    participants: call,
+    createBot: call,
+    onDaemonChanged: () => () => {},
+    prepareChange: call,
+    coworkSpace: () => space,
+    tasks: { inbox: call, create: call },
+  };
+  return {
+    core: countWrites(
+      calls as unknown as Calls,
+      NOT_WRITES,
+    ) as unknown as typeof calls,
+    done: () => done(),
+    failed: () => failed(),
+  };
+}
+
+const settled = () => vi.advanceTimersByTimeAsync(100);
+
+test("a write is in hand until it is answered, wherever the screen sends it", async () => {
+  const { core, done, failed } = slow();
+  for (const write of [
+    core.createBot,
+    core.coworkSpace().postRoomMessage,
+    core.tasks.create,
+  ]) {
+    void write();
+    expect(handsFull()).toBe(true);
+    done();
+    await settled();
+    expect(handsFull()).toBe(false);
+
+    const asked = write();
+    failed();
+    await expect(asked).rejects.toThrow("refused");
+    // The screen that asked has yet to draw it.
+    expect(handsFull()).toBe(true);
+    await settled();
+    expect(handsFull()).toBe(false);
+  }
+});
+
+test("a read, the change itself and what listens are not in hand", () => {
+  const { core } = slow();
+  void core.participants();
+  void core.coworkSpace().people();
+  void core.coworkSpace().pages.get();
+  void core.tasks.inbox();
+  void core.prepareChange();
+  expect(core.onDaemonChanged()).toBeTypeOf("function");
+  expect(handsFull()).toBe(false);
+});
+
+test("a space asked for again is the same one", () => {
+  const { core } = slow();
+  expect(core.coworkSpace()).toBe(core.coworkSpace());
+});

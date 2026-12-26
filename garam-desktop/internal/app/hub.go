@@ -111,6 +111,10 @@ type Hub struct {
 	Errands *errand.Service
 	// PersonalRemovals are HubParts.PersonalRemovals as the hub holds them.
 	PersonalRemovals *PersonalRemovals
+	// SweepRequests removes the confined Bots of requests from outside
+	// that an earlier run left. It is run once, when no other app has
+	// this hub.
+	SweepRequests func(context.Context)
 }
 
 // HubParts is what the hub is given from outside it.
@@ -373,9 +377,6 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Place:  outsidedaemon.New(parts.Daemon), Keys: errandKeys{secrets: secrets, usage: usage},
 		Automations: automations, Name: errand.NewName,
 	})
-	if parts.Daemon != nil {
-		go sweepRequests(ctx, requests, parts.Sleep)
-	}
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
 		restricted, toolOptions...)},
 		participants, parts.Daemon, parts.Sleep, served...)
@@ -404,6 +405,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Errands:          errands,
 		PersonalRemovals: parts.PersonalRemovals,
 		Tools:            tools,
+		SweepRequests: func(ctx context.Context) {
+			if parts.Daemon != nil {
+				sweepRequests(ctx, requests, parts.Sleep)
+			}
+		},
 	}, nil
 }
 

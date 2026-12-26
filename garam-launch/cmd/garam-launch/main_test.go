@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -47,7 +49,8 @@ func TestVerb_StatePrintsWhatTheAppReads(t *testing.T) {
 	var out bytes.Buffer
 	require.NoError(t, verb(launch.NewLauncher(places, launch.Linux{}, time.Now), []string{"state"}, &out))
 	assert.JSONEq(t, `{"allowed":true,"folder":"`+places.Versions+`","package":"1.0.0","systemPart":1,
-		"app":{"on":"","highest":"","refused":[],"undone":""},"daemon":{"on":"","highest":"","refused":[],"undone":""}}`, out.String())
+		"app":{"on":"","highest":"","current":"","next":"1.0.0","refused":[],"undone":""},
+		"daemon":{"on":"","highest":"","current":"","next":"1.0.0","refused":[],"undone":""}}`, out.String())
 }
 
 func TestPick(t *testing.T) {
@@ -97,4 +100,19 @@ func TestPick(t *testing.T) {
 		assert.Equal(t, filepath.Join(places.Package, "garam-desktop"), got.Path)
 		assert.Empty(t, got.Env)
 	})
+}
+
+func TestTellBefore_WritesOverThePairAndLeavesItOpen(t *testing.T) {
+	read, write, err := os.Pipe()
+	require.NoError(t, err)
+	defer func() { _ = read.Close() }()
+	tellBefore(strconv.Itoa(int(write.Fd())))
+	_, err = write.WriteString("and on")
+	require.NoError(t, err)
+	require.NoError(t, write.Close())
+	said, err := io.ReadAll(read)
+	require.NoError(t, err)
+	assert.Equal(t, `{"begins":true}`+"\nand on", string(said))
+	tellBefore("")
+	tellBefore("987654")
 }

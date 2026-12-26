@@ -95,6 +95,7 @@ export type Word =
   | "restore"
   | "shareChanged"
   | "pageMenu"
+  | "skills"
   | "moveUp"
   | "moveDown"
   | "moveIn"

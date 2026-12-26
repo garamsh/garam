@@ -123,6 +123,15 @@ func (p *pc) unpack(version string, edits ...edit) string {
 	return dir
 }
 
+// damage has a version in the person's folder be other than was signed.
+func (p *pc) damage(version string) {
+	p.t.Helper()
+	path := filepath.Join(p.places.Versions, version, versions.Gateway)
+	require.NoError(p.t, os.Chmod(path, 0o700)) //nolint:gosec // the case
+	require.NoError(p.t, os.WriteFile(path, []byte("sluice of 9.9.9"), 0o600))
+	require.NoError(p.t, os.Chmod(path, 0o500)) //nolint:gosec // the case
+}
+
 func (p *pc) turnOn(part launch.Part, version string) {
 	p.t.Helper()
 	require.NoError(p.t, p.launcher().TurnOn(part, version))
@@ -217,10 +226,7 @@ func TestStart_Chooses(t *testing.T) {
 		{"a release over its candidate", func(p *pc) { p.press(launch.App, "1.2.0-rc.2"); p.install("1.2.0") }, "1.2.0"},
 		{"not one whose file changed", func(p *pc) {
 			p.press(launch.App, "1.1.0")
-			path := filepath.Join(p.places.Versions, "1.1.0", versions.Gateway)
-			require.NoError(p.t, os.Chmod(path, 0o700)) //nolint:gosec // the case
-			require.NoError(p.t, os.WriteFile(path, []byte("sluice of 9.9.9"), 0o600))
-			require.NoError(p.t, os.Chmod(path, 0o500)) //nolint:gosec // the case
+			p.damage("1.1.0")
 		}, "1.0.0"},
 		{"not one that is gone", func(p *pc) {
 			p.press(launch.App, "1.1.0")
@@ -247,7 +253,7 @@ func TestStart_Chooses(t *testing.T) {
 			// The state as code of the person's could leave it.
 			p.unpack("1.0.5")
 			p.edit(func(s *launch.State) { s.App.On, s.App.EverOn = "1.0.5", append(s.App.EverOn, "1.0.5") })
-		}, "1.0.0"},
+		}, "1.1.0"},
 		{"not one that follows a later version", func(p *pc) {
 			p.start(launch.App).pass()
 			p.unpack("1.1.0", func(m *versions.Manifest) { m.Follows = "1.0.5" })
@@ -291,14 +297,20 @@ func TestReport(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, versions.Report{
 		Allowed: true, Folder: p.places.Versions, Package: "1.0.0", SystemPart: 1,
-		App:    versions.PartReport{On: "1.1.0", Highest: "1.0.0", Refused: []string{"1.0.5"}},
-		Daemon: versions.PartReport{Refused: []string{}},
+		App:    versions.PartReport{On: "1.1.0", Highest: "1.0.0", Current: "1.0.0", Next: "1.1.0", Refused: []string{"1.0.5"}},
+		Daemon: versions.PartReport{Next: "1.0.0", Refused: []string{}},
 	}, got)
 
 	require.NoError(t, os.WriteFile(p.places.Conf, []byte("in-app-updates = off\n"), 0o600))
 	got, err = p.launcher().Report()
 	require.NoError(t, err)
 	assert.False(t, got.Allowed)
+	assert.Equal(t, "1.0.0", got.App.Next)
+
+	p.install("0.9.0")
+	got, err = p.launcher().Report()
+	require.NoError(t, err)
+	assert.Equal(t, "0.9.0", got.App.Next, "the package went down since the last start")
 }
 
 func TestTryAgain(t *testing.T) {
@@ -370,6 +382,40 @@ func TestTryAgain(t *testing.T) {
 		require.NoError(t, p.launcher().TryAgain(launch.App, "1.0.0"))
 		assert.Equal(t, before, p.state())
 	})
+}
+
+// The version that was undone took the place of the one that passed as
+// the one turned on: that one is still newer than the package's.
+func TestStart_GoesBackToTheVersionThatPassedAndNotToAnOlderPackage(t *testing.T) {
+	p := newPC(t)
+	p.install("1.0.0")
+	p.start(launch.App).pass()
+	p.press(launch.App, "1.1.0")
+	p.start(launch.App).pass()
+	p.press(launch.App, "1.2.0")
+	p.start(launch.App).die()
+	p.start(launch.App).die()
+	back := p.start(launch.App)
+	assert.Equal(t, "1.1.0", back.Version)
+	back.ready().quit(time.Second)
+
+	p.install("1.3.0")
+	assert.Equal(t, "1.3.0", p.start(launch.App).Version, "a newer package is run all the same")
+}
+
+func TestTurnOn_ThePackagesVersionThatRunsIsOnAlready(t *testing.T) {
+	p := newPC(t)
+	p.install("1.0.0")
+	p.start(launch.App).pass()
+	require.NoError(t, p.launcher().TurnOn(launch.App, "1.0.0"))
+	again := p.start(launch.App)
+	assert.Equal(t, "1.0.0", again.Version)
+	again.ready().quit(time.Second)
+
+	p.press(launch.App, "1.1.0")
+	p.start(launch.App).pass()
+	require.Error(t, p.launcher().TurnOn(launch.App, "1.0.0"), "a later one runs")
+	assert.Equal(t, "1.1.0", p.start(launch.App).Version)
 }
 
 func TestTurnOn_Refuses(t *testing.T) {
@@ -489,7 +535,8 @@ func TestStart_GoesBackTo(t *testing.T) {
 			r.die()
 		}
 	}
-	t.Run("the one that last passed, over one that did not", func(t *testing.T) {
+	// second has 1.2.0 pressed while 1.1.0 is on trial, and fail.
+	second := func(t *testing.T) *pc {
 		p := newPC(t)
 		p.install("1.0.0")
 		p.start(launch.App).pass()
@@ -497,6 +544,25 @@ func TestStart_GoesBackTo(t *testing.T) {
 		p.start(launch.App).ready().quit(time.Minute)
 		p.press(launch.App, "1.2.0")
 		fail(p, "1.2.0")
+		return p
+	}
+	t.Run("the one that ran until then, whose trial goes on", func(t *testing.T) {
+		p := second(t)
+		r := p.start(launch.App)
+		assert.Equal(t, "1.1.0", r.Version)
+		assert.Equal(t, "540", r.env(launch.EnvTrial))
+		assert.NotEmpty(t, r.env(launch.EnvWasReady))
+		r.ready().quit(time.Second)
+		assert.Equal(t, "1.1.0", p.start(launch.App).Version, "and stays")
+	})
+	t.Run("the one that passed, where that one is undone too", func(t *testing.T) {
+		p := second(t)
+		fail(p, "1.1.0")
+		assert.Equal(t, "1.0.0", p.start(launch.App).Version)
+	})
+	t.Run("the one that passed, where that one is not as it was signed", func(t *testing.T) {
+		p := second(t)
+		p.damage("1.1.0")
 		assert.Equal(t, "1.0.0", p.start(launch.App).Version)
 	})
 	t.Run("the one that passed, over packages that were never started", func(t *testing.T) {
@@ -718,6 +784,11 @@ func TestStart_WhereNothingCanBeWritten(t *testing.T) {
 			p.start(launch.App).pass()
 			p.install("1.1.0")
 		}, "1.0.0"},
+		{"the one that passed, over one on trial", func(p *pc) {
+			p.start(launch.App).pass()
+			p.install("1.1.0")
+			p.start(launch.App).ready().quit(time.Minute)
+		}, "1.0.0"},
 		{"the one on trial, where no other reads its data", func(p *pc) {
 			p.start(launch.App).pass()
 			p.install("1.1.0", forms(5, 5))
@@ -770,6 +841,106 @@ func TestStart_ACutAfterAQuitIsNoFailure(t *testing.T) {
 		cut++
 	}
 	assert.Positive(t, cut)
+}
+
+// hand has the app that runs as old start the launcher for the one
+// after it, as a press does.
+func (p *pc) hand(old program, undoes string) program {
+	p.t.Helper()
+	if undoes == "" {
+		old.mark("ended", "60")
+	}
+	l := p.launcher()
+	l.Follows(old.pid, undoes)
+	got, err := l.Start(launch.App)
+	require.NoError(p.t, err)
+	assert.Empty(p.t, program{p, got, p.pid}.env(launch.EnvJoins), "it waits for nothing and joins nobody")
+	return program{p, got, p.pid}
+}
+
+func TestStart_TakesOverAtAPress(t *testing.T) {
+	press := func(t *testing.T) (*pc, program) {
+		p := newPC(t)
+		p.waits = func() { t.Error("it waits for the app that started it") }
+		p.install("1.0.0")
+		old := p.start(launch.App).ready()
+		old.mark("passed", "")
+		p.write(launch.App, "of 1.0.0")
+		p.press(launch.App, "1.1.0")
+		return p, old
+	}
+	t.Run("the new version runs beside the old one", func(t *testing.T) {
+		p, old := press(t)
+		fresh := p.hand(old, "")
+		assert.Equal(t, "1.1.0", fresh.Version)
+		assert.NotEmpty(t, fresh.env(launch.EnvTrial))
+		assert.Contains(t, names(t, filepath.Join(p.places.State, "running")), fmt.Sprint(old.pid), "the old one's version stays while it runs")
+		fresh.ready()
+		old.die()
+		joins := p.start(launch.App)
+		assert.Equal(t, "1.1.0", joins.Version)
+		assert.NotEmpty(t, joins.env(launch.EnvJoins))
+	})
+	t.Run("one that did not show is undone at once, with its data", func(t *testing.T) {
+		p, old := press(t)
+		fresh := p.hand(old, "")
+		p.write(launch.App, "of 1.1.0")
+		fresh.die()
+		again := p.hand(old, "1.1.0")
+		assert.Equal(t, "1.0.0", again.Version)
+		assert.Equal(t, "of 1.0.0, of 1.0.0", p.read(launch.App))
+		again.ready()
+		old.die()
+		again.quit(time.Minute)
+		assert.Equal(t, "1.0.0", p.start(launch.App).Version)
+		report, err := p.launcher().Report()
+		require.NoError(t, err)
+		assert.Equal(t, "1.1.0", report.App.Undone)
+	})
+	t.Run("one whose launcher ended as it copied the data is not picked again", func(t *testing.T) {
+		p, old := press(t)
+		old.mark("ended", "60")
+		cut := errors.New("ended here")
+		p.after = func() { panic(cut) }
+		assert.PanicsWithValue(t, cut, func() {
+			l := p.launcher()
+			l.Follows(old.pid, "")
+			_, _ = l.Start(launch.App)
+		})
+		p.after = nil
+		assert.Nil(t, p.state().App.Trial, "nothing of it was written down")
+		again := p.hand(old, "1.1.0")
+		assert.Equal(t, "1.0.0", again.Version)
+		assert.Equal(t, "of 1.0.0, of 1.0.0", p.read(launch.App))
+		again.ready()
+		old.die()
+		again.quit(time.Minute)
+		assert.Equal(t, "1.1.0", p.start(launch.App).Version, "it never ran, and has its trial at the next start")
+	})
+	t.Run("only the one that is named", func(t *testing.T) {
+		p, old := press(t)
+		p.hand(old, "").die()
+		assert.Equal(t, "1.1.0", p.hand(old, "1.2.0").Version, "one bad end of two")
+	})
+	t.Run("another app that runs is joined", func(t *testing.T) {
+		p, old := press(t)
+		l := p.launcher()
+		l.Follows(old.pid+1000, "")
+		got, err := l.Start(launch.App)
+		require.NoError(t, err)
+		assert.Contains(t, got.Env, launch.EnvJoins+"=1")
+	})
+	t.Run("the daemon is judged as ever", func(t *testing.T) {
+		p, _ := press(t)
+		p.start(launch.Daemon).pass()
+		p.press(launch.Daemon, "1.1.0")
+		p.start(launch.Daemon).die()
+		l := p.launcher()
+		l.Follows(1, "1.1.0")
+		got, err := l.Start(launch.Daemon)
+		require.NoError(t, err)
+		assert.Equal(t, "1.1.0", got.Version)
+	})
 }
 
 func TestSettle_EndsTheTrialOfAProgramThatRunsOn(t *testing.T) {

@@ -109,6 +109,13 @@ func New(s *session.Session) *Client { return &Client{session: s} }
 // waiting for one under way (session.Session.Close).
 func (c *Client) Close() { c.session.Close() }
 
+// Settle renews the session where it would be renewed soon, and waits
+// for a renewal under way, so that a Close that follows waits for none.
+func (c *Client) Settle(ctx context.Context) error {
+	_, err := c.session.Bearer(ctx)
+	return err
+}
+
 // Person is who is signed in.
 type Person struct {
 	// ID is the account's GRN, which stays as the nickname changes.

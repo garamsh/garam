@@ -130,7 +130,22 @@ func TestDaemon_AnswersTheDaemonsOwnReleaseAndProviders(t *testing.T) {
 		// The reference daemon serves the release that answers it, and runs with it off.
 		DeveloperModeKnown: true,
 		KeepsSandboxed:     true,
+		Behind:             []string{},
 	}, status)
+}
+
+func TestDaemon_NamesTheBotsThatAnotherVersionStillRuns(t *testing.T) {
+	daemon := serveProviders(t)
+	for bot, version := range map[string]string{"nova": "before", "mira": "before", "jin": "reference", "sol": ""} {
+		require.NoError(t, daemon.PutWorkspace(v1alpha1.Workspace{
+			Name: bot + "-home", Phase: "running", Version: version, For: v1alpha1.Ref{Kind: v1alpha1.KindBot, Name: bot},
+		}))
+	}
+
+	status, err := place.New(nil).Daemon(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"mira", "nova"}, status.Behind)
 }
 
 func TestDaemon_AnswersWhetherTheDaemonRunsInDeveloperMode(t *testing.T) {

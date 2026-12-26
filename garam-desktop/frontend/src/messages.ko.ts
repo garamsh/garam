@@ -118,6 +118,7 @@ export const ko: Record<Word, string> = {
   "transcript.keyNotUsable": "지금 이 봇이 쓸 수 없는 키라서 기다리고 있어요",
   "transcript.noKey": "이 봇에게 준 키가 없어 기다리고 있어요",
   "transcript.engineUnanswered": "AI가 답하지 않아 다시 확인하고 있어요",
+  "transcript.restarted": "다시 시작함",
   "transcript.movedTo": "{account} 계정으로 전환했어요",
   "transcript.usageLimit": "사용 한도를 다 써서 기다리고 있어요",
   "transcript.usageLimitUntil":
@@ -151,6 +152,8 @@ export const ko: Record<Word, string> = {
   "advanced.checkNow": "지금 확인",
   "advanced.daemon": "garam 봇 서비스",
   "advanced.daemonReading": "garam 봇 서비스를 읽는 중…",
+  "advanced.daemonBehind":
+    "아직 이전 버전으로 일하는 봇: {names}. 새 버전이 문제없이 돌면, 하던 일을 마친 뒤 바뀝니다.",
   "advanced.daemonVersion": "버전 {version}",
   "advanced.providerReady": "{name}: 준비됨",
   "advanced.providerNotReady": "{name}: 준비되지 않음 ({reason})",

@@ -7,6 +7,7 @@ import "./fonts.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { restore, unpack } from "@garam/design/hooks/use-handed";
 import { TitleHints } from "@garam/design/ui/title-hints";
 
 import { App } from "./App";
@@ -15,14 +16,24 @@ import { LanguageProvider } from "./i18n";
 import { core } from "./place";
 import { refuseDrop } from "./refuse-drop";
 import { followSystemTheme } from "./theme";
+import { VersionChange } from "./VersionChange";
 
 followSystemTheme();
 refuseDrop(window);
 
+// The window that takes another's place opens on what that one showed.
+const { page, missed } = await core.takeHanded().catch((error: unknown) => {
+  console.error("the page before is not known", error);
+  return { page: "", missed: "" };
+});
+if (page) restore(unpack(page));
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <LanguageProvider core={core}>
-      <App core={core} />
+      <VersionChange core={core} missed={missed}>
+        <App core={core} />
+      </VersionChange>
       <CloseGuard core={core} />
       <TitleHints />
     </LanguageProvider>

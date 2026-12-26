@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 
+import { pageTitle } from "../tree/title";
 import { plain } from "../editor/blocks";
 import { offsetIn } from "../editor/caret";
 import { inlineIn } from "../editor/inline";
@@ -164,8 +165,7 @@ export function usePageComments({
   const begun = shown?.kind === "begin" ? shown.chosen : undefined;
 
   const lay = useCallback(
-    (blocks: Block[]) =>
-      layOut(blocks, (id) => pages[id]?.title || say("untitled")),
+    (blocks: Block[]) => layOut(blocks, (id) => pageTitle(pages[id], say)),
     [pages, say],
   );
   // Where each line stands is worked out with every letter typed, so

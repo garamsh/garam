@@ -406,7 +406,7 @@ func (s *service) recordLocked(name, id string) (*bot.MessageRecords, bot.Messag
 
 // message is a record as the API answers it, its outcome in ACT-4's words.
 func message(r bot.MessageRecord) v1alpha1.Message {
-	m := v1alpha1.Message{ID: r.ID, State: v1alpha1.MessageWaiting, GivenAt: r.GivenAt}
+	m := v1alpha1.Message{ID: r.ID, State: v1alpha1.MessageWaiting, GivenAt: r.GivenAt, Restarted: r.Restarted}
 	if r.StartedAt != nil {
 		started := r.StartedAt.Truncate(time.Second)
 		m.StartedAt = &started

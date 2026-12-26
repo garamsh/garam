@@ -77,6 +77,8 @@ type hub struct {
 	errands daemon.Errands
 	// opts are the server's further options.
 	opts []daemon.Option
+	// tools is the server, once run.
+	tools *daemon.Server
 }
 
 func newHub(t *testing.T, bots ...string) *hub {
@@ -149,6 +151,7 @@ func (h *hub) run(t *testing.T, republish time.Duration) {
 	if h.check > 0 {
 		daemon.SetCheck(tools, h.check)
 	}
+	h.tools = tools
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -558,6 +561,8 @@ func (u *unserved) ToolCalls(context.Context, time.Duration) ([]v1alpha1.ToolCal
 	u.polls++
 	return nil, place.ErrUnsupported
 }
+
+func (u *unserved) HandOverToolCalls(context.Context) error { return nil }
 
 func (u *unserved) AnswerToolCall(context.Context, string, v1alpha1.ToolAnswer) error {
 	return place.ErrUnsupported

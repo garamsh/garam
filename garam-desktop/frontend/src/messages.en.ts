@@ -119,6 +119,7 @@ export const en = {
   "transcript.keyNotUsable": "Waiting: this bot can’t use its key now",
   "transcript.noKey": "Waiting: this bot has no key yet",
   "transcript.engineUnanswered": "The AI is not answering. Checking again",
+  "transcript.restarted": "Started again",
   "transcript.movedTo": "Switched to {account}",
   "transcript.usageLimit": "Usage limit reached. Waiting for it to end",
   "transcript.usageLimitUntil": "Usage limit reached. Goes on: {time}",
@@ -152,6 +153,8 @@ export const en = {
   "advanced.checkNow": "Check now",
   "advanced.daemon": "garam bot service",
   "advanced.daemonReading": "Reading the garam bot service…",
+  "advanced.daemonBehind":
+    "Still working on the version before: {names}. Once the new version has proved to run, each moves after the task it is on.",
   "advanced.daemonVersion": "Version {version}",
   "advanced.providerReady": "{name}: ready",
   "advanced.providerNotReady": "{name}: not ready ({reason})",

@@ -99,3 +99,19 @@ func TestLinks_AnyOtherCommandLineDoesNothing(t *testing.T) {
 		assert.NotNil(t, service.Take(context.Background()), name)
 	}
 }
+
+func TestLinks_AnAppThatFollowsIsToldOfEachLaunchAndOfWhatThePageDidNotTake(t *testing.T) {
+	links, service, w := openedLinks()
+	links.Launched([]string{"garam-desktop", seatAddress})
+	*w = window{}
+	var first, second [][]string
+
+	links.Forward(func(args []string) { first = append(first, args) })
+	links.Launched([]string{"garam-desktop"})
+	links.Forward(func(args []string) { second = append(second, args) })
+
+	assert.Equal(t, [][]string{{"garam-desktop", seatAddress}, {"garam-desktop"}}, first)
+	assert.Equal(t, [][]string{{"garam-desktop", seatAddress}}, second, "the first did not come up")
+	assert.Equal(t, window{}, *w, "this window is let be")
+	assert.NotNil(t, service.Take(context.Background()))
+}

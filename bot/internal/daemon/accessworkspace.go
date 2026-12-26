@@ -392,10 +392,13 @@ func (s *accessServer) read(w http.ResponseWriter, r *http.Request, c caller) er
 // controller-mode tools at the sockets it serves them at. It links no tool proxy, so it holds no view of
 // a tool with a server: a Bot that declares one waits (WS-1).
 func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target, ws workspace.Workspace) error {
-	phase := knownPhase(ws.Status.Phase)
+	phase, version := knownPhase(ws.Status.Phase), ""
+	if provider, ok := replacerOf(t.provider.Provider, t.name); ok {
+		version = provider.Version(t.name)
+	}
 	if err := c.place.PutWorkspace(v1alpha1.Workspace{
 		Name: string(t.name), Provider: t.provider.Name, Class: t.class, Phase: string(phase), Reason: ws.Status.Reason,
-		For: v1alpha1.Ref{Kind: v1alpha1.KindBot, Name: c.name},
+		For: v1alpha1.Ref{Kind: v1alpha1.KindBot, Name: c.name}, Version: version,
 	}); err != nil {
 		return err
 	}

@@ -1,0 +1,97 @@
+{
+  "design": "${DESIGN_DIR}/general-{width}-{theme}.html",
+  "url": "${SCREEN_URL}",
+  "sizes": [
+    {
+      "width": 1440,
+      "height": 900
+    }
+  ],
+  "themes": ["light", "dark"],
+  "locale": "ko-KR",
+  "scale": "scale.json",
+  "steps": [
+    {
+      "click": {
+        "role": "button",
+        "name": "설정"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "일반"
+      }
+    },
+    {
+      "waitFor": "section[aria-label=\"일반\"] h1"
+    }
+  ],
+  "pairs": [
+    {
+      "name": "menu item (on)",
+      "design": "aside .nav.on",
+      "screen": {
+        "role": "button",
+        "name": "일반"
+      }
+    },
+    {
+      "name": "menu item",
+      "design": "aside .nav:has-text(\"구성원\")",
+      "screen": {
+        "role": "button",
+        "name": "구성원"
+      }
+    },
+    {
+      "name": "screen title",
+      "design": "main h1",
+      "screen": "section[aria-label=\"일반\"] h1"
+    },
+    {
+      "name": "section title",
+      "design": "main .sh >> nth=0 >> span",
+      "screen": "section[aria-label=\"일반\"] section[aria-label=\"조직\"] h2"
+    },
+    {
+      "name": "group card",
+      "design": "main .grp >> nth=0",
+      "screen": "section[aria-label=\"일반\"] section[aria-label=\"조직\"] > div >> nth=1"
+    },
+    {
+      "name": "name row",
+      "design": "main .rw >> nth=0",
+      "screen": "section[aria-label=\"일반\"] section[aria-label=\"조직\"] [data-setting=\"organization-name\"]"
+    },
+    {
+      "name": "name label",
+      "design": "main .rw b >> nth=0",
+      "screen": "section[aria-label=\"일반\"] section[aria-label=\"조직\"] [data-setting=\"organization-name\"] > div > div >> nth=0",
+      "differs": {
+        "width": "the desktop app cannot rename, so the row has no button"
+      }
+    },
+    {
+      "name": "name value",
+      "design": "main .rw small >> nth=0",
+      "screen": "section[aria-label=\"일반\"] section[aria-label=\"조직\"] [data-setting=\"organization-name\"] > div > div >> nth=1",
+      "differs": {
+        "width": "the desktop app cannot rename, so the row has no button"
+      }
+    },
+    {
+      "name": "address row",
+      "design": "main .rw >> nth=1",
+      "screen": "section[aria-label=\"일반\"] section[aria-label=\"조직\"] [data-setting=\"address\"]"
+    },
+    {
+      "name": "copy button",
+      "design": "main .rw .ib",
+      "screen": {
+        "role": "button",
+        "name": "복사"
+      }
+    }
+  ]
+}

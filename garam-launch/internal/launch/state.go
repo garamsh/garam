@@ -63,6 +63,8 @@ type PartState struct {
 	// Mark is the name of the file that tells the package which version
 	// passed (previous.go).
 	Mark string `json:"mark,omitempty"`
+	// over is a version this start passes over, and no later one.
+	over string
 }
 
 // Refusal is a version that was undone, and is not started again.
@@ -81,6 +83,9 @@ type Trial struct {
 	BadEnds int `json:"badEnds"`
 	// Ready says that it was ready once.
 	Ready bool `json:"ready"`
+	// Over is the trial that was going on as this one began, which goes
+	// on where this version is undone.
+	Over *Trial `json:"over,omitempty"`
 }
 
 func (t Trial) ran() time.Duration { return time.Duration(t.Seconds) * time.Second }
@@ -95,7 +100,16 @@ type Run struct {
 }
 
 func (p *PartState) refused(version string) bool {
-	return slices.ContainsFunc(p.Refused, func(r Refusal) bool { return r.Version == version })
+	return version != "" && version == p.over || slices.ContainsFunc(p.Refused, func(r Refusal) bool { return r.Version == version })
+}
+
+// onTrial are the versions that did not pass, the last to begin first.
+func (p *PartState) onTrial() []string {
+	var all []string
+	for t := p.Trial; t != nil; t = t.Over {
+		all = append(all, t.Version)
+	}
+	return all
 }
 
 func (p *PartState) turnOn(version string) {

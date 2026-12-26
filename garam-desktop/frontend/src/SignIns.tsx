@@ -1,3 +1,4 @@
+import { useBusyHands } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import {
@@ -359,6 +360,8 @@ export function SignInStep({
   const t = useT();
   const { signing, answerCode, openAgain, cancel } = useAccounts();
   const [code, setCode] = useState("");
+  // It is typed into this window alone, and is given to no other.
+  useBusyHands(code !== "");
   const one = signing[harness];
   if (one?.account !== account) return null;
   const { session, wrong, failed, unsent, renewing } = one;

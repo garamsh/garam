@@ -258,6 +258,18 @@ func (p *Provider) Replaces(_ context.Context, name v1alpha1.Name, spec v1alpha1
 		(!v1alpha1.SameSpec(rec.Spec, spec) || p.outdated(run)), nil
 }
 
+// Version is the version of the program that runs the workspace, empty where a runner of its own does not.
+func (p *Provider) Version(name v1alpha1.Name) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	run := p.live[name]
+	if run == nil || run.runner == nil || !run.alive() {
+		return ""
+	}
+
+	return run.made.Version
+}
+
 // Work is what the workspace's adapter does for its Bot: none in a workspace that does not run.
 func (p *Provider) Work(ctx context.Context, name v1alpha1.Name) botsession.Work {
 	_, run, err := p.running(name)

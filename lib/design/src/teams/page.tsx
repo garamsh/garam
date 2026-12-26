@@ -1,3 +1,4 @@
+import { useHanded } from "../hooks/use-handed";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -62,8 +63,8 @@ export function TeamPage({
   // The card that opened this page is gone, so its title takes the focus.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
-  const [kind, setKind] = useState<Kind>("all");
-  const [find, setFind] = useState("");
+  const [kind, setKind] = useHanded<Kind>(`team.kind ${team}`, "all");
+  const [find, setFind] = useHanded(`team.find ${team}`, "");
   const under = work.tree.under(team);
   const within = work.tree.within(team);
   const roll = rollOf(within, work.members);

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { handsFull } from "../../hooks/use-handed";
 import { MenuProvider } from "../../menu/env";
 import { OrganizationConnectors } from "../clusters";
 import { SettingsProvider } from "../env";
@@ -197,4 +198,23 @@ it("disconnects only once the person says yes", async () => {
     within(row).getByRole("button", { name: "prefs.disconnect" }),
   );
   expect(disconnect).toHaveBeenCalled();
+});
+
+it("has a name being changed in hand until it is saved or left", async () => {
+  show(
+    <ProfileSettings
+      account={{
+        signedIn: true,
+        name: "Sam",
+        rename: async () => {},
+        signOut: () => {},
+      }}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "prefs.change" }));
+  expect(handsFull()).toBe(false);
+  await userEvent.type(screen.getByRole("textbox"), "my");
+  expect(handsFull()).toBe(true);
+  await userEvent.click(screen.getByRole("button", { name: "prefs.save" }));
+  expect(handsFull()).toBe(false);
 });

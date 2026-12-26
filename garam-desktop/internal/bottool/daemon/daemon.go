@@ -48,6 +48,7 @@ type Client interface {
 	DeclareHub(ctx context.Context, bot string) error
 	ToolCalls(ctx context.Context, wait time.Duration) ([]v1alpha1.ToolCall, error)
 	AnswerToolCall(ctx context.Context, id string, answer v1alpha1.ToolAnswer) error
+	HandOverToolCalls(ctx context.Context) error
 }
 
 // Participants is the bots whose entry is put the list.
@@ -90,6 +91,7 @@ type Server struct {
 	sleep        place.Sleep
 	republish    time.Duration
 	check        time.Duration
+	hand         hand
 }
 
 // New returns the Server of tools, which puts each bot's list on the
@@ -99,6 +101,7 @@ func New(tools bottool.Service, participants Participants, client Client, sleep 
 		tools: tools, participants: participants, client: client, sleep: sleep,
 		republish: republishEvery, check: checkEvery,
 	}
+	s.hand.cut, s.hand.cutAll = context.WithCancel(context.Background())
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -135,7 +138,7 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 	// due is when the lists are put next; the zero time is now.
 	var due, checked time.Time
 	var last followed
-	for ctx.Err() == nil {
+	for s.hand.serves(ctx) {
 		select {
 		case p := <-done:
 			publishing = false
@@ -149,7 +152,7 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 			publishing = true
 			running.Go(func() { done <- s.publish(ctx) })
 		}
-		calls, err := s.client.ToolCalls(ctx, min(v1alpha1.MaxToolCallsWait*time.Second, s.republish, s.check))
+		err := s.poll(ctx, min(v1alpha1.MaxToolCallsWait*time.Second, s.republish, s.check), failed)
 		if err != nil {
 			if ctx.Err() != nil {
 				return
@@ -166,14 +169,27 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 			}
 			continue
 		}
-		for _, call := range calls {
-			running.Go(func() {
-				if err := s.answer(ctx, call); err != nil && ctx.Err() == nil {
-					failed(err)
-				}
-			})
-		}
 	}
+	s.hand.calls.Wait()
+}
+
+// poll takes the calls that wait and answers each beside the next poll.
+// It takes none while the tools are handed over.
+func (s *Server) poll(ctx context.Context, wait time.Duration, failed func(error)) error {
+	s.hand.polls.Lock()
+	defer s.hand.polls.Unlock()
+	if s.hand.over() != nil {
+		return nil
+	}
+	calls, err := s.client.ToolCalls(ctx, wait)
+	for _, call := range calls {
+		s.hand.calls.Go(func() {
+			if err := s.answer(ctx, call); err != nil && ctx.Err() == nil {
+				failed(err)
+			}
+		})
+	}
+	return err
 }
 
 // settle answers when the lists are put next, after p, and what they
@@ -357,7 +373,7 @@ func fit(tools []bottool.Tool) (v1alpha1.ToolList, int) {
 func (s *Server) answer(ctx context.Context, call v1alpha1.ToolCall) error {
 	ctx, cancel := context.WithDeadline(ctx, call.Deadline)
 	defer cancel()
-	err := s.client.AnswerToolCall(ctx, call.ID, toolAnswer(s.called(ctx, call)))
+	err := s.client.AnswerToolCall(ctx, call.ID, toolAnswer(s.hand.unlessCut(ctx, func(ctx context.Context) bottool.Answer { return s.called(ctx, call) })))
 	// A call that ended before its answer is the harness's to retry.
 	if err != nil && !errors.Is(err, place.ErrNotFound) {
 		return fmt.Errorf("answer %s's call of %s: %w", call.Bot, call.Name, err)

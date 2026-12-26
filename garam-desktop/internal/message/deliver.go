@@ -140,6 +140,11 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 			return nil, err
 		}
 	}
+	if result.Restarted && !task.Restarted {
+		if err := s.repository.Restarted(ctx, id); err != nil {
+			return nil, err
+		}
+	}
 	if !result.NewsAt.IsZero() && !result.NewsAt.Equal(task.NewsAt) {
 		if err := s.repository.News(ctx, id, result.NewsAt); err != nil {
 			return nil, err
@@ -191,8 +196,9 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		return nil, err
 	}
 	if reply != nil && reply.Recipient == participant.OwnerID && reply.Kind == KindChat {
+		// The answer is kept by now and goes out; only the suggestion is lost.
 		if err := s.holdSuggestion(ctx, task.Bot, reply.ID, result.Suggestion); err != nil {
-			return nil, err
+			slog.WarnContext(ctx, "a suggestion was dropped: its setting was not read", "message", id, "bot", task.Bot, "error", err)
 		}
 	}
 	return reply, nil

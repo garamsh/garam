@@ -405,6 +405,22 @@ export interface Disconnected {
 }
 
 /**
+ * Handed is what the page opens on.
+ */
+export interface Handed {
+    /**
+     * Page is what the page before wrote, empty where there was none.
+     */
+    "page": string;
+
+    /**
+     * Missed is a version that was pressed and is not the one that runs,
+     * or empty.
+     */
+    "missed": string;
+}
+
+/**
  * IsolationState is how a bot's isolation reads on its status. It is
  * shown and never refuses anything (garam#2481, comment 7654545498,
  * points 2 and 6).
@@ -1103,10 +1119,16 @@ export interface Update {
 
     /**
      * ViaSystem is true when the system update brings the app's: this PC
-     * takes them from one of garam's package repositories, or its
-     * administrator turned updates in the app off.
+     * takes them from one of garam's package repositories.
      */
     "viaSystem": boolean;
+
+    /**
+     * Managed is true when the administrator turned updates in the app
+     * off. How they come is the administrator's to say: this PC may take
+     * them from no repository.
+     */
+    "managed": boolean;
 
     /**
      * InApp is true when this app can bring its own update

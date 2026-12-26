@@ -1,4 +1,5 @@
 import { CheckIcon, ChevronDownIcon, LinkIcon, UsersIcon } from "lucide-react";
+import { pageTitle } from "../tree/title";
 import { useState, useEffect, useRef } from "react";
 
 import {
@@ -203,7 +204,7 @@ export function ShareDialog({
   // The page above that the narrowing comes from, where this page does
   // not narrow by itself.
   const above = !ownRestricted && narrowedBy ? pages[narrowedBy] : undefined;
-  const parentTitle = (p: Page | null) => (p ? p.title || t("untitled") : "");
+  const parentTitle = (p: Page | null) => (p ? pageTitle(p, t) : "");
   const reach = below(pages, page.id);
 
   const write = (next: Grant[]) => {
@@ -251,7 +252,7 @@ export function ShareDialog({
         <Shut />
         <DialogHeader>
           <DialogTitle>
-            {t("share.title", { page: page.title || t("untitled") })}
+            {t("share.title", { page: pageTitle(page, t) })}
           </DialogTitle>
           <DialogDescription className="sr-only">
             {t("share.about")}

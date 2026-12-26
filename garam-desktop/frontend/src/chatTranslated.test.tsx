@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ChatList } from "./ChatList";
@@ -158,4 +158,63 @@ test("a call the core never answers is said in Korean", async () => {
 
   expect(await said).toBe("제때 답이 없습니다");
   vi.useRealTimers();
+});
+
+const fired = {
+  id: "1",
+  sender: "me",
+  recipient: "b",
+  body: "read it",
+  outside: "<img src=x>\n[x](http://example.com)",
+};
+
+test("a request from outside is drawn as the words it is", () => {
+  const { container } = korean(
+    <Transcript
+      entries={[{ ...fired, task: "done" } as never]}
+      left="b"
+      names={(id) => id}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "바깥 요청" }));
+
+  expect(screen.getByText(/<img src=x>/).textContent).toBe(fired.outside);
+  expect(container.querySelector("img[src=x]")).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+test.each([
+  ["botInOrganization", "조직에 있는 봇은 쓸 수 없습니다"],
+  ["waitedTooLong", "하루 동안 끝내지 못해 멈췄습니다"],
+  ["noModelKey", "이 봇이 쓸 API 키가 없습니다"],
+])("a failed request from outside says why: %s", (reason, words) => {
+  korean(
+    <Transcript
+      entries={[{ ...fired, task: "failed", reason } as never]}
+      left="b"
+      names={(id) => id}
+      again={() => {}}
+    />,
+  );
+
+  expect(screen.getByText(words)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "다시 보내기" })).toBeNull();
+});
+
+test.each([
+  [true, 1],
+  [false, 0],
+])("a request that was cut says so under it: %s", (outsideCut, lines) => {
+  korean(
+    <Transcript
+      entries={[{ ...fired, task: "done", outsideCut } as never]}
+      left="b"
+      names={(id) => id}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "바깥 요청" }));
+
+  expect(
+    screen.queryAllByText("요청이 길어 앞부분만 봇에게 전했습니다."),
+  ).toHaveLength(lines);
 });

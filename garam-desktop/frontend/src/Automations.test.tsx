@@ -79,7 +79,8 @@ function hubWith(first: Automation[], over: Partial<HubCore> = {}) {
       unchecked: false,
       restart: false,
       checkKey: false,
-      address: "",
+      // As the core's list fills it for one a request starts.
+      address: draft.spec.webhook ? `https://garam.sh/h/${id}` : "",
       waiting: "",
     },
   });
@@ -425,4 +426,137 @@ test("says a schedule in words", () => {
   expect(of({ every: Every.EveryWeek, at: "09:00", days: [0, 3, 5] })).toBe(
     "Every Wednesday, Friday and Sunday at 09:00",
   );
+});
+
+const outside: Automation = {
+  ...daily,
+  id: "a3",
+  spec: {
+    ...daily.spec,
+    schedule: null,
+    webhook: true,
+    allow: { tools: [], outputs: [] },
+  },
+  instruction: "Read the request",
+  status: {
+    ...daily.status,
+    nextAt: null,
+    address: "https://garam.sh/h/A3",
+  },
+};
+
+async function openNew() {
+  const create = await screen.findByRole("button", { name: "New automation" });
+  await waitFor(() => expect(create).toHaveProperty("disabled", false));
+  fireEvent.click(create);
+  fireEvent.change(screen.getByLabelText("Repeats"), {
+    target: { value: "webhook" },
+  });
+  fireEvent.change(screen.getByLabelText("Instruction"), {
+    target: { value: "Read the request" },
+  });
+}
+
+test.each([
+  ["signedOut", "Sign in to garam to use this"],
+  ["organization", "A bot in an organization cannot be used"],
+  ["subscription", "A bot on a subscription cannot be used"],
+  ["noModelKey", "This bot has no API key to use"],
+])("says why no request can start one: %s", async (word, words) => {
+  render(
+    <Automations
+      core={hubWith([], { automationUnusable: async () => word })}
+    />,
+  );
+  await openNew();
+
+  expect(await screen.findByText(words)).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Create automation" }),
+  ).toHaveProperty("disabled", true);
+});
+
+test("saves one a request starts with no schedule, and shows its secret once", async () => {
+  const hookAutomation = vi.fn(async () => ({
+    address: "https://garam.sh/h/new1",
+    secret: "s3cret-once",
+  }));
+  const replaceAutomationSecret = vi.fn(async () => "s3cret-next");
+  const core = hubWith([], { hookAutomation, replaceAutomationSecret });
+  const screens = () => (
+    <HeldFor account="me">
+      <Automations core={core} />
+    </HeldFor>
+  );
+  const shown = render(screens());
+  await openNew();
+
+  expect(screen.queryByLabelText("At")).toBeNull();
+  expect(screen.queryByLabelText("Other tools")).toBeNull();
+  expect(
+    screen.getByText(
+      "The bot reads a request as material alone, with no files, commands or internet.",
+    ),
+  ).toBeTruthy();
+  const save = screen.getByRole("button", { name: "Create automation" });
+  await waitFor(() => expect(save).toHaveProperty("disabled", false));
+  fireEvent.click(save);
+
+  expect(await screen.findByText("s3cret-once")).toBeTruthy();
+  expect(core.createAutomation).toHaveBeenCalledWith({
+    spec: {
+      bot: "ada",
+      schedule: null,
+      webhook: true,
+      on: true,
+      when: org,
+      allow: { tools: [], outputs: [], all: false },
+    },
+    instruction: "Read the request",
+  });
+  expect(hookAutomation).toHaveBeenCalledWith("new1");
+  expect(screen.getByText("https://garam.sh/h/new1")).toBeTruthy();
+  expect(screen.getByText("Shown only now")).toBeTruthy();
+
+  // Left and come back to.
+  shown.unmount();
+  render(screens());
+  expect(
+    await screen.findByRole("button", { name: "Replace secret" }),
+  ).toBeTruthy();
+  expect(screen.queryByText("s3cret-once")).toBeNull();
+  expect(screen.queryByText("Shown only now")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Replace secret" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(
+    within(dialog).getByText("The current secret stops working at once."),
+  ).toBeTruthy();
+  expect(replaceAutomationSecret).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Replace secret" }),
+  );
+  expect(await screen.findByText("s3cret-next")).toBeTruthy();
+});
+
+test("offers to make the address of one that has none", async () => {
+  const hookAutomation = vi.fn(async () => ({
+    address: "https://garam.sh/h/A3",
+    secret: "s3cret",
+  }));
+  const bare = { ...outside, status: { ...outside.status, address: "" } };
+  render(<Automations core={hubWith([bare], { hookAutomation })} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+
+  expect(screen.queryByRole("button", { name: "Replace secret" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Make the address" }));
+  expect(await screen.findByText("https://garam.sh/h/A3")).toBeTruthy();
+});
+
+test("lists one a request starts with no next firing", async () => {
+  render(<Automations core={hubWith([outside])} />);
+  const row = await screen.findByRole("listitem", { name: "Ada" });
+
+  expect(within(row).getByText("When a request comes in")).toBeTruthy();
+  expect(within(row).queryByText("Next")).toBeNull();
 });

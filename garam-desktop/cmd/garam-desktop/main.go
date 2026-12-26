@@ -199,8 +199,9 @@ func main() {
 	})
 	ask := secretkeyring.Keyring{}.Unlock
 	keyringLocked := secretservice.Reader(secretservice.Locked)
-	accountService := app.WithKeyringRead(
-		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked)
+	accountService := app.WithOrganizationList(app.WithKeyringRead(
+		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
+		hub.Organizations)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes),
 		func(ctx context.Context) error {
 			// A locked Cowork took none of the hub's documents at start.
@@ -317,6 +318,7 @@ func main() {
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			app.Bound(app.NewShopService(signedIn)),
 			app.Bound(app.NewMakerService(signedIn)),
+			parts.of(&online{garam: signedIn}),
 			parts.of(&scheduler{automations: hub.Automations}),
 			parts.of(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)}),
 			app.Bound(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)),

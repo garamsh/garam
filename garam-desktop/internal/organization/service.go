@@ -3,7 +3,7 @@ package organization
 import (
 	"context"
 	"slices"
-	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -52,8 +52,8 @@ type Participants interface {
 
 // Service is what the app does with organizations.
 type Service interface {
-	// Overview answers the current organization, the joined ones and,
-	// while an account is signed in, those it could join.
+	// Overview answers the current organization and the joined ones as
+	// this PC keeps them. It reads no list of the account's.
 	Overview(ctx context.Context) (Overview, error)
 	// Current answers the organization the app works in, empty for this
 	// PC only. It reads no account.
@@ -61,9 +61,18 @@ type Service interface {
 	// IDs answers the identifiers of the joined organizations, in the
 	// order they were joined. It reads no account.
 	IDs(ctx context.Context) ([]string, error)
-	// Join joins id, one of the signed-in account's organizations, and
-	// makes it current. Joining one already joined makes it current.
-	Join(ctx context.Context, id string) (Joined, error)
+	// Follow reads the signed-in account's organizations, adds and
+	// renames them on this PC, chooses one where none is current, and
+	// answers the kept ones the list no longer holds, which the caller
+	// takes out with Leave. Signed out, or where the list is not read
+	// whole, it changes nothing.
+	Follow(ctx context.Context) (gone []string, err error)
+	// Confirmed says the kept list was read for the account signed in
+	// now.
+	Confirmed(ctx context.Context) (bool, error)
+	// Unconfirm says the account may have changed: a sign-in or a
+	// sign-out.
+	Unconfirm(ctx context.Context) error
 	// Choose makes id current, empty for this PC only.
 	Choose(ctx context.Context, id string) error
 	// SetRegistered registers exactly bots with id.
@@ -77,7 +86,8 @@ type Service interface {
 	// is shown to, as a registered bot, in the
 	// order they were joined. It reads no account.
 	Showing(ctx context.Context, bot string) ([]string, error)
-	// Leave forgets id. This PC's bots and documents stay.
+	// Leave forgets id and chooses another where it was current. This
+	// PC's bots and documents stay.
 	Leave(ctx context.Context, id string) error
 	// Role answers the role the signed-in account holds in id: owner,
 	// admin or member, empty while the organization does not list it.
@@ -114,6 +124,11 @@ type service struct {
 	participants Participants
 	account      Account
 	now          func() time.Time
+
+	// changing guards changes, and holds a change of account off while
+	// a list read of the one before is kept.
+	changing sync.Mutex
+	changes  int
 }
 
 // NewService returns the Service over its parts, which tells the time
@@ -234,42 +249,68 @@ func (s *service) Overview(ctx context.Context) (Overview, error) {
 	if err != nil {
 		return Overview{}, err
 	}
-	o := Overview{Current: current, Joined: joined, Joinable: []Organization{}}
+	o := Overview{Current: current, Joined: joined}
 	if !s.account.SignedIn(ctx) {
 		o.KeyringLocked = s.account.KeyringLocked(ctx)
 		return o, nil
 	}
 	o.SignedIn = true
 	o.Owner = s.account.Owner(ctx)
-	orgs, err := s.account.Organizations(ctx)
-	if err != nil {
-		return Overview{}, err
-	}
-	for _, org := range orgs {
-		if !slices.ContainsFunc(joined, func(j Joined) bool { return j.ID == org.ID }) {
-			o.Joinable = append(o.Joinable, org)
-		}
-	}
-	slices.SortStableFunc(o.Joinable, func(a, b Organization) int { return strings.Compare(a.Name, b.Name) })
 	return o, nil
 }
 
-func (s *service) Join(ctx context.Context, id string) (Joined, error) {
+func (s *service) Follow(ctx context.Context) ([]string, error) {
+	before := s.accountChanges()
 	if !s.account.SignedIn(ctx) {
-		return Joined{}, ErrSignedOut
+		return nil, nil
 	}
 	orgs, err := s.account.Organizations(ctx)
 	if err != nil {
-		return Joined{}, err
+		return nil, err
 	}
-	i := slices.IndexFunc(orgs, func(o Organization) bool { return o.ID == id })
-	if i < 0 {
-		return Joined{}, ErrNotMember
+	// The account changed while its list was read: what was read is the
+	// one before's, and is dropped.
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	if s.changes != before {
+		return nil, nil
 	}
-	if err := s.repository.Join(ctx, Record{ID: id, Name: orgs[i].Name, JoinedAt: s.now()}); err != nil {
-		return Joined{}, err
+	kept, err := s.repository.List(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return s.one(ctx, id)
+	records := make([]Record, 0, len(orgs))
+	for _, o := range orgs {
+		records = append(records, Record{ID: o.ID, Name: o.Name, JoinedAt: s.now()})
+	}
+	if err := s.repository.Add(ctx, records); err != nil {
+		return nil, err
+	}
+	var gone []string
+	for _, r := range kept {
+		if !slices.ContainsFunc(orgs, func(o Organization) bool { return o.ID == r.ID }) {
+			gone = append(gone, r.ID)
+		}
+	}
+	return gone, s.repository.Settle(ctx)
+}
+
+func (s *service) Confirmed(ctx context.Context) (bool, error) {
+	return s.repository.Confirmed(ctx)
+}
+
+// accountChanges counts the sign-ins and sign-outs seen.
+func (s *service) accountChanges() int {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	return s.changes
+}
+
+func (s *service) Unconfirm(ctx context.Context) error {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	s.changes++
+	return s.repository.Unconfirm(ctx)
 }
 
 func (s *service) Choose(ctx context.Context, id string) error {
@@ -305,7 +346,10 @@ func (s *service) EndRegistration(ctx context.Context, id, bot string) (Joined, 
 }
 
 func (s *service) Leave(ctx context.Context, id string) error {
-	return s.repository.Leave(ctx, id)
+	if err := s.repository.Leave(ctx, id); err != nil {
+		return err
+	}
+	return s.repository.Settle(ctx)
 }
 
 // one answers the joined organization id.

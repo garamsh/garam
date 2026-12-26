@@ -2,12 +2,19 @@ package organization
 
 import "context"
 
-// Repository keeps the organizations this PC joined and the current
-// one.
+// Repository keeps the organizations of the signed-in account on this
+// PC and the current one.
 type Repository interface {
-	// Join keeps r as joined at r.JoinedAt unless it is kept, renames
-	// it to r.Name where it is, and makes it current, in one step.
-	Join(ctx context.Context, r Record) error
+	// Add keeps each of records, added at its JoinedAt, renames one
+	// already kept, and marks the list confirmed, in one step.
+	Add(ctx context.Context, records []Record) error
+	// Settle makes an organization current where none is and one is
+	// kept: the one most recently chosen, else the first by name.
+	Settle(ctx context.Context) error
+	// Confirmed says the list was read for the account signed in now.
+	Confirmed(ctx context.Context) (bool, error)
+	// Unconfirm says the account may have changed since it was read.
+	Unconfirm(ctx context.Context) error
 	// Rename keeps name as the name of id. An id not joined is
 	// ErrUnknown.
 	Rename(ctx context.Context, id, name string) error
@@ -27,7 +34,7 @@ type Repository interface {
 	// Current answers the current organization, empty for this PC
 	// only.
 	Current(ctx context.Context) (string, error)
-	// SetCurrent makes id current, empty for this PC only. An id not
-	// joined is ErrUnknown.
+	// SetCurrent makes id current, empty for none, and remembers it as
+	// chosen. An id not joined is ErrUnknown.
 	SetCurrent(ctx context.Context, id string) error
 }

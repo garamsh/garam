@@ -10,19 +10,17 @@ import type * as organization from "../bindings/github.com/garamsh/garam/garam-d
 // page's names for them.
 export type Overview = organization.Overview;
 export type Joined = organization.Joined;
-export type Joinable = organization.Organization;
 export type BotUsage = organization.BotUsage;
 export type Member = organization.Member;
 
 // What the page asks of the core about the organizations this PC
-// joined.
+// keeps.
 export const organizationCore = {
   ...administrationCore,
   ...shopCore,
   ...teamCore,
   ...seatAdminCore,
   organizations: async () => await OrganizationService.Overview(),
-  joinOrganization: async (id: string) => await OrganizationService.Join(id),
   // An empty id is this PC only.
   chooseOrganization: async (id: string) => {
     await OrganizationService.Choose(id);

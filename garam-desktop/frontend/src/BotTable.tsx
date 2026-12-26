@@ -120,8 +120,8 @@ export function BotTable({
   };
   const start = () =>
     void each(toStart, async (bot) => {
-      await core.start(bot.name);
-      return undefined;
+      const answer = await core.start(bot.name);
+      return answer.notReconnected ? t("place.notReconnected") : undefined;
     });
   // A pause waits for the task in hand, as Pause's first choice does.
   const pause = () =>

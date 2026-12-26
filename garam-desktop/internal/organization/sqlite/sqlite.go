@@ -1,4 +1,4 @@
-// Package sqlite keeps the organizations this PC joined in the hub's
+// Package sqlite keeps the organizations of this PC in the hub's
 // database.
 package sqlite
 
@@ -24,26 +24,61 @@ func New(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
-// Join implements organization.Repository. The transaction is
+// Add implements organization.Repository. The transaction is
 // immediate, as store opens the database.
-func (r *Repository) Join(ctx context.Context, o organization.Record) error {
+func (r *Repository) Add(ctx context.Context, records []organization.Record) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return errorx.Wrap(err, "join the organization")
+		return errorx.Wrap(err, "keep the organizations")
 	}
 	defer func() { _ = tx.Rollback() }()
-	_, err = tx.ExecContext(ctx,
-		"INSERT INTO organizations (id, name, joined_at) VALUES (?, ?, ?) "+
-			"ON CONFLICT (id) DO UPDATE SET name = excluded.name",
-		o.ID, o.Name, o.JoinedAt.UnixNano())
-	if err == nil {
-		_, err = tx.ExecContext(ctx, "UPDATE current_organization SET organization = ?", o.ID)
+	for _, o := range records {
+		_, err = tx.ExecContext(ctx,
+			"INSERT INTO organizations (id, name, joined_at) VALUES (?, ?, ?) "+
+				"ON CONFLICT (id) DO UPDATE SET name = excluded.name",
+			o.ID, o.Name, o.JoinedAt.UnixNano())
+		if err != nil {
+			return errorx.Wrap(err, "keep the organizations")
+		}
 	}
+	_, err = tx.ExecContext(ctx, "UPDATE organization_list SET confirmed = 1")
 	if err == nil {
 		err = tx.Commit()
 	}
 	if err != nil {
-		return errorx.Wrap(err, "join the organization")
+		return errorx.Wrap(err, "keep the organizations")
+	}
+	return nil
+}
+
+// Settle implements organization.Repository. One statement, so a choice
+// made beside it is not written over.
+func (r *Repository) Settle(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE current_organization SET organization = ("+
+			"SELECT o.id FROM organizations o LEFT JOIN organization_used u ON u.organization = o.id "+
+			"ORDER BY u.used DESC NULLS LAST, o.name, o.id LIMIT 1) "+
+			"WHERE organization IS NULL")
+	if err != nil {
+		return errorx.Wrap(err, "choose an organization")
+	}
+	return nil
+}
+
+// Confirmed implements organization.Repository.
+func (r *Repository) Confirmed(ctx context.Context) (bool, error) {
+	var confirmed bool
+	err := r.db.QueryRowContext(ctx, "SELECT confirmed FROM organization_list").Scan(&confirmed)
+	if err != nil {
+		return false, errorx.Wrap(err, "read the organization list")
+	}
+	return confirmed, nil
+}
+
+// Unconfirm implements organization.Repository.
+func (r *Repository) Unconfirm(ctx context.Context) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE organization_list SET confirmed = 0"); err != nil {
+		return errorx.Wrap(err, "keep the organization list")
 	}
 	return nil
 }
@@ -159,10 +194,29 @@ func (r *Repository) SetCurrent(ctx context.Context, id string) error {
 		}
 		return nil
 	}
-	result, err := r.db.ExecContext(ctx,
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return errorx.Wrap(err, "change the current organization")
+	}
+	defer func() { _ = tx.Rollback() }()
+	result, err := tx.ExecContext(ctx,
 		"UPDATE current_organization SET organization = ? WHERE EXISTS (SELECT 1 FROM organizations WHERE id = ?)",
 		id, id)
-	return changed(result, err, "change the current organization")
+	if err := changed(result, err, "change the current organization"); err != nil {
+		return err
+	}
+	// The one chosen last is kept past its leaving the list, so that it
+	// is chosen again when it comes back.
+	_, err = tx.ExecContext(ctx,
+		"INSERT OR REPLACE INTO organization_used (organization, used) "+
+			"SELECT ?, COALESCE(MAX(used), 0) + 1 FROM organization_used", id)
+	if err == nil {
+		err = tx.Commit()
+	}
+	if err != nil {
+		return errorx.Wrap(err, "change the current organization")
+	}
+	return nil
 }
 
 // changed answers err, or ErrUnknown where the statement changed no

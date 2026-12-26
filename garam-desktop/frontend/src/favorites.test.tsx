@@ -76,7 +76,7 @@ test("puts the starred bots in a group of their own above the others", () => {
         rows={[row("a"), row("b")]}
         choose={() => {}}
         core={{
-          start: async () => {},
+          start: async () => ({ notReconnected: false }),
           stop: async () => ({ afterCurrentUnsupported: false }),
         }}
         changed={() => {}}

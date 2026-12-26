@@ -3,9 +3,9 @@
 // (ADR-0258). It also keeps which organization the app works in now, or
 // none (ADR-0225, #2465).
 //
-// Joining is this PC's own record. The person belongs to the
-// organization on garam.sh first, and leaving forgets the record alone,
-// so this PC's bots and documents stay.
+// The list is what this PC keeps of the signed-in account's
+// organizations on garam.sh: each is added when the account's list is
+// read, and one that list no longer holds is taken out (ADR-0434).
 package organization
 
 import (
@@ -22,11 +22,11 @@ type Organization struct {
 	Name string `json:"name"`
 }
 
-// Joined is an organization this PC joined.
+// Joined is an organization this PC keeps.
 type Joined struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	// JoinedAt is when this PC joined it.
+	// JoinedAt is when this PC added it.
 	JoinedAt time.Time `json:"joinedAt"`
 	// Registered are the registered bots this PC runs for the
 	// organization, which it sees as members, ordered by identifier.
@@ -42,21 +42,19 @@ type Profile struct {
 	Errands *bool `json:"errands"`
 }
 
-// Overview is what the app shows of organizations: where it works now,
-// the organizations this PC joined, and those it could join.
+// Overview is what the app shows of organizations: where it works now
+// and the organizations this PC keeps.
 type Overview struct {
-	// Current is the organization the app works in, empty for this PC
-	// only.
+	// Current is the organization the app works in, empty where there
+	// is none.
 	Current string `json:"current"`
-	// Joined are the organizations this PC joined, in the order it
-	// joined them.
+	// Joined are the organizations this PC keeps, in the order it added
+	// them.
 	Joined []Joined `json:"joined"`
-	// Joinable are the signed-in account's organizations this PC has
-	// not joined, ordered by name. It is empty while nobody is signed
-	// in.
-	Joinable []Organization `json:"joinable"`
-	// SignedIn says whether an account is signed in, which joining
-	// needs.
+	// Unread says the signed-in account's organizations could not be
+	// read, so Joined is what was kept before.
+	Unread bool `json:"unread"`
+	// SignedIn says whether an account is signed in.
 	SignedIn bool `json:"signedIn"`
 	// KeyringLocked says a locked keyring holds whether an account is
 	// signed in, so SignedIn is false without anyone signed out.
@@ -112,14 +110,10 @@ type Record struct {
 }
 
 var (
-	// ErrSignedOut is a join with no account signed in.
-	ErrSignedOut = errorx.NewWithCode(errorx.KindFailedPrecondition, "organization.join_signed_out", "sign in to garam.sh to join an organization", nil)
-	// ErrNotMember is a join of an organization the signed-in account
-	// does not belong to.
-	ErrNotMember = errorx.NewWithCode(errorx.KindNotFound, "organization.not_member",
-		"the signed-in account does not belong to that organization; join it on garam.sh first", nil)
-	// ErrUnknown is an organization this PC has not joined.
-	ErrUnknown = errorx.NewWithCode(errorx.KindNotFound, "organization.unknown", "this PC has not joined that organization", nil)
+	// ErrSignedOut is a read of an organization with no account signed in.
+	ErrSignedOut = errorx.NewWithCode(errorx.KindFailedPrecondition, "organization.signed_out", "sign in to garam.sh to read the organization", nil)
+	// ErrUnknown is an organization this PC does not list.
+	ErrUnknown = errorx.NewWithCode(errorx.KindNotFound, "organization.unknown", "this PC does not list that organization", nil)
 	// ErrBot is a registered bot that is not one of this PC's bots.
 	ErrBot = errorx.NewWithCode(errorx.KindInvalidArgument, "organization.bot", "only this PC's bots can be registered with an organization", nil)
 )

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -120,6 +121,32 @@ func newHub(t *testing.T, bots ...participant.Participant) *hub {
 	return h
 }
 
+// Join reads the account's list holding id and the ones kept, and
+// chooses id.
+func (h *hub) Join(ctx context.Context, id string) (organization.Joined, error) {
+	o, err := h.Overview(ctx)
+	if err != nil {
+		return organization.Joined{}, err
+	}
+	listed := h.account.orgs
+	h.account.orgs = slices.DeleteFunc(slices.Clone(listed), func(a organization.Organization) bool {
+		return a.ID != id && !slices.ContainsFunc(o.Joined, func(j organization.Joined) bool { return j.ID == a.ID })
+	})
+	defer func() { h.account.orgs = listed }()
+	if _, err := h.Follow(ctx); err != nil {
+		return organization.Joined{}, err
+	}
+	if err := h.Choose(ctx, id); err != nil {
+		return organization.Joined{}, err
+	}
+	o, err = h.Overview(ctx)
+	if err != nil {
+		return organization.Joined{}, err
+	}
+	i := slices.IndexFunc(o.Joined, func(j organization.Joined) bool { return j.ID == id })
+	return o.Joined[i], nil
+}
+
 var (
 	mira = participant.Participant{ID: "mira", Name: "Mira", Role: "researcher"}
 	noa  = participant.Participant{ID: "noa", Name: "Noa", Role: participant.DefaultRole}
@@ -140,28 +167,10 @@ func TestRename_KeepsTheNameOnThisPCOnceThePlatformTookIt(t *testing.T) {
 
 	o, err := h.Overview(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, "Acme Two", o.Joined[0].Name)
+	i := slices.IndexFunc(o.Joined, func(j organization.Joined) bool { return j.ID == "acme" })
+	require.GreaterOrEqual(t, i, 0)
+	assert.Equal(t, "Acme Two", o.Joined[i].Name)
 	assert.Equal(t, "globex", o.Current, "a rename changes no chosen organization")
-}
-
-func TestOverview_BeforeJoiningIsThisPCOnly(t *testing.T) {
-	h := newHub(t)
-	o, err := h.Overview(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, organization.Overview{
-		Current: "", Joined: []organization.Joined{},
-		Joinable: []organization.Organization{acme, globex}, SignedIn: true, Owner: "Ada",
-	}, o)
-}
-
-func TestOverview_SignedOutListsNothingToJoin(t *testing.T) {
-	h := newHub(t)
-	h.account.orgs = nil
-	o, err := h.Overview(t.Context())
-	require.NoError(t, err)
-	assert.False(t, o.SignedIn)
-	assert.Empty(t, o.Joinable)
-	assert.NotNil(t, o.Joinable)
 }
 
 func TestJoin_MakesTheOrganizationCurrentAndShowsItNoBot(t *testing.T) {
@@ -176,7 +185,6 @@ func TestJoin_MakesTheOrganizationCurrentAndShowsItNoBot(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "acme", o.Current)
 	assert.Equal(t, []organization.Joined{j}, o.Joined)
-	assert.Equal(t, []organization.Organization{globex}, o.Joinable)
 }
 
 func TestJoin_ShowsNoBotOfTheOwner(t *testing.T) {
@@ -200,21 +208,6 @@ func TestJoin_ABotMadeAfterwardsIsNotShown(t *testing.T) {
 	o, err := h.Overview(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, o.Joined[0].Registered)
-}
-
-func TestJoin_RefusesSignedOutAndOrganizationsTheAccountIsNotIn(t *testing.T) {
-	h := newHub(t, noa)
-	_, err := h.Join(t.Context(), "initech")
-	assert.ErrorIs(t, err, organization.ErrNotMember)
-
-	h.account.orgs = nil
-	_, err = h.Join(t.Context(), "acme")
-	assert.ErrorIs(t, err, organization.ErrSignedOut)
-	assert.Equal(t, errorx.KindFailedPrecondition, errorx.KindOf(err))
-
-	o, err := h.Overview(t.Context())
-	require.NoError(t, err)
-	assert.Empty(t, o.Joined)
 }
 
 func TestJoin_AgainKeepsTheSettingsAndTakesTheNewName(t *testing.T) {
@@ -324,7 +317,6 @@ func TestLeave_ForgetsTheOrganizationAndKeepsThePCsBots(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "", o.Current)
 	assert.Empty(t, o.Joined)
-	assert.Equal(t, []organization.Organization{acme, globex}, o.Joinable)
 
 	bots, err := participantsqlite.New(h.db).List(t.Context())
 	require.NoError(t, err)
@@ -394,12 +386,10 @@ func TestLeave_AnotherOrganizationKeepsTheCurrentOne(t *testing.T) {
 	assert.Equal(t, "globex", o.Joined[0].ID)
 }
 
-func TestOverview_FailsWithAnAccountThatFailsToList(t *testing.T) {
+func TestFollow_FailsWithAnAccountThatFailsToList(t *testing.T) {
 	h := newHub(t)
 	h.account.err = errorx.New(errorx.KindUnavailable, "garam.sh did not answer")
-	_, err := h.Overview(t.Context())
-	assert.Equal(t, errorx.KindUnavailable, errorx.KindOf(err))
-	_, err = h.Join(t.Context(), "acme")
+	_, err := h.Follow(t.Context())
 	assert.Equal(t, errorx.KindUnavailable, errorx.KindOf(err))
 }
 
@@ -456,4 +446,98 @@ func TestRole_IsTheAccountsInTheOrganizationAndNeedsASignedInAccount(t *testing.
 	h.account.orgs = nil
 	_, err = h.Role(t.Context(), "acme")
 	assert.ErrorIs(t, err, organization.ErrSignedOut)
+}
+
+func kept(t *testing.T, h *hub) (string, []string) {
+	t.Helper()
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	names := []string{}
+	for _, j := range o.Joined {
+		names = append(names, j.Name)
+	}
+	return o.Current, names
+}
+
+func TestFollow_KeepsEveryOrganizationOfTheAccountAndChoosesTheFirstByName(t *testing.T) {
+	h := newHub(t)
+	gone, err := h.Follow(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, gone)
+	current, names := kept(t, h)
+	assert.Equal(t, "acme", current)
+	assert.ElementsMatch(t, []string{"Acme", "Globex"}, names)
+
+	h.account.orgs = []organization.Organization{{ID: "acme", Name: "Acme Corp"}, globex}
+	_, err = h.Follow(t.Context())
+	require.NoError(t, err)
+	_, names = kept(t, h)
+	assert.ElementsMatch(t, []string{"Acme Corp", "Globex"}, names)
+}
+
+func TestFollow_LeavesAChoiceAsItIsAndReturnsToTheOneLastChosen(t *testing.T) {
+	h := newHub(t)
+	_, err := h.Follow(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, h.Choose(t.Context(), "globex"))
+	_, err = h.Follow(t.Context())
+	require.NoError(t, err)
+	current, _ := kept(t, h)
+	assert.Equal(t, "globex", current)
+
+	require.NoError(t, h.Leave(t.Context(), "globex"))
+	current, _ = kept(t, h)
+	assert.Equal(t, "acme", current, "another is chosen, and none is left empty")
+
+	_, err = h.Follow(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, h.Choose(t.Context(), ""))
+	_, err = h.Follow(t.Context())
+	require.NoError(t, err)
+	current, _ = kept(t, h)
+	assert.Equal(t, "globex", current, "the one last chosen comes before the first by name")
+}
+
+func TestFollow_AnswersWhatAWholeListNoLongerHoldsAndNothingElse(t *testing.T) {
+	h := newHub(t)
+	_, err := h.Follow(t.Context())
+	require.NoError(t, err)
+
+	h.account.orgs, h.account.err = []organization.Organization{acme}, errors.New("half a list")
+	gone, err := h.Follow(t.Context())
+	require.Error(t, err)
+	assert.Empty(t, gone)
+	h.account.orgs, h.account.err = nil, nil
+	gone, err = h.Follow(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, gone, "signed out reads nothing")
+	_, names := kept(t, h)
+	assert.Len(t, names, 2)
+
+	h.account.orgs = []organization.Organization{acme}
+	gone, err = h.Follow(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"globex"}, gone)
+}
+
+func TestUnconfirm_HoldsUntilTheListIsRead(t *testing.T) {
+	h := newHub(t)
+	require.NoError(t, h.Unconfirm(t.Context()))
+	confirmed, err := h.Confirmed(t.Context())
+	require.NoError(t, err)
+	assert.False(t, confirmed)
+
+	h.account.err = errors.New("unreachable")
+	_, err = h.Follow(t.Context())
+	require.Error(t, err)
+	confirmed, err = h.Confirmed(t.Context())
+	require.NoError(t, err)
+	assert.False(t, confirmed)
+
+	h.account.err = nil
+	_, err = h.Follow(t.Context())
+	require.NoError(t, err)
+	confirmed, err = h.Confirmed(t.Context())
+	require.NoError(t, err)
+	assert.True(t, confirmed)
 }

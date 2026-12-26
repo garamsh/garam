@@ -54,6 +54,16 @@ describe("a drag that ended nowhere", () => {
     expect(ended).toHaveBeenCalledTimes(1);
   });
 
+  it("is not over at that move where it comes late", () => {
+    const { words, ended } = page();
+    send(words, "dragstart", carried());
+    send(words, "dragover", carried());
+    send(document.body, "pointermove");
+    expect(ended).not.toHaveBeenCalled();
+    send(document.body, "pointermove");
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
   it("is told no second time where the engine told it", () => {
     const { words, ended } = page();
     send(words, "dragstart", carried());
@@ -108,17 +118,12 @@ describe("what a drag may do", () => {
     return data.effectAllowed;
   };
 
-  it("is one thing on X11, where a drop with a choice never ends", () => {
-    const { words, link } = page();
+  it.each(["X11", "Wayland"])("is one thing on %s", (screen) => {
+    const { words, link } = page(screen === "X11");
     expect(allowed(words)).toBe("move");
     expect(allowed(words, "copyMove")).toBe("move");
     expect(allowed(words, "copy")).toBe("copy");
     expect(allowed(link)).toBe("copy");
-  });
-
-  it("is as it was elsewhere", () => {
-    const { words } = page(false);
-    expect(allowed(words)).toBe("uninitialized");
   });
 
   it("stays that one thing where a copy is asked for", () => {
@@ -126,6 +131,49 @@ describe("what a drag may do", () => {
     const data = { effectAllowed: "move", dropEffect: "copy" };
     send(words, "dragover", data);
     expect(data.dropEffect).toBe("move");
+  });
+});
+
+describe("the keys a drag is told with", () => {
+  const key = (type: string, name: string) =>
+    window.dispatchEvent(new KeyboardEvent(type, { key: name, ctrlKey: true }));
+  const told = (to: Element, type: string) => {
+    let was: MouseEvent | undefined;
+    to.addEventListener(type, (e) => (was = e as MouseEvent), { once: true });
+    const e = new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      ...{ ctrlKey: true, altKey: true },
+    });
+    Object.defineProperty(e, "dataTransfer", { value: carried() });
+    to.dispatchEvent(e);
+    return { ctrl: was!.ctrlKey, alt: was!.altKey };
+  };
+
+  it.each(["dragenter", "dragover", "drop"])(
+    "are those held, at a %s on Wayland",
+    (type) => {
+      const { words } = page(false);
+      words.addEventListener("dragenter", (e) => e.preventDefault());
+      key("keydown", "Control");
+      expect(told(words, type)).toEqual({ ctrl: true, alt: false });
+      key("keyup", "Control");
+      expect(told(words, type)).toEqual({ ctrl: false, alt: false });
+    },
+  );
+
+  it("are those the pointer was last told with, where a key went unheard", () => {
+    const { words } = page(false);
+    key("keydown", "Control");
+    key("keydown", "Alt");
+    expect(told(words, "dragover")).toEqual({ ctrl: true, alt: true });
+    words.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(told(words, "dragover")).toEqual({ ctrl: false, alt: false });
+  });
+
+  it("are the engine's on X11, where no key is told during a drag", () => {
+    const { words } = page();
+    expect(told(words, "dragover")).toEqual({ ctrl: true, alt: true });
   });
 });
 
@@ -178,5 +226,53 @@ describe("a drag that comes over another element", () => {
     expect(enter(words)).toBe(true);
     expect(at).toEqual([7]);
     expect(enter(link)).toBe(false);
+  });
+});
+
+describe("the first press after a drag", () => {
+  const press = (to: EventTarget) =>
+    to.dispatchEvent(
+      new MouseEvent("mousedown", {
+        bubbles: true,
+        cancelable: true,
+        ...{ buttons: 1, clientX: 7, clientY: 9, ctrlKey: true },
+      }),
+    );
+  function heard(to: Element) {
+    const told = vi.fn();
+    for (const type of ["pointerdown", "mousedown"])
+      to.addEventListener(type, (e) => told(type, e));
+    return () => told.mock.calls.map(([type]) => type as string);
+  }
+
+  it("is told as a pointerdown too, where it was made", () => {
+    const { words } = page();
+    const told = heard(words);
+    let at: PointerEvent | undefined;
+    words.addEventListener("pointerdown", (e) => (at = e));
+    // What takes a pointerdown before a drag leaves it no mousedown.
+    send(words, "pointerdown");
+    send(words, "dragstart", carried());
+    press(words);
+    expect(told()).toEqual(["pointerdown", "pointerdown", "mousedown"]);
+    expect(at).toMatchObject({ clientX: 7, clientY: 9, ctrlKey: true });
+    expect(at).toMatchObject({ pointerType: "mouse", isPrimary: true });
+  });
+
+  it("is told no second time where the engine told it", () => {
+    const { words } = page();
+    const told = heard(words);
+    send(words, "pointerdown");
+    press(words);
+    press(words);
+    expect(told()).toEqual(["pointerdown", "mousedown", "mousedown"]);
+  });
+
+  it("is told no further where the pointerdown is taken", () => {
+    const { words } = page();
+    const told = heard(words);
+    words.addEventListener("pointerdown", (e) => e.preventDefault());
+    press(words);
+    expect(told()).toEqual(["pointerdown"]);
   });
 });

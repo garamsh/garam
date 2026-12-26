@@ -49,6 +49,7 @@ import (
 	skillgithub "github.com/garamsh/garam/garam-desktop/internal/skill/github"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
+	"github.com/garamsh/garam/garam-desktop/internal/webkitgtk"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/versions"
 )
@@ -370,6 +371,7 @@ func main() {
 	window = wails.Window.NewWithOptions(placed(windowOptions(), handed))
 	moveTo(window, handed)
 	handKey(window)
+	webkitgtk.ForgetPresses(window)
 	links.Attach(func() {
 		window.Show()
 		window.UnMinimise()

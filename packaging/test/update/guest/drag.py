@@ -1,22 +1,16 @@
 """Drags on a page of the app's window as a person does, with the mouse,
-and reads what the page then holds.
-
-The mouse is xdotool's, so the window is one of X11.
-"""
+and reads what the page then holds."""
 
 import functools
-import subprocess
 import time
 
+import hands
 import pc
 
 Atspi, GLib = pc.atspi()
+hand = hands.hands()
 WRITTEN = ["one alpha", "two bravo charlie", "three delta echo", "Heading words", "first item", "second item", "buy milk"]
 KINDS = ("Text", "Heading 1", "Bulleted list", "To-do")
-
-
-def x(*args):
-    return subprocess.run(["xdotool", *map(str, args)], check=True, capture_output=True, text=True).stdout
 
 
 def entries():
@@ -36,12 +30,7 @@ def lines():
     return now
 
 
-@functools.cache
-def corner():
-    """The screen's point at which the window's own part begins."""
-    window = x("search", "--onlyvisible", "--name", "^garam$").split()[0]
-    said = x("mousemove", "--window", window, 0, 0, "getmouselocation", "--shell")
-    return tuple(int(line.split("=")[1]) for line in said.splitlines()[:2])
+corner = functools.cache(hand.corner)
 
 
 def on_screen(box):
@@ -67,31 +56,40 @@ def at(words, i=0):
     return left + (width - 1 if last else 1), top + height // 2
 
 
+def click(x, y):
+    hand.to(x, y)
+    time.sleep(0.2)
+    hand.down()
+    hand.up()
+
+
 def move(start, end, steps=14):
     for step in range(1, steps + 1):
-        x("mousemove", *(a + (b - a) * step // steps for a, b in zip(start, end)))
+        hand.to(*(a + (b - a) * step // steps for a, b in zip(start, end)))
         time.sleep(0.04)
 
 
 def drag(start, end, key=None):
     """Takes up what is at start, and lets it go at end. A key is pressed before that."""
-    x("mousemove", *start)
+    hand.to(*start)
     time.sleep(0.4)
-    x("mousedown", 1)
+    hand.down()
     time.sleep(0.3)
     move(start, end)
     time.sleep(0.5)
     if key:
-        x("key", key)
+        hand.key(key)
         time.sleep(0.4)
-    x("mouseup", 1)
+    hand.up()
+    # labwc tells the window no press before the mouse moved again.
+    hand.to(end[0] + 1, end[1])
     time.sleep(1)
 
 
 def handle(words):
     """The handle in the page's margin, which shows once the mouse is on the line."""
     left, top, _, height = box(words)
-    x("mousemove", left + 5, top + height // 2)
+    hand.to(left + 5, top + height // 2)
     time.sleep(0.3)
     return box("one alpha")[0] - 20, top + height // 2
 
@@ -104,18 +102,18 @@ def edge(words, below=False):
 def words(has, start, end):
     """Selects those letters, and answers where the mouse takes them up."""
     a, b = at(has, start), at(has, end)
-    x("mousemove", *a)
+    hand.to(*a)
     time.sleep(0.2)
-    x("mousedown", 1)
+    hand.down()
     move(a, b, 8)
-    x("mouseup", 1)
+    hand.up()
     time.sleep(0.6)
     return (a[0] + b[0]) // 2, a[1]
 
 
 def types(text):
     for letter in text:
-        x("key", "Return") if letter == "\n" else x("type", "--delay", 0, "--", letter)
+        hand.key("Return") if letter == "\n" else hand.letter(letter)
         time.sleep(0.06)
 
 
@@ -127,7 +125,7 @@ def holds(what, want):
 
 
 def back(what, want):
-    x("key", "ctrl+z")
+    hand.key("ctrl+z")
     time.sleep(0.6)
     holds(f"{what}, and one Ctrl+Z takes it back alone", want)
 
@@ -166,7 +164,7 @@ def write():
         types(title)
         pc.until(20, f"the menu has the page {title}", lambda: title in pages())
     left, top, _, height = box("")
-    x("mousemove", left + 30, top + height // 2, "click", 1)
+    click(left + 30, top + height // 2)
     time.sleep(0.5)
     # An Enter on an empty item of a list ends the list.
     for text in ("one alpha\n", "two bravo charlie\n", "three delta echo\n", "# Heading words\n", "- first item\n", "second item\n\n", "[] buy milk"):
@@ -177,7 +175,6 @@ def write():
 
 def main():
     write()
-    outside = (30, 30)
 
     goes("Drags", "Other", below=False)
     goes("Drags", "Other", below=True)
@@ -202,28 +199,30 @@ def main():
         holds(what, after(WRITTEN, want))
         back(what, WRITTEN)
 
-    drag(handle("second item"), edge("one alpha"), key="Escape")
-    holds("Escape gives a line's drag up", WRITTEN)
-    drag(words("two bravo charlie", 4, 10), at("three delta echo", 6), key="Escape")
-    holds("Escape gives a drag of words up", WRITTEN)
-    drag(words("two bravo charlie", 4, 10), outside)
-    holds("words let go outside the window stay", WRITTEN)
-    drag(handle("second item"), outside)
-    holds("a line let go outside the window stays", WRITTEN)
+    if hand.keys_in_a_drag:
+        drag(handle("second item"), edge("one alpha"), key="Escape")
+        holds("Escape gives a line's drag up", WRITTEN)
+        drag(words("two bravo charlie", 4, 10), at("three delta echo", 6), key="Escape")
+        holds("Escape gives a drag of words up", WRITTEN)
+    if hand.outside:
+        drag(words("two bravo charlie", 4, 10), hand.outside)
+        holds("words let go outside the window stay", WRITTEN)
+        drag(handle("second item"), hand.outside)
+        holds("a line let go outside the window stays", WRITTEN)
     drag(words("two bravo charlie", 4, 10), at("three delta echo", 6))
     holds("words dragged after that go alone", after(WRITTEN, {"two bravo charlie": "two charlie", "three delta echo": "three bravo delta echo"}))
     back("words dragged after that", WRITTEN)
 
-    x("mousemove", *at("buy milk", 8), "click", 1)
+    click(*at("buy milk", 8))
     time.sleep(0.5)
     types("!")
     time.sleep(1)
-    x("key", "ctrl+z")
+    hand.key("ctrl+z")
     time.sleep(0.6)
     if lines() == [*WRITTEN[:6], "buy milk!"]:
         pc.fail("Ctrl+Z takes back writing", str(lines()))
     pc.say("Ctrl+Z takes back writing")
-    x("key", "ctrl+shift+z")
+    hand.key("ctrl+shift+z")
     time.sleep(0.6)
     holds("Ctrl+Shift+Z writes it again", [*WRITTEN[:6], "buy milk!"])
 

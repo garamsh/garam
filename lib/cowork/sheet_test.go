@@ -185,25 +185,30 @@ func TestSheetKeep_AWriteWithoutTheMarkLeavesIt(t *testing.T) {
 	require.Nil(t, cowork.NewSheet().Keep(nil).Folder)
 }
 
-func TestIsFolder_OnlyAMarkedPageAtTheTop(t *testing.T) {
+func TestIsFolder_OnlyAMarkedPage(t *testing.T) {
 	folder, plain := cowork.NewFolder(), cowork.NewSheet()
-	require.True(t, cowork.IsFolder(cowork.PageKindPage, "", &folder))
-	require.False(t, cowork.IsFolder(cowork.PageKindPage, "p", &folder))
-	require.False(t, cowork.IsFolder(cowork.PageKindFile, "", &folder))
-	require.False(t, cowork.IsFolder(cowork.PageKindPage, "", &plain))
-	require.False(t, cowork.IsFolder(cowork.PageKindPage, "", nil))
+	require.True(t, cowork.IsFolder(cowork.PageKindPage, &folder))
+	require.False(t, cowork.IsFolder(cowork.PageKindFile, &folder))
+	require.False(t, cowork.IsFolder(cowork.PageKindPage, &plain))
+	require.False(t, cowork.IsFolder(cowork.PageKindPage, nil))
 	require.NoError(t, folder.Check(nil))
+}
+
+func TestHoldsFolder_NotAFileNorWhatGaramKeeps(t *testing.T) {
+	require.True(t, cowork.HoldsFolder(cowork.PageKindPage, ""))
+	require.False(t, cowork.HoldsFolder(cowork.PageKindFile, ""))
+	require.False(t, cowork.HoldsFolder(cowork.PageKindPage, "skills"))
 }
 
 func TestCheckFolder_RefusesMarkingWhatMayNotBeOne(t *testing.T) {
 	folder, plain := cowork.NewFolder(), cowork.NewSheet()
-	require.NoError(t, cowork.CheckFolder(cowork.PageKindPage, "", "", false, folder, &plain))
-	require.ErrorIs(t, cowork.CheckFolder(cowork.PageKindPage, "p", "", false, folder, &plain), cowork.ErrFolder)
-	require.ErrorIs(t, cowork.CheckFolder(cowork.PageKindFile, "", "", false, folder, nil), cowork.ErrFolder)
-	require.ErrorIs(t, cowork.CheckFolder(cowork.PageKindPage, "", ".memory", false, folder, nil), cowork.ErrFolder)
-	require.NoError(t, cowork.CheckFolder(cowork.PageKindPage, "p", "", false, folder, &folder),
+	require.NoError(t, cowork.CheckFolder(cowork.PageKindPage, "", false, true, folder, &plain))
+	require.ErrorIs(t, cowork.CheckFolder(cowork.PageKindPage, "", false, false, folder, &plain), cowork.ErrFolder)
+	require.ErrorIs(t, cowork.CheckFolder(cowork.PageKindFile, "", false, true, folder, nil), cowork.ErrFolder)
+	require.ErrorIs(t, cowork.CheckFolder(cowork.PageKindPage, ".memory", false, true, folder, nil), cowork.ErrFolder)
+	require.NoError(t, cowork.CheckFolder(cowork.PageKindPage, "", false, false, folder, &folder),
 		"a folder moved under a page keeps its mark")
-	require.NoError(t, cowork.CheckFolder(cowork.PageKindFile, "p", "", false, plain, nil))
+	require.NoError(t, cowork.CheckFolder(cowork.PageKindFile, "", false, false, plain, nil))
 }
 
 func TestCheckFolder_RefusesMarkingAToDoOrASchedule(t *testing.T) {
@@ -213,8 +218,8 @@ func TestCheckFolder_RefusesMarkingAToDoOrASchedule(t *testing.T) {
 	} {
 		tasked := cowork.Tasked(cowork.Values{id: cowork.Text("x")})
 		require.True(t, tasked, id)
-		require.ErrorIs(t, cowork.CheckFolder(cowork.PageKindPage, "", "", tasked, folder, &plain), cowork.ErrFolder, id)
-		require.NoError(t, cowork.CheckFolder(cowork.PageKindPage, "", "", tasked, folder, &folder), id)
+		require.ErrorIs(t, cowork.CheckFolder(cowork.PageKindPage, "", tasked, true, folder, &plain), cowork.ErrFolder, id)
+		require.NoError(t, cowork.CheckFolder(cowork.PageKindPage, "", tasked, true, folder, &folder), id)
 	}
 	require.False(t, cowork.Tasked(cowork.Values{cowork.PropertyNext: cowork.Text("x")}))
 }

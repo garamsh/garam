@@ -242,23 +242,30 @@ func (s Sheet) Keep(cur *Sheet) Sheet {
 	return s
 }
 
-// IsFolder says a page is drawn as a folder: a page at the top whose
-// sheet marks it. A marked page under another is one page like any,
-// and a folder again once it is back at the top. Screens and bots ask
-// this and nothing else.
-func IsFolder(kind PageKind, parent string, sheet *Sheet) bool {
-	return kind == PageKindPage && parent == "" && sheet != nil && sheet.Marked()
+// IsFolder says a page is drawn as a folder: a page whose sheet marks
+// it, at any depth (ADR-0439). Screens and bots ask this and nothing
+// else.
+func IsFolder(kind PageKind, sheet *Sheet) bool {
+	return kind == PageKindPage && sheet != nil && sheet.Marked()
 }
 
-// CheckFolder refuses marking a page that may not be a folder: one
-// under another, one of another kind, one with a reserved name, or a
-// to-do or a schedule, which tasked says (ADR-0410). A page that already
-// has the mark keeps it wherever it is.
-func CheckFolder(kind PageKind, parent, reserved string, tasked bool, next Sheet, cur *Sheet) error {
+// HoldsFolder says whether a folder may stand directly under a page of
+// this kind and reserved name: not under a file, nor under a page garam
+// keeps. What is under the bots' memory is the caller's to know.
+func HoldsFolder(kind PageKind, reserved string) bool {
+	return kind != PageKindFile && reserved == ""
+}
+
+// CheckFolder refuses marking a page that may not be a folder: one of
+// another kind, one with a reserved name, a to-do or a schedule, which
+// tasked says (ADR-0410), or one where no folder stands, which held
+// says: true at the top and under a page that holds folders. A page that
+// already has the mark keeps it wherever it is.
+func CheckFolder(kind PageKind, reserved string, tasked, held bool, next Sheet, cur *Sheet) error {
 	if !next.Marked() || cur != nil && cur.Marked() {
 		return nil
 	}
-	if kind != PageKindPage || parent != "" || reserved != "" || tasked {
+	if kind != PageKindPage || reserved != "" || tasked || !held {
 		return ErrFolder
 	}
 	return nil

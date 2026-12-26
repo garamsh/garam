@@ -12705,10 +12705,11 @@ paths:
         properties its parent's sheet defines beside the built-in ones, each
         checked by its kind (400 `cowork.property`); its own sheet starts
         with no properties and a table, a board and a calendar, and with
-        `folder` a list before them (400 `cowork.folder` under a `parent` or
-        with another `kind`, ADR-0388). With `templateOf` it saves a page as
-        a template, and with `fromTemplate` starts from one; nothing is made
-        under a template (400 `cowork.template`, ADR-0436). A page holds
+        `folder` a list before them (400 `cowork.folder` under a file page or
+        the skills' page, or with another `kind`, ADR-0439). With
+        `templateOf` it saves a page as a template, and with `fromTemplate`
+        starts from one; nothing is made under a template (400
+        `cowork.template`, ADR-0436). A page holds
         at most 5,000 children (409 `cowork.page_full`), nothing is made in
         the bots' memory here, and the organization's Cowork holds at most
         1 GiB (ADR-0356, ADR-0363).
@@ -13050,9 +13051,9 @@ paths:
         it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out
         keeps the page's mark as it is, and `ownProperties` left out keeps
         the page's own definitions, which follow the same rules as its
-        children's (ADR-0409). Marking a page under another, one of
-        another kind or the page of the bots' memory is refused with 400
-        `cowork.folder`; a page already marked is not (ADR-0388). Where the
+        children's (ADR-0409). Marking a page under a file page or the
+        skills' page, one of another kind or the page of the bots' memory
+        is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the
         sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
       parameters:
         - $ref: '#/components/parameters/org'
@@ -27194,8 +27195,9 @@ components:
           type: boolean
           description: >-
             Makes the page a folder: its sheet is marked and has a list as its
-            first view. Refused with 400 `cowork.folder` under a `parent` or
-            with a `kind` other than `page` (ADR-0388).
+            first view. Refused with 400 `cowork.folder` under a file page
+            or the skills' page, or with a `kind` other than `page`
+            (ADR-0439).
         drawer:
           type: boolean
           deprecated: true

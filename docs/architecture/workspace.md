@@ -12,11 +12,7 @@ decides.
 
 - **A workspace has three declaration paths:** a file, a Kubernetes
   CRD, or garam's dashboard and API.
-- **WorkspaceClass / PVC semantics.** A WorkspaceClass names the
-  type and constraints a workspace of that class is built on. A
-  Workspace references a class and is exclusive or shared-read.
-- **BotPool** is a declarative-spec object; its semantics are
-  defined by garam-bot's specification (garamsh/garam-bot#1193).
+- **A Workspace is exclusive or shared-read.**
 - **One owner per object**, named by a `managed-by` annotation.
 - **The workspace holds no real model keys.** What reaches a
   workspace for model access is a short-lived credential.
@@ -39,14 +35,24 @@ decides.
   without garam
   ([ADR-0189](./adr/0189-a-bot-garam-declares-is-an-iam-principal-whose-connector-exchanges-for-its-token-and-one-cedar-policy-decides-what-it-may-do.md)
   decision 4).
+- **A Workspace's GRN type is `iam/workspace`**
+  ([ADR-0189](./adr/0189-a-bot-garam-declares-is-an-iam-principal-whose-connector-exchanges-for-its-token-and-one-cedar-policy-decides-what-it-may-do.md)
+  decision 3).
+
+## Decided ([ADR-0442](./adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md))
+
+- **`WorkspaceClass` and `BotPool` are removed.** A workspace's `cpu`,
+  `memory` and `disk` are the Bot's own `resources`, or the
+  `Workspace`'s, and one left out is the installation's default. The
+  place a workspace runs at is an installation value. Until that is
+  built, a workspace is made by its class as before.
+- **A changed default never changes a disk that exists**, and no step of
+  an upgrade deletes a workspace's files.
+- **What a workspace on a cluster reaches** is in
+  [clusters.md](./clusters.md).
 
 ## Open questions
 
-- **GRN types for WorkspaceClass and BotPool.** These need types
-  under `iam/`; decided in a later pull request. A Workspace is
-  `iam/workspace`
-  ([ADR-0189](./adr/0189-a-bot-garam-declares-is-an-iam-principal-whose-connector-exchanges-for-its-token-and-one-cedar-policy-decides-what-it-may-do.md)
-  decision 3).
 - **Billing and audit at a gateway in an organization's
   environment.** What it records stays there, and garam reads usage
   from the egress gateway's records

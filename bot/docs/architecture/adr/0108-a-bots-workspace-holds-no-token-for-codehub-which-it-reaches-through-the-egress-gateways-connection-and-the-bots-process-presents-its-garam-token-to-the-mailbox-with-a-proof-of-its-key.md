@@ -1,6 +1,6 @@
 # ADR 0108: A bot's workspace holds no token for codehub, which it reaches through the egress gateway's connection, and the bot's process presents its garam token to the mailbox with a proof of its key
 
-> Status: accepted; supersedes ADR 0054 in part
+> Status: accepted; supersedes ADR 0054 in part; decision 5 and the chart's `tokenBroker.services` of decision 1 superseded by garam ADR 0442
 > Date: 2026-12-22
 
 Drafted for the runtime bundle of the bot identity standard (garam ADR 0367), after ADR 0107 moved the connector's broker to garam's delegation exchange. It removes the one token a workspace still held that was a garam-issued token of a bot: the service token ADR 0054 wrote into a file. What of ADR 0054 stays is stated in decision 5.

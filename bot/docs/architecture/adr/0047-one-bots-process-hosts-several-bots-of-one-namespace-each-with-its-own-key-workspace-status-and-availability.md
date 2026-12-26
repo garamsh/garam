@@ -1,6 +1,6 @@
 # ADR 0047: One bot's process hosts several Bots of one namespace, each with its own key, workspace, status and availability
 
-> Status: accepted
+> Status: accepted; superseded by garam ADR 0442 where it names the `BotPool`
 > Date: 2026-11-29
 
 A record states one current decision and is kept current: update the body when the decision evolves; delete the record when the decision stops carrying meaning. A number is never reused or changed: a record keeps its number and file name, and a deleted record's number stays unused and is listed in the index as removed (`README.md` §Rules 3). History lives in git, not in the log.

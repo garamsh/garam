@@ -1,6 +1,6 @@
 # ADR 0120: Report the cluster's egress routes by name, and bind the routes a Bot names in its Sandbox's EgressPolicy
 
-> Status: accepted; amends ADR-0091 decision 1
+> Status: accepted; amends ADR-0091 decision 1; decisions 1 to 3 superseded by garam ADR 0442 where they name the `EgressRoute`
 > Date: 2026-12-18
 
 Decided for garamsh/garam#2715, with garam root ADR-0341, on mvmd ADR 0173 and 0175 (mvmd commit `2e7abdb4a74397057ef7a7decb37340b7a9c8e35`) and garam-bot ADR 0096 decision 3.

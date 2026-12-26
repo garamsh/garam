@@ -74,6 +74,12 @@ describe("the menu's rows", () => {
     expect(screen.queryByText("prefs.organization")).toBeNull();
   });
 
+  it("holds what it says while reading in a list item", () => {
+    show(<SettingsEntries screens={["profile"]} reading to={to} />);
+    const list = screen.getByRole("list", { name: "prefs.organization" });
+    expect(Array.from(list.children, (one) => one.tagName)).toEqual(["LI"]);
+  });
+
   it("goes to the row looked for, and lists no row of a screen left out", async () => {
     const pick = vi.fn();
     show(

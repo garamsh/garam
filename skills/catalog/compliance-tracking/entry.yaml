@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "규정 준수 챙기기"
+  en: "Compliance tracking"
+summary:
+  ko: "지켜야 할 요건과 감사 준비 상태를 표로 챙깁니다"
+  en: "Keeps track of requirements and how ready you are for an audit"
+categories: [docs, calendar]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: operations/skills/compliance-tracking
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

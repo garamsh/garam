@@ -140,6 +140,8 @@ test("lists only the bot's own automations", async () => {
       unchecked: false,
       restart: false,
       checkKey: false,
+      address: "",
+      waiting: "",
     },
   });
   const core = {

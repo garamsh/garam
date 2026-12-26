@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "제품 아이디어 회의"
+  en: "Product brainstorming"
+summary:
+  ko: "아이디어를 넓히고 가정을 따져 묻는 생각 상대가 됩니다"
+  en: "Explores ideas with you and questions the assumptions behind them"
+categories: [research, docs]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: product-management/skills/product-brainstorming
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

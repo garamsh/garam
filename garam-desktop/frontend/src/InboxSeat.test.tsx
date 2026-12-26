@@ -32,6 +32,7 @@ const terms = (version: number, instructions: string) => ({
 
 const seat = (over: Partial<SeatView>): SeatView => ({
   bringAgain: false,
+  skillsWaiting: 0,
   organization: "o1",
   id: "s1",
   state: "asked" as SeatView["state"],

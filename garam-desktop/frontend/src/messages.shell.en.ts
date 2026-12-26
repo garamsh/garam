@@ -207,6 +207,13 @@ export const shellEn = {
     "A condition’s scope is the organization or anyone the message server can tell.",
   "error.automation.allow":
     "An allow list names tools and the outputs chat, mail, document and todo, and only an automation from before allows every tool.",
+  "error.automation.webhook_id":
+    "Only an automation made in the app can start from a request. Make a new one.",
+  "error.automation.webhook_bot":
+    "A bot in an organization cannot be used. Choose another bot.",
+  "error.automation.not_webhook":
+    "This automation is not started by a request from outside.",
+  "error.automation.unserved": "This cannot be used now. Try again later.",
   "error.automation.file":
     "This file holds no automation: it opens with a head between --- lines that names its bot.",
   "error.document.canvas": "This canvas can’t be read as pages of elements.",
@@ -394,6 +401,16 @@ export const shellEn = {
     "The teams are set, but the bot could still be given rights of a team the seat left. Try again.",
   "error.organization.registration_none":
     "The organization keeps no such registration.",
+  "error.organization.skill_changed":
+    "This skill changed since you read it. Look again.",
+  "error.organization.skill_too_many":
+    "No more skills can be switched on. Switch one off first.",
+  "error.organization.skill_page_exists":
+    "Its page is still there, so the skill is not deleted.",
+  "error.organization.skill_text":
+    "This page cannot be applied. It is empty or too long, or its title is missing or too long.",
+  "error.organization.skill_line":
+    "Line {line} holds a character that cannot be seen or turns the text around.",
   "error.organization.unanswered":
     "garam did not answer, so this may have been done. Look before you try again.",
   "error.organization.other_account":

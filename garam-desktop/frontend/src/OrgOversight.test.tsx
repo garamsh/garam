@@ -35,6 +35,7 @@ const admin = (
     finding={false}
     retry={() => {}}
     setFinding={() => {}}
+    openPage={() => {}}
     account={{
       signedIn: true,
       signIn: () => {},

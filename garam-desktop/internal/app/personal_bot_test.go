@@ -159,3 +159,19 @@ func TestBotForms_ADeleteWhileSignedOutIsKeptAndANewBotOfTheNameGetsAGRNOfItsOwn
 	assert.Empty(t, trouble.Undeleted)
 	assert.Empty(t, trouble.Undeclared)
 }
+
+func TestPersonalBots_RecordAnswersTheBotsRecordAndDeclaresOneWhereThereIsNone(t *testing.T) {
+	serveReference(t)
+	garam := &garamBots{held: map[string]string{"noor": "grn:root/iam/bot/noor-9"}}
+	personal := app.NewPersonalBotService(place.New(nil), noNames{}, noRegistrations{}, garam, nil)
+
+	held, err := app.RecordsOf(personal).Record(t.Context(), "noor")
+	require.NoError(t, err)
+	assert.Equal(t, "grn:root/iam/bot/noor-9", held)
+	assert.Zero(t, garam.serial)
+
+	declared, err := app.RecordsOf(personal).Record(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, garam.held["mira"], declared)
+	assert.NotEmpty(t, declared)
+}

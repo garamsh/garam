@@ -207,6 +207,12 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "조건의 범위는 조직 안이거나, 메시지 서버가 알아보는 상대 누구나입니다.",
   "error.automation.allow":
     "허락 목록에는 도구와 결과(채팅, 메일, 문서, 할 일)를 적습니다. 모든 도구를 허락하는 것은 예전에 만든 자동화뿐입니다.",
+  "error.automation.webhook_id":
+    "앱에서 만든 자동화만 바깥 요청으로 시작할 수 있습니다. 새로 만들어 주세요.",
+  "error.automation.webhook_bot":
+    "조직에 있는 봇은 쓸 수 없습니다. 다른 봇을 고르세요.",
+  "error.automation.not_webhook": "바깥 요청으로 시작하는 자동화가 아닙니다.",
+  "error.automation.unserved": "지금은 쓸 수 없습니다. 나중에 다시 해 보세요.",
   "error.automation.file":
     "이 파일에는 자동화가 없습니다. 파일은 --- 줄 사이에 봇을 적은 머리로 시작해야 합니다.",
   "error.document.canvas": "이 캔버스를 요소가 있는 페이지로 읽을 수 없습니다.",
@@ -384,6 +390,16 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.organization.rights_left":
     "팀은 바꿨지만, 자리에서 빠진 팀의 권한이 아직 남아 있습니다. 다시 눌러 주세요.",
   "error.organization.registration_none": "조직에 그 등록이 없습니다.",
+  "error.organization.skill_changed":
+    "읽은 뒤에 스킬이 바뀌었습니다. 다시 확인해 주세요.",
+  "error.organization.skill_too_many":
+    "더 켤 수 없습니다. 다른 스킬을 먼저 꺼 주세요.",
+  "error.organization.skill_page_exists":
+    "페이지가 남아 있어 스킬을 지우지 않았습니다.",
+  "error.organization.skill_text":
+    "이 페이지는 적용할 수 없습니다. 비었거나 너무 길거나, 제목이 없거나 너무 깁니다.",
+  "error.organization.skill_line":
+    "{line}번째 줄에 보이지 않거나 글의 방향을 바꾸는 글자가 있습니다.",
   "error.organization.unanswered":
     "garam이 답하지 않아, 이미 처리됐을 수 있습니다. 확인한 뒤 다시 시도해 주세요.",
   "error.organization.other_account":

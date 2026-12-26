@@ -273,7 +273,7 @@ func declaredObject(apiVersion, kind, namespace, name string, spec map[string]an
 	if namespace != "" {
 		metadata["namespace"] = namespace
 	}
-	return map[string]any{"apiVersion": apiVersion, "kind": kind, "metadata": metadata, "spec": spec}
+	return map[string]any{"apiVersion": apiVersion, "kind": kind, "metadata": metadata, memberSpec: spec}
 }
 
 // space is a Workspace object in namespace asking cpus, as a declaration carries it.

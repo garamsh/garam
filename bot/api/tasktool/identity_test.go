@@ -89,10 +89,10 @@ func TestInstructions_SayToLookAtTheSkillsWhereTheyAreListed(t *testing.T) {
 	assert.NotContains(t, tasktool.Instructions(who, []string{tasktool.ListTasks}), line)
 
 	// It keeps its place where the tools' names do not all fit.
-	const garam = "Read the skill `garam` with `read_skill`."
-	assert.Contains(t, tasktool.Instructions(who, []string{tasktool.ListSkills}), garam)
+	const garam = "read the skill `garam` with `read_skill`."
+	assert.Contains(t, tasktool.Instructions(who, []string{tasktool.ListSkills, tasktool.ReadSkill}), garam)
 	assert.NotContains(t, tasktool.Instructions(who, []string{tasktool.ListTasks}), garam)
-	tools := []string{tasktool.ListSkills}
+	tools := []string{tasktool.ListSkills, tasktool.ReadSkill}
 	for i := range 2000 {
 		tools = append(tools, "tool_"+strconv.Itoa(i))
 	}
@@ -103,4 +103,34 @@ func TestInstructions_SayToLookAtTheSkillsWhereTheyAreListed(t *testing.T) {
 	// Right after what garam says of the bot, before the other line of skills.
 	assert.Less(t, strings.Index(text, `"runsOn"`), strings.Index(text, garam))
 	assert.Less(t, strings.Index(text, garam), strings.Index(text, line))
+}
+
+func TestInstructions_SayWhatOfGaramsSkillIsAlwaysReadOfTheToolsTheBotHas(t *testing.T) {
+	who := tasktool.Identity{Name: "kim"}
+	lines := map[string]string{
+		"ask_in_chat": "ask with ask_in_chat and end your turn",
+		"give_task":   "use give_task; to only tell them, send_mail",
+		"create_page": "on a Cowork page (create_page",
+		"read_skill":  "read the skill `garam` with `read_skill`",
+	}
+	all := []string{
+		tasktool.ListSkills, tasktool.ReadSkill, tasktool.GiveTask, "ask_in_chat", "send_mail", "create_page",
+	}
+
+	text := tasktool.Instructions(who, all)
+	for _, line := range lines {
+		assert.Contains(t, text, line)
+	}
+	said := tasktool.Instructions(who, []string{tasktool.ListSkills})
+	for name, line := range lines {
+		assert.NotContains(t, said, line, name)
+		assert.NotContains(t, said, name, "a tool the bot lacks")
+	}
+	// A line that names two tools needs both.
+	assert.NotContains(t, tasktool.Instructions(who, []string{tasktool.ListSkills, tasktool.GiveTask}), lines["give_task"])
+
+	start, end := strings.Index(text, "Where whoever asked you"), strings.Index(text, "You may have skills")
+	require.True(t, start >= 0 && end > start)
+	assert.LessOrEqual(t, end-start, 600)
+	assert.Equal(t, 4, strings.Count(text[start:end], "\n"))
 }

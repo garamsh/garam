@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -142,15 +144,16 @@ func (s *service) comeBack(ctx context.Context, r Registration) error {
 }
 
 // tell tells the organization what of the bot changed on this PC since
-// it was last told: how it is isolated and which AI it runs on. A bot
-// runs on a member's PC, which does not change, so that is all there is
-// to tell. One that cannot be told does not keep the other back.
+// it was last told: how it is isolated, which AI it runs on and how it is
+// drawn. A bot runs on a member's PC, which does not change, so that is all
+// there is to tell. One that cannot be told does not keep the others back.
 func (s *service) tell(ctx context.Context, r Registration, remote Remote) error {
 	if r.Bot == "" || r.State != StateActive || r.Paused != "" {
 		return nil
 	}
 	isolated := s.isolate(ctx, &r)
-	return errors.Join(isolated, s.tellAI(ctx, &r, remote))
+	told := s.tellAI(ctx, &r, remote)
+	return errors.Join(isolated, told, s.tellLook(ctx, &r))
 }
 
 func (s *service) isolate(ctx context.Context, r *Registration) error {
@@ -194,6 +197,33 @@ func (s *service) tellAI(ctx context.Context, r *Registration, remote Remote) er
 		return err
 	}
 	r.AI, r.AIToldAt = now, told
+	return s.repository.Save(ctx, *r)
+}
+
+// tellLook tells the organization the look this PC draws the bot with:
+// that of the owner's bot it is shown as one with, or its own.
+func (s *service) tellLook(ctx context.Context, r *Registration) error {
+	var now participant.Drawn
+	for _, bot := range []string{r.Personal, r.Bot} {
+		if bot == "" || now != (participant.Drawn{}) {
+			continue
+		}
+		var err error
+		if now, err = s.hub.Look(ctx, bot); err != nil {
+			return err
+		}
+	}
+	if now == (participant.Drawn{}) || now == r.Look {
+		return nil
+	}
+	err := s.platform.SetLook(ctx, r.Organization, r.Slug, now)
+	if errors.Is(err, ErrUntold) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	r.Look = now
 	return s.repository.Save(ctx, *r)
 }
 

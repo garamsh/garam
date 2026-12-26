@@ -262,6 +262,14 @@ func (c *Client) OrgCoworkMyTodos(ctx context.Context, org string) ([]document.N
 	return coworkNodes(resp.HTTPResponse, resp.Body, resp.JSON200)
 }
 
+// answeredLook is the look garam answered with a bot, nil for none.
+func answeredLook(l *platformsdk.BotLook) *document.Look {
+	if l == nil {
+		return nil
+	}
+	return &document.Look{Color: l.Color, Head: text(l.Head), Face: text(l.Face), Tool: text(l.Tool)}
+}
+
 // OrgCoworkPeople reads who a schedule's attendees and a to-do's
 // assignee are picked from: the organization's members, the signed-in
 // person marked, then its active registered bots.
@@ -286,7 +294,7 @@ func (c *Client) OrgCoworkPeople(ctx context.Context, org string) ([]document.Pe
 		out = append(out, document.Person{ID: m.ID, Name: m.Name, You: m.You})
 	}
 	for _, b := range resp.JSON200.Bots {
-		out = append(out, document.Person{ID: b.Grn, Name: b.Name, Bot: true})
+		out = append(out, document.Person{ID: b.Grn, Name: b.Name, Bot: true, Look: answeredLook(b.Look)})
 	}
 	return out, nil
 }

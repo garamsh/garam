@@ -3436,12 +3436,15 @@ func (e TokenExchangeRequestGrantType) Valid() bool {
 
 // Defines values for TokenExchangeRequestRequestedTokenType.
 const (
-	TokenExchangeRequestRequestedTokenTypeUrnIetfParamsOauthTokenTypeJwt TokenExchangeRequestRequestedTokenType = "urn:ietf:params:oauth:token-type:jwt"
+	TokenExchangeRequestRequestedTokenTypeUrnIetfParamsOauthTokenTypeAccessToken TokenExchangeRequestRequestedTokenType = "urn:ietf:params:oauth:token-type:access_token"
+	TokenExchangeRequestRequestedTokenTypeUrnIetfParamsOauthTokenTypeJwt         TokenExchangeRequestRequestedTokenType = "urn:ietf:params:oauth:token-type:jwt"
 )
 
 // Valid indicates whether the value is a known member of the TokenExchangeRequestRequestedTokenType enum.
 func (e TokenExchangeRequestRequestedTokenType) Valid() bool {
 	switch e {
+	case TokenExchangeRequestRequestedTokenTypeUrnIetfParamsOauthTokenTypeAccessToken:
+		return true
 	case TokenExchangeRequestRequestedTokenTypeUrnIetfParamsOauthTokenTypeJwt:
 		return true
 	default:
@@ -4062,7 +4065,7 @@ type BotEventPage struct {
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
-// BotHosts The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. A list sent takes the place of the one before. Absent from a garam that has no such setting.
+// BotHosts The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. `listed` covers every address a bot reaches: a screen target keeps the hosts that are here alone, and a tool or service whose server, or token endpoint, is on another host is left out of what the cluster is given, and a declaration naming one is refused. For a tool or service, garam's own hosts and those of the app servers its operator configured need not be here. A list sent takes the place of the one before. Absent from a garam that has no such setting.
 //
 // Example: ["github.com","registry.npmjs.org"]
 type BotHosts = []string
@@ -6949,6 +6952,9 @@ type CoworkRoomMember struct {
 	// Id The member's or the bot's GRN.
 	Id string `json:"id"`
 
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
+
 	// Name Their nickname or the bot's name, empty where neither is kept.
 	Name string `json:"name"`
 }
@@ -9600,7 +9606,7 @@ type OrgSkillVersion struct {
 
 // Organization defines model for Organization.
 type Organization struct {
-	// BotHosts The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. A list sent takes the place of the one before. Absent from a garam that has no such setting.
+	// BotHosts The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. `listed` covers every address a bot reaches: a screen target keeps the hosts that are here alone, and a tool or service whose server, or token endpoint, is on another host is left out of what the cluster is given, and a declaration naming one is refused. For a tool or service, garam's own hosts and those of the app servers its operator configured need not be here. A list sent takes the place of the one before. Absent from a garam that has no such setting.
 	//
 	// Example: ["github.com","registry.npmjs.org"]
 	BotHosts *BotHosts `json:"botHosts,omitempty"`
@@ -9634,7 +9640,7 @@ type OrganizationPage struct {
 
 // OrganizationPatch defines model for OrganizationPatch.
 type OrganizationPatch struct {
-	// BotHosts The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. A list sent takes the place of the one before. Absent from a garam that has no such setting.
+	// BotHosts The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. `listed` covers every address a bot reaches: a screen target keeps the hosts that are here alone, and a tool or service whose server, or token endpoint, is on another host is left out of what the cluster is given, and a declaration naming one is refused. For a tool or service, garam's own hosts and those of the app servers its operator configured need not be here. A list sent takes the place of the one before. Absent from a garam that has no such setting.
 	//
 	// Example: ["github.com","registry.npmjs.org"]
 	BotHosts *BotHosts `json:"botHosts,omitempty"`
@@ -10338,8 +10344,11 @@ type RegisteredBot struct {
 	Isolation *BotIsolation `json:"isolation,omitempty"`
 
 	// Job What its seat is for. Absent where nobody wrote it.
-	Job  *string `json:"job,omitempty"`
-	Name string  `json:"name"`
+	Job *string `json:"job,omitempty"`
+
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
+	Name string   `json:"name"`
 
 	// Notice That the bot runs on its owner's PC, where the owner and their personal bot can open it.
 	Notice *string `json:"notice,omitempty"`
@@ -10901,7 +10910,7 @@ type TokenExchangeRequest struct {
 	Errand    *openapi_types.UUID           `json:"errand,omitempty"`
 	GrantType TokenExchangeRequestGrantType `json:"grant_type"`
 
-	// RequestedTokenType Absent is the same.
+	// RequestedTokenType The token issued, a JWT that is the access token, by either name. Absent is the same.
 	RequestedTokenType *TokenExchangeRequestRequestedTokenType `json:"requested_token_type,omitempty"`
 
 	// Scope The action names asked for, separated by spaces: at least one, required with an `actor_token` and refused without one.
@@ -10918,7 +10927,7 @@ type TokenExchangeRequestActorTokenType string
 // TokenExchangeRequestGrantType defines model for TokenExchangeRequest.GrantType.
 type TokenExchangeRequestGrantType string
 
-// TokenExchangeRequestRequestedTokenType Absent is the same.
+// TokenExchangeRequestRequestedTokenType The token issued, a JWT that is the access token, by either name. Absent is the same.
 type TokenExchangeRequestRequestedTokenType string
 
 // TokenExchangeRequestSubjectTokenType defines model for TokenExchangeRequest.SubjectTokenType.
@@ -12778,6 +12787,9 @@ type ChangeBotCoworkSharedPageCommentJSONRequestBody = CoworkCommentChange
 
 // SetBotIsolationJSONRequestBody defines body for SetBotIsolation for application/json ContentType.
 type SetBotIsolationJSONRequestBody = BotIsolationBody
+
+// SetBotLookJSONRequestBody defines body for SetBotLook for application/json ContentType.
+type SetBotLookJSONRequestBody = BotLook
 
 // SendRegisteredBotMailJSONRequestBody defines body for SendRegisteredBotMail for application/json ContentType.
 type SendRegisteredBotMailJSONRequestBody = BotMailBody
@@ -15905,7 +15917,7 @@ type ClientInterface interface {
 
 	// CreateCoworkTaskWithBody Make a task and give it to someone. Requires `iam:document.write`.
 	//
-	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`. A bot its organization runs has no owner to manage a task without `parent` (garam-server ADR-0434): the one person whose chat turns it holds manages it and is its `requested_by`. With no such turn it is 400 `cowork.no_manager`, with turns of more than one person 409 `cowork.many_askers`, and where that person is not an active member who may make a page 403 `cowork.asker`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15914,7 +15926,7 @@ type ClientInterface interface {
 
 	// CreateCoworkTask Make a task and give it to someone. Requires `iam:document.write`.
 	//
-	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`. A bot its organization runs has no owner to manage a task without `parent` (garam-server ADR-0434): the one person whose chat turns it holds manages it and is its `requested_by`. With no such turn it is 400 `cowork.no_manager`, with turns of more than one person 409 `cowork.many_askers`, and where that person is not an active member who may make a page 403 `cowork.asker`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -17778,6 +17790,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
 	SetBotIsolation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBotLookWithBody Set how a registered bot is drawn. Requires being its owner.
+	//
+	// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+	SetBotLookWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBotLook Set how a registered bot is drawn. Requires being its owner.
+	//
+	// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+	SetBotLook(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential.
 	//
@@ -24682,7 +24712,7 @@ func (c *Client) SearchCowork(ctx context.Context, org Org, params *SearchCowork
 
 // CreateCoworkTaskWithBody Make a task and give it to someone. Requires `iam:document.write`.
 //
-// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`. A bot its organization runs has no owner to manage a task without `parent` (garam-server ADR-0434): the one person whose chat turns it holds manages it and is its `requested_by`. With no such turn it is 400 `cowork.no_manager`, with turns of more than one person 409 `cowork.many_askers`, and where that person is not an active member who may make a page 403 `cowork.asker`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -24701,7 +24731,7 @@ func (c *Client) CreateCoworkTaskWithBody(ctx context.Context, org Org, contentT
 
 // CreateCoworkTask Make a task and give it to someone. Requires `iam:document.write`.
 //
-// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`. A bot its organization runs has no owner to manage a task without `parent` (garam-server ADR-0434): the one person whose chat turns it holds manages it and is its `requested_by`. With no such turn it is 400 `cowork.no_manager`, with turns of more than one person 409 `cowork.many_askers`, and where that person is not an active member who may make a page 403 `cowork.asker`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -28714,6 +28744,44 @@ func (c *Client) SetBotIsolationWithBody(ctx context.Context, org Org, registere
 // Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
 func (c *Client) SetBotIsolation(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetBotIsolationRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBotLookWithBody Set how a registered bot is drawn. Requires being its owner.
+//
+// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+func (c *Client) SetBotLookWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBotLookRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBotLook Set how a registered bot is drawn. Requires being its owner.
+//
+// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+func (c *Client) SetBotLook(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBotLookRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -50890,6 +50958,60 @@ func NewSetBotIsolationRequestWithBody(server string, org Org, registeredBotSlug
 	return req, nil
 }
 
+// NewSetBotLookRequest calls the generic SetBotLook builder with application/json body
+func NewSetBotLookRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body SetBotLookJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetBotLookRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewSetBotLookRequestWithBody constructs an http.Request for the SetBotLook method, with any body, and a specified content type
+func NewSetBotLookRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/look"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListRegisteredBotMailRequest constructs an http.Request for the ListRegisteredBotMail method
 func NewListRegisteredBotMailRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams) (*http.Request, error) {
 	var err error
@@ -57603,7 +57725,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateCoworkTaskWithBodyWithResponse Make a task and give it to someone. Requires `iam:document.write`.
 	//
-	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`. A bot its organization runs has no owner to manage a task without `parent` (garam-server ADR-0434): the one person whose chat turns it holds manages it and is its `requested_by`. With no such turn it is 400 `cowork.no_manager`, with turns of more than one person 409 `cowork.many_askers`, and where that person is not an active member who may make a page 403 `cowork.asker`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -57612,7 +57734,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateCoworkTaskWithResponse Make a task and give it to someone. Requires `iam:document.write`.
 	//
-	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+	// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`. A bot its organization runs has no owner to manage a task without `parent` (garam-server ADR-0434): the one person whose chat turns it holds manages it and is its `requested_by`. With no such turn it is 400 `cowork.no_manager`, with turns of more than one person 409 `cowork.many_askers`, and where that person is not an active member who may make a page 403 `cowork.asker`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -59660,6 +59782,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/isolation (the `SetBotIsolation` operationId).
 	SetBotIsolationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotIsolationJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotIsolationResponse, error)
+
+	// SetBotLookWithBodyWithResponse Set how a registered bot is drawn. Requires being its owner.
+	//
+	// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+	SetBotLookWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotLookResponse, error)
+
+	// SetBotLookWithResponse Set how a registered bot is drawn. Requires being its owner.
+	//
+	// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+	SetBotLookWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotLookResponse, error)
 
 	// ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
 	//
@@ -89054,6 +89194,89 @@ func (r SetBotIsolationResponse) ContentType() string {
 	return ""
 }
 
+type SetBotLookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBot
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetBotLookResponse) GetJSON200() *RegisteredBot {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetBotLookResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetBotLookResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetBotLookResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetBotLookResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SetBotLookResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetBotLookResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetBotLookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetBotLookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetBotLookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetBotLookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListRegisteredBotMailResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -99160,7 +99383,7 @@ func (c *ClientWithResponses) SearchCoworkWithResponse(ctx context.Context, org 
 
 // CreateCoworkTaskWithBodyWithResponse Make a task and give it to someone. Requires `iam:document.write`.
 //
-// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`. A bot its organization runs has no owner to manage a task without `parent` (garam-server ADR-0434): the one person whose chat turns it holds manages it and is its `requested_by`. With no such turn it is 400 `cowork.no_manager`, with turns of more than one person 409 `cowork.many_askers`, and where that person is not an active member who may make a page 403 `cowork.asker`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -99175,7 +99398,7 @@ func (c *ClientWithResponses) CreateCoworkTaskWithBodyWithResponse(ctx context.C
 
 // CreateCoworkTaskWithResponse Make a task and give it to someone. Requires `iam:document.write`.
 //
-// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+// Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`. A bot its organization runs has no owner to manage a task without `parent` (garam-server ADR-0434): the one person whose chat turns it holds manages it and is its `requested_by`. With no such turn it is 400 `cowork.no_manager`, with turns of more than one person 409 `cowork.many_askers`, and where that person is not an active member who may make a page 403 `cowork.asker`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -102521,6 +102744,36 @@ func (c *ClientWithResponses) SetBotIsolationWithResponse(ctx context.Context, o
 		return nil, err
 	}
 	return ParseSetBotIsolationResponse(rsp)
+}
+
+// SetBotLookWithBodyWithResponse Set how a registered bot is drawn. Requires being its owner.
+//
+// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+func (c *ClientWithResponses) SetBotLookWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotLookResponse, error) {
+	rsp, err := c.SetBotLookWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBotLookResponse(rsp)
+}
+
+// SetBotLookWithResponse Set how a registered bot is drawn. Requires being its owner.
+//
+// The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/look (the `SetBotLook` operationId).
+func (c *ClientWithResponses) SetBotLookWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotLookResponse, error) {
+	rsp, err := c.SetBotLook(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBotLookResponse(rsp)
 }
 
 // ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
@@ -127046,6 +127299,74 @@ func ParseSetBotIsolationResponse(rsp *http.Response) (*SetBotIsolationResponse,
 	}
 
 	response := &SetBotIsolationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetBotLookResponse parses an HTTP response from a SetBotLookWithResponse call
+func ParseSetBotLookResponse(rsp *http.Response) (*SetBotLookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetBotLookResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

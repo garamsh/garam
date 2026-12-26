@@ -3,6 +3,7 @@ import type { Word as CoworkWord } from "@garam/design/cowork/env/words";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { portFor } from "./Cowork";
+import { drawnPerson } from "./drawnPerson";
 import type { CoworkCore } from "./coworkCore";
 import { useLanguage, useT } from "./i18n";
 import type { Word } from "./messages.en";
@@ -72,7 +73,7 @@ export function useTaskScreenEnv({
     signedIn: person ? { person, org: space } : undefined,
     tasks,
     comments,
-    people: people.map(({ id, name, bot }) => ({ id, name, bot })),
+    people: people.map(drawnPerson),
     // They are read whole or not at all, and the person is among them.
     everyMember: space !== "" && people.some((one) => one.you),
     teams: [],

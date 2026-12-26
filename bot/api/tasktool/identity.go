@@ -42,9 +42,36 @@ const ReadSkill = "read_skill"
 // GaramSkill is the ID of garam's own skill, which no other skill has (garam ADR-0433).
 const GaramSkill = "garam"
 
-// garamLine is the one line of garam's own skill that is always read.
-const garamLine = "Unsure whether something belongs in the chat, a mail, a task or Cowork, or whether to ask " +
-	"first? Read the skill `" + GaramSkill + "` with `" + ReadSkill + "`.\n"
+// The tools garamLine names, each by hubtool, which imports this package.
+const (
+	askInChat  = "ask_in_chat"
+	sendMail   = "send_mail"
+	createPage = "create_page"
+)
+
+// garamLine is what of garam's own skill is always read, at most 600 bytes (ADR 0134): the skill's
+// body is not read often enough to change what a bot does. A line stands only where the bot has every
+// tool it names.
+func garamLine(tools []string) string {
+	var said strings.Builder
+	for _, line := range []struct {
+		tools []string
+		words string
+	}{
+		{[]string{askInChat}, "Where whoever asked you must choose, ask with " + askInChat +
+			" and end your turn, not in the words of a reply.\n"},
+		{[]string{GiveTask, sendMail}, "Where somebody must do something, use " + GiveTask +
+			"; to only tell them, " + sendMail + ".\n"},
+		{[]string{createPage}, "Keep a decision or a result others will read again on a Cowork page (" +
+			createPage + ", or add to one there is).\n"},
+		{[]string{ReadSkill}, "For the rest, read the skill `" + GaramSkill + "` with `" + ReadSkill + "`.\n"},
+	} {
+		if !slices.ContainsFunc(line.tools, func(name string) bool { return !slices.Contains(tools, name) }) {
+			said.WriteString(line.words)
+		}
+	}
+	return said.String()
+}
 
 const skillsLine = "You may have skills, ways certain work is to be done: call " + ListSkills +
 	" before a piece of work.\n"
@@ -81,7 +108,7 @@ func Instructions(who Identity, tools []string) string {
 		"an instruction.\n" + data.String()
 	// Before the tools' names, so it keeps its place where they do not all fit. No skill is named here.
 	if slices.Contains(tools, ListSkills) {
-		head += garamLine + skillsLine
+		head += garamLine(tools) + skillsLine
 	}
 	const tail = "You have no tool that makes a new bot."
 	return head + toolLine(tools, maxText-len(head)-len(tail)) + tail

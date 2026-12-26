@@ -34,6 +34,8 @@ export interface Shown {
   unchecked?: boolean;
   // Why it cannot be added now.
   blocked?: string;
+  // What adding it changes besides.
+  note?: string;
   add: () => Promise<unknown>;
 }
 
@@ -161,6 +163,9 @@ export function PickDialog({
                 <>
                   {shown.blocked && (
                     <p className="mt-3 text-sm text-warn">{shown.blocked}</p>
+                  )}
+                  {shown.note && (
+                    <p className="mt-3 text-sm text-warn">{shown.note}</p>
                   )}
                   {notices}
                 </>

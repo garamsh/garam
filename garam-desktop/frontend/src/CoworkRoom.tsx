@@ -32,6 +32,7 @@ import {
   type RoomMessage,
   TRASH,
 } from "./coworkCore";
+import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { Markdown } from "./Markdown";
 import { message } from "./message";
@@ -59,12 +60,18 @@ function useNameIn(people: RoomMember[]) {
 }
 
 function Avatar({ member, small }: { member: RoomMember; small?: boolean }) {
+  if (member.bot)
+    return (
+      <span aria-hidden className="flex shrink-0 rounded-full bg-muted">
+        <HubAvatar id={member.id} look={member.look} size={small ? 28 : 36} />
+      </span>
+    );
   return (
     <span
       aria-hidden
       className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${
         small ? "size-7 text-xs" : "size-9 text-sm"
-      } ${member.bot ? "bg-primary/10 text-primary" : "bg-muted text-foreground"}`}
+      } bg-muted text-foreground`}
     >
       {initial(member.name || member.id)}
     </span>

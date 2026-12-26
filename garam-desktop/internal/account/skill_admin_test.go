@@ -344,14 +344,18 @@ func TestSkillAdmin_ReadsNoVersionButTheAcceptedOne(t *testing.T) {
 		reply(w, http.StatusOK, `{"name":"Review","summary":"s","body":"newer","version":3,"latest":3}`)
 	})
 
-	unaccepted, err := skills.Current(t.Context(), "acme", "k1", 2)
+	as, err := skills.SignedIn(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, kim, as.Account())
+
+	unaccepted, err := as.Current(t.Context(), "acme", "k1", 2)
 	require.Error(t, err)
 	assert.Empty(t, unaccepted)
 
-	got, err := skills.Current(t.Context(), "acme", "k1", 3)
+	got, err := as.Current(t.Context(), "acme", "k1", 3)
 	require.NoError(t, err)
 	assert.Equal(t, "newer", got.Body)
-	got, err = skills.Current(t.Context(), "acme", "k1", 0)
+	got, err = as.Current(t.Context(), "acme", "k1", 0)
 	require.NoError(t, err)
 	assert.Equal(t, 3, got.Version)
 }

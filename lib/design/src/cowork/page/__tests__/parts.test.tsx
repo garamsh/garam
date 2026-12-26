@@ -309,26 +309,43 @@ describe("an empty page's starting points", () => {
     name: `Template ${id}`,
   }));
 
-  it("lists at most four, and the rest behind one line", async () => {
+  const mine = (own: typeof templates, apply = vi.fn()) =>
+    mount(<Templates own={own} builtins={[]} apply={apply} />);
+
+  it("shows at most four, and the rest behind one line", async () => {
     const apply = vi.fn();
-    mount(<Templates templates={templates} apply={apply} />);
+    mine(templates, apply);
     expect(screen.queryByRole("button", { name: "Template e" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "more" }));
+    await userEvent.click(screen.getByRole("button", { name: "allTemplates" }));
     await userEvent.click(screen.getByRole("button", { name: "Template e" }));
     expect(apply).toHaveBeenCalledWith("e");
-    expect(screen.queryByRole("button", { name: "more" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "allTemplates" })).toBeNull();
   });
 
-  it("names templates only where there are any", () => {
-    mount(<Templates templates={templates} apply={() => {}} />);
-    expect(screen.getByText("fromTemplate")).toBeDefined();
+  it("says who reads a template under its name", () => {
+    mount(
+      <Templates
+        own={[{ id: "a", name: "Notes", about: "Sales" }]}
+        builtins={[]}
+        apply={() => {}}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Notes" }),
+    ).toHaveAccessibleDescription("Sales");
+  });
+
+  it("names a section only where it holds any", () => {
+    mine(templates);
+    expect(screen.getByText("ownTemplates")).toBeDefined();
+    expect(screen.queryByText("builtinTemplates")).toBeNull();
     cleanup();
-    mount(<Templates templates={[]} apply={() => {}} />);
-    expect(screen.queryByText("fromTemplate")).toBeNull();
+    mine([]);
+    expect(screen.queryByText("ownTemplates")).toBeNull();
   });
 
   it("gives every press 44px with a finger", () => {
-    mount(<Templates templates={templates} apply={() => {}} />);
+    mine(templates);
     expectTouchSized(document.body);
   });
 });

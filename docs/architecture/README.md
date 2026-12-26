@@ -3186,7 +3186,7 @@ ADRs:
   reaches any public address and never the cluster's own network, but by
   the two ways its administrator opens; an organization may turn on only
   named hosts; supersedes 0341 in part, bot 0047 and 0108 and operator
-  0099 and 0120 in part; accepted
+  0099 and 0120 in part; accepted, superseded in part by operator 0135
 - [0443](./adr/0443-a-release-is-vh-m-l-most-releases-raise-l-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)
   — a release is `vH.M.L`, before it `vH.M.L-dev.N` or `vH.M.L-rc.N`;
   most releases raise L; only the highest is latest; the package

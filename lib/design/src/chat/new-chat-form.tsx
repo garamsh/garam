@@ -70,7 +70,7 @@ export function NewChatForm({
       <DialogTitle className="pt-4 pr-12 pl-5 text-lg font-name">
         {words.title}
       </DialogTitle>
-      <div className="flex min-w-0 flex-col gap-3.5 px-5 pt-3.5 pb-1">
+      <div className="flex min-w-0 flex-col gap-3 px-5 pt-3 pb-1">
         {nobody !== undefined && bots.length === 0 ? (
           <p className="text-sm text-muted-foreground">{nobody}</p>
         ) : (
@@ -97,7 +97,7 @@ export function NewChatForm({
                 type="button"
                 onClick={() => setPicked(undefined)}
                 aria-label={words.unpick(chosen.name)}
-                className="flex h-7 max-w-full items-center gap-1.5 self-start rounded-full border px-2.5 text-xs max-md:h-11 touch:h-11"
+                className="flex h-7 max-w-full items-center gap-1.5 self-start rounded-full border px-2 text-xs max-md:h-11 touch:h-11"
               >
                 <span className="truncate">{chosen.name}</span>
                 <XIcon aria-hidden className="size-3 shrink-0" />
@@ -113,7 +113,7 @@ export function NewChatForm({
               {found.map((one) => (
                 <label
                   key={one.id}
-                  className="flex h-10 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm hover:bg-muted max-md:h-11 touch:h-11"
+                  className="flex h-10 cursor-pointer items-center gap-2 rounded-sm px-2 text-sm hover:bg-muted max-md:h-11 touch:h-11"
                 >
                   <input
                     type="radio"
@@ -135,7 +135,7 @@ export function NewChatForm({
           </>
         )}
       </div>
-      <div className="flex justify-end gap-2 px-5 pt-3.5 pb-4.5">
+      <div className="flex justify-end gap-2 px-5 pt-3 pb-4">
         <Button type="button" variant="outline" onClick={cancel}>
           {words.cancel}
         </Button>

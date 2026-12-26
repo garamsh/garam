@@ -77,7 +77,7 @@ export function WorkCard({
         onClick={() => setFolded(!folded)}
         className={cn(
           // On a phone the press reaches above the row, where nothing else is.
-          "relative flex h-9.5 w-full items-center gap-2.5 rounded-row pr-1.5 pl-2.5 text-left text-sm font-medium max-md:after:absolute max-md:after:inset-x-0 max-md:after:-top-1.5 max-md:after:bottom-0",
+          "relative flex h-9 w-full items-center gap-2 rounded-row pr-1.5 pl-2 text-left text-sm font-medium max-md:after:absolute max-md:after:inset-x-0 max-md:after:-top-1.5 max-md:after:bottom-0",
           pressed,
         )}
       >
@@ -111,13 +111,13 @@ export function WorkCard({
       </span>
       {/* Heard from the status above. */}
       {news && (
-        <p aria-hidden className="px-2.5 pb-1 text-xs text-muted-foreground">
+        <p aria-hidden className="px-2 pb-1 text-xs text-muted-foreground">
           {news}
         </p>
       )}
       <ul id={list} hidden={folded} className="pb-0.5">
         {earlier > 0 && (
-          <li className="px-2.5 py-1.5 text-xs text-muted-foreground">
+          <li className="px-2 py-1.5 text-xs text-muted-foreground">
             {say("work.earlier", { count: earlier })}
           </li>
         )}
@@ -152,7 +152,7 @@ function StepRow({
 }) {
   const { title, target } = stepText(step, say);
   const row = cn(
-    "flex min-h-8 w-full items-center gap-2.5 rounded-row px-2.5 text-left text-sm",
+    "flex min-h-8 w-full items-center gap-2 rounded-row px-2 text-left text-sm",
     step.parent && "pl-7",
     chosen && "bg-muted",
   );

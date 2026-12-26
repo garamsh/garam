@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/sluice/egressapi"
 
@@ -124,19 +126,31 @@ func useGeneration(home, dir string) error {
 	return nil
 }
 
-// grantsOf are what a table lets each workspace use, and where. Which
-// value a secret has is not among them: one that is replaced goes on
-// being put in on a connection that was open.
+// grantsOf are what a table lets each workspace use, where, and of a
+// model key which models within which limits: a line each, of the
+// workspace, the secret's name and what of it. Which value a secret has
+// is not among them: one that is replaced goes on being put in on a
+// connection that was open.
 func grantsOf(table egressapi.Table) []string {
-	hosts := map[egressapi.SecretRef][]string{}
+	of := map[egressapi.SecretRef][]string{}
 	for _, s := range table.Secrets {
-		hosts[s.SecretRef] = s.Hosts
+		for _, host := range s.Hosts {
+			of[s.SecretRef] = append(of[s.SecretRef], "host "+host)
+		}
+		if s.LLM == nil {
+			continue
+		}
+		for _, model := range s.LLM.AllowedModels {
+			of[s.SecretRef] = append(of[s.SecretRef], "model "+model)
+		}
+		of[s.SecretRef] = append(of[s.SecretRef],
+			fmt.Sprintf("limits %s %d %d", s.LLM.Provider, s.LLM.Limits.RequestsPerMinute, s.LLM.Limits.TokensPerDay))
 	}
 	grants := []string{}
 	for _, w := range table.Workspaces {
 		for _, b := range w.Bindings {
-			for _, host := range hosts[b.Secret] {
-				grants = append(grants, w.ID+" "+b.Secret.Name+" "+host)
+			for _, what := range of[b.Secret] {
+				grants = append(grants, w.ID+" "+b.Secret.Name+" "+what)
 			}
 		}
 	}
@@ -144,14 +158,20 @@ func grantsOf(table egressapi.Table) []string {
 	return slices.Compact(grants)
 }
 
-// narrow writes down what the generation dir grants, and ends each
-// other that grants something it does not: what was taken back from a
-// bot is not left to it on a connection that is still open.
-func narrow(dir string, table egressapi.Table) error {
-	if !generationName.MatchString(filepath.Base(dir)) {
-		return nil
+// granted reads what the generation dir may grant: nothing where it was
+// given no table. known is false where that cannot be read.
+func granted(dir string) (grants []string, known bool) {
+	raw, err := os.ReadFile(filepath.Join(dir, grantedFile)) //nolint:gosec // a generation's folder
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, true
 	}
-	grants := grantsOf(table)
+	if err != nil || json.Unmarshal(raw, &grants) != nil {
+		return nil, false
+	}
+	return grants, true
+}
+
+func writeGranted(dir string, grants []string) error {
 	raw, err := json.Marshal(grants)
 	if err != nil {
 		return err
@@ -159,8 +179,31 @@ func narrow(dir string, table egressapi.Table) error {
 	if err := os.WriteFile(filepath.Join(dir, grantedFile), raw, 0o600); err != nil {
 		return errorOf("write what the gateway grants", err)
 	}
+	return nil
+}
+
+// willGrant writes down that dir may grant these too, before its
+// gateway takes them: one that is cut off between the two is not taken
+// for a gateway that grants less.
+func willGrant(dir string, grants []string) error {
+	had, known := granted(dir)
+	if !known {
+		return nil // It counts as granting anything.
+	}
+	all := append(slices.Clone(had), grants...)
+	slices.Sort(all)
+	return writeGranted(dir, slices.Compact(all))
+}
+
+// endOthers ends each generation beside dir that grants something kept
+// does not hold: what was taken back from a bot is not left to it on a
+// connection that is still open.
+func endOthers(dir string, kept func(grant string) bool) error {
+	if !generationName.MatchString(filepath.Base(dir)) {
+		return nil
+	}
 	for _, other := range generations(filepath.Dir(dir)) {
-		if other == dir || within(other, grants) {
+		if other == dir || grantsOnly(other, kept) {
 			continue
 		}
 		if err := end(other); err != nil {
@@ -171,16 +214,22 @@ func narrow(dir string, table egressapi.Table) error {
 	return nil
 }
 
-// within says whether everything the generation dir grants is in
-// grants. What cannot be read is not.
-func within(dir string, grants []string) bool {
-	raw, err := os.ReadFile(filepath.Join(dir, grantedFile)) //nolint:gosec // a generation's folder
-	if errors.Is(err, fs.ErrNotExist) {
-		return true // It was given no table.
-	}
-	var had []string
-	if err != nil || json.Unmarshal(raw, &had) != nil {
-		return false
-	}
-	return !slices.ContainsFunc(had, func(g string) bool { _, has := slices.BinarySearch(grants, g); return !has })
+// grantsOnly says whether everything the generation dir may grant is
+// kept. What cannot be read is not.
+func grantsOnly(dir string, kept func(grant string) bool) bool {
+	had, known := granted(dir)
+	return known && !slices.ContainsFunc(had, func(g string) bool { return !kept(g) })
+}
+
+func among(grants []string) func(string) bool {
+	return func(g string) bool { _, has := slices.BinarySearch(grants, g); return has }
+}
+
+func nothing(string) bool { return false }
+
+// secretOf is the gateway's name of the secret that a grant is of.
+func secretOf(grant string) string {
+	_, rest, _ := strings.Cut(grant, " ")
+	name, _, _ := strings.Cut(rest, " ")
+	return name
 }

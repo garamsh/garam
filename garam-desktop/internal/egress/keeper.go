@@ -285,6 +285,11 @@ func listen(ctx context.Context, path string) (net.Listener, error) {
 	if err != nil {
 		return nil, errorOf("listen for the gateway", err)
 	}
+	// By the time this ends, the path may be the socket of another app's:
+	// one of a release without a keeper listens at the same.
+	if u, ok := l.(*net.UnixListener); ok {
+		u.SetUnlinkOnClose(false)
+	}
 	// Its folder is the owner's alone from before.
 	if err := os.Chmod(path, 0o600); err != nil {
 		return nil, errors.Join(errorOf("narrow a socket of the gateway's", err), l.Close())

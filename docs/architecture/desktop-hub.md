@@ -480,8 +480,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   nothing: it takes that bot's copy out of the table the gateway was last
   given, with the keyring locked too, as a sync does that a keyring
   which gives no value holds back, with each copy that is allowed no
-  longer, those an organization now denies included. A copy the gateway did not take out
-  is tried again each minute, the keyring locked or not. What a bot was
+  longer, those an organization now denies included. A gateway that an app
+  before this one filled is emptied of every copy then, until the next
+  sync (desktop-update.md). A copy the gateway did not take out is tried
+  again each minute, the keyring locked or not. What a bot was
   allowed before an organization decided for it does not stand after.
   A sync the gateway did not take is tried again each minute, as is one
   whose check denied a bot a secret it was given, and one a locked

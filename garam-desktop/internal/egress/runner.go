@@ -52,12 +52,37 @@ func NewRunner(binary, home, version string, unit bool, log *slog.Logger) (*Runn
 	if err != nil {
 		return nil, errorOf("read the gateway's program", err)
 	}
-	r := &Runner{binary: binary, home: home, dir: filepath.Join(home, name), log: log, keepers: map[string]net.Conn{},
+	dir := filepath.Join(home, name)
+	if !fits(dir) {
+		log.Warn("the folder of the egress gateway has too long a path to keep one through an update", "folder", home)
+		dir, unit = home, false
+	}
+	r := &Runner{binary: binary, home: home, dir: dir, log: log, keepers: map[string]net.Conn{},
 		settled: make(chan struct{})}
 	if unit {
 		r.unit = func(ctx context.Context, verb string) error { return keeperUnit(ctx, verb, r.dir, version) }
 	}
 	return r, nil
+}
+
+// maxSocket is how long a path the gateway takes for a socket.
+const maxSocket = 103
+
+// fits says whether the sockets of every bot have room in dir. A bot's
+// name is of one length there.
+func fits(dir string) bool {
+	return len(egresssocket.Proxy(dir, "")) <= maxSocket
+}
+
+func removeLink(path string) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && info.Mode()&fs.ModeSymlink == 0 {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return os.Remove(path)
 }
 
 // keeperUnit has systemd start or stop the keeper of the generation
@@ -119,6 +144,12 @@ func (r *Runner) Keep(ctx context.Context, up func(ctx context.Context, again bo
 		r.log.Warn("the keeper of the egress gateway did not end", "error", err)
 	}
 	r.settle(false)
+	if r.dir == r.home {
+		// The link of generations is none's here.
+		if err := removeLink(egresssocket.Sockets(r.home)); err != nil {
+			r.log.Warn("the egress gateway's folder of before stays", "error", err)
+		}
+	}
 	NewProcess(r.binary, r.home, r.dir, r.log).Keep(ctx, up)
 }
 
@@ -148,7 +179,7 @@ func (r *Runner) CutsWork(ctx context.Context) bool {
 	r.mu.Lock()
 	kept := r.kept
 	r.mu.Unlock()
-	return !kept && !within(r.dir, nil)
+	return !kept && !grantsOnly(r.dir, nothing)
 }
 
 // hold stays with the keeper until ctx ends, and starts it again where
@@ -257,8 +288,10 @@ func (r *Runner) takeOver() error {
 	if err := makeFolders(r.home, r.dir); err != nil {
 		return err
 	}
-	if err := useGeneration(r.home, r.dir); err != nil {
-		return err
+	if r.dir != r.home {
+		if err := useGeneration(r.home, r.dir); err != nil {
+			return err
+		}
 	}
 	var failed []error
 	for _, other := range generations(r.home) {

@@ -284,6 +284,149 @@ func TestKeeper_WhatWasTakenBackIsLeftToNoConnection(t *testing.T) {
 	require.Error(t, err)
 }
 
+// left is a gateway that an app before gave ann's and bob's keys, both
+// on a connection that is open, and the app that runs now, which gave
+// its own gateway none.
+func (p *pc) left(release int) (now *app, ann, bob secret.Copy, bots [2]*open) {
+	p.t.Helper()
+	ann, bob = modelKey("ann", secret.Limits{}), modelKey("bob", secret.Limits{})
+	before := p.kept(0)
+	before.up()
+	before.serves(ann, bob)
+	for i, key := range []secret.Copy{ann, bob} {
+		bots[i] = p.open(key.Bot)
+		said, err := bots[i].asks(key)
+		require.NoError(p.t, err)
+		require.Contains(p.t, said, carried)
+	}
+	before.end()
+	require.NoError(p.t, before.Leave())
+	now = p.kept(release)
+	now.up()
+	return now, ann, bob, bots
+}
+
+// refuses says that no request of the bot's gets its key, on the
+// connection it has nor on a new one.
+func (p *pc) refuses(bot *open, key secret.Copy) {
+	p.t.Helper()
+	if said, err := bot.asks(key); err == nil {
+		assert.NotContains(p.t, said, carried)
+	}
+	conn, err := net.Dial("unix", egresssocket.LLM(p.home, key.Bot))
+	if err != nil {
+		return
+	}
+	defer func() { _ = conn.Close() }()
+	if said, err := (&open{conn, bufio.NewReader(conn)}).asks(key); err == nil {
+		assert.NotContains(p.t, said, carried)
+	}
+}
+
+func TestDrop_ByAnAppThatGaveNothingEndsWhatTheAppBeforeGave(t *testing.T) {
+	for name, release := range map[string]int{"the same gateway": 0, "another release of it": 1} {
+		t.Run(name, func(t *testing.T) {
+			p := newPC(t, soon)
+			now, ann, bob, bots := p.left(release)
+			g := egress.New(now.Dir())
+			dropped, err := g.Drop(t.Context(), "claude", "ann")
+			require.NoError(t, err)
+			assert.False(t, dropped)
+			p.refuses(bots[0], ann)
+			p.refuses(bots[1], bob)
+
+			setAll(t, g, []secret.Copy{bob})
+			require.NoError(t, now.Synced(true))
+			said, err := p.open("bob").asks(bob)
+			require.NoError(t, err)
+			assert.Contains(t, said, carried)
+		})
+	}
+}
+
+func TestLeave_EndsWhatTheAppBeforeGaveWhereABotMayNotHaveAllOfIt(t *testing.T) {
+	for name, release := range map[string]int{"the same gateway": 0, "another release of it": 1} {
+		t.Run(name, func(t *testing.T) {
+			p := newPC(t, soon)
+			now, ann, bob, bots := p.left(release)
+			g := egress.New(now.Dir())
+			require.NoError(t, g.Leave(t.Context(), []string{ann.Binding.Gateway, bob.Binding.Gateway}))
+			said, err := bots[0].asks(ann)
+			require.NoError(t, err)
+			assert.Contains(t, said, carried)
+
+			require.NoError(t, g.Leave(t.Context(), []string{bob.Binding.Gateway}))
+			p.refuses(bots[0], ann)
+		})
+	}
+}
+
+func TestKeeper_ANarrowerModelKeyIsLeftToNoConnection(t *testing.T) {
+	wide := modelKey("ann", secret.Limits{TokensPerDay: 1000})
+	for name, narrow := range map[string]func(*secret.LLM){
+		"fewer models": func(l *secret.LLM) { l.AllowedModels = []string{"other"} },
+		"lower limits": func(l *secret.LLM) { l.Limits.TokensPerDay = 10 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPC(t, soon)
+			before := p.kept(0)
+			before.up()
+			before.serves(wide)
+			bot := p.open("ann")
+			_, err := bot.asks(wide)
+			require.NoError(t, err)
+			before.end()
+			require.NoError(t, before.Leave())
+			next := p.kept(1)
+			next.up()
+			next.serves(wide)
+			_, err = bot.asks(wide)
+			require.NoError(t, err, "control: it grants the same")
+
+			key, llm := wide, *wide.LLM
+			narrow(&llm)
+			key.LLM = &llm
+			next.serves(key)
+			_, err = bot.asks(wide)
+			assert.Error(t, err)
+		})
+	}
+}
+
+// An app of a release without a keeper listens for tokens at the path
+// where the keeper did.
+func TestKeeper_ThatEndsLeavesTheSocketOfTheAppThatListensNow(t *testing.T) {
+	p := newPC(t, soon)
+	one := p.kept(0)
+	one.up()
+	one.serves()
+	at := egresssocket.TokenBroker(p.home)
+	require.NoError(t, os.Remove(at))
+	other, err := net.Listen("unix", at)
+	require.NoError(t, err)
+	defer func() { _ = other.Close() }()
+	require.NoError(t, p.unit("", one.Dir())(t.Context(), "stop"))
+	require.Eventually(t, func() bool { return p.running() == 0 }, soon, step)
+	_, err = os.Lstat(at)
+	assert.NoError(t, err)
+}
+
+func TestRunner_WhereASocketsPathIsTooLongForAGenerationTheGatewayIsTheApps(t *testing.T) {
+	p := newPC(t, soon)
+	room := 103 - len(egresssocket.Proxy("", ""))
+	p.home = filepath.Join(p.home, strings.Repeat("h", room-len(p.home)-2))
+	require.NoError(t, os.MkdirAll(p.home, 0o700))
+	key := modelKey("ann", secret.Limits{})
+	one := p.app(0, nil)
+	assert.Equal(t, p.home, one.Dir())
+	one.up()
+	one.serves(key)
+	said, err := p.open("ann").asks(key)
+	require.NoError(t, err)
+	assert.Contains(t, said, carried)
+	assert.True(t, one.CutsWork(t.Context()))
+}
+
 func TestKeeper_EndsWhereNoAppIsThereAnyMore(t *testing.T) {
 	p := newPC(t, 300*time.Millisecond)
 	one := p.kept(0)

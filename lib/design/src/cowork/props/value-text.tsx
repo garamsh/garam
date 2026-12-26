@@ -90,7 +90,7 @@ export function ValueText({ def, value }: { def: PropDef; value: Value }) {
       return option ? (
         <span
           className={cn(
-            "rounded px-1.5 py-px text-[0.8125rem]",
+            "rounded px-1.5 py-px text-xs",
             optionTone(def, option.id),
           )}
         >

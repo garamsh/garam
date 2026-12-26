@@ -120,7 +120,7 @@ export function CoworkHome({
   // which every row then takes so that the columns stay in line.
   const dated = latest.some((row) => saysYear(row.at, now, timeZone));
   return (
-    <div className="flex min-h-full flex-1 flex-col gap-6 px-10 py-7.5 max-md:gap-4 max-md:px-4 max-md:pt-0 max-md:pb-4">
+    <div className="flex min-h-full flex-1 flex-col gap-6 px-10 py-7 max-md:gap-4 max-md:px-4 max-md:pt-0 max-md:pb-4">
       <ScreenHead title={title} lead={lead}>
         {create && !(rows?.length === 0 && !more) && (
           <ScreenAction className="md:hidden" onClick={create.run}>
@@ -141,12 +141,12 @@ export function CoworkHome({
           <EmptyPane line={words.empty} action={create} />
         )
       ) : (
-        <div className="flex flex-col gap-5.5">
+        <div className="flex flex-col gap-5">
           {groups
             .filter((group) => group.rows.length > 0)
             .map((group) => (
               <section key={group.name} aria-label={group.name}>
-                <h2 className="pb-0.5 text-[0.8125rem] font-normal text-muted-foreground">
+                <h2 className="pb-0.5 text-xs font-normal text-muted-foreground">
                   {group.name}
                 </h2>
                 <ul className="flex flex-col">
@@ -165,19 +165,19 @@ export function CoworkHome({
                               {row.title || words.untitled}
                             </span>
                             {row.parent && (
-                              <span className="max-w-2/5 min-w-0 truncate text-[0.8125rem] text-muted-foreground">
+                              <span className="max-w-2/5 min-w-0 truncate text-xs text-muted-foreground">
                                 {row.parent}
                               </span>
                             )}
                           </span>
                           {row.who !== undefined && (
-                            <span className="w-24 shrink-0 truncate text-[0.8125rem] text-muted-foreground max-md:w-11">
+                            <span className="w-24 shrink-0 truncate text-xs text-muted-foreground max-md:w-11">
                               {row.who}
                             </span>
                           )}
                           <span
                             className={cn(
-                              "flex shrink-0 justify-end text-[0.8125rem] whitespace-nowrap text-muted-foreground",
+                              "flex shrink-0 justify-end text-xs whitespace-nowrap text-muted-foreground",
                               dated ? "w-24" : "w-14",
                             )}
                           >

@@ -142,7 +142,7 @@ export function AssignMenu({
       ) : (
         <>
           <Command label={t("assign.list")} className="p-0">
-            <div className="flex items-center gap-2.5 border-b px-3">
+            <div className="flex items-center gap-2 border-b px-3">
               <SearchIcon
                 aria-hidden
                 className="size-4 shrink-0 text-muted-foreground"
@@ -210,7 +210,7 @@ export function AssignMenu({
         </>
       )}
       {(bots.length > 0 || given) && (
-        <p className="border-t px-3 py-2.5 text-xs text-muted-foreground">
+        <p className="border-t px-3 py-2 text-xs text-muted-foreground">
           {t("assign.scope")}
         </p>
       )}

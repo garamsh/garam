@@ -123,8 +123,8 @@ export function BotCursorTag({
         className={cn(
           "bot-tag pointer-events-none absolute z-10 max-w-[70%] truncate bg-violet-500 px-2 text-xs leading-5 whitespace-nowrap text-white",
           pos?.under
-            ? "rounded-[4px_10px_10px_10px]"
-            : "rounded-[0_10px_10px_10px]",
+            ? "rounded-[4px_12px_12px_12px]"
+            : "rounded-[0_12px_12px_12px]",
           leaving && "bot-tag-out",
         )}
       >

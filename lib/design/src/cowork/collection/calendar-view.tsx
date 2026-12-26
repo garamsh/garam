@@ -224,7 +224,7 @@ export function CalendarView({
                   draggable={!readOnly && c.id !== fresh}
                   onDragStart={() => setDrag({ kind: "card", id: c.id })}
                   className={cn(
-                    "cursor-grab truncate rounded bg-primary/8 px-1.5 py-0.5 text-[0.8125rem] active:cursor-grabbing",
+                    "cursor-grab truncate rounded bg-primary/8 px-1.5 py-0.5 text-xs active:cursor-grabbing",
                     c.id !== fresh && "max-sm:hidden",
                     drag?.id === c.id && "opacity-40",
                   )}

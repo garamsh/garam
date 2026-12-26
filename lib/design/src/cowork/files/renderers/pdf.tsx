@@ -229,7 +229,7 @@ export function Pdf({ file, port, large, framed, at, fail }: FileViewProps) {
       className={cn(
         "flex flex-col gap-2 overflow-auto",
         framed
-          ? "h-full items-center bg-muted px-3 pt-5.5 [&>*]:max-w-72.5"
+          ? "h-full items-center bg-muted px-3 pt-5 [&>*]:max-w-72.5"
           : "rounded-md border border-border",
         !framed && (large ? "max-h-[70vh]" : "max-h-80"),
       )}

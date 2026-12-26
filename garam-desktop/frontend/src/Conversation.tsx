@@ -1,3 +1,4 @@
+import { ChatCard } from "@garam/design/chat/card/card";
 import { useHanded } from "@garam/design/hooks/use-handed";
 import type { Said } from "@garam/design/chat/made";
 import { MessageBox } from "@garam/design/chat/message-box";
@@ -28,6 +29,7 @@ import { activity, type Done } from "./activity";
 import type { ChatRow } from "./ChatList";
 import { ChatTasks, type ChatTasksProps, type MessageTasks } from "./ChatTasks";
 import { ChatWhose } from "./ChatWhose";
+import { drawnCard, placeCards, useCardPort } from "./cardsPort";
 import { bytesOf, download } from "./download";
 import {
   type Entry,
@@ -178,6 +180,11 @@ export function Conversation({
     [core, other.id],
   );
   const { data: events } = usePolled(readEvents);
+  const readCards = useCallback(
+    async () => (await core.cards(other.id)).map(drawnCard),
+    [core, other.id],
+  );
+  const { data: cards, refresh: refreshCards } = usePolled(readCards);
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
   // The send on its way, which a chat left and come back to still shows,
   // so what is written is not sent twice.
@@ -383,6 +390,22 @@ export function Conversation({
       )
     );
   };
+  const asked = placeCards(cards ?? [], entries ?? [], other.id);
+  // Cards come after their message, and a view at the end follows them.
+  const askedCount = [...asked.values()].flat().length;
+  useEffect(() => {
+    if (askedCount && atEnd.current)
+      end.current?.scrollIntoView?.({ block: "end" });
+  }, [askedCount]);
+  // A press wakes the bot, whose work the chat then shows.
+  const { refresh: refreshWork } = tasksOf;
+  const answered = useCallback(() => {
+    refreshCards();
+    refresh();
+    refreshWork();
+    sent();
+  }, [refreshCards, refresh, refreshWork, sent]);
+  const port = useCardPort(core, answered);
   const last = entries?.at(-1);
   const suggestion = last?.suggestion
     ? {
@@ -405,6 +428,18 @@ export function Conversation({
       marked={shown?.message}
       markedRef={marked}
       tasks={of}
+      asks={(entry) =>
+        asked
+          .get(entry.id)
+          ?.map((card) => (
+            <ChatCard
+              key={card.id}
+              card={card}
+              asker={other.name}
+              port={port}
+            />
+          ))
+      }
       marks={marks}
       signInWaiting={signInWaiting}
       limitEnds={limitEnds}

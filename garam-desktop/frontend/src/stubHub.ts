@@ -20,6 +20,11 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   conversationEvents: async () => [],
+  cards: async () => [],
+  openCards: async () => [],
+  orgCards: async () => [],
+  answerCard: async () => {},
+  answerOrgCard: async () => {},
   conversations: async () => [],
   setChat: async () => {},
   deleteChat: async () => ({ keptBy: "", botRemoved: false }),

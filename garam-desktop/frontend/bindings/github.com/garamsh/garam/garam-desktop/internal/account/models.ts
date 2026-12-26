@@ -3,7 +3,13 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as ask$0 from "../ask/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as document$0 from "../document/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as card$0 from "../../../lib/card/models.js";
 
 /**
  * Availability is one answer of the availability route.
@@ -349,6 +355,61 @@ export interface Org {
      */
     "id": string;
     "name": string;
+}
+
+/**
+ * OrgCard is a card of a chat with a bot on a cluster, with what the
+ * platform names its organization and bot by, where it lists the cards
+ * of every organization.
+ */
+export interface OrgCard {
+    "ID": string;
+    "Kind": card$0.Kind;
+
+    /**
+     * Message and the choices' titles and notes are the bot's words.
+     */
+    "Message": string;
+    "Choices": card$0.Choice[] | null;
+
+    /**
+     * Facts are what garam filled in, never the bot.
+     */
+    "Facts": card$0.Fact[] | null;
+
+    /**
+     * Revision is the digest a press names.
+     */
+    "Revision": string;
+    "State": card$0.State;
+
+    /**
+     * Answer is nil until the card is answered.
+     */
+    "Answer": card$0.Answer | null;
+    "AskedAt": string;
+    "Bot": string;
+
+    /**
+     * Task is the message ID of the turn that asked.
+     */
+    "Task": string;
+    "RefKind": ask$0.Ref;
+    "Ref": string;
+
+    /**
+     * Gone is set on a card withdrawn because what it asked about no
+     * longer waits, and not because the bot asked again.
+     */
+    "gone": boolean;
+
+    /**
+     * Unread is set on an open card whose asked text could not be read
+     * just now, so what it points at is listed where it waits too.
+     */
+    "unread": boolean;
+    "orgName": string;
+    "botName": string;
 }
 
 /**

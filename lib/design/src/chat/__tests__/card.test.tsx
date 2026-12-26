@@ -79,6 +79,7 @@ const CARDS: Record<string, Card> = {
       { const: "reject_once", title: "" },
     ],
     facts: [
+      { name: "scope", value: "recipient" },
       name(undefined, "Min"),
       { name: "title", value: "Report" },
       { name: "text", value: "Done." },
@@ -244,7 +245,11 @@ describe("answering beside the buttons", () => {
 
 const sending = (text: string): Card => ({
   ...CARDS.send,
-  facts: [name(undefined, "Min"), { name: "text", value: text }],
+  facts: [
+    name(undefined, "Min"),
+    { name: "text", value: text },
+    { name: "scope", value: "recipient" },
+  ],
 });
 
 describe("a held send", () => {
@@ -280,6 +285,85 @@ describe("a held send", () => {
     );
     expect(button("card.send")).toHaveProperty("disabled", true);
   });
+});
+
+describe("how far allowing a send for good reaches", () => {
+  const reaching = (...facts: Card["facts"]): Card => ({
+    ...CARDS.send,
+    facts: [name(undefined, "Min"), ...facts],
+  });
+  const always = () =>
+    screen.queryByRole("button", { name: "card.send.always" });
+
+  test("is said by the button that does it", () => {
+    draw(reaching({ name: "scope", value: "recipient" }));
+    screen.getByText("card.send.scope.recipient");
+    expect(always()?.getAttribute("aria-describedby")).toContain("reach");
+  });
+
+  test("names the organization it reaches", () => {
+    draw(
+      reaching(
+        { name: "scope", value: "organization" },
+        { name: "organization", value: "Acme" },
+      ),
+    );
+    screen.getByText(/card\.send\.scope\.organization/);
+    expect(always()).not.toBeNull();
+  });
+
+  test.each([
+    ["no scope", []],
+    ["a newer scope", [{ name: "scope", value: "everyone" }]],
+    ["an unnamed organization", [{ name: "scope", value: "organization" }]],
+  ])("is not offered with %s", (_, facts) => {
+    draw(reaching(...facts));
+    expect(always()).toBeNull();
+    button("card.send");
+  });
+
+  test("leaves one with no name only to be refused", () => {
+    draw({
+      ...CARDS.send,
+      choices: [{ const: "reject_once", title: "" }],
+      facts: [{ name: "unshown", value: "thread" }],
+    });
+    screen.getByText("card.send.unnamed");
+    screen.getByText("card.send.unshown");
+    button("card.send.not");
+    expect(screen.queryByRole("button", { name: "card.send" })).toBeNull();
+  });
+
+  test("shows what else is sent", () => {
+    draw(
+      reaching(
+        { name: "move", value: "assign" },
+        { name: "due", value: "2027-01-02" },
+        { name: "parent", value: "Fair" },
+        { name: "question", value: "Which day?" },
+        { name: "button", value: "Monday" },
+        { name: "button", value: "Friday" },
+        { name: "before", value: "the " },
+        { name: "quote", value: "stall" },
+        { name: "after", value: " list" },
+      ),
+    );
+    for (const said of [
+      "card.send.move.assign",
+      "2027-01-02",
+      "Fair",
+      "Which day?",
+      "Monday",
+      "Friday",
+      "stall",
+    ])
+      screen.getByText(said);
+  });
+});
+
+test("a card whose target is gone says so", () => {
+  draw(card({ state: "withdrawn", gone: true }));
+  screen.getByText("card.gone");
 });
 
 describe("a skill", () => {

@@ -18,6 +18,9 @@ export interface Card {
   // The digest a press names.
   revision: string;
   state: string;
+  // Withdrawn because what it asked about no longer waits, and not
+  // because the bot asked again.
+  gone?: boolean;
   answer?: {
     action: string;
     pick?: string;
@@ -36,8 +39,12 @@ export interface CardChoice {
  * One thing garam says of a choice's target: its `name`, the
  * `affiliation` it belongs to, its `source` (`public`, `github`,
  * `file`, `own` or `org`, of which `affiliation` names the
- * organization; of a connector, its address), its `summary`, and of a
- * held send its `title` and `text`.
+ * organization; of a connector, its address), its `summary`. Of a held
+ * send it is its `title` and `text`; its `scope` (`recipient`, or
+ * `organization` with that `organization`), without which it is not
+ * allowed for good; its `move`, `due`, `parent`, `question` and each
+ * `button`; its `thread`, or the `quote` with what is `before` and
+ * `after` it; and `unshown`, where part of that could not be read.
  */
 export interface CardFact {
   name: string;

@@ -16,6 +16,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
+	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
 )
@@ -68,6 +69,12 @@ type ClusterChat interface {
 	// ReadChat marks the person's chat with the bot with in org read up
 	// to the message upTo.
 	ReadChat(ctx context.Context, org, with, upTo string) error
+	// ChatCards answers the cards of the person's chat with the bot
+	// with, MyChatCards those that wait in every organization, and
+	// AnswerChatCard answers one as it was shown at revision.
+	ChatCards(ctx context.Context, org, with string) ([]cardask.Card, error)
+	MyChatCards(ctx context.Context) ([]account.OrgCard, error)
+	AnswerChatCard(ctx context.Context, org, id, revision string, a card.Answer) (cardask.Card, error)
 }
 
 var _ ClusterChat = (*account.Client)(nil)

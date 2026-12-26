@@ -380,6 +380,31 @@ func TestFetch_EndsAnAnswerThatDoesNotEnd(t *testing.T) {
 	assert.ErrorIs(t, err, ErrUnreached)
 }
 
+type transport func(*http.Request) (*http.Response, error)
+
+func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+type reader func([]byte) (int, error)
+
+func (f reader) Read(p []byte) (int, error) { return f(p) }
+
+func TestGet_TakesNoAnswerThatEndsAsTheDeadlinePasses(t *testing.T) {
+	c := &Client{http: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+		// The body ends as a whole one does, once the deadline has passed.
+		body := reader(func([]byte) (int, error) {
+			<-r.Context().Done()
+			return 0, io.EOF
+		})
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body)}, nil
+	})}}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
+	defer cancel()
+
+	_, err := c.get(ctx, rawHost, maxFile, ErrBig, []string{"a", "b"}, "", "")
+
+	assert.ErrorIs(t, err, ErrUnreached)
+}
+
 func TestFetch_SaysWhatGitHubRefused(t *testing.T) {
 	for code, want := range map[int]errorx.Error{
 		http.StatusForbidden:           ErrLimited,

@@ -460,9 +460,13 @@ func (c *Client) get(
 		return nil, errorx.Wrap(ErrUnreached, "it answered "+resp.Status)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, int64(most)+1))
-	switch {
-	case errors.Is(err, context.Canceled):
-		return nil, err
+	// An answer the deadline cut can still read as one that ended: closing
+	// the connection tells the server, which may finish the body first.
+	switch over := ctx.Err(); {
+	case errors.Is(over, context.Canceled):
+		return nil, over
+	case over != nil:
+		return nil, errorx.Wrap(ErrUnreached, over.Error())
 	case err != nil:
 		return nil, errorx.Wrap(ErrUnreached, err.Error())
 	case len(raw) > most:

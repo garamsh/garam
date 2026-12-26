@@ -59,6 +59,7 @@ import { type SaveState, PageHeader } from "./header";
 import { MarkdownView } from "./markdown-view";
 import { type MoreItem, moreItems } from "./more";
 import { sameLines } from "./rebase";
+import { useWide, type WideStore } from "./use-wide";
 import { ReplaceTemplateDialog } from "./replace-template-dialog";
 import { Templates } from "./templates";
 import { NotSaved } from "./use-page";
@@ -155,6 +156,9 @@ export function PageView({
   inside,
   footer,
   moreExtra,
+  shareExtra = [],
+  widths,
+  textless,
   restrictable,
   shareable = true,
   shareNote,
@@ -204,9 +208,18 @@ export function PageView({
   inside: (readOnly: boolean) => ReactNode;
   // What the app shows below the lines: comments, say.
   footer?: ReactNode;
-  // Items the app adds to the ⋯; with the trash it stays within
-  // MORE_LIMIT.
+  // Items the app adds to the ⋯: the favourite, with the id "pin", and
+  // what a person who cannot write the page has no other way to. With
+  // the trash it stays within MORE_LIMIT.
   moreExtra?: MoreItem[];
+  // Items the app adds to the Share dialog, such as an export. A page
+  // that is not shared holds them in the ⋯.
+  shareExtra?: MoreItem[];
+  // Where the app keeps which pages are read wide. Absent, the ⋯ offers
+  // no wide view.
+  widths?: WideStore;
+  // True where the page has no lines, so no Markdown of them.
+  textless?: boolean;
   // False where the app cannot narrow who a page reaches.
   restrictable?: boolean;
   // False where this kind of page is shared with nobody.
@@ -376,20 +389,44 @@ export function PageView({
       holdFocus(() => document.querySelector<HTMLElement>("[data-page-more]")),
     );
   }
-  const more = moreItems(
+  const { wide, toggle: toggleWide } = useWide(page.id, widths);
+  // The body as text, and what else the app sends a page out as: the
+  // Share dialog holds them, and the ⋯ where the page has none.
+  const sent: MoreItem[] = textless
+    ? shareExtra
+    : [
+        {
+          id: "markdown",
+          label: t("asMarkdown"),
+          key: "m",
+          run: () => setMarkdown(true),
+        },
+        ...shareExtra,
+      ];
+  const own = moreItems(
     t,
     readOnly,
     {
+      wide: toggleWide && { on: wide, toggle: toggleWide },
       history: openHistory && showHistory,
-      markdown: () => setMarkdown(true),
       saveTemplate:
         actions.saveTemplate &&
         (() =>
           templates?.length ? setReplacing(page.id) : actions.saveTemplate?.()),
-      duplicate: actions.duplicate,
     },
     moreExtra,
   );
+  const more = shareable ? own : [...own, ...sent];
+  // A copy is made from the page's row in the tree; its keys still work
+  // on the open page.
+  const duplicate = !readOnly && actions.duplicate;
+  const keyed: MoreItem[] = [
+    ...own,
+    ...sent,
+    ...(duplicate
+      ? [{ id: "duplicate", label: "", key: "d", run: duplicate }]
+      : []),
+  ];
   // Held until anything written after the template shows: from then on
   // undo is the browser's, even where the page comes to say the same
   // again. A view or a property changed since lets go of it too, so it
@@ -482,10 +519,10 @@ export function PageView({
       : []),
   ];
 
-  const latestMore = useRef(more);
+  const latestMore = useRef(keyed);
   const latestTakeBack = useRef(takeBack);
   useLayoutEffect(() => {
-    latestMore.current = more;
+    latestMore.current = keyed;
     latestTakeBack.current = takeBack;
   });
   const { showView } = actions;
@@ -510,7 +547,7 @@ export function PageView({
         return;
       }
       const letter = /^Key([A-Z])$/.exec(e.code)?.[1]?.toLowerCase();
-      const item = latestMore.current.find((m) => m.key === letter);
+      const item = letter && latestMore.current.find((m) => m.key === letter);
       if (!item) return;
       e.preventDefault();
       item.run();
@@ -637,10 +674,11 @@ export function PageView({
           // 40.5rem less the margins is the 35rem measure. A page that
           // holds others keeps its text on the same left line as the
           // pages below it, not centred above them.
-          "w-full max-w-[40.5rem] px-6 pt-12 pointer:pl-16",
+          "w-full px-6 pt-12 pointer:pl-16",
+          wide ? "max-w-none" : "max-w-[40.5rem]",
           // What an app says above the title stands 45rem wide, with
           // the page under it on the same left line.
-          !!notice && "max-w-202",
+          !!notice && !wide && "max-w-202",
           below ? "mx-0 pb-0" : "mx-auto flex-1 pb-40",
         )}
       >
@@ -827,6 +865,7 @@ export function PageView({
         restrictable={restrictable}
         note={shareNote}
         unread={sharesUnread}
+        extra={sent}
       />
       <MarkdownView
         blocks={page.blocks}

@@ -66,6 +66,7 @@ function view(
     inside?: Page[];
     templates?: { id: string; name: string }[];
     notice?: ReactNode;
+    more?: Partial<Parameters<typeof PageView>[0]>;
   } = {},
 ) {
   const a = over.a ?? actions();
@@ -105,6 +106,7 @@ function view(
       actions={a}
       body={(blocks) => <p>{blocks.map((b) => b.text).join(" ")}</p>}
       inside={() => <p>inside</p>}
+      {...over.more}
     />
   );
   const utils = mount(<Holding>{draw}</Holding>);
@@ -115,6 +117,10 @@ function view(
     give: (own: PropDef[]) => act(() => give(own)),
   };
 }
+
+// Every line of the open menu in order, a switch among them.
+const menuLines = () =>
+  [...document.querySelectorAll("[role^=menuitem]")].map((i) => i.textContent);
 
 const openMore = async () => {
   await userEvent.click(screen.getByRole("button", { name: "more" }));
@@ -205,40 +211,44 @@ describe("the page header", () => {
   });
 });
 
+const widthStore = (kept: string[] = []) => ({
+  read: vi.fn((id: string) => kept.includes(id)),
+  write: vi.fn(),
+});
+const pin = { id: "pin", label: "favourite", key: "p", run: vi.fn() };
+
 describe("the ⋯ menu", () => {
-  it("holds at most seven entries, whoever the person is", async () => {
+  it("holds at most five entries, whoever the person is", async () => {
     view({ role: "manage" });
     const items = await openMore();
     expect(items.length).toBeGreaterThan(0);
     expect(items.length).toBeLessThanOrEqual(MORE_LIMIT);
   });
 
-  it("holds history, Markdown, the template, a copy and the trash for one who may edit", async () => {
-    view({ role: "edit" });
-    const items = await openMore();
-    expect(items.map((i) => i.textContent)).toEqual([
-      expect.stringContaining("history"),
-      expect.stringContaining("asMarkdown"),
-      expect.stringContaining("saveTemplate"),
-      expect.stringContaining("duplicate"),
+  it("holds the favourite, the wide view, the versions, the template and the trash", async () => {
+    view({ role: "edit", more: { moreExtra: [pin], widths: widthStore() } });
+    await openMore();
+    expect(menuLines()).toEqual([
+      "favourite",
+      "wide",
+      "history",
+      "saveTemplate",
       "toTrash",
     ]);
   });
 
   it("leaves a reader only what reads", async () => {
-    view({ role: "view" });
-    const items = await openMore();
-    expect(items.map((i) => i.textContent)).toEqual([
-      expect.stringContaining("history"),
-      expect.stringContaining("asMarkdown"),
-    ]);
+    view({ role: "view", more: { moreExtra: [pin], widths: widthStore() } });
+    await userEvent.click(screen.getByRole("button", { name: "more" }));
+    expect(menuLines()).toEqual(["favourite", "wide", "history"]);
   });
 
   it("runs an entry's own command when it is chosen", async () => {
-    const { a } = view();
+    const run = vi.fn();
+    view({ more: { moreExtra: [{ ...pin, run }] } });
     await openMore();
-    await userEvent.click(screen.getByRole("menuitem", { name: /duplicate/ }));
-    expect(a.duplicate).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("menuitem", { name: "favourite" }));
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it("takes the page to the trash from the menu", async () => {
@@ -254,6 +264,13 @@ describe("the ⋯ menu", () => {
     expect(a.duplicate).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(window, { code: "KeyH", ctrlKey: true, altKey: true });
     expect(openHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs nothing on Ctrl Alt and a key that is no letter", () => {
+    const widths = widthStore();
+    view({ more: { widths } });
+    fireEvent.keyDown(window, { code: "Minus", ctrlKey: true, altKey: true });
+    expect(widths.write).not.toHaveBeenCalled();
   });
 
   it("shows the pages inside as a list, a table, a board or a calendar on Ctrl Alt 1 to 4", () => {
@@ -334,6 +351,88 @@ describe("what a reader sees", () => {
       "true",
     );
     expect(a.setTitle).not.toHaveBeenCalled();
+  });
+});
+
+describe("the wide view", () => {
+  const wide = () => screen.getByRole("menuitemcheckbox", { name: "wide" });
+  const open = () =>
+    userEvent.click(screen.getByRole("button", { name: "more" }));
+
+  it("widens the page, keeps the choice for it, and writes nothing to it", async () => {
+    const widths = widthStore();
+    const { a, container } = view({ more: { widths } });
+    const article = container.querySelector("article")!;
+    expect(article.className).toContain("max-w-[40.5rem]");
+    await open();
+    expect(wide()).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(wide());
+    expect(article.className).toContain("max-w-none");
+    expect(widths.write).toHaveBeenCalledWith("page", true);
+    expect(a.setTitle).not.toHaveBeenCalled();
+    expect(a.setBlocks).not.toHaveBeenCalled();
+    await open();
+    expect(wide()).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("opens a page wide where it was left so", () => {
+    const { container } = view({ more: { widths: widthStore(["page"]) } });
+    expect(container.querySelector("article")!.className).toContain(
+      "max-w-none",
+    );
+  });
+
+  it("is not offered where the app keeps no widths", async () => {
+    view();
+    await open();
+    expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
+  });
+});
+
+describe("what a page is sent out as", () => {
+  const run = vi.fn();
+  const shareExtra = [{ id: "export", label: "Export", key: "e", run }];
+  const share = async () => {
+    await userEvent.click(screen.getByRole("button", { name: /^share/ }));
+    return screen.findByRole("dialog");
+  };
+
+  it("is in the Share dialog, a reader's too, and not in the ⋯", async () => {
+    view({ role: "view", more: { shareExtra } });
+    const items = await openMore();
+    const words = items.map((i) => i.textContent).join();
+    expect(words).not.toMatch(/asMarkdown|Export/);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(
+      within(await share()).getByRole("button", { name: "Export" }),
+    );
+    expect(run).toHaveBeenCalled();
+  });
+
+  it("opens the Markdown text from the Share dialog", async () => {
+    view();
+    await userEvent.click(
+      within(await share()).getByRole("button", { name: "asMarkdown" }),
+    );
+    expect(await screen.findByRole("dialog")).toHaveTextContent("asMarkdown");
+    expect(screen.queryByText("share.about")).toBeNull();
+  });
+
+  it("stays in the ⋯ of a page that is not shared", async () => {
+    view({ more: { shareable: false, shareExtra } });
+    const items = await openMore();
+    const words = items.map((i) => i.textContent).join();
+    expect(words).toContain("asMarkdown");
+    expect(words).toContain("Export");
+  });
+
+  it("has no Markdown where the page has no lines", async () => {
+    view({ more: { textless: true, shareExtra } });
+    const dialog = await share();
+    expect(
+      within(dialog).queryByRole("button", { name: "asMarkdown" }),
+    ).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Export" })).toBeTruthy();
   });
 });
 

@@ -53,6 +53,7 @@ import { Trash } from "./CoworkDesk";
 import { skillsPort, useSkills, useSkillsEnv } from "./skillsPort";
 import { FilesPane, HomePane } from "./CoworkHomePane";
 import { follows, type OfferViews, PageScreen } from "./CoworkPageScreen";
+import { duplicatePage } from "./duplicatePage";
 import { kindIcon, TypePicker } from "./CoworkPicker";
 import {
   coworkPort,
@@ -695,6 +696,17 @@ function SpaceCowork({
       }),
     );
   };
+  // The open page's words are kept first, so the copy has them.
+  const duplicateFromTree = (id: string) => {
+    const copy = () =>
+      void write(
+        duplicatePage(port, cowork, id, (name) =>
+          t("cowork.copyOf", { name }),
+        ).then(go),
+      );
+    if (id === current && leaving.current) void leaving.current(copy);
+    else copy();
+  };
   // The tree and the choice of a page to link leave out tasks and what
   // is under them.
   const plain = Object.fromEntries(
@@ -881,6 +893,8 @@ function SpaceCowork({
                     : undefined
                 }
                 mayBeFolder={mayBeFolder}
+                onDuplicate={duplicateFromTree}
+                mayDuplicate={(p) => port.stored(p.id)?.kind !== "file"}
                 onFiles={(id, files, directory) => {
                   if (directory) setFailure(env.t("folder.noDirectories"));
                   sendToFolder(env, id, files);

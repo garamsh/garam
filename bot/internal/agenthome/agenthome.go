@@ -203,6 +203,9 @@ func worktree(root, folder, id, branch string) (string, error) {
 		if err := git(repo, "init", "--initial-branch=main"); err != nil {
 			return "", err
 		}
+	}
+	// A place may have made the repository, with no commit in it.
+	if git(repo, "rev-parse", "--verify", "--quiet", "HEAD") != nil && git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/main") != nil {
 		if err := git(repo, "-c", "user.name=garam", "-c", "user.email=bot@garam.invalid", "commit", "--allow-empty", "-m", "start"); err != nil {
 			return "", err
 		}

@@ -38,6 +38,9 @@ func (p *Provider) layOut(name v1alpha1.Name, spec v1alpha1.Spec) (func(), error
 	if err := emptyEntries(l.empty); err != nil {
 		return unused, err
 	}
+	if err := p.readyWork(name, spec, l); err != nil {
+		return unused, err
+	}
 	if p.cfg.Logins == "" {
 		return unused, nil
 	}

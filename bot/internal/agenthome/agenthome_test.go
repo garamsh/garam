@@ -93,6 +93,28 @@ func TestPrepare_ATaskGivenAgainKeepsItsWorktreeAndAnotherGetsItsOwn(t *testing.
 	assert.NoFileExists(t, filepath.Join(other.Dir, "note"))
 }
 
+func TestPrepare_BeginsTheRepositoryAPlaceMade(t *testing.T) {
+	root, cfg := t.TempDir(), filepath.Join(t.TempDir(), "cfg")
+	repo := filepath.Join(root, "repo")
+	out, err := exec.Command("git", "init", "--initial-branch=main", repo).CombinedOutput()
+	require.NoError(t, err, string(out))
+	config := filepath.Join(repo, ".git", "config")
+	before, err := os.ReadFile(config)
+	require.NoError(t, err)
+
+	one, err := agenthome.Prepare(root, folder(cfg), home(), "t1")
+	require.NoError(t, err)
+	_, err = agenthome.Prepare(root, folder(cfg), home(), "t2")
+	require.NoError(t, err)
+
+	out, err = exec.Command("git", "-C", one.Dir, "rev-list", "--count", "--all").CombinedOutput()
+	require.NoError(t, err, string(out))
+	assert.Equal(t, "1\n", string(out), "it is begun once")
+	after, err := os.ReadFile(config)
+	require.NoError(t, err)
+	assert.Equal(t, string(before), string(after))
+}
+
 // The repository is the Bot's to write, and git runs as the adapter does.
 func TestPrepare_RunsNoHookNorMonitorOfTheBotsRepository(t *testing.T) {
 	root, cfg, ran := filepath.Join(t.TempDir(), "w"), filepath.Join(t.TempDir(), "cfg"), filepath.Join(t.TempDir(), "ran")

@@ -189,10 +189,10 @@ func (p Profile) HostLogin(home string) string {
 
 // WorkConfig are the entries of a work folder that hold configuration an engine or a tool would run
 // later: the sandbox binds each that exists read-only, so the person's own next run there runs
-// nothing the Bot wrote (bot ADR 0099 decision 3).
+// nothing the Bot wrote (bot ADR 0099 decision 3). Those of git are there at every start (readyWork).
 var WorkConfig = []string{
 	".claude/", ".mcp.json", ".codex/", "opencode.json", ".opencode/", ".agents/",
-	".git/hooks/", ".git/config",
+	".git/hooks/", ".git/config", ".git/commondir",
 }
 
 // profileOf is the profile of the harness the spec names, claude-code's where it names none.

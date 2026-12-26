@@ -216,8 +216,8 @@ export function OrgInvitations({
           detail: t(
             inviter(i.createdBy) ? "invitations.row" : "invitations.rowNoBy",
             {
-              // Korean marks who sent it as the subject, by how the name
-              // ends.
+              // Korean marks the sender as the subject, by how the
+              // name ends.
               by: subject(inviter(i.createdBy) ?? ""),
               sent: day(t, i.createdAt),
               expires: day(t, i.expiresAt),

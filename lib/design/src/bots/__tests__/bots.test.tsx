@@ -83,8 +83,8 @@ test("a narrow screen leaves the AI to the profile, and a long name ends in an e
   expect(screen.getByTitle("loa").classList).toContain("truncate");
 });
 
-// The name must not take all a wide table has to spare, which put what a
-// bot is at more than half way across.
+// The name must not take all a wide table has to spare, which put
+// what a bot is at more than half way across.
 test("the name and what the bot is at keep their share of a wide table", () => {
   render(
     <BotsProvider env={env}>

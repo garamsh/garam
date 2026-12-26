@@ -3,6 +3,7 @@
 export type Word =
   | "seat.accept.account"
   | "seat.accept.action"
+  | "seat.accept.addAccount"
   | "seat.accept.apart"
   | "seat.accept.bot"
   | "seat.accept.codex"
@@ -12,6 +13,7 @@ export type Word =
   | "seat.accept.modelDefault"
   | "seat.accept.more"
   | "seat.accept.newBot"
+  | "seat.accept.noAccount"
   | "seat.accept.notSent"
   | "seat.accept.reach"
   | "seat.accept.seen"

@@ -33,6 +33,9 @@ var writersInto = map[string]string{
 	"internal/launched/launched.go OpenFile":                                  "makes a mark in the launcher's folder",
 	"internal/update/disk_linux.go OpenFile":                                  "opens a lock in the folder of versions, which stays empty",
 	"internal/update/download.go OpenFile":                                    "goes on with a download in the folder of versions, from where it was cut short",
+	"internal/update/package.go OpenFile":                                     "makes a file in the folder of versions, which it then renames",
+	"internal/egress/generation.go WriteFile":                                 "writes into the gateway's folder, which the launcher does not copy",
+	"internal/egress/runner.go WriteFile":                                     "writes into the gateway's folder, which the launcher does not copy",
 	"internal/update/unpack.go OpenFile":                                      "makes a file in the folder of versions, and only a new one",
 	"internal/secretservice/secretservicetest/secretservicetest.go WriteFile": "is a test's",
 }

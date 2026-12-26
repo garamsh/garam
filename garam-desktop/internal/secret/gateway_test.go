@@ -62,6 +62,8 @@ func (g *gateway) Drop(_ context.Context, id, bot string) (bool, error) {
 	return true, nil
 }
 
+func (g *gateway) Leave(context.Context, []string) error { return nil }
+
 func (g *gateway) UnlistModelKeys(context.Context) error { return nil }
 
 func (g *gateway) Ready(context.Context) (bool, error) { return !g.off, nil }

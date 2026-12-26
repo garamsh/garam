@@ -1,6 +1,8 @@
 # ADR 0270: An organization space has a chat with its registered bots and a table of the documents they made, and the lists show the organization of an item, the scope of a folder and who is editing
 
-> Status: accepted; amends ADR-0264
+> Status: accepted; amends ADR-0264; superseded in part by
+> [ADR-0434](./0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md) (leaving an
+> organization on this PC only)
 > Date: 2026-12-13
 
 Drafted for #2808 (part 1) and #2831. The number is the next free

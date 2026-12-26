@@ -52,6 +52,9 @@ type Service interface {
 	// Bring has the bot of a filled seat run on this PC. c is read
 	// where this PC holds no bot of the seat.
 	Bring(ctx context.Context, org, seat string, c Choice) error
+	// Started is told that the owner started bot, which connects one cut
+	// off when they took its organization off this PC (ADR-0434).
+	Started(ctx context.Context, bot string) error
 	// Seated says bot fills a seat.
 	Seated(ctx context.Context, bot string) (bool, error)
 	// MayStart refuses, with ErrDeveloperMode, to start or wake a seat's
@@ -64,7 +67,9 @@ type Service interface {
 	// organization made (ADR-0251): the bot has no standing at once, its
 	// tag and what the organization gave it go, and the owner is told.
 	// The bot stays on this PC. The organization is not asked, for this
-	// PC has left it. A registration already ended stays so.
+	// PC has left it. A registration already ended stays so. One with no
+	// seat connects again by a Sync that garam answers it active to
+	// (ADR-0434).
 	Leave(ctx context.Context, organization string) error
 	// Deliver is the carrier: the organization's mail to each active
 	// registered bot's inbox, and the bot's replies back, as the bot. A registration that fails does not stop the others.

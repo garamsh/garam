@@ -103,7 +103,7 @@ package-files:
 		$(BUNDLE_FILES)/usr/share/applications \
 		$(BUNDLE_FILES)/usr/share/icons/hicolor/scalable/apps
 	@$(MAKE) --no-print-directory -C garam-desktop package-build
-	@$(MAKE) --no-print-directory -C garam-launch package-build OUT=$(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-launch
+	@$(MAKE) --no-print-directory -C garam-launch package-build OUT=$(CURDIR)/$(BUNDLE_FILES)/usr/bin
 	cp $(DESKTOP_OUT)/garam-desktop $(BUNDLE_FILES)/usr/lib/garam/garam-desktop
 	cp $(DESKTOP_OUT)/sluice $(BUNDLE_FILES)/usr/lib/garam/sluice
 	cp garam-desktop/packaging/garam-desktop.desktop $(BUNDLE_FILES)/usr/share/applications/garam-desktop.desktop

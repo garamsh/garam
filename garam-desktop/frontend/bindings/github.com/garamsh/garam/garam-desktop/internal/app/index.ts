@@ -153,6 +153,7 @@ export type {
     Sender,
     SkillImport,
     SkillPreview,
+    StartAnswer,
     StopAnswer,
     TaskInbox,
     TaskNoticeInbox,

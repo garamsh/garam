@@ -16,6 +16,7 @@ import {
 import { Stage } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import { LooksContext } from "./HubAvatar";
 import { useT } from "./i18n";
+import { whyAway } from "./placedState";
 import { message } from "./message";
 import type { Core } from "./place";
 import { seatsPort, useSeatsEnv } from "./seatsPort";
@@ -39,7 +40,7 @@ const TEAM_ACTS = [
 const CHECKS = 50;
 
 // The desktop's answers to the Teams screen, each read given its time.
-function teamsPort(core: Core): TeamsPort {
+function teamsPort(core: Core, t: ReturnType<typeof useT>): TeamsPort {
   const tasks = core.tasks;
   return {
     teams: (org) => answeredInTime(core.teams(org)),
@@ -47,7 +48,11 @@ function teamsPort(core: Core): TeamsPort {
     members: async (org) =>
       (await answeredInTime(core.members(org))) ?? undefined,
     teamBots: (org) => answeredInTime(core.teamBots(org)),
-    presence: (org) => answeredInTime(core.presence(org)),
+    presence: async (org) =>
+      (await answeredInTime(core.presence(org))).map((one) => ({
+        ...one,
+        label: whyAway(t, one),
+      })),
     abouts: async (org, ids) =>
       new Map(
         Object.entries(await answeredInTime(core.abouts(org, ids))).flatMap(
@@ -163,7 +168,7 @@ export function Teams({
     }),
     [seats, t, why, looks, core, screen.org, account],
   );
-  const port = useMemo(() => teamsPort(core), [core]);
+  const port = useMemo(() => teamsPort(core, t), [core, t]);
   return (
     <TeamsProvider env={env}>
       <SeatList.Provider value={list}>

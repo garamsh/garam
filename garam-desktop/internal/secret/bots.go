@@ -30,7 +30,7 @@ func (s *service) Granting(ctx context.Context, id string, grant func(context.Co
 			continue
 		}
 		var left LeftOut
-		if left, err = s.askAndSync(ctx, uses, q.turn); err == nil {
+		if left, err = s.askAndSync(ctx, uses, q.turn, false); err == nil {
 			err = left[id]
 		}
 	}
@@ -97,7 +97,8 @@ func (s *service) TakeBack(ctx context.Context, id, bot string) error {
 		s.given[use{bot: bot, secret: id}] = true
 	}
 	// Another bot's copy left out is no failure of taking this one's back,
-	// nor is a locked keyring where the gateway was given no copy yet.
+	// nor is a locked keyring where this app gave the gateway no copy yet:
+	// Drop then had it forget all that it held.
 	_, err := s.sync(ctx)
 	if dropErr == nil && errors.Is(err, ErrKeyringLocked) {
 		return nil

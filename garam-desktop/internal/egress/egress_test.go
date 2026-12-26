@@ -27,6 +27,8 @@ import (
 // control is a gateway's control API on its socket in dir: it answers
 // key's public half, keeps the last table it took and answers records.
 type control struct {
+	// taking is called as it takes a table.
+	taking  func()
 	table   egressapi.Table
 	records egressapi.Records
 	forgot  string
@@ -66,6 +68,9 @@ func serve(t *testing.T, dir string, key *ecdh.PrivateKey) *control {
 			_ = json.NewEncoder(w).Encode(egressapi.ErrorAnswer{Message: err.Error()})
 			return
 		}
+		if c.taking != nil {
+			c.taking()
+		}
 		c.table = tb
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -94,6 +99,30 @@ func gatewayDir(t *testing.T) string {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	return dir
+}
+
+// An app that is cut off as it gives a table leaves a gateway that may
+// have taken it, or may hold the one before.
+func TestSet_WritesWhatTheGatewayMayGrantBeforeItTakesTheTable(t *testing.T) {
+	dir := gatewayDir(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	c := serve(t, dir, key)
+	ann, bob := modelKey("ann", secret.Limits{}), modelKey("bob", secret.Limits{})
+	granted := func() string {
+		raw, _ := os.ReadFile(filepath.Join(dir, "granted")) //nolint:gosec // the test's folder
+		return string(raw)
+	}
+	var then string
+	c.taking = func() { then = granted() }
+	g := egress.New(dir)
+	setAll(t, g, []secret.Copy{ann})
+	assert.Contains(t, then, ann.Binding.Gateway)
+	setAll(t, g, []secret.Copy{bob})
+	assert.Contains(t, then, ann.Binding.Gateway)
+	assert.Contains(t, then, bob.Binding.Gateway)
+	assert.NotContains(t, granted(), ann.Binding.Gateway)
+	assert.Contains(t, granted(), bob.Binding.Gateway)
 }
 
 func TestSet_SealsEachCopyAndSetsEachBotsWorkspaceAndDestinations(t *testing.T) {

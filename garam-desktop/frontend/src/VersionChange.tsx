@@ -28,6 +28,9 @@ import { UnsavedDialog } from "./UnsavedDialog";
 // itself, and the new version opens in its place.
 export type Changing =
   | { at: "none"; failed?: { version: string; reason: string } }
+  // An administrator is asked for their password, and the package is
+  // installed.
+  | { at: "installing"; version: string }
   // The bots' calls in hand are finished.
   | { at: "preparing"; version: string }
   // Something the person has open has to end first.
@@ -36,8 +39,9 @@ export type Changing =
 
 type Change = {
   changing: Changing;
-  // What a person's press calls.
-  change: (version: string) => void;
+  // What a person's press calls. `asksPassword` is as the version's
+  // PreparedUpdate says.
+  change: (version: string, asksPassword?: boolean) => void;
   // Goes on with this version; the pressed one runs from the next start.
   stay: () => void;
   // A version that was pressed and is not the one that runs, or "".
@@ -75,6 +79,8 @@ export function VersionChange({
   const answer = useRef<(said: "lose" | "stay") => void>(undefined);
   // The change that goes on, which `stay` ends.
   const going = useRef<object>(undefined);
+  // The change begun last, settled once it did all it does.
+  const last = useRef<Promise<void>>(undefined);
   const [still, setStill] = useState<ReturnType<typeof stillOf>>();
   // It goes in after the page, whose styles it then has.
   useEffect(() => {
@@ -106,8 +112,17 @@ export function VersionChange({
     void core.stayOnVersion();
   };
 
-  const run = async (version: string, one: object) => {
+  const run = async (
+    version: string,
+    asksPassword: boolean,
+    one: object,
+    before: Promise<void> | undefined,
+  ) => {
     const goes = () => going.current === one;
+    if (asksPassword) {
+      setChanging({ at: "installing", version });
+      await core.installUpdate(version);
+    }
     setChanging({ at: "preparing", version });
     let said = await settle();
     if (said === "stay") return stay();
@@ -130,10 +145,13 @@ export function VersionChange({
       }
       if (!prepared) {
         setChanging({ at: "preparing", version });
+        // What it stopped, it gives back before this one stops it.
+        await before;
+        if (!goes()) return;
         await core.prepareChange(version);
         prepared = true;
         // The person stayed meanwhile, which may have come first.
-        if (!going.current) await takeBack();
+        if (!goes()) await takeBack();
         continue;
       }
       // Nothing is typed between the two.
@@ -161,19 +179,21 @@ export function VersionChange({
     }
   };
 
-  const change = (version: string) => {
+  const change = (version: string, asksPassword = false) => {
     if (going.current) return;
     const one = {};
     going.current = one;
-    run(version, one).catch((error: unknown) => {
-      if (going.current !== one) return;
-      going.current = undefined;
-      setChanging({
-        at: "none",
-        failed: { version, reason: message(error, t) },
-      });
-      void core.stayOnVersion();
-    });
+    last.current = run(version, asksPassword, one, last.current).catch(
+      (error: unknown) => {
+        if (going.current !== one) return;
+        going.current = undefined;
+        setChanging({
+          at: "none",
+          failed: { version, reason: message(error, t) },
+        });
+        void core.stayOnVersion();
+      },
+    );
   };
 
   return (

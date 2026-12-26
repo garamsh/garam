@@ -63,10 +63,17 @@ export const en = {
   "aiAccounts.signIn": "Sign in",
   "aiAccounts.signInAgain": "Sign in again",
   "aiAccounts.code": "Paste the code",
+  "aiAccounts.console": "Sign in with a Claude Console account",
+  "aiAccounts.consoleBilled": "You pay for what you use",
+  "aiAccounts.consoleName": "Console",
+  "aiAccounts.consoleOlder":
+    "Update garam-bot on this PC to sign in with a Console account.",
+  "aiAccounts.subscription": "Sign in with a Claude subscription",
   "aiAccounts.openAgain": "Open the browser again",
   "aiAccounts.codeNotSent": "The code did not get through. Send it again.",
   "aiAccounts.wrongCode": "That code did not work",
   "aiAccounts.signInFailed": "Could not sign in",
+  "aiAccounts.signInUnsupported": "This sign-in cannot be used now",
   "aiAccounts.needed": "{engine} needs a sign-in",
   "aiAccounts.old": "Claude Code needs an update",
   "aiAccounts.oldHow":

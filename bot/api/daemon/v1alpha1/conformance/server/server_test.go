@@ -159,6 +159,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/logins/answers-an-https-url-alone", since040(loginsAnswerHTTPSAlone))
 	t.Run("server/logins/a-restart-drops-the-session-and-keeps-the-login", since040(loginsRestartDropsTheSession))
 	t.Run("server/logins/refuses-a-bot-session-it-cannot-sign-in", since0150(loginsRefuseABotSession))
+	t.Run("server/logins/refuses-a-method-it-does-not-have", since0450(loginsRefuseAMethod))
 	t.Run("server/logins/list-every-bot-session-the-place-holds", since0160(loginsListEveryBotSession))
 	t.Run("server/logins/are-the-place-owners-alone", since040(loginsAreTheOwnersAlone))
 	t.Run("server/objects/report-each-bots-auth-kind", since040(objectsReportTheAuthKind))
@@ -1330,6 +1331,12 @@ func since0230(test func(t *testing.T, harness string)) func(*testing.T) {
 // daemon that serves an earlier one, and runs it with the first harness the place keeps a login for.
 func since0240(test func(t *testing.T, harness string)) func(*testing.T) {
 	return sinceLoginRelease(24, test)
+}
+
+// since0450 skips a test of how a session signs in, release 0.45.0's, against a daemon that serves an
+// earlier one, and runs it with the first harness the place keeps a login for.
+func since0450(test func(t *testing.T, harness string)) func(*testing.T) {
+	return sinceLoginRelease(45, test)
 }
 
 // sinceLoginRelease skips test against a daemon that serves a release before 0.minor.0, and runs it

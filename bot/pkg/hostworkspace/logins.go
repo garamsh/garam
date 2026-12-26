@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -80,6 +81,8 @@ type EngineCommand struct {
 	// Script, where not empty, is run by the sandbox's sh in the program's place, which it finds as $0 and
 	// Args as its own. What it leaves running ends with it.
 	Script string
+	// Console is a sign-in to the other kind of login (AccountLogin.Console).
+	Console bool
 	// Env is added to its environment.
 	Env map[string]string
 	// Stdin is what the command reads, nothing where nil. A reader that waits for the person is an
@@ -243,7 +246,7 @@ func (p *Provider) readyRequest(spec v1alpha1.Spec, l layout) (guest.PrepareRequ
 		req.Remove = append(req.Remove, filepath.Clean(entry))
 	}
 	binds = append(binds, "--bind", l.engine, readyEngine)
-	if a := profile.Account; a != nil {
+	if a := profile.Account.kept(login); a != nil {
 		if a.Variable == "" {
 			req.Link = a.File
 		}
@@ -261,7 +264,58 @@ func (p *Provider) readyRequest(spec v1alpha1.Spec, l layout) (guest.PrepareRequ
 
 // renewing is what the egress proxy of an engine on the login folder login is told of its renewals.
 func (p *Provider) renewing(a AccountLogin, name v1alpha1.Name, login string) renewing {
-	return renewing{in: &p.renewals, host: a.RenewsAt, workspace: name, file: filepath.Join(login, a.Folder, a.File), within: a.RenewsWithin}
+	r := renewing{in: &p.renewals, host: a.RenewsAt, workspace: name, file: filepath.Join(login, a.Folder, a.File), within: a.RenewsWithin}
+	if a.RenewsUnder != "" {
+		r.lock = filepath.Join(login, a.RenewsUnder)
+	}
+
+	return r
+}
+
+// kept is how the engine keeps the login that is in the host folder login: as Console where that is the one
+// there, and as a otherwise. A Bot that leaves a login of the other kind there changes the login's file, whose
+// owner the engine is then asked of.
+func (a *AccountLogin) kept(login string) *AccountLogin {
+	if a == nil || a.Console == nil || login == "" {
+		return a
+	}
+	if info, err := os.Lstat(filepath.Join(login, a.Console.Folder)); err != nil || !info.IsDir() {
+		return a
+	}
+	if info, err := os.Lstat(filepath.Join(login, a.Console.Folder, a.Console.File)); err != nil || !info.Mode().IsRegular() {
+		return a
+	}
+
+	return a.Console
+}
+
+// ConsoleLogin reports whether the login file in the account's login folder is the one of a Console account
+// (AccountLogin.Console). A folder that holds the usual login too is not one: no sign-in leaves both, so a
+// Bot put the other there. It opens no file and makes no folder.
+func (p *Provider) ConsoleLogin(harness, account string) bool {
+	dir, err := p.accountFolder(harness, account)
+	if err != nil {
+		return false
+	}
+	of := Profiles[harness].Account
+	if of.Console == nil || of.kept(dir) != of.Console {
+		return false
+	}
+	_, err = os.Lstat(filepath.Join(dir, of.Folder, of.File))
+
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// signedInAs is how the engine keeps the login that a sign-in of c leaves.
+func (a *AccountLogin) signedInAs(c EngineCommand) (*AccountLogin, error) {
+	if !c.Console {
+		return a, nil
+	}
+	if a.Console == nil {
+		return nil, fmt.Errorf("the engine %q signs in to no Console account", c.Harness)
+	}
+
+	return a.Console, nil
 }
 
 // folder is the account's login folder as the guest helper readies it at path.
@@ -295,12 +349,14 @@ func (p *Provider) ownMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error
 	}
 	s.binds = append(append(s.binds, "--bind", l.engine, target), binds...)
 	s.placeholders = placeholders
-	if profile.Account != nil {
-		s.binds = append(s.binds, profile.Account.settings(l.settings, target)...)
+	account := profile.Account.kept(login)
+	if account != nil {
+		s.binds = append(s.binds, account.settings(l.settings, target)...)
 	}
 	if login != "" {
 		s.login = login
-		s.env = append(s.env, profile.Account.environment())
+		s.binds = append(s.binds, account.beside(l.settings)...)
+		s.env = append(s.env, account.environment())
 		if l.egress != "" {
 			s.env = append(s.env, map[string]string{loginrenewal.Variable: loginrenewal.URL})
 		}
@@ -315,8 +371,25 @@ func (a AccountLogin) environment() map[string]string {
 		return nil
 	}
 
-	return map[string]string{a.Variable: filepath.Join(loginMount, a.Folder)}
+	env := map[string]string{a.Variable: filepath.Join(loginMount, a.Folder)}
+	maps.Copy(env, a.Env)
+
+	return env
 }
+
+// beside binds the folders of the account's configuration in the login folder, written below dir, over those
+// of the login folder.
+func (a AccountLogin) beside(dir string) []string {
+	var binds []string
+	for name := range a.Beside {
+		binds = append(binds, "--ro-bind", filepath.Join(dir, besideFolder, filepath.Dir(name)), filepath.Join(loginMount, filepath.Dir(name)))
+	}
+
+	return binds
+}
+
+// besideFolder is where writeSettings writes AccountLogin.Beside, apart from the Settings.
+const besideFolder = "login"
 
 // settings binds the account's configuration entries, written below dir, over the engine folder at
 // target.
@@ -331,14 +404,19 @@ func (a AccountLogin) settings(dir, target string) []string {
 
 // writeSettings writes the account's configuration entries below dir, which no sandbox writes in.
 func (a AccountLogin) writeSettings(dir string) error {
-	if len(a.Settings) == 0 {
-		return nil
+	files := maps.Clone(a.Settings)
+	if files == nil {
+		files = map[string]string{}
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
+	for name, content := range a.Beside {
+		files[filepath.Join(besideFolder, name)] = content
 	}
-	for name, content := range a.Settings {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o400); err != nil {
+	for name, content := range files {
+		file := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(file, []byte(content), 0o400); err != nil {
 			return err
 		}
 	}

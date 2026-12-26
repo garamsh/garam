@@ -303,6 +303,8 @@ const (
 const (
 	SessionCodeRefused = "codeRefused"
 	SessionTimedOut    = "timedOut"
+	// SessionUnsupported is since 0.45.0.
+	SessionUnsupported = "unsupported"
 )
 
 // The bounds of a login session (LOGIN-4 to LOGIN-8).

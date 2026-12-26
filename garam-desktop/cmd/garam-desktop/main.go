@@ -24,7 +24,6 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
-	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/garam-desktop/frontend"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/administration"
@@ -33,6 +32,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
+	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
 	"github.com/garamsh/garam/garam-desktop/internal/fileserve"
@@ -54,6 +54,12 @@ func main() {
 	// it brought runs here asks for no more (internal/update).
 	if len(os.Args) == 2 && os.Args[1] == "--version" {
 		fmt.Println(update.VersionLine(versions.App, cmp.Or(app.Version, "none")))
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == egress.KeeperCommand {
+		if err := keepEgress(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
 		return
 	}
 	run := launched.FromEnvironment()
@@ -98,8 +104,9 @@ func main() {
 		executable = ""
 	}
 	local := place.New(nil)
+	gateway := gatewayRunner(run.Tool() != "")
 	var wails *application.App
-	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, notices{
+	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, gateway.Dir(), notices{
 		opened: func(n app.Notice) {
 			if wails != nil {
 				wails.Event.Emit(app.NoticeEvent, n)
@@ -192,8 +199,9 @@ func main() {
 	})
 	ask := secretkeyring.Keyring{}.Unlock
 	keyringLocked := secretservice.Reader(secretservice.Locked)
-	accountService := app.WithKeyringRead(
-		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked)
+	accountService := app.WithOrganizationList(app.WithKeyringRead(
+		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
+		hub.Organizations)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes),
 		func(ctx context.Context) error {
 			// A locked Cowork took none of the hub's documents at start.
@@ -267,10 +275,11 @@ func main() {
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.NewSkillService(hub.Skills)),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
-			parts.of(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
+			parts.of(&gatewayStart{secrets: hub.Secrets, gateway: gateway, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases),
-				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)), app.WithDaemon(daemon))),
+				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)), app.WithDaemon(daemon),
+				app.CutsWork(gateway.CutsWork))),
 			parts.of(&daemonFollows{daemon}),
 			parts.of(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter, errands: hub.Errands,
@@ -310,6 +319,7 @@ func main() {
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			app.Bound(app.NewShopService(signedIn)),
 			app.Bound(app.NewMakerService(signedIn)),
+			parts.of(&online{garam: signedIn}),
 			parts.of(&scheduler{automations: hub.Automations}),
 			parts.of(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)}),
 			app.Bound(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)),
@@ -429,10 +439,10 @@ type notices struct {
 }
 
 // openHub opens the hub's database and wires the hub over it, with the
-// operating system's user as the owner, and opens the personal Cowork
-// kept beside it. It answers the folder the automations are kept in,
-// beside it too.
-func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, notify notices) (*sql.DB, app.Hub, *disk.Store, string, error) {
+// operating system's user as the owner and the egress gateway in
+// egressDir, and opens the personal Cowork kept beside it. It answers
+// the folder the automations are kept in, beside it too.
+func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, egressDir string, notify notices) (*sql.DB, app.Hub, *disk.Store, string, error) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err
@@ -474,7 +484,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: garam, Errands: garam.Errands(), Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
-		EgressDir: egresssocket.DefaultDir(), TokenServices: services,
+		EgressDir: egressDir, TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 	})
 	if err != nil {

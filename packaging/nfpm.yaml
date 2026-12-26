@@ -100,6 +100,12 @@ contents:
     dst: /usr/lib/systemd/user/garam-bots.slice
     file_info:
       mode: 0644
+  # The keeper of the app's egress gateway, which goes on while the app
+  # is replaced (ADR-0395).
+  - src: garam-desktop/packaging/garam-egress@.service
+    dst: /usr/lib/systemd/user/garam-egress@.service
+    file_info:
+      mode: 0644
   - src: packaging/out/garam-bot/daemon.env
     dst: /etc/garam-bot/daemon.env
     type: config|noreplace
@@ -119,6 +125,16 @@ contents:
       mode: 0644
   - src: packaging/out/garam-bot/sh.garam.bot.admit.policy
     dst: /usr/share/polkit-1/actions/sh.garam.bot.admit.policy
+    file_info:
+      mode: 0644
+  # What root does where a version needs a newer package than this one
+  # (ADR-0395), and the polkit action pkexec runs it under.
+  - src: packaging/out/files/usr/bin/garam-install
+    dst: /usr/lib/garam/garam-install
+    file_info:
+      mode: 0755
+  - src: packaging/polkit/sh.garam.update.policy
+    dst: /usr/share/polkit-1/actions/sh.garam.update.policy
     file_info:
       mode: 0644
   - src: packaging/out/garam-bot/tmpfiles/garam-bot.conf
@@ -184,7 +200,8 @@ scripts:
 # workspace in the host sandbox (ADR-0220), the engine a bot whose
 # class is `container` runs in, and pkexec, through which a desktop
 # sets developer mode and moves an earlier release's system service
-# (ADR 0100), as garam-bot-daemon recommends them; desktop-file-utils on
+# (ADR 0100), as garam-bot-daemon recommends them, and the app installs
+# a package (ADR-0395); desktop-file-utils on
 # the .deb and .rpm, which records the garam:// addresses the desktop
 # entry takes (ADR-0426); and Noto's CJK fonts,
 # which the app does not carry and without which a PDF that embeds none
@@ -257,7 +274,7 @@ overrides:
     recommends:
       - "bubblewrap: run a bot's workspace in the host sandbox"
       - "docker: run a bot's workspace in a container"
-      - "polkit: let a desktop set developer mode, or move an earlier system service, through pkexec"
+      - "polkit: let a desktop set developer mode, move an earlier system service, or install a new garam, through pkexec"
       - "noto-fonts-cjk: draw Chinese, Japanese and Korean in a PDF that lacks their fonts"
       - "gst-plugins-good: play the video of a Cowork file"
       - "gst-libav: play the video of a Cowork file"

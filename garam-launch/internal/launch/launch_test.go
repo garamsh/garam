@@ -1102,3 +1102,22 @@ func TestRunner_RunsTheVersionItsDaemonNames(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join(p.previous("1.0.0"), versions.Daemon), got.Path)
 }
+
+func TestKeeper_RunsTheAppsVersionThatStartedIt(t *testing.T) {
+	p := newPC(t)
+	p.install("1.0.0")
+	p.press(launch.App, "1.1.0")
+	p.press(launch.Daemon, "1.2.0")
+	for version, want := range map[string]string{
+		"":      filepath.Join(p.places.Package, versions.App),
+		"1.0.0": filepath.Join(p.places.Package, versions.App),
+		"1.1.0": filepath.Join(p.places.Versions, "1.1.0", versions.App),
+	} {
+		got, err := p.launcher().Keeper(version)
+		require.NoError(t, err)
+		assert.Equal(t, want, got.Path)
+		assert.Empty(t, got.Env, "it is no start of the app's")
+	}
+	_, err := p.launcher().Keeper("1.2.0")
+	require.Error(t, err, "the daemon's version is none of the app's")
+}

@@ -59,8 +59,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "update.verify":
     "설치하기 전에 내려받기 페이지에 표시된 키 지문과 패키지를 대조해 주세요. signing-key.asc에 gpg --show-keys를 실행해 지문을 비교한 다음, 패키지의 서명에 gpg --verify를 실행합니다.",
   "update.download": "내려받기",
-  "update.install": "패키지를 내려받아 설치하세요. 봇이 하던 일은 이어집니다.",
+  "update.install": "패키지를 내려받아 설치하세요.",
   "update.turnOn": "업데이트",
+  "update.goesOn": "봇이 하던 일은 그대로 이어집니다.",
+  "update.cuts": "설치하면 봇이 하던 일이 끊깁니다.",
   "update.wentBack":
     "새 버전 {version}이(가) 켜지지 않아 앞 버전으로 실행 중입니다.",
   "update.daemonWentBack":
@@ -69,6 +71,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "update.missed": "새 버전 {version}(으)로 바꾸지 못했습니다.",
   "update.tryAgain": "다시 시도",
   "update.later": "나중에",
+  "update.asksPassword":
+    "garam이 PC에 설치한 시스템 파일도 바뀌어, 설치할 때 관리자 비밀번호를 한 번 묻습니다.",
+  "update.installing":
+    "관리자 비밀번호를 입력하면 설치합니다. 봇이 하던 일은 이어집니다.",
   "update.finishing":
     "봇이 앱에 맡긴 일을 마치는 중입니다. 계속 쓰셔도 됩니다.",
   "update.waiting":
@@ -105,7 +111,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "signIn.cancel": "취소",
   "signIn.title": "garam에 로그인",
   "signIn.why":
-    "로그인하면 조직에 들어가고 봇을 조직에 등록할 수 있습니다. 봇은 이 PC에서 실행되며, PC가 켜져 있는 동안 CPU와 메모리를 사용합니다.",
+    "로그인하면 속한 조직이 보이고 봇을 조직에 등록할 수 있습니다. 봇은 이 PC에서 실행되며, PC가 켜져 있는 동안 CPU와 메모리를 사용합니다.",
   "signIn.failed": "로그인하지 못했습니다: {reason}",
   "signIn.starting": "시작하는 중…",
   "signIn.signIn": "로그인",
@@ -179,6 +185,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "내려받기가 끝나지 않았습니다. 다음에 멈춘 곳부터 이어 받습니다.",
   "error.update.launcher":
     "이 PC에서 버전을 바꿀 준비를 하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+  "error.update.password":
+    "관리자 비밀번호가 입력되지 않아 설치하지 않았습니다.",
+  "error.update.install":
+    "패키지를 설치하지 못했습니다. 다른 설치가 진행 중이면 끝난 뒤 다시 시도해 주세요.",
   "error.update.reopen":
     "버전을 바꾸다가 garam을 다시 띄우지 못했습니다. 이 창을 닫고 garam을 다시 열어 주세요.",
   "error.update.clock":
@@ -383,10 +393,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "캔버스의 이미지는 {mib} MiB 이하의 png, jpeg, gif 또는 webp여야 합니다.",
   "error.document.stale":
     "다른 프로세스에서 문서가 바뀌었습니다. 다시 읽으세요.",
-  "error.organization.join_signed_out":
-    "조직에 참여하려면 garam.sh에 로그인하세요.",
-  "error.organization.not_member":
-    "로그인한 계정은 그 조직에 속해 있지 않습니다. 먼저 garam.sh에서 참여하세요.",
   "error.organization.rights_left":
     "팀은 바꿨지만, 자리에서 빠진 팀의 권한이 아직 남아 있습니다. 다시 눌러 주세요.",
   "error.organization.registration_none": "조직에 그 등록이 없습니다.",
@@ -404,7 +410,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "garam이 답하지 않아, 이미 처리됐을 수 있습니다. 확인한 뒤 다시 시도해 주세요.",
   "error.organization.other_account":
     "지금은 다른 계정으로 로그인해 있습니다. 이 화면을 다시 열어 주세요.",
-  "error.organization.unknown": "이 PC는 그 조직에 참여하지 않았습니다.",
+  "error.organization.unknown": "이 PC의 목록에 없는 조직입니다.",
   "error.organization.bot": "이 PC의 봇만 조직에 등록할 수 있습니다.",
   "error.product.name":
     "제품이나 프로세스에는 {max}자 이하의 이름이 필요합니다.",

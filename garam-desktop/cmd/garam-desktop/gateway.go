@@ -2,7 +2,11 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -35,7 +39,7 @@ const gatewayRecheck = 10 * time.Minute
 type gatewayStart struct {
 	secrets secret.Service
 	// gateway runs the egress gateway until the app ends; nil runs none.
-	gateway *egress.Process
+	gateway *egress.Runner
 	// broker answers the gateway's requests for app connection tokens
 	// once it runs (ADR-0346); nil answers none, and the gateway's asks
 	// fail.
@@ -59,6 +63,10 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 		defer close(m.done)
 		first := make(chan struct{})
 		kept := make(chan struct{})
+		served := make(chan struct{})
+		if m.gateway == nil || m.broker == nil {
+			close(served)
+		}
 		if m.gateway != nil {
 			go func() {
 				defer close(kept)
@@ -66,6 +74,7 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 					if !again {
 						if m.broker != nil {
 							go func() {
+								defer close(served)
 								if err := m.broker.Serve(ctx, m.gateway.TokenBroker()); err != nil {
 									slog.Error("serve the egress gateway's token broker", "error", err)
 								}
@@ -76,10 +85,16 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 					// A gateway holds its table in memory: one started again, or
 					// one that answered after the set-up went on without it, gets
 					// the hub's copies.
-					if err := m.secrets.SyncGateway(ctx); err != nil {
-						slog.Error("bring the egress gateway in step", "error", err)
-					}
+					m.sync(ctx)
 				})
+				select {
+				case <-first:
+				default:
+					// It never ran, so the broker was served to nobody.
+					if m.broker != nil {
+						close(served)
+					}
+				}
 			}()
 			select {
 			case <-first:
@@ -90,11 +105,9 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 				// trying to start; its first answer brings it in step below.
 				slog.Warn("the egress gateway did not answer in time; the set-up goes on without it")
 			}
-			defer func() { <-kept }()
+			defer func() { <-kept; <-served }()
 		}
-		if err := m.secrets.SyncGateway(ctx); err != nil {
-			slog.Error("bring the egress gateway in step", "error", err)
-		}
+		m.sync(ctx)
 		retried := make(chan struct{})
 		go func() {
 			defer close(retried)
@@ -106,6 +119,20 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 		}
 	}()
 	return nil
+}
+
+// sync brings the gateway in step, and the bots to it.
+func (m *gatewayStart) sync(ctx context.Context) {
+	err := m.secrets.SyncGateway(ctx)
+	if err != nil && ctx.Err() == nil {
+		slog.Warn("the egress gateway is not in step yet", "error", err)
+	}
+	if m.gateway == nil || ctx.Err() != nil {
+		return
+	}
+	if err := m.gateway.Synced(err == nil); err != nil {
+		slog.Error("bring the bots to the egress gateway", "error", err)
+	}
 }
 
 // retry brings the gateway in step again at each tick where another try
@@ -123,25 +150,59 @@ func (m *gatewayStart) retry(ctx context.Context, tick, recheck <-chan time.Time
 				continue
 			}
 		}
-		if err := m.secrets.SyncGateway(ctx); err != nil {
-			slog.Warn("the egress gateway is not in step yet", "error", err)
-		}
+		m.sync(ctx)
 	}
 }
 
 // ServiceShutdown waits for the start to end, and the gateway with it,
 // so that nothing writes to the hub's database once main closes it.
-func (m *gatewayStart) ServiceShutdown() error {
+func (m *gatewayStart) ServiceShutdown() error { return m.end((*egress.Runner).End) }
+
+// HandOver is ServiceShutdown for the app that follows this one, which
+// the gateway is left to.
+func (m *gatewayStart) HandOver() {
+	if err := m.end((*egress.Runner).Leave); err != nil {
+		slog.Error("leave the egress gateway to the app that follows", "error", err)
+	}
+}
+
+func (m *gatewayStart) end(gateway func(*egress.Runner) error) error {
 	if m.done != nil {
 		<-m.done
 	}
-	return nil
+	if m.gateway == nil {
+		return nil
+	}
+	return gateway(m.gateway)
 }
 
-// gatewayProcess is the egress gateway the app runs, in
-// egresssocket.DefaultDir(), and nil where there is no such folder or
-// no gateway program: the app then keeps no secret in a gateway.
-func gatewayProcess() *egress.Process {
+// keepEgress is the keeper of the gateway's generation that args name,
+// which goes on while the app is replaced.
+func keepEgress(args []string) error {
+	flags := flag.NewFlagSet(egress.KeeperCommand, flag.ContinueOnError)
+	dir := flags.String("dir", "", "the folder of the gateway's generation")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	binary, err := egress.FindBinary()
+	if err != nil {
+		return err
+	}
+	keeper, err := egress.NewKeeper(binary, *dir, slog.Default())
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return keeper.Run(ctx)
+}
+
+// gatewayRunner has the egress gateway run for the app, in
+// egresssocket.DefaultDir(), and is nil where there is no such folder
+// or no gateway program: the app then keeps no secret in a gateway.
+// unit says that a keeper may run it: the package's launcher, which
+// starts the keeper's program, started this app.
+func gatewayRunner(unit bool) *egress.Runner {
 	dir := egresssocket.DefaultDir()
 	if dir == "" {
 		slog.Warn("no folder for the egress gateway: neither XDG_STATE_HOME nor HOME names one")
@@ -152,5 +213,10 @@ func gatewayProcess() *egress.Process {
 		slog.Warn("no egress gateway program beside the app or on PATH", "program", egress.Binary, "error", err)
 		return nil
 	}
-	return egress.NewProcess(binary, dir, slog.Default().With("component", "egress-gateway"))
+	runner, err := egress.NewRunner(binary, dir, app.Version, unit, slog.Default().With("component", "egress-gateway"))
+	if err != nil {
+		slog.Error("the egress gateway does not run", "error", err)
+		return nil
+	}
+	return runner
 }

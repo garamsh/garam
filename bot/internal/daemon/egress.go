@@ -194,6 +194,8 @@ func (s *service) resolveEgress(egress []declaration.EgressPermission) ([]worksp
 		}
 		kept := 0
 		for _, address := range addresses {
+			// Go answers an IPv4 address of /etc/hosts in its IPv6 form.
+			address = address.Unmap()
 			prefix := netip.PrefixFrom(address, address.BitLen())
 			if !placeAllows(address, host) || slices.ContainsFunc(rules, func(r workspace.EgressRule) bool { return r.Prefix == prefix }) {
 				continue

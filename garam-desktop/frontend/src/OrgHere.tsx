@@ -1,12 +1,5 @@
 import { ClosingSection, ConfirmDialog } from "@garam/design/settings/closing";
 import { Button } from "@garam/design/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@garam/design/ui/dropdown-menu";
-import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useT } from "./i18n";
@@ -31,22 +24,19 @@ export function OrgHere({
 }) {
   const t = useT();
   const [failure, setFailure] = useState<string>();
-  const [leaving, setLeaving] = useState(false);
   const [leavingMembership, setLeavingMembership] = useState(false);
   // True while the platform call and the forget on this PC run, so the
   // confirmation cannot be sent twice.
   const [pending, setPending] = useState(false);
-  // True once the platform has accepted the leave; only this PC is left
-  // to forget it, which "Leave {name}" does.
+  // True once the platform has accepted the leave; only this PC's list
+  // is left to change.
   const [left, setLeft] = useState(false);
 
   const leaveMembership = async () => {
     setPending(true);
     try {
-      if (!left) {
-        await core.leaveMembership(org.id);
-        setLeft(true);
-      }
+      await core.leaveMembership(org.id);
+      setLeft(true);
     } catch (error) {
       setPending(false);
       setLeavingMembership(false);
@@ -66,6 +56,8 @@ export function OrgHere({
       setFailure(
         t("here.leftNotForgotten", { name: org.name, reason: message(error) }),
       );
+      // Reading the list again takes it out (ADR-0434).
+      changed();
       return;
     }
     setPending(false);
@@ -73,33 +65,6 @@ export function OrgHere({
     setFailure(undefined);
     changed();
   };
-  const change = (change: Promise<unknown>) =>
-    change.then(
-      () => {
-        setFailure(undefined);
-        changed();
-      },
-      (error) => setFailure(message(error)),
-    );
-
-  const more = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          size={inSettings ? "icon" : "icon-sm"}
-          aria-label={t("here.more", { name: org.name })}
-        >
-          <EllipsisIcon aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-max">
-        <DropdownMenuItem onSelect={() => setLeaving(true)}>
-          {t("here.leaveOrg")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
   const dialogs = (
     <InSettings>
       {leavingMembership && (
@@ -110,18 +75,6 @@ export function OrgHere({
           pending={pending}
           onConfirm={() => void leaveMembership()}
           onClose={() => setLeavingMembership(false)}
-        />
-      )}
-      {leaving && (
-        <ConfirmDialog
-          title={t("here.leaveAsk", { name: org.name })}
-          description={t("here.leaveStays")}
-          confirm={t("here.leave")}
-          onConfirm={() => {
-            setLeaving(false);
-            void change(core.leaveOrganization(org.id));
-          }}
-          onClose={() => setLeaving(false)}
         />
       )}
     </InSettings>
@@ -137,7 +90,6 @@ export function OrgHere({
           action={t("here.leaveShort")}
           actionLabel={t("here.leaveMembership", { name: org.name })}
           act={left ? undefined : () => setLeavingMembership(true)}
-          more={more}
           failure={failure}
         />
         {dialogs}
@@ -157,8 +109,6 @@ export function OrgHere({
           {failure}
         </p>
       )}
-      {/* Leaving is the one button; this PC forgetting the organization
-          while the person stays a member waits behind ⋯. */}
       <div className="flex items-center justify-end gap-2 p-4">
         <p className="mr-auto min-w-0 text-sm">{t("here.line")}</p>
         {!left && (
@@ -170,7 +120,6 @@ export function OrgHere({
             {t("here.leaveMembership", { name: org.name })}
           </Button>
         )}
-        {more}
       </div>
       {dialogs}
     </section>

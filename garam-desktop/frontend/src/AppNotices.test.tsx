@@ -46,6 +46,7 @@ const nothing = {
   dismissAccount: () => {},
   dismissUndo: () => {},
   keyringLocked: false,
+  unread: false,
 };
 
 const unread = {

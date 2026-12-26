@@ -7,7 +7,7 @@ import { useFormat, useT } from "./i18n";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
 import { useUpdates } from "./updates";
-import type { WentBackNow } from "./updates";
+import type { Prepared, WentBackNow } from "./updates";
 import { useStored } from "./stored";
 import { useVersionChange } from "./VersionChange";
 
@@ -24,23 +24,39 @@ const why: Record<Exclude<PackageReason, PackageReason.$zero>, Word> = {
 export const packageWhy = (update: PreparedUpdate): Word | undefined =>
   update.package === PackageReason.$zero ? undefined : why[update.package];
 
-// Says of a version that lies on this PC when it was signed, and why not
-// to wait where the release does.
-export function useReady() {
+// What becomes of the bots' work as that version is installed.
+const workOf = ({ cutsWork }: Pick<PreparedUpdate, "cutsWork">): Word =>
+  cutsWork ? "update.cuts" : "update.goesOn";
+
+// Says of a version that lies on this PC what a press does, or when it
+// was signed for Settings, and why not to wait where the release does.
+export function useReady(of: "work" | "date") {
   const t = useT();
   const format = useFormat();
-  return ({ date, urgent, turnedOn }: PreparedUpdate) =>
+  return ({ date, urgent, turnedOn, asksPassword, cutsWork }: PreparedUpdate) =>
     [
       urgent && t("update.urgent", { why: urgent }),
       turnedOn
         ? t("update.turnedOn")
-        : t("update.signed", {
-            date: format.date(date, { dateStyle: "medium" }),
-          }),
+        : of === "date"
+          ? t("update.signed", {
+              date: format.date(date, { dateStyle: "medium" }),
+            })
+          : t(workOf({ cutsWork })),
+      asksPassword && t("update.asksPassword"),
     ]
       .filter(Boolean)
       .join(" ");
 }
+
+// Whether an administrator's password is asked for that version.
+export const asksPasswordFor = (
+  prepared: Prepared | undefined,
+  version: string,
+) =>
+  prepared?.state === "done" &&
+  prepared.update.version === version &&
+  prepared.update.asksPassword;
 
 // How a version comes that the app does not bring.
 export const packageHow = ({ managed, viaSystem }: Update): Word =>
@@ -57,6 +73,8 @@ export const useChanging = () => {
         changing.failed &&
         t("update.failed", { reason: changing.failed.reason })
       );
+    case "installing":
+      return t("update.installing");
     case "preparing":
       return t("update.finishing");
     case "waiting":
@@ -110,6 +128,7 @@ function ChangeNotice() {
   const { changing, change, stay } = useVersionChange();
   const says = useChanging();
   const [closed, setClosed] = useState<string>();
+  const { prepared } = useUpdates();
   const version =
     changing.at === "none" ? changing.failed!.version : changing.version;
   // Each step is told of anew.
@@ -124,7 +143,10 @@ function ChangeNotice() {
         changing.at === "waiting"
           ? { label: t("update.later"), run: stay }
           : changing.at === "none"
-            ? { label: t("update.tryAgain"), run: () => change(version) }
+            ? {
+                label: t("update.tryAgain"),
+                run: () => change(version, asksPasswordFor(prepared, version)),
+              }
             : undefined
       }
       close={() => setClosed(says)}
@@ -194,6 +216,7 @@ function NewerNotice({ core }: { core: Pick<Core, "openLink"> }) {
       update={update}
       latest={prepared.update.version}
       reason={reason}
+      work={workOf(prepared.update)}
     />
   ) : (
     <ReadyNotice update={prepared.update} />
@@ -223,11 +246,14 @@ function PackageNotice({
   update,
   latest,
   reason,
+  work,
 }: {
   core: Pick<Core, "openLink">;
   update: Update;
   latest: string;
   reason?: Word;
+  // What becomes of the bots' work, left out where it is not known.
+  work?: Word;
 }) {
   const t = useT();
   const [dismissed, setDismissed] = useState<string>();
@@ -237,7 +263,10 @@ function PackageNotice({
     <Toast
       card
       title={t("update.available", { latest })}
-      text={reason ? `${t(reason)} ${t(how)}` : t(how)}
+      text={[reason, how, how === "update.install" && work]
+        .filter((word) => !!word)
+        .map((word) => t(word))
+        .join(" ")}
       action={
         how === "update.install"
           ? {
@@ -254,7 +283,7 @@ function PackageNotice({
 function ReadyNotice({ update }: { update: PreparedUpdate }) {
   const t = useT();
   const { change } = useVersionChange();
-  const says = useReady()(update);
+  const says = useReady("work")(update);
   const [dismissed, setDismissed] = useState<string>();
   if (dismissed === update.version) return null;
   return (
@@ -264,7 +293,7 @@ function ReadyNotice({ update }: { update: PreparedUpdate }) {
       text={says}
       action={{
         label: t("update.turnOn"),
-        run: () => change(update.version),
+        run: () => change(update.version, update.asksPassword),
       }}
       close={() => setDismissed(update.version)}
     />

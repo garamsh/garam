@@ -103,7 +103,7 @@ test("the toast and the update notice are in Korean", async () => {
     </Toaster>,
   );
   await screen.findByText("새 버전 0.1.1");
-  screen.getByText("패키지를 내려받아 설치하세요. 봇이 하던 일은 이어집니다.");
+  screen.getByText("패키지를 내려받아 설치하세요.");
   screen.getByRole("button", { name: "내려받기" });
   screen.getByRole("button", { name: "닫기" });
 });
@@ -149,6 +149,8 @@ test("what an update failed on is said in Korean", async () => {
       date: "2026-12-26T12:00:00Z",
       urgent: "",
       turnedOn: false,
+      asksPassword: false,
+      cutsWork: false,
       package: PackageReason.$zero,
     }),
     prepareChange: failed("update.launcher"),

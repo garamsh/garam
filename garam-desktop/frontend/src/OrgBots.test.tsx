@@ -393,7 +393,7 @@ test("a bot on a cluster opens in its profile, whose Chat goes to Chat", async (
 
 test("starts and pauses the bots chosen, and only this PC's can be chosen", async () => {
   const stop = vi.fn(async () => ({ afterCurrentUnsupported: false }));
-  const start = vi.fn(async () => {});
+  const start = vi.fn(async () => ({ notReconnected: false }));
   const botsChanged = vi.fn();
   const core = stubCore({
     chatBots: async () => [placed("c", "Cleo")],

@@ -145,6 +145,7 @@ export type {
     SeatLink,
     SecretAnswer,
     Sender,
+    StartAnswer,
     StopAnswer,
     TaskInbox,
     TaskNoticeInbox,

@@ -217,13 +217,30 @@ func (s *PlaceService) Stop(ctx context.Context, name string, mode place.StopMod
 	return StopAnswer{}, err
 }
 
+// StartAnswer is what a start that started the Bot came to.
+type StartAnswer struct {
+	// NotReconnected says the Bot runs and was not connected again to
+	// the organization it was cut off from, which another start does.
+	NotReconnected bool `json:"notReconnected"`
+}
+
 // Start starts the Bot name, cancelling a pending stop.
-func (s *PlaceService) Start(ctx context.Context, name string) error {
+func (s *PlaceService) Start(ctx context.Context, name string) (StartAnswer, error) {
 	_, err := s.client.Start(ctx, name)
-	if err == nil && s.pauses != nil {
+	if err != nil {
+		return StartAnswer{}, err
+	}
+	if s.pauses != nil {
 		s.pauses.Touch()
 	}
-	return err
+	if s.seats == nil {
+		return StartAnswer{}, nil
+	}
+	if err := s.seats.Started(ctx, name); err != nil {
+		slog.WarnContext(ctx, "a started bot could not be connected to its organization again", "bot", name, "error", err)
+		return StartAnswer{NotReconnected: true}, nil
+	}
+	return StartAnswer{}, nil
 }
 
 // Restart stops the Bot name at once and starts it again.
@@ -257,6 +274,8 @@ func (s *PlaceService) CreateBot(ctx context.Context, name string, form place.Se
 // SeatBots says which bots fill a seat of an organization.
 type SeatBots interface {
 	Seated(ctx context.Context, bot string) (bool, error)
+	// Started is told that the owner started a bot.
+	Started(ctx context.Context, bot string) error
 	// BotDeleted gives up the seat of a bot that was deleted.
 	BotDeleted(ctx context.Context, bot string) error
 }

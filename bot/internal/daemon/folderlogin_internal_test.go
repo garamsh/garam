@@ -499,7 +499,7 @@ func TestSetLoginFolders_MarksTheAccountsAsTheGuardKnowsThem(t *testing.T) {
 	made, err := store.CreatePending("")
 	require.NoError(t, err)
 	for _, id := range []string{accounts.DefaultID, made} {
-		run, err := g.signIn(t.Context(), harness, id, held, func(bool) error { return errors.New("the daemon ended") })
+		run, err := g.signIn(t.Context(), harness, id, held, false, func(bool) error { return errors.New("the daemon ended") })
 		require.NoError(t, err)
 		require.Error(t, run.Code("good"))
 	}
@@ -737,7 +737,7 @@ func TestSetLoginFolders_RemovesWhatASignInThatWasKilledLeftOfNoAccount(t *testi
 	}
 	signedIn, err := store.CreatePending("")
 	require.NoError(t, err)
-	run, err := g.signIn(t.Context(), harness, signedIn, held, func(bool) error { return errors.New("the daemon ended") })
+	run, err := g.signIn(t.Context(), harness, signedIn, held, false, func(bool) error { return errors.New("the daemon ended") })
 	require.NoError(t, err)
 	require.Error(t, run.Code("good"))
 	e.set(func() { e.left = []string{accounts.DefaultID, listed, signedIn, killed, "gone"} })

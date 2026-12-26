@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -490,6 +492,19 @@ func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, dir string,
 	if err != nil {
 		return 0, err
 	}
+	if c.Loopback != 0 {
+		listener, err := loopbackListener(filepath.Join(scratch, loopbackSocketName))
+		if err != nil {
+			return 0, fmt.Errorf("the way to the engine's port: %w", err)
+		}
+		defer listener.Close()
+		spec.inherit = []*os.File{listener}
+		spec.stage = append(spec.stage, "--callback-port", strconv.Itoa(c.Loopback))
+		c.Reach(func(ctx context.Context) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "unix", filepath.Join(scratch, loopbackSocketName))
+		})
+	}
 	renewing := p.renewing(*Profiles[c.Harness].Account, "", dir)
 	rules := egressRules{login: hosts, renewing: renewing}
 	egress, err := startEgress(filepath.Join(spec.egressDir, egressSocketName), rules, p.log.With("engine", c.Harness), p.network)
@@ -514,6 +529,21 @@ func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, dir string,
 	}
 
 	return p.bubblewrap.once(ctx, spec, streams{in: c.Stdin, out: c.Stdout, err: c.Stderr})
+}
+
+// loopbackSocketName is the socket, in an engine command's own folder, by which its port is reached.
+const loopbackSocketName = "c"
+
+// loopbackListener is the listening socket at path a sandbox's helper inherits.
+func loopbackListener(path string) (*os.File, error) {
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		return nil, err
+	}
+	listener.SetUnlinkOnClose(false)
+	defer listener.Close()
+
+	return listener.File()
 }
 
 // engineSandbox is the sandbox of one engine command on the login folder dir, its egress socket and

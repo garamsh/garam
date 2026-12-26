@@ -210,6 +210,9 @@ type LoginSessionStart struct {
 	// inside a Bot's workspace (LOGIN-11), and empty otherwise. Account and Bot are not both given.
 	// Since 0.15.0.
 	Bot string `json:"bot,omitempty"`
+	// Browser says that the person's browser is on the daemon's computer, so that a sign-in of the
+	// place's login may have the browser sent straight back to it (LOGIN-13). Since 0.47.0.
+	Browser bool `json:"browser,omitempty"`
 }
 
 // Account is one account of an engine at the place: a login the engine runs on, a subscription or a

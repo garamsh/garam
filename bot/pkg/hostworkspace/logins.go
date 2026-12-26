@@ -2,10 +2,12 @@ package hostworkspace
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -86,6 +88,11 @@ type EngineCommand struct {
 	// *os.File, which the command holds itself.
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
+	// Loopback is a port the command listens at on its sandbox's own loopback, zero for none. Reach is
+	// handed the way to it before the command starts, for as long as the command runs. Nothing else of
+	// that loopback is reached, and nothing of the host's is opened here.
+	Loopback int
+	Reach    func(dial func(context.Context) (net.Conn, error))
 	// Enough, once closed, ends the command as soon as it is not renewing its login, or EnoughWaits after.
 	Enough <-chan struct{}
 	// Left is called by SignIn alone, once the engine ended and left a login, which then waits for what

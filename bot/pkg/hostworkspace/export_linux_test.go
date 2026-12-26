@@ -221,3 +221,16 @@ func NewProgramPlace(t *testing.T, program string, readable ...string) *Provider
 
 	return p
 }
+
+// NewScriptedEnginePlace is a place whose codex is program, for the tests of what a sign-in's sandbox
+// hands on, which need no engine.
+func NewScriptedEnginePlace(t *testing.T, program string) *Provider {
+	t.Helper()
+	requireSandbox(t)
+	cfg := testConfig(t)
+	cfg.Logins = filepath.Join(filepath.Dir(cfg.StateDir), "logins")
+	cfg.ReadOnly = append(cfg.ReadOnly, program)
+	cfg.Engines = map[string]Engine{"codex": {Entrypoint: cfg.Entrypoint, Command: []string{program}}}
+
+	return newTestProvider(t, cfg)
+}

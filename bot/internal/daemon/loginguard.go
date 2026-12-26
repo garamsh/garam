@@ -109,6 +109,9 @@ type LoginSignInHooks struct {
 	// Ended is called once with whether the new login has the account's place, whoever ended the run and
 	// also where SignIn answers an error, and before the run's Code, Wait or End answers.
 	Ended func(signedIn bool) error
+	// Browser is set where the person's browser is on this PC: an engine that can have it sent straight
+	// back to the sign-in does so, and takes its other way where that cannot be (bot ADR 0139).
+	Browser bool
 }
 
 // LoginChangeKind is what a change of a login was.
@@ -1089,7 +1092,7 @@ func (g *LoginGuard) changedLocked(harness, account string, kind LoginChangeKind
 // signIn runs the engine's sign-in to the account. held answers whether the place still holds the
 // account, and is asked with the guard locked. ended is called once with whether the new login has the
 // account's place, before the run's Code, Wait or End answers. The caller holds no lock that ended takes.
-func (g *LoginGuard) signIn(ctx context.Context, harness, account string, held func() bool, ended func(signedIn bool) error) (LoginSignIn, error) {
+func (g *LoginGuard) signIn(ctx context.Context, harness, account string, held func() bool, browser bool, ended func(signedIn bool) error) (LoginSignIn, error) {
 	key := harness + "/" + account
 	g.mu.Lock()
 	if g.signing[key] {
@@ -1106,6 +1109,7 @@ func (g *LoginGuard) signIn(ctx context.Context, harness, account string, held f
 	}
 
 	return g.opts.Engine.SignIn(ctx, harness, account, LoginSignInHooks{
+		Browser: browser,
 		Place: func(put func() error) error {
 			g.mu.Lock()
 			defer g.mu.Unlock()

@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -44,6 +46,9 @@ type Engines struct {
 	Provider, Isolated *hostworkspace.Provider
 	// OwnerTimeout is ownerTimeout where it is zero.
 	OwnerTimeout time.Duration
+	// Callback is the loopback address a browser sign-in is returned to, codexCallbackHost where it is
+	// empty.
+	Callback string
 
 	mu sync.Mutex
 	// fits is the Claude Code that was last seen to take a login from a login folder.
@@ -542,20 +547,79 @@ func (a *rpcAnswers) of(id int) []byte {
 // session's own ten minutes (v1alpha1.CodeWait, LOGIN-8) to finish the login.
 const signInTimeout = 60 * time.Second
 
-// SignIn starts the engine's own sign-in: Claude Code's, which takes the code its page shows, since no
-// browser reaches the sandbox, or Codex's device sign-in, which ends by itself.
+// SignIn starts the engine's own sign-in: Claude Code's, which takes the code its page shows, or
+// Codex's, which ends by itself. Codex's returns the person's browser to this PC where hooks ask for
+// that, the port is free and the engine names the address the daemon listens at, and is its device
+// sign-in otherwise (bot ADR 0139).
 func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
+	if harness == hostworkspace.ClaudeHarness || !hooks.Browser {
+		return e.signIn(ctx, harness, account, hooks, nil)
+	}
+	address := e.Callback
+	if address == "" {
+		address = codexCallbackHost
+	}
+	back, err := listenCallback(address)
+	if err != nil {
+		// Something else holds the port.
+		return e.signIn(ctx, harness, account, hooks, nil)
+	}
+	// The browser run that is given up for the device sign-in ends without ending the sign-in.
+	var givenUp atomic.Bool
+	first := hooks
+	first.Ended = func(signedIn bool) error {
+		if givenUp.Load() {
+			return nil
+		}
+		return hooks.Ended(signedIn)
+	}
+	run, err := e.signIn(ctx, harness, account, first, back)
+	if err != nil {
+		return nil, err
+	}
+	if returnsTo(run.URL()) == codexRedirect {
+		return run, nil
+	}
+	givenUp.Store(true)
+	run.End()
+
+	return e.signIn(ctx, harness, account, hooks, nil)
+}
+
+// returnsTo is the address the sign-in page at address sends the browser back to.
+func returnsTo(address string) string {
+	page, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+
+	return page.Query().Get("redirect_uri")
+}
+
+// signIn runs one sign-in of the engine, returned to by way of back where that is not nil, which it
+// closes.
+func (e *Engines) signIn(ctx context.Context, harness, account string, hooks daemon.LoginSignInHooks, back *callback) (daemon.LoginSignIn, error) {
+	closeBack := func() {
+		if back != nil {
+			back.close()
+		}
+	}
 	in, codes, err := os.Pipe()
 	if err != nil {
+		closeBack()
 		return nil, errors.Join(err, hooks.Ended(false))
 	}
 	run := &engineSignIn{codes: codes, seen: make(chan struct{}), left: make(chan struct{}), done: make(chan struct{})}
-	c := hostworkspace.EngineCommand{Harness: harness, Account: account, Stdin: in, Stdout: run, Stderr: run, Place: hooks.Place, Left: func() { close(run.left) }}
+	c := hostworkspace.EngineCommand{Harness: harness, Account: account, Stdin: in, Stdout: run, Stderr: run, Place: hooks.Place, Left: func() { closeBack(); close(run.left) }}
 	device := harness != hostworkspace.ClaudeHarness
-	if device {
+	switch {
+	case back != nil:
+		c.Args, c.Env = []string{"login"}, map[string]string{}
+		c.Loopback, c.Reach = codexCallbackPort, back.reach
+	case device:
 		c.Args, c.Env = []string{"login", "--device-auth"}, map[string]string{}
 		run.code = deviceCode
-	} else {
+	default:
 		c.Args = []string{"auth", "login"}
 		c.Env = map[string]string{"CLAUDE_CODE_FULL_SIGN_IN_LINK": "1"}
 		run.again = codeAgain
@@ -572,6 +636,7 @@ func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks dae
 		defer close(run.done)
 		defer cancel()
 		code, err := e.Provider.SignIn(runCtx, c, others...)
+		closeBack()
 		_, _ = in.Close(), codes.Close()
 		if err == nil && code != 0 {
 			err = fmt.Errorf("the sign-in ended with %d", code)

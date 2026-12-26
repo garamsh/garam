@@ -123,6 +123,8 @@ type sandboxSpec struct {
 	writable []string
 	// argv is the command the stage runs.
 	argv []string
+	// inherit are the descriptors from 3 up the stage is handed, where the sandbox is run once.
+	inherit []*os.File
 	// noLandlock leaves Landlock off.
 	noLandlock bool
 	// placeholders are the host paths bubblewrap makes as the mount points of the missing

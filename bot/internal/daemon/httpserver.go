@@ -723,6 +723,8 @@ func (h *handler) startLogin(w http.ResponseWriter, r *http.Request) {
 		err = fmt.Errorf("%w: a session signs in a Bot's workspace or an account, not both", ErrInvalidRequest)
 	case body.Bot != "":
 		l, err = h.svc.StartBotLogin(r.Context(), r.PathValue("harness"), body.Bot)
+	case body.Browser:
+		l, err = h.svc.StartBrowserLogin(r.Context(), r.PathValue("harness"), body.Account)
 	default:
 		l, err = h.svc.StartLogin(r.Context(), r.PathValue("harness"), body.Account)
 	}

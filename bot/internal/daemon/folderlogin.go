@@ -417,7 +417,7 @@ func (s *service) refreshFolderLoginLocked(harness string) {
 
 // folderSignInLocked is the sign-in a session of an engine with login folders starts. An account made
 // for it is removed again where it does not complete. s.mu is held.
-func (s *service) folderSignInLocked(harness, account string) (func(context.Context) (LoginSignIn, error), error) {
+func (s *service) folderSignInLocked(harness, account string, browser bool) (func(context.Context) (LoginSignIn, error), error) {
 	store, err := s.accountsOf(harness)
 	if err != nil {
 		return nil, err
@@ -446,7 +446,7 @@ func (s *service) folderSignInLocked(harness, account string) (func(context.Cont
 			}
 		}
 
-		return guard.signIn(ctx, harness, id, func() bool { return store.Holds(harness, id) }, func(signedIn bool) error {
+		return guard.signIn(ctx, harness, id, func() bool { return store.Holds(harness, id) }, browser, func(signedIn bool) error {
 			if !signedIn {
 				if made {
 					return store.Remove(harness, id)

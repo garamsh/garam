@@ -42,7 +42,8 @@ export interface BotSkill {
   summary: string;
   // From the public list.
   public?: boolean;
-  // Read for a skill given to this bot alone, which is turned off here.
+  // Read for the person's own, whether for this bot alone or for all of
+  // their bots; a received skill is not turned off here.
   on?: boolean;
 }
 
@@ -61,7 +62,8 @@ export interface BotSkills {
 
 export interface BotSkillsPort {
   skills: () => Promise<BotSkills>;
-  // Turns a skill given to this bot alone off or on.
+  // Turns one of the person's own off or on. One given to all of their
+  // bots is turned off for all of them.
   change: (id: string, on: boolean) => Promise<unknown>;
 }
 
@@ -212,7 +214,7 @@ export function BotSkillsTab({
           )}
           {every.length > 0 && (
             <SkillSection title={t("skills.bot.every")}>
-              {every.map((skill) => row(skill))}
+              {every.map((skill) => row(skill, true))}
             </SkillSection>
           )}
           {groups.map(

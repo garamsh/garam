@@ -14,6 +14,7 @@ import { PAGE_TAB, PAGE_TABS } from "../components/page-tabs";
 import { ChevronLeftIcon } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 
+import { cn } from "../lib/utils";
 import { useLongPress } from "../hooks/use-long-press";
 import { openMore } from "./context-menu";
 import { useEnv } from "./env";
@@ -96,6 +97,9 @@ export function TeamPage({
     ...held.keys(),
   ];
   const waiting = seats?.of(team) ?? [];
+  // The skills tab is a narrow column in the middle, head and all, with
+  // the one main button of adding a skill.
+  const onSkills = !!skills && tab === "skills";
   const empty =
     roll.state === "read" &&
     held.size === 0 &&
@@ -216,7 +220,13 @@ export function TeamPage({
     </>
   );
   return (
-    <div data-team-page className="flex grow flex-col gap-7 max-md:gap-5.5">
+    <div
+      data-team-page
+      className={cn(
+        "flex grow flex-col gap-7 max-md:gap-5.5",
+        onSkills && "mx-auto w-full max-w-220",
+      )}
+    >
       {/* On a phone the way up is one bar, with the team's menu. */}
       <div
         data-own-bar={menu ? "" : undefined}
@@ -297,7 +307,13 @@ export function TeamPage({
           )}
           <Button
             size="lg"
-            className="h-9.25 bg-foreground px-3.5 text-background hover:bg-foreground/85 max-md:h-10 max-md:flex-1"
+            variant={onSkills ? "outline" : "default"}
+            className={cn(
+              "max-md:h-10 max-md:flex-1",
+              onSkills
+                ? "h-9.5 rounded-row border-edge px-3.75 font-[550] dark:border-edge"
+                : "h-9.25 bg-foreground px-3.5 text-background hover:bg-foreground/85",
+            )}
             onClick={() => ask({ kind: "mail", team })}
           >
             {t("team.mail.action")}

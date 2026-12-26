@@ -30,7 +30,7 @@ const item = (id: string, on?: boolean) => ({
 
 const given = (of: Partial<BotSkills> = {}): BotSkills => ({
   own: [item("own", true), item("off", false)],
-  every: [item("every")],
+  every: [item("every", true)],
   teams: [{ name: "Sales", skills: [item("team")] }],
   organization: { name: "Garam", skills: [item("org")] },
   declared: ["from-file"],
@@ -111,24 +111,26 @@ const region = (name: string) => screen.queryByRole("region", { name });
 const found = (name: string) => screen.findByRole("region", { name });
 
 describe("a bot's skills", () => {
-  test("are grouped by where they are from, with one switch kind", async () => {
+  test("are grouped by where they are from, with switches on the person's own", async () => {
     const user = userEvent.setup();
     const { port, counted } = bot();
     const mine = await found("skills.bot.only Loa");
     expect(within(mine).getAllByRole("switch")).toHaveLength(2);
     expect(within(mine).getByText("from-file")).toBeVisible();
     expect(within(mine).getByText("skills.tag.declared")).toBeVisible();
-    for (const name of [
-      "skills.bot.every",
-      "skills.from.team Sales",
-      "skills.from.org Garam",
-    ])
+    const all = region("skills.bot.every")!;
+    for (const name of ["skills.from.team Sales", "skills.from.org Garam"])
       expect(within(region(name)!).queryByRole("switch")).toBeNull();
     expect(counted).toHaveBeenLastCalledWith(6);
     await user.click(
       within(mine).getByRole("switch", { name: "skills.switch name-off" }),
     );
     expect(port.change).toHaveBeenCalledWith("off", true);
+    await vi.waitFor(() =>
+      expect(within(all).getByRole("switch")).toBeEnabled(),
+    );
+    await user.click(within(all).getByRole("switch"));
+    expect(port.change).toHaveBeenCalledWith("every", false);
   });
 
   test("draws no group that holds nothing", async () => {

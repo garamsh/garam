@@ -19,6 +19,8 @@ export interface SkillsEnv {
   stale: (error: unknown) => boolean;
   // A time as the person reads it.
   when: (at: string) => string;
+  // Opens an outside address, where the app does not follow links.
+  open?: (url: string) => void;
 }
 
 const EnvContext = createContext<SkillsEnv | null>(null);

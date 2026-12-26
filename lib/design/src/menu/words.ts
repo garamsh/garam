@@ -6,6 +6,7 @@ export type Word =
   | "menu.documents"
   | "menu.inbox"
   | "menu.mybots"
+  | "menu.skills"
   | "menu.teams"
   | "shell.back"
   | "shell.joinOrg"

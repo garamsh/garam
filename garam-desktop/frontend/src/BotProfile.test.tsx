@@ -667,7 +667,14 @@ test("is where it was left on the bot's page, and keeps an unsaved edit", async 
   fireEvent.change(box, { target: { value: "Not saved yet" } });
   tab("Doing");
   tab("Settings");
-  expect((box as HTMLTextAreaElement).value).toBe("Not saved yet");
+  // Asked anew: a box that was unmounted keeps its text too.
+  expect(
+    (
+      screen.getByRole("textbox", {
+        name: /instructions/i,
+      }) as HTMLTextAreaElement
+    ).value,
+  ).toBe("Not saved yet");
 
   fireEvent.click(chatButton());
   fireEvent.click(await screen.findByRole("button", { name: "My bots" }));

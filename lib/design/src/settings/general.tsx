@@ -85,7 +85,11 @@ export function GeneralSettings({
                 )
               }
             >
-              {copied ? <CheckIcon /> : <CopyIcon />}
+              {copied ? (
+                <CheckIcon className="size-4" />
+              ) : (
+                <CopyIcon className="size-4" />
+              )}
             </Button>
           </SettingsRow>
         </SettingsGroup>

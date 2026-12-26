@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -31,6 +32,8 @@ type environment struct {
 	refIP, gwIP, nodeIP string
 	// grn is the cluster record the registration token was minted for.
 	grn string
+	// installedAt is when the chart was installed, its connector started and Ready.
+	installedAt time.Time
 }
 
 func newEnvironment() (*environment, error) {
@@ -259,6 +262,7 @@ func (e *environment) installChart() {
 		e.diagnose()
 	}
 	Expect(err).NotTo(HaveOccurred())
+	e.installedAt = time.Now()
 }
 
 // diagnose writes what the cluster and the stand-ins hold to the log, since the run removes them when it
@@ -281,8 +285,8 @@ func (e *environment) diagnose() {
 	}
 }
 
-// values are the chart's. The workload proof's audience is the token endpoint as the reference server
-// answers it, with the port.
+// values are the chart's. garam's URL and the workload proof's audience carry the port, as the reference
+// server names itself: it refuses a signature for another spelling.
 func (e *environment) values() string {
 	return fmt.Sprintf(`watchNamespaces: [%[1]s]
 images:
@@ -296,7 +300,7 @@ apiServer:
   cidr: %[7]s/32
   port: 6443
 connector:
-  garamURL: https://%[8]s
+  garamURL: https://%[8]s:443
   garamAudience: https://%[8]s/api
   workloadIdentity:
     audience: https://%[8]s:443/oauth/token

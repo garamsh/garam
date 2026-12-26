@@ -95,6 +95,9 @@ var _ = Describe("the connector chart on kind, against the reference server", Or
 	})
 
 	It("shows a garam-declared Bot as garam-owned, with its StatefulSet of one Ready and status Running", func() {
+		// A credential issued in the 30 seconds after a connector's first start is refused until the kubelet
+		// replaces it, about 8 minutes in (ADR 0131), so the Bot is declared after them.
+		time.Sleep(time.Until(env.installedAt.Add(35 * time.Second)))
 		env.declare("decl-garam-bot", botSpec("garam-bot-one"))
 		eventually(3*time.Minute, func() error {
 			report, _, err := env.latestReport()

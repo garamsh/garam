@@ -506,7 +506,7 @@ func (c *Client) OrderingNames(ctx context.Context) ([]OrderingName, error) {
 		}
 		for _, b := range bots.JSON200.Bots {
 			if b.State == platformsdk.RegisteredBotStateActive && b.Owner.Grn == me.JSON200.Grn {
-				names = append(names, OrderingName{Kind: "bot", Subject: b.Grn, Name: b.Name + " (" + org.Name + ")"})
+				names = append(names, OrderingName{Kind: "bot", Subject: b.Grn, Name: b.Name + ", " + org.Name})
 			}
 		}
 	}

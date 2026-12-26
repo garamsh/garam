@@ -381,7 +381,7 @@ func TestOrderingNames_AreTheOrganizationsAndBotsThePersonMayOrderIn(t *testing.
 	require.NoError(t, err)
 	assert.Equal(t, []account.OrderingName{
 		{Kind: "organization", Subject: "acme", Name: "Acme"},
-		{Kind: "bot", Subject: "grn:root/iam/org/acme/bot/desk", Name: "Desk (Acme)"},
+		{Kind: "bot", Subject: "grn:root/iam/org/acme/bot/desk", Name: "Desk, Acme"},
 	}, got)
 }
 
@@ -408,7 +408,7 @@ func TestOrderingNames_LeaveOutADeniedOrganizationAndAForeignBot(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []account.OrderingName{
 		{Kind: "organization", Subject: "beta", Name: "Beta"},
-		{Kind: "bot", Subject: "grn:root/iam/org/beta/bot/mine", Name: "mine (Beta)"},
+		{Kind: "bot", Subject: "grn:root/iam/org/beta/bot/mine", Name: "mine, Beta"},
 	}, got)
 }
 

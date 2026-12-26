@@ -42,14 +42,14 @@ function Line({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="-mx-3 my-0.5 flex min-h-10.5 w-[calc(100%+1.5rem)] items-center gap-2.75 rounded-row px-3 text-left text-read hover:bg-foreground/6 aria-expanded:bg-foreground/6 touch:min-h-11"
+        className="-mx-3 my-0.5 flex min-h-10 w-[calc(100%+1.5rem)] items-center gap-3 rounded-row px-3 text-left text-read hover:bg-foreground/6 aria-expanded:bg-foreground/6 touch:min-h-11"
       >
         {icon}
         <span className="min-w-0 flex-1 truncate">
           {title || t("untitled")}
         </span>
         <span className="shrink-0 text-xs text-muted-foreground">{state}</span>
-        <span className="ml-3.75 flex max-w-32 min-w-0 shrink-0 items-center gap-2 text-xs text-muted-foreground">
+        <span className="ml-4 flex max-w-32 min-w-0 shrink-0 items-center gap-2 text-xs text-muted-foreground">
           <Face
             id={who.id}
             called={called}

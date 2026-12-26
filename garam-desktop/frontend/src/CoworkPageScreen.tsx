@@ -53,6 +53,7 @@ import { ItemFields } from "./CoworkItem";
 import { BUILTINS, isBuiltin, type Port, propDefs } from "./coworkPort";
 import { Backlinks } from "./CoworkReferences";
 import { CoworkRoom } from "./CoworkRoom";
+import { duplicatePage } from "./duplicatePage";
 import {
   askable,
   CopyUsage,
@@ -616,36 +617,11 @@ export function PageScreen({
       duplicate: () =>
         quietly(
           inTurn(async () => {
-            const from = await port.getPage(id);
-            const made = await port.createPage(from.parent, id);
-            await port.changePage(
-              made.id,
-              {
-                title: t("cowork.copyOf", { name: from.title }),
-                blocks: from.blocks,
-              },
-              made.version,
+            open(
+              await duplicatePage(port, cowork, id, (name) =>
+                t("cowork.copyOf", { name }),
+              ),
             );
-            // The page's own definitions go with it, and their values;
-            // what its parent defines the copy has from there.
-            const ownProperties = port.stored(id)?.sheet.ownProperties;
-            if (ownProperties?.length) {
-              // Written here, as this work already has the turn.
-              const copy = await cowork.pages.get(made.id);
-              await cowork.pages.setSheet(
-                made.id,
-                { ...copy.sheet, ownProperties },
-                copy.version,
-              );
-              const values = Object.fromEntries(
-                Object.entries(from.values).filter(([prop]) =>
-                  ownProperties.some((d) => d.id === prop),
-                ),
-              );
-              if (Object.keys(values).length)
-                await port.setPageValues(made.id, values);
-            }
-            open(made.id);
           }),
         ),
     }),
@@ -806,6 +782,10 @@ export function PageScreen({
         }
       : undefined;
   const extra: MoreItem[] = [];
+  // Listed in the Share dialog; see PageView.
+  const sent: MoreItem[] = [];
+  // A file and a canvas have no lines to send out as text.
+  const worded = stored?.kind !== "file" && stored?.kind !== "canvas";
   if (node) {
     extra.push({
       id: "pin",
@@ -813,14 +793,15 @@ export function PageScreen({
       key: "p",
       run: () => pin(!pinned),
     });
-    extra.push({
-      id: "export",
-      label: t("cowork.export"),
-      key: "e",
-      run: () => setDialog("export"),
-    });
+    if (worded)
+      sent.push({
+        id: "export",
+        label: t("cowork.export"),
+        key: "e",
+        run: () => setDialog("export"),
+      });
     if (cowork.publish && shareable(node) && sharing)
-      extra.push({
+      sent.push({
         id: "publish",
         label: sharing.publicLink ? t("cowork.published") : t("cowork.publish"),
         key: "u",
@@ -897,6 +878,9 @@ export function PageScreen({
         titleRef={titleRef}
         actions={actions}
         moreExtra={extra}
+        shareExtra={sent}
+        textless={!worded}
+        widths={port.widths}
         restrictable={!owner}
         restrictionUnread={!sharing}
         managers={
@@ -929,6 +913,7 @@ export function PageScreen({
             />
           ) : (
             <Blocks
+              people={p.people}
               stamp={returned}
               page={{ ...page, blocks }}
               extras={[

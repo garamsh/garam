@@ -18,6 +18,7 @@ import {
 } from "../../ui/dropdown-menu";
 import { FLAT_SHADE } from "../env/design";
 import { Face, useEnv, useName, useT } from "../env/env";
+import type { MenuEntry } from "../page/more";
 import { Shut } from "../page/shut";
 import {
   type Grant,
@@ -103,6 +104,7 @@ export function ShareDialog({
   restrictionUnread,
   note,
   unread,
+  extra = [],
 }: {
   page: Page;
   // The pages the screen holds, which the page's grants are read from.
@@ -143,6 +145,9 @@ export function ShareDialog({
   // Present where the page's grants could not be read: it reads them
   // again, and until then nothing here writes.
   unread?: () => void;
+  // Other ways the page goes out, such as its Markdown text or a file.
+  // Each closes this window and opens its own.
+  extra?: MenuEntry[];
 }) {
   const { t } = useT();
   const { teams, people } = useEnv();
@@ -440,6 +445,26 @@ export function ShareDialog({
                 {t("share.sameAsAbove")}
               </button>
             )}
+          </div>
+        )}
+        {extra.length > 0 && (
+          <div className="flex flex-col border-t pt-3 text-sm">
+            {extra.map((e) => (
+              <button
+                key={e.id}
+                type="button"
+                onClick={() => {
+                  close();
+                  e.run();
+                }}
+                {...(e.key && {
+                  "aria-keyshortcuts": `Control+Alt+${e.key.toUpperCase()}`,
+                })}
+                className="flex h-8 items-center self-start rounded px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground touch:h-11"
+              >
+                {e.label}
+              </button>
+            ))}
           </div>
         )}
       </DialogContent>

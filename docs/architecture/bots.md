@@ -105,14 +105,18 @@ How garam-server stores, wakes and judges these is garam-server's
   theirs.
 - **A bot asks in a chat with a card**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
-  One tool asks for a choice, a contact, a skill or a connector, and a
-  held send is drawn as a card too. garam looks up what a press does,
-  and never reads it from the card's words. The person's press is the
-  answer, and the bot goes on in that chat at once, whichever engine and
-  place it runs on. The rules of a card are `lib/card/` and the words of
-  `ask_in_chat` are `bot/api/hubtool/`. The desktop's hub serves it to
-  its bots; a cluster's place does not yet. **Decided, not built:** a
-  cluster bot's card, and an organization's skill offered on one.
+  One tool, `ask_in_chat`, asks, and a held send is drawn as a card too.
+  garam looks up what a press does, and never reads it from the card's
+  words. The person's press is the answer, and the bot goes on in that
+  chat at once, whichever engine and place it runs on. The rules of a
+  card are `lib/card/` and the words of the tool `bot/api/hubtool/`. A
+  bot of the owner's asks on its PC for a choice, a contact, a skill or
+  a connector, and a registered one for a choice or a contact. A bot on
+  a cluster asks for a choice or a contact by `askInBotChat`, which
+  finds the chat and the person from the turn the bot is working on;
+  outside a chat turn nobody is asked, and it is told to say it in the
+  task or the mail instead. **Decided, not built:** a card that offers a
+  cluster bot a skill, or offers an organization's skill.
 - **Decided, not built: garam has one skill of its own**
   ([ADR-0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)),
   served by `hub` with its version. It says when to use a chat, a mail,
@@ -264,8 +268,8 @@ How garam-server stores, wakes and judges these is garam-server's
   connected cluster's connector applied, declared or not
   ([ADR-0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)).
   The same entry serves it `send_mail`, `send_chat`, `list_inbox` and
-  `read_mail`, `list_contacts`, `find_contacts`, `list_skills` and
-  `read_skill`, which garam answers
+  `read_mail`, `list_contacts`, `find_contacts`, `list_skills`,
+  `read_skill` and `ask_in_chat`, which garam answers
   ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)),
   the twelve tools of the Cowork and its memory, and those
   for comments and notices, with the names, schemas and words a

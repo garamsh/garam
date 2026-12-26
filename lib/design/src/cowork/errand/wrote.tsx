@@ -33,7 +33,7 @@ export function ErrandWrote({
     eul: particles(owner.name).eul,
   }).split(HERE);
   return (
-    <p className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
+    <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
       <ErrandFace
         id={bot.id}
         look={bot.look}

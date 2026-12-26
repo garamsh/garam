@@ -106,7 +106,7 @@ export function ErrandQuestionCard({
 
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-xl border p-5">
-      <p className="flex items-start gap-2.5 text-lead leading-6 font-title">
+      <p className="flex items-start gap-2 text-lead leading-6 font-title">
         <ErrandFace
           id={by.id}
           look={by.look}
@@ -163,7 +163,7 @@ export function ErrandQuestionCard({
         </p>
       ) : (
         open && (
-          <div className="flex flex-wrap gap-2.5 empty:hidden">
+          <div className="flex flex-wrap gap-2 empty:hidden">
             {kind === "question" &&
               question.buttons?.map((b, i) =>
                 press(b.label, { button: i }, TONE[b.kind], b.label),

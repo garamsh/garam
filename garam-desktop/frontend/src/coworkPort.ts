@@ -1,4 +1,5 @@
 import type { SortStore } from "@garam/design/cowork/collection/use-shown-sort";
+import type { WideStore } from "@garam/design/cowork/page/use-wide";
 import { storedLanguage, spoken } from "./i18n";
 import { coworkWordsEn } from "./messages.coworkUi.en";
 import { coworkWordsKo } from "./messages.coworkUi.ko";
@@ -193,6 +194,8 @@ export interface Port extends CoworkPort {
   choose: (id: string, choice: ViewChoice) => void;
   // The order picked for a page's list, kept on this PC (ADR-0388).
   sorts: SortStore;
+  // Which pages are read wide, kept on this PC.
+  widths: WideStore;
   // A page as the screen draws it, of one the core answered.
   page: (stored: StoredPage) => Page;
   findPages: (query: string) => Promise<Named[]>;
@@ -231,6 +234,8 @@ export function coworkPort(
     `garam-desktop:cowork-view:${account}:${space}:${id}`;
   const sortAt = (id: string) =>
     `garam-desktop:cowork-sort:${account}:${space}:${id}`;
+  const wideAt = (id: string) =>
+    `garam-desktop:cowork-wide:${account}:${space}:${id}`;
 
   const chosen = (id: string): ViewChoice => {
     try {
@@ -425,6 +430,23 @@ export function coworkPort(
           ...(p.kind === "file" && { file: true }),
         };
       }),
+    widths: {
+      read: (id) => {
+        try {
+          return window.localStorage.getItem(wideAt(id)) === "1";
+        } catch {
+          return false;
+        }
+      },
+      write: (id, wide) => {
+        try {
+          if (wide) window.localStorage.setItem(wideAt(id), "1");
+          else window.localStorage.removeItem(wideAt(id));
+        } catch {
+          // Not kept: it lasts while the screen is open.
+        }
+      },
+    },
     sorts: {
       read: (id) => {
         try {
@@ -521,7 +543,7 @@ export function coworkPort(
     movePage: async (id, parent, after) => {
       keep(await call(cowork.pages.move(id, parent ?? "", after ?? "")));
     },
-    openLive: (id, onChange, onLost) => {
+    openLive: (id, onChange, onLost, onCursors) => {
       const lost = (e: Error) => {
         // A read that only failed is read again at the next change.
         if (gone(e)) onLost?.(e);
@@ -533,9 +555,13 @@ export function coworkPort(
         told = page.commentsState?.revision;
         onChange(page);
       };
-      const stop = cowork.pages.watch(id, () => {
-        getPage(id).then(tell, lost);
-      });
+      const stop = cowork.pages.watch(
+        id,
+        () => {
+          getPage(id).then(tell, lost);
+        },
+        onCursors,
+      );
       // The live document of an organization's page does not tell of a
       // comment, which moves the page's revision and nothing else. The
       // next read is asked once the one before it is over.
@@ -565,6 +591,7 @@ export function coworkPort(
           clearTimeout(timer);
           stop();
         },
+        place: stop.place,
       };
     },
     queryView: async (id, view, options) => {

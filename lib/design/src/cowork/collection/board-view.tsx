@@ -179,7 +179,7 @@ export function BoardView({
                     setOver({ column: key, before });
                 }}
                 className={cn(
-                  "flex cursor-grab flex-col gap-1.5 rounded-lg bg-card px-3 py-2.5 shadow-[0_0_0_1px_var(--color-border)] transition-shadow hover:shadow-[0_1px_3px_0_rgb(0_0_0/0.08),0_0_0_1px_var(--color-border)] active:cursor-grabbing",
+                  "flex cursor-grab flex-col gap-1.5 rounded-lg bg-card px-3 py-2 shadow-[0_0_0_1px_var(--color-border)] transition-shadow hover:shadow-[0_1px_3px_0_rgb(0_0_0/0.08),0_0_0_1px_var(--color-border)] active:cursor-grabbing",
                   drag?.id === c.id && "opacity-40",
                   over?.column === key &&
                     over.before === c.id &&

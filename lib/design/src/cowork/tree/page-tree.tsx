@@ -73,6 +73,8 @@ export function PageTree({
   onMove,
   onFolder,
   mayBeFolder = () => true,
+  onDuplicate,
+  mayDuplicate = () => true,
   onTrash,
   mayTrash,
   onFiles,
@@ -95,6 +97,10 @@ export function PageTree({
   // Whether a top page may be marked: a page's kind is the app's to
   // know, and a file, a canvas or a room is no folder.
   mayBeFolder?: (page: Page) => boolean;
+  // Copies a page beside itself. Offered to whoever may write the page,
+  // where `mayDuplicate` accepts it.
+  onDuplicate?: (id: string) => void;
+  mayDuplicate?: (page: Page) => boolean;
   // Where given, a row's menu puts its page in the trash, with the pages
   // inside it; the app says so, with the way back.
   onTrash?: (id: string) => void;
@@ -480,6 +486,18 @@ export function PageTree({
                               id: "folder",
                               label: t(p.folder ? "makePage" : "makeFolder"),
                               run: () => onFolder(p.id, !p.folder),
+                            },
+                          ]
+                        : []),
+                      ...(editable &&
+                      !p.reserved &&
+                      onDuplicate &&
+                      mayDuplicate(p)
+                        ? [
+                            {
+                              id: "duplicate",
+                              label: t("duplicate"),
+                              run: () => onDuplicate(p.id),
                             },
                           ]
                         : []),

@@ -29,6 +29,14 @@ func (c *Client) SignedIn(ctx context.Context) bool {
 	return err == nil
 }
 
+// HasSession reports whether the app holds a session, one that cannot be
+// renewed now, as with garam out of reach, included.
+func (c *Client) HasSession(ctx context.Context) bool {
+	_, err := c.session.Bearer(ctx)
+	return err == nil ||
+		(!errorx.IsKind(err, errorx.KindUnauthenticated) && !errors.Is(err, secret.ErrKeyringLocked))
+}
+
 // ReadSignedIn is SignedIn, except that a session in a locked keyring
 // is an error and not an account signed out of.
 func (c *Client) ReadSignedIn(ctx context.Context) (bool, error) {

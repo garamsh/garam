@@ -216,9 +216,9 @@ const calls = {
   copy: (text: string) => Clipboard.SetText(text),
   stop: async (name: string, mode: place.StopMode) =>
     await PlaceService.Stop(name, mode),
-  start: async (name: string) => {
-    await PlaceService.Start(name);
-  },
+  // Answers that the Bot runs and was not connected to its organization
+  // again, where so.
+  start: async (name: string) => await PlaceService.Start(name),
   restart: async (name: string) => {
     await PlaceService.Restart(name);
   },

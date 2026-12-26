@@ -127,7 +127,7 @@ export function Settings(name: string): $CancellablePromise<place$0.Described> {
 /**
  * Start starts the Bot name, cancelling a pending stop.
  */
-export function Start(name: string): $CancellablePromise<void> {
+export function Start(name: string): $CancellablePromise<$models.StartAnswer> {
     return $Call.ByID(145076678, name);
 }
 

@@ -110,7 +110,7 @@ export const shellEn = {
   "signIn.cancel": "Cancel",
   "signIn.title": "Sign in to garam",
   "signIn.why":
-    "Then you can join your organizations and register your bots with them. Your bots run on this PC and use its CPU and memory while it is on.",
+    "Then your organizations show here and you can register your bots with them. Your bots run on this PC and use its CPU and memory while it is on.",
   "signIn.failed": "Couldn’t sign in: {reason}",
   "signIn.starting": "Starting…",
   "signIn.signIn": "Sign in",
@@ -402,10 +402,6 @@ export const shellEn = {
     "An image of a canvas is a png, jpeg, gif or webp of at most {mib} MiB.",
   "error.document.stale":
     "The document changed in another process. Read it again.",
-  "error.organization.join_signed_out":
-    "Sign in to garam.sh to join an organization.",
-  "error.organization.not_member":
-    "The signed-in account does not belong to that organization. Join it on garam.sh first.",
   "error.organization.rights_left":
     "The teams are set, but the bot could still be given rights of a team the seat left. Try again.",
   "error.organization.registration_none":
@@ -424,7 +420,7 @@ export const shellEn = {
     "garam did not answer, so this may have been done. Look before you try again.",
   "error.organization.other_account":
     "Another account is signed in now. Open this screen again.",
-  "error.organization.unknown": "This PC has not joined that organization.",
+  "error.organization.unknown": "This PC does not list that organization.",
   "error.organization.bot":
     "Only this PC’s bots can be registered with an organization.",
   "error.product.name":

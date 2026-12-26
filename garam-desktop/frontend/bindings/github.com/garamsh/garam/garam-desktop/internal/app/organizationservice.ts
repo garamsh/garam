@@ -32,14 +32,6 @@ export function Choose(id: string): $CancellablePromise<void> {
 }
 
 /**
- * Join joins one of the signed-in account's organizations and makes it
- * current.
- */
-export function Join(id: string): $CancellablePromise<organization$0.Joined> {
-    return $Call.ByID(3372133114, id);
-}
-
-/**
  * Leave forgets the organization on this PC and ends the registrations
  * of its registered bots, which are unlinked as if the organization had
  * ended them (ADR-0251). Its other bots and documents stay.
@@ -65,9 +57,9 @@ export function Members(id: string): $CancellablePromise<organization$0.Member[]
 }
 
 /**
- * Overview answers the current organization, empty for this PC only,
- * the joined ones and, while an account is signed in, those it could
- * join.
+ * Overview reads the signed-in account's organizations, keeps this PC's
+ * list as it says (ADR-0434) and answers it. Signed out, and after an
+ * account change until the list is read again, it lists none.
  */
 export function Overview(): $CancellablePromise<organization$0.Overview> {
     return $Call.ByID(3026102541);

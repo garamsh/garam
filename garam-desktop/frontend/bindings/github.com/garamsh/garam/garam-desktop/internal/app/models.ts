@@ -1020,6 +1020,17 @@ export interface Sender {
 }
 
 /**
+ * StartAnswer is what a start that started the Bot came to.
+ */
+export interface StartAnswer {
+    /**
+     * NotReconnected says the Bot runs and was not connected again to
+     * the organization it was cut off from, which another start does.
+     */
+    "notReconnected": boolean;
+}
+
+/**
  * StartOutcome says what asking for the daemon's start came to.
  */
 export enum StartOutcome {

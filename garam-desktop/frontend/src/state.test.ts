@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { type Bot } from "./place";
 import { translate } from "./i18n";
-import { clock, stateOf } from "./state";
+import { clock, dayLimitEnds, stateOf } from "./state";
 
 const english = (
   word: Parameters<typeof translate>[1],
@@ -117,6 +117,13 @@ test("a queued Bot says where it waits in its cluster's queue or at its limit", 
   );
 });
 
+test("a limit of a day begins anew at the next midnight by UTC", () => {
+  const ends = (at: string) => dayLimitEnds(Date.parse(at));
+  expect(ends("2026-12-27T23:59:59+00:00")).toBe("2026-12-28T00:00:00.000Z");
+  expect(ends("2026-12-28T00:00:00+00:00")).toBe("2026-12-29T00:00:00.000Z");
+  expect(ends("2026-12-28T08:30:00+09:00")).toBe("2026-12-28T00:00:00.000Z");
+});
+
 test("a Bot with no tokens of its key left for the day says so, though it works", () => {
   const spent = (over: Partial<Bot>) =>
     stateOf(
@@ -124,7 +131,10 @@ test("a Bot with no tokens of its key left for the day says so, though it works"
       english,
       inEnglish,
     );
-  const said = { kind: "notReady", sentence: "Today’s limit is used up" };
+  const said = {
+    kind: "notReady",
+    sentence: `Today’s limit is used up. Goes on: ${inEnglish(dayLimitEnds())}`,
+  };
   expect(spent({})).toEqual(said);
   expect(
     spent({

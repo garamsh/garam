@@ -29,7 +29,7 @@ person's limit away without a word.
 
 1. **The app holds the limit of a day.** It counts the tokens in and
    out that each bot used of each key, every model together, by the day
-   in UTC. Once the count is at the limit, the key is left out of what
+   in UTC, and the app says when that day ends by the PC's clock. Once the count is at the limit, the key is left out of what
    the gateway may put in for that bot and for the errands it does. It
    is put back once the day is over or the person raises the limit.
 2. **The bot runs on.** The daemon is told of the key as before, so no
@@ -38,7 +38,9 @@ person's limit away without a word.
    used up, as they did.
 3. **The count is kept in `hub.db`,** with how far the gateway's records
    are in it. An app that starts again leaves a key that is used up out
-   of the first table it gives. No record is counted twice.
+   of the first table it gives. No record is counted twice. The last
+   seven days with a count are kept, so a clock that went ahead and came
+   back finds the count of its day.
 4. **Every gateway a bot may still use is read:** the one in use, and
    one of before with a connection still open.
 5. **Where the use cannot be read, no key is taken for it,** and the

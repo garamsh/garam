@@ -33,6 +33,7 @@ import type { Word } from "./messages.en";
 import type { Core } from "./place";
 import { nameOf } from "./names";
 import { loginPlaceOf, PlaceLabel, placeOf } from "./secretPlace";
+import { clock, dayLimitEnds } from "./state";
 import { usePolled } from "./usePolled";
 import { WorkspaceKind } from "./workspaceKind";
 
@@ -450,6 +451,7 @@ function SecretCard({
   changed: () => void;
 }) {
   const t = useT();
+  const format = useFormat();
   // The field's text while the sites are being changed.
   const [draft, setDraft] = useState<string>();
   useBusyHands(draft !== undefined);
@@ -617,6 +619,7 @@ function SecretCard({
               <p className="text-xs text-muted-foreground">
                 {t("secrets.tokensLimit", {
                   count: secret.limits.tokensPerDay,
+                  time: clock(dayLimitEnds(), format.time),
                 })}
               </p>
             )}
@@ -691,7 +694,7 @@ function SecretCard({
                   <PlaceLabel place={placeOf(secret.kind)} />
                   {use.spent && (
                     <span className="text-xs text-danger">
-                      {t("state.keyLimit")}
+                      {t("secrets.spent")}
                     </span>
                   )}
                   <Button

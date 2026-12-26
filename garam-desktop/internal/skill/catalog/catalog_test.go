@@ -163,6 +163,45 @@ func TestRead_DropsWhatWasTakenOffTheList(t *testing.T) {
 	assert.Equal(t, []string{"two"}, ids(p.open(file).Get()))
 }
 
+// publishedAt is holds with the list's sequence.
+func (p *published) publishedAt(t *testing.T, sequence int64, items ...catalog.Item) {
+	t.Helper()
+	raw, err := json.Marshal(map[string]any{"format": 1, "sequence": sequence, "items": items})
+	require.NoError(t, err)
+	p.list = string(raw)
+}
+
+func TestRead_TakesNoListPublishedBeforeTheOneHeld(t *testing.T) {
+	p := storage(t)
+	file := filepath.Join(t.TempDir(), "catalog.json")
+	c := p.open(file)
+	p.holds(t, 1, item("taken-off", "Text.\n"))
+	require.NoError(t, c.Read(t.Context()), "a list that names no sequence is read")
+	p.publishedAt(t, 20, item("kept", "Text.\n"))
+	require.NoError(t, c.Read(t.Context()))
+	readAt := p.now
+	p.now = p.now.Add(time.Hour)
+
+	for name, earlier := range map[string]func(){
+		"a lower sequence": func() { p.publishedAt(t, 19, item("taken-off", "Text.\n")) },
+		"no sequence":      func() { p.holds(t, 1, item("taken-off", "Text.\n")) },
+	} {
+		earlier()
+		// Also by the app started again, which has the file alone.
+		for _, one := range []*catalog.Catalog{c, p.open(file)} {
+			require.Error(t, one.Read(t.Context()), name)
+			assert.Equal(t, []string{"kept"}, ids(one.Get()), name)
+			assert.Equal(t, readAt, one.Get().ReadAt, "%s: the list grows old as if it was not read", name)
+		}
+	}
+
+	p.publishedAt(t, 20, item("kept", "Text.\n"))
+	require.NoError(t, c.Read(t.Context()), "the same list is read again")
+	p.publishedAt(t, 21, item("next", "Text.\n"))
+	require.NoError(t, c.Read(t.Context()))
+	assert.Equal(t, []string{"next"}, ids(c.Get()))
+}
+
 func TestRead_SaysTheAppIsTooOldForALaterFormat(t *testing.T) {
 	p := storage(t)
 	p.holds(t, 1, item("one", "Text.\n"))

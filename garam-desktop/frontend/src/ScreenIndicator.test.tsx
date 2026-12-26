@@ -66,6 +66,27 @@ test("stops with the key from anywhere in the app, and with it only while a bot 
   expect(screen.queryByRole("button", { name: "Stop the bots" })).toBeNull();
 });
 
+test("takes the key from the moment the mark is shown", async () => {
+  const c = core([operating]);
+  // Pressed as the mark reaches the document, before anything React runs
+  // later.
+  const shown = new MutationObserver(() => {
+    if (!document.querySelector('[role="status"]')) return;
+    shown.disconnect();
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        code: "Period",
+        ctrlKey: true,
+        shiftKey: true,
+      }),
+    );
+  });
+  shown.observe(document.body, { childList: true, subtree: true });
+  render(<ScreenIndicator core={c} />);
+
+  await waitFor(() => expect(c.stopScreens).toHaveBeenCalledOnce());
+});
+
 test("says why a stop failed", async () => {
   const c = core([operating]);
   c.stopScreens.mockRejectedValueOnce(new Error("the daemon is gone"));

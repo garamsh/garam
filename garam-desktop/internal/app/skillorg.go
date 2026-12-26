@@ -6,6 +6,9 @@ import (
 	"log/slog"
 	"slices"
 
+	"github.com/garamsh/garam/lib/errorx"
+
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/skill"
 )
 
@@ -15,6 +18,8 @@ const (
 	skillGone = "gone"
 	// skillUnread is one that could not be read just now.
 	skillUnread = "unread"
+	// skillDenied is one the person may not read.
+	skillDenied = "denied"
 )
 
 // ReferredSkill is an organization's skill turned on for bots of the
@@ -26,7 +31,8 @@ type ReferredSkill struct {
 	Name    string `json:"name"`
 	Summary string `json:"summary"`
 	Body    string `json:"body"`
-	// State is "gone", "unread", or empty where the words were read.
+	// State is "gone", "denied", "unread", or empty where the words were
+	// read.
 	State string `json:"state"`
 	skill.Target
 	// Newer is the version in use where it is above the accepted one.
@@ -68,6 +74,8 @@ func (s *SkillService) OrgReferences(ctx context.Context) ([]ReferredSkill, erro
 		switch {
 		case errors.Is(r.Err, skill.ErrGone):
 			one.State = skillGone
+		case errorx.IsKind(r.Err, errorx.KindPermissionDenied):
+			one.State = skillDenied
 		case r.Err != nil:
 			one.State = skillUnread
 		default:
@@ -127,30 +135,56 @@ func LeftSkills(skills skill.Service, from skill.Organizations) func(context.Con
 	}
 }
 
-// inUse reads the version of the organization's skill that is in use,
-// and answers the account that read it.
-func (s *SkillService) inUse(ctx context.Context, org, id string) (string, skill.Applied, error) {
+// signedInAs answers what reads as account, which the screen a step was
+// taken on had read. Another account's screen changes nothing.
+func (s *SkillService) signedInAs(ctx context.Context, account string) (skill.Reader, error) {
 	as, err := skill.SignedIn(ctx, s.from.Applied)
 	if err != nil {
-		return "", skill.Applied{}, err
+		return nil, err
 	}
-	r := skill.Read(ctx, as, []skill.Reference{{Org: org, Skill: id}})[0]
-	return as.Account(), r.Applied, r.Err
+	if as.Account() != account {
+		return nil, organization.ErrOtherAccount
+	}
+	return as, nil
 }
 
-// shownApplied reads the version in use and holds it to seen, the Seen
-// of what the person was shown.
-func (s *SkillService) shownApplied(ctx context.Context, org, id, seen string) (string, skill.Applied, error) {
-	account, words, err := s.inUse(ctx, org, id)
+// inUse reads as as the version of the organization's skill that is in
+// use.
+func inUse(ctx context.Context, as skill.Reader, org, id string) (skill.Applied, error) {
+	r := skill.Read(ctx, as, []skill.Reference{{Org: org, Skill: id}})[0]
+	return r.Applied, r.Err
+}
+
+// shownApplied reads the version in use as account and holds it to seen,
+// the Seen of what the person was shown.
+func (s *SkillService) shownApplied(ctx context.Context, account, org, id, seen string) (skill.Applied, error) {
+	as, err := s.signedInAs(ctx, account)
+	if err != nil {
+		return skill.Applied{}, err
+	}
+	words, err := inUse(ctx, as, org, id)
 	if err == nil && skill.Seen(words.Draft, words.Version) != seen {
 		err = skill.ErrChanged
 	}
-	return account, words, err
+	return words, err
+}
+
+// listed refuses an organization this PC does not list.
+func (s *SkillService) listed(ctx context.Context, org string) error {
+	if s.from.Listed == nil {
+		return organization.ErrUnknown
+	}
+	_, err := s.from.Listed.Named(ctx, org)
+	return err
 }
 
 // PreviewOrg answers the organization's skill as it is in use now.
 func (s *SkillService) PreviewOrg(ctx context.Context, org, id string) (OrgPreview, error) {
-	_, words, err := s.inUse(ctx, org, id)
+	as, err := skill.SignedIn(ctx, s.from.Applied)
+	if err != nil {
+		return OrgPreview{}, err
+	}
+	words, err := inUse(ctx, as, org, id)
 	if err != nil {
 		return OrgPreview{}, err
 	}
@@ -161,9 +195,14 @@ func (s *SkillService) PreviewOrg(ctx context.Context, org, id string) (OrgPrevi
 }
 
 // AddOrg turns the organization's skill on for the bots of t, at the
-// version that was shown.
-func (s *SkillService) AddOrg(ctx context.Context, org, id, seen string, t skill.Target) error {
-	account, words, err := s.shownApplied(ctx, org, id, seen)
+// version that was shown. The bots it reaches already read that version
+// from then on. org is one this PC lists, and account the one the screen
+// read, as it is for each step below.
+func (s *SkillService) AddOrg(ctx context.Context, account, org, id, seen string, t skill.Target) error {
+	if err := s.listed(ctx, org); err != nil {
+		return err
+	}
+	words, err := s.shownApplied(ctx, account, org, id, seen)
 	if err != nil {
 		return err
 	}
@@ -174,8 +213,8 @@ func (s *SkillService) AddOrg(ctx context.Context, org, id, seen string, t skill
 
 // TakeOrgVersion has the bots given the skill read the version in use,
 // which the person was shown.
-func (s *SkillService) TakeOrgVersion(ctx context.Context, org, id, seen string) error {
-	account, words, err := s.shownApplied(ctx, org, id, seen)
+func (s *SkillService) TakeOrgVersion(ctx context.Context, account, org, id, seen string) error {
+	words, err := s.shownApplied(ctx, account, org, id, seen)
 	if err != nil {
 		return err
 	}
@@ -183,19 +222,17 @@ func (s *SkillService) TakeOrgVersion(ctx context.Context, org, id, seen string)
 }
 
 // GiveOrg changes who the organization's skill reaches.
-func (s *SkillService) GiveOrg(ctx context.Context, org, id string, t skill.Target) error {
-	as, err := skill.SignedIn(ctx, s.from.Applied)
-	if err != nil {
+func (s *SkillService) GiveOrg(ctx context.Context, account, org, id string, t skill.Target) error {
+	if _, err := s.signedInAs(ctx, account); err != nil {
 		return err
 	}
-	return s.skills.Retarget(ctx, as.Account(), org, id, t)
+	return s.skills.Retarget(ctx, account, org, id, t)
 }
 
 // RemoveOrg turns the organization's skill off for all.
-func (s *SkillService) RemoveOrg(ctx context.Context, org, id string) error {
-	as, err := skill.SignedIn(ctx, s.from.Applied)
-	if err != nil {
+func (s *SkillService) RemoveOrg(ctx context.Context, account, org, id string) error {
+	if _, err := s.signedInAs(ctx, account); err != nil {
 		return err
 	}
-	return s.skills.Unrefer(ctx, as.Account(), org, id)
+	return s.skills.Unrefer(ctx, account, org, id)
 }

@@ -1042,7 +1042,8 @@ export interface ReferredSkill {
     "body": string;
 
     /**
-     * State is "gone", "unread", or empty where the words were read.
+     * State is "gone", "denied", "unread", or empty where the words were
+     * read.
      */
     "state": string;
     "allBots": boolean;

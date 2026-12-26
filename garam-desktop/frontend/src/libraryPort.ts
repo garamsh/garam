@@ -212,6 +212,7 @@ export function libraryPort(
                 target: org.name,
                 added: !!kept,
                 bots: kept && (kept.allBots ? "all" : (kept.bots ?? [])),
+                accepted: kept?.version,
               };
             });
         } catch (error) {
@@ -269,7 +270,13 @@ export function libraryPort(
       // Anything else is for the person's own bots alone.
       if (!("bots" in to)) throw new Error("not offered");
       if (source.kind === "org")
-        return calls.addOrg(source.org, source.skill, sha256, target(to.bots));
+        return calls.addOrg(
+          account ?? "",
+          source.org,
+          source.skill,
+          sha256,
+          target(to.bots),
+        );
       return calls.addPreviewed(imported(source), sha256, target(to.bots));
     },
     preview: async (source) => {
@@ -334,18 +341,20 @@ export function libraryPort(
     retarget: (id, bots) => {
       const at = orgSkillOf(id);
       return at
-        ? calls.giveOrg(at.org, at.skill, target(bots))
+        ? calls.giveOrg(account ?? "", at.org, at.skill, target(bots))
         : calls.give(id, target(bots));
     },
     takeVersion: ({ id, sha256 }) => {
       const at = orgSkillOf(id);
       return at
-        ? calls.takeOrgVersion(at.org, at.skill, sha256)
+        ? calls.takeOrgVersion(account ?? "", at.org, at.skill, sha256)
         : calls.takeVersion(id, sha256);
     },
     remove: (id) => {
       const at = orgSkillOf(id);
-      return at ? calls.removeOrg(at.org, at.skill) : calls.remove(id);
+      return at
+        ? calls.removeOrg(account ?? "", at.org, at.skill)
+        : calls.remove(id);
     },
     bots: async () => {
       const all = (await answeredInTime(calls.participants())).filter(

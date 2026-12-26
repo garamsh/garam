@@ -297,6 +297,8 @@ export const en = {
   "error.skill.changed": "The text changed since you saw it. Read it again.",
   "error.skill.tooMany": "You keep as many skills as can be kept.",
   "error.skill.botFull": "A bot is given as many skills as it can take.",
+  "error.skill.botFullReferred":
+    "A bot is given as many skills as it can take, counting organization skills turned on on this PC by any account.",
   "error.skill.text":
     "This text can’t be a skill. A skill has a name of up to 100 characters and a text of up to 64 KB, with no hidden characters.",
   "error.skill.textLine": "Line {line} of the text holds a hidden character.",

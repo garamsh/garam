@@ -2,7 +2,13 @@ import { BotsTable, type Row, usePicked } from "@garam/design/bots/table";
 import { ScreenAction, ScreenHead } from "@garam/design/components/screen-head";
 import { Button } from "@garam/design/ui/button";
 import { type HeldAbout, useHeldScroll } from "@garam/design/hooks/use-held";
-import { PauseIcon, PlayIcon } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@garam/design/ui/dropdown-menu";
+import { EllipsisIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { PlaceTag } from "./BotProfile";
@@ -49,6 +55,7 @@ export function BotTable({
   changed,
   above,
   newBot,
+  remove,
   children,
 }: {
   title: string;
@@ -65,6 +72,8 @@ export function BotTable({
   above?: ReactNode;
   // Given where the screen makes bots.
   newBot?: () => void;
+  // Asks to delete a bot of this PC.
+  remove: (bot: Bot) => void;
   children?: ReactNode;
 }) {
   const scrolled = useHeldScroll(held);
@@ -118,17 +127,49 @@ export function BotTable({
     setWorking(false);
     changed();
   };
-  const start = () =>
-    void each(toStart, async (bot) => {
+  const startBots = (list: Bot[]) =>
+    void each(list, async (bot) => {
       await core.start(bot.name);
       return undefined;
     });
   // A pause waits for the task in hand, as Pause's first choice does.
-  const pause = () =>
-    void each(toPause, async (bot) => {
+  const pauseBots = (list: Bot[]) =>
+    void each(list, async (bot) => {
       const answer = await core.stop(bot.name, StopMode.StopAfterCurrent);
       return answer.afterCurrentUnsupported ? t("pause.tooOld") : undefined;
     });
+  // The one menu of a row, which its ⋯, a right click and a long press
+  // open. Only a bot of this PC has anything to do from here.
+  const menu = (row: BotRow) => {
+    const bot = row.bot;
+    if (!bot) return undefined;
+    const paused = bot.stopped || bot.stopping;
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            data-more
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("bots.actions", { name: row.name })}
+          >
+            <EllipsisIcon aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto min-w-44">
+          <DropdownMenuItem
+            disabled={working}
+            onSelect={() => (paused ? startBots : pauseBots)([bot])}
+          >
+            {t(paused ? "bots.start" : "botScreen.pauseButton")}
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={() => remove(bot)}>
+            {t("bots.delete")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  };
   return (
     <div className="relative flex min-h-0 flex-1">
       <div
@@ -161,6 +202,7 @@ export function BotTable({
                   row.where ?? (row.bot ? t("place.personalPc") : undefined),
                 pickable: !!row.bot,
                 works: row.works,
+                menu: menu(row),
               })),
             }))}
             chosen={chosen}
@@ -174,7 +216,7 @@ export function BotTable({
                     size="sm"
                     variant="outline"
                     disabled={working || !toStart.length}
-                    onClick={start}
+                    onClick={() => startBots(toStart)}
                   >
                     <PlayIcon aria-hidden />
                     {t("bots.start")}
@@ -183,7 +225,7 @@ export function BotTable({
                     size="sm"
                     variant="outline"
                     disabled={working || !toPause.length}
-                    onClick={pause}
+                    onClick={() => pauseBots(toPause)}
                   >
                     <PauseIcon aria-hidden />
                     {t("botScreen.pauseButton")}

@@ -501,9 +501,11 @@ team at the top.
 
 A bot is talked to in Chat alone
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)).
-Its details are one profile panel (`BotProfile.tsx`), opened beside the
-chat by the bot's name in the Chat header and beside the table by a row
-of Bots: its look, name, state, where it runs and which AI runs it, with
+A row of a bot of this PC ends in a ⋯, which a right click and a long
+press open too: Pause or Start, and Delete, which its profile asks
+about. Its details are one profile panel (`BotProfile.tsx`), opened
+beside the chat by the bot's name in the Chat header and beside the table
+by a row of Bots: its look, name, state, where it runs and which AI runs it, with
 who says so; Chat, which opens its
 chat; Check tasks now, which sends it a chat with a fixed instruction to
 look at its tasks, none of the owner's own words, so what it gives

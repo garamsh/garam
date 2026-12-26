@@ -34,7 +34,7 @@ export function MenuGroup({
     <>
       <p
         aria-hidden
-        className="px-3 pt-1 pb-1.5 text-xs leading-snug text-muted-foreground select-none"
+        className="px-3 pt-1 pb-1.5 text-caption leading-snug text-muted-foreground select-none"
       >
         {label}
       </p>

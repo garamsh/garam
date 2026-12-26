@@ -156,6 +156,8 @@ export function BotProfile({
   close,
   chat,
   quote,
+  removing,
+  asked: removeAsked,
   children,
 }: {
   core: Core;
@@ -170,6 +172,9 @@ export function BotProfile({
   chat?: () => void;
   // Puts words into the chat beside the profile.
   quote?: (words: string) => void;
+  // The list's row asked to delete the bot; asked says it was heard.
+  removing?: boolean;
+  asked?: () => void;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -192,6 +197,11 @@ export function BotProfile({
       left.current = undefined;
     };
   }, [asking === "delete"]);
+  useEffect(() => {
+    if (!removing) return;
+    setAsking("delete");
+    removeAsked?.();
+  }, [removing]);
   // A change of the bot waits for its task, as the core holds it.
   const [pending, setPending] = useState(false);
   useEffect(() => {

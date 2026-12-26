@@ -15,9 +15,6 @@ import type { Org } from "./OrgBadge";
 import { NESTS, UPPER } from "./shellMenu";
 import { useAccounts } from "./accounts";
 
-// The keys that open the search.
-const COMMANDS = "Ctrl+K";
-
 // The desktop's column: the shared menu with this app's words and the
 // lists its screens fold out under their rows.
 export function SpaceMenu({
@@ -145,7 +142,6 @@ export function SpaceMenu({
         }))}
         join={{ onSelect: join }}
         search={search}
-        shortcut={COMMANDS.replace("+", " ")}
         mine={items.filter((item) => UPPER.includes(item)).map(row)}
         organization={
           org ? items.filter((item) => !UPPER.includes(item)).map(row) : []

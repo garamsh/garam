@@ -461,19 +461,19 @@ export function Conversation({
               <HubAvatar id={other.id} size={CHAT_FACE} />
             </StatusFace>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <h1 className="truncate text-name">
+              <h1 className="truncate text-sm leading-5 font-semibold">
                 {profile ? (
                   <button
                     type="button"
                     onClick={profile}
                     aria-expanded={profiled}
                     title={t("conversation.profile")}
-                    className="-ml-1.5 flex max-w-full items-center gap-1 rounded-md px-1.5 font-name hover:bg-muted"
+                    className="-ml-1.5 flex max-w-full items-center gap-1 rounded-md px-1.5 hover:bg-muted"
                   >
                     <span className="truncate">{other.name}</span>
                   </button>
                 ) : (
-                  <span className="font-name">{other.name}</span>
+                  <span>{other.name}</span>
                 )}
               </h1>
               <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">

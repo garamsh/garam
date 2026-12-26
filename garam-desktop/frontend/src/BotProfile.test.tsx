@@ -636,7 +636,7 @@ test("the profile takes focus as it opens, Escape closes it and focus goes back 
   fireEvent.click(screen.getByRole("button", { name: "My bots" }));
   const name = await within(await screen.findByRole("table")).findByRole(
     "button",
-    { name: /reviewer/ },
+    { name: /^reviewer/ },
   );
   await user.click(name);
 
@@ -945,4 +945,18 @@ test("opens the bot's folders from the delete dialog", async () => {
 
   expect(core.openBotFolders).toHaveBeenCalledWith("reviewer");
   expect(core.deleteBot).not.toHaveBeenCalled();
+});
+
+test("Delete on a bot's row asks in that bot's profile", async () => {
+  const user = userEvent.setup();
+  render(<App core={fake(busy)} />);
+  fireEvent.click(screen.getByRole("button", { name: "My bots" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Menu of reviewer" }),
+  );
+  await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+
+  expect(
+    await screen.findByRole("alertdialog", { name: "Delete reviewer?" }),
+  ).toBeDefined();
 });

@@ -44,9 +44,12 @@ export interface TeamsPort {
   denied?: (org: string, teams: string[]) => Promise<ReadonlySet<string>>;
   // `doing` is the title of the page a bot or a person is at work on,
   // where the platform says it and the viewer may read the page.
+  // `label` is what the status's mark is called in place of its word.
   presence: (
     org: string,
-  ) => Promise<{ who: string; status: string; doing?: string }[]>;
+  ) => Promise<
+    { who: string; status: string; label?: string; doing?: string }[]
+  >;
   // What each person is on, by their ID: the title of one task under way
   // that the viewer may read. An app that reads none leaves it out.
   doing?: (org: string) => Promise<ReadonlyMap<string, string>>;

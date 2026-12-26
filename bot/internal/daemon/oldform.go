@@ -284,6 +284,18 @@ func (s *service) holdDefaultsLocked(o *object) {
 	}
 }
 
+// admitWrittenLocked admits what was written of the object whose old form
+// was admitted as old. A template that names no class takes old's: asked
+// anew, a class that is gone would give way to the daemon's default, whose
+// provider holds none of the Bot's files. s.mu is held.
+func (s *service) admitWrittenLocked(old *object, written []byte) (*object, error) {
+	held := s.objects[old.key()]
+	s.objects[old.key()] = old
+	defer s.restore(old.key(), held)
+
+	return s.admit(written)
+}
+
 // answered is o as the release before answers it: without what that release does not know.
 func answered(value manifest.Object) manifest.Object {
 	switch value := value.(type) {

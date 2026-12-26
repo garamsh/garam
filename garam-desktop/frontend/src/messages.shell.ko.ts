@@ -80,6 +80,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "봇이 앱에 맡긴 일을 마치는 중입니다. 계속 쓰셔도 됩니다.",
   "update.waiting":
     "열어 둔 창이나 보내고 있는 것이 끝나면 새 버전으로 바뀝니다.",
+  "update.copying": "데이터를 복사하는 중입니다…",
   "update.changing": "garam {version}(으)로 바꾸고 있습니다…",
   "update.unsaved.about":
     "지금 업데이트하면 Cowork에 쓴 글 가운데 저장하지 못한 것이 사라집니다.",

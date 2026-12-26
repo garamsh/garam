@@ -1220,22 +1220,28 @@ function Screens({ core }: { core: Core }) {
                             )}
                         </>
                       }
-                      action={
-                        active === "chat" ? (
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={t("chat.new")}
-                            title={t("chat.new")}
-                            aria-haspopup="dialog"
-                            onClick={() => {
+                      newChat={
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          className="text-muted-foreground"
+                          aria-label={t("chat.new")}
+                          title={t("chat.new")}
+                          aria-haspopup="dialog"
+                          onClick={() => {
+                            const ask = () => {
                               setFolded(false);
                               setFinding(true);
-                            }}
-                          >
-                            <PlusIcon aria-hidden />
-                          </Button>
-                        ) : active === "documents" ? (
+                            };
+                            if (shown === "chat") ask();
+                            else go("chat", ask);
+                          }}
+                        >
+                          <PlusIcon aria-hidden className="size-4" />
+                        </Button>
+                      }
+                      action={
+                        active === "documents" ? (
                           <>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>

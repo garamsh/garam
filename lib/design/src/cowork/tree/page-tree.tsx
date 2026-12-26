@@ -12,7 +12,9 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { pageTitle } from "./title";
+import { LitAbove } from "./lit-above";
 import {
+  useContext,
   type ComponentType,
   type KeyboardEvent,
   type ReactNode,
@@ -203,6 +205,9 @@ export function PageTree({
     run(p.id);
   };
 
+  const above = useContext(LitAbove);
+  // The row the tree lights: the open page, unless it is lit above.
+  const lit = current === above ? null : current;
   const parts = sections && shownSections(pages, sections.menu, current);
   // Every part's ID in the person's order, those hidden too.
   const order = sections
@@ -421,7 +426,7 @@ export function PageTree({
           style={{ paddingLeft: 12 + (depth - 1) * 20 }}
           className={cn(
             "group/item relative flex h-8 cursor-pointer items-center gap-2.5 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
-            current === p.id
+            lit === p.id
               ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
               : "text-sidebar-foreground hover:bg-sidebar-accent/60",
             dragging === p.id && "opacity-40",
@@ -435,8 +440,8 @@ export function PageTree({
           role="treeitem"
           aria-level={level}
           aria-expanded={kids.length ? unfolded : undefined}
-          aria-selected={current === p.id}
-          aria-current={current === p.id ? "page" : undefined}
+          aria-selected={lit === p.id}
+          aria-current={lit === p.id ? "page" : undefined}
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget) return;
             if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
@@ -839,8 +844,8 @@ export function PageTree({
           tabIndex={p.id === tabStop ? 0 : -1}
           aria-level={1}
           aria-expanded={unfolded}
-          aria-selected={current === p.id}
-          aria-current={current === p.id ? "page" : undefined}
+          aria-selected={lit === p.id}
+          aria-current={lit === p.id ? "page" : undefined}
           label={p.title || t("untitledFolder")}
           onOpen={() => onOpen(p.id)}
           onKeyDown={(e) => {
@@ -869,7 +874,7 @@ export function PageTree({
             )
           }
           className={cn(
-            current === p.id && "bg-sidebar-accent text-foreground",
+            lit === p.id && "bg-sidebar-accent text-foreground",
             dragging === p.id && "opacity-40",
             mark === "inside" && "bg-primary/10 ring-1 ring-primary/40",
             // The line between two parts stands in the gap above each.

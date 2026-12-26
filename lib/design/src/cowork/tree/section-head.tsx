@@ -13,7 +13,7 @@ import { MenuEntries } from "../page/menu-entries";
 import type { MenuEntry } from "../page/more";
 
 const BUTTON =
-  "flex size-[1.625rem] items-center justify-center rounded text-muted-foreground hover:bg-muted data-[state=open]:bg-muted data-[state=open]:text-foreground touch:size-11";
+  "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted data-[state=open]:bg-muted data-[state=open]:text-foreground touch:size-11";
 
 // The title line of a part of the menu: its name, what may be made in
 // it behind +, and what may be done with it behind ⋯, which the right
@@ -85,7 +85,7 @@ export function SectionHead({
       onClick={onOpen}
       onKeyDown={onKeyDown}
       className={cn(
-        "group/item relative mt-3.5 flex h-8 items-center gap-1 rounded-lg pr-1 pl-3 text-xs font-[550] text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
+        "group/item relative mt-3 flex min-h-8 items-center gap-1 rounded-lg pr-1 pl-3 text-xs font-[550] text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:min-h-11",
         onOpen &&
           "cursor-pointer hover:bg-sidebar-accent hover:text-foreground has-data-[state=open]:bg-sidebar-accent has-data-[state=open]:text-foreground",
         className,

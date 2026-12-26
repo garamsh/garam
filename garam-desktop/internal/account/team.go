@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
@@ -32,6 +34,7 @@ type Team struct {
 type TeamBot struct {
 	ID   string
 	Name string
+	Look *document.Look
 }
 
 // Presence is the status a member or a bot last reported.
@@ -144,7 +147,7 @@ func (c *Client) TeamBots(ctx context.Context, org string) ([]TeamBot, error) {
 		return nil, refusal(registered.HTTPResponse, registered.Body)
 	}
 	for _, b := range registered.JSON200.Bots {
-		bots = append(bots, TeamBot{ID: b.Grn, Name: b.Name})
+		bots = append(bots, TeamBot{ID: b.Grn, Name: b.Name, Look: answeredLook(b.Look)})
 	}
 	placed, err := c.ChatBots(ctx, org)
 	// A garam of before has no such route, and one that may not chat is

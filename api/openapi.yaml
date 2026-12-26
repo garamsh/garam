@@ -6797,6 +6797,46 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/look:
+    put:
+      operationId: setBotLook
+      tags: [registration]
+      summary: Set how a registered bot is drawn. Requires being its owner.
+      description: >-
+        The desktop sends the look it draws the bot with, one the person
+        never chose among them, so that whoever may read the
+        registration draws the same face (ADR-0403). It replaces the
+        one kept, and nothing is decided by it. Allowed while the
+        registration is `requested` or `active`. A garam of before
+        answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotLook'
+      responses:
+        '200':
+          description: The registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}/mail:
     post:
       operationId: sendRegisteredBotMail
@@ -13877,6 +13917,13 @@ paths:
         answers 404 `cowork.origin` as one that does not exist does.
         A bot that gives a task to anyone but itself presents a
         token for `iam:message.send` beside `iam:document.write`.
+        A bot its organization runs has no owner to manage a task
+        without `parent` (garam-server ADR-0434): the one person whose
+        chat turns it holds manages it and is its `requested_by`. With
+        no such turn it is 400 `cowork.no_manager`, with turns of more
+        than one person 409 `cowork.many_askers`, and where that
+        person is not an active member who may make a page 403
+        `cowork.asker`.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -18674,7 +18721,13 @@ components:
         `listed`, each a DNS name in the form of a Bot's
         `permissions.egress`. A bot that names hosts of its own reaches
         those of them that are here, and one that names none reaches
-        them all. Empty under `listed`, no bot reaches any. A list sent
+        them all. Empty under `listed`, no bot reaches any. `listed`
+        covers every address a bot reaches: a screen target keeps the
+        hosts that are here alone, and a tool or service whose server,
+        or token endpoint, is on another host is left out of what the
+        cluster is given, and a declaration naming one is refused. For
+        a tool or service, garam's own hosts and those of the app
+        servers its operator configured need not be here. A list sent
         takes the place of the one before. Absent from a garam that has
         no such setting.
     CoworkDefaultRole:
@@ -21149,6 +21202,8 @@ components:
           $ref: '#/components/schemas/BotIsolation'
         ai:
           $ref: '#/components/schemas/BotAI'
+        look:
+          $ref: '#/components/schemas/BotLook'
         notice:
           type: string
           description: >-
@@ -26032,6 +26087,8 @@ components:
           description: Their nickname or the bot's name, empty where neither is kept.
         bot:
           type: boolean
+        look:
+          $ref: '#/components/schemas/BotLook'
     CoworkMeeting:
       type: object
       required: [id, room, page, pagePath, name, startedBy, startedAt]

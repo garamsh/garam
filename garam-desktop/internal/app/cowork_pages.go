@@ -63,6 +63,9 @@ type OrgPages interface {
 	OrgQueryPageView(ctx context.Context, org, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error)
 	OrgCreateFolder(ctx context.Context, org, parent, after string) (document.CoworkPage, error)
 	OrgSearchPages(ctx context.Context, org, under, query string) ([]document.CoworkPage, error)
+	OrgTemplates(ctx context.Context, org string) ([]document.CoworkPage, error)
+	OrgSaveTemplate(ctx context.Context, org, id string) (document.CoworkPage, error)
+	OrgStartTemplate(ctx context.Context, org, template, parent, after string) (document.CoworkPage, error)
 }
 
 // CoworkMenus keeps how the menu of the person's own Cowork stands.
@@ -200,6 +203,32 @@ func (s *CoworkPageService) Create(ctx context.Context, space, parent, after str
 	return s.written(func() (document.CoworkPage, error) {
 		return s.own.CreatePage(ctx, participant.OwnerID, parent, after)
 	})
+}
+
+// Templates answers the templates of an organization the person may
+// read, without their bodies. The person's own space keeps none yet.
+func (s *CoworkPageService) Templates(ctx context.Context, space string) ([]document.CoworkPage, error) {
+	if space == "" {
+		return []document.CoworkPage{}, nil
+	}
+	return s.orgs.OrgTemplates(ctx, space)
+}
+
+// SaveTemplate makes a template of an organization's page.
+func (s *CoworkPageService) SaveTemplate(ctx context.Context, space, id string) (document.CoworkPage, error) {
+	if space == "" {
+		return document.CoworkPage{}, cowork.ErrTemplate
+	}
+	return s.orgs.OrgSaveTemplate(ctx, space, id)
+}
+
+// StartTemplate makes a page of an organization from a template, under
+// parent after the sibling after.
+func (s *CoworkPageService) StartTemplate(ctx context.Context, space, template, parent, after string) (document.CoworkPage, error) {
+	if space == "" {
+		return document.CoworkPage{}, cowork.ErrTemplate
+	}
+	return s.orgs.OrgStartTemplate(ctx, space, template, parent, after)
 }
 
 // CreateFolder makes a blank folder under parent, the top where empty,

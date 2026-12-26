@@ -80,6 +80,7 @@ export const shellEn = {
     "Finishing what your bots asked of the app. You can go on working.",
   "update.waiting":
     "It changes once what you have open or are sending is done.",
+  "update.copying": "Copying your data…",
   "update.changing": "Changing to garam {version}…",
   "update.unsaved.about":
     "If you update now, what you wrote in Cowork that couldn’t be saved is gone.",

@@ -35,7 +35,12 @@ export type Word =
   | "readOnlyWhy"
   | "ownerNamed"
   | "empty"
-  | "fromTemplate"
+  | "ownTemplates"
+  | "builtinTemplates"
+  | "allTemplates"
+  | "newTemplate"
+  | "template.folder"
+  | `template.${"meeting" | "todo" | "project" | "folder" | "weekly"}.about`
   | "templateFailed"
   | `template.${"replace" | "replaceYes" | "keep"}`
   | "templateUnsaved"

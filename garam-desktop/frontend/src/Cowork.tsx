@@ -63,6 +63,7 @@ import {
   type CoworkMenuState,
   type MoveEffect,
 } from "./coworkCore";
+import { drawnPerson } from "./drawnPerson";
 import { Trash } from "./CoworkDesk";
 import { skillsPort, useSkills, useSkillsEnv } from "./skillsPort";
 import { FilesPane, HomePane } from "./CoworkHomePane";
@@ -803,10 +804,7 @@ function SpaceCowork({
   // Whom a page may name: the space's people and bots, and those the
   // open page may be shared with.
   const named = new Map(
-    (people.data ?? []).map((one) => [
-      one.id,
-      { id: one.id, name: one.name, bot: one.bot },
-    ]),
+    (people.data ?? []).map((one) => [one.id, drawnPerson(one)]),
   );
   for (const r of sharing?.recipients ?? [])
     if (!named.has(r.id))

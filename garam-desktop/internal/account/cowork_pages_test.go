@@ -129,3 +129,30 @@ func TestOrgRestorePage_ReadsABare404AsAServerWithoutTheRoute(t *testing.T) {
 	assert.Equal(t, "server.unsupported", code, "%v", err)
 	assert.False(t, errorx.IsKind(err, errorx.KindUnavailable))
 }
+
+func TestOrgTemplates_ReadsEveryPageOfTheList(t *testing.T) {
+	api := &coworkAPI{}
+
+	found, err := api.client(t).OrgTemplates(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"/Visit", "/Weekly"}, titled(found))
+}
+
+func TestOrgSaveTemplate_NamesThePageItIsMadeOfAndNothingElse(t *testing.T) {
+	api := &coworkAPI{}
+
+	_, err := api.client(t).OrgSaveTemplate(t.Context(), "acme", "a")
+
+	require.NoError(t, err)
+	assert.Equal(t, []map[string]any{{"templateOf": "a"}}, api.drafted)
+}
+
+func TestOrgStartTemplate_NamesTheTemplateAndWhereThePageStands(t *testing.T) {
+	api := &coworkAPI{}
+
+	_, err := api.client(t).OrgStartTemplate(t.Context(), "acme", "t1", "a", "b")
+
+	require.NoError(t, err)
+	assert.Equal(t, []map[string]any{{"fromTemplate": "t1", "parent": "a", "after": "b"}}, api.drafted)
+}

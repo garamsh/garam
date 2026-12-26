@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
@@ -163,6 +164,28 @@ func (p RegisteredBots) SetAI(ctx context.Context, org, slug string, ai register
 		return time.Time{}, errorx.New(errorx.KindUnavailable, "the API answered the registration without its AI")
 	}
 	return *resp.JSON200.Ai.ReportedAt, nil
+}
+
+// SetLook implements registeredbot.Platform.
+func (p RegisteredBots) SetLook(ctx context.Context, org, slug string, look participant.Drawn) error {
+	api, err := p.Client.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.SetBotLookWithResponse(ctx, org, slug, platformsdk.BotLook{
+		Color: look.Color, Head: worn(look.Head), Face: worn(look.Face), Tool: worn(look.Tool),
+	})
+	if err != nil {
+		return errorx.Wrap(err, "tell the organization how the bot is drawn", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		err := refusal(resp.HTTPResponse, resp.Body)
+		if code, _, ok := errorx.CodeOf(err); ok && code == codeUnsupported {
+			return registeredbot.ErrUntold
+		}
+		return err
+	}
+	return nil
 }
 
 // bot is a client presenting the delegated token of the registered bot

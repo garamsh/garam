@@ -575,7 +575,9 @@ pressed.
    no name in the file system for another program to open. Nothing of
    the view is written to disk or a log, because a personal page's words
    are not. A field for a secret is never in it. The launcher passes the
-   descriptor on (`GARAM_HANDOVER`) and reads nothing from it.
+   descriptor on (`GARAM_HANDOVER`) and reads nothing from it. Where the
+   launcher has not said `begins` after 3 seconds, the picture says that
+   the data is being copied, until it does.
 4. **The new version shows itself.** The launcher copies the data and
    starts the version, which migrates it, opens its window on the same
    view and says over the pair that its page is drawn. Then the old

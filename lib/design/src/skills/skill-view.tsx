@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 
+import { cn } from "../lib/utils";
 import { SettingsList, SettingsRow, SettingsTile } from "../settings/frame";
 import {
   Breadcrumb,
@@ -156,6 +157,7 @@ export function SkillView({
   notice,
   children,
   foot,
+  className,
 }: {
   // The screens above this one, each with the way back to it.
   crumbs: { label: string; go: () => void }[];
@@ -175,13 +177,19 @@ export function SkillView({
   children?: ReactNode;
   // What stands under the text.
   foot?: ReactNode;
+  className?: string;
 }) {
   const { t } = useEnv();
   const [licensed, setLicensed] = useState(false);
   const { license } = origin;
   const rows = unchecked || left > 0 || used || origin.kind !== "own";
   return (
-    <div className="mx-auto w-full max-w-220 pt-3 pb-16 max-md:pt-4">
+    <div
+      className={cn(
+        "mx-auto w-full max-w-220 pt-3 pb-16 max-md:pt-4",
+        className,
+      )}
+    >
       <Breadcrumb>
         <BreadcrumbList>
           {crumbs.map((crumb) => (

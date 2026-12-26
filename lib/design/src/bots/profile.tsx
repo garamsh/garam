@@ -1,7 +1,18 @@
-import { MonitorIcon, ServerIcon } from "lucide-react";
-import type { ComponentProps, ReactNode, Ref } from "react";
+import { ChevronLeftIcon, MonitorIcon, ServerIcon } from "lucide-react";
+import { type ComponentProps, type ReactNode, type Ref, useState } from "react";
 
 import { PanelFrame, PanelHead } from "../chat/panel";
+import { PAGE_TAB, PAGE_TABS } from "../components/page-tabs";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "../ui/breadcrumb";
+import { Button } from "../ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { useEnv } from "./env";
 
 // A PC, or a cluster of the organization.
@@ -106,6 +117,112 @@ export function ProfileTop({
           {actions}
         </div>
       )}
+    </div>
+  );
+}
+
+export type BotTab = "doing" | "skills" | "settings";
+
+// A bot's own page: its head, and under it the tabs. What each tab holds
+// is the app's.
+export function BotPage({
+  avatar,
+  name,
+  about,
+  back,
+  actions,
+  doing,
+  skills,
+  settings,
+  tab,
+  show,
+}: {
+  // The bot drawn at 52 pixels.
+  avatar: ReactNode;
+  name: string;
+  about?: string;
+  // The screen above this one.
+  back?: { label: string; go: () => void };
+  // What can be done with the bot, at the head's end.
+  actions?: ReactNode;
+  doing: ReactNode;
+  // Drawn while another tab shows too, and says how many it lists.
+  skills: (counted: (count: number) => void) => ReactNode;
+  settings: ReactNode;
+  // The tab that shows, where the app keeps that.
+  tab?: BotTab;
+  show?: (tab: BotTab) => void;
+}) {
+  const { t } = useEnv();
+  const [own, setOwn] = useState<BotTab>("doing");
+  const [count, setCount] = useState<number>();
+  const here = tab ?? own;
+  const move = (next: string) => (show ?? setOwn)(next as BotTab);
+  return (
+    <div className="px-4 pb-16 md:px-10 md:pt-10">
+      <div className="mx-auto w-full max-w-220">
+        {back && (
+          <>
+            <div className="-mx-4 flex h-13 items-center gap-1.5 border-b pr-1.5 pl-1 md:hidden">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-11"
+                aria-label={back.label}
+                onClick={back.go}
+              >
+                <ChevronLeftIcon aria-hidden />
+              </Button>
+              <span className="min-w-0 flex-1 truncate text-base font-semibold">
+                {name}
+              </span>
+            </div>
+            <Breadcrumb className="mb-3.5 max-md:hidden">
+              <BreadcrumbList>
+                <BreadcrumbItem>
+                  <BreadcrumbLink asChild>
+                    <button type="button" onClick={back.go}>
+                      {back.label}
+                    </button>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbPage>{name}</BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+          </>
+        )}
+        <header className="mb-4 flex flex-wrap items-center gap-3.5 max-md:my-4">
+          {avatar}
+          <div className="min-w-0 flex-1 basis-40">
+            <h1 className="screen-title break-words md:leading-8">{name}</h1>
+            {about && (
+              <p className="text-sm break-words text-muted-foreground">
+                {about}
+              </p>
+            )}
+          </div>
+          {actions}
+        </header>
+        <Tabs value={here} onValueChange={move} className="gap-6 max-md:gap-4">
+          <TabsList variant="line" className={PAGE_TABS}>
+            {(["doing", "skills", "settings"] as const).map((one) => (
+              <TabsTrigger key={one} value={one} className={PAGE_TAB}>
+                {t(`botProfile.${one}`)}
+                {one === "skills" && count !== undefined && ` ${count}`}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value="doing">{doing}</TabsContent>
+          {/* Kept while hidden, so that the tab has its count. */}
+          <TabsContent value="skills" forceMount hidden={here !== "skills"}>
+            {skills(setCount)}
+          </TabsContent>
+          <TabsContent value="settings">{settings}</TabsContent>
+        </Tabs>
+      </div>
     </div>
   );
 }

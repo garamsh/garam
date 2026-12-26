@@ -226,6 +226,9 @@ export const botsEn = {
   "isolation.mixedUnreadable":
     "Couldn’t tell whether it has handled several organizations’ material: {reason}",
   "work.tab": "Work",
+  "botProfile.doing": "Doing",
+  "botProfile.skills": "Skills",
+  "botProfile.settings": "Settings",
   "botProfile.title": "Profile",
   "botProfile.label": "Profile of {name}",
   "botProfile.close": "Close",

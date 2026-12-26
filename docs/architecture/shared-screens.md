@@ -71,10 +71,12 @@ own.
 `skills/` also holds the screen a person browses and adds skills on,
 over a `LibraryPort` (`skills/library-port.ts`) no app mounts yet.
 
-**Decided, not built:** two more are drawn here. `skills/` gains the
-"Skills" tab of a bot and of a team
-([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
-`chat/` gains the card a bot asks with, which the Inbox draws too
+`skills/` draws the "Skills" tab of a bot and of a team as well
+(`bot-skills.tsx`, `team-skills.tsx`), over a `BotSkillsPort` and the
+`SkillsPort`; the apps mount neither yet.
+
+**Decided, not built:** one more is drawn here. `chat/` gains the card a
+bot asks with, which the Inbox draws too
 ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
 
 ## Rationale

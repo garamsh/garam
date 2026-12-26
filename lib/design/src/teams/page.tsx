@@ -9,6 +9,8 @@ import {
 } from "../ui/breadcrumb";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
+import { PAGE_TAB, PAGE_TABS } from "../components/page-tabs";
 import { ChevronLeftIcon } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 
@@ -53,7 +55,12 @@ export function TeamPage({
   // A message to this team was just sent.
   mailed: boolean;
 }) {
-  const { t, menu, giveTask: GiveTask, seats } = useEnv();
+  const { t, menu, giveTask: GiveTask, seats, skills } = useEnv();
+  const [tab, setTab] = useHanded<"members" | "skills">(
+    `team.tab ${team.id}`,
+    "members",
+  );
+  const [skillCount, setSkillCount] = useState<number>();
   // The button a task is being written from.
   const [writing, setWriting] = useState<HTMLElement>();
   const [given, setGiven] = useState(false);
@@ -94,114 +101,8 @@ export function TeamPage({
     held.size === 0 &&
     waiting.length === 0 &&
     seats?.failure === undefined;
-  return (
-    <div data-team-page className="flex grow flex-col gap-7 max-md:gap-5.5">
-      {/* On a phone the way up is one bar, with the team's menu. */}
-      <div
-        data-own-bar={menu ? "" : undefined}
-        className="-mx-4 -mb-1.5 flex h-13 shrink-0 items-center gap-1.5 border-b pr-1.5 pl-1 md:hidden"
-        onContextMenu={openMore}
-      >
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-11"
-          aria-label={t("team.back", { name: parent?.name ?? t("menu.teams") })}
-          onClick={() => open(parent)}
-        >
-          <ChevronLeftIcon aria-hidden />
-        </Button>
-        <span className="min-w-0 flex-1 truncate text-base font-semibold">
-          {parent?.name ?? t("menu.teams")}
-        </span>
-        <TeamMenu team={team} work={work} ask={ask} />
-      </div>
-      <header className="flex flex-col gap-3.5">
-        <Breadcrumb className="max-md:hidden">
-          <BreadcrumbList>
-            {[undefined, ...work.tree.above(team)].map((one) => (
-              <Fragment key={one?.id ?? ""}>
-                <BreadcrumbItem>
-                  <BreadcrumbLink asChild>
-                    <button type="button" onClick={() => open(one)}>
-                      {one?.name ?? t("menu.teams")}
-                    </button>
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator />
-              </Fragment>
-            ))}
-            <BreadcrumbItem>
-              <BreadcrumbPage>{team.name}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        {/* A phone's menu is in the bar above, not beside the title. */}
-        <div
-          onContextMenu={(event) =>
-            openMore(event, event.currentTarget.closest("[data-team-page]"))
-          }
-          className="group/head flex items-start gap-3 max-md:flex-wrap max-md:gap-x-2.5 max-md:gap-y-4"
-        >
-          <div className="flex min-w-0 flex-1 flex-col gap-2 max-md:basis-full">
-            <h1
-              ref={title}
-              tabIndex={-1}
-              className="screen-title break-words outline-none focus-visible:ring-0 max-md:text-2xl md:leading-8.75"
-            >
-              {team.name}
-            </h1>
-            {team.about && (
-              <p className="text-sm text-muted-foreground">{team.about}</p>
-            )}
-          </div>
-          {/* The mockup draws no menu here: it shows under the pointer
-              and to the keyboard, and a right click opens it. */}
-          <div className="opacity-0 group-hover/head:opacity-100 focus-within:opacity-100 has-data-[state=open]:opacity-100 touch:opacity-100 max-md:hidden">
-            <TeamMenu team={team} work={work} ask={ask} />
-          </div>
-          {GiveTask && (
-            <Button
-              variant="outline"
-              size="lg"
-              className="h-9.25 px-3.5 max-md:h-10 max-md:flex-1"
-              disabled={roll.state !== "read"}
-              onClick={(event) => {
-                setGiven(false);
-                setWriting(event.currentTarget);
-              }}
-            >
-              {t("team.task.action")}
-            </Button>
-          )}
-          <Button
-            size="lg"
-            className="h-9.25 bg-foreground px-3.5 text-background hover:bg-foreground/85 max-md:h-10 max-md:flex-1"
-            onClick={() => ask({ kind: "mail", team })}
-          >
-            {t("team.mail.action")}
-          </Button>
-        </div>
-      </header>
-      {GiveTask && (
-        <GiveTask
-          team={team}
-          candidates={candidates}
-          on={writing}
-          close={() => setWriting(undefined)}
-          given={() => setGiven(true)}
-        />
-      )}
-      {given && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("team.task.given")}
-        </p>
-      )}
-      {mailed && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("team.mail.sent")}
-        </p>
-      )}
+  const members = (
+    <>
       {under.length > 0 && (
         <section className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
@@ -312,6 +213,146 @@ export function TeamPage({
           </div>
         )}
       </section>
+    </>
+  );
+  return (
+    <div data-team-page className="flex grow flex-col gap-7 max-md:gap-5.5">
+      {/* On a phone the way up is one bar, with the team's menu. */}
+      <div
+        data-own-bar={menu ? "" : undefined}
+        className="-mx-4 -mb-1.5 flex h-13 shrink-0 items-center gap-1.5 border-b pr-1.5 pl-1 md:hidden"
+        onContextMenu={openMore}
+      >
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11"
+          aria-label={t("team.back", { name: parent?.name ?? t("menu.teams") })}
+          onClick={() => open(parent)}
+        >
+          <ChevronLeftIcon aria-hidden />
+        </Button>
+        <span className="min-w-0 flex-1 truncate text-base font-semibold">
+          {parent?.name ?? t("menu.teams")}
+        </span>
+        <TeamMenu team={team} work={work} ask={ask} />
+      </div>
+      <header className="flex flex-col gap-3.5">
+        <Breadcrumb className="max-md:hidden">
+          <BreadcrumbList>
+            {[undefined, ...work.tree.above(team)].map((one) => (
+              <Fragment key={one?.id ?? ""}>
+                <BreadcrumbItem>
+                  <BreadcrumbLink asChild>
+                    <button type="button" onClick={() => open(one)}>
+                      {one?.name ?? t("menu.teams")}
+                    </button>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+              </Fragment>
+            ))}
+            <BreadcrumbItem>
+              <BreadcrumbPage>{team.name}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        {/* A phone's menu is in the bar above, not beside the title. */}
+        <div
+          onContextMenu={(event) =>
+            openMore(event, event.currentTarget.closest("[data-team-page]"))
+          }
+          className="group/head flex items-start gap-3 max-md:flex-wrap max-md:gap-x-2.5 max-md:gap-y-4"
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-2 max-md:basis-full">
+            <h1
+              ref={title}
+              tabIndex={-1}
+              className="screen-title break-words outline-none focus-visible:ring-0 max-md:text-2xl md:leading-8.75"
+            >
+              {team.name}
+            </h1>
+            {team.about && (
+              <p className="text-sm text-muted-foreground">{team.about}</p>
+            )}
+          </div>
+          {/* The mockup draws no menu here: it shows under the pointer
+              and to the keyboard, and a right click opens it. */}
+          <div className="opacity-0 group-hover/head:opacity-100 focus-within:opacity-100 has-data-[state=open]:opacity-100 touch:opacity-100 max-md:hidden">
+            <TeamMenu team={team} work={work} ask={ask} />
+          </div>
+          {GiveTask && (
+            <Button
+              variant="outline"
+              size="lg"
+              className="h-9.25 px-3.5 max-md:h-10 max-md:flex-1"
+              disabled={roll.state !== "read"}
+              onClick={(event) => {
+                setGiven(false);
+                setWriting(event.currentTarget);
+              }}
+            >
+              {t("team.task.action")}
+            </Button>
+          )}
+          <Button
+            size="lg"
+            className="h-9.25 bg-foreground px-3.5 text-background hover:bg-foreground/85 max-md:h-10 max-md:flex-1"
+            onClick={() => ask({ kind: "mail", team })}
+          >
+            {t("team.mail.action")}
+          </Button>
+        </div>
+      </header>
+      {GiveTask && (
+        <GiveTask
+          team={team}
+          candidates={candidates}
+          on={writing}
+          close={() => setWriting(undefined)}
+          given={() => setGiven(true)}
+        />
+      )}
+      {given && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("team.task.given")}
+        </p>
+      )}
+      {mailed && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("team.mail.sent")}
+        </p>
+      )}
+      {skills ? (
+        <Tabs
+          value={tab}
+          onValueChange={(next) => setTab(next as typeof tab)}
+          className="-mt-3 gap-6 max-md:gap-4"
+        >
+          <TabsList variant="line" className={PAGE_TABS}>
+            <TabsTrigger value="members" className={PAGE_TAB}>
+              {t("team.members")}
+              {roll.state === "read" && ` ${roll.members.length}`}
+            </TabsTrigger>
+            <TabsTrigger value="skills" className={PAGE_TAB}>
+              {t("team.skills")}
+              {skillCount !== undefined && ` ${skillCount}`}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent
+            value="members"
+            className="flex flex-col gap-7 max-md:gap-5.5"
+          >
+            {members}
+          </TabsContent>
+          {/* Kept while hidden, so that the tab has its count. */}
+          <TabsContent value="skills" forceMount hidden={tab !== "skills"}>
+            {skills(team, setSkillCount)}
+          </TabsContent>
+        </Tabs>
+      ) : (
+        members
+      )}
     </div>
   );
 }

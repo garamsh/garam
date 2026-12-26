@@ -1,3 +1,4 @@
+import type { AnsweredLook } from "../lib/bot-look";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { BotStatus } from "../components/status-mark";
@@ -15,6 +16,8 @@ export interface Person {
   you?: boolean;
   // Who registered a bot a person runs.
   owner?: string;
+  // The look garam answered with a bot, which goes before the app's own.
+  look?: AnsweredLook | null;
   // Only a bot is ever at work.
   status?: BotStatus;
   // What the status's mark is called, where the app says why it stands.
@@ -86,6 +89,7 @@ export function useTeams(port: TeamsPort, org: string) {
               id: one.id,
               name: one.name,
               owner: one.owner,
+              look: one.look,
               bot: true,
             })),
           ],

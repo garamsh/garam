@@ -58,6 +58,8 @@ func TestSandbox_TheWorkFoldersConfigurationIsReadOnly(t *testing.T) {
 	for _, script := range []string{
 		"echo x >> " + work + "/.git/config",
 		"echo x > " + work + "/.git/hooks/pre-commit",
+		"mv " + work + "/.git " + work + "/.old",
+		"mv " + work + " " + work + ".old",
 	} {
 		if code, _ := run(t, p, "work", "sh", "-c", script); code == 0 {
 			t.Errorf("%s: exit 0, want a refusal", script)

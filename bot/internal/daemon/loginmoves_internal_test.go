@@ -124,7 +124,7 @@ func (p *movePlace) open(t *testing.T) *LoginMoves {
 	store := accounts.Open(nil).WithLogins(AccountsDir(p.state), filepath.Join(p.state, "logins"))
 	require.NoError(t, store.Adopt(p.whole))
 	m, err := NewLoginMoves(LoginMovesOptions{
-		StateDir: p.state, Accounts: store, Whole: p.whole, Own: map[string]string{hostworkspace.ClaudeHarness: p.own, "opencode": t.TempDir()},
+		StateDir: p.state, Accounts: store, Whole: p.whole, Own: map[string]string{hostworkspace.ClaudeHarness: p.own},
 		Provider: p.k, Isolated: p.isolated, Retry: 10 * time.Millisecond,
 		Shown: func(string, string) error {
 			p.mu.Lock()
@@ -333,11 +333,6 @@ func TestLoginMoves_AnAccountsFolderLeftBehindIsCopiedFromAndKept(t *testing.T) 
 	require.DirExists(t, left)
 }
 
-func TestLoginMoves_KnowsTheEngineThatKeepsItsLoginAmongItsConversations(t *testing.T) {
-	m := newMovePlace(t).open(t)
-	assert.True(t, m.OwnLogin("opencode"))
-	assert.False(t, m.OwnLogin("claude-code"))
-	assert.False(t, m.OwnLogin("codex"))
-	assert.False(t, m.OwnLogin("antigravity"))
-	assert.Empty(t, m.Ready("gb-ada", "ada", "opencode", "default"), "nothing of it is copied")
+func TestLoginMoves_CopiesNothingOfAnEngineThatRunsOnAKeyAlone(t *testing.T) {
+	assert.Empty(t, newMovePlace(t).open(t).Ready("gb-ada", "ada", "opencode", ""))
 }

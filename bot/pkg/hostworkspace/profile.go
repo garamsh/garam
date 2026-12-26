@@ -51,7 +51,7 @@ type Profile struct {
 	WorkHosts []string
 	// Account is how the engine shares one login folder among workspaces that each have an engine
 	// folder of their own (bot ADR 0109). Nil, the engine keeps its login among its conversations or
-	// where no sandbox shows it, and has no such folder.
+	// where no sandbox shows it, has no such folder, and no workspace is given its login (bot ADR 0138).
 	Account *AccountLogin
 	// Records is how the engine keeps the records of its runs apart by their working folder, one of
 	// the guest helper's kinds. Empty, it keeps them where they cannot be told apart.
@@ -186,8 +186,9 @@ var Profiles = map[string]Profile{
 		},
 		Records: guest.RecordsByFile,
 	},
-	// opencode keeps its login in its data folder; its configuration folder, ~/.config/opencode, is
-	// not bound at all.
+	// opencode keeps its login in the database of its conversations, so a workspace has a folder of its
+	// own there and no login (bot ADR 0138). Its configuration folder, ~/.config/opencode, is not bound
+	// at all.
 	"opencode": {
 		Login: ".local/share/opencode",
 		Hosts: []string{"opencode.ai", "models.dev"},
@@ -196,6 +197,10 @@ var Profiles = map[string]Profile{
 	// until its login is settled (garam#2635), and ~/.gemini is not bound.
 	"antigravity": {},
 }
+
+// KeyOnly reports whether the engine runs on a model key, or a model that needs none, alone: it keeps its
+// login in a folder of the person's, which no workspace is given (bot ADR 0138).
+func (p Profile) KeyOnly() bool { return p.Login != "" && p.Account == nil }
 
 // dataHome is the XDG base folder Profile.Login names an engine's data folder below: the person's
 // $XDG_DATA_HOME, which defaults to it.

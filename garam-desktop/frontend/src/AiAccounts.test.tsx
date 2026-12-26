@@ -17,7 +17,7 @@ import {
   type LoginAnswer,
   LoginState,
 } from "./place";
-import type { ShownAccount } from "./accounts";
+import { ENGINES, type ShownAccount } from "./accounts";
 import { LanguageProvider } from "./i18n";
 import { AccountsProvider, SignInNeeded } from "./SignIns";
 import { stubCore } from "./stubCore";
@@ -810,6 +810,41 @@ test("a message that waits for a model key or its engine says so in one line", (
   }
 });
 
+test("a message to a bot that runs on a model key alone says why it waits and what to do", () => {
+  render(
+    <Transcript
+      entries={
+        [
+          {
+            id: "1",
+            sender: "me",
+            recipient: "jin",
+            body: "an earlier message",
+            task: "done",
+          },
+          {
+            id: "2",
+            sender: "me",
+            recipient: "jin",
+            body: "hi",
+            task: "pending",
+            reason: "noModelKey",
+          },
+        ] as never
+      }
+      left="jin"
+      names={(id) => id}
+      keyAlone
+    />,
+  );
+  expect(screen.getByText("an earlier message")).toBeDefined();
+  expect(
+    screen.getByText(
+      "Waiting: this bot runs on a model key alone. Choose its model and give it that model’s key",
+    ),
+  ).toBeDefined();
+});
+
 test("an engine that could not be read keeps its card, and can be tried again", async () => {
   let broken = true;
   await show(
@@ -1112,7 +1147,7 @@ test("reads the accounts again once a sign-in is given up", async () => {
   await act(async () => ended(session("cancelled")));
 
   // Each engine once.
-  expect(listAccounts.mock.calls.length).toBe(before + 3);
+  expect(listAccounts.mock.calls.length).toBe(before + ENGINES.length);
 });
 
 test("says in one line that a folder did not open", async () => {

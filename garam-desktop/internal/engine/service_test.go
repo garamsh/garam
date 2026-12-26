@@ -36,6 +36,7 @@ func TestList_AnswersTheCatalogWithWhatThisPCHolds(t *testing.T) {
 	assert.Equal(t, engine.SignIn{Kind: engine.SignInPlace}, got[0].SignIn,
 		"Claude Code signs in through the daemon")
 	assert.Equal(t, engine.SignIn{Kind: engine.SignInCommand, Command: "codex login"}, got[1].SignIn)
+	assert.Equal(t, engine.SignIn{Kind: engine.SignInKey}, got[2].SignIn, "opencode is given no login (bot ADR 0138)")
 	assert.Equal(t, engine.Default, got[0].ID)
 }
 
@@ -66,6 +67,14 @@ func TestHasModel_AcceptsNoneAndTheEnginesOwnAndRefusesTheRest(t *testing.T) {
 	assert.False(t, claude.HasModel("gpt-9"))
 	assert.True(t, codex.HasModel(""))
 	assert.False(t, codex.HasModel("claude-opus-5-5"), "an engine that lists none offers none")
+	opencode, err := engine.Lookup("opencode")
+	require.NoError(t, err)
+	assert.True(t, opencode.HasModel("anthropic/claude-opus-5-5"))
+	assert.True(t, opencode.HasModel("openai/gpt-9"), "a key of a provider says which of its models it allows")
+	assert.False(t, opencode.HasModel("openai/"))
+	assert.False(t, opencode.HasModel("claude-opus-5-5"), "a model names its provider")
+	assert.False(t, opencode.HasModel("mistral/large"), "no key is given for the provider")
+	assert.False(t, claude.HasModel("openai/gpt-9"))
 	assert.NotEmpty(t, claude.Models)
 	assert.NotNil(t, codex.Models, "the list is never null for the page")
 }

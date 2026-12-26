@@ -163,12 +163,12 @@ func TestSandbox_WithoutLoginFoldersShowsNothingOfThePersonsEngines(t *testing.T
 			o := anOwner(t)
 			opencode := filepath.Join(o.dir, ".local", "share", "opencode")
 			accounts := filepath.Join(shortDir(t), "claude-accounts")
-			writeFiles(t, opencode, map[string]string{"auth.json": ownersMark, "opencode.db": ownersMark})
 			writeFiles(t, accounts, map[string]string{"second/.credentials.json": ownersMark})
 			cfg := loginsConfig(t, o)
 			cfg.Logins, cfg.ClaudeAccounts = "", accounts
-			cfg.Engines["opencode"] = Engine{Entrypoint: cfg.Entrypoint, LoginDir: opencode}
+			cfg.Engines["opencode"] = Engine{Entrypoint: cfg.Entrypoint}
 			p := newTestProvider(t, cfg)
+			writeFiles(t, opencode, map[string]string{"auth.json": ownersMark, "opencode.db": ownersMark})
 			for name, account := range map[v1alpha1.Name]string{"unnamed": "", "default": DefaultAccount, "second": "second"} {
 				running(t, p, name, engineSpec(harness, account))
 				code, out := run(t, p, name, "sh", "-c", "echo SEEN > /workspace/control; for entry in /* /.[!.]*; do case \" $1 \" in *\" $entry \"*) ;; *) grep -rhs -e "+ownersMark+" -e SEEN \"$entry\" ;; esac; done; ls "+o.dir+" "+accounts+"; true", "sh", passed)
@@ -180,6 +180,101 @@ func TestSandbox_WithoutLoginFoldersShowsNothingOfThePersonsEngines(t *testing.T
 				assert.NotZero(t, code, "no folder of the person's engine is there")
 			}
 		})
+	}
+}
+
+// TestLogins_OpencodeIsGivenNothingOfThePersons holds bot ADR 0138: no mount of a workspace shows the
+// person's opencode folder, and no link a Bot leaves where garam lays a folder out leads there.
+func TestLogins_OpencodeIsGivenNothingOfThePersons(t *testing.T) {
+	requireSandbox(t)
+	o := anOwner(t)
+	login := Profiles["opencode"].Login
+	persons := filepath.Join(o.dir, login)
+	files := map[string]string{"opencode.db": ownersMark, "opencode.db-wal": ownersMark, "snapshot/p/config": ownersMark}
+	writeFiles(t, persons, files)
+	cfg := loginsConfig(t, o)
+	cfg.Engines["opencode"] = Engine{Entrypoint: cfg.Entrypoint}
+	p := newTestProvider(t, cfg)
+	running(t, p, "w", engineSpec("opencode", ""))
+	own := homePath + "/" + login
+	look := func() string {
+		_, out := run(t, p, "w", "sh", "-c", "cat /proc/self/mountinfo; grep -rs "+ownersMark+" /workspace /run /tmp /home; ls "+persons+" 2>&1; echo made > "+own+"/opencode.db && cat "+own+"/opencode.db")
+		return out
+	}
+	for name, link := range map[string]struct{ at, to string }{
+		"nothing":                          {},
+		"the engine folder's place":        {"home/" + login, login},
+		"the folder above it":              {"home/.local/share", ".local/share"},
+		"the folder above that":            {"home/.local", ".local"},
+		"a folder in the engine's":         {"engine/snapshot", login + "/snapshot"},
+		"the database in the engine's":     {"engine/opencode.db", login + "/opencode.db"},
+		"HOME's place in the data":         {"data/.home", ""},
+		"the engine folder as HOME has it": {"data/.home/" + login, login},
+	} {
+		t.Run(name, func(t *testing.T) {
+			again(t, p, "w", func(dir string) {
+				if link.at == "" {
+					return
+				}
+				at := filepath.Join(dir, link.at)
+				require.NoError(t, os.RemoveAll(at))
+				require.NoError(t, os.MkdirAll(filepath.Dir(at), 0o700))
+				require.NoError(t, os.Symlink(filepath.Join(o.dir, link.to), at))
+			})
+			out := look()
+			assert.Contains(t, out, " "+own+" ", "control: the mounts are read, and the workspace has a folder of its own")
+			assert.NotContains(t, out, ownersMark)
+			for _, line := range strings.Split(out, "\n") {
+				if strings.Contains(line, " - ") {
+					assert.NotContains(t, line, o.dir)
+				}
+			}
+			for file, want := range files {
+				raw, err := os.ReadFile(filepath.Join(persons, file))
+				require.NoError(t, err)
+				assert.Equal(t, want, string(raw), file)
+			}
+			require.NoError(t, os.RemoveAll(filepath.Join(p.cfg.dir("w"), "engine", "opencode.db")))
+		})
+	}
+
+	_, _, err := p.Create(t.Context(), "named", v1alpha1.Spec{Resources: resources, Labels: engineSpec("opencode", DefaultAccount).Labels})
+	if err == nil {
+		waitPhase(t, p, "named", v1alpha1.PhaseFailed)
+	}
+}
+
+func TestNew_RefusesAFolderOfThePersonsForAnEngineOfAKeyAlone(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	for harness, refused := range map[string]bool{"codex": false, "opencode": true} {
+		cfg.Engines = map[string]Engine{harness: {Entrypoint: cfg.Entrypoint, LoginDir: filepath.Join(shortDir(t), "folder")}}
+		p, err := New(cfg)
+		assert.Equal(t, refused, err != nil, harness)
+		if err == nil {
+			_ = p.Close()
+		}
+	}
+}
+
+func TestSandbox_ReachesOpencodesHostsForAModelOfItsOwnAlone(t *testing.T) {
+	requireSandbox(t)
+	cfg := loginsConfig(t, anOwner(t))
+	cfg.Engines["opencode"] = Engine{Entrypoint: cfg.Entrypoint}
+	p := newTestProvider(t, cfg)
+	for _, own := range []bool{true, false} {
+		spec := engineSpec("opencode", "")
+		if own {
+			spec.Labels[LabelEngineHosts] = "true"
+		}
+		assert.Equal(t, own, p.sendsOut(spec))
+		s := p.sandbox("w", spec, p.layout("w", own), p.release())
+		require.NoError(t, s.err)
+		if own {
+			assert.Equal(t, Profiles["opencode"].Hosts, s.loginHosts)
+		} else {
+			assert.Empty(t, s.loginHosts)
+		}
 	}
 }
 

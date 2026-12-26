@@ -52,16 +52,28 @@ func gatewayProvider(harness, model string) (string, bool) {
 	return provider, ok && (provider == "anthropic" || provider == "openai")
 }
 
-// needsLogin reports whether a Bot of the harness and model reaches its model with a login or a model key
-// alone. opencode also has models that need neither, a provider on the computer or one that is free, and
-// says of none whether it does: only a model of a provider the owner gives keys for is known to need one.
-func needsLogin(harness, model string) bool {
-	if harness != "opencode" {
-		return true
-	}
-	_, ok := gatewayProvider(harness, model)
+// opencodeKeyless are the providers of opencode's that have models that need no login and no key: its own,
+// and those that run on the computer.
+var opencodeKeyless = []string{opencodeOwn, "ollama", "lmstudio"}
 
-	return ok
+// opencodeOwn is the provider opencode's makers run.
+const opencodeOwn = "opencode"
+
+// needsLogin reports whether a Bot of the harness and model reaches its model with a login or a model key
+// alone, as one that declares a login does. opencode also has models that need neither, of opencodeKeyless. A
+// Bot of it that names no model needs one too: which it would run on is opencode's to choose.
+func needsLogin(harness, model string, subscription bool) bool {
+	provider, _, named := strings.Cut(model, "/")
+
+	return harness != "opencode" || subscription || !named || !slices.Contains(opencodeKeyless, provider)
+}
+
+// enginesOwnModel reports whether the model is one the harness's engine reaches at its own hosts with no
+// login.
+func enginesOwnModel(harness, model string) bool {
+	provider, _, named := strings.Cut(model, "/")
+
+	return harness == "opencode" && named && provider == opencodeOwn
 }
 
 // gatewayModel answers the model key the PC's egress gateway puts in for the Bot of c in t's

@@ -99,7 +99,7 @@ export function CoworkMenu({
             <>
               <p
                 aria-hidden
-                className="mt-3 flex h-8 items-center px-3 text-xs font-[550] text-muted-foreground select-none"
+                className="mt-3 flex min-h-8 items-center px-3 text-xs font-[550] text-muted-foreground select-none"
               >
                 {words.favorites}
               </p>

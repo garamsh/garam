@@ -63,22 +63,23 @@ type Service interface {
 	// Own says whether bot is one of the person's own, which alone is
 	// given these skills.
 	Own(ctx context.Context, bot string) (bool, error)
-	// References answers every skill of an organization turned on, the
-	// oldest first.
+	// References answers every skill of an organization turned on by any
+	// account, the oldest first.
 	References(ctx context.Context) ([]Reference, error)
-	// Refer turns one on at r.Version for the bots of r besides those it
-	// reaches already.
+	// Refer turns one on for r.Account at r.Version for the bots of r
+	// besides those it reaches already.
 	Refer(ctx context.Context, r Reference) error
 	// Retarget changes who the reference reaches.
-	Retarget(ctx context.Context, org, id string, t Target) error
+	Retarget(ctx context.Context, account, org, id string, t Target) error
 	// TakeVersion keeps version as the one the person accepted.
-	TakeVersion(ctx context.Context, org, id string, version int) error
+	TakeVersion(ctx context.Context, account, org, id string, version int) error
 	// Unrefer forgets the reference.
-	Unrefer(ctx context.Context, org, id string) error
-	// Left forgets every reference to the organization org.
-	Left(ctx context.Context, org string) error
-	// Referred answers the references that reach bot, as For orders the
-	// skills.
+	Unrefer(ctx context.Context, account, org, id string) error
+	// Left forgets account's references to the organization org, and no
+	// other account's.
+	Left(ctx context.Context, account, org string) error
+	// Referred answers the references of every account that reach bot, as
+	// For orders the skills.
 	Referred(ctx context.Context, bot string) ([]Reference, error)
 }
 
@@ -320,17 +321,25 @@ func (s *service) own(ctx context.Context, bot string) bool {
 	return own
 }
 
-// give is fit for the skill id, all being every skill kept.
+// give is fit for the skill id, all being every skill kept. A bot is
+// given one account's references at a time, so each account's are
+// counted on their own.
 func (s *service) give(ctx context.Context, all []Skill, id string, t Target) (Target, error) {
 	refs, err := s.repository.References(ctx)
 	if err != nil {
 		return Target{}, err
 	}
-	others := targets(all, id)
+	accounts := map[string][]Target{"": nil}
 	for _, one := range refs {
-		others = append(others, one.Target)
+		accounts[one.Account] = append(accounts[one.Account], one.Target)
 	}
-	return s.fit(ctx, others, t)
+	var fitted Target
+	for _, referred := range accounts {
+		if fitted, err = s.fit(ctx, append(targets(all, id), referred...), t); err != nil {
+			return Target{}, err
+		}
+	}
+	return fitted, nil
 }
 
 // targets answers who each of all but the skill id reaches.

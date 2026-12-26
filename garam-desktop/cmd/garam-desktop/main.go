@@ -332,7 +332,7 @@ func main() {
 			app.Bound(registeredBots),
 			app.Bound(app.NewSeatMemoryService(hub.Registered, local, chats)),
 			app.Bound(personalBots),
-			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered, hub.Skills.Left)),
+			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered, app.LeftSkills(hub.Skills, account.SkillAdmin{Client: signedIn}))),
 			app.Bound(app.NewTeamService(app.AccountTeams{Client: signedIn})),
 			app.Bound(app.NewSeatAdminService(account.SeatAdmin{Client: signedIn})),
 			app.Bound(app.NewSkillAdminService(account.SkillAdmin{Client: signedIn})),

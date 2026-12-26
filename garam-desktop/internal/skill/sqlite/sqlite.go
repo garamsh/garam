@@ -158,7 +158,7 @@ func (r *Repository) RemoveBot(ctx context.Context, bot string) error {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM skill_bots WHERE bot = ?", bot); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM skill_reference_bots WHERE bot = ?", bot); err != nil {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM skill_acceptance_bots WHERE bot = ?", bot); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, "DELETE FROM skill_off WHERE bot = ?", bot)
@@ -175,12 +175,13 @@ func (r *Repository) References(ctx context.Context) (_ []skill.Reference, err e
 	}
 	defer func() { _ = tx.Rollback() }()
 	bots, err := botsOf(ctx, tx,
-		"SELECT org || ' ' || skill, bot FROM skill_reference_bots ORDER BY org, skill, bot")
+		"SELECT account || ' ' || org || ' ' || skill, bot FROM skill_acceptance_bots ORDER BY account, org, skill, bot")
 	if err != nil {
 		return nil, fmt.Errorf("read the bots of the references: %w", err)
 	}
 	rows, err := tx.QueryContext(ctx,
-		"SELECT org, skill, version, all_bots, created_at FROM skill_references ORDER BY created_at, org, skill")
+		"SELECT account, org, skill, version, all_bots, created_at FROM skill_acceptances "+
+			"ORDER BY created_at, account, org, skill")
 	if err != nil {
 		return nil, fmt.Errorf("read the references: %w", err)
 	}
@@ -189,10 +190,10 @@ func (r *Repository) References(ctx context.Context) (_ []skill.Reference, err e
 	for rows.Next() {
 		var one skill.Reference
 		var created int64
-		if err := rows.Scan(&one.Org, &one.Skill, &one.Version, &one.AllBots, &created); err != nil {
+		if err := rows.Scan(&one.Account, &one.Org, &one.Skill, &one.Version, &one.AllBots, &created); err != nil {
 			return nil, fmt.Errorf("read a reference: %w", err)
 		}
-		one.Bots, one.CreatedAt = bots[one.Org+" "+one.Skill], time.UnixMilli(created).UTC()
+		one.Bots, one.CreatedAt = bots[one.Account+" "+one.Org+" "+one.Skill], time.UnixMilli(created).UTC()
 		list = append(list, one)
 	}
 	if err := rows.Err(); err != nil {
@@ -205,18 +206,20 @@ func (r *Repository) References(ctx context.Context) (_ []skill.Reference, err e
 func (r *Repository) PutReference(ctx context.Context, ref skill.Reference) error {
 	return r.write(ctx, "keep the reference to "+ref.Skill, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx,
-			"INSERT INTO skill_references (org, skill, version, all_bots, created_at) VALUES (?, ?, ?, ?, ?) "+
-				"ON CONFLICT (org, skill) DO UPDATE SET version = excluded.version, all_bots = excluded.all_bots",
-			ref.Org, ref.Skill, ref.Version, ref.AllBots, ref.CreatedAt.UnixMilli()); err != nil {
+			"INSERT INTO skill_acceptances (account, org, skill, version, all_bots, created_at) VALUES (?, ?, ?, ?, ?, ?) "+
+				"ON CONFLICT (account, org, skill) DO UPDATE SET version = excluded.version, all_bots = excluded.all_bots",
+			ref.Account, ref.Org, ref.Skill, ref.Version, ref.AllBots, ref.CreatedAt.UnixMilli()); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			"DELETE FROM skill_reference_bots WHERE org = ? AND skill = ?", ref.Org, ref.Skill); err != nil {
+			"DELETE FROM skill_acceptance_bots WHERE account = ? AND org = ? AND skill = ?",
+			ref.Account, ref.Org, ref.Skill); err != nil {
 			return err
 		}
 		for _, bot := range ref.Bots {
 			if _, err := tx.ExecContext(ctx,
-				"INSERT INTO skill_reference_bots (org, skill, bot) VALUES (?, ?, ?)", ref.Org, ref.Skill, bot); err != nil {
+				"INSERT INTO skill_acceptance_bots (account, org, skill, bot) VALUES (?, ?, ?, ?)",
+				ref.Account, ref.Org, ref.Skill, bot); err != nil {
 				return err
 			}
 		}
@@ -225,16 +228,18 @@ func (r *Repository) PutReference(ctx context.Context, ref skill.Reference) erro
 }
 
 // RemoveReference implements skill.Repository.
-func (r *Repository) RemoveReference(ctx context.Context, org, id string) error {
-	if _, err := r.db.ExecContext(ctx, "DELETE FROM skill_references WHERE org = ? AND skill = ?", org, id); err != nil {
+func (r *Repository) RemoveReference(ctx context.Context, account, org, id string) error {
+	if _, err := r.db.ExecContext(ctx,
+		"DELETE FROM skill_acceptances WHERE account = ? AND org = ? AND skill = ?", account, org, id); err != nil {
 		return fmt.Errorf("remove the reference to %s: %w", id, err)
 	}
 	return nil
 }
 
 // RemoveOrganization implements skill.Repository.
-func (r *Repository) RemoveOrganization(ctx context.Context, org string) error {
-	if _, err := r.db.ExecContext(ctx, "DELETE FROM skill_references WHERE org = ?", org); err != nil {
+func (r *Repository) RemoveOrganization(ctx context.Context, account, org string) error {
+	if _, err := r.db.ExecContext(ctx,
+		"DELETE FROM skill_acceptances WHERE account = ? AND org = ?", account, org); err != nil {
 		return fmt.Errorf("remove the references to %s: %w", org, err)
 	}
 	return nil

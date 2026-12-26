@@ -5,20 +5,23 @@ import {
   inboxHeadAction,
   OrgBadge,
 } from "../components/inbox";
-import type { Card, CardPort } from "../chat/card/port";
+import { type Card, type CardPort, factOf } from "../chat/card/port";
 import { ChatCard } from "../chat/card/card";
 import { Button } from "../ui/button";
 import { InboxListRow, type RowProps } from "./row";
 
-/** A waiting card in the list: the bot, and the question's first line. */
+/**
+ * A waiting card in the list: the bot, and the first line of what it
+ * asks. A held send asks nothing in words, so its line is the title of
+ * what would be made, or else the start of what would be sent.
+ */
 export function InboxCardRow({
   card,
   bot,
   ...row
 }: Omit<RowProps, "title" | "reason"> & { card: Card; bot: string }) {
-  return (
-    <InboxListRow {...row} title={bot} reason={card.message.split("\n")[0]} />
-  );
+  const line = card.message || factOf(card, "title") || factOf(card, "text");
+  return <InboxListRow {...row} title={bot} reason={line?.split("\n")[0]} />;
 }
 
 /** A waiting card beside the list, the same as its chat draws it. */

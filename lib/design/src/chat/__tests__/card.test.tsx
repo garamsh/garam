@@ -418,6 +418,36 @@ describe("the inbox", () => {
     expect(screen.queryByText(/second/)).toBeNull();
   });
 
+  test.each([
+    [
+      "the start of what would be sent",
+      sending("First line\nsecond"),
+      "First line",
+    ],
+    [
+      "the title of what would be made",
+      {
+        ...sending("Body"),
+        facts: [
+          { name: "title", value: "Draft the plan" },
+          { name: "text", value: "Body" },
+        ],
+      },
+      "Draft the plan",
+    ],
+  ])("lists a held send by %s", (_, held, line) => {
+    render(
+      <InboxCardRow
+        card={{ ...held, message: "" }}
+        bot="Loa"
+        avatar={null}
+        more="more"
+        open={() => {}}
+      />,
+    );
+    screen.getByText(line);
+  });
+
   test("draws the same card and opens its chat", () => {
     const given = port();
     const openChat = vi.fn();

@@ -34,6 +34,7 @@ test "$key" != "${FAIL_AT:-}" || exit 1
 mkdir -p "/storage/$(dirname "$key")"
 cp "$5" "/storage/$key"
 echo "$key" >>/tmp/uploads
+echo "${AWS_MAX_ATTEMPTS:-}" >/tmp/attempts
 STUB
 chmod +x /bin-stub/aws
 export PATH="/bin-stub:$PATH"
@@ -119,6 +120,7 @@ grep -qx 'metadata_expire=1h' /storage/garam/rpm/garam.repo || fail 'garam.repo 
 # A run again copies no package a repository already holds, and every
 # file it writes, new ones included, is to be purged.
 publish 0.1.0-dev.1
+grep -qx 10 /tmp/attempts || fail 'the uploads were not tried ten times'
 grep -E '\.(deb|rpm|zst|zst\.sig)$' /tmp/uploads && fail 'a package already there was uploaded again'
 sed "s|^|$RELEASES_PUBLIC/|" /tmp/uploads | cmp -s - /tmp/purge || fail 'what was uploaded is not what is to be purged'
 for f in rpm/garam.repo arch/x86_64/garam.files arch/x86_64/garam.files.sig; do

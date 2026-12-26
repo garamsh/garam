@@ -14,6 +14,8 @@ export const coworkEn = {
   "cowork.saved": "Saved",
   "cowork.trash": "Trash",
   "cowork.home": "Recent",
+  "cowork.files": "Files",
+  "cowork.noFiles": "No files yet",
   "cowork.mySchedule": "My schedule",
   "cowork.myTodos": "My to-dos",
   "cowork.column.attendees": "Attendees",

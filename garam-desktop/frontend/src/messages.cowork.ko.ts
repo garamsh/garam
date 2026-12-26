@@ -16,6 +16,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.saved": "저장했습니다",
   "cowork.trash": "휴지통",
   "cowork.home": "최근",
+  "cowork.files": "파일",
+  "cowork.noFiles": "아직 파일이 없습니다",
   "cowork.mySchedule": "내 일정",
   "cowork.myTodos": "내 할 일",
   "cowork.column.attendees": "참석자",

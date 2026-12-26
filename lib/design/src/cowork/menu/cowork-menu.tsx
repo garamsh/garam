@@ -1,6 +1,6 @@
 "use client";
 
-import { ListIcon, type LucideIcon } from "lucide-react";
+import { ListIcon, type LucideIcon, PaperclipIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { MenuEntry, MenuGroup } from "../../menu/entry";
@@ -34,11 +34,14 @@ export interface CoworkScreen extends MenuPlace {
 export function CoworkMenu({
   words,
   recent,
+  files,
   favorites,
   children,
 }: {
   words: CoworkMenuWords;
   recent: CoworkScreen;
+  /** None where the app has no screen of the files. */
+  files?: CoworkScreen & { label: string };
   favorites: readonly Favorite[];
   /** The tree of pages. */
   children: ReactNode;
@@ -47,6 +50,7 @@ export function CoworkMenu({
     <div className="flex flex-col gap-3">
       <ul>
         <MenuEntry {...recent} icon={ListIcon} label={words.recent} />
+        {files && <MenuEntry {...files} icon={PaperclipIcon} />}
       </ul>
       {favorites.length > 0 && (
         <div>

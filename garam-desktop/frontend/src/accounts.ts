@@ -4,11 +4,11 @@ import type { Word } from "./messages.en";
 import type { AccountsAnswer, EngineAccount, LoginSession } from "./place";
 
 // The engines the app shows accounts of, in the screen's order, by the
-// names their makers give them.
+// names their makers give them. opencode has none: its bots run on a
+// model key alone (bot ADR 0138).
 export const ENGINES = [
   { harness: "claude-code", name: "Claude" },
   { harness: "codex", name: "Codex" },
-  { harness: "opencode", name: "opencode" },
 ];
 
 // The engines the app signs in under Settings' AI accounts; the others

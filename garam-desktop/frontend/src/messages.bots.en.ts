@@ -109,6 +109,7 @@ export const botsEn = {
   "newBot.create": "Create bot",
   "newBot.failed": "Couldn’t create the bot: {reason}",
   "newBot.needsName": "Give it a name and say what it is for.",
+  "newBot.needsModel": "Choose a model.",
   "newBot.needsSignIn": "Sign in to Claude above first.",
   "newBot.needsService": "Turn the bot service back on first, from Bots.",
   "newBot.workerModel": "Model for its tasks",

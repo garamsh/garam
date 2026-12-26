@@ -207,6 +207,12 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "조건의 범위는 조직 안이거나, 메시지 서버가 알아보는 상대 누구나입니다.",
   "error.automation.allow":
     "허락 목록에는 도구와 결과(채팅, 메일, 문서, 할 일)를 적습니다. 모든 도구를 허락하는 것은 예전에 만든 자동화뿐입니다.",
+  "error.automation.webhook_id":
+    "앱에서 만든 자동화만 바깥 요청으로 시작할 수 있습니다. 새로 만들어 주세요.",
+  "error.automation.webhook_bot":
+    "조직에 있는 봇은 쓸 수 없습니다. 다른 봇을 고르세요.",
+  "error.automation.not_webhook": "바깥 요청으로 시작하는 자동화가 아닙니다.",
+  "error.automation.unserved": "지금은 쓸 수 없습니다. 나중에 다시 해 보세요.",
   "error.automation.file":
     "이 파일에는 자동화가 없습니다. 파일은 --- 줄 사이에 봇을 적은 머리로 시작해야 합니다.",
   "error.document.canvas": "이 캔버스를 요소가 있는 페이지로 읽을 수 없습니다.",

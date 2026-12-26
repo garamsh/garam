@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
@@ -109,6 +110,8 @@ type Hub struct {
 	// Errands runs the tasks given to the owner's personal bots
 	// (ADR-0398), nil on a PC with no account.
 	Errands *errand.Service
+	// requested reads the requests from outside that have not ended.
+	requested automation.Tasks
 	// PersonalRemovals are HubParts.PersonalRemovals as the hub holds them.
 	PersonalRemovals *PersonalRemovals
 	// SweepRequests removes the confined Bots of requests from outside
@@ -259,7 +262,17 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	// Memory is nil on a PC that keeps no Cowork.
 	orgHub.memory, _ = parts.Cowork.(document.MemoryAdopter)
-	registered := registeredbot.NewService(registeredbotsqlite.New(db), platform2, orgHub, organizations, parts.Now, seatPC(pc))
+	// The automations are made after the registrations, and are told of
+	// each one kept.
+	var automated atomic.Pointer[automation.Service]
+	registered := registeredbot.NewService(noticedRegistrations{
+		Repository: registeredbotsqlite.New(db),
+		noticed: func() {
+			if a := automated.Load(); a != nil {
+				(*a).Purge()
+			}
+		},
+	}, platform2, orgHub, organizations, parts.Now, seatPC(pc))
 	// A locked keyring can raise an unlock prompt or wait for one, so the
 	// cleanup runs beside the start and never holds it.
 	go func() {
@@ -311,10 +324,12 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			}),
 			secret.WithErrands(errandBots(workspaces, requestBots)),
 			secret.WithClock(parts.Now))...)
-	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now)
+	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now,
+		automation.WithRegistrations(registeredBots{registered}.Registered))
 	if err != nil {
 		return Hub{}, err
 	}
+	automated.Store(&automations)
 	orgHub.owners.connectors, orgHub.owners.secrets = connected, secrets
 	var local localBots
 	if parts.Daemon != nil {
@@ -403,6 +418,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Apps:             apps,
 		Broker:           broker,
 		Errands:          errands,
+		requested:        requestedTasks{messages: kept},
 		PersonalRemovals: parts.PersonalRemovals,
 		Tools:            tools,
 		SweepRequests: func(ctx context.Context) {
@@ -419,7 +435,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 // the app opens meanwhile.
 func automationsOf(
 	ctx context.Context, db *sql.DB, dir string, participants participant.Service, messages message.Service,
-	engines automation.Engines, now func() time.Time,
+	engines automation.Engines, now func() time.Time, options ...automation.Option,
 ) (automation.Service, error) {
 	if dir == "" {
 		return nil, errors.New("the hub is given no folder for its automations")
@@ -431,7 +447,7 @@ func automationsOf(
 	if err := automation.ConvertLegacy(ctx, automationsqlite.New(db), files, dir); err != nil {
 		slog.ErrorContext(ctx, "the automations of before were not all converted to files", "error", err)
 	}
-	return automation.NewService(files, participants, messages, engines, now), nil
+	return automation.NewService(files, participants, messages, engines, now, options...), nil
 }
 
 // automationTasks says what the task a bot has in hand may call where

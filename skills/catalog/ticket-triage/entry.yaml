@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "문의 분류"
+  en: "Ticket triage"
+summary:
+  ko: "들어온 문의를 분류하고 우선순위와 담당을 정합니다"
+  en: "Sorts an incoming ticket and sets its priority and who takes it"
+categories: [support]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: customer-support/skills/ticket-triage
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

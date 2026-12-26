@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "이어 보내는 메일 설계"
+  en: "Email sequences"
+summary:
+  ko: "여러 통으로 이어지는 메일의 글, 때, 갈래를 설계합니다"
+  en: "Designs a series of emails with their copy, timing and branches"
+categories: [mail]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: marketing/skills/email-sequence
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

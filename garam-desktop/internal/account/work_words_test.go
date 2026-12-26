@@ -137,7 +137,7 @@ func TestWork_NoWordOfAChatOrItsStepsReachesGaramOrTheLog(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		service := presence.NewService(working{}, working{}, app.NewPresenceWork(messages, nil),
-			app.NewPresenceRunner(account.RegisteredBots{Client: client}, func() {}), nil,
+			app.NewPresenceRunner(account.RegisteredBots{Client: client}, func() {}, func() {}), nil,
 			func(context.Context, time.Duration) error { cancel(); return context.Canceled }, time.Now)
 		service.Run(ctx, func(err error) { slog.Error("presence", "error", err) })
 		require.NoError(t, service.Quit(t.Context()))

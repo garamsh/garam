@@ -34,13 +34,16 @@ type runnerReports interface {
 type presenceRunner struct {
 	garam runnerReports
 	waits func()
+	// requested is called where a request from outside waits.
+	requested func()
 }
 
 // NewPresenceRunner hands presence's reports to garam and reads its
 // answers back. waits is called at each answer that says an errand waits
-// for a bot of this PC.
-func NewPresenceRunner(garam runnerReports, waits func()) presence.Runner {
-	return presenceRunner{garam: garam, waits: waits}
+// for a bot of this PC, and requested at each that says a request from
+// outside does.
+func NewPresenceRunner(garam runnerReports, waits, requested func()) presence.Runner {
+	return presenceRunner{garam: garam, waits: waits, requested: requested}
 }
 
 // ReportRunner implements presence.Runner.
@@ -58,6 +61,9 @@ func (p presenceRunner) ReportRunner(ctx context.Context, r presence.Report) (pr
 	}
 	if answer.Errands {
 		p.waits()
+	}
+	if answer.Webhooks {
+		p.requested()
 	}
 	return presence.Answer{Revision: answer.Revision, Refused: answer.Refused}, nil
 }

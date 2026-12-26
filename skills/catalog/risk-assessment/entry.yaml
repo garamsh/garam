@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "위험 평가"
+  en: "Risk assessment"
+summary:
+  ko: "일에 있는 위험을 찾아 크기를 재고 줄일 방법을 적습니다"
+  en: "Finds what can go wrong, rates it and says how to reduce it"
+categories: [docs, research]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: operations/skills/risk-assessment
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

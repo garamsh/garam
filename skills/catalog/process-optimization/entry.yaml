@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "일하는 절차 개선"
+  en: "Process improvement"
+summary:
+  ko: "느리거나 번거로운 절차를 살펴 고칠 곳을 제안합니다"
+  en: "Looks at a slow or clumsy process and proposes what to change"
+categories: [docs, research]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: operations/skills/process-optimization
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

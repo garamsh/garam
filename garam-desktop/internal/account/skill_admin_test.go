@@ -338,3 +338,20 @@ func TestSkillAdmin_AppliesAPublicSkill(t *testing.T) {
 	status, answer = http.StatusConflict, `{"reason":"skill.exists"}`
 	assert.ErrorIs(t, skills.AddPublic(t.Context(), kim, "acme", of), organization.ErrSkillExists)
 }
+
+func TestSkillAdmin_ReadsNoVersionButTheAcceptedOne(t *testing.T) {
+	skills, _ := skillsFake(t, func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, http.StatusOK, `{"name":"Review","summary":"s","body":"newer","version":3,"latest":3}`)
+	})
+
+	unaccepted, err := skills.Current(t.Context(), "acme", "k1", 2)
+	require.Error(t, err)
+	assert.Empty(t, unaccepted)
+
+	got, err := skills.Current(t.Context(), "acme", "k1", 3)
+	require.NoError(t, err)
+	assert.Equal(t, "newer", got.Body)
+	got, err = skills.Current(t.Context(), "acme", "k1", 0)
+	require.NoError(t, err)
+	assert.Equal(t, 3, got.Version)
+}

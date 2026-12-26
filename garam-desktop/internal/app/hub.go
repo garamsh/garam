@@ -134,6 +134,9 @@ type HubParts struct {
 	// nil finds none there. Tongue is the language they are named in.
 	PublicSkills SkillList
 	Tongue       func(context.Context) Tongue
+	// OrgSkills reads an organization's skill for the person's own bots;
+	// nil reads none.
+	OrgSkills skill.Organizations
 	// PersonalRemovals are the deleted personal bots whose record garam
 	// still holds, which the binder binds no bot of the name to; nil
 	// holds none.
@@ -365,7 +368,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		bottool.WithChannels(registrations.channel),
 		bottool.WithContacts(contactsOf(platform2, registered)),
 		bottool.WithSkills(skillsOf(platform2, registered)),
-		bottool.WithOwnSkills(ownSkills{skills: ownKept}),
+		bottool.WithOwnSkills(ownSkills{skills: ownKept, orgs: parts.OrgSkills}),
 		bottool.WithSkillFinder(offers),
 		bottool.WithRemotes(registered.Remote),
 		bottool.WithLeftMemory(registered.LeftAtGaram),

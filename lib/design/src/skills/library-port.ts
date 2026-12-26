@@ -61,6 +61,9 @@ export interface OrgLibrarySkill {
   // Who is given it, in words.
   target: string;
   added?: boolean;
+  // Which of the person's own bots are given it, where the app keeps
+  // that.
+  bots?: Bots;
 }
 
 // What a skill is added from.
@@ -91,6 +94,10 @@ export interface OwnSkill extends SkillText {
   bots: Bots;
   // A newer version of the public list, where there is one.
   newer?: SkillText & { version: number; sha256: string };
+  // An organization's skill whose words were not read, which has none:
+  // "gone" where the organization no longer gives it, "unread" where it
+  // could not be read just now.
+  state?: "gone" | "unread";
 }
 
 export interface LibraryBot {

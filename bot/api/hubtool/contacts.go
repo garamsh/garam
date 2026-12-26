@@ -153,6 +153,18 @@ type (
 // those that change how the text around them is drawn: what garam refuses in a name (garam-server's naming
 // package), and the variation selectors. Empty stays empty.
 func quotedLine(text string, most int) string {
+	line := seenLine(text, most)
+	if line == "" {
+		return ""
+	}
+	return tasktool.Quote(line)
+}
+
+// OneName is a name somebody else wrote as one line of at most the
+// runes a name is listed with, with nothing in it that is not seen.
+func OneName(name string) string { return seenLine(name, nameRunes) }
+
+func seenLine(text string, most int) string {
 	seen := strings.Map(func(r rune) rune {
 		switch {
 		case unicode.IsControl(r), unicode.In(r, unicode.Zl, unicode.Zp):
@@ -164,10 +176,7 @@ func quotedLine(text string, most int) string {
 		return r
 	}, text)
 	line := []rune(strings.Join(strings.Fields(seen), " "))
-	if len(line) == 0 {
-		return ""
-	}
-	return tasktool.Quote(strings.TrimSpace(string(line[:min(len(line), most)])))
+	return strings.TrimSpace(string(line[:min(len(line), most)]))
 }
 
 func quotedLines(all []string) []string {

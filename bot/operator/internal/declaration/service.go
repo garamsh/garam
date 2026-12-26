@@ -83,6 +83,10 @@ type Service interface {
 	// identifier: one no declaration held names, one of another kind, and one whose Bot the last pass
 	// did not find applied.
 	BotOf(declarationID string) (Ref, AppliedBot, bool)
+	// Declares is whether a declaration held names a Bot at namespace/name that a pass may yet find
+	// applied: one in a claimed namespace that no pass has refused. It is false before the first pass,
+	// and where the connector applies nothing (DECL-15).
+	Declares(namespace, name string) bool
 }
 
 type service struct {
@@ -160,6 +164,23 @@ func (s *service) Bot(namespace, name string) (AppliedBot, bool) {
 		return AppliedBot{}, false
 	}
 	return bot, true
+}
+
+func (s *service) Declares(namespace, name string) bool {
+	ref := Ref{Kind: kindBot, Namespace: namespace, Name: name}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cfg.ReportOnly || s.status == nil || !slices.Contains(s.status.Namespaces, namespace) {
+		return false
+	}
+	for id, d := range s.held {
+		// An applied outcome with no Bot is an object the connector did not make, which no later pass takes.
+		settled := func(r Result) bool { return r.ID == id && r.Generation == d.generation }
+		if d.ref == ref && !slices.ContainsFunc(s.status.Declarations, settled) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *service) BotOf(declarationID string) (Ref, AppliedBot, bool) {
@@ -320,8 +341,9 @@ func (s *service) pass(ctx context.Context) error {
 
 // appliedBots are the Bots of the declarations held whose outcome is applied, each at the place its
 // declaration names, and only where the object there is the one the connector made for it. Where this
-// process has made or applied none, the object a pass first finds applied is taken as made. Called under
-// s.mu.
+// process has made or applied none, the object a pass first finds applied is taken as made. A Bot applied
+// before stays one through a pass whose write of it came to no outcome, as one that lost a race with a
+// writer of its status. Called under s.mu.
 func (s *service) appliedBots(held map[string]declared, results map[string]Result, objects []Held) map[Ref]AppliedBot {
 	for id := range s.uids {
 		if _, ok := held[id]; !ok {
@@ -333,6 +355,13 @@ func (s *service) appliedBots(held map[string]declared, results map[string]Resul
 		at[object.Ref] = object
 	}
 	bots := map[Ref]AppliedBot{}
+	for ref, before := range s.bots {
+		id := before.DeclarationID
+		_, settled := results[id]
+		if d, ok := held[id]; !settled && ok && d.ref == ref && at[ref].UID == before.UID {
+			bots[ref] = before
+		}
+	}
 	for id, result := range results {
 		d := held[id]
 		if result.Outcome != Applied || d.ref.Kind != kindBot {

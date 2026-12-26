@@ -63,6 +63,23 @@ type Service interface {
 	// Own says whether bot is one of the person's own, which alone is
 	// given these skills.
 	Own(ctx context.Context, bot string) (bool, error)
+	// References answers every skill of an organization turned on, the
+	// oldest first.
+	References(ctx context.Context) ([]Reference, error)
+	// Refer turns one on at r.Version for the bots of r besides those it
+	// reaches already.
+	Refer(ctx context.Context, r Reference) error
+	// Retarget changes who the reference reaches.
+	Retarget(ctx context.Context, org, id string, t Target) error
+	// TakeVersion keeps version as the one the person accepted.
+	TakeVersion(ctx context.Context, org, id string, version int) error
+	// Unrefer forgets the reference.
+	Unrefer(ctx context.Context, org, id string) error
+	// Left forgets every reference to the organization org.
+	Left(ctx context.Context, org string) error
+	// Referred answers the references that reach bot, as For orders the
+	// skills.
+	Referred(ctx context.Context, bot string) ([]Reference, error)
 }
 
 type service struct {
@@ -114,7 +131,7 @@ func (s *service) keep(ctx context.Context, c Content, t Target) (Skill, error) 
 		ID: IDPrefix + uuid.NewString(), Name: d.Name, Summary: d.Summary, Body: d.Body, SHA256: skilltext.Sum(d.Body),
 		Kind: c.Kind, Source: c.Source, CreatedAt: now, ChangedAt: now,
 	}
-	if made.Target, err = s.fit(ctx, all, made.ID, t); err != nil {
+	if made.Target, err = s.give(ctx, all, made.ID, t); err != nil {
 		return Skill{}, err
 	}
 	return made, s.repository.Add(ctx, made)
@@ -172,7 +189,7 @@ func (s *service) Give(ctx context.Context, id string, t Target) (Skill, error) 
 		return Skill{}, err
 	}
 	before := kept.Target
-	if kept.Target, err = s.fit(ctx, all, id, t); err != nil {
+	if kept.Target, err = s.give(ctx, all, id, t); err != nil {
 		return Skill{}, err
 	}
 	// What is given anew is on, whatever was turned off before.
@@ -224,7 +241,7 @@ func (s *service) AddTo(ctx context.Context, id, bot string) (Skill, error) {
 		// A giving to all bots that is off reaches nobody, and turning it
 		// on would reach every bot: it makes way for this one.
 		bots := append(slices.Clone(kept.Bots), bot)
-		if kept.Target, err = s.fit(ctx, all, id, Target{Bots: bots}); err != nil {
+		if kept.Target, err = s.give(ctx, all, id, Target{Bots: bots}); err != nil {
 			return Skill{}, err
 		}
 		kept.AllOff = false
@@ -271,13 +288,7 @@ func (s *service) Removed(bot string) {
 }
 
 func (s *service) For(ctx context.Context, bot string) ([]Skill, error) {
-	own, err := s.personal(ctx, bot)
-	if err != nil {
-		slog.WarnContext(ctx, "whether a bot is one of the person's own was not read, so it is given no skill",
-			"bot", bot, "error", err)
-		return nil, nil
-	}
-	if !own {
+	if !s.own(ctx, bot) {
 		return nil, nil
 	}
 	all, err := s.repository.List(ctx)
@@ -297,6 +308,42 @@ func (s *service) For(ctx context.Context, bot string) ([]Skill, error) {
 	return append(this, every...), nil
 }
 
+// own is Own for what a bot is given: one that cannot be told to be the
+// person's is not.
+func (s *service) own(ctx context.Context, bot string) bool {
+	own, err := s.personal(ctx, bot)
+	if err != nil {
+		slog.WarnContext(ctx, "whether a bot is one of the person's own was not read, so it is given no skill",
+			"bot", bot, "error", err)
+		return false
+	}
+	return own
+}
+
+// give is fit for the skill id, all being every skill kept.
+func (s *service) give(ctx context.Context, all []Skill, id string, t Target) (Target, error) {
+	refs, err := s.repository.References(ctx)
+	if err != nil {
+		return Target{}, err
+	}
+	others := targets(all, id)
+	for _, one := range refs {
+		others = append(others, one.Target)
+	}
+	return s.fit(ctx, others, t)
+}
+
+// targets answers who each of all but the skill id reaches.
+func targets(all []Skill, id string) []Target {
+	out := make([]Target, 0, len(all))
+	for _, one := range all {
+		if one.ID != id {
+			out = append(out, one.Target)
+		}
+	}
+	return out
+}
+
 // get answers the skill id and every skill kept.
 func (s *service) get(ctx context.Context, id string) (Skill, []Skill, error) {
 	all, err := s.repository.List(ctx)
@@ -310,10 +357,10 @@ func (s *service) get(ctx context.Context, id string) (Skill, []Skill, error) {
 	return all[i], all, nil
 }
 
-// fit answers t as it is kept for the skill id, and refuses a bot that
-// is not the person's own or that would be given more than MaxForABot.
-// all is every skill kept.
-func (s *service) fit(ctx context.Context, all []Skill, id string, t Target) (Target, error) {
+// fit answers t as it is kept, and refuses a bot that is not the
+// person's own or that would be given more than MaxForABot. others is
+// who every other skill and reference reaches.
+func (s *service) fit(ctx context.Context, others []Target, t Target) (Target, error) {
 	if t.AllBots {
 		t.Bots = nil
 	}
@@ -328,10 +375,7 @@ func (s *service) fit(ctx context.Context, all []Skill, id string, t Target) (Ta
 		}
 	}
 	every, chosen := 0, map[string]int{}
-	for _, one := range all {
-		if one.ID == id {
-			continue
-		}
+	for _, one := range others {
 		if one.AllBots {
 			every++
 		}

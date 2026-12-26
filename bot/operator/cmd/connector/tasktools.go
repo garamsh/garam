@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -42,6 +43,9 @@ const (
 // errBotsNotRead is a Bot asked for before the declarations were read since this start.
 var errBotsNotRead = errors.New("the cluster's declarations are not read yet")
 
+// errBotPending is a declared Bot asked for before a pass has found it applied.
+var errBotPending = errors.New("the Bot's declaration is not applied yet")
+
 // hubBots answers the task tools the Bots this record applied from its declarations.
 type hubBots struct {
 	record       string
@@ -52,13 +56,17 @@ type hubBots struct {
 var _ bottasks.Bots = hubBots{}
 
 // Bot implements bottasks.Bots: the Bot of bot's namespace, name and uid, where this record applied it
-// from a declaration it holds now.
+// from a declaration it holds now, and errBotPending where a declaration held names it and no pass has
+// found it applied yet.
 func (h hubBots) Bot(ctx context.Context, bot toolproxy.Bot) (bottasks.Bot, bool, error) {
 	if _, read := h.declarations.Status(); !read {
 		return bottasks.Bot{}, false, errBotsNotRead
 	}
 	applied, ok := h.declarations.Bot(bot.Namespace, bot.Name)
 	if !ok || applied.UID != bot.UID {
+		if h.declarations.Declares(bot.Namespace, bot.Name) {
+			return bottasks.Bot{}, false, errBotPending
+		}
 		return bottasks.Bot{}, false, nil
 	}
 	declared, ok, err := h.bots.Bot(ctx, workspaceaccess.Bot{Namespace: bot.Namespace, Name: bot.Name})
@@ -89,6 +97,9 @@ type taskTools struct {
 	// unread is when a Bot was last answered no task tools for want of the declarations, in Unix
 	// nanoseconds.
 	unread atomic.Int64
+	log    *slog.Logger
+	// told holds each Bot's uid and reason already logged as answered no task tools.
+	told sync.Map
 }
 
 var _ workspaceaccess.ControllerIssuer = (*taskTools)(nil)
@@ -110,7 +121,7 @@ func (t *taskTools) bind(cfg bottasks.Config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	t.bots, t.controller = cfg.Bots, controller
+	t.bots, t.controller, t.log = cfg.Bots, controller, log
 	return nil
 }
 
@@ -124,7 +135,9 @@ func (t *taskTools) Reserved() []string {
 }
 
 // Served implements workspaceaccess.ControllerIssuer. A Bot the cluster's declarations are not yet read
-// for is served none, so its other tools are answered meanwhile.
+// for is served none, so its other tools are answered meanwhile. A declared Bot not yet applied is
+// served them, and its token waits (ControllerToken): a session is opened with its tools once, so it
+// is not to be opened before they can be named.
 func (t *taskTools) Served(ctx context.Context, bot workspaceaccess.Bot, uid string) ([]string, error) {
 	if t.controller == nil {
 		return nil, nil
@@ -133,11 +146,23 @@ func (t *taskTools) Served(ctx context.Context, bot workspaceaccess.Bot, uid str
 	switch {
 	case errors.Is(err, errBotsNotRead):
 		t.unread.Store(time.Now().UnixNano())
+		t.servedNone(bot, uid, errBotsNotRead.Error())
 		return nil, nil
-	case err != nil || !ok:
+	case errors.Is(err, errBotPending):
+	case err != nil:
 		return nil, err
+	case !ok:
+		t.servedNone(bot, uid, "no declaration this cluster holds names the Bot as applied")
+		return nil, nil
 	}
 	return []string{bottasks.Tool}, nil
+}
+
+// servedNone logs, once for each reason, that bot is answered no task tools.
+func (t *taskTools) servedNone(bot workspaceaccess.Bot, uid, reason string) {
+	if _, told := t.told.LoadOrStore(uid+" "+reason, true); !told {
+		t.log.Info("the Bot is answered no garam tools", "namespace", bot.Namespace, "bot", bot.Name, "reason", reason)
+	}
 }
 
 // Unread implements workspaceaccess.ControllerIssuer.
@@ -160,6 +185,9 @@ func (t *taskTools) ControllerToken(
 		return access.Token{}, errors.New("the place serves no controller-mode tool")
 	}
 	token, life, err := t.controller.Issue(ctx, toolproxy.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: uid}, tool)
+	if errors.Is(err, errBotPending) {
+		return access.Token{}, fmt.Errorf("%w: %w", workspaceaccess.ErrToolsNotKnown, err)
+	}
 	if err != nil {
 		return access.Token{}, err
 	}

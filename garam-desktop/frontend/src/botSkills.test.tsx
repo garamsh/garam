@@ -55,6 +55,7 @@ const DEV = "grn:acme/iam/group/dev";
 function calls(own = true, items = [kept("mine")]) {
   return {
     skills: vi.fn(async () => items),
+    orgReferences: vi.fn(async (): Promise<object[]> => []),
     ownBots: vi.fn(async (ids: string[]) => (own ? ids : [])),
     garamSkill: vi.fn(async () => "what garam says"),
     switch: vi.fn(async () => {}),
@@ -266,4 +267,50 @@ test("gives every bot the text of garam's own", async () => {
 
     expect(read.garam).toBe("what garam says");
   }
+});
+
+test("lists the organizations' skills turned on for the person's bot, and none that is gone", async () => {
+  const referred = (skill: string, over = {}) => ({
+    org: "acme",
+    skill,
+    version: 1,
+    name: skill,
+    summary: "",
+    body: `text of ${skill}`,
+    state: "",
+    allBots: false,
+    bots: ["ada"],
+    newer: null,
+    ...over,
+  });
+  const library = {
+    ...calls(true, []),
+    orgReferences: vi.fn(async () => [
+      referred("ordering"),
+      referred("everyones", { allBots: true, bots: null }),
+      referred("others", { bots: ["bo"] }),
+      referred("gone", { state: "gone" }),
+      referred("unread", { state: "unread", name: "" }),
+    ]),
+  };
+  const port = botSkillsPort(source(library), ada, true, none);
+
+  const read = await port.skills();
+
+  expect(read.referred).toMatchObject([
+    {
+      name: "Acme",
+      skills: [
+        { name: "ordering", unread: false },
+        { name: "everyones", unread: false },
+        { name: "", unread: true },
+      ],
+    },
+  ]);
+  expect(await port.read!(read.referred![0]!.skills[0]!.id)).toBe(
+    "text of ordering",
+  );
+  render(tab(source(library)));
+  expect(await screen.findByText("From all of Acme")).toBeDefined();
+  expect(screen.getByText("It cannot be read now")).toBeDefined();
 });

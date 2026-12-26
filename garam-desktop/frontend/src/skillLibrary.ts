@@ -58,6 +58,26 @@ export const skillLibraryCore = {
   switchAll: async (id: string, on: boolean) => {
     await SkillService.SwitchAll(id, on);
   },
+  orgReferences: async () => (await SkillService.OrgReferences()) ?? [],
+  previewOrg: async (org: string, id: string) =>
+    await SkillService.PreviewOrg(org, id),
+  addOrg: async (
+    org: string,
+    id: string,
+    seen: string,
+    target: skill.Target,
+  ) => {
+    await SkillService.AddOrg(org, id, seen, target);
+  },
+  takeOrgVersion: async (org: string, id: string, seen: string) => {
+    await SkillService.TakeOrgVersion(org, id, seen);
+  },
+  giveOrg: async (org: string, id: string, target: skill.Target) => {
+    await SkillService.GiveOrg(org, id, target);
+  },
+  removeOrg: async (org: string, id: string) => {
+    await SkillService.RemoveOrg(org, id);
+  },
   participants: async () => (await ParticipantService.Participants()) ?? [],
   garamSkill: async () => await SkillService.GaramSkill(),
   ownBots: async (ids: string[]) => (await SkillService.OwnBots(ids)) ?? [],

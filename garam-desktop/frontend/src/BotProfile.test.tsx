@@ -989,6 +989,7 @@ const withSkills = () => ({
     { id: "reviewer", kind: "bot", name: "reviewer", role: "", look: "" },
   ],
   library: {
+    orgReferences: async () => [],
     skills: async () => [
       {
         id: "sk-1",

@@ -20,6 +20,8 @@ type OrganizationService struct {
 	organizations organization.Service
 	decisions     orgpolicy.Service
 	registered    Registrations
+	// left drop what else was kept of an organization.
+	left []func(ctx context.Context, organization string) error
 	// following holds one read of the account's list at a time, so that
 	// an organization is taken out once.
 	following sync.Mutex
@@ -34,11 +36,15 @@ type Registrations interface {
 // NewOrganizationService returns the service over organizations, which
 // drops what an organization decided about this PC's bots, and ends the
 // registrations of its registered bots, when this PC leaves it. A nil
-// registered has none to end.
+// registered has none to end. Each of left drops what else is kept of
+// it.
 func NewOrganizationService(
 	organizations organization.Service, decisions orgpolicy.Service, registered Registrations,
+	left ...func(ctx context.Context, organization string) error,
 ) *OrganizationService {
-	return &OrganizationService{organizations: organizations, decisions: decisions, registered: registered}
+	return &OrganizationService{
+		organizations: organizations, decisions: decisions, registered: registered, left: left,
+	}
 }
 
 // Overview reads the signed-in account's organizations, keeps this PC's
@@ -110,6 +116,11 @@ func (s *OrganizationService) Leave(ctx context.Context, id string) error {
 	}
 	if err := s.decisions.Forget(ctx, id); err != nil {
 		return err
+	}
+	for _, drop := range s.left {
+		if err := drop(ctx, id); err != nil {
+			return err
+		}
 	}
 	return s.organizations.Leave(ctx, id)
 }

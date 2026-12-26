@@ -116,7 +116,7 @@ func main() {
 	var wails *application.App
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, gateway.Dir(), app.HubParts{
-		PublicSkills: publicSkills, Tongue: speech.Tongue,
+		PublicSkills: publicSkills, Tongue: speech.Tongue, OrgSkills: account.SkillAdmin{Client: signedIn},
 	}, notices{
 		opened: func(n app.Notice) {
 			if wails != nil {
@@ -285,7 +285,8 @@ func main() {
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{
 				List: publicSkills, GitHub: skillgithub.New(), Tongue: speech.Tongue,
-				Orgs: account.SkillAdmin{Client: signedIn},
+				Orgs:    account.SkillAdmin{Client: signedIn},
+				Applied: account.SkillAdmin{Client: signedIn},
 				PickFile: func() (string, error) {
 					return wails.Dialog.OpenFile().AddFilter("Markdown, text", "*.md;*.txt").PromptForSingleSelection()
 				},
@@ -327,7 +328,7 @@ func main() {
 			app.Bound(registeredBots),
 			app.Bound(app.NewSeatMemoryService(hub.Registered, local, chats)),
 			app.Bound(personalBots),
-			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
+			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered, hub.Skills.Left)),
 			app.Bound(app.NewTeamService(app.AccountTeams{Client: signedIn})),
 			app.Bound(app.NewSeatAdminService(account.SeatAdmin{Client: signedIn})),
 			app.Bound(app.NewSkillAdminService(account.SkillAdmin{Client: signedIn})),
@@ -505,7 +506,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
 		EgressDir: egressDir, TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
-		PublicSkills:     skills.PublicSkills, Tongue: skills.Tongue,
+		PublicSkills:     skills.PublicSkills, Tongue: skills.Tongue, OrgSkills: skills.OrgSkills,
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err

@@ -12,7 +12,7 @@ import { useCallback, useMemo } from "react";
 import { useHeld } from "@garam/design/hooks/use-held";
 import { botPageTab } from "./BotProfile";
 import { useLanguage, useT } from "./i18n";
-import { libraryPort } from "./libraryPort";
+import { libraryPort, orgSkillOf, orgSkills } from "./libraryPort";
 import type { Bot } from "./place";
 import { type Registration, RegistrationState } from "./registeredBots";
 import type { SkillCalls } from "./skillAdmin";
@@ -64,7 +64,25 @@ async function ownSkills(calls: LibraryCalls, bot: string): Promise<BotSkills> {
     unchecked: (one.kind as string) !== "own",
     on: on && !(one.off ?? []).includes(bot),
   });
+  // One the organization no longer gives is not the bot's: the list of
+  // the person's skills says so and takes it out.
+  const turnedOn = (await orgSkills(calls)).filter(
+    (one) =>
+      one.state !== "gone" && (one.bots === "all" || one.bots.includes(bot)),
+  );
+  const orgs = [...new Set(turnedOn.map((one) => one.origin.org!))];
   return {
+    referred: orgs.map((name) => ({
+      name,
+      skills: turnedOn
+        .filter((one) => one.origin.org === name)
+        .map((one) => ({
+          id: one.id,
+          name: one.name,
+          summary: one.summary,
+          unread: one.state === "unread",
+        })),
+    })),
     own: kept
       .filter((one) => !one.allBots && (one.bots ?? []).includes(bot))
       .map((one) => shown(one, true)),
@@ -169,6 +187,10 @@ export function botSkillsPort(
     },
     read: async (id) => {
       if (own) {
+        if (orgSkillOf(id)) {
+          const turnedOn = await orgSkills(library);
+          return found(turnedOn.find((one) => one.id === id)?.body);
+        }
         const kept = await answeredInTime(library.skills());
         return found(kept.find((one) => one.id === id)?.body);
       }
@@ -209,7 +231,8 @@ const count = (of: BotSkills) =>
   of.own.length +
   of.every.length +
   of.teams.reduce((sum, team) => sum + team.skills.length, 0) +
-  (of.organization?.skills.length ?? 0);
+  (of.organization?.skills.length ?? 0) +
+  (of.referred ?? []).reduce((sum, org) => sum + org.skills.length, 0);
 
 // Whether the bot is the person's own, which alone is given their
 // skills; unread until the core answered.

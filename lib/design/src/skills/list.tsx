@@ -1,5 +1,5 @@
 import { BookOpenIcon, ChevronRightIcon } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
 import {
@@ -12,15 +12,11 @@ import {
   SettingsSwitch,
   SettingsTile,
 } from "../settings/frame";
-import { Input } from "../ui/input";
-import { SkillDialog } from "./dialog";
 import { useEnv, useRead } from "./env";
+import { NewSkill } from "./new-skill";
 import type { Skill, SkillsPort } from "./port";
 import { useSwitch } from "./use-switch";
 import { useTargetWords } from "./target";
-
-// The name's longest.
-const MOST = 100;
 
 // The page changed since the version in use.
 function Changed() {
@@ -30,47 +26,6 @@ function Changed() {
       <span aria-hidden className="size-1.5 rounded-full bg-warn" />
       {t("skills.changed")}
     </span>
-  );
-}
-
-function NewSkill({
-  create,
-  made,
-  close,
-  late,
-}: {
-  create: (title: string) => Promise<{ id: string }>;
-  made: (skill: string) => void;
-  close: () => void;
-  late: () => void;
-}) {
-  const { t } = useEnv();
-  const [title, setTitle] = useState("");
-  const id = useRef("");
-  return (
-    <SkillDialog
-      title={t("skills.new")}
-      action={t("skills.create")}
-      complete={title.trim() !== ""}
-      run={async () => {
-        id.current = (await create(title.trim())).id;
-      }}
-      close={(done) => {
-        close();
-        if (done) made(id.current);
-      }}
-      late={late}
-    >
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
-        {t("skills.new.name")}
-        <Input
-          autoFocus
-          maxLength={MOST}
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-      </label>
-    </SkillDialog>
   );
 }
 

@@ -64,6 +64,7 @@ function view(
     at?: Partial<Page>;
     inside?: Page[];
     templates?: { id: string; name: string }[];
+    notice?: ReactNode;
   } = {},
 ) {
   const a = over.a ?? actions();
@@ -84,6 +85,7 @@ function view(
   const draw = (own: Page["own"]) => (
     <PageView
       page={{ ...shown, own }}
+      notice={over.notice}
       pages={byId(top, shown, ...(over.inside ?? []))}
       sheet={over.sheet ?? []}
       role={over.role === undefined ? "manage" : over.role}
@@ -566,4 +568,34 @@ describe("a page just made", () => {
     });
     expect(screen.queryByRole("button", { name: "Minutes" })).toBeNull();
   });
+});
+
+it("keeps the skills' page's name and the page itself", async () => {
+  view({ at: { reserved: "skills" }, role: "manage" });
+  expect(screen.getByRole("textbox", { name: "title" })).toHaveAttribute(
+    "aria-readonly",
+    "true",
+  );
+  expect(screen.queryByText("Kickoff")).toBeNull();
+  const items = await openMore();
+  expect(items.map((i) => i.textContent).join()).not.toMatch(/trash/i);
+});
+
+it("calls the skills' page above by the screen's word", () => {
+  view({
+    at: { parent: "k" },
+    inside: [makePage("k", { title: "kept", reserved: "skills" })],
+  });
+  const path = screen.getByRole("navigation", { name: "path" });
+  expect(within(path).getByRole("button", { name: "skills" })).toBeVisible();
+  expect(path).not.toHaveTextContent("kept");
+});
+
+it("draws what the app says above the title", () => {
+  view({ notice: <p>above</p> });
+  expect(
+    screen
+      .getByText("above")
+      .compareDocumentPosition(screen.getByRole("textbox", { name: "title" })),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });

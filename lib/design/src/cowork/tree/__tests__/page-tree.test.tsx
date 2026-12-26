@@ -414,3 +414,95 @@ describe("counting what goes with a page", () => {
     expect(countUnder(deep, "c")).toBe(0);
   });
 });
+
+describe("the skills' page", () => {
+  const draw = (
+    held: ReturnType<typeof byId>,
+    skills?: { current: boolean; onOpen: () => void },
+    more: { onMove?: () => void; onDrawer?: () => void } = {},
+  ) =>
+    mount(
+      <PageTree
+        pages={held}
+        current={null}
+        roleOn={() => "manage"}
+        rules={{ owner: "me", orgDefault: "view" }}
+        onOpen={() => {}}
+        onNewPage={() => {}}
+        onMove={more.onMove ?? (() => {})}
+        onDrawer={more.onDrawer}
+        onTrash={() => {}}
+        skills={skills}
+      />,
+    );
+  const kept = byId(
+    makePage("k", { title: "kept", reserved: "skills" }),
+    makePage("k1", { parent: "k", title: "Refunds" }),
+  );
+
+  it("has no row where the server knows no skills", () => {
+    draw(pages);
+    expect(screen.queryByRole("treeitem", { name: /skills/ })).toBeNull();
+  });
+
+  it("has its row before the page is there", async () => {
+    const onOpen = vi.fn();
+    draw(pages, { current: false, onOpen });
+    await userEvent.click(row(/skills/));
+    expect(onOpen).toHaveBeenCalled();
+  });
+
+  it("is one row, under the screen's word, once the page is there", () => {
+    draw(kept, { current: false, onOpen: () => {} });
+    expect(screen.getAllByRole("treeitem", { name: /skills/ })).toHaveLength(1);
+    expect(screen.queryByText("kept")).toBeNull();
+  });
+
+  it("is not moved by Alt and an arrow", async () => {
+    const onMove = vi.fn();
+    draw(byId(makePage("a"), ...Object.values(kept)), undefined, { onMove });
+    row(/skills/).focus();
+    await userEvent.keyboard("{Alt>}{ArrowUp}{ArrowDown}{ArrowRight}{/Alt}");
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("is made no drawer", async () => {
+    draw(
+      byId(
+        makePage("a", { title: "plain" }),
+        makePage("k", { reserved: "skills" }),
+      ),
+      undefined,
+      { onDrawer: () => {} },
+    );
+    const menuOf = (name: RegExp) =>
+      userEvent.click(
+        within(row(name)).getByRole("button", { name: /pageMenu/ }),
+      );
+    await menuOf(/plain/);
+    expect(screen.getByRole("menuitem", { name: /makeDrawer/ })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await menuOf(/skills/);
+    expect(screen.queryByRole("menuitem", { name: /makeDrawer/ })).toBeNull();
+  });
+
+  it("is left upwards for the row above", async () => {
+    draw(byId(makePage("a", { title: "above" })), {
+      current: false,
+      onOpen: () => {},
+    });
+    row(/skills/).focus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(row(/above/)).toHaveFocus();
+  });
+
+  it("is neither dragged, moved nor trashed", async () => {
+    draw(kept);
+    const top = row(/skills/);
+    expect(top).not.toHaveAttribute("draggable", "true");
+    const more = within(top).queryByRole("button", { name: /pageMenu/ });
+    if (more) await userEvent.click(more);
+    expect(screen.queryByRole("menuitem", { name: /toTrash/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /move/i })).toBeNull();
+  });
+});

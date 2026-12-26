@@ -131,6 +131,7 @@ export const coworkWordsKo: Record<Word, string> = {
   restore: "복원",
   shareChanged: "상위 페이지와 공유 범위가 다름",
   pageMenu: "페이지 메뉴",
+  skills: "스킬",
   moveUp: "위로",
   moveDown: "아래로",
   moveIn: "위 페이지 안으로",

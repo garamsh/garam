@@ -331,8 +331,8 @@ func TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault(t *testing.T) 
 	}
 }
 
-// With the agent-sandbox place and garam on, the connector reads the cluster's ModelProviders: get, list
-// and watch on modelproviders, bound to the connector's ServiceAccount alone, and no right on a Secret
+// With the agent-sandbox place and garam on, the connector lists the cluster's ModelProviders: list alone
+// on modelproviders, bound to the connector's ServiceAccount alone, and no right on a Secret
 // (operator ADR 0120). Without the place, with garam off, or with connector.readModelProviders=false, the
 // chart renders none.
 func TestChart_GrantsTheConnectorTheModelProvidersReadWhereItsWorkspacesUseThem(t *testing.T) {
@@ -340,7 +340,7 @@ func TestChart_GrantsTheConnectorTheModelProvidersReadWhereItsWorkspacesUseThem(
 	name := releaseName + "-connector-model-providers"
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{{
-		APIGroups: []string{sandboxGroup}, Resources: []string{"modelproviders"}, Verbs: readVerbs,
+		APIGroups: []string{sandboxGroup}, Resources: []string{"modelproviders"}, Verbs: []string{verbList},
 	}}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)

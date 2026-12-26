@@ -418,7 +418,9 @@ func (p *Provider) List(ctx context.Context) ([]v1alpha1.Workspace, error) {
 			continue
 		}
 		if err != nil {
-			return nil, err
+			p.cfg.Log.Warn("a Sandbox whose record of its workspace cannot be read is left out of the list",
+				"sandbox", sandbox.GetName(), "error", err)
+			continue
 		}
 		out = append(out, workspaceOf(name, spec, sandbox))
 	}

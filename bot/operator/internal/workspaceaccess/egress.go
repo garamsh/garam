@@ -17,6 +17,8 @@ import (
 // the agent-sandbox provider, in the workspace's EgressPolicy (specs/sandbox-capabilities). What it is
 // given reaches a running workspace, whose workload stays.
 type EgressHost interface {
+	// CloseInternet takes the internet off what the workspace may reach, and changes nothing else.
+	CloseInternet(ctx context.Context, name workspace.Name) error
 	// SetEgress has the workspace reach egress beside its spec's routes and gateway hosts.
 	SetEgress(ctx context.Context, name workspace.Name, egress sandboxworkspace.Egress) error
 	// Connections reads the app connections the workspace may use now.
@@ -28,6 +30,31 @@ type EgressHost interface {
 // service of such a name is not connected.
 type ProviderNames interface {
 	ProviderNames(ctx context.Context) ([]string, error)
+}
+
+// readOnce is a pass's ProviderNames: it reads the cluster's providers at the first Bot that needs them,
+// and answers every other Bot of the pass the same.
+type readOnce struct {
+	from  ProviderNames
+	read  bool
+	names []string
+	err   error
+}
+
+func (r *readOnce) ProviderNames(ctx context.Context) ([]string, error) {
+	if !r.read {
+		r.names, r.err = r.from.ProviderNames(ctx)
+		r.read = true
+	}
+	return r.names, r.err
+}
+
+// forPass is the place as one pass reads it, its model providers once.
+func (p Place) forPass() Place {
+	if p.Providers != nil {
+		p.Providers = &readOnce{from: p.Providers}
+	}
+	return p
 }
 
 // DeclaredService is one service a Bot's workspace reaches with its own clients (interface 1 SVC-1).
@@ -51,6 +78,9 @@ func connectionOf(service DeclaredService) (sandboxworkspace.Connection, bool) {
 	host := server.Hostname()
 	if port := server.Port(); port != "" && port != "443" {
 		host += ":" + port
+	}
+	if !sandboxworkspace.NamesHost(host) {
+		return sandboxworkspace.Connection{}, false
 	}
 	connection := sandboxworkspace.Connection{Name: service.Name, Hosts: []string{host}}
 	if path := strings.TrimRight(server.EscapedPath(), "/"); path != "" {
@@ -78,6 +108,12 @@ func (p Place) providersNamed(ctx context.Context, declared Declared) ([]string,
 	return taken, nil
 }
 
+// kept answers whether declared's workspaces at place are kept from the internet: its Bot is Listed or
+// confined, or the cluster does not announce egress or the internet.
+func (p Place) kept(declared Declared) bool {
+	return declared.HostsAlone || !p.serves(capabilityEgress) || p.internet() == sandboxworkspace.InternetOff
+}
+
 // egressOf is what declared's workspaces at place may reach: the hosts it names, the connection of each
 // service it declares, and the internet unless it is Listed or confined (INET-1). The internet is given
 // only where the cluster announces internet-egress, and left as it is while the announcement is not read.
@@ -86,7 +122,12 @@ func egressOf(ctx context.Context, place Place, declared Declared) (sandboxworks
 	if !place.serves(capabilityEgress) {
 		return sandboxworkspace.Egress{}, nil
 	}
-	egress := sandboxworkspace.Egress{Hosts: declared.Hosts}
+	var egress sandboxworkspace.Egress
+	for _, host := range declared.Hosts {
+		if sandboxworkspace.NamesHost(host) {
+			egress.Hosts = append(egress.Hosts, host)
+		}
+	}
 	taken, err := place.providersNamed(ctx, declared)
 	if err != nil {
 		return sandboxworkspace.Egress{}, err
@@ -120,11 +161,27 @@ func (p Place) internet() sandboxworkspace.Internet {
 	}
 }
 
-// giveEgress writes what the Bot's workspace at t may reach, where its place says it. A cluster that holds
-// no EgressPolicy definition has no gateway that reads one, so its workspace is given none.
+// closeInternet takes the internet off the Bot's workspace at t where its place keeps it from it. It is done
+// before anything else of the egress is read or written, so no other failure leaves the workspace open.
+func closeInternet(ctx context.Context, t target, declared Declared) error {
+	if t.place.EgressHost == nil || !t.place.kept(declared) {
+		return nil
+	}
+	return t.place.EgressHost.CloseInternet(ctx, t.name)
+}
+
+// giveEgress writes what the Bot's workspace at t may reach, where its place says it. A host no policy can
+// name is left out and logged, as the API server refuses the whole policy for it. A cluster that holds no
+// EgressPolicy definition has no gateway that reads one, so its workspace is given none.
 func (s *service) giveEgress(ctx context.Context, t target, bot Bot, declared Declared) error {
 	if t.place.EgressHost == nil {
 		return nil
+	}
+	for _, host := range declared.Hosts {
+		if !sandboxworkspace.NamesHost(host) {
+			s.cfg.Log.Warn("a host the Bot names is no name an EgressPolicy takes, and is not reached",
+				"namespace", bot.Namespace, "bot", bot.Name, "host", host)
+		}
 	}
 	egress, err := egressOf(ctx, t.place, declared)
 	if err != nil {
@@ -140,11 +197,12 @@ func (s *service) giveEgress(ctx context.Context, t target, bot Bot, declared De
 }
 
 // syncEgress gives every served Bot's workspaces what the Bot declares now, so a changed declaration
-// reaches a running workspace without the Bot acquiring it again. A Bot it cannot read, or a workspace it
-// cannot write, is left for the next pass.
+// reaches a running workspace without the Bot acquiring it again. The ones to be kept from the internet are
+// closed before any is given anything, so a pass that ends at its deadline has closed them first. A Bot it
+// cannot read, or a workspace it cannot write, is left for the next pass.
 func (s *service) syncEgress(ctx context.Context) {
 	for _, provider := range slices.Sorted(maps.Keys(s.cfg.Places)) {
-		place := s.cfg.Places[provider]
+		place := s.cfg.Places[provider].forPass()
 		if place.EgressHost == nil {
 			continue
 		}
@@ -153,24 +211,33 @@ func (s *service) syncEgress(ctx context.Context) {
 			s.cfg.Log.Warn("the egress pass cannot list a provider's workspaces", "provider", provider, "error", err)
 			continue
 		}
-		for _, ws := range all {
-			o, ok := s.ownerOf(ws)
-			if !ok || !s.stillServed(ctx, o.bot) {
-				continue
-			}
-			log := s.cfg.Log.With("namespace", o.bot.Namespace, "bot", o.bot.Name, "attachment", o.attachment)
-			declared, exists, err := s.cfg.Bots.Bot(ctx, o.bot)
-			if err != nil {
-				log.Warn("the egress pass cannot read a Bot", "error", err)
-				continue
-			}
-			if !exists || declared.UID != o.uid {
-				continue
-			}
-			t := target{name: ws.Name, provider: provider, place: place}
-			if err := s.giveEgress(ctx, t, o.bot, declared); err != nil {
-				log.Warn("the egress pass cannot write what a workspace may reach", "error", err)
-			}
+		s.eachDeclared(ctx, all, func(name workspace.Name, _ Bot, declared Declared) error {
+			return closeInternet(ctx, target{name: name, provider: provider, place: place}, declared)
+		})
+		s.eachDeclared(ctx, all, func(name workspace.Name, bot Bot, declared Declared) error {
+			return s.giveEgress(ctx, target{name: name, provider: provider, place: place}, bot, declared)
+		})
+	}
+}
+
+// eachDeclared has write act on each workspace of all whose Bot is served, with what the Bot declares now.
+func (s *service) eachDeclared(ctx context.Context, all []workspace.Workspace, write func(workspace.Name, Bot, Declared) error) {
+	for _, ws := range all {
+		o, ok := s.ownerOf(ws)
+		if !ok || !s.stillServed(ctx, o.bot) {
+			continue
+		}
+		log := s.cfg.Log.With("namespace", o.bot.Namespace, "bot", o.bot.Name, "attachment", o.attachment)
+		declared, exists, err := s.cfg.Bots.Bot(ctx, o.bot)
+		if err != nil {
+			log.Warn("the egress pass cannot read a Bot", "error", err)
+			continue
+		}
+		if !exists || declared.UID != o.uid {
+			continue
+		}
+		if err := write(ws.Name, o.bot, declared); err != nil {
+			log.Warn("the egress pass cannot write what a workspace may reach", "error", err)
 		}
 	}
 }

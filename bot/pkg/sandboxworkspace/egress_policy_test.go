@@ -1,7 +1,10 @@
 package sandboxworkspace
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -329,4 +332,115 @@ func TestSetEgress_AWorkspaceThatIsNotThereIsNotFound(t *testing.T) {
 	p, _ := newTestProvider(t)
 
 	assert.ErrorIs(t, p.SetEgress(context.Background(), "ws", Egress{}), v1alpha1.ErrNotFound)
+}
+
+// openPolicy is a workspace whose policy opens the internet beside a named host.
+func openPolicy(t *testing.T) (*Provider, *fakeCluster) {
+	t.Helper()
+	p, f := newTestProvider(t)
+	_, _, err := p.Create(t.Context(), "ws", proxied())
+	require.NoError(t, err)
+	require.NoError(t, p.SetEgress(t.Context(), "ws", Egress{Hosts: []string{namedHost}, Internet: InternetOn}))
+
+	return p, f
+}
+
+func TestCloseInternet_TakesTheInternetOffAndNothingElseWithoutReadingTheSandbox(t *testing.T) {
+	p, f := openPolicy(t)
+	f.dynamic.PrependReactor("*", "sandboxes", func(k8stesting.Action) (bool, runtime.Object, error) {
+		return true, nil, assert.AnError
+	})
+
+	require.NoError(t, p.CloseInternet(t.Context(), "ws"))
+
+	assert.Equal(t, map[string]any{"routes": []any{"anthropic"}, "hosts": []any{toolHost, namedHost}}, specOfPolicy(t, f, "ws"))
+	f.dynamic.ClearActions()
+	require.NoError(t, p.CloseInternet(t.Context(), "ws"))
+	require.NoError(t, p.CloseInternet(t.Context(), "none"), "a workspace without a policy is open to nothing")
+	for _, action := range f.dynamic.Actions() {
+		assert.Equal(t, "get", action.GetVerb(), "a closed policy is not written again")
+	}
+}
+
+func TestCloseInternet_ClosesWhatAnotherWriterWroteMeanwhile(t *testing.T) {
+	p, f := openPolicy(t)
+	conflicts := 1
+	f.dynamic.PrependReactor("update", "egresspolicies", func(k8stesting.Action) (bool, runtime.Object, error) {
+		if conflicts == 0 {
+			return false, nil, nil
+		}
+		conflicts--
+		return true, nil, apierrors.NewConflict(egressPolicies.GroupResource(), "ws", nil)
+	})
+
+	require.NoError(t, p.CloseInternet(t.Context(), "ws"))
+
+	assert.NotContains(t, specOfPolicy(t, f, "ws"), "internet")
+}
+
+func TestSetEgress_APolicyThatNamesNothingIsDeletedAtTheVersionItWasReadAt(t *testing.T) {
+	p, f := newTestProvider(t)
+	_, _, err := p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	require.NoError(t, p.SetEgress(t.Context(), "ws", Egress{Internet: InternetOn}))
+	held := policyOf(t, f, "ws").DeepCopy()
+	held.SetResourceVersion("41")
+	require.NoError(t, f.dynamic.Tracker().Update(egressPolicies, held, testNamespace))
+	f.dynamic.ClearActions()
+
+	require.NoError(t, p.SetEgress(t.Context(), "ws", Egress{}))
+
+	var deleted []k8stesting.DeleteActionImpl
+	for _, action := range f.dynamic.Actions() {
+		if d, ok := action.(k8stesting.DeleteActionImpl); ok {
+			deleted = append(deleted, d)
+		}
+	}
+	require.Len(t, deleted, 1)
+	require.NotNil(t, deleted[0].DeleteOptions.Preconditions)
+	require.NotNil(t, deleted[0].DeleteOptions.Preconditions.ResourceVersion)
+	assert.Equal(t, "41", *deleted[0].DeleteOptions.Preconditions.ResourceVersion)
+}
+
+func TestSetEgress_ARouteOfAConnectionsNameIsTakenOff(t *testing.T) {
+	p, f := newTestProvider(t)
+	_, _, err := p.Create(t.Context(), "ws", boundTo("anthropic", codehub.Name))
+	require.NoError(t, err)
+
+	require.NoError(t, p.SetEgress(t.Context(), "ws", Egress{Connections: []Connection{codehub}}))
+
+	assert.Equal(t, []string{"anthropic"}, routesOf(t, policyOf(t, f, "ws")))
+}
+
+func TestNamesHost_TakesWhatThePolicysDefinitionTakes(t *testing.T) {
+	label := strings.Repeat("a", 63)
+	for host, want := range map[string]bool{
+		namedHost: true, "*.example.org": true, "example.org:8443": true, label + ".example": true,
+		label + "a.example": false, "Example.org": false, "example.org:0": false, "example.org/a": false, "": false,
+		strings.Repeat(label+".", 4) + "example.org": false,
+	} {
+		assert.Equal(t, want, NamesHost(host), host)
+	}
+}
+
+func TestList_LeavesOutASandboxWhoseRecordCannotBeReadAndSaysSo(t *testing.T) {
+	p, f := newTestProvider(t)
+	log := &bytes.Buffer{}
+	p.cfg.Log = slog.New(slog.NewTextHandler(log, nil))
+	for _, name := range []v1alpha1.Name{"broken", "ws"} {
+		_, _, err := p.Create(t.Context(), name, testSpec())
+		require.NoError(t, err)
+	}
+	broken := f.sandbox(t, "broken").DeepCopy()
+	annotations := broken.GetAnnotations()
+	annotations[annotationSpec] = "{"
+	broken.SetAnnotations(annotations)
+	require.NoError(t, f.dynamic.Tracker().Update(sandboxes, broken, testNamespace))
+
+	all, err := p.List(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	assert.Equal(t, v1alpha1.Name("ws"), all[0].Name)
+	assert.Contains(t, log.String(), "sandbox=broken")
 }

@@ -63,6 +63,10 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	if err := s.botLimits.take(c.declared.UID); err != nil {
 		return err
 	}
+	// A workspace to be kept from the internet is closed before anything is read or written that may fail.
+	if err := closeInternet(ctx, t, c.declared); err != nil {
+		return providerError(err)
+	}
 	caps, err := t.place.Provider.Capabilities(ctx)
 	if err != nil {
 		return fmt.Errorf("read the %s provider's capabilities: %w", t.provider, err)

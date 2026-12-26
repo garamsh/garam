@@ -4,7 +4,7 @@ The spec's own versions, [semver](https://semver.org/). Capability versions are 
 
 ## 1.0.0-rc.8
 
-- `internet-egress`, the refused addresses: of IPv6, every address outside `2000::/3` but those of `64:ff9b::/96`, which are still decided by the IPv4 address they carry. `64:ff9b:1::/48` is refused whole. In `2000::/3`, `3fff::/20` is added, and `2001::/23` takes the place of the four ranges of it that were listed. Of IPv4, `168.63.129.16/32` is added. INET-4 follows. No capability's version changes, as none announces it yet.
+- `internet-egress`, the refused addresses: of IPv6, every address outside `2000::/3` but those of `::ffff:0:0/96` and `64:ff9b::/96`, which are still decided by the IPv4 address they carry. `64:ff9b:1::/48` is refused whole. In `2000::/3`, `3fff::/20` is added, and `2001::/23` takes the place of the four ranges of it that were listed. Of IPv4, `168.63.129.16/32` is added. INET-4 follows. No capability's version changes, as none announces it yet.
 
 ## 1.0.0-rc.7
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"time"
 
@@ -63,6 +64,8 @@ type Config struct {
 	// SettleTimeout bounds how long a Create that replaces a workload waits for the Sandbox's Pod to
 	// end; zero is two minutes.
 	SettleTimeout time.Duration
+	// Log takes what a read leaves out. Nil, nothing is logged.
+	Log *slog.Logger
 }
 
 var helperImagePattern = regexp.MustCompile(`^[^@\s]+@sha256:[0-9a-f]{64}$`)
@@ -117,6 +120,9 @@ func New(cfg Config) (*Provider, error) {
 func newProvider(cfg Config, dyn dynamic.Interface, guest podguest.Guest) *Provider {
 	if cfg.DataVolume == "" {
 		cfg.DataVolume = DataVolumeClaim
+	}
+	if cfg.Log == nil {
+		cfg.Log = slog.New(slog.DiscardHandler)
 	}
 	if cfg.StopGrace <= 0 {
 		cfg.StopGrace = 30 * time.Second

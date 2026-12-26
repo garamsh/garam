@@ -292,6 +292,7 @@ func sandboxProvider(o workspaceOptions, env workspaceEnv) (workspace.Provider, 
 		Rest: env.rest, Namespace: o.sandboxNamespace, HelperImage: o.helperImage,
 		RuntimeClass: o.sandboxRuntimeClass, StopGrace: o.sandboxStopGrace,
 		DataVolume: sandboxworkspace.DataVolume(o.sandboxDataVolume), StorageClass: o.sandboxStorageClass,
+		Log: env.log,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build the agent-sandbox provider: %w", err)

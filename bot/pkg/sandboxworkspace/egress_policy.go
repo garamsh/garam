@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 
 	"k8s.io/apimachinery/pkg/api/equality"
@@ -110,9 +111,38 @@ const (
 	fieldConnections = "connections"
 )
 
+// maxHost bounds a host of an EgressPolicy, and hostPattern is its form (specs/sandbox-capabilities).
+const maxHost = 261
+
+var hostPattern = regexp.MustCompile(
+	`^(\*\.)?[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*(:[1-9][0-9]{0,4})?$`)
+
+// NamesHost says whether an EgressPolicy can name host. The API server refuses a policy whole for one host
+// it cannot, so a caller leaves such a host out.
+func NamesHost(host string) bool { return len(host) <= maxHost && hostPattern.MatchString(host) }
+
+// CloseInternet takes the internet off the workspace's EgressPolicy and changes nothing else of it. It reads
+// the policy alone, so nothing else that fails keeps a workspace open.
+func (p *Provider) CloseInternet(ctx context.Context, name v1alpha1.Name) error {
+	return retry.OnError(retry.DefaultRetry, apierrors.IsConflict, func() error {
+		held, err := p.policies().Get(ctx, string(name), metav1.GetOptions{})
+		if apierrors.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("get the egress policy of %s: %w", name, err)
+		}
+		closed := held.DeepCopy()
+		unstructured.RemoveNestedField(closed.Object, "spec", fieldInternet)
+
+		return p.writePolicy(ctx, held, closed, false)
+	})
+}
+
 // SetEgress has the workspace's EgressPolicy name egress beside the routes and the gateway hosts of the
-// workspace's spec, and writes nothing where it already does. The running workload is left as it is: the
-// gateway reads the policy again.
+// workspace's spec, and writes nothing where it already does. A route of a connection's name is taken off,
+// since a name that is both has nothing put in. The running workload is left as it is: the gateway reads the
+// policy again.
 func (p *Provider) SetEgress(ctx context.Context, name v1alpha1.Name, egress Egress) error {
 	sandbox, spec, err := p.record(ctx, name)
 	if err != nil {
@@ -138,9 +168,13 @@ func (p *Provider) SetEgress(ctx context.Context, name v1alpha1.Name, egress Egr
 		}
 		if len(connections) == 0 {
 			delete(policy, fieldConnections)
-		} else {
-			policy[fieldConnections] = connections
+			return
 		}
+		policy[fieldConnections] = connections
+		routes, _, _ := unstructured.NestedStringSlice(policy, fieldRoutes)
+		setList(policy, fieldRoutes, slices.DeleteFunc(routes, func(route string) bool {
+			return slices.ContainsFunc(egress.Connections, func(c Connection) bool { return c.Name == route })
+		}))
 	})
 }
 
@@ -240,7 +274,12 @@ func (p *Provider) writePolicy(ctx context.Context, before, policy *unstructured
 			return fmt.Errorf("create the egress policy of %s: %w", name, err)
 		}
 	case empty:
-		if err := p.policies().Delete(ctx, name, metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
+		// What another writer wrote since the read is not deleted with it.
+		version := before.GetResourceVersion()
+		err := p.policies().Delete(ctx, name, metav1.DeleteOptions{
+			Preconditions: &metav1.Preconditions{ResourceVersion: &version},
+		})
+		if err != nil && !apierrors.IsNotFound(err) {
 			return fmt.Errorf("delete the egress policy of %s: %w", name, err)
 		}
 	case !equality.Semantic.DeepEqual(before.Object, policy.Object):

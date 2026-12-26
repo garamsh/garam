@@ -1,8 +1,11 @@
 package workspaceaccess
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 
@@ -33,21 +36,41 @@ var (
 type providerNames struct {
 	names []string
 	err   error
+	reads *int
 }
 
-func (p providerNames) ProviderNames(context.Context) ([]string, error) { return p.names, p.err }
+func (p providerNames) ProviderNames(context.Context) ([]string, error) {
+	if p.reads != nil {
+		*p.reads++
+	}
+	return p.names, p.err
+}
 
 // policies stands in for the provider's EgressPolicies.
 type policies struct {
 	mu    sync.Mutex
 	held  map[workspace.Name]sandboxworkspace.Egress
 	given int
+	// err is the answer to every write but a close, and calls the writes asked, in their order.
 	err   error
+	calls []string
+}
+
+func (p *policies) CloseInternet(_ context.Context, name workspace.Name) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.calls = append(p.calls, "close "+string(name))
+	if egress, ok := p.held[name]; ok {
+		egress.Internet = sandboxworkspace.InternetOff
+		p.held[name] = egress
+	}
+	return nil
 }
 
 func (p *policies) SetEgress(_ context.Context, name workspace.Name, egress sandboxworkspace.Egress) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.calls = append(p.calls, "set "+string(name))
 	if p.err != nil {
 		return p.err
 	}
@@ -170,6 +193,105 @@ func TestSyncEgress_AChangedDeclarationReachesARunningWorkspaceWithoutAnAcquire(
 	after, err := h.service.cfg.Places[sandboxworkspace.Name].Provider.Get(t.Context(), h.name)
 	require.NoError(t, err)
 	assert.Equal(t, before, after, "the workspace is the one it was")
+}
+
+func TestSyncEgress_AWorkspaceToBeClosedIsClosedWhateverElseFails(t *testing.T) {
+	for name, test := range map[string]struct {
+		change func(*Place, *policies)
+		bot    func(*Declared)
+	}{
+		"the policy's write is refused": {
+			change: func(_ *Place, held *policies) { held.err = errors.New("the policy is refused") },
+			bot:    func(d *Declared) { d.HostsAlone = true },
+		},
+		"the model providers are not read": {
+			change: func(p *Place, _ *policies) { p.Providers = providerNames{err: errors.New("the API server is down")} },
+			bot:    func(d *Declared) { d.HostsAlone, d.Services = true, []DeclaredService{codehubDeclared} },
+		},
+		"the internet is no longer announced, and the write is refused": {
+			change: func(p *Place, held *policies) {
+				p.AnnouncedInternet, held.err = announcing(false, true), errors.New("the policy is refused")
+			},
+			bot: func(*Declared) {},
+		},
+		"egress is no longer announced, and the write is refused": {
+			change: func(p *Place, held *policies) {
+				p.Announced, held.err = func(string) bool { return false }, errors.New("the policy is refused")
+			},
+			bot: func(*Declared) {},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newPluginHarness(t)
+			held := h.withPolicies(nil)
+			h.service.syncEgress(t.Context())
+			require.Equal(t, sandboxworkspace.InternetOn, held.held[h.name].Internet, "control: it was open")
+			place := h.service.cfg.Places[sandboxworkspace.Name]
+			test.change(&place, held)
+			h.service.cfg.Places[sandboxworkspace.Name] = place
+			h.bots.set(test.bot)
+
+			h.service.syncEgress(t.Context())
+
+			assert.Equal(t, sandboxworkspace.InternetOff, held.held[h.name].Internet)
+		})
+	}
+}
+
+// another gives the harness's Bot one more workspace.
+func (h *pluginHarness) another(t *testing.T, attachment string) workspace.Name {
+	t.Helper()
+	provider := h.service.cfg.Places[sandboxworkspace.Name].Provider
+	first, err := provider.Get(t.Context(), h.name)
+	require.NoError(t, err)
+	spec := first.Spec
+	spec.Labels = labelsOf(sweepRelease, mira, miraUID, attachment)
+	name := workspaceName(sweepRelease, mira, miraUID, attachment)
+	_, _, err = provider.Create(t.Context(), name, spec)
+	require.NoError(t, err)
+	return name
+}
+
+func TestSyncs_CloseEveryWorkspaceBeforeAnyIsGivenAnythingAndReadTheProvidersOnceAPass(t *testing.T) {
+	h := newPluginHarness(t)
+	reads := 0
+	held := h.withPolicies(func(p *Place) { p.Providers = providerNames{reads: &reads} })
+	h.another(t, "second")
+	h.bots.set(func(d *Declared) { d.HostsAlone, d.Services = true, []DeclaredService{codehubDeclared} })
+
+	h.service.syncEgress(t.Context())
+
+	require.Len(t, held.calls, 4)
+	for i, prefix := range []string{"close ", "close ", "set ", "set "} {
+		assert.True(t, strings.HasPrefix(held.calls[i], prefix), "%v", held.calls)
+	}
+	assert.Equal(t, 1, reads, "the egress pass")
+
+	h.service.syncPlugins(t.Context())
+	assert.Equal(t, 2, reads, "the plugin pass")
+	h.service.syncEgress(t.Context())
+	assert.Equal(t, 3, reads, "the next pass reads them again")
+}
+
+func TestSyncEgress_AHostNoPolicyCanNameIsLeftOutAndSaidAndTheOthersAreGiven(t *testing.T) {
+	h := newPluginHarness(t)
+	held := h.withPolicies(nil)
+	log := &bytes.Buffer{}
+	h.service.cfg.Log = slog.New(slog.NewTextHandler(log, nil))
+	long := strings.Repeat("a", 64) + ".example"
+	h.bots.set(func(d *Declared) {
+		d.Hosts, d.HostsAlone = []string{long, namedHost}, true
+		d.Services = []DeclaredService{{Name: codehubService, Server: "https://" + long}, wikiDeclared}
+	})
+
+	h.service.syncEgress(t.Context())
+
+	assert.Equal(t, sandboxworkspace.Egress{
+		Hosts: []string{namedHost}, Connections: []sandboxworkspace.Connection{wikiConnection},
+	}, held.held[h.name])
+	assert.Contains(t, log.String(), "host="+long)
+	h.service.syncPlugins(t.Context())
+	assert.Equal(t, []string{codehubService}, h.bots.last(t).Services.Unavailable, "the Bot's condition names the service")
 }
 
 func TestSyncEgress_ABotMadeAgainGivesTheOldOnesWorkspaceNothing(t *testing.T) {

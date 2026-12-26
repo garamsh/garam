@@ -148,6 +148,17 @@ type egressHost struct {
 	err  error
 }
 
+// CloseInternet closes a workspace whatever err is, as it reads and writes nothing else.
+func (e *egressHost) CloseInternet(_ context.Context, name workspace.Name) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if egress, ok := e.held[name]; ok {
+		egress.Internet = sandboxworkspace.InternetOff
+		e.held[name] = egress
+	}
+	return nil
+}
+
 func (e *egressHost) SetEgress(_ context.Context, name workspace.Name, egress sandboxworkspace.Egress) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -225,4 +236,28 @@ func TestAcquire_AWorkspaceWhoseReachCouldNotBeWrittenIsNotAcquired(t *testing.T
 	answered := h.instance(declared).acquire()
 
 	assert.Equal(t, http.StatusServiceUnavailable, answered.status, answered.raw)
+}
+
+func TestAcquire_AWorkspaceToBeKeptFromTheInternetIsClosedThoughTheRestCannotBeWritten(t *testing.T) {
+	h, declared, host := serving(t)
+	p := h.instance(declared)
+	require.Equal(t, http.StatusOK, p.acquire().status)
+	host.mu.Lock()
+	for name, egress := range host.held {
+		egress.Internet = sandboxworkspace.InternetOn
+		host.held[name] = egress
+	}
+	host.err = errors.New("the policy is refused")
+	host.mu.Unlock()
+	declared.HostsAlone = true
+	h.toolless(declared)
+
+	assert.Equal(t, http.StatusServiceUnavailable, p.acquire().status)
+
+	host.mu.Lock()
+	defer host.mu.Unlock()
+	require.Len(t, host.held, 1)
+	for _, egress := range host.held {
+		assert.Equal(t, sandboxworkspace.InternetOff, egress.Internet)
+	}
 }

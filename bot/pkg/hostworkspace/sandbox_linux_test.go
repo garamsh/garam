@@ -608,8 +608,9 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 	codex, dotfiles := filepath.Join(home, ".codex"), filepath.Join(shortDir(t), "dotfiles")
 	base.LoginDir = filepath.Join(home, ".claude")
 	base.Engines = map[string]Engine{
-		"codex": {Entrypoint: base.Entrypoint, LoginDir: codex}, "opencode": {Entrypoint: base.Entrypoint, LoginDir: filepath.Join(home, ".local", "share", "opencode")},
+		"codex": {Entrypoint: base.Entrypoint, LoginDir: codex}, "opencode": {Entrypoint: base.Entrypoint},
 	}
+	opencode := filepath.Join(home, ".local", "share", "opencode")
 	for _, dir := range []string{base.StateDir, base.RuntimeDir, base.ClaudeAccounts, base.EgressGateway, codex, filepath.Join(dotfiles, "claude")} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
@@ -619,7 +620,7 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	later := filepath.Join(shortDir(t), "later", ".codex")
-	base.Hidden = []string{later}
+	base.Hidden = []string{later, opencode}
 	links := shortDir(t)
 	link := func(name, target string) string {
 		path := filepath.Join(links, name)
@@ -663,7 +664,7 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 		"the person's Codex folder":     codex,
 		"a file in it":                  filepath.Join(codex, "auth.json"),
 		"a link to it":                  link("codex", codex),
-		"the person's opencode folder":  base.Engines["opencode"].LoginDir,
+		"the person's opencode folder":  opencode,
 		"holding it, not yet there":     filepath.Join(home, ".local", "share"),
 		"the person's home":             home,
 		"a link to the person's home":   link("home", home),

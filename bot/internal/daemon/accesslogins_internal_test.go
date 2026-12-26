@@ -4,7 +4,6 @@ import (
 	"crypto/ecdsa"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -63,7 +62,6 @@ func TestAccessServer_NamesTheAccountOfAWorkspaceOnLoginFolders(t *testing.T) {
 		"claude-code on a key":      {harness: "claude-code", models: key},
 		"codex's sign-in":           {harness: "codex", account: "default"},
 		"codex on a key":            {harness: "codex", models: key},
-		"opencode's own login":      {harness: "opencode", model: "anthropic/x", account: "default"},
 		"opencode on a key":         {harness: "opencode", model: "anthropic/x", models: key},
 		"antigravity, of a keyring": {harness: "antigravity"},
 	} {
@@ -116,7 +114,7 @@ func TestAccessServer_NamesAWorkspaceOfBeforeOnceItsRecordsAreCopied(t *testing.
 }
 
 func TestAccessServer_ABotOnAKeyThePlaceDoesNotHoldIsGivenNoLogin(t *testing.T) {
-	for _, harness := range []string{"claude-code", "codex", "opencode"} {
+	for _, harness := range []string{"claude-code", "codex"} {
 		t.Run(harness, func(t *testing.T) {
 			s, place, svc := loginsAccess(t, newMovePlace(t), nil)
 			putAdaRuns(t, svc, harness, "anthropic/x")
@@ -223,7 +221,7 @@ func TestEngineAccount_ALoginFoldersRefusedAccountWaitsForASignIn(t *testing.T) 
 // itself on a login or a model key.
 func TestAccessServer_ABotWithNoLoginAndNoModelKeyWaitsUntilThePlaceHasOne(t *testing.T) {
 	keys := []egresssocket.Model{{Provider: "anthropic", Secret: "s", Placeholder: "p"}, {Provider: "openai", Secret: "s", Placeholder: "p"}}
-	for harness, account := range map[string]string{"claude-code": "default", "codex": "default", "opencode": "default", "antigravity": ""} {
+	for harness, account := range map[string]string{"claude-code": "default", "codex": "default", "antigravity": ""} {
 		for _, auth := range []declaration.AgentAuth{"", declaration.AuthSubscription} {
 			t.Run(harness+" "+string(auth), func(t *testing.T) {
 				s, place, svc := loginsAccess(t, newMovePlace(t), nil)
@@ -259,11 +257,10 @@ func TestAccessServer_ABotWithNoLoginAndNoModelKeyWaitsUntilThePlaceHasOne(t *te
 // opencode runs a model on the computer or a free one with no login and no key, so a Bot on one waits for
 // neither, whether the place has login folders or not.
 func TestAccessServer_OpencodeOnAModelThatNeedsNoLoginWaitsForNone(t *testing.T) {
-	for _, model := range []string{"ollama/x", "opencode/free", ""} {
+	for model, own := range map[string]bool{"ollama/x": false, "lmstudio/x": false, "opencode/free": true} {
 		for name, change := range map[string]func(p *WorkspaceProvider){
 			"with login folders": func(*WorkspaceProvider) {},
-			"with login folders, on a PC with no folder of its own": func(p *WorkspaceProvider) { delete(p.Logins.opts.Own, "opencode") },
-			"with none": func(p *WorkspaceProvider) { p.Logins, p.Loginless = nil, true },
+			"with none":          func(p *WorkspaceProvider) { p.Logins, p.Loginless = nil, true },
 		} {
 			t.Run(model+" "+name, func(t *testing.T) {
 				s, place, svc := loginsAccess(t, newMovePlace(t), nil)
@@ -271,50 +268,60 @@ func TestAccessServer_OpencodeOnAModelThatNeedsNoLoginWaitsForNone(t *testing.T)
 				require.NoError(t, egresssocket.UnmarkModelsListed(provider.EgressGateway))
 				putAdaRuns(t, svc, "opencode", model)
 				change(provider)
-				accountOf(t, s, place, newKey(t))
+				_, named := accountOf(t, s, place, newKey(t))
+				assert.False(t, named, "it is given no login")
+				all, err := provider.Provider.List(t.Context())
+				require.NoError(t, err)
+				_, hosts := all[0].Spec.Labels[hostworkspace.LabelEngineHosts]
+				assert.Equal(t, own && provider.Logins != nil, hosts, "it reaches opencode's hosts for a model of opencode's own alone")
 			})
 		}
 	}
 }
 
-// opencode's login is in the person's own folder of it, so a PC with none has no login for it.
-func TestAccessServer_OpencodeWithNoLoginOnThePCWaitsForAKey_MSG12(t *testing.T) {
-	s, place, svc := loginsAccess(t, newMovePlace(t), nil)
-	provider := s.providers["container"]
-	delete(provider.Logins.opts.Own, "opencode")
-	svc.SetLoginFolders(&WorkspaceProvider{Name: "container", Guard: openGuard(t, svc.opts.StateDir, &loginEngine{}), Logins: provider.Logins, EgressGateway: provider.EgressGateway})
-	putAdaRuns(t, svc, "opencode", "anthropic/x")
-	_, err := svc.GiveMessage("ada", "m", "hello", nil, nil, false)
-	require.NoError(t, err)
-	key := newKey(t)
-	answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
-	assert.Equal(t, http.StatusServiceUnavailable, answer.Code)
-	assert.Contains(t, answer.Body.String(), "no model key")
-	assert.Equal(t, v1alpha1.ReasonNoModelKey, reasonOf(t, svc, "ada", "m"))
+// opencode is given no login of the place's, so a Bot of it with no model or no key waits, says why, and
+// goes on once it has a model and that model's key.
+func TestAccessServer_OpencodeWaitsForAModelAndItsKey_MSG12(t *testing.T) {
+	key := egresssocket.Model{Provider: "anthropic", Secret: "s", Placeholder: "p"}
+	for name, tt := range map[string]struct {
+		model string
+		auth  declaration.AgentAuth
+		keys  []egresssocket.Model
+	}{
+		"it has a model and no key":            {model: "anthropic/x"},
+		"it has a key and no model":            {keys: []egresssocket.Model{key}},
+		"its model is of another provider":     {model: "openrouter/x", keys: []egresssocket.Model{key}},
+		"it declares a login":                  {model: "anthropic/x", auth: declaration.AuthSubscription, keys: []egresssocket.Model{key}},
+		"it declares a login, of a free model": {model: "opencode/free", auth: declaration.AuthSubscription},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, place, svc := loginsAccess(t, newMovePlace(t), tt.keys)
+			provider := s.providers["container"]
+			svc.SetLoginFolders(&WorkspaceProvider{Name: "container", Guard: openGuard(t, svc.opts.StateDir, &loginEngine{}), Logins: provider.Logins, EgressGateway: provider.EgressGateway})
+			declare := func(model string, auth declaration.AgentAuth) {
+				putAdaRuns(t, svc, "opencode", model)
+				svc.mu.Lock()
+				defer svc.mu.Unlock()
+				ada, ok := svc.botLocked("ada")
+				require.True(t, ok)
+				ada.Spec.Agent.Auth = auth
+			}
+			declare(tt.model, tt.auth)
+			_, err := svc.GiveMessage("ada", "m", "hello", nil, nil, false)
+			require.NoError(t, err)
+			asked := newKey(t)
+			answer := send(t, s, place, asked, http.MethodPut, access.WorkspacesPath+"main")
+			assert.Equal(t, http.StatusServiceUnavailable, answer.Code)
+			assert.Contains(t, answer.Body.String(), noModel)
+			assert.Equal(t, v1alpha1.ReasonNoModelKey, reasonOf(t, svc, "ada", "m"))
 
-	require.NoError(t, egresssocket.WriteModels(provider.EgressGateway, "ada", []egresssocket.Model{{Provider: "anthropic", Secret: "s", Placeholder: "p"}}))
-	accountOf(t, s, place, key)
-	assert.Empty(t, reasonOf(t, svc, "ada", "m"))
-}
-
-// The person signs in to opencode after the daemon started, and the Bot that waits goes on by itself.
-func TestAccessServer_OpencodeGoesOnOnceThePersonSignedInOnThePC_MSG12(t *testing.T) {
-	s, place, svc := loginsAccess(t, newMovePlace(t), nil)
-	provider := s.providers["container"]
-	own := filepath.Join(t.TempDir(), "opencode")
-	provider.Logins.opts.Own["opencode"] = own
-	svc.SetLoginFolders(&WorkspaceProvider{Name: "container", Guard: openGuard(t, svc.opts.StateDir, &loginEngine{}), Logins: provider.Logins, EgressGateway: provider.EgressGateway})
-	putAdaRuns(t, svc, "opencode", "anthropic/x")
-	_, err := svc.GiveMessage("ada", "m", "hello", nil, nil, false)
-	require.NoError(t, err)
-	key := newKey(t)
-	assert.Equal(t, http.StatusServiceUnavailable, send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main").Code)
-	assert.Equal(t, v1alpha1.ReasonNoModelKey, reasonOf(t, svc, "ada", "m"))
-
-	require.NoError(t, os.Mkdir(own, 0o700))
-	account, _ := accountOf(t, s, place, key)
-	assert.Equal(t, "default", account)
-	assert.Empty(t, reasonOf(t, svc, "ada", "m"))
+			declare("anthropic/x", "")
+			require.NoError(t, egresssocket.WriteModels(provider.EgressGateway, "ada", []egresssocket.Model{key}))
+			_, named := accountOf(t, s, place, asked)
+			assert.False(t, named)
+			assert.Empty(t, reasonOf(t, svc, "ada", "m"))
+		})
+	}
 }
 
 // The place links both kinds: ada's workspace is the container provider's, where she signed in inside it,

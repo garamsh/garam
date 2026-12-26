@@ -211,6 +211,9 @@ func New(cfg Config) (*Provider, error) {
 		if harness == ClaudeHarness || len(e.Entrypoint) == 0 {
 			return nil, fmt.Errorf("hostworkspace: engine %q is claude-code's or has no entrypoint", harness)
 		}
+		if e.LoginDir != "" && Profiles[harness].KeyOnly() {
+			return nil, fmt.Errorf("hostworkspace: engine %q runs on a model key alone, and the place has nothing to do in %q", harness, e.LoginDir)
+		}
 		if e.LoginDir != "" && (!filepath.IsAbs(e.LoginDir) || filepath.Clean(e.LoginDir) != e.LoginDir || e.LoginDir == "/") {
 			return nil, fmt.Errorf("hostworkspace: engine %q: login folder %q is not a clean absolute path below the root", harness, e.LoginDir)
 		}

@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -580,6 +581,67 @@ func TestABotWhoseServiceStatesNoScopeStays(t *testing.T) {
 		svc = p.start(t)
 	}
 }
+
+// A Bot kept by the release before stays, with its identity and generation, whatever characters its
+// strings hold, over a write of what was answered and over what the daemon keeps itself.
+func TestABotWhoseSoulHoldsControlCharactersStays(t *testing.T) {
+	const soul = "a\u0080c\u0085d\u009fe\ufffff"
+	const escaped = `a\u0080c\u0085d\u009fe\ufffff`
+	p := newOldPlace(t)
+	path := filepath.Join(p.dir, "state", "state.json")
+	before := botUIDs(t, path)
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var kept map[string]any
+	require.NoError(t, json.Unmarshal(data, &kept))
+	for _, o := range kept["objects"].([]any) {
+		one := o.(map[string]any)
+		source, err := base64.StdEncoding.DecodeString(one["source"].(string))
+		require.NoError(t, err)
+		if strings.Contains(string(source), `"name":"ada"`) {
+			written := strings.Replace(string(source), `"role":"Helper"`, `"role":"Helper","soul":"`+escaped+`"`, 1)
+			require.Contains(t, written, escaped)
+			one["source"], one["generation"] = base64.StdEncoding.EncodeToString([]byte(written)), 7
+		}
+	}
+	data, err = json.Marshal(kept)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+	stays := func(svc Service, generation int64, when string) {
+		t.Helper()
+		o, ok := svc.(*service).objects["Bot/ada"]
+		require.True(t, ok, when)
+		assert.Equal(t, soul, o.value.(*declaration.Bot).Spec.Persona.Soul, when)
+		assert.Equal(t, generation, o.value.GetGeneration(), when)
+		assert.Equal(t, before, botUIDs(t, path), when)
+	}
+
+	svc := p.start(t)
+	stays(svc, 7, "taken over")
+	svc = p.start(t)
+	stays(svc, 7, "after a restart")
+	entry, err := svc.Object(v1alpha1.KindBot, "ada")
+	require.NoError(t, err)
+	_, _, err = svc.PutObject(v1alpha1.KindBot, "ada", entry.Object, Precondition{})
+	require.NoError(t, err)
+	stays(svc, 7, "written as answered")
+
+	// What the old form has no place for has the daemon write the source itself.
+	whole := strings.Replace(newHome, "SOUL", escaped, 1)
+	_, _, err = svc.PutObject(v1alpha1.KindBot, "ada", []byte(whole), Precondition{})
+	require.NoError(t, err)
+	svc = p.start(t)
+	stays(svc, 8, "kept in the old form")
+	unscoped := strings.Replace(whole, `,"scope":["repo"]`, "", 1)
+	require.NotEqual(t, whole, unscoped)
+	_, _, err = svc.PutObject(v1alpha1.KindBot, "ada", []byte(unscoped), Precondition{})
+	require.NoError(t, err)
+	stays(p.start(t), 8, "written with no scope")
+}
+
+const newHome = `{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"ada"},` +
+	`"spec":{"persona":{"role":"Helper","soul":"SOUL"},"agent":{"harness":"claude-code"},` +
+	`"workspaces":[{"name":"home","template":` + newTemplate + `}],"permissions":` + newPermissions + `}}`
 
 // What is answered of a service has no scope, so a client that writes back what it read keeps the one
 // the place holds, over a restart too; another audience is another service.

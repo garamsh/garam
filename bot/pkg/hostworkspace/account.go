@@ -19,7 +19,11 @@ const LabelAccount = "bot.garam.sh/engine-account"
 // reaches the engine's WorkHosts and what the spec's egress names, and no other host.
 const LabelConfined = "bot.garam.sh/confined"
 
-// DefaultAccount is the account every engine has.
+// LabelEngineHosts is the label of a workspace's spec that reaches the Hosts of its engine's profile with no
+// login: its model is the engine's own and needs none.
+const LabelEngineHosts = "bot.garam.sh/engine-hosts"
+
+// DefaultAccount is the account every engine with accounts has.
 const DefaultAccount = "default"
 
 // SwitchAccount moves the claude-code workspaces of the Bot bot to the Claude account id, so their

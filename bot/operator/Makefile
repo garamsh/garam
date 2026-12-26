@@ -225,7 +225,7 @@ test-e2e: setup-test-e2e manifests generate fmt vet ## Run the e2e tests. Expect
 # claude-code adapter (test/e2e/connector, docs/architecture/connector.md §End-to-end suite). It builds
 # every image, pushes them to a registry beside the cluster, and removes the cluster and its containers
 # when it ends; E2E_KEEP=1 keeps them. The suite refuses to start where the load average is above 12 or a
-# qemu-system process runs. The two conformance suites of interface 2 follow it, so one target reports all
+# qemu-system process runs. operator-connector-e2e.yml runs it on GitHub. The two conformance suites of interface 2 follow it, so one target reports all
 # of the criteria that run here (the seventh is Conformance); the sixth, Rights, is chart-check's.
 .PHONY: test-connector-e2e
 test-connector-e2e: kind helm ## Run the connector chart on a kind cluster against the reference server, then interface 2's conformance suites.

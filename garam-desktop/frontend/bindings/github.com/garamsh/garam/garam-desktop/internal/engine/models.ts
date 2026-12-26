@@ -63,8 +63,8 @@ export interface SignIn {
     "kind": SignInKind;
 
     /**
-     * Command is what the owner runs for a SignInCommand, empty for a
-     * SignInPlace.
+     * Command is what the owner runs for a SignInCommand, empty for the
+     * other kinds.
      */
     "command": string;
 }
@@ -91,4 +91,10 @@ export enum SignInKind {
      * the engine's own command in a terminal.
      */
     SignInCommand = "command",
+
+    /**
+     * SignInKey is no login: a bot on the engine runs on a model key
+     * alone (bot ADR 0138), whose provider its model names.
+     */
+    SignInKey = "key",
 };

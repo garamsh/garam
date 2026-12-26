@@ -1,0 +1,5 @@
+# The context is bot/, whose .dockerignore keeps the operator's test/ out of the released images, so
+# this image has its own allow-list: the api module and the stub gateway's one file.
+*
+!api
+!operator/test/e2e/connector/stubgateway/main.go

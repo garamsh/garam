@@ -6,6 +6,7 @@ package engine
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -24,13 +25,16 @@ const (
 	// SignInCommand is a login the owner signs in to once by running
 	// the engine's own command in a terminal.
 	SignInCommand SignInKind = "command"
+	// SignInKey is no login: a bot on the engine runs on a model key
+	// alone (bot ADR 0138), whose provider its model names.
+	SignInKey SignInKind = "key"
 )
 
 // SignIn is how the owner's own account reaches an engine.
 type SignIn struct {
 	Kind SignInKind `json:"kind"`
-	// Command is what the owner runs for a SignInCommand, empty for a
-	// SignInPlace.
+	// Command is what the owner runs for a SignInCommand, empty for the
+	// other kinds.
 	Command string `json:"command"`
 }
 
@@ -74,9 +78,37 @@ var ErrUnknownModel = errorx.NewWithCode(errorx.KindInvalidArgument, "engine.unk
 	"the engine does not offer that model", nil)
 
 // HasModel reports whether model is empty, the engine's own, or one of
-// the engine's models.
+// the engine's models. An engine of SignInKey also takes any model of
+// keyProviders, as which of them a key allows is the key's to say.
 func (e Engine) HasModel(model string) bool {
-	return model == "" || slices.ContainsFunc(e.Models, func(m Model) bool { return m.ID == model })
+	if model == "" || slices.ContainsFunc(e.Models, func(m Model) bool { return m.ID == model }) {
+		return true
+	}
+	provider, name, _ := strings.Cut(model, "/")
+	return e.SignIn.Kind == SignInKey && name != "" && slices.Contains(keyProviders, provider)
+}
+
+// keyProviders are the providers a model key may be of, as the model of
+// an engine of SignInKey names them.
+var keyProviders = []string{"anthropic", "openai"}
+
+// claudeModels are Anthropic's models, by the names Claude Code takes.
+var claudeModels = []Model{
+	{ID: "claude-fable-5-2", Name: "Claude Fable 5.2"},
+	{ID: "claude-opus-5-6", Name: "Claude Opus 5.6"},
+	{ID: "claude-sonnet-5-6", Name: "Claude Sonnet 5.6"},
+	{ID: "claude-haiku-5-5", Name: "Claude Haiku 5.5"},
+	{ID: "claude-opus-5-5", Name: "Claude Opus 5.5"},
+	{ID: "claude-sonnet-5-5", Name: "Claude Sonnet 5.5"},
+}
+
+// of is models as an engine names them that puts their provider first.
+func of(provider string, models []Model) []Model {
+	named := make([]Model, len(models))
+	for i, m := range models {
+		named[i] = Model{ID: provider + "/" + m.ID, Name: m.Name}
+	}
+	return named
 }
 
 // catalog is every engine, in the order the page lists them.
@@ -85,14 +117,7 @@ var catalog = []Engine{
 		ID: "claude-code", Name: "Claude Code", Company: "Anthropic", Command: "claude",
 		SignIn: SignIn{Kind: SignInPlace},
 		Hosts:  []string{"api.anthropic.com"},
-		Models: []Model{
-			{ID: "claude-fable-5-2", Name: "Claude Fable 5.2"},
-			{ID: "claude-opus-5-6", Name: "Claude Opus 5.6"},
-			{ID: "claude-sonnet-5-6", Name: "Claude Sonnet 5.6"},
-			{ID: "claude-haiku-5-5", Name: "Claude Haiku 5.5"},
-			{ID: "claude-opus-5-5", Name: "Claude Opus 5.5"},
-			{ID: "claude-sonnet-5-5", Name: "Claude Sonnet 5.5"},
-		},
+		Models: claudeModels,
 	},
 	{
 		ID: "codex", Name: "Codex", Company: "OpenAI", Command: "codex",
@@ -100,7 +125,9 @@ var catalog = []Engine{
 	},
 	{
 		ID: "opencode", Name: "opencode", Command: "opencode",
-		SignIn: SignIn{Kind: SignInCommand, Command: "opencode auth login"},
+		SignIn: SignIn{Kind: SignInKey},
+		Hosts:  []string{"api.anthropic.com", "api.openai.com"},
+		Models: of("anthropic", claudeModels),
 	},
 	{
 		ID: "antigravity", Name: "Google Antigravity", Company: "Google", Command: "agy",

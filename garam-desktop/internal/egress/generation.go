@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/garamsh/sluice/egressapi"
 
@@ -127,10 +128,13 @@ func useGeneration(home, dir string) error {
 }
 
 // grantsOf are what a table lets each workspace use, where, and of a
-// model key which models within which limits: a line each, of the
-// workspace, the secret's name and what of it. Which value a secret has
-// is not among them: one that is replaced goes on being put in on a
-// connection that was open.
+// model key which models: a line each, of the workspace, the secret's
+// name and what of it. Which value a secret has is not among them: one
+// that is replaced goes on being put in on a connection that was open.
+// A model key's limits line says that its gateway holds none, for a
+// version before ADR-0444 that takes over: where the owner set one, it
+// ends this gateway. What a paused binding lets a workspace use once its
+// pause is over is a grant that says until when.
 func grantsOf(table egressapi.Table) []string {
 	of := map[egressapi.SecretRef][]string{}
 	for _, s := range table.Secrets {
@@ -144,18 +148,42 @@ func grantsOf(table egressapi.Table) []string {
 			of[s.SecretRef] = append(of[s.SecretRef], "model "+model)
 		}
 		of[s.SecretRef] = append(of[s.SecretRef],
-			fmt.Sprintf("limits %s %d %d", s.LLM.Provider, s.LLM.Limits.RequestsPerMinute, s.LLM.Limits.TokensPerDay))
+			fmt.Sprintf("limits %s 0 0", s.LLM.Provider))
 	}
 	grants := []string{}
 	for _, w := range table.Workspaces {
 		for _, b := range w.Bindings {
 			for _, what := range of[b.Secret] {
+				if b.Paused != nil {
+					what = pausedWord(b.Paused.Until) + what
+				}
 				grants = append(grants, w.ID+" "+b.Secret.Name+" "+what)
 			}
 		}
 	}
 	slices.Sort(grants)
 	return slices.Compact(grants)
+}
+
+// pausedWord begins what a grant is of where it holds only from until on.
+func pausedWord(until time.Time) string {
+	return "paused " + until.UTC().Format(time.RFC3339) + " "
+}
+
+// pausedUntil says whether grant is one that holds only from until on.
+func pausedUntil(grant string, until time.Time) bool {
+	_, rest, _ := strings.Cut(grant, " ")
+	_, what, _ := strings.Cut(rest, " ")
+	return !until.IsZero() && strings.HasPrefix(what, pausedWord(until))
+}
+
+// unpaused is grant without its pause.
+func unpaused(grant string) string {
+	at := strings.SplitN(grant, " ", 5)
+	if len(at) < 5 || at[2] != "paused" {
+		return grant
+	}
+	return strings.Join([]string{at[0], at[1], at[4]}, " ")
 }
 
 // granted reads what the generation dir may grant: nothing where it was
@@ -221,8 +249,26 @@ func grantsOnly(dir string, kept func(grant string) bool) bool {
 	return known && !slices.ContainsFunc(had, func(g string) bool { return !kept(g) })
 }
 
+// among says of a grant whether it is one of grants. The limits a
+// gateway of before holds itself are narrower than none, so they are
+// grants of any model key that is still granted. So is one that is
+// paused there alone.
 func among(grants []string) func(string) bool {
-	return func(g string) bool { _, has := slices.BinarySearch(grants, g); return has }
+	of := map[string]bool{}
+	for _, g := range grants {
+		of[g] = true
+		if key, _, is := strings.Cut(g, " limits "); is {
+			of[key] = true
+		}
+	}
+	return func(g string) bool {
+		if of[g] {
+			return true
+		}
+		g = unpaused(g)
+		key, _, is := strings.Cut(g, " limits ")
+		return of[g] || is && of[key]
+	}
 }
 
 func nothing(string) bool { return false }

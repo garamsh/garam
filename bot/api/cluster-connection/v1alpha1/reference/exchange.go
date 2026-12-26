@@ -28,7 +28,7 @@ type oauthError struct {
 	Description string `json:"error_description"`
 }
 
-// exchange answers the bot-token exchange, or a client_credentials grant carrying a private_key_jwt
+// exchange answers the bot-token mint, the delegation exchange, or a client_credentials grant carrying a private_key_jwt
 // assertion signed by a live key of the record its client_id names (AUTH-1), with a token of
 // accessTokenLifetime.
 func (s *Server) exchange(w http.ResponseWriter, r *http.Request) {
@@ -46,6 +46,10 @@ func (s *Server) exchange(w http.ResponseWriter, r *http.Request) {
 	switch r.PostForm.Get("grant_type") {
 	case "client_credentials":
 	case grantTokenExchange:
+		if r.PostForm.Get("subject_token_type") == tokenTypeAccess {
+			s.exchangeDelegation(w, r.PostForm)
+			return
+		}
 		s.exchangeBotToken(w, r, r.PostForm)
 		return
 	default:

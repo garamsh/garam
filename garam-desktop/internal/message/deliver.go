@@ -173,6 +173,15 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	if stopped {
 		result.Failed, result.Reason = false, ""
 	}
+	if result.Failed && !result.Cancelled && result.Reason == "" && s.keySpent != nil {
+		spent, err := s.keySpent(ctx, task.Bot)
+		if err != nil {
+			slog.WarnContext(ctx, "what a bot used of its key was not read", "message", id, "bot", task.Bot, "error", err)
+		}
+		if spent {
+			result.Reason = ReasonKeyLimit
+		}
+	}
 	state := TaskDone
 	if result.Failed {
 		state = TaskFailed
@@ -384,6 +393,10 @@ func whyFailed(reason string) string {
 	if reason == ReasonSignInLost {
 		return "[The task did not finish: the login its AI account runs on ended after the task had used a tool. " +
 			"It is not run again by itself. Once the person has signed in, ask again for what is left.]"
+	}
+	if reason == ReasonKeyLimit {
+		return "[The task did not finish: the tokens a day that the bot may use of its model key are used up. " +
+			"Ask again once the next day by UTC has begun.]"
 	}
 	return "[The task failed: " + reason + ".]"
 }

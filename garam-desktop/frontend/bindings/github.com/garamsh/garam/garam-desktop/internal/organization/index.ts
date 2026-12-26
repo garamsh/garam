@@ -9,6 +9,7 @@ export type {
     Organization,
     Overview,
     Presence,
+    Profile,
     Seat,
     SeatBot,
     SeatDraft,

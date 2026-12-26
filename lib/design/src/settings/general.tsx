@@ -69,7 +69,8 @@ export function GeneralSettings({
           >
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-xs"
+              className="text-muted-foreground"
               aria-label={t(copied ? "prefs.copied" : "prefs.copy")}
               onClick={() =>
                 void copy(site).then(

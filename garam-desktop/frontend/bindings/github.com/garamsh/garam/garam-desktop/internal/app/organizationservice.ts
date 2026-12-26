@@ -74,11 +74,25 @@ export function Overview(): $CancellablePromise<organization$0.Overview> {
 }
 
 /**
+ * Profile answers what garam says of the organization.
+ */
+export function Profile(id: string): $CancellablePromise<organization$0.Profile> {
+    return $Call.ByID(2907697203, id);
+}
+
+/**
  * RemoveMember removes a member from the organization with their
  * teams and projects there.
  */
 export function RemoveMember(id: string, member: string): $CancellablePromise<void> {
     return $Call.ByID(3108944676, id, member);
+}
+
+/**
+ * Rename gives the organization another name.
+ */
+export function Rename(id: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(460306568, id, name);
 }
 
 /**
@@ -88,6 +102,14 @@ export function RemoveMember(id: string, member: string): $CancellablePromise<vo
  */
 export function Role(id: string): $CancellablePromise<string> {
     return $Call.ByID(2504410102, id);
+}
+
+/**
+ * SetErrands turns on or off whether members may give their own bots
+ * the organization's tasks.
+ */
+export function SetErrands(id: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1346107699, id, on);
 }
 
 /**

@@ -417,6 +417,11 @@ export const settingsEn = {
   "prefs.deleteAccountDetail":
     "You delete it on garam.sh after signing in again. What is on this PC stays.",
   "prefs.deleteAccountShort": "Delete",
+  "prefs.deleteOrg": "Delete organization",
+  "prefs.deleteOrgAction": "Delete {name} on garam.sh",
+  "prefs.deleteOrgLine": "Every member, bot and document goes with it",
+  "prefs.deleteOrgRow": "Delete {name}",
+  "prefs.deleteOrgShort": "Delete",
   "prefs.disconnect": "Disconnect this device",
   "prefs.disconnectAsk":
     "Deletes the session and the device key from the keychain.",

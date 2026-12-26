@@ -111,6 +111,22 @@ func (s *OrganizationService) LeaveMembership(ctx context.Context, id string) er
 	return s.organizations.LeaveMembership(ctx, id)
 }
 
+// Profile answers what garam says of the organization.
+func (s *OrganizationService) Profile(ctx context.Context, id string) (organization.Profile, error) {
+	return s.organizations.Profile(ctx, id)
+}
+
+// Rename gives the organization another name.
+func (s *OrganizationService) Rename(ctx context.Context, id, name string) error {
+	return s.organizations.Rename(ctx, id, name)
+}
+
+// SetErrands turns on or off whether members may give their own bots
+// the organization's tasks.
+func (s *OrganizationService) SetErrands(ctx context.Context, id string, on bool) error {
+	return s.organizations.SetErrands(ctx, id, on)
+}
+
 // AccountOrganizations is the signed-in account's organizations as
 // joining reads them. A nil client is an account never signed in.
 type AccountOrganizations struct {
@@ -233,6 +249,34 @@ func (a AccountOrganizations) LeaveOrg(ctx context.Context, id string) error {
 		return organization.ErrSignedOut
 	}
 	return a.Client.LeaveOrg(ctx, id)
+}
+
+// Profile implements organization.Account.
+func (a AccountOrganizations) Profile(ctx context.Context, id string) (organization.Profile, error) {
+	if a.Client == nil {
+		return organization.Profile{}, organization.ErrSignedOut
+	}
+	read, err := a.Client.Org(ctx, id)
+	if err != nil {
+		return organization.Profile{}, err
+	}
+	return organization.Profile{Name: read.Name, Errands: read.Errands}, nil
+}
+
+// RenameOrg implements organization.Account.
+func (a AccountOrganizations) RenameOrg(ctx context.Context, id, name string) error {
+	if a.Client == nil {
+		return organization.ErrSignedOut
+	}
+	return a.Client.RenameOrg(ctx, id, name)
+}
+
+// SetErrands implements organization.Account.
+func (a AccountOrganizations) SetErrands(ctx context.Context, id string, on bool) error {
+	if a.Client == nil {
+		return organization.ErrSignedOut
+	}
+	return a.Client.SetOrgErrands(ctx, id, on)
 }
 
 var _ orgpolicy.Platform = AccountOrganizations{}

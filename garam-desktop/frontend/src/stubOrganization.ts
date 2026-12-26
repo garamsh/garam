@@ -18,6 +18,9 @@ export const stubOrganization: Pick<
   | "leaveOrganization"
   | "leaveMembership"
   | "organizationRole"
+  | "orgProfile"
+  | "renameOrganization"
+  | "setErrands"
   | "botUsage"
   | "members"
   | "setMemberRole"
@@ -46,6 +49,9 @@ export const stubOrganization: Pick<
   leaveOrganization: async () => {},
   leaveMembership: async () => {},
   organizationRole: async () => "",
+  orgProfile: async (id) => ({ name: id, errands: null }),
+  renameOrganization: async () => {},
+  setErrands: async () => {},
   botUsage: async () => ({ period: "2026-12-01", notices: [] }),
   members: async () => [],
   setMemberRole: async () => {},

@@ -386,6 +386,35 @@ func TestMembers_ListTheOrganizationsPeopleAndMarkThePerson(t *testing.T) {
 	}, got)
 }
 
+func TestOrgChanges_SendTheOneFieldChanged(t *testing.T) {
+	f := newFake()
+	var sent []string
+	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
+		if path != "/v1/orgs/acme" {
+			return false
+		}
+		body, _ := io.ReadAll(r.Body)
+		sent = append(sent, r.Method+" "+strings.TrimSpace(string(body)))
+		send(w, map[string]any{
+			"grn": "grn:garam/iam/org/acme", "name": "Acme",
+			"createdAt": time.Unix(0, 0).UTC(), "errands": false,
+		})
+		return true
+	}
+	c, _ := signedIn(t, f)
+
+	require.NoError(t, c.RenameOrg(t.Context(), "acme", "Acme Two"))
+	require.NoError(t, c.SetOrgErrands(t.Context(), "acme", false))
+	read, err := c.Org(t.Context(), "acme")
+	require.NoError(t, err)
+
+	off := false
+	assert.Equal(t, account.OrgProfile{Name: "Acme", Errands: &off}, read)
+	assert.Equal(t, []string{
+		`PATCH {"name":"Acme Two"}`, `PATCH {"errands":false}`, "GET ",
+	}, sent)
+}
+
 func TestMemberChanges_AreSentToTheOrganizationsMemberRoutes(t *testing.T) {
 	f := newFake()
 	c, _ := signedIn(t, f)

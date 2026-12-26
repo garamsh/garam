@@ -36,6 +36,12 @@ type Account interface {
 	TransferOwnership(ctx context.Context, id, member string) error
 	// LeaveOrg ends the account's membership of id.
 	LeaveOrg(ctx context.Context, id string) error
+	// Profile answers what garam says of id.
+	Profile(ctx context.Context, id string) (Profile, error)
+	// RenameOrg gives id another name.
+	RenameOrg(ctx context.Context, id, name string) error
+	// SetErrands turns id's members' errands on or off.
+	SetErrands(ctx context.Context, id string, on bool) error
 }
 
 // Participants is who can be shown to an organization.
@@ -94,6 +100,13 @@ type Service interface {
 	// platform only. Leave then forgets id on this PC; the two are
 	// apart so a failed forget is retried without leaving again.
 	LeaveMembership(ctx context.Context, id string) error
+	// Profile answers what garam says of id.
+	Profile(ctx context.Context, id string) (Profile, error)
+	// Rename gives id another name, on the platform and then on this
+	// PC. The platform decides what the account may change.
+	Rename(ctx context.Context, id, name string) error
+	// SetErrands turns id's members' errands on or off.
+	SetErrands(ctx context.Context, id string, on bool) error
 }
 
 type service struct {
@@ -186,6 +199,30 @@ func (s *service) LeaveMembership(ctx context.Context, id string) error {
 		return ErrSignedOut
 	}
 	return s.account.LeaveOrg(ctx, id)
+}
+
+func (s *service) Profile(ctx context.Context, id string) (Profile, error) {
+	if !s.account.SignedIn(ctx) {
+		return Profile{}, ErrSignedOut
+	}
+	return s.account.Profile(ctx, id)
+}
+
+func (s *service) Rename(ctx context.Context, id, name string) error {
+	if !s.account.SignedIn(ctx) {
+		return ErrSignedOut
+	}
+	if err := s.account.RenameOrg(ctx, id, name); err != nil {
+		return err
+	}
+	return s.repository.Rename(ctx, id, name)
+}
+
+func (s *service) SetErrands(ctx context.Context, id string, on bool) error {
+	if !s.account.SignedIn(ctx) {
+		return ErrSignedOut
+	}
+	return s.account.SetErrands(ctx, id, on)
 }
 
 func (s *service) Overview(ctx context.Context) (Overview, error) {

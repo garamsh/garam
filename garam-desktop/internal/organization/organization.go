@@ -33,6 +33,15 @@ type Joined struct {
 	Registered []string `json:"registered"`
 }
 
+// Profile is what garam says of an organization itself.
+type Profile struct {
+	Name string `json:"name"`
+	// Errands says whether members may give their own bots the
+	// organization's tasks, and is absent from a garam that gives no
+	// errands.
+	Errands *bool `json:"errands"`
+}
+
 // Overview is what the app shows of organizations: where it works now,
 // the organizations this PC joined, and those it could join.
 type Overview struct {

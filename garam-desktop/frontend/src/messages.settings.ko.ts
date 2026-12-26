@@ -419,6 +419,11 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "prefs.deleteAccountDetail":
     "garam.sh에서 다시 로그인해 지웁니다. 이 PC의 것은 남습니다.",
   "prefs.deleteAccountShort": "삭제",
+  "prefs.deleteOrg": "조직 삭제",
+  "prefs.deleteOrgAction": "garam.sh에서 {name} 삭제",
+  "prefs.deleteOrgLine": "모든 구성원과 봇, 문서가 함께 지워집니다",
+  "prefs.deleteOrgRow": "{name} 삭제",
+  "prefs.deleteOrgShort": "삭제",
   "prefs.disconnect": "이 기기 연결 끊기",
   "prefs.disconnectAsk": "키체인의 로그인 세션과 기기 키를 지웁니다.",
   "prefs.errands": "내 봇에게 조직 태스크 맡기기",

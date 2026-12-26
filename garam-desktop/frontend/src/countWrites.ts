@@ -142,6 +142,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
   orgSeatRights: true,
   organizations: true,
   organizationRole: true,
+  orgProfile: true,
   members: true,
   botUsage: true,
   coworkSpace: {

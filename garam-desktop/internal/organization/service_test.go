@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -69,6 +70,20 @@ func (a *account) TransferOwnership(_ context.Context, id, member string) error 
 	return a.err
 }
 
+func (a *account) Profile(context.Context, string) (organization.Profile, error) {
+	return organization.Profile{}, a.err
+}
+
+func (a *account) RenameOrg(_ context.Context, id, name string) error {
+	a.changes = append(a.changes, "rename "+id+" "+name)
+	return a.err
+}
+
+func (a *account) SetErrands(_ context.Context, id string, on bool) error {
+	a.changes = append(a.changes, fmt.Sprint("errands ", id, " ", on))
+	return a.err
+}
+
 func (a *account) LeaveOrg(_ context.Context, id string) error {
 	a.changes = append(a.changes, "leave "+id)
 	return a.err
@@ -110,6 +125,24 @@ var (
 	noa  = participant.Participant{ID: "noa", Name: "Noa", Role: participant.DefaultRole}
 	ori  = participant.Participant{ID: "ori", Name: "Ori", Role: "writer"}
 )
+
+func TestRename_KeepsTheNameOnThisPCOnceThePlatformTookIt(t *testing.T) {
+	h := newHub(t)
+	_, err := h.Join(t.Context(), "acme")
+	require.NoError(t, err)
+	_, err = h.Join(t.Context(), "globex")
+	require.NoError(t, err)
+
+	h.account.err = errors.New("refused")
+	require.Error(t, h.Rename(t.Context(), "acme", "Refused"))
+	h.account.err = nil
+	require.NoError(t, h.Rename(t.Context(), "acme", "Acme Two"))
+
+	o, err := h.Overview(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "Acme Two", o.Joined[0].Name)
+	assert.Equal(t, "globex", o.Current, "a rename changes no chosen organization")
+}
 
 func TestOverview_BeforeJoiningIsThisPCOnly(t *testing.T) {
 	h := newHub(t)

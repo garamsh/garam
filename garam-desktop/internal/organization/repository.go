@@ -8,6 +8,9 @@ type Repository interface {
 	// Join keeps r as joined at r.JoinedAt unless it is kept, renames
 	// it to r.Name where it is, and makes it current, in one step.
 	Join(ctx context.Context, r Record) error
+	// Rename keeps name as the name of id. An id not joined is
+	// ErrUnknown.
+	Rename(ctx context.Context, id, name string) error
 	// List answers every joined organization, in the order they were
 	// joined.
 	List(ctx context.Context) ([]Record, error)

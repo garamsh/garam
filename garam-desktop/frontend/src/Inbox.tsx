@@ -381,10 +381,13 @@ function InboxOf({
   openCowork,
   openLink = () => {},
   newBot = () => {},
+  openAccounts = () => {},
 }: {
   core: HubCore & Partial<Pick<Core, "presence">>;
   // Goes to making a bot.
   newBot?: () => void;
+  // Goes to Settings' AI accounts.
+  openAccounts?: () => void;
   // The Cowork the tasks and the notices of pages are read from;
   // without tasks in it, neither is shown.
   cowork?: CoworkCore;
@@ -1707,6 +1710,7 @@ function InboxOf({
                     notice.seat.organization
                   }
                   bots={ownBots}
+                  addAccount={openAccounts}
                   done={() => {
                     seatsRead.refresh();
                     dispatchEvent(new Event(SEATS_CHANGED));

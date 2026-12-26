@@ -1393,6 +1393,7 @@ function Screens({ core }: { core: Core }) {
                       openLink={core.openLink}
                       openCowork={openCowork}
                       newBot={newBot}
+                      openAccounts={openAccounts}
                       composing={composing}
                       setComposing={setComposing}
                       openChat={(participant, message) => {

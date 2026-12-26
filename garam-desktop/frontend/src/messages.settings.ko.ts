@@ -389,8 +389,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "prefs.device": "이 기기",
   "prefs.disconnectShort": "연결 끊기",
   "prefs.copyFailed": "복사하지 못했습니다",
-  "prefs.connected": "연결됨",
-  "prefs.disconnected": "연결 끊김",
   "prefs.updates": "업데이트",
   "prefs.daemon": "garam 봇 서비스",
   "prefs.developer": "개발자 모드",

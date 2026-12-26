@@ -64,6 +64,7 @@ export function SettingsSection({
   title,
   count,
   action,
+  menu,
   children,
 }: {
   // The name looking through the settings leads here by.
@@ -72,6 +73,8 @@ export function SettingsSection({
   // How many the section holds, said faintly after its name.
   count?: number;
   action?: ReactNode;
+  // A ⋯ of the section's own, in the column of its rows'.
+  menu?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -81,7 +84,7 @@ export function SettingsSection({
       tabIndex={id ? -1 : undefined}
       className={cn("flex flex-col gap-3 rounded-xl", SHOWN)}
     >
-      {(title || action) && (
+      {(title || action || menu) && (
         <div className="flex min-h-8 items-center justify-between gap-3">
           <h2 className="text-name font-semibold">
             {title}
@@ -91,7 +94,15 @@ export function SettingsSection({
               </span>
             )}
           </h2>
-          {action}
+          {menu ? (
+            // A row ends 1px of border and its padding in from the box.
+            <div className="mr-[calc(--spacing(4.5)+1px)] flex items-center gap-3.5">
+              {action}
+              {menu}
+            </div>
+          ) : (
+            action
+          )}
         </div>
       )}
       {children}

@@ -387,8 +387,6 @@ export const settingsEn = {
   "prefs.device": "This device",
   "prefs.disconnectShort": "Disconnect",
   "prefs.copyFailed": "Couldn’t copy",
-  "prefs.connected": "Connected",
-  "prefs.disconnected": "Disconnected",
   "prefs.updates": "Updates",
   "prefs.daemon": "garam bot service",
   "prefs.developer": "Developer mode",

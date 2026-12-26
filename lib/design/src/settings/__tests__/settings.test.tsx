@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { handsFull } from "../../hooks/use-handed";
 import { MenuProvider } from "../../menu/env";
-import { OrganizationConnectors } from "../clusters";
+import { ClusterSection, OrganizationConnectors } from "../clusters";
 import { SettingsProvider } from "../env";
 import { SettingsRow, useShownRow } from "../frame";
 import { GeneralSettings } from "../general";
@@ -277,5 +277,50 @@ describe("permission rules", () => {
     expect(
       screen.queryByRole("button", { name: /prefs.managedRules/ }),
     ).toBeNull();
+  });
+});
+
+describe("the clusters", () => {
+  const button = (name: string) => <button type="button">{name}</button>;
+
+  it("puts a row's state by its name and its menu at the end", () => {
+    show(
+      <ClusterSection
+        count={1}
+        clusters={[
+          {
+            id: "1",
+            name: "office",
+            state: <span>connected</span>,
+            menu: button("row more"),
+          },
+        ]}
+      />,
+    );
+    const menu = screen.getByRole("button", { name: "row more" });
+    const row = menu.closest("[data-slot=settings-row]") as HTMLElement;
+    expect(row.lastElementChild).toBe(menu);
+    expect(row.textContent).toContain("officeconnected");
+  });
+
+  it("holds the heading's menu in the column of the rows'", () => {
+    show(
+      <ClusterSection
+        clusters={[]}
+        action={button("register")}
+        menu={button("more")}
+      />,
+    );
+    const end = screen.getByRole("button", { name: "more" })
+      .parentElement as HTMLElement;
+    expect(end.className).toContain("mr-[calc(--spacing(4.5)+1px)]");
+    expect(end.textContent).toBe("registermore");
+  });
+
+  it("draws nothing where there is none and a notice says so", () => {
+    show(<ClusterSection clusters={[]} notice={<p>no place</p>} />);
+    expect(screen.getByText("no place")).toBeDefined();
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByText("prefs.reading")).toBeNull();
   });
 });

@@ -260,6 +260,8 @@ describe("one public skill", () => {
   test("offers no add where there is nowhere to add it", async () => {
     const user = userEvent.setup();
     library({ bots: undefined, mine: undefined, orgs: undefined });
+    await button("minutes");
+    expect(screen.queryByRole("button", { name: "library.add" })).toBeNull();
     await show(user);
     expect(screen.queryByRole("button", { name: "library.add" })).toBeNull();
     expect(await screen.findByText("library.mine.desktop")).toBeVisible();

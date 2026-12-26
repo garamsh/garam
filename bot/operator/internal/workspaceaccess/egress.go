@@ -68,8 +68,9 @@ type DeclaredService struct {
 	Name string
 	// Server is the URL of the service's deployment.
 	Server string
-	// Audience is the audience the deployment accepts.
+	// Audience is the audience the deployment accepts, and Scope what a token for it is asked for.
 	Audience string
+	Scope    []string
 }
 
 // maxPathPrefix bounds a connection's path prefix, as the EgressPolicy does (specs/sandbox-capabilities).
@@ -221,9 +222,10 @@ func (u *unnamed) note(bot Bot, declared Declared) []string {
 	return hosts
 }
 
-// withoutOwnAudiences is declared less the services whose audience a service of the place's own accepts,
-// which are held unavailable (interface 1 SVC-2).
-func (s *service) withoutOwnAudiences(ctx context.Context, declared Declared) (Declared, error) {
+// withoutUnissued is declared less the services the token broker issues no token for, which are held
+// unavailable (interface 1 SVC-2): one that names no scope, and one whose audience is among
+// ServiceAudiences.
+func (s *service) withoutUnissued(ctx context.Context, declared Declared) (Declared, error) {
 	if len(declared.Services) == 0 {
 		return declared, nil
 	}
@@ -231,9 +233,9 @@ func (s *service) withoutOwnAudiences(ctx context.Context, declared Declared) (D
 	if err != nil {
 		return Declared{}, fmt.Errorf("read the API server's issuer: %w", err)
 	}
-	own := append([]string{s.cfg.Audience}, s.cfg.PlaceAudiences...)
+	own := append([]string{s.cfg.Audience}, s.cfg.ServiceAudiences...)
 	declared.Services = slices.DeleteFunc(slices.Clone(declared.Services), func(service DeclaredService) bool {
-		return ownaudience.Holds(own, issuer, service.Audience)
+		return len(service.Scope) == 0 || ownaudience.Holds(own, issuer, service.Audience)
 	})
 	return declared, nil
 }
@@ -245,7 +247,7 @@ func (s *service) giveEgress(ctx context.Context, t target, bot Bot, declared De
 	if t.place.EgressHost == nil {
 		return nil
 	}
-	declared, err := s.withoutOwnAudiences(ctx, declared)
+	declared, err := s.withoutUnissued(ctx, declared)
 	if err != nil {
 		return err
 	}

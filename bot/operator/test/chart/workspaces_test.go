@@ -491,6 +491,7 @@ func TestChart_GivesTheConnectorTheNodeAPIWhereItsRootsAreNamed(t *testing.T) {
 	got := workspaceArgs(t, objects)
 	for _, arg := range []string{
 		"--agent-sandbox-node-api-credential-file=/var/run/secrets/sandbox-node-api/token",
+		"--agent-sandbox-node-api-audience=sandbox-node-api",
 		"--agent-sandbox-node-api-ca-file=/etc/garam-connector/node-api-roots/ca.crt",
 	} {
 		if !slices.Contains(got, arg) {

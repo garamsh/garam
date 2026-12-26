@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -145,6 +146,14 @@ func servicesOf(declared []botv1.ServicePermission) map[string]tokenbroker.Servi
 		}
 	}
 	return services
+}
+
+// serviceAudiences are the audiences no Bot's service may name (interface 1 SVC-2): the place's, garam's own,
+// and those the connector's other endpoints and the node API accept.
+func serviceAudiences(o options) []string {
+	place := placeAudiences(o.workspaces, workspaceEnv{botTokenAudience: o.botTokenAudience})
+	all := append(place, o.garamAudience, o.tokenBrokerAudience, o.usageAudience, o.workspaces.sandboxNodeAudience)
+	return slices.DeleteFunc(all, func(audience string) bool { return audience == "" })
 }
 
 // ownAudiences answers whether a service of the cluster's own accepts an audience: one of own, or the API

@@ -33,6 +33,8 @@ const (
 	wikiService            = "wiki"
 	workspaceAudience      = "garam-workspace"
 	repoRead               = "repo.read"
+	nodeAudience           = "sandbox-node-api"
+	testRuntimeClass       = "test-runtime-class"
 )
 
 // brokerSandbox is a Sandbox of namespace/name whose labels name release and the Bot team-a/mira.

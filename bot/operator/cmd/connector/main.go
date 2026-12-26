@@ -299,7 +299,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		pins:     pinskube.NewStores(workspaceKube, o.releaseNamespace, pinSecrets, workspacePinsKey),
 		liveBots: liveBots, pluginStatus: pluginStatus, providers: objects,
 		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
-		principal: principals.of, announced: gate.On, log: log,
+		serviceAudiences: serviceAudiences(o), principal: principals.of, announced: gate.On, log: log,
 		announcedInternet: func() (bool, bool) { return gate.Announced(workspaceaccess.CapabilityInternetEgress) },
 	}
 	tasks := newTaskTools(o.toolRelayAddress, &env)
@@ -335,7 +335,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if garam != nil {
 		env := garamEnv{link: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
 			release: release, log: log, keys: botkube.Keys{Kube: kube}, principals: principals, announced: announced, gate: gate,
-			bots: env.bots, tasks: tasks}
+			serviceAudiences: env.serviceAudiences, bots: env.bots, tasks: tasks}
 		if err := connectGaram(ctx, o, env, &tokenConfig, group); err != nil {
 			return err
 		}
@@ -451,6 +451,8 @@ type garamEnv struct {
 	// connector's functions the cluster's announced capabilities turn on (REP-16, ADR 0356).
 	announced *announcedCapabilities
 	gate      *capgate.Gate
+	// serviceAudiences are the audiences no Bot's service may name.
+	serviceAudiences []string
 	// bots reads the cluster's Bots, and tasks is bound to them and garam where the tools are served.
 	bots  workspaceaccess.Bots
 	tasks *taskTools
@@ -565,7 +567,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 			kube: env.kube, dynamic: dynamicClient, release: env.release, declarations: declarations,
 			garamURL: o.garamURL, garam: link.Client(), log: env.log, record: string(link.Cluster()),
 			delegation:  delegation,
-			ownAudience: ownAudiences(placeAudiences(o.workspaces, workspaceEnv{botTokenAudience: tokens.Audience}), env.keys),
+			ownAudience: ownAudiences(env.serviceAudiences, env.keys),
 		}, brokerSenders)
 		tokens.Beside = besideWith(tokens.Beside, tokenbroker.PathPrefix, broker)
 		env.log.Info("the app connection token broker is served", "senders", brokerSenders)

@@ -126,6 +126,10 @@ type Config struct {
 	// or of the API server's issuer is held unavailable, so no Bot has its own credential for one of
 	// them sent to a tool's issuer (TOK-1).
 	PlaceAudiences []string
+	// ServiceAudiences are the audiences no service a Bot declares may name, PlaceAudiences among them. A
+	// service of one of them, of Audience, or of the API server's issuer is held unavailable (interface 1
+	// SVC-2).
+	ServiceAudiences []string
 	// Origins are the https://host[:port] the processes reach the server at, which a proof's htu names.
 	Origins []string
 	Keys    Keys

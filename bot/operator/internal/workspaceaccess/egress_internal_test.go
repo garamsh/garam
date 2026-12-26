@@ -28,8 +28,8 @@ const (
 )
 
 var (
-	codehubDeclared   = DeclaredService{Name: codehubService, Server: "https://hub.example/git", Audience: hubHost}
-	wikiDeclared      = DeclaredService{Name: wikiService, Server: "https://wiki.example:8443", Audience: wikiService}
+	codehubDeclared   = DeclaredService{Name: codehubService, Server: "https://hub.example/git", Audience: hubHost, Scope: []string{"repo.read"}}
+	wikiDeclared      = DeclaredService{Name: wikiService, Server: "https://wiki.example:8443", Audience: wikiService, Scope: []string{"read"}}
 	codehubConnection = sandboxworkspace.Connection{Name: codehubService, Hosts: []string{hubHost}, PathPrefix: "/git/"}
 	wikiConnection    = sandboxworkspace.Connection{Name: wikiService, Hosts: []string{"wiki.example:8443"}}
 )
@@ -304,7 +304,7 @@ func TestSyncEgress_AHostNoPolicyCanNameIsLeftOutAndSaidAndTheOthersAreGiven(t *
 	long := strings.Repeat("a", 64) + ".example"
 	h.bots.set(func(d *Declared) {
 		d.Hosts, d.HostsAlone = []string{long, namedHost}, true
-		d.Services = []DeclaredService{{Name: codehubService, Server: "https://" + long, Audience: hubHost}, wikiDeclared}
+		d.Services = []DeclaredService{{Name: codehubService, Server: "https://" + long, Audience: hubHost, Scope: []string{"repo.read"}}, wikiDeclared}
 	})
 
 	h.service.syncEgress(t.Context())
@@ -407,7 +407,7 @@ func TestSyncEgress_AServiceOfAnAudienceOfThePlacesOwnIsNotConnected(t *testing.
 	held := h.withPolicies(nil)
 	issuer, err := h.service.credentials.issuerURL(t.Context())
 	require.NoError(t, err)
-	h.service.cfg.PlaceAudiences = []string{"garam-connector"}
+	h.service.cfg.ServiceAudiences = []string{"garam-connector"}
 	for _, audience := range []string{h.service.cfg.Audience, "garam-connector", issuer} {
 		own := codehubDeclared
 		own.Audience = audience
@@ -417,6 +417,20 @@ func TestSyncEgress_AServiceOfAnAudienceOfThePlacesOwnIsNotConnected(t *testing.
 
 		assert.Equal(t, []sandboxworkspace.Connection{wikiConnection}, held.held[h.name].Connections, audience)
 	}
+}
+
+func TestSyncs_AServiceOfNoScopeIsNotConnectedAndSaidUnavailable(t *testing.T) {
+	h := newPluginHarness(t)
+	held := h.withPolicies(nil)
+	unscoped := codehubDeclared
+	unscoped.Scope = nil
+	h.bots.set(func(d *Declared) { d.Services = []DeclaredService{unscoped, wikiDeclared} })
+
+	h.service.syncEgress(t.Context())
+	h.service.syncPlugins(t.Context())
+
+	assert.Equal(t, []sandboxworkspace.Connection{wikiConnection}, held.held[h.name].Connections)
+	assert.Equal(t, []string{codehubService}, h.bots.last(t).Services.Unavailable)
 }
 
 func TestGiveEgress_AClusterWithoutTheDefinitionIsGivenNoneAndAnotherFailureIsAnswered(t *testing.T) {

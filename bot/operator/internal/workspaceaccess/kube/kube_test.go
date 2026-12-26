@@ -211,7 +211,7 @@ func TestBots_ReadsWhatABotMayReachAndKeepsAListedOrConfinedOneToItsHosts(t *tes
 				Agent: botv1.Agent{Confined: test.confined},
 				Permissions: botv1.Permissions{
 					Internet: test.internet, Egress: []botv1.EgressPermission{{Host: "example.org"}},
-					Services: []botv1.ServicePermission{{Name: codehubName, Server: "https://hub.example", Audience: codehubName}},
+					Services: []botv1.ServicePermission{{Name: codehubName, Server: "https://hub.example", Audience: codehubName, Scope: []string{"repo.read"}}},
 				},
 			}})}
 
@@ -222,7 +222,7 @@ func TestBots_ReadsWhatABotMayReachAndKeepsAListedOrConfinedOneToItsHosts(t *tes
 			assert.Equal(t, test.hostsAlone, declared.HostsAlone)
 			assert.Equal(t, []string{"example.org"}, declared.Hosts)
 			assert.Equal(t, []workspaceaccess.DeclaredService{{
-				Name: codehubName, Server: "https://hub.example", Audience: codehubName,
+				Name: codehubName, Server: "https://hub.example", Audience: codehubName, Scope: []string{"repo.read"},
 			}}, declared.Services)
 		})
 	}

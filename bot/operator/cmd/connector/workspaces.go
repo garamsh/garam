@@ -77,6 +77,8 @@ type workspaceOptions struct {
 	// channel is served on the place's workspaces (operator ADR 0117).
 	sandboxNodeCredentialFile string
 	sandboxNodeCAFile         string
+	// sandboxNodeAudience is that token's audience, which no Bot's service may name.
+	sandboxNodeAudience string
 	// toolCredentialFile is the Pod place's tool issuer's credential, podToolIssueURL the base URL of
 	// its tool proxy's issue surface, podToolTrust the trust ConfigMap that proxy publishes its roots to,
 	// as <namespace>/<name>, and podToolCatalogs the namespace of the Bots' tool catalogs
@@ -147,6 +149,9 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 		"File of the connector's projected ServiceAccount token of the audience mvmd's node API accepts, which the "+
 			"live channel calls each workspace's node API with. Set with --agent-sandbox-node-api-ca-file and garam on; "+
 			"empty, the live channel is off.")
+	fs.StringVar(&o.sandboxNodeAudience, "agent-sandbox-node-api-audience", "",
+		"The audience of that token, which no service a Bot declares may name. Set with "+
+			"--agent-sandbox-node-api-credential-file.")
 	fs.StringVar(&o.sandboxNodeCAFile, "agent-sandbox-node-api-ca-file", "",
 		"PEM file of the roots the node agents' serving certificates chain to. Set with "+
 			"--agent-sandbox-node-api-credential-file.")
@@ -209,6 +214,8 @@ type workspaceEnv struct {
 	address string
 	// botTokenAudience is the audience the bot token server takes, one of the place's own.
 	botTokenAudience string
+	// serviceAudiences are the audiences no service a Bot declares may name (serviceAudiences).
+	serviceAudiences []string
 	// principal answers whom a Bot's workspaces act for (garam root ADR-0344).
 	principal func(workspaceaccess.Bot) string
 	// announced answers whether the cluster announces a capability, which the agent-sandbox place's plugins
@@ -279,13 +286,20 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	if err := unmountDefaultToken(ctx, env.kube, o.namespace); err != nil {
 		return nil, err
 	}
-	return workspaceaccess.NewService(workspaceaccess.Config{
-		Release: env.release, Namespaces: env.namespaces, Audience: o.audience, Origins: origins,
-		PlaceAudiences: placeAudiences(o, env),
-		Keys:           env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Pins: env.pins,
-		Places: places, Provider: provider, DefaultResources: defaults, Images: images,
+	config := accessConfig(o, env)
+	config.Origins, config.Images = origins, images
+	config.Places, config.Provider, config.DefaultResources = places, provider, defaults
+	return workspaceaccess.NewService(config)
+}
+
+// accessConfig is interface 7's configuration as far as o and env name it.
+func accessConfig(o workspaceOptions, env workspaceEnv) workspaceaccess.Config {
+	return workspaceaccess.Config{
+		Release: env.release, Namespaces: env.namespaces, Audience: o.audience,
+		PlaceAudiences: placeAudiences(o, env), ServiceAudiences: env.serviceAudiences,
+		Keys: env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Pins: env.pins,
 		MaxDials: o.maxDials, Log: env.log, PluginStatus: env.pluginStatus, Principal: env.principal,
-	})
+	}
 }
 
 // podPlaceName is the name of the Pod provider's place.

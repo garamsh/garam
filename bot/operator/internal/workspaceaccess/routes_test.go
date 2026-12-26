@@ -191,7 +191,7 @@ func serving(t *testing.T) (*harness, workspaceaccess.Declared, *egressHost) {
 	declared.Accounts = []string{issuerRoute}
 	declared.Hosts = []string{"example.org"}
 	declared.Services = []workspaceaccess.DeclaredService{
-		{Name: serviceName, Server: "https://hub.example"}, {Name: otherService, Server: "https://wiki.example"},
+		{Name: serviceName, Server: "https://hub.example", Scope: []string{"read"}}, {Name: otherService, Server: "https://wiki.example", Scope: []string{"read"}},
 	}
 	h.toolless(declared)
 	return h, declared, host

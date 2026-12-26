@@ -29,7 +29,9 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
+	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
 	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
+	"github.com/garamsh/garam/bot/operator/internal/usage"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 	"github.com/garamsh/garam/bot/pkg/sandboxworkspace"
 )
@@ -291,7 +293,7 @@ const (
 
 // withSandboxes is o with the agent-sandbox place on, in a namespace of its own.
 func withSandboxes(o workspaceOptions) workspaceOptions {
-	o.sandboxNamespace, o.sandboxRuntimeClass = "garam-sandboxes", "test-runtime-class"
+	o.sandboxNamespace, o.sandboxRuntimeClass = "garam-sandboxes", testRuntimeClass
 	o.sandboxEgressLLMURL, o.sandboxToolProxyURL = sandboxGatewayURL, sandboxToolsURL
 	o.provider = sandboxworkspace.Name
 	return o
@@ -448,6 +450,28 @@ func TestPlaceAudiences_AreTheSharedSetOfInterface7sTheBotTokenServersAndTheAPIS
 	}, audiences)
 	// The manager reads the same set (ADR 0106), so the two refuse one list.
 	assert.Equal(t, ownaudience.Of(workspaceaccess.DefaultAudience, bottoken.DefaultAudience, o.apiAudiences), audiences)
+}
+
+func TestServiceAudiences_AreThePlacesGaramsAndEveryOtherEndpointsAndReachTheWorkspaceAccess(t *testing.T) {
+	o := options{
+		botTokenAudience: bottoken.DefaultAudience, garamAudience: "https://garam.example/api",
+		tokenBrokerAudience: tokenbroker.DefaultAudience, usageAudience: usage.DefaultAudience,
+		workspaces: workspaceOptions{
+			audience: workspaceaccess.DefaultAudience, apiAudiences: stringList{"extra-issuer"},
+			sandboxNodeAudience: nodeAudience,
+		},
+	}
+
+	got := serviceAudiences(o)
+
+	assert.ElementsMatch(t, []string{
+		workspaceaccess.DefaultAudience, bottoken.DefaultAudience, "garam-tool-proxy", "extra-issuer",
+		"https://garam.example/api", tokenbroker.DefaultAudience, usage.DefaultAudience, nodeAudience,
+	}, got)
+	assert.Equal(t, got, accessConfig(o.workspaces, workspaceEnv{serviceAudiences: got}).ServiceAudiences)
+
+	o.garamAudience, o.workspaces.sandboxNodeAudience = "", ""
+	assert.NotContains(t, serviceAudiences(o), "", "garam and the node API off")
 }
 
 func TestAnnouncedRuntimeClass_IsTheSandboxPlacesAndNoneWhereThePlaceIsOff(t *testing.T) {

@@ -148,6 +148,19 @@ func TestChart_RefusesTokenBrokerSendersItCannotServe(t *testing.T) {
 	}
 }
 
+// connector.tokenBroker.services has no effect, so an installation that still sets it is refused rather than
+// left without the services it names. The empty list an earlier chart's defaults held is not.
+func TestChart_RefusesTheServicesTheTokenBrokerNoLongerTakes(t *testing.T) {
+	const services = "--set-json=connector.tokenBroker.services="
+	_, err := template(t, append(slices.Clone(sandboxWorkspaceValues), services+`[{"name":"codehub"}]`)...)
+	if err == nil || !strings.Contains(err.Error(), "connector.tokenBroker.services") {
+		t.Errorf("helm template = %v, want refused for connector.tokenBroker.services", err)
+	}
+	if _, err := template(t, append(slices.Clone(sandboxWorkspaceValues), services+"[]")...); err != nil {
+		t.Errorf("helm template with an empty list = %v", err)
+	}
+}
+
 // gatewayNamespace is the namespace the tests give connector.tokenBroker.caNamespaces: the chart has no default.
 const gatewayNamespace = "egress-gateway"
 

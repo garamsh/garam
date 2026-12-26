@@ -58,8 +58,8 @@ func unanswered(resp *http.Response, body []byte) error {
 }
 
 // codeScopeUnknown is what garam refuses an exchange with whose scope
-// names an action it does not know (garam-server ADR-0372). Nothing else
-// about the app's exchanges is refused so.
+// names an action it does not know (garam-server ADR-0372). Nothing
+// else about the app's exchanges is refused so.
 const codeScopeUnknown = "invalid_request"
 
 // as is BotTasks.as for a read of contacts. A garam of before them

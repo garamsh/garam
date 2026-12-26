@@ -104,6 +104,31 @@ func TestSluice_CarriesAModelKeysRequestForABotWithNoOtherSecret(t *testing.T) {
 	assert.Contains(t, said, "did not resolve", "it went on to the model API")
 }
 
+// The key of a model API below a path is put in for that path alone, and
+// for the models it is for.
+func TestSluice_PutsInAKeyBelowItsBasePathAlone(t *testing.T) {
+	dir := sluice(t)
+	key := modelKey("ann")
+	key.LLM.BasePath = "/anthropic"
+	setAll(t, egress.New(dir), []secret.Copy{key})
+
+	for path, want := range map[string]int{"v1/messages": http.StatusBadGateway, "../openai/v1/messages": http.StatusForbidden} {
+		for model, wanted := range map[string]int{"m": want, "other": http.StatusForbidden} {
+			r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, egresssocket.LLMURL(key.Binding.Gateway),
+				strings.NewReader(`{"model":"`+model+`"}`))
+			require.NoError(t, err)
+			r.URL.Path += path
+			r.Header.Set("X-Api-Key", key.Binding.Placeholder)
+			a, err := by(egresssocket.LLM(dir, "ann")).Do(r)
+			require.NoError(t, err)
+			said, err := io.ReadAll(a.Body)
+			require.NoError(t, err)
+			require.NoError(t, a.Body.Close())
+			assert.Equal(t, wanted, a.StatusCode, "%s %s: %s", path, model, said)
+		}
+	}
+}
+
 func TestSluice_TakesNoOtherSecretOfTheBotAtTheModelsListener(t *testing.T) {
 	dir := sluice(t)
 	key, same, other := modelKey("ann"), httpSecret("same", "ann", modelSite), httpSecret("other", "ann", "other.invalid")

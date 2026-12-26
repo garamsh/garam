@@ -841,6 +841,24 @@ menu and a drag handle order the accounts. A daemon older than release
 "Switch" and no setting, and the menu orders the accounts, in whose
 order such a daemon moves on by itself.
 
+Under the accounts of `claude-code`, a row names the Microsoft Foundry
+resource that the person's own `~/.claude/settings.json` sets Claude
+Code up with (bot ADR 0137): "Microsoft Foundry" and the resource, with
+"API key". `internal/claudesettings/` reads the settings it names from
+that file, writes nothing, and says of a file it cannot read only that;
+there is then no row. `CloudService` lists it, and the page reads it
+with the accounts. "Switch" on the row has every bot on Claude Code run
+on it, also one made or moved to Claude Code later; the accounts then
+show none in use, and "Switch" on one of them, or "Stop using" on the
+row, has the bots run on the logins again. No bot goes to it or leaves
+it by itself. While it is in use and the settings no longer name the
+resource, the row says so and the bots wait.
+
+What the person sets up themselves is a resource, its API key and at
+least one model's deployment, by the names Claude Code documents for
+Foundry. A sign-in with Microsoft Entra ID is not read. None of this was
+tried with a real Foundry resource.
+
 A bot's profile shows, under its model, the account the bot runs on,
 where its engine has more than one. A bot whose own list
 (`spec.agent.accounts`) leaves the account in use out stays on its own;

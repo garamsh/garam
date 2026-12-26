@@ -1,10 +1,11 @@
 package secret_test
 
 import (
+	"bytes"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
+
 	"testing"
 	"time"
 
@@ -67,7 +68,7 @@ func TestFoundry_IsShownAndGivenToNoBotUntilItIsChosen(t *testing.T) {
 	h := foundryOf(t)
 	require.NoError(t, h.SyncGateway(t.Context()))
 
-	assert.Equal(t, secret.Foundry{Resource: "Team-East"}, h.state(t))
+	assert.Equal(t, secret.Foundry{Resource: "team-east"}, h.state(t))
 	require.NoError(t, h.GiveFoundry(t.Context(), "ann"))
 
 	assert.Empty(t, h.p.models(t, "ann"))
@@ -83,7 +84,7 @@ func TestUseFoundry_HasTheBotsReachTheOneResourceByAStandIn(t *testing.T) {
 	h := foundryOf(t)
 
 	require.NoError(t, h.UseFoundry(t.Context(), []string{"ann"}))
-	assert.Equal(t, secret.Foundry{Resource: "Team-East", InUse: true}, h.state(t))
+	assert.Equal(t, secret.Foundry{Resource: "team-east", InUse: true}, h.state(t))
 
 	models := h.p.models(t, "ann")
 	require.Len(t, models, 1)
@@ -106,7 +107,7 @@ func TestUseFoundry_HasTheBotsReachTheOneResourceByAStandIn(t *testing.T) {
 	require.NoError(t, h.LeaveFoundry(t.Context()))
 	assert.Empty(t, h.p.models(t, "ann"))
 	assert.Empty(t, h.p.table.Load().Secrets)
-	assert.Equal(t, secret.Foundry{Resource: "Team-East"}, h.state(t))
+	assert.Equal(t, secret.Foundry{Resource: "team-east"}, h.state(t))
 }
 
 // The key is in the settings alone: neither the hub nor a file the daemon
@@ -151,7 +152,7 @@ func TestFoundry_FollowsTheSettings(t *testing.T) {
 	h.state(t)
 	assert.Equal(t, []string{"newer"}, h.p.models(t, "ann")[0].Runs)
 	assert.Equal(t, []string{"newer"}, h.p.table.Load().Secrets[0].LLM.AllowedModels)
-	assert.False(t, slices.Equal(sealed, h.p.table.Load().Secrets[0].Sealed))
+	assert.False(t, bytes.Equal([]byte(sealed), []byte(h.p.table.Load().Secrets[0].Sealed)))
 
 	// Neither another resource nor none is one the person chose, and the bot
 	// is told that its key is gone, so it runs on no login in its place.

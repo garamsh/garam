@@ -3,7 +3,7 @@
 > Status: accepted
 > Date: 2026-12-27
 
-It adds a second kind of login to [ADR 0109](./0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md)'s login folders, and one exception to its decision 1.
+It decides how a Bot reaches its model for a person who runs Claude Code on something other than a Claude subscription. It adds a second kind of login to [ADR 0109](./0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md)'s login folders, and one exception to its decision 1.
 
 ## Context
 
@@ -24,6 +24,14 @@ It adds a second kind of login to [ADR 0109](./0109-an-engine-account-has-one-lo
 8. **A login whose owner the provider does not name is used as long as its file is what the sign-in left.** The provider may answer that it does not say whose a Console token is. A login the person signed in to a moment ago, on which no Bot has run, is then kept as one of an unknown owner, with a keyed digest of its file in the owner's place. It is good while the file has that digest. Where the provider names the owner later, of the same file, that owner takes the digest's place.
 9. **Where the use and the check disagree, the check wins.** Of such a login a file that changed needs a new sign-in: a renewal and another person's login put there by a Bot cannot be told apart. So does one on which the provider refused a task, since it does not say that the login is good. One of which the provider named the owner before is refused, or waits for an answer, as ADR 0109 decision 14 has it.
 
+A person whose Claude Code runs on a cloud:
+
+10. **The PC app reads the cloud from the person's own settings of Claude Code, and from nothing else.** That is the `env` of `~/.claude/settings.json`, which Claude Code's own setup of a cloud writes. The app reads the settings it names alone, writes none, and repeats none of the rest in a log or an error. A file it cannot read, or that names no whole cloud, names none. It does not read the shell's environment, which an app opened from a menu has not, nor a setting that names another address or a program that prints a key. Of Microsoft Foundry these are `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_FOUNDRY_RESOURCE`, `ANTHROPIC_FOUNDRY_API_KEY`, `ANTHROPIC_MODEL` and `ANTHROPIC_DEFAULT_{OPUS,SONNET,FABLE,HAIKU}_MODEL`.
+11. **A cloud is a model key of the egress gateway ([ADR 0096](./0096-a-bot-reaches-its-model-through-the-egress-gateway-and-garam-runs-no-model-gateway-of-its-own.md)).** The app gives the value to the gateway each time it sets the gateway's table, and keeps it nowhere: not in the keyring, the app's store or a file of the Bot's. The Bot sends a placeholder to its own listener, which puts the key in for the one host of the resource, `<resource>.services.ai.azure.com`, below `/anthropic`, and for the models the settings name. The Bot's engine speaks the Messages API there as it does with any Anthropic key. As on any model key, the Bot has no login and the hosts of one are closed to it.
+12. **The person chooses it, for every Bot on Claude Code at once.** Until then it is only shown. A Bot made or moved to Claude Code later runs on it too. No Bot goes to it or leaves it by itself: at a usage limit none does, and where the settings no longer name the resource the Bots wait, and run on no login in its place. Settings that name another resource are a new choice.
+13. **A cloud counts as an API key.** A Bot on it does what one on a model key may.
+14. **The models are the person's own names.** A resource's deployments have names a declaration does not know. The app lists them with the key, the one Claude Code starts with first; interface 7 names them to the Bot's client (WS-1's `runs`), and the harness runs the declared model where it is one of them and the first otherwise.
+
 ## Consequences
 
 - A session without `method` is the usual sign-in, so a client gives it again when the person signs in to the account again.
@@ -33,3 +41,6 @@ It adds a second kind of login to [ADR 0109](./0109-an-engine-account-has-one-lo
 - An organization that lets its members make API keys only, or that signs in through a cloud provider, is not served by this.
 - That the provider answers the question of decision 4 for a Console account's token was shown with the stand-in alone, for want of a Console account to test with. Where it does not, decisions 8 and 9 hold.
 - A usage limit in windows is not known of such an account, so none is shown.
+- That Claude Code's requests to Foundry differ from those with an Anthropic key in the address, the key's header and the beta for a web search the Bots do not have, and in no other field, was read off 2.1.358 against a stand-in. No real Foundry resource was at hand, so that one takes these requests is not shown.
+- A Foundry sign-in by Microsoft Entra ID, without a key, is not served.
+- A Bot whose engine asks for a model by a family's name, as a subagent of one may, is refused where the settings name no such deployment.

@@ -180,8 +180,11 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.keyring.Delete(ctx, ref(id)); err != nil {
-		return err
+	// A Foundry key was never in the keyring, which may be locked or absent.
+	if was.Provider != ProviderFoundry {
+		if err := s.keyring.Delete(ctx, ref(id)); err != nil {
+			return err
+		}
 	}
 	if err := s.forget(ctx, id); err != nil {
 		return err

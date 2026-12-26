@@ -441,6 +441,15 @@ The app around them is [desktop-app.md](./desktop-app.md).
   named by `secret.GatewayName`, its value sealed with `sealed` to the
   first key `GET /v1/keys` answers, under every other field of it; a
   model key is an `llm` secret with its model API and models.
+  The key of the owner's Foundry resource (`secret.ProviderFoundry`, bot
+  ADR 0137) is one too, at the resource's host below `/anthropic`. Its
+  value and its models are read from the owner's settings of Claude Code
+  each time the table is set, and `hub.db` keeps its host alone, with the
+  models of when it was chosen; the keyring holds none. `UseFoundry` makes
+  and gives it, `Add` refuses it, and `LeaveFoundry` removes it.
+  `Foundry`, which the page asks, has the table set again where the
+  settings changed. Settings that name another resource or none leave the
+  bots' copy out as a value that is gone.
   A workspace's `internal` list holds each site of the owner's HTTP
   secrets and of the services this PC's settings name, `<host>:<port>`,
   443 where the site has none. The gateway reaches those on the owner's

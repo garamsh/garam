@@ -1,13 +1,13 @@
 package secret
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
@@ -41,13 +41,7 @@ type FoundrySettings struct {
 }
 
 // host is the one host the key goes to.
-func (f FoundrySettings) host() string { return parsed(f.Resource + foundryDomain) }
-
-// parsed is host as a site is kept.
-func parsed(host string) string {
-	s, _ := parseSite(host)
-	return s.String()
-}
+func (f FoundrySettings) host() string { return strings.ToLower(f.Resource) + foundryDomain }
 
 // Foundry is the owner's Foundry resource without its key.
 type Foundry struct {
@@ -135,7 +129,7 @@ func (s *service) Foundry(ctx context.Context) (Foundry, error) {
 	}
 	if !used {
 		if read := s.readFoundry(); read != nil {
-			return Foundry{Resource: read.Resource}, nil
+			return Foundry{Resource: resourceOf(read.host())}, nil
 		}
 		return Foundry{}, nil
 	}
@@ -148,14 +142,11 @@ func (s *service) Foundry(ctx context.Context) (Foundry, error) {
 			slog.WarnContext(ctx, "the egress gateway is not in step with Claude Code's settings yet", "error", err)
 		}
 	}
-	return Foundry{Resource: resourceOf(k), InUse: true, Gone: read == nil}, nil
+	return Foundry{Resource: resourceOf(strings.Join(k.Sites, "")), InUse: true, Gone: read == nil}, nil
 }
 
-// resourceOf is the name of the resource the Foundry key k is of.
-func resourceOf(k Secret) string {
-	host := cmp.Or(slices.Concat(k.Sites, []string{""})...)
-	return host[:max(0, len(host)-len(foundryDomain))]
-}
+// resourceOf is the name of the resource whose host is host.
+func resourceOf(host string) string { return strings.TrimSuffix(host, foundryDomain) }
 
 // UseFoundry implements Service.
 func (s *service) UseFoundry(ctx context.Context, bots []string) error {

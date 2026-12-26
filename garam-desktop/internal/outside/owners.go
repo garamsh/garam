@@ -16,7 +16,8 @@ type Owners interface {
 	Unable(ctx context.Context, bot string) (errand.Reason, error)
 	// RunsUnattended says whether bot's engine runs on an API key now.
 	RunsUnattended(ctx context.Context, bot string) (bool, error)
-	// GivenKey says whether the owner gave bot a model key its engine
-	// takes.
+	// GivenKey says whether the owner gave bot a model key it can come
+	// to run on: one its engine takes that allows a model, where bot is
+	// not declared to run on a subscription.
 	GivenKey(ctx context.Context, bot string) (bool, error)
 }

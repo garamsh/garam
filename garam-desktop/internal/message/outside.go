@@ -30,15 +30,26 @@ func outsideInput(sender, instruction, request string, cut bool) string {
 // one Quote splits at.
 var lineEnds = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\u0085", "\n", "\u2028", "\n", "\u2029", "\n")
 
+// The characters nobody sees that stay: they join or part the letters
+// and pictures around them in emoji and in some scripts.
+const (
+	nonJoiner      = '\u200c'
+	joiner         = '\u200d'
+	graphemeJoiner = '\u034f'
+)
+
 // plain is text without the characters that hide or reorder what is
-// read: the controls but tab and newline, and the marks that turn the
-// direction of writing.
+// read: the controls but tab and newline, the marks that turn the
+// direction of writing, and what is not drawn, the tag characters among
+// it, but the joiners.
 func plain(text string) string {
 	return strings.Map(func(r rune) rune {
 		switch {
-		case r == '\n' || r == '\t':
+		case r == '\n' || r == '\t' || r == nonJoiner || r == joiner || r == graphemeJoiner:
 			return r
-		case unicode.IsControl(r), unicode.Is(unicode.Bidi_Control, r):
+		case unicode.IsControl(r), unicode.Is(unicode.Bidi_Control, r),
+			unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r),
+			unicode.Is(unicode.Cf, r) && !unicode.Is(unicode.Prepended_Concatenation_Mark, r):
 			return -1
 		}
 		return r

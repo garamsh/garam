@@ -26,6 +26,16 @@ func (o requestOwners) Registered(ctx context.Context, bot string) (bool, error)
 	return o.bots.Registered(ctx, bot)
 }
 
+// GivenKey implements outside.Owners.
+func (o requestOwners) GivenKey(ctx context.Context, bot string) (bool, error) {
+	_, allowed, err := o.key(ctx, bot)
+	if err != nil || allowed == "" {
+		return false, err
+	}
+	subscription, err := o.DeclaresSubscription(ctx, bot)
+	return !subscription, err
+}
+
 // Unable implements outside.Owners.
 func (o requestOwners) Unable(ctx context.Context, bot string) (errand.Reason, error) {
 	if o.errands == nil {

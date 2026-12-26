@@ -22,6 +22,11 @@ const Rules = "You were started by a request from outside that came to an automa
 // Bot given it may take.
 const longest = 24 * time.Hour
 
+// settling is how long after the app starts nothing is ended for having
+// waited or run too long: what a PC that was off could not do is given
+// the time to be done.
+const settling = 5 * time.Minute
+
 // Record is the confined Bot of one message.
 type Record struct {
 	// Message is the message's identifier, which is its task's.

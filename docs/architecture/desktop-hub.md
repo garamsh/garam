@@ -929,8 +929,8 @@ hub decides is how a bot reaches them:
     runs on a model key alone and has the role, soul, instructions,
     skills, engine and model of the owner's bot. It is told in words of
     its own what it is on, and is deleted when its message has ended.
-  - The request reaches it quoted, as material, without its control and
-    direction characters. What the owner writes afterwards does not
+  - The request reaches it quoted, as material, without its control,
+    direction and invisible characters. What the owner writes afterwards does not
     carry it.
   - Its tools are those of the outputs the automation allows, and
     `name_work`; tools allowed by name, and allowing all, are not read.
@@ -940,7 +940,9 @@ hub decides is how a bot reaches them:
     declared and at each call.
   - What passes by itself waits in the app, for a day at most; what
     does not ends at once and keeps its reason. A given one runs for a
-    day at most.
+    day at most. Neither day ends anything in the first minutes after
+    the app starts. A bot with no key it can come to run on does not
+    wait for one.
 - **Decided, not built:** `webhook: true` takes the place of an
   automation's schedule; garam-server takes the request and checks its
   signature, and the PC fetches one at a time for each bot (ADR-0428).

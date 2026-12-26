@@ -38,7 +38,9 @@ type Service struct {
 	messages   Messages
 	repository Repository
 	now        func() time.Time
-	parts      atomic.Pointer[Parts]
+	// opened is when the app started.
+	opened time.Time
+	parts  atomic.Pointer[Parts]
 }
 
 var _ message.Bots = (*Service)(nil)
@@ -46,7 +48,7 @@ var _ message.Bots = (*Service)(nil)
 // New returns the Service over inner. Until Fill, every call of a
 // request from outside is message.ErrUnreachable.
 func New(inner message.Bots, messages Messages, repository Repository, now func() time.Time) *Service {
-	return &Service{inner: inner, messages: messages, repository: repository, now: now}
+	return &Service{inner: inner, messages: messages, repository: repository, now: now, opened: now()}
 }
 
 // Fill gives s the rest of what it works with.
@@ -89,7 +91,7 @@ func (s *Service) Give(ctx context.Context, bot, id, content string, files []mes
 		return s.inner.Give(ctx, bot, id, content, files, suggest)
 	}
 	err = s.give(ctx, parts, m, bot, content)
-	if errors.Is(err, message.ErrUnreachable) && s.now().Sub(m.SentAt) > longest {
+	if errors.Is(err, message.ErrUnreachable) && s.overdue(m.SentAt) {
 		err = refused(message.ReasonWaitedTooLong)
 	}
 	if errors.Is(err, message.ErrRefused) || errors.Is(err, message.ErrGone) {
@@ -99,6 +101,12 @@ func (s *Service) Give(ctx context.Context, bot, id, content string, files []mes
 		}
 	}
 	return err
+}
+
+// overdue says whether what began at since has taken longer than it may.
+func (s *Service) overdue(since time.Time) bool {
+	now := s.now()
+	return now.Sub(since) > longest && now.Sub(s.opened) > settling
 }
 
 // give gives content, the input of the request m, to the confined Bot of
@@ -200,7 +208,7 @@ func admissible(ctx context.Context, owners Owners, bot string) error {
 	if runs {
 		return nil
 	}
-	// A key given is one the daemon has yet to read.
+	// A key it can run on is one the daemon has yet to read.
 	given, err := owners.GivenKey(ctx, bot)
 	if err != nil {
 		return unreachable("read the bot's model keys", err)
@@ -259,7 +267,7 @@ func (s *Service) Read(ctx context.Context, bot, id string) (message.Result, err
 	if err != nil || result.Ended {
 		return result, err
 	}
-	if !record.GivenAt.IsZero() && s.now().Sub(record.GivenAt) > longest {
+	if !record.GivenAt.IsZero() && s.overdue(record.GivenAt) {
 		result.Ended, result.Failed, result.Reason = true, true, message.ReasonWaitedTooLong
 	}
 	return result, nil

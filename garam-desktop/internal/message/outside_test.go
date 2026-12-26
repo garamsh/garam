@@ -23,6 +23,32 @@ func TestSend_TakesARequestFromOutsideOnlyOnAnAutomationsFiring(t *testing.T) {
 	_, err := h.sendFiring(t, message.Draft{Body: "Sum it up", Outside: "body"})
 
 	require.ErrorIs(t, err, message.ErrOutside)
+
+	for name, d := range map[string]message.Draft{
+		"a bot's chat": {Kind: message.KindChat, Sender: "noor", Recipient: "mira"},
+		"a mail":       {Kind: message.KindMail, Sender: participant.OwnerID, Recipient: "mira"},
+	} {
+		d.Body, d.Automation, d.Outside = "Sum it up", "A", "body"
+		_, err := h.Send(t.Context(), d)
+		assert.ErrorIs(t, err, message.ErrOutside, name)
+	}
+}
+
+func TestDeliver_DropsWhatNobodySeesInARequestAndKeepsTheJoiners(t *testing.T) {
+	h := newHub(t)
+	// A tag, a zero-width space, a word joiner, a mark of the order of
+	// bytes and a Hangul filler go; an emoji's joiner and selector and a
+	// script's non-joiner stay.
+	request := "a\U000e0041\U000e0001\u200bb\u2060c\ufeffd\u3164 \U0001f468\u200d\U0001f469\ufe0f \u0645\u06cc\u200c"
+	m, err := h.sendFiring(t, message.Draft{Body: "Sum it up", Automation: "A", Outside: request})
+	require.NoError(t, err)
+
+	h.deliver(t)
+
+	given, ok := h.inputs.Load(m.ID)
+	require.True(t, ok)
+	assert.True(t, strings.HasSuffix(given.(string),
+		"> abcd \U0001f468\u200d\U0001f469\ufe0f \u0645\u06cc\u200c"), "%q", given)
 }
 
 func TestSend_DoesNotSendARequestFromOutsideAgain(t *testing.T) {

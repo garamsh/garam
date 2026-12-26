@@ -34,6 +34,7 @@ import {
   type OwnSkill,
   type PublicSkill,
   type SkillPreview,
+  raises,
   type SkillRef,
 } from "./library-port";
 import { NewMenu } from "./new-menu";
@@ -294,6 +295,13 @@ export function SkillLibrary({
     { label: t(`library.${here.tab}`), go: () => show(undefined) },
   ];
 
+  const acceptedOf = (ref: SkillRef) =>
+    ref.kind === "org"
+      ? list.data?.organization.find(
+          (one) => one.org === ref.org && one.id === ref.skill,
+        )?.accepted
+      : undefined;
+
   const viewed = () => {
     const view = here.view;
     if (!view) return null;
@@ -312,7 +320,14 @@ export function SkillLibrary({
           unchecked={unchecked}
           commitNamed={preview.commitNamed}
           action={adds(preview.ref, preview.sha256, unchecked)}
-          notice={notices}
+          notice={
+            <>
+              {raises(preview, acceptedOf(preview.ref)) && (
+                <p className="mt-4 text-sm text-warn">{t("library.raises")}</p>
+              )}
+              {notices}
+            </>
+          }
         />
       );
     }

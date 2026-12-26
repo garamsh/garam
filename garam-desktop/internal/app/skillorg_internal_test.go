@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -148,6 +149,16 @@ func orgSignedIn(t *testing.T) (*orgGaram, *account.Client) {
 	return g, client
 }
 
+// listedOrgs are the organizations this PC lists.
+type listedOrgs []string
+
+func (l listedOrgs) Named(_ context.Context, id string) (string, error) {
+	if !slices.Contains(l, id) {
+		return "", organization.ErrUnknown
+	}
+	return id, nil
+}
+
 // referring is the person's skills over a fresh store, in which mira
 // and noor are bots, read from a fake garam.
 func referring(t *testing.T, personal skill.Personal) (
@@ -169,7 +180,7 @@ func referring(t *testing.T, personal skill.Personal) (
 	}
 	kept := skill.NewService(skillsqlite.New(db), personal, time.Now)
 	orgs := account.SkillAdmin{Client: client}
-	return NewSkillService(kept, SkillSources{Applied: orgs}), ownSkills{skills: kept, orgs: orgs}, g, client, path
+	return NewSkillService(kept, SkillSources{Applied: orgs, Listed: listedOrgs{"acme"}}), ownSkills{skills: kept, orgs: orgs}, g, client, path
 }
 
 // turnOn has mira read the skill id, at the version in use.
@@ -280,6 +291,9 @@ func TestOrgSkills_OffIsNotGivenAndOnAgainIsAndLostPermissionIsUnread(t *testing
 	assert.Equal(t, 1, unread)
 	_, err = bots.Read(t.Context(), "mira", "mail")
 	assert.ErrorIs(t, err, hubtool.ErrSkillsUnread)
+	shown, err = s.OrgReferences(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, skillDenied, shown[0].State)
 
 	require.NoError(t, s.RemoveOrg(t.Context(), "acme", "mail"))
 	ids, unread = listedIDs(t, bots, "mira")
@@ -405,4 +419,19 @@ func TestOrgSkills_AReferenceIsNotReadAsAnotherAccount(t *testing.T) {
 
 	assert.ErrorIs(t, err, organization.ErrOtherAccount)
 	assert.Empty(t, garam.requests())
+}
+
+func TestOrgSkills_AreTurnedOnOnlyFromAnOrganizationThisPCLists(t *testing.T) {
+	s, _, garam, _, _ := referring(t, nil)
+	garam.set("mail", orgSkill{latest: 1})
+	shown, err := s.PreviewOrg(t.Context(), "acme", "mail")
+	require.NoError(t, err)
+	s.from.Listed = listedOrgs{"other"}
+
+	err = s.AddOrg(t.Context(), "acme", "mail", shown.Seen, skill.Target{AllBots: true})
+
+	assert.ErrorIs(t, err, organization.ErrUnknown)
+	kept, err := s.OrgReferences(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, kept)
 }

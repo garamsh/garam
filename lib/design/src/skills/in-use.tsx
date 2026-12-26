@@ -48,6 +48,7 @@ export function useUsedWords(bots: LibraryBot[] | undefined) {
 export const STATES = {
   gone: "library.gone",
   unread: "library.unreadNow",
+  denied: "library.denied",
 } as const;
 
 export function InUse({

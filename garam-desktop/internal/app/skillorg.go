@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/garamsh/garam/lib/errorx"
+
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/skill"
 )
 
@@ -13,6 +16,8 @@ const (
 	skillGone = "gone"
 	// skillUnread is one that could not be read just now.
 	skillUnread = "unread"
+	// skillDenied is one the person may not read.
+	skillDenied = "denied"
 )
 
 // ReferredSkill is an organization's skill turned on for bots of the
@@ -24,7 +29,8 @@ type ReferredSkill struct {
 	Name    string `json:"name"`
 	Summary string `json:"summary"`
 	Body    string `json:"body"`
-	// State is "gone", "unread", or empty where the words were read.
+	// State is "gone", "denied", "unread", or empty where the words were
+	// read.
 	State string `json:"state"`
 	skill.Target
 	// Newer is the version in use where it is above the accepted one.
@@ -62,6 +68,8 @@ func (s *SkillService) OrgReferences(ctx context.Context) ([]ReferredSkill, erro
 		switch {
 		case errors.Is(r.Err, skill.ErrGone):
 			one.State = skillGone
+		case errorx.IsKind(r.Err, errorx.KindPermissionDenied):
+			one.State = skillDenied
 		case r.Err != nil:
 			one.State = skillUnread
 		default:
@@ -122,6 +130,15 @@ func (s *SkillService) shownApplied(ctx context.Context, org, id, seen string) (
 	return account, words, err
 }
 
+// listed refuses an organization this PC does not list.
+func (s *SkillService) listed(ctx context.Context, org string) error {
+	if s.from.Listed == nil {
+		return organization.ErrUnknown
+	}
+	_, err := s.from.Listed.Named(ctx, org)
+	return err
+}
+
 // PreviewOrg answers the organization's skill as it is in use now.
 func (s *SkillService) PreviewOrg(ctx context.Context, org, id string) (OrgPreview, error) {
 	_, words, err := s.inUse(ctx, org, id)
@@ -135,8 +152,12 @@ func (s *SkillService) PreviewOrg(ctx context.Context, org, id string) (OrgPrevi
 }
 
 // AddOrg turns the organization's skill on for the bots of t, at the
-// version that was shown.
+// version that was shown. The bots it reaches already read that version
+// from then on. org is one this PC lists.
 func (s *SkillService) AddOrg(ctx context.Context, org, id, seen string, t skill.Target) error {
+	if err := s.listed(ctx, org); err != nil {
+		return err
+	}
 	account, words, err := s.shownApplied(ctx, org, id, seen)
 	if err != nil {
 		return err

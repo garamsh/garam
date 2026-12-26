@@ -19,13 +19,15 @@ import {
 import { Bare } from "./bare";
 import { useEnv, useRead } from "./env";
 import { fit } from "./fit";
-import type {
-  LibraryBot,
-  LibraryPort,
-  OrgLibrarySkill,
-  OwnSkill,
-  PublicSkill,
-  SkillPreview,
+import { STATES } from "./in-use";
+import {
+  raises,
+  type LibraryBot,
+  type LibraryPort,
+  type OrgLibrarySkill,
+  type OwnSkill,
+  type PublicSkill,
+  type SkillPreview,
 } from "./library-port";
 import { type Pick, PickDialog, type PickTab, type Shown } from "./pick-dialog";
 import { SkillRow, SkillSection, SkillTag } from "./rows";
@@ -49,6 +51,8 @@ export interface BotSkill {
   unchecked?: boolean;
   // Its words could not be read just now, and it has none.
   unread?: boolean;
+  // Unread because the person may not read it.
+  denied?: boolean;
 }
 
 // What a bot is given, by where it is from.
@@ -164,7 +168,11 @@ export function BotSkillsTab({
     <SkillRow
       key={skill.id}
       name={skill.unread ? t("library.org.skill") : skill.name}
-      summary={skill.unread ? t("library.unreadNow") : skill.summary}
+      summary={
+        skill.unread
+          ? t(skill.denied ? STATES.denied : STATES.unread)
+          : skill.summary
+      }
       tag={
         skill.public && (
           <SkillTag icon="public">{t("skills.tag.public")}</SkillTag>
@@ -405,7 +413,8 @@ function BotPick({
       }),
     };
   };
-  const fromPreview = (preview: SkillPreview): Shown => ({
+  const fromPreview = (preview: SkillPreview, accepted?: number): Shown => ({
+    note: raises(preview, accepted) ? t("library.raises") : undefined,
     name: preview.name,
     summary: preview.summary,
     body: preview.body,
@@ -435,7 +444,7 @@ function BotPick({
           skill: skill.id,
         });
         return preview && !("choose" in preview)
-          ? fromPreview(preview)
+          ? fromPreview(preview, skill.accepted)
           : undefined;
       }),
   });

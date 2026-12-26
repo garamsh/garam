@@ -212,6 +212,7 @@ export function libraryPort(
                 target: org.name,
                 added: !!kept,
                 bots: kept && (kept.allBots ? "all" : (kept.bots ?? [])),
+                accepted: kept?.version,
               };
             });
         } catch (error) {

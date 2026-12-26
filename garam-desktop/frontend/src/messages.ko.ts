@@ -300,6 +300,26 @@ export const ko: Record<Word, string> = {
   "members.changeFailed": "구성원을 바꾸지 못했습니다: {reason}",
   ...settingsKo,
   "error.app.unanswered": "제때 답이 없습니다",
+  "error.skill.changed": "본 뒤에 글이 바뀌었습니다. 다시 확인하세요.",
+  "error.skill.tooMany": "스킬을 더 보관할 수 없습니다.",
+  "error.skill.botFull": "봇에게 스킬을 더 줄 수 없습니다.",
+  "error.skill.text":
+    "스킬로 쓸 수 없는 글입니다. 이름은 100자, 본문은 64KB까지이고 보이지 않는 글자가 없어야 합니다.",
+  "error.skill.textLine": "본문 {line}번째 줄에 보이지 않는 글자가 있습니다.",
+  "error.skill.listOld": "목록을 다시 읽어야 추가할 수 있습니다.",
+  "error.skill.notListed": "목록에서 빠진 스킬입니다.",
+  "error.skill.address":
+    "github.com의 저장소, 폴더 또는 SKILL.md 주소를 입력하세요.",
+  "error.skill.githubNotFound": "그 주소에 공개된 것이 없습니다.",
+  "error.skill.githubNoSkill": "그 주소에 SKILL.md가 없습니다.",
+  "error.skill.githubWide":
+    "저장소가 너무 커서 다 읽지 못합니다. 폴더 주소를 입력하세요.",
+  "error.skill.githubLimited":
+    "GitHub가 잠시 받지 않습니다. 몇 분 뒤에 다시 해 주세요.",
+  "error.skill.githubUnreached": "GitHub에 연결하지 못했습니다.",
+  "error.skill.tooBig": "스킬로 쓰기에는 파일이 너무 큽니다.",
+  "error.skill.fileKind": ".md 또는 .txt 파일을 고르세요.",
+  "error.skill.fileRead": "파일을 읽지 못했습니다.",
   "error.internal":
     "앱에 내부 오류가 발생했습니다. 앱을 다시 시작한 뒤 다시 시도하세요.",
   ...chatKo,

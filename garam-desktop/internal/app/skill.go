@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"sync"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 
@@ -15,16 +16,40 @@ import (
 // and changes them.
 type SkillService struct {
 	skills skill.Service
+	from   SkillSources
+
+	mu sync.Mutex
+	// shown holds the texts the person was shown and may still add,
+	// the latest last.
+	shown []shownSkill
 }
 
-// NewSkillService returns the service over kept.
-func NewSkillService(kept skill.Service) *SkillService {
-	return &SkillService{skills: kept}
+// NewSkillService returns the service over kept, which adds skills from
+// from.
+func NewSkillService(kept skill.Service, from SkillSources) *SkillService {
+	return &SkillService{skills: kept, from: from}
 }
 
-// Skills answers every skill kept, with who each reaches.
-func (s *SkillService) Skills(ctx context.Context) ([]skill.Skill, error) {
-	return s.skills.List(ctx)
+// Skills answers every skill kept, with who each reaches, and for one of
+// the public list the newer version it holds.
+func (s *SkillService) Skills(ctx context.Context) ([]OwnSkill, error) {
+	kept, err := s.skills.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	listed := s.from.List.Get().Items
+	tongue := s.from.Tongue(ctx)
+	out := make([]OwnSkill, len(kept))
+	for i, one := range kept {
+		out[i] = OwnSkill{Skill: one}
+		if item, found := newerThan(listed, one); found {
+			words := inTongue(item, tongue)
+			out[i].Newer = &NewerSkill{
+				Version: item.Version, Name: words.Name, Summary: words.Summary, Body: words.Body, SHA256: item.SHA256,
+			}
+		}
+	}
+	return out, nil
 }
 
 // Create keeps a skill the person wrote.

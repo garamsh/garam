@@ -866,10 +866,21 @@ once the registered bot's record carries the value (#2779;
   it, those given to it by name before those given to all of the
   owner's bots. A registered bot, an errand's Bot and an outside
   request's are answered none of them. An owner keeps at most 200 and
-  a bot is given at most 50 by name. **Decided, not built:** the hub
-  reads garam's list of public texts at start and every hour, takes a
-  text from that list, a file or a GitHub address, which it reads from
-  GitHub's own hosts alone, and the screens that keep them.
+  a bot is given at most 50 by name. **Decided, not built:** the
+  screens that keep them.
+- **The hub adds a skill from garam's list, a file or a GitHub
+  address**, and keeps a text only after it was shown.
+  `internal/skill/catalog` reads the published list at start, every
+  hour and when it is asked five minutes after the last try, checks
+  each entry's hash and rules again, and keeps the last list in a file
+  beside `hub.db`. Nothing is added from a list read more than 24 hours
+  ago. A newer version of a kept public skill is shown and is taken
+  only when the owner asks.
+  `internal/skill/github` asks `api.github.com` and
+  `raw.githubusercontent.com` from this PC with no sign-in and no
+  proxy, connects only to a public address it looked up itself, follows
+  no redirect, and takes one `SKILL.md` at one commit, never a link, a
+  submodule or another file.
 - **The core tells garam what its bots are doing** (ADR-0398 decisions
   5 and 6): one function reads each bot's state off the daemon
   (`internal/presence`), and `reportMyRunner` carries what changed, at

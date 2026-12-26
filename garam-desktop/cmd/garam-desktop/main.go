@@ -43,6 +43,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/presence"
 	secretkeyring "github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
+	"github.com/garamsh/garam/garam-desktop/internal/skill/catalog"
+	skillgithub "github.com/garamsh/garam/garam-desktop/internal/skill/github"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 	"github.com/garamsh/garam/lib/errorx"
@@ -91,6 +93,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	hubPath, err := store.Path(os.Getenv, os.UserHomeDir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	// The list of public skills is published with the releases.
+	publicSkills := catalog.New(updates.Releases, filepath.Join(filepath.Dir(hubPath), "public-skills.json"), nil, time.Now)
 	// Without its own path the app is not known to be the package's, and
 	// is offered the download as before.
 	executable, err := os.Executable()
@@ -265,7 +273,13 @@ func main() {
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
-			app.Bound(app.NewSkillService(hub.Skills)),
+			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{
+				List: publicSkills, GitHub: skillgithub.New(), Tongue: speech.Tongue,
+				PickFile: func() (string, error) {
+					return wails.Dialog.OpenFile().AddFilter("Markdown, text", "*.md;*.txt").PromptForSingleSelection()
+				},
+			})),
+			parts.of(&skillList{publicSkills}),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
 			parts.of(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,

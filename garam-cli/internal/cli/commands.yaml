@@ -24,6 +24,7 @@ exclude:
   checkIamPolicy: an editor asks it as a person types a policy, and a save answers the same refusals (ADR-0438)
   watchBot: a server-sent event stream the console renders, not an answer a command prints
   streamCoworkLive: a server-sent event stream the editor renders, not an answer a command prints
+  putCoworkCursor: where an editor on a screen has the person's cursor, which no command holds (garam-server ADR-0428)
   streamPresence: a server-sent event stream the apps draw, not an answer a command prints
   followChatWork: a server-sent event stream the apps draw, not an answer a command prints
   reportMyWorkNames: a PC's word for the works its bots named, which only the app that runs them knows

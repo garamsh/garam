@@ -73,7 +73,7 @@ function Name({
   choose?: (id: string) => void;
 }) {
   const style =
-    "inline-flex min-w-0 max-w-full items-center gap-2.5 rounded-md py-1 text-left align-middle font-medium sm:mr-2 sm:pr-2";
+    "inline-flex min-w-0 max-w-full items-center gap-2 rounded-md py-1 text-left align-middle font-medium sm:mr-2 sm:pr-2";
   const inside = (
     <>
       {row.avatar}
@@ -211,8 +211,8 @@ function WorkLineRow({
     </>
   );
   const row =
-    "flex min-h-8 w-full min-w-0 items-center gap-2.25 rounded-row px-2 text-left text-xs max-md:min-h-11 max-md:text-read";
-  const gap = last ? "pb-2.5" : "";
+    "flex min-h-8 w-full min-w-0 items-center gap-2 rounded-row px-2 text-left text-xs max-md:min-h-11 max-md:text-read";
+  const gap = last ? "pb-2" : "";
   return (
     <tr
       id={id}
@@ -384,7 +384,7 @@ export function BotsTable({
           is and where it runs. */}
       <table className="w-full border-collapse text-sm max-md:block">
         <thead className="max-md:block">
-          <tr className="h-9 border-b text-left text-[13px] text-muted-foreground max-md:flex max-md:items-center">
+          <tr className="h-9 border-b text-left text-xs text-muted-foreground max-md:flex max-md:items-center">
             {selection && (
               <th className="w-10 px-3 font-medium max-md:shrink-0">
                 {pickable.length > 0 && (
@@ -478,7 +478,7 @@ export function BotsTable({
                   stacked,
                 }}
                 menu={!!row.menu}
-                className={`h-13 border-b max-md:relative max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:px-3 max-md:pt-3.5 max-md:pb-2.75 ${row.id === chosen ? "bg-muted/50" : ""}`}
+                className={`h-13 border-b max-md:relative max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:px-3 max-md:pt-3 max-md:pb-3 ${row.id === chosen ? "bg-muted/50" : ""}`}
               >
                 {(count) => (
                   <>

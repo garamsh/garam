@@ -112,7 +112,7 @@ export function Toaster({
         aria-label={label}
         aria-live="polite"
         data-slot="toaster"
-        className="pointer-events-none fixed inset-x-2.5 top-17 z-60 flex flex-col gap-2.5 md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:w-90"
+        className="pointer-events-none fixed inset-x-2.5 top-17 z-60 flex flex-col gap-2 md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:w-90"
       />
     </StackContext.Provider>
   );
@@ -349,10 +349,10 @@ function ToastCard({
       className={cn(
         "shrink-0 rounded-row",
         under
-          ? "h-auto px-3 py-1.25 text-xs max-md:h-10 max-md:w-full"
-          : "h-9.5 px-3.75 font-choice",
+          ? "h-auto px-3 py-1 text-xs max-md:h-10 max-md:w-full"
+          : "h-9 px-4 font-choice",
         card &&
-          "h-8.5 bg-foreground px-3.5 text-background hover:bg-foreground/90 max-md:h-10 max-md:w-full",
+          "h-8 bg-foreground px-3 text-background hover:bg-foreground/90 max-md:h-10 max-md:w-full",
       )}
       onClick={action.run}
     >
@@ -400,8 +400,7 @@ function ToastCard({
       aria-live={back ? "off" : undefined}
       data-slot="toast"
       className={cn(
-        "pointer-events-auto touch-pan-y rounded-toast border bg-popover py-3.5 text-popover-foreground shadow-toast",
-        card ? "pr-3.5 pl-4.5" : "pr-3 pl-4",
+        "pointer-events-auto touch-pan-y rounded-toast border bg-popover py-3 pr-3 pl-4 text-popover-foreground shadow-toast",
       )}
       style={{
         order: place,

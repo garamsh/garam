@@ -99,7 +99,7 @@ export interface MenuOrg extends MenuPlace {
 }
 
 const FOOT_ROW =
-  "relative flex h-8.5 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current]:bg-sidebar-accent aria-[current]:font-semibold aria-[current]:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent max-md:h-11";
+  "relative flex h-8 w-full items-center gap-2 rounded-md px-3 text-left text-sm transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current]:bg-sidebar-accent aria-[current]:font-semibold aria-[current]:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent max-md:h-11";
 
 // The settings' mark: a hub and eight spokes apart from it.
 const SettingsMark = createLucideIcon("settings-mark", [
@@ -303,7 +303,7 @@ export function SpaceMenu({
         }
       }}
     >
-      <div className="px-2 pt-2.5">
+      <div className="px-2 pt-2">
         {org ? (
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -322,13 +322,13 @@ export function SpaceMenu({
             <DropdownMenuContent
               align="start"
               collisionPadding={8}
-              className="w-(--radix-dropdown-menu-trigger-width) p-1.5 max-md:mt-0.75"
+              className="w-(--radix-dropdown-menu-trigger-width) p-1.5 max-md:mt-1"
             >
               {orgs.map((one) => (
                 <DropdownMenuItem
                   key={one.id}
                   asChild
-                  className="h-9.5 w-full gap-2.5 px-2.5 aria-[current]:bg-accent max-md:h-11.5"
+                  className="h-9 w-full gap-2 px-2 aria-[current]:bg-accent max-md:h-11"
                 >
                   <Place
                     to={one}
@@ -348,7 +348,7 @@ export function SpaceMenu({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 asChild
-                className="h-9.5 w-full gap-2.5 px-2.5 max-md:h-11.5"
+                className="h-9 w-full gap-2 px-2 max-md:h-11"
               >
                 <Place to={join}>
                   <span className="flex size-6 shrink-0 items-center justify-center">
@@ -370,7 +370,7 @@ export function SpaceMenu({
         )}
       </div>
       {inside && (
-        <div className="flex h-11.5 shrink-0 items-center gap-0.5 px-2 pt-2.5">
+        <div className="flex h-11 shrink-0 items-center gap-0.5 px-2 pt-2">
           <Place
             to={inside.back}
             data-back
@@ -391,7 +391,7 @@ export function SpaceMenu({
           <button
             type="button"
             onClick={inside?.find ? inside.find.run : search}
-            className="flex h-8.5 w-full items-center gap-2.5 rounded-md border border-sidebar-border px-3 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:h-10"
+            className="flex h-8 w-full items-center gap-2 rounded-md border border-sidebar-border px-3 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:h-10"
           >
             <SearchIcon aria-hidden className="size-4 shrink-0" />
             <span className="flex-1 truncate text-left">
@@ -423,7 +423,7 @@ export function SpaceMenu({
             {group(t("shell.mine"), mine)}
             {organization.length > 0 && (
               <div className={organizationHeld ? "invisible" : undefined}>
-                <div aria-hidden className="mx-2.5 my-2 border-t" />
+                <div aria-hidden className="mx-2 my-2 border-t" />
                 {group(t("shell.organization"), organization)}
               </div>
             )}
@@ -484,7 +484,7 @@ function Row({ row }: { row: MenuRow }) {
           aria-current={row.current ? "page" : undefined}
           aria-expanded={list?.fold ? out : undefined}
           className={cn(
-            "relative flex h-8.5 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm transition-colors duration-150 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.99] has-data-[pending=true]:bg-sidebar-accent max-md:h-11",
+            "relative flex h-8 w-full items-center gap-2 rounded-md px-3 text-left text-sm transition-colors duration-150 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.99] has-data-[pending=true]:bg-sidebar-accent max-md:h-11",
             row.current &&
               !row.nests &&
               "bg-sidebar-accent font-semibold text-sidebar-accent-foreground",

@@ -41,9 +41,9 @@ export function TeamMember({
   return (
     <li
       onContextMenu={openMore}
-      className="flex min-h-14.5 items-center gap-3.5 border-t px-1.5 py-2 md:gap-5 max-md:min-h-17 max-md:px-0 max-md:py-2.5"
+      className="flex min-h-14 items-center gap-3 border-t px-1.5 py-2 md:gap-5 max-md:min-h-17 max-md:px-0 max-md:py-2"
     >
-      <div className="flex min-w-0 flex-[1.1] items-center gap-3.5">
+      <div className="flex min-w-0 flex-[1.1] items-center gap-3">
         <Face person={person} size={ROW_FACE} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-2">

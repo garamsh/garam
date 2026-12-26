@@ -128,7 +128,7 @@ export function useTeamSeats(
           <Button
             variant="outline"
             size="lg"
-            className="px-3.5 max-md:h-9"
+            className="px-3 max-md:h-9"
             onClick={() => add.run()}
           >
             {add.label}

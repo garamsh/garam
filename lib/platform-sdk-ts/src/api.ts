@@ -12221,7 +12221,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             changedAt: string;
-            /** @description The title of the page above, in a `recent` list alone, and only where the caller may read that page. */
+            /** @description The title of the page above, in a `recent` or `files` list alone, and only where the caller may read that page. */
             parentTitle?: string;
         };
         CoworkPageList: {
@@ -23584,8 +23584,10 @@ export interface operations {
                 parent?: string;
                 /** @description List the trash rather than a page's children. */
                 trashed?: boolean;
-                /** @description List the organization's pages that changed last, the latest first, rather than a page's children: no drawer, task, file under a page or page in the trash, and `parentTitle` where the caller may read the page above. Answered in one page of at most `pageSize` (20 where absent, at most 50) with no token; a caller who may read few of the latest is answered fewer, marked `partial` (ADR-0415). Not with `parent` or `trashed`. */
+                /** @description List the organization's pages that changed last, the latest first, rather than a page's children: no drawer, task, file under a page or page in the trash, and `parentTitle` where the caller may read the page above. Answered in one page of at most `pageSize` (20 where absent, at most 50) with no token; a caller who may read few of the latest is answered fewer, marked `partial` (ADR-0415). Not with `parent`, `trashed` or `files`. */
                 recent?: boolean;
+                /** @description List the organization's pages that keep a file, wherever they lie, rather than a page's children: the latest changed first and those changed at one time by id, with no page in the trash and none of a bot's memory, and `parentTitle` where the caller may read the page above. Read on with `nextPageToken` until it is absent: a page the caller may not read is left out, so an answer may hold fewer than `pageSize`, even none, and still carry a token. A file changed while the list is read on moves ahead of where it is, and is met by reading from the start again. Not with `parent`, `trashed`, `recent` or `withoutFiles`. */
+                files?: boolean;
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */

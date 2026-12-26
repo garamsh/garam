@@ -36,7 +36,10 @@ jobs:
         with:
           go-version-file: tooling/go.mod
           cache: false
-      - run: go run ./tooling/skills-catalog build skills/catalog "$RUNNER_TEMP/catalog.json"
+      # The sequence is the commit's time: apps take no list of a lower
+      # one than they hold, so a run of an earlier commit changes
+      # nothing for them.
+      - run: go run ./tooling/skills-catalog build skills/catalog "$RUNNER_TEMP/catalog.json" "$(git log -1 --format=%ct)"
       - env:
           RELEASES_ENDPOINT: ${{ vars.RELEASES_ENDPOINT }}
           RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}

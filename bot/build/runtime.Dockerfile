@@ -3,7 +3,7 @@
 # (ADR 0033). The build context is the repository root, admitted by
 # .dockerignore, and `make build-images` is the entry point that builds it.
 
-FROM golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS build
+FROM golang:1.27@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS build
 WORKDIR /src
 
 # Layer caching: resolve dependencies before copying source.

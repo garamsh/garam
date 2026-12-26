@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -137,10 +138,11 @@ func (w Webhooks) Requests(ctx context.Context) ([]automation.Request, error) {
 	if resp.JSON200 == nil {
 		return nil, webhookRefusal(resp.HTTPResponse, resp.Body)
 	}
+	ahead := clockAhead(resp.HTTPResponse, time.Now())
 	out := make([]automation.Request, 0, len(resp.JSON200.Items))
 	for _, r := range resp.JSON200.Items {
 		request := automation.Request{
-			ID: r.Id.String(), Automation: r.Automation, ReceivedAt: r.ReceivedAt, Body: r.Body, Cut: r.Cut,
+			ID: r.Id.String(), Automation: r.Automation, ReceivedAt: r.ReceivedAt.Add(ahead), Body: r.Body, Cut: r.Cut,
 		}
 		if r.Event != nil {
 			request.Event = *r.Event
@@ -148,6 +150,18 @@ func (w Webhooks) Requests(ctx context.Context) ([]automation.Request, error) {
 		out = append(out, request)
 	}
 	return out, nil
+}
+
+// clockAhead is how far this PC's clock is ahead of garam's, read off
+// the date of an answer that came at now; zero where it names none. The
+// date is in whole seconds, so it errs toward a PC further ahead, and a
+// request received just before an automation was turned on may be taken.
+func clockAhead(resp *http.Response, now time.Time) time.Duration {
+	sent, err := http.ParseTime(resp.Header.Get("Date"))
+	if err != nil {
+		return 0
+	}
+	return now.Sub(sent)
 }
 
 // Take implements automation.Webhooks.

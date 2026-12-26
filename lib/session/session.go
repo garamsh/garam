@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -277,8 +278,20 @@ func keep(e *Entry, t *platformsdk.SessionToken, now time.Time) {
 }
 
 // unexpected is an answer of the token endpoints no other case reads.
+// One asking to wait says for how long, in whole minutes rounded up.
 func unexpected(resp *http.Response) error {
-	return errorx.New(errorx.KindUnavailable, "the platform answered "+resp.Status)
+	seconds, err := strconv.Atoi(resp.Header.Get("Retry-After"))
+	if resp.StatusCode != http.StatusTooManyRequests || err != nil || seconds <= 0 {
+		return errorx.New(errorx.KindUnavailable, "the platform answered "+resp.Status)
+	}
+	minutes := (seconds + 59) / 60
+	unit := "minutes"
+	if minutes == 1 {
+		unit = "minute"
+	}
+	return errorx.NewWithCode(errorx.KindUnavailable, "session.try_later",
+		fmt.Sprintf("too many requests to the platform; try again in %d %s", minutes, unit),
+		map[string]string{"minutes": strconv.Itoa(minutes)})
 }
 
 // Org is the organization the CLI's `garam orgs use` saved for the

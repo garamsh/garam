@@ -59,19 +59,23 @@ func TestBuild(t *testing.T) {
 	})
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "README.md"), []byte("about"), 0o644))
 
-	built, err := catalog.Build(dir)
+	built, err := catalog.Build(dir, 7)
 	require.NoError(t, err)
-	again, err := catalog.Build(dir)
+	again, err := catalog.Build(dir, 7)
 	require.NoError(t, err)
 	assert.Equal(t, string(built), string(again))
 	assert.Contains(t, string(built), "<here> & there")
 
 	var out struct {
-		Format int
-		Items  []catalog.Item
+		Format   int
+		Sequence int64
+		Items    []catalog.Item
 	}
 	require.NoError(t, json.Unmarshal(built, &out))
 	require.Equal(t, 1, out.Format)
+	assert.Equal(t, int64(7), out.Sequence)
+	_, err = catalog.Build(dir, 0)
+	require.Error(t, err, "a list that names no sequence is older than any that does")
 	require.Len(t, out.Items, 2)
 	assert.Equal(t, catalog.Item{
 		ID: "a-one", Version: 1,
@@ -83,7 +87,7 @@ func TestBuild(t *testing.T) {
 	}, out.Items[0])
 
 	require.NoError(t, os.RemoveAll(filepath.Join(dir, "a-one")))
-	built, err = catalog.Build(dir)
+	built, err = catalog.Build(dir, 8)
 	require.NoError(t, err)
 	assert.NotContains(t, string(built), "a-one")
 }
@@ -174,12 +178,12 @@ func TestBuild_TooLarge(t *testing.T) {
 	for i := range catalog.MaxBytes/skilltext.MaxBodyBytes + 1 {
 		entries[fmt.Sprintf("skill-%d", i)] = files(body, "1")
 	}
-	_, err := catalog.Build(list(t, entries))
+	_, err := catalog.Build(list(t, entries), 1)
 	assert.ErrorContains(t, err, "over the")
 }
 
 // The list this repository publishes is one that is built.
 func TestRepositoryList(t *testing.T) {
-	_, err := catalog.Build("../../../skills/catalog")
+	_, err := catalog.Build("../../../skills/catalog", 1)
 	require.NoError(t, err)
 }

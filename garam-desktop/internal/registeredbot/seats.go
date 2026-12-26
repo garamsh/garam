@@ -230,7 +230,7 @@ func (s *service) run(ctx context.Context, seat Seat, r Registration, ok bool) (
 		// A bot that was cut off and is in its seat after all is the
 		// same bot, with its memory, connected again. It is left as
 		// stopped as it is, for its owner to start.
-		r.State, r.EndedAt, r.Disconnected, r.Halted = StateRequested, time.Time{}, false, false
+		r.State, r.EndedAt, r.Disconnected, r.Halted, r.Aside = StateRequested, time.Time{}, false, false, false
 		if err := s.repository.Save(ctx, r); err != nil {
 			return r.ID, err
 		}
@@ -315,7 +315,7 @@ func (s *service) make(ctx context.Context, seat Seat, r Registration, ok bool) 
 	r.SoulVersion, r.SOUL, r.WorkspaceKind = terms.Version, terms.Instructions, kept.WorkspaceKind
 	// An application made before seats was cut off or not yet accepted;
 	// its bot starts here as a new one does.
-	r.State, r.EndedAt, r.Disconnected, r.Halted, r.Paused = StateRequested, time.Time{}, false, false, ""
+	r.State, r.EndedAt, r.Disconnected, r.Halted, r.Paused, r.Aside = StateRequested, time.Time{}, false, false, "", false
 	if err := s.repository.Save(ctx, r); err != nil {
 		return r.ID, errors.Join(err, s.hub.Remove(ctx, bot))
 	}
@@ -643,7 +643,15 @@ func (s *service) BotDeleted(ctx context.Context, bot string) error {
 	}
 	var failed error
 	for _, r := range all {
-		if r.Bot != bot || r.State == StateEnded {
+		if r.Bot != bot {
+			continue
+		}
+		if r.State == StateEnded {
+			// A deleted bot is not connected again.
+			if r.Aside {
+				r.Aside = false
+				failed = errors.Join(failed, s.repository.Save(ctx, r))
+			}
 			continue
 		}
 		r.Gone = true

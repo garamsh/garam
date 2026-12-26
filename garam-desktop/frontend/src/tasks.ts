@@ -157,7 +157,7 @@ export const taskCalls: TaskCalls = {
     CoworkTaskService.AnswerErrand(errand, question, draft),
   restartErrand: (errand, run) => CoworkTaskService.RestartErrand(errand, run),
   errandStopped: (errand, run) => CoworkTaskService.ErrandStopped(errand, run),
-  startBot: (name) => PlaceService.Start(name),
+  startBot: (name) => PlaceService.Start(name).then(() => {}),
   drafts: (space, page) =>
     CoworkUnsentService.Drafts(space, page).then((all) => all ?? []),
   keepDraft: (space, draft) => CoworkUnsentService.KeepDraft(space, draft),

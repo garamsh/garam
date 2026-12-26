@@ -69,7 +69,7 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   takeLink: async () => null,
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
-  start: async () => {},
+  start: async () => ({ notReconnected: false }),
   restart: async () => {},
   deleteBot: async () => ({
     deleted: true,

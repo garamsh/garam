@@ -12,6 +12,11 @@ UPDATE registered_bots SET held = 1
     AND organization NOT IN (SELECT id FROM organizations);
 DELETE FROM seat_choices WHERE organization NOT IN (SELECT id FROM organizations);
 
+-- aside marks a registration with no seat ended because its organization
+-- left the list, which another account signing in does too. It connects
+-- again once garam answers it active.
+ALTER TABLE registered_bots ADD COLUMN aside INTEGER NOT NULL DEFAULT 0;
+
 -- The organizations a person chose, in the order last chosen, kept past
 -- their leaving the list.
 CREATE TABLE organization_used (

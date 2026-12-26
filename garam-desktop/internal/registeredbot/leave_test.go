@@ -2,6 +2,7 @@ package registeredbot_test
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"testing"
 	"time"
@@ -112,3 +113,74 @@ func (h *hub) Hold(context.Context, string) (func(context.Context) error, error)
 }
 
 func (h *hub) KeepsMemory() bool { return false }
+
+// reads answers a registration read as it is told to.
+type reads struct {
+	organization
+	err  error
+	soul string
+}
+
+func (r *reads) Get(context.Context, string, string) (registeredbot.Remote, error) {
+	return registeredbot.Remote{Slug: "reg-1", Name: "Scout", State: r.state, SoulVersion: 1, SOUL: r.soul}, r.err
+}
+
+func leftBehind(t *testing.T, seat string) (*kept, *reads, *steps, registeredbot.Service) {
+	t.Helper()
+	repository := &kept{all: map[string]registeredbot.Registration{
+		"r1": {ID: "r1", Organization: "acme", Slug: "reg-1", Name: "Scout", State: registeredbot.StateActive, Bot: "b1", Isolation: "isolated", Seat: seat},
+	}}
+	platform := &reads{organization: organization{state: registeredbot.StateActive}, soul: "You help."}
+	h := &steps{}
+	service := registeredbot.NewService(repository, platform, h, noOrganizations{}, time.Now, registeredbot.PC{})
+	require.NoError(t, service.Leave(t.Context(), "acme"))
+	return repository, platform, h, service
+}
+
+func TestSync_ConnectsAgainARegistrationSetAsideOnceItsOwnerReadsItActive(t *testing.T) {
+	repository, platform, h, service := leftBehind(t, "")
+
+	platform.err = errors.New("not found")
+	require.NoError(t, service.Sync(t.Context()), "an account that cannot read it reports nothing")
+	platform.err, platform.soul = nil, ""
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, registeredbot.StateEnded, repository.all["r1"].State, "and a member who does not own it connects nothing")
+	assert.Zero(t, h.count("contain"))
+
+	platform.soul = "You help."
+	require.NoError(t, service.Sync(t.Context()))
+
+	back := repository.all["r1"]
+	assert.Equal(t, registeredbot.StateActive, back.State)
+	assert.Equal(t, "b1", back.Bot)
+	assert.False(t, back.Disconnected)
+	assert.Equal(t, 1, h.count("tag"))
+	assert.Zero(t, h.count("create"))
+}
+
+func TestSync_LeavesEndedWhatTheOrganizationEndedTheBotDeletedAndASeatHeld(t *testing.T) {
+	for name, c := range map[string]struct {
+		seat  string
+		after func(*testing.T, *reads, registeredbot.Service)
+	}{
+		"ended by the organization": {after: func(t *testing.T, p *reads, s registeredbot.Service) {
+			p.state = registeredbot.StateEnded
+			require.NoError(t, s.Sync(t.Context()))
+			p.state = registeredbot.StateActive
+		}},
+		"the bot deleted": {after: func(t *testing.T, _ *reads, s registeredbot.Service) {
+			require.NoError(t, s.BotDeleted(t.Context(), "b1"))
+		}},
+		"a seat's": {seat: "s1", after: func(*testing.T, *reads, registeredbot.Service) {}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repository, platform, h, service := leftBehind(t, c.seat)
+			c.after(t, platform, service)
+
+			require.NoError(t, service.Sync(t.Context()))
+
+			assert.Equal(t, registeredbot.StateEnded, repository.all["r1"].State)
+			assert.Zero(t, h.count("contain"))
+		})
+	}
+}

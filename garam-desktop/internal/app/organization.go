@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
@@ -66,12 +67,18 @@ func (s *OrganizationService) Overview(ctx context.Context) (organization.Overvi
 	return o, nil
 }
 
+// listWithin bounds a read of the account's organizations.
+const listWithin = 15 * time.Second
+
 // follow takes what the account's list says, and answers the
 // organizations it no longer holds.
 func (s *OrganizationService) follow(ctx context.Context) ([]string, error) {
 	s.following.Lock()
 	defer s.following.Unlock()
-	gone, err := s.organizations.Follow(ctx)
+	// The page waits for this read, and so does the next one.
+	reading, cancel := context.WithTimeout(ctx, listWithin)
+	defer cancel()
+	gone, err := s.organizations.Follow(reading)
 	if err != nil {
 		slog.WarnContext(ctx, "the account's organizations could not be read", "error", err)
 		return nil, err
@@ -157,9 +164,11 @@ type AccountOrganizations struct {
 
 var _ organization.Account = AccountOrganizations{}
 
-// SignedIn implements organization.Account.
+// SignedIn implements organization.Account. An account garam is out of
+// reach to renew is signed in: what it asks for fails, and the list kept
+// stays.
 func (a AccountOrganizations) SignedIn(ctx context.Context) bool {
-	return a.Client != nil && a.Client.SignedIn(ctx)
+	return a.Client != nil && a.Client.HasSession(ctx)
 }
 
 // KeyringLocked implements organization.Account.

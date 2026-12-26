@@ -87,6 +87,10 @@ type Registration struct {
 	// owner starts it or accepts a seat for it (ADR-0434). Save does not
 	// write it.
 	Held bool `json:"-"`
+	// Aside says a registration with no seat was ended because its
+	// organization left the account's list, so it connects again once
+	// garam answers it active to the account signed in (ADR-0434).
+	Aside bool `json:"-"`
 }
 
 // AI is what a bot runs on (ADR-0394 decision 19).

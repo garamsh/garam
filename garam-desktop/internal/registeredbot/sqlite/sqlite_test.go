@@ -40,8 +40,9 @@ func TestRegistration_KeepsThatItsBotIsGoneAndWhatOfItsMemoryMoved(t *testing.T)
 	got, err := r.Get(t.Context(), "r1")
 	require.NoError(t, err)
 	require.False(t, got.Gone)
+	require.False(t, got.Aside)
 
-	got.Gone = true
+	got.Gone, got.Aside = true, true
 	require.NoError(t, r.Save(t.Context(), got))
 	for _, version := range []int{1, 3} {
 		require.NoError(t, r.KeepMoved(t.Context(), "r1", registeredbot.MovedPage{ID: "p", Version: version}))
@@ -50,6 +51,7 @@ func TestRegistration_KeepsThatItsBotIsGoneAndWhatOfItsMemoryMoved(t *testing.T)
 	got, err = r.Get(t.Context(), "r1")
 	require.NoError(t, err)
 	assert.True(t, got.Gone)
+	assert.True(t, got.Aside)
 	moved, err := r.MovedMemory(t.Context(), "r1")
 	require.NoError(t, err)
 	assert.Equal(t, map[string]int{"p": 3}, moved)

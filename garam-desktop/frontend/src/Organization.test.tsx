@@ -363,6 +363,43 @@ test("lists the account's organizations in the menu once signed in", async () =>
   ).toBeDefined();
 });
 
+// The sign-in was found lapsed by the organizations alone, so nothing
+// else on the screen changes with the next one.
+test("reads the organizations at once after a sign-in with no sign-out", async () => {
+  const { App } = await import("./App");
+  const signedOut = organizationsOf([], "");
+  const listed = organizationsOf([acme], "o1");
+  let finished = false;
+  render(
+    <App
+      core={stubCore({
+        ...listed,
+        signedIn: async () => true,
+        organizations: async () =>
+          finished
+            ? await listed.organizations()
+            : { ...(await signedOut.organizations()), signedIn: false },
+        finishSignIn: async () => {
+          finished = true;
+        },
+      })}
+    />,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Join or create an organization",
+    }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+  await screen.findByRole("button", { name: "Not now" });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+  expect(
+    await screen.findByRole("button", { name: "Acme, switch organization" }),
+  ).toBeDefined();
+});
+
 test("reads the organizations again on coming back to the window", async () => {
   const { App } = await import("./App");
   const organizations = vi.fn(organizationsOf([acme], "o1").organizations);

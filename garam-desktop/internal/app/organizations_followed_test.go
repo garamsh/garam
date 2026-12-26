@@ -26,13 +26,22 @@ type accountList struct {
 	out, locked bool
 	orgs        []organization.Organization
 	err         error
+	// during is what happens while the list is read, and bounded says
+	// the last read was given a time to end by.
+	during  func()
+	bounded bool
 }
 
 func (l *accountList) SignedIn(context.Context) bool      { return !l.out && !l.locked }
 func (l *accountList) KeyringLocked(context.Context) bool { return l.locked }
 func (l *accountList) Owner(context.Context) string       { return "Ada" }
 
-func (l *accountList) Organizations(context.Context) ([]organization.Organization, error) {
+func (l *accountList) Organizations(ctx context.Context) ([]organization.Organization, error) {
+	_, l.bounded = ctx.Deadline()
+	if l.during != nil {
+		l.during()
+		l.during = nil
+	}
 	return l.orgs, l.err
 }
 
@@ -149,4 +158,25 @@ func TestOrganizations_ShowsNoneOfAnotherAccountsBeforeTheListIsRead(t *testing.
 
 	assert.Empty(t, current)
 	assert.Empty(t, ids)
+}
+
+func TestOrganizations_DropsAReadThatTheAccountChangedDuring(t *testing.T) {
+	service, organizations, signedIn, _, _ := following(t)
+	shown(t, service)
+	signedIn.during = func() { require.NoError(t, organizations.Unconfirm(t.Context())) }
+
+	current, ids := shown(t, service)
+
+	assert.Empty(t, current)
+	assert.Empty(t, ids, "what was read is the account before's")
+	_, ids = shown(t, service)
+	assert.Len(t, ids, 2, "the next read is the account's now")
+}
+
+func TestOrganizations_GivesTheListReadATimeToEndBy(t *testing.T) {
+	service, _, signedIn, _, _ := following(t)
+
+	shown(t, service)
+
+	assert.True(t, signedIn.bounded)
 }

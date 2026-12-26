@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -26,6 +27,11 @@ type engineSet struct {
 func (seatedBots) BotDeleted(context.Context, string) error { return nil }
 
 func (seatedBots) Started(context.Context, string) error { return nil }
+
+// unreleased cannot connect a started bot again.
+type unreleased struct{ seatedBots }
+
+func (unreleased) Started(context.Context, string) error { return errors.New("the database is locked") }
 
 // gives notes the bots whose seat it was told to give up, and those it
 // was told were started.
@@ -121,7 +127,22 @@ func TestStart_TellsTheSeatsThatItsOwnerStartedTheBot(t *testing.T) {
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
 	}))
 
-	require.NoError(t, service.Start(t.Context(), "mira"))
+	_, err := service.Start(t.Context(), "mira")
+	require.NoError(t, err)
 
 	assert.Equal(t, []string{"mira"}, seats.started)
+}
+
+func TestStart_AnswersABotThatStartedAndWasNotConnectedAgain(t *testing.T) {
+	serveReference(t)
+	service := app.NewPlaceService(place.New(nil), nil, nil, unreleased{})
+	require.NoError(t, app.NewPlaceService(place.New(nil), nil, nil, nil).CreateBot(t.Context(), "mira", place.Settings{
+		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
+		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+	}))
+
+	answer, err := service.Start(t.Context(), "mira")
+
+	require.NoError(t, err)
+	assert.True(t, answer.NotReconnected)
 }

@@ -527,6 +527,9 @@ function Screens({ core }: { core: Core }) {
   const signedInNow = () => {
     setSigningIn(false);
     setSignedIn(true);
+    // Another account may have signed in with no sign-out, which leaves
+    // nothing else here changed.
+    void readOrganizations();
     setDisconnected(undefined);
     setAccountFailure(undefined);
     // The language this account chose, which may be another than this

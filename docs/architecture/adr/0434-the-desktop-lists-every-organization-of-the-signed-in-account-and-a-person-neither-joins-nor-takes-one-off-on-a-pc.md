@@ -34,14 +34,16 @@
    taken out when the account's list was read whole and does not hold
    it. A list that failed, or was read in part, takes nothing out. Its
    bots are cut off as for an end the organization made (ADR-0251):
-   no file, memory or chat is deleted.
+   no file, memory or chat is deleted. A session that cannot be renewed
+   now is not a sign-out: the list kept stays, said to be unread.
 4. **Nobody joins an organization on a PC, or takes one off it.** The
    menu switches and makes a new one. Only a person in no organization
    is offered "Join or create an organization". Leaving an organization
    is leaving its membership.
 5. **Another account's organizations are not shown.** Signed out, none
    is listed. After a sign-in or a sign-out, none is listed until the
-   account's list has been read.
+   account's list has been read, and a read the account changed during
+   is dropped. A sign-out that left the session held changes neither.
 6. **A bot the owner cut off stays cut off.** At the update to this
    release, each registration the owner ended by taking an organization
    off this PC is marked held, and a choice kept for a seat of that
@@ -61,7 +63,9 @@
 - A change of account takes the first account's organizations out of
   the list and cuts their bots off here. When that account signs in
   again, a seat still filled connects the same bot again, stopped, with
-  its memory. A registration that had no seat stays ended.
+  its memory. So does a registration with no seat that an organization
+  leaving the list ended, once garam answers it active with its SOUL,
+  which it answers to the owner alone; one garam answers ended stays so.
 - A held bot its owner had already started again, as a bot of their
   own, before the update is not connected by that start. Stopping and
   starting it connects it.

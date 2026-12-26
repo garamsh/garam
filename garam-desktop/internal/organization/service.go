@@ -3,6 +3,7 @@ package organization
 import (
 	"context"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -110,6 +111,11 @@ type service struct {
 	participants Participants
 	account      Account
 	now          func() time.Time
+
+	// changing guards changes, and holds a change of account off while
+	// a list read of the one before is kept.
+	changing sync.Mutex
+	changes  int
 }
 
 // NewService returns the Service over its parts, which tells the time
@@ -217,12 +223,20 @@ func (s *service) Overview(ctx context.Context) (Overview, error) {
 }
 
 func (s *service) Follow(ctx context.Context) ([]string, error) {
+	before := s.accountChanges()
 	if !s.account.SignedIn(ctx) {
 		return nil, nil
 	}
 	orgs, err := s.account.Organizations(ctx)
 	if err != nil {
 		return nil, err
+	}
+	// The account changed while its list was read: what was read is the
+	// one before's, and is dropped.
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	if s.changes != before {
+		return nil, nil
 	}
 	kept, err := s.repository.List(ctx)
 	if err != nil {
@@ -248,7 +262,17 @@ func (s *service) Confirmed(ctx context.Context) (bool, error) {
 	return s.repository.Confirmed(ctx)
 }
 
+// accountChanges counts the sign-ins and sign-outs seen.
+func (s *service) accountChanges() int {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	return s.changes
+}
+
 func (s *service) Unconfirm(ctx context.Context) error {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	s.changes++
 	return s.repository.Unconfirm(ctx)
 }
 

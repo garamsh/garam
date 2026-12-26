@@ -157,7 +157,8 @@ account and the current one, and binds them through
 `OrganizationService`
 ([desktop-hub.md](./desktop-hub.md) §Organizations,
 [ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md));
-the list is read again when the window gets the focus. The
+the list is read again after a sign-in and when the window gets the
+focus. The
 column's switch reads and changes the current one through it, and
 nothing else does.
 

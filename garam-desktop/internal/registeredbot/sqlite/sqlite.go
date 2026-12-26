@@ -27,7 +27,7 @@ func New(db *sql.DB) *Repository {
 
 // The column removed holds Disconnected: an earlier release deleted the
 // bot in the clean-up it records.
-const columns = "id, organization, slug, name, soul, soul_version, state, COALESCE(bot, ''), isolation, ai_engine, ai_company, ai_model, ai_told_at, workspace_kind, removed, halted, created_at, ended_at, seat, personal, paused, withheld, bot_gone, held"
+const columns = "id, organization, slug, name, soul, soul_version, state, COALESCE(bot, ''), isolation, ai_engine, ai_company, ai_model, ai_told_at, workspace_kind, removed, halted, created_at, ended_at, seat, personal, paused, withheld, bot_gone, held, aside"
 
 // Add implements registeredbot.Repository.
 func (r *Repository) Add(ctx context.Context, g registeredbot.Registration) error {
@@ -104,9 +104,9 @@ func (r *Repository) Save(ctx context.Context, g registeredbot.Registration) err
 		return errorx.Wrap(err, "keep the registration")
 	}
 	res, err := r.db.ExecContext(ctx, "UPDATE registered_bots SET name = ?, soul = ?, soul_version = ?, state = ?, "+
-		"bot = ?, isolation = ?, ai_engine = ?, ai_company = ?, ai_model = ?, ai_told_at = ?, workspace_kind = ?, removed = ?, halted = ?, ended_at = ?, seat = ?, personal = ?, paused = ?, withheld = ?, bot_gone = ? WHERE id = ?",
+		"bot = ?, isolation = ?, ai_engine = ?, ai_company = ?, ai_model = ?, ai_told_at = ?, workspace_kind = ?, removed = ?, halted = ?, ended_at = ?, seat = ?, personal = ?, paused = ?, withheld = ?, bot_gone = ?, aside = ? WHERE id = ?",
 		g.Name, g.SOUL, g.SoulVersion, string(g.State), bot, g.Isolation,
-		g.AI.Engine, g.AI.Company, g.AI.Model, told, g.WorkspaceKind, g.Disconnected, g.Halted, ended, g.Seat, g.Personal, string(g.Paused), string(withheld), g.Gone, g.ID)
+		g.AI.Engine, g.AI.Company, g.AI.Model, told, g.WorkspaceKind, g.Disconnected, g.Halted, ended, g.Seat, g.Personal, string(g.Paused), string(withheld), g.Gone, g.Aside, g.ID)
 	if err != nil {
 		return errorx.Wrap(err, "keep the registration")
 	}
@@ -221,7 +221,7 @@ func scan(s scanner) (registeredbot.Registration, error) {
 		held    string
 	)
 	if err := s.Scan(&g.ID, &g.Organization, &g.Slug, &g.Name, &g.SOUL, &g.SoulVersion, &state,
-		&g.Bot, &g.Isolation, &g.AI.Engine, &g.AI.Company, &g.AI.Model, &told, &g.WorkspaceKind, &removed, &halted, &created, &ended, &g.Seat, &g.Personal, &g.Paused, &held, &g.Gone, &g.Held); err != nil {
+		&g.Bot, &g.Isolation, &g.AI.Engine, &g.AI.Company, &g.AI.Model, &told, &g.WorkspaceKind, &removed, &halted, &created, &ended, &g.Seat, &g.Personal, &g.Paused, &held, &g.Gone, &g.Held, &g.Aside); err != nil {
 		return registeredbot.Registration{}, err
 	}
 	if err := json.Unmarshal([]byte(held), &g.Withheld); err != nil {

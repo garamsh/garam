@@ -1206,7 +1206,12 @@ hub decides is how a bot reaches them:
   fails is taken again. A list that cannot be read whole takes nothing
   out. Where none is current, the one chosen last is, else the first by
   name. Signed out, and after a sign-in or a sign-out until the list is
-  read, none is listed; a locked keyring shows the kept ones.
+  read, none is listed; a locked keyring shows the kept ones. A session
+  that cannot be renewed now keeps them too, answered as unread. A read
+  is given 15 seconds, and one the account changed during is dropped.
+- A registration with no seat that an organization leaving the list
+  ended is set aside (ADR-0434): a sync reads it, and connects the same
+  bot again, stopped, once garam answers it active with its SOUL.
 - A registration ended by an earlier release's "take off this PC" is
   held (ADR-0434): a sync tells garam nothing of it and does not connect
   its bot until the owner starts it, accepts its seat, brings it here or

@@ -131,7 +131,7 @@ func (s *AccountService) FinishSignIn(ctx context.Context) error {
 	// are the decisions of the organizations they were in, which a hook
 	// asks for again.
 	forgotten := s.decisions.Forget(ctx, "")
-	s.signedOut()
+	s.signedOut(true)
 	s.gate.Reset()
 	s.speech.Reset()
 	_ = s.gate.Refresh(ctx)
@@ -149,7 +149,8 @@ func (s *AccountService) SignOut(ctx context.Context) error {
 	}
 	err := s.client.SignOut(ctx)
 	forgotten := s.decisions.Forget(ctx, "")
-	s.signedOut()
+	// A sign-out that left the session held changed no account.
+	s.signedOut(err == nil || !s.client.HasSession(ctx))
 	// The session is gone or going; the settings are not the next
 	// person's.
 	s.gate.Reset()
@@ -157,8 +158,8 @@ func (s *AccountService) SignOut(ctx context.Context) error {
 	return errors.Join(err, forgotten)
 }
 
-func (s *AccountService) signedOut() {
-	if s.list != nil {
+func (s *AccountService) signedOut(changed bool) {
+	if changed && s.list != nil {
 		// A sign-in or sign-out is not undone by a list that cannot be
 		// marked.
 		if err := s.list.Unconfirm(context.Background()); err != nil {
@@ -187,7 +188,7 @@ func (s *AccountService) DisconnectDevice(ctx context.Context) (Disconnected, er
 	}
 	revoked, err := s.client.Disconnect(ctx)
 	forgotten := s.decisions.Forget(ctx, "")
-	s.signedOut()
+	s.signedOut(true)
 	// The session is gone or going; the settings are not the next
 	// person's.
 	s.gate.Reset()

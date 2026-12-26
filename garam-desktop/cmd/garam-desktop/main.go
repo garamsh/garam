@@ -248,6 +248,7 @@ func main() {
 			return handover.Start(run.Tool(), view, undoes)
 		},
 		Forward: links.Forward,
+		Copying: func(on bool) { wails.Event.Emit(app.DataCopying, on) },
 		Quit: func() {
 			time.AfterFunc(quitLimit, func() { os.Exit(0) })
 			wails.Quit()

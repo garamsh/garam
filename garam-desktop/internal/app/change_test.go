@@ -44,6 +44,8 @@ func (f follower) Shown(time.Duration) error {
 
 func (follower) Launched([]string) {}
 
+func (follower) Begun() <-chan struct{} { return nil }
+
 func (c *changing) service() *app.ChangeService {
 	note := func(what string) func() { return func() { c.did = append(c.did, what) } }
 	run := &closingRun{}
@@ -139,4 +141,41 @@ func TestHandedView_OneThatCannotBeReadIsNone(t *testing.T) {
 	assert.Equal(t, app.HandedView{}, v)
 	v.Read(handover.View(`{"page":"p","later":true}`))
 	assert.Equal(t, app.HandedView{Page: "p"}, v)
+}
+
+// slow is a follower whose data takes until the window is told of it.
+type slow struct{ told, begun chan struct{} }
+
+func (f slow) Shown(time.Duration) error {
+	<-f.told
+	close(f.begun)
+	return nil
+}
+
+func (f slow) Begun() <-chan struct{} { return f.begun }
+
+func (slow) Launched([]string) {}
+
+func TestChangeService_ACopyThatTakesLongIsSaidUntilTheNextBegins(t *testing.T) {
+	f := slow{told: make(chan struct{}), begun: make(chan struct{})}
+	var said []bool
+	closing := app.NewClosingService(func(bool) {}, func() {}, app.WithRun(&closingRun{}))
+	s := app.NewChangeService(app.Change{
+		Window:  func() app.WindowView { return app.WindowView{} },
+		LetGo:   func() {},
+		Start:   func(handover.View, string) (app.Follower, error) { return f, nil },
+		Forward: func(func([]string)) {},
+		Quit:    func() {},
+		Copying: func(on bool) {
+			said = append(said, on)
+			if on {
+				close(f.told)
+			}
+		},
+		CopyingAfter: time.Millisecond,
+	}, closing, nil)
+
+	require.NoError(t, s.Change("1.2.0", ""))
+
+	assert.Equal(t, []bool{true, false}, said)
 }

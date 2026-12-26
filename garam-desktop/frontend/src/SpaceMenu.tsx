@@ -33,6 +33,7 @@ export function SpaceMenu({
   yoursPartial = false,
   unread,
   action,
+  newChat,
   search,
   account,
   settings,
@@ -63,8 +64,10 @@ export function SpaceMenu({
   // How many chat messages are unread, marked on Chat while its list is
   // not out.
   unread: number;
-  // What the menu shown offers beside its row, as a new chat.
+  // What the menu shown offers beside its row, as a new document.
   action?: React.ReactNode;
+  // What starts a chat, beside the chats' row on every screen.
+  newChat?: React.ReactNode;
   search: () => void;
   account: React.ReactNode;
   // Opens Settings, on the screen given where one asks for attention.
@@ -121,13 +124,15 @@ export function SpaceMenu({
       action:
         item === "cowork" && coworkMore
           ? { content: coworkMore, buttons: 1, quiet: true }
-          : shown && action
-            ? {
-                content: action,
-                // The person's documents offer a new page and more.
-                buttons: item === "documents" ? 2 : 1,
-              }
-            : undefined,
+          : item === "chat" && newChat
+            ? { content: newChat, buttons: 1 }
+            : shown && action
+              ? {
+                  content: action,
+                  // The person's documents offer a new page and more.
+                  buttons: item === "documents" ? 2 : 1,
+                }
+              : undefined,
       onSelect: () => (shown && nests ? fold(!open) : pick(item)),
     };
   };

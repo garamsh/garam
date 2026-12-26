@@ -139,6 +139,7 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   onDaemonChanged: () => () => {},
+  onDataCopying: () => () => {},
   prepareChange: async () => {
     throw new Error("no hub");
   },

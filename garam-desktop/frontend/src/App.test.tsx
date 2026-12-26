@@ -866,3 +866,11 @@ test("a garam address waits while a new bot is being made", async () => {
   toMenu("Chat");
   await waitFor(() => expect(inbox()).toBeTruthy());
 });
+
+test("starts a chat from the chats' row on another screen", async () => {
+  await show([]);
+
+  fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+
+  expect(await screen.findByRole("dialog", { name: "New chat" })).toBeDefined();
+});

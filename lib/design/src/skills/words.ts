@@ -28,6 +28,8 @@ export type Word =
   | "library.none"
   | "library.noMatch"
   | "library.old"
+  | "library.commitNamed"
+  | "library.unreadable"
   | "library.unchecked"
   | "library.unchecked.read"
   | "library.left"

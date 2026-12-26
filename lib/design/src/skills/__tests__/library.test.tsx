@@ -398,3 +398,37 @@ describe("in use", () => {
     expect(retarget).toHaveBeenCalledWith("o1", []);
   });
 });
+
+describe("what the list and a text say of themselves", () => {
+  test("says that the list is of a format the app does not read", async () => {
+    library({
+      browse: async () => ({ ...read([]), publicUnreadable: true }),
+    });
+    expect(await screen.findByText("library.unreadable")).toBeVisible();
+  });
+
+  test("says that a commit named by the address was not checked", async () => {
+    const user = userEvent.setup();
+    for (const commitNamed of [false, true]) {
+      library({
+        preview: async () => ({
+          ref: { kind: "file" },
+          sha256: "s",
+          name: "notes",
+          summary: "",
+          body: "text",
+          left: 0,
+          origin: { kind: "github" },
+          commitNamed,
+        }),
+      });
+      await user.click(await button("library.new"));
+      await user.click(
+        await screen.findByRole("menuitem", { name: "library.new.file" }),
+      );
+      await screen.findByRole("heading", { name: "notes" });
+      expect(!!screen.queryByText("library.commitNamed")).toBe(commitNamed);
+      cleanup();
+    }
+  });
+});

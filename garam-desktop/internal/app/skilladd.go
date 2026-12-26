@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/skill"
 	"github.com/garamsh/garam/garam-desktop/internal/skill/catalog"
 	"github.com/garamsh/garam/garam-desktop/internal/skill/github"
@@ -39,6 +40,8 @@ type SkillSources struct {
 	PickFile func() (string, error)
 	// Tongue is the language a public skill is named in.
 	Tongue func(context.Context) Tongue
+	// Orgs applies a public skill to an organization.
+	Orgs organization.PublicSkillDirectory
 }
 
 // shownSkills is how many shown texts are held to be added.
@@ -105,6 +108,9 @@ type SkillImport struct {
 // OwnSkill is a skill the person keeps, and the newer version of it.
 type OwnSkill struct {
 	skill.Skill
+	// Seen is that of a public skill's entry of the list where the list
+	// still holds the version kept, whatever language it was added in.
+	Seen  string      `json:"seen"`
 	Newer *NewerSkill `json:"newer,omitempty"`
 }
 
@@ -159,6 +165,33 @@ func (s *SkillService) AddPublic(ctx context.Context, of PublicRef, t skill.Targ
 		return skill.Skill{}, skill.ErrChanged
 	}
 	return s.skills.Add(ctx, content, t)
+}
+
+// TakesPublic says whether the server account is signed in to applies a
+// public skill to an organization.
+func (s *SkillService) TakesPublic(ctx context.Context, account string) (bool, error) {
+	return s.from.Orgs.TakesPublic(ctx, account)
+}
+
+// AddPublicToOrg applies the skill of the public list that was shown to
+// the organization, as account. One the list holds otherwise by now is
+// refused as changed.
+func (s *SkillService) AddPublicToOrg(ctx context.Context, account, org string, of PublicRef, t organization.SkillTarget) error {
+	item, err := s.from.List.Addable(of.ID)
+	if err != nil {
+		return err
+	}
+	tongue := s.from.Tongue(ctx)
+	if skill.Seen(inTongue(item, tongue).Draft, item.Version) != of.Seen {
+		return skill.ErrChanged
+	}
+	language := "en"
+	if tongue == Korean {
+		language = "ko"
+	}
+	return s.from.Orgs.AddPublic(ctx, account, org, organization.PublicAddition{
+		Skill: item.ID, Version: item.Version, SHA256: item.SHA256, Language: language, Target: t,
+	})
 }
 
 // TakeVersion puts the list's version of a public skill in the place of
@@ -334,16 +367,25 @@ func inTongue(item catalog.Item, tongue Tongue) skill.Content {
 	}
 }
 
-// newerThan answers the list's entry of a later version than kept.
-func newerThan(listed []catalog.Item, kept skill.Skill) (catalog.Item, bool) {
+// entryOf answers the list's entry of the public skill kept.
+func entryOf(listed []catalog.Item, kept skill.Skill) (catalog.Item, bool) {
 	if kept.Kind != skill.KindPublic {
 		return catalog.Item{}, false
 	}
 	i := slices.IndexFunc(listed, func(one catalog.Item) bool { return one.ID == kept.Source.ID })
-	if i < 0 || listed[i].Version <= kept.Source.Version {
+	if i < 0 {
 		return catalog.Item{}, false
 	}
 	return listed[i], true
+}
+
+// newerThan answers the list's entry of a later version than kept.
+func newerThan(listed []catalog.Item, kept skill.Skill) (catalog.Item, bool) {
+	item, found := entryOf(listed, kept)
+	if !found || item.Version <= kept.Source.Version {
+		return catalog.Item{}, false
+	}
+	return item, true
 }
 
 // skillListEvery is how often the public list is read while the app

@@ -19,6 +19,9 @@ var (
 	// ErrSkillPageKept is a skill to delete whose page is still there.
 	ErrSkillPageKept = errorx.NewWithCode(errorx.KindFailedPrecondition, "organization.skill_page_exists",
 		"the skill's page is still there", nil)
+	// ErrSkillExists is a public skill the organization has already.
+	ErrSkillExists = errorx.NewWithCode(errorx.KindFailedPrecondition, "organization.skill_exists",
+		"the organization has this skill already", nil)
 	// ErrSkillText is a page whose text cannot be given to a bot.
 	ErrSkillText = errorx.NewWithCode(errorx.KindInvalidArgument, "organization.skill_text",
 		"the page's text cannot be applied", nil)
@@ -164,4 +167,26 @@ type SkillDirectory interface {
 	SeatSkills(ctx context.Context, account, org, seat string) ([]WaitingSkill, error)
 	// AcceptSeatSkill accepts one skill at the version that was shown.
 	AcceptSeatSkill(ctx context.Context, account, org, seat, skill string, version int) error
+}
+
+// PublicAddition is a skill of garam's public list as it was shown, to
+// be applied to an organization. The platform takes the text from its
+// own copy of the list and compares it by Version and SHA256.
+type PublicAddition struct {
+	Skill   string
+	Version int
+	// SHA256 is that of the body.
+	SHA256 string
+	// Language is `ko` or `en`, which names the skill.
+	Language string
+	Target   SkillTarget
+}
+
+// PublicSkillDirectory is garam's public list as an organization takes
+// from it (ADR-0431 decision 12). account is as in SkillDirectory.
+type PublicSkillDirectory interface {
+	// TakesPublic says whether the server has the public list's routes.
+	// A server that does not answers false and no error.
+	TakesPublic(ctx context.Context, account string) (bool, error)
+	AddPublic(ctx context.Context, account, org string, of PublicAddition) error
 }

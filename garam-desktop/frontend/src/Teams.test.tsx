@@ -861,3 +861,56 @@ test("draws the members before the lines they say of themselves answer", async (
     "Bo",
   );
 });
+
+test.each([
+  ["takes public skills", true],
+  ["does not take public skills", false],
+])("a team has a Skills tab, over a server that %s", async (_server, takes) => {
+  const item = {
+    id: "mail",
+    version: 1,
+    name: { ko: "메일", en: "Mail replies" },
+    summary: { ko: "", en: "" },
+    categories: [],
+    body: "b",
+    left: 0,
+    source: { author: "a", repository: "r", path: "p", commit: "c" },
+    license: { spdx: "MIT", text: "t" },
+    seen: "s",
+  };
+  show(
+    acme(
+      [team("dev")],
+      { dev: [] },
+      {
+        skills: {
+          list: async () => ({ mayApply: true, items: [] }),
+        } as unknown as Core["skills"],
+        library: {
+          takesPublic: async () => takes,
+          public: async () => ({
+            items: [item],
+            readAt: new Date().toISOString(),
+            state: "current",
+          }),
+        } as unknown as Core["library"],
+      },
+    ),
+    "teams",
+    "grn:user:sam",
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: /Skills/ }), {
+    button: 0,
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Add skill" }));
+  await screen.findByRole("dialog");
+
+  if (takes)
+    expect(await screen.findByRole("tab", { name: "Public" })).toBeDefined();
+  else {
+    // The organization's own are still picked from.
+    expect(screen.queryByRole("tab", { name: "Public" })).toBeNull();
+  }
+});

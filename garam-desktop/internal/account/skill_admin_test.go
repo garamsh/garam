@@ -290,3 +290,51 @@ func TestOrgPages_KeepsTheSkillsPageAndWhatIsUnderIt(t *testing.T) {
 		})
 	}
 }
+
+func TestSkillAdmin_SaysWhetherTheServerTakesPublicSkills(t *testing.T) {
+	for status, takes := range map[int]bool{
+		http.StatusOK: true, http.StatusServiceUnavailable: true, http.StatusNotFound: false,
+	} {
+		garam := newFake()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/api/v1/me":
+				reply(w, http.StatusOK, `{"grn":"grn:u/1","nickname":"Kim"}`)
+			case "/api/v1/public-skills":
+				reply(w, status, `{"asOf":"2026-12-26T00:00:00Z","items":[]}`)
+			default:
+				garam.ServeHTTP(w, r)
+			}
+		}))
+		t.Cleanup(srv.Close)
+		getenv, _ := sessionEnvironment(t, srv.URL)
+		client := fromEnvironment(t, getenv, newRing(true))
+		signIn(t, client, srv)
+
+		got, err := account.SkillAdmin{Client: client}.TakesPublic(t.Context(), kim)
+
+		require.NoError(t, err, status)
+		assert.Equal(t, takes, got, status)
+	}
+}
+
+func TestSkillAdmin_AppliesAPublicSkill(t *testing.T) {
+	status, answer := http.StatusCreated, applied
+	skills, calls := skillsFake(t, func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, status, answer)
+	})
+	of := organization.PublicAddition{
+		Skill: "mail", Version: 3, SHA256: "abc", Language: "ko",
+		Target: organization.SkillTarget{Teams: []string{"grn:acme/iam/group/dev"}},
+	}
+
+	require.NoError(t, skills.AddPublic(t.Context(), kim, "acme", of))
+
+	require.Len(t, *calls, 1)
+	assert.Equal(t, "skills/public", (*calls)[0].path)
+	assert.JSONEq(t, `{"skill":"mail","version":3,"sha256":"abc","language":"ko",`+
+		`"target":{"teams":["grn:acme/iam/group/dev"]}}`, (*calls)[0].body)
+
+	status, answer = http.StatusConflict, `{"reason":"skill.exists"}`
+	assert.ErrorIs(t, skills.AddPublic(t.Context(), kim, "acme", of), organization.ErrSkillExists)
+}

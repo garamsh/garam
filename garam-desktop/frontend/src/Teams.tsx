@@ -2,7 +2,9 @@ import { CoworkProvider } from "@garam/design/cowork/env/env";
 import { useTeamSeats } from "@garam/design/seats/team-seats";
 import { TeamsProvider } from "@garam/design/teams/env";
 import { GiveTask, type GiveTaskProps } from "@garam/design/teams/give-task";
-import type { TeamsPort } from "@garam/design/teams/port";
+import type { Team, TeamsPort } from "@garam/design/teams/port";
+import { SkillsProvider, useRead } from "@garam/design/skills/env";
+import { TeamSkillsTab } from "@garam/design/skills/team-skills";
 import { TeamsScreen, type TeamsPart } from "@garam/design/teams/teams";
 import {
   type ComponentType,
@@ -11,15 +13,18 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
 } from "react";
 
 import { Stage } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import { LooksContext } from "./HubAvatar";
-import { useT } from "./i18n";
+import { useLanguage, useT } from "./i18n";
+import { libraryPort } from "./libraryPort";
 import { whyAway } from "./placedState";
 import { message } from "./message";
 import type { Core } from "./place";
 import { seatsPort, useSeatsEnv } from "./seatsPort";
+import { skillsPort, useSkills, useSkillsEnv } from "./skillsPort";
 import { answeredInTime } from "./tasks";
 import { useTaskScreenEnv } from "./useTaskScreenEnv";
 
@@ -140,17 +145,83 @@ function giveTaskFrom(
   };
 }
 
+// A team's "Skills" tab, where the organization answers its skills.
+// What the public list adds is offered where the server takes it.
+function useTeamSkills(
+  core: Core,
+  org: string,
+  orgName: string,
+  account: string | undefined,
+  openSkill: ((page: string) => void) | undefined,
+) {
+  // The screen reads again where what it is given changes, which the
+  // app's own function does on every draw.
+  const opening = useRef(openSkill);
+  opening.current = openSkill;
+  const show = useCallback((page: string) => opening.current?.(page), []);
+  const env = useSkillsEnv();
+  const { spoken } = useLanguage();
+  const { data } = useSkills(core.skills, account, org);
+  const takes = useRead(
+    useCallback(
+      async () =>
+        !!account &&
+        !!core.library &&
+        (await answeredInTime(core.library.takesPublic(account))),
+      [core, account],
+    ),
+  ).data;
+  const port = useMemo(
+    () => core.skills && account && skillsPort(core.skills, account),
+    [core, account],
+  );
+  const library = useMemo(
+    () =>
+      takes && core.library
+        ? libraryPort(core.library, spoken, account, core.skills)
+        : undefined,
+    [takes, core, spoken, account],
+  );
+  const answers = !!data;
+  return useMemo(
+    () =>
+      answers && port
+        ? (team: Team, counted: (count: number) => void) => (
+            <SkillsProvider env={env}>
+              <TeamSkillsTab
+                key={team.grn}
+                port={port}
+                org={org}
+                orgName={orgName}
+                team={{ id: team.grn, name: team.name }}
+                library={library}
+                show={show}
+                counted={counted}
+              />
+            </SkillsProvider>
+          )
+        : undefined,
+    [answers, port, env, org, orgName, library, show],
+  );
+}
+
 // The organization's Teams screen (ADR-0398), the one the web draws too.
 export function Teams({
   core,
   account,
+  orgName = "",
+  openSkill,
   ...screen
 }: Omit<React.ComponentProps<typeof TeamsScreen>, "port"> & {
   core: Core;
   // Who is signed in, whose unsent words are kept by them.
   account?: string;
+  orgName?: string;
+  // Opens a skill's page in the organization's Cowork.
+  openSkill?: (page: string) => void;
 }) {
   const t = useT();
+  const skills = useTeamSkills(core, screen.org, orgName, account, openSkill);
   const looks = useContext(LooksContext);
   // The screen reads again where this changes, and env does with every
   // read of the seats.
@@ -165,8 +236,9 @@ export function Teams({
       why,
       looks,
       giveTask: core.tasks && giveTaskFrom(core, screen.org, account),
+      skills,
     }),
-    [seats, t, why, looks, core, screen.org, account],
+    [seats, t, why, looks, core, screen.org, account, skills],
   );
   const port = useMemo(() => teamsPort(core, t), [core, t]);
   return (

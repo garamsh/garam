@@ -76,6 +76,9 @@ export interface SkillPreview extends SkillText {
   sha256: string;
   left: number;
   origin: Origin;
+  // The address named the commit itself, which is not checked to be on
+  // a branch of the repository.
+  commitNamed?: boolean;
 }
 
 // Every bot of the person's, or those named.
@@ -116,6 +119,8 @@ export interface LibraryPort {
     // When the public list was last read.
     publicAsOf?: string;
     organization: OrgLibrarySkill[];
+    // The list is of a format this app does not read.
+    publicUnreadable?: boolean;
   }>;
   // Refused as changed where the text is no longer what was shown.
   add: (of: {

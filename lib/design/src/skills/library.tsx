@@ -299,6 +299,7 @@ export function SkillLibrary({
           origin={preview.origin}
           left={preview.left}
           unchecked={unchecked}
+          commitNamed={preview.commitNamed}
           action={adds(preview.ref, preview.sha256, unchecked)}
           notice={notices}
         />
@@ -489,6 +490,11 @@ export function SkillLibrary({
     const none = !list.data.public.length && !list.data.organization.length;
     return (
       <>
+        {list.data.publicUnreadable && (
+          <p role="status" className="mt-6 text-sm text-warn">
+            {t("library.unreadable")}
+          </p>
+        )}
         <div className="relative mt-6 max-md:mt-4">
           <SearchIcon
             aria-hidden

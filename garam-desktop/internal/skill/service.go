@@ -57,6 +57,9 @@ type Service interface {
 	// off: those given to it, then those given to all the person's bots. A bot that is not one of the
 	// person's own, or that cannot be told to be one, is given none.
 	For(ctx context.Context, bot string) ([]Skill, error)
+	// Own says whether bot is one of the person's own, which alone is
+	// given these skills.
+	Own(ctx context.Context, bot string) (bool, error)
 }
 
 type service struct {
@@ -218,6 +221,10 @@ func (s *service) Delete(ctx context.Context, id string) error {
 	s.writing.Lock()
 	defer s.writing.Unlock()
 	return s.repository.Remove(ctx, id)
+}
+
+func (s *service) Own(ctx context.Context, bot string) (bool, error) {
+	return s.personal(ctx, bot)
 }
 
 func (s *service) Removed(bot string) {

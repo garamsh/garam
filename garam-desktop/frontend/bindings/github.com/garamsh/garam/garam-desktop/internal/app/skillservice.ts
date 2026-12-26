@@ -13,6 +13,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as organization$0 from "../organization/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as skill$0 from "../skill/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -33,6 +36,15 @@ export function AddPreviewed($from: $models.Import, seen: string, t: skill$0.Tar
  */
 export function AddPublic($of: $models.PublicRef, t: skill$0.Target): $CancellablePromise<skill$0.Skill> {
     return $Call.ByID(1843527542, $of, t);
+}
+
+/**
+ * AddPublicToOrg applies the skill of the public list that was shown to
+ * the organization, as account. One the list holds otherwise by now is
+ * refused as changed.
+ */
+export function AddPublicToOrg(account: string, org: string, $of: $models.PublicRef, t: organization$0.SkillTarget): $CancellablePromise<void> {
+    return $Call.ByID(4195637447, account, org, $of, t);
 }
 
 /**
@@ -61,6 +73,14 @@ export function Edit(id: string, d: skill$0.Draft): $CancellablePromise<skill$0.
  */
 export function Give(id: string, t: skill$0.Target): $CancellablePromise<skill$0.Skill> {
     return $Call.ByID(2369438801, id, t);
+}
+
+/**
+ * OwnBots answers which of ids are bots of the person's own, which alone
+ * are given these skills.
+ */
+export function OwnBots(ids: string[] | null): $CancellablePromise<string[] | null> {
+    return $Call.ByID(864638690, ids);
 }
 
 /**
@@ -107,4 +127,12 @@ export function SwitchAll(id: string, on: boolean): $CancellablePromise<skill$0.
  */
 export function TakeVersion(id: string, seen: string): $CancellablePromise<skill$0.Skill> {
     return $Call.ByID(526136149, id, seen);
+}
+
+/**
+ * TakesPublic says whether the server account is signed in to applies a
+ * public skill to an organization.
+ */
+export function TakesPublic(account: string): $CancellablePromise<boolean> {
+    return $Call.ByID(4219126633, account);
 }

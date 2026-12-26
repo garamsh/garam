@@ -400,6 +400,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "읽은 뒤에 스킬이 바뀌었습니다. 다시 확인해 주세요.",
   "error.organization.skill_too_many":
     "더 켤 수 없습니다. 다른 스킬을 먼저 꺼 주세요.",
+  "error.organization.skill_exists": "조직에 이미 있는 스킬입니다.",
   "error.organization.skill_page_exists":
     "페이지가 남아 있어 스킬을 지우지 않았습니다.",
   "error.organization.skill_text":

@@ -482,6 +482,9 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "library.none": "스킬이 없습니다",
   "library.noMatch": "찾는 스킬이 없습니다",
   "library.old": "목록을 다시 읽어야 추가할 수 있습니다",
+  "library.commitNamed":
+    "이 커밋이 이 저장소의 가지에 있는지는 확인하지 않았습니다",
+  "library.unreadable": "앱을 새로 고쳐야 보입니다",
   "library.unchecked": "garam이 검사하지 않은 스킬입니다",
   "library.unchecked.read": "추가하기 전에 아래 글을 확인해 주세요",
   "library.left": "프로그램 {count}개는 빼고 가져옵니다",

@@ -152,6 +152,7 @@ export function SkillView({
   origin,
   left = 0,
   unchecked,
+  commitNamed,
   used,
   action,
   notice,
@@ -169,6 +170,8 @@ export function SkillView({
   left?: number;
   // garam checked none of it, and says so.
   unchecked?: boolean;
+  // The address the text is from named the commit itself.
+  commitNamed?: boolean;
   // Where a skill of the person's own is used, and how to change that.
   used?: { words: string; change?: () => void };
   action?: ReactNode;
@@ -223,6 +226,9 @@ export function SkillView({
         <p className="mt-3 text-name leading-6 wrap-anywhere text-muted-foreground">
           {summary}
         </p>
+      )}
+      {commitNamed && (
+        <p className="mt-4 text-sm text-warn">{t("library.commitNamed")}</p>
       )}
       {notice}
       {rows && (

@@ -482,6 +482,9 @@ export const settingsEn = {
   "library.none": "There are no skills",
   "library.noMatch": "No skill matches",
   "library.old": "The list must be read again before adding",
+  "library.commitNamed":
+    "Whether this commit is on a branch of this repository was not checked",
+  "library.unreadable": "Update the app to see the list",
   "library.unchecked": "garam has not checked this skill",
   "library.unchecked.read": "Read the text below before adding it",
   "library.left": "{count} programs and files are left out",

@@ -39,9 +39,9 @@ type LoginMovesOptions struct {
 	Accounts *accounts.Store
 	// Whole is the folder of the whole Claude Code folders the further accounts had before.
 	Whole string
-	// Own is the person's own folder of each engine, which every Bot of the engine was shown before. For
-	// an engine with no login folder of an account (opencode) it is the login a Bot still runs on. One
-	// that is not there is looked for each time it is asked for, as the person may sign in at any time.
+	// Own is the person's own folder of each engine with login folders, which every Bot of the engine was
+	// shown before. One that is not there is looked for each time it is asked for, as the person may sign in
+	// at any time.
 	Own map[string]string
 	// Provider keeps the place's workspaces, and Isolated those with no network where there is one.
 	Provider, Isolated RecordKeeper
@@ -251,19 +251,6 @@ func (m *LoginMoves) own(harness string) string {
 	}
 
 	return folder
-}
-
-// OwnLogin reports whether a Bot of the harness runs on the person's own login of an engine that keeps
-// it among its conversations, and so in no login folder.
-func (m *LoginMoves) OwnLogin(harness string) bool {
-	return hostworkspace.Profiles[harness].Account == nil && m.own(harness) != ""
-}
-
-// LacksLogin reports whether the harness's engine is one of OwnLogin's, and the PC has no folder of it.
-func (m *LoginMoves) LacksLogin(harness string) bool {
-	p := hostworkspace.Profiles[harness]
-
-	return p.Login != "" && p.Account == nil && m.own(harness) == ""
 }
 
 // Ready answers why the workspace name of the Bot does not run yet, and nothing where it may: the

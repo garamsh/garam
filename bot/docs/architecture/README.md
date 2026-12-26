@@ -159,6 +159,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0118` — A next-message suggestion is the engine's own, handed to the person and kept nowhere
 - `0134` — What of garam's own skill a bot must act on stands in its instructions, and asking in the chat is a tool always sent
 - `0136` — Claude Code Bots go on with the next account at a usage limit until the person turns it off
+- `0138` — A bot is given no engine folder of the person's, and opencode runs on a model key alone (changes 0109 decisions 9, 13 and 21, and 0099's profile of opencode)
 
 ### Modules
 

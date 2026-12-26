@@ -484,7 +484,8 @@ func TestMessage_SaysWhyItWaitsAtAPlaceWithNoLogin_MSG12(t *testing.T) {
 		"it has a key":                        {"host-sandbox", `"harness":"claude-code"`, key, ""},
 		"opencode, of a provider of keys":     {"host-sandbox", `"harness":"opencode","model":"anthropic/x"`, "", v1alpha1.ReasonNoModelKey},
 		"opencode, of a provider on the PC":   {"host-sandbox", `"harness":"opencode","model":"ollama/x"`, "", ""},
-		"opencode, of the model it chooses":   {"host-sandbox", `"harness":"opencode"`, "", ""},
+		"opencode, of its own provider":       {"host-sandbox", `"harness":"opencode","model":"opencode/x"`, "", ""},
+		"opencode, of the model it chooses":   {"host-sandbox", `"harness":"opencode"`, "", v1alpha1.ReasonNoModelKey},
 		"its workspace is another provider's": {"container", `"harness":"claude-code"`, "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {

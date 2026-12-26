@@ -51,8 +51,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/engine/` holds the catalog of engines a bot runs on
   (ADR-0226): Claude Code, Codex, opencode, Google Antigravity and pi,
   each with the program it runs as, whether `PATH` holds that program,
-  how it signs in, and the hosts it reaches its model at, which only
-  Claude Code's names yet. `internal/app/`'s `EngineService` binds it.
+  how it signs in, and the hosts it reaches its model at, which
+  Claude Code's and opencode's name yet. `internal/app/`'s
+  `EngineService` binds it.
   A participant keeps its bot's engine, which the Bot declares as
   `spec.agent.harness`; an engine the catalog does not hold is refused,
   and so is a bot given no hosts whose engine names none. Bots kept

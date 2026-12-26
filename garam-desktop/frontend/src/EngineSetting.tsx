@@ -196,6 +196,11 @@ export function EngineSetting({
                 {t("engine.signInFirst", { engine: target?.name ?? "" })}
               </p>
             )}
+          {signIn?.kind === SignInKind.SignInKey && (
+            <p className="text-xs text-muted-foreground">
+              {t("engine.runsOnKey", { engine: target?.name ?? "" })}
+            </p>
+          )}
           {signIn?.kind === SignInKind.SignInCommand && (
             <p className="text-xs text-muted-foreground">
               {SIGNS_IN.includes(picked) ? (

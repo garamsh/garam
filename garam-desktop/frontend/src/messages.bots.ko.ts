@@ -110,6 +110,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "newBot.create": "봇 만들기",
   "newBot.failed": "봇을 만들지 못했습니다: {reason}",
   "newBot.needsName": "이름과 무엇을 위한 봇인지 적어 주세요.",
+  "newBot.needsModel": "모델을 골라 주세요.",
   "newBot.needsSignIn": "먼저 위에서 Claude에 로그인하세요.",
   "newBot.needsService": "먼저 봇 화면에서 봇 서비스를 다시 켜세요.",
   "newBot.workerModel": "작업에 쓸 모델",

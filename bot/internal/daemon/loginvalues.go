@@ -8,6 +8,7 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // usesLoginLocked reports whether the Bot runs on a login: it declares no model key, and the place lists
@@ -73,8 +74,8 @@ func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 	if s.usesLoginLocked(bot) && !s.goesOnLocked(bot) && s.restsLocked(bot.Name) {
 		return v1alpha1.ReasonUsageLimit
 	}
-	loginless := s.loginless && provider != "" || s.moves != nil && s.moves.LacksLogin(agent.Harness)
-	loginless = loginless && needsLogin(agent.Harness, agent.Model)
+	loginless := s.loginless && provider != "" || s.moves != nil && hostworkspace.Profiles[agent.Harness].KeyOnly()
+	loginless = loginless && needsLogin(agent.Harness, agent.Model, agent.Auth == declaration.AuthSubscription)
 	if s.modelKeys == "" || agent.Auth == declaration.AuthSubscription {
 		if loginless {
 			return v1alpha1.ReasonNoModelKey

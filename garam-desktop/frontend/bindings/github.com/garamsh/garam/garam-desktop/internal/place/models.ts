@@ -326,9 +326,8 @@ export enum Gap {
 
     /**
      * GapShellReadsLogin is the host sandbox's engine, whose shell shares
-     * the engine's sandbox: neither Claude Code's Bash sandbox nor
-     * opencode's can run inside it, so the shell reads the PC's login
-     * folder (bot ADR 0099).
+     * the engine's sandbox: Claude Code's Bash sandbox cannot run inside
+     * it, so the shell reads the PC's login folder (bot ADR 0099).
      */
     GapShellReadsLogin = "shell-reads-login",
 

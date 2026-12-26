@@ -227,6 +227,28 @@ func TestRun_RefusesANameHeldByAnotherObject(t *testing.T) {
 	}
 }
 
+// The organization's guide has an administrator who registered the cluster again hand a Bot over so, since a
+// Bot made again would be another UID and so have another workspace.
+func TestRun_TakesOverAnObjectOfAnotherRecordOnceItsMarkerNamesThisDeclaration(t *testing.T) {
+	h := newHarness(t)
+	h.objects.put(garamOwned(watched, "a", "grn:acme/iam/cluster/another", "pool-old", 7))
+	held, _ := h.objects.get(ref(watched, "a"))
+	h.declare(spaceA, space(watched, "a", 3))
+	service := h.run(h.config())
+	h.settled(service, hasOutcome(spaceA, declaration.Conflict))
+
+	h.objects.put(garamOwned(watched, "a", h.record, spaceA, 1))
+
+	h.settled(service, hasOutcome(spaceA, declaration.Applied))
+	got, _ := h.objects.get(ref(watched, "a"))
+	assert.Equal(t, held.GetUID(), got.GetUID())
+	assert.Equal(t, "3", cpusOf(got))
+	for _, write := range h.objects.written() {
+		assert.NotContains(t, write, "delete ")
+		assert.NotContains(t, write, "create ")
+	}
+}
+
 func TestRun_RefusesAnInvalidDeclarationAndAppliesNothingOfIt(t *testing.T) {
 	bot := map[string]any{
 		"persona": map[string]any{"role": "r"}, "agent": map[string]any{"harness": "claude-code"},

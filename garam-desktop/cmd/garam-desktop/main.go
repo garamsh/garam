@@ -49,6 +49,7 @@ import (
 	skillgithub "github.com/garamsh/garam/garam-desktop/internal/skill/github"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
+	"github.com/garamsh/garam/garam-desktop/internal/webkitgtk"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/versions"
 )
@@ -331,7 +332,7 @@ func main() {
 			app.Bound(registeredBots),
 			app.Bound(app.NewSeatMemoryService(hub.Registered, local, chats)),
 			app.Bound(personalBots),
-			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered, hub.Skills.Left)),
+			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered, app.LeftSkills(hub.Skills, account.SkillAdmin{Client: signedIn}))),
 			app.Bound(app.NewTeamService(app.AccountTeams{Client: signedIn})),
 			app.Bound(app.NewSeatAdminService(account.SeatAdmin{Client: signedIn})),
 			app.Bound(app.NewSkillAdminService(account.SkillAdmin{Client: signedIn})),
@@ -370,6 +371,7 @@ func main() {
 	window = wails.Window.NewWithOptions(placed(windowOptions(), handed))
 	moveTo(window, handed)
 	handKey(window)
+	webkitgtk.ForgetPresses(window)
 	links.Attach(func() {
 		window.Show()
 		window.UnMinimise()

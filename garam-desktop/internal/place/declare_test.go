@@ -43,7 +43,7 @@ func overSocket() *http.Client {
 
 // rawBot reads the Bot as the daemon holds it, to see fields a form
 // does not edit.
-func rawBot(t *testing.T, name string) declared.Bot {
+func rawBot(t *testing.T, name string) v1alpha1.Bot {
 	t.Helper()
 	response, err := overSocket().Get("http://daemon" + v1alpha1.Prefix + "/objects/Bot/" + name)
 	require.NoError(t, err)
@@ -52,7 +52,7 @@ func rawBot(t *testing.T, name string) declared.Bot {
 	require.NoError(t, err)
 	var entry v1alpha1.Entry
 	require.NoError(t, json.Unmarshal(body, &entry))
-	var bot declared.Bot
+	var bot v1alpha1.Bot
 	require.NoError(t, json.Unmarshal(entry.Object, &bot))
 	return bot
 }

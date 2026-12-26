@@ -15,13 +15,13 @@ import (
 )
 
 func botDeclaring(name, role string) place.Declaration {
-	return place.OfBot(declared.Bot{
+	return place.OfBot(v1alpha1.Bot{Bot: declared.Bot{
 		ObjectMeta: metav1.ObjectMeta{Name: name},
 		Spec: declared.BotSpec{
 			Persona: declared.Persona{Role: role},
 			Agent:   declared.Agent{Harness: "claude-code"},
 		},
-	})
+	}})
 }
 
 func classDeclaring(name, cpu string) place.Declaration {

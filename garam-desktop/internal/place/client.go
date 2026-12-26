@@ -445,7 +445,7 @@ type Declaration struct {
 }
 
 // OfBot is the declaration of bot.
-func OfBot(bot declared.Bot) Declaration {
+func OfBot(bot v1alpha1.Bot) Declaration {
 	bot.TypeMeta = typeOf(v1alpha1.KindBot)
 	return Declaration{kind: v1alpha1.KindBot, name: bot.Name, object: bot}
 }

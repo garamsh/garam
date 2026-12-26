@@ -241,9 +241,8 @@ garam-server's `clusters.md`.
 - **A cluster's administrator declares model providers and a trust
   policy, and garam declares bots and workspaces**
   ([ADR-0442](./adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)).
-  A model API and its key are a cluster-scoped `ModelProvider`, which
-  takes the `EgressRoute`'s place; an app connection's hosts are in the
-  internal `EgressPolicy`. Where the cluster announces
+  A model API and its key are a cluster-scoped `ModelProvider`, and an
+  app connection's hosts are in the internal `EgressPolicy`. Where the cluster announces
   `internet-egress/v1`, a bot reaches any public address over TCP but on
   port 25, and never the cluster's own network, but by a destination the
   installation lists or a provider's host at the LLM listener. An

@@ -44,7 +44,6 @@ const (
 	mira      = "mira"
 	botUID    = "bot-uid"
 	runtimeID = "containerd://runtime"
-	standard  = "standard"
 	rin       = "rin"
 )
 
@@ -170,8 +169,8 @@ func TestBots_ReadsTheBotsAttachmentsAndToolsAndRefusesWhatThisReleaseDoesNotSer
 		Spec: botv1.BotSpec{
 			Agent: botv1.Agent{Harness: "claude-code"},
 			Workspaces: []botv1.WorkspaceAttachment{
-				{Name: "main", Template: &botv1.WorkspaceTemplate{Class: standard, Lifetime: botv1.LifetimeBot}},
-				{Name: "scratch", Template: &botv1.WorkspaceTemplate{Class: standard, Lifetime: botv1.LifetimeSession}},
+				{Name: "main", Template: &botv1.WorkspaceTemplate{Lifetime: botv1.LifetimeBot}},
+				{Name: "scratch", Template: &botv1.WorkspaceTemplate{Lifetime: botv1.LifetimeSession}},
 				{Name: "shared", Ref: &botv1.WorkspaceRef{Name: "repo"}},
 			},
 			Permissions: botv1.Permissions{Tools: []botv1.ToolPermission{{Name: "github"}, {Name: "linear"}}},
@@ -199,18 +198,24 @@ func TestBots_ReadsWhatABotMayReachAndKeepsAListedOrConfinedOneToItsHosts(t *tes
 		internet   botv1.Internet
 		confined   bool
 		hostsAlone bool
+		noHost     bool
 	}{
 		"open":               {internet: botv1.InternetOpen},
 		absentName:           {},
 		"listed":             {internet: botv1.InternetListed, hostsAlone: true},
 		"confined, absent":   {confined: true, hostsAlone: true},
 		"confined, and open": {internet: botv1.InternetOpen, confined: true, hostsAlone: true},
+		"confined, no host":  {confined: true, hostsAlone: true, noHost: true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			egress, hosts := []botv1.EgressPermission{{Host: "example.org"}}, []string{"example.org"}
+			if test.noHost {
+				egress, hosts = []botv1.EgressPermission{}, nil
+			}
 			bots := kube.Bots{Reader: reader(t, &botv1.Bot{Namespace: team, Name: mira, UID: botUID, Spec: botv1.BotSpec{
 				Agent: botv1.Agent{Confined: test.confined},
 				Permissions: botv1.Permissions{
-					Internet: test.internet, Egress: []botv1.EgressPermission{{Host: "example.org"}},
+					Internet: test.internet, Egress: egress,
 					Services: []botv1.ServicePermission{{Name: codehubName, Server: "https://hub.example", Audience: codehubName, Scope: []string{"repo.read"}}},
 				},
 			}})}
@@ -220,7 +225,7 @@ func TestBots_ReadsWhatABotMayReachAndKeepsAListedOrConfinedOneToItsHosts(t *tes
 			require.NoError(t, err)
 			require.True(t, ok)
 			assert.Equal(t, test.hostsAlone, declared.HostsAlone)
-			assert.Equal(t, []string{"example.org"}, declared.Hosts)
+			assert.Equal(t, hosts, declared.Hosts)
 			assert.Equal(t, []workspaceaccess.DeclaredService{{
 				Name: codehubName, Server: "https://hub.example", Audience: codehubName, Scope: []string{"repo.read"},
 			}}, declared.Services)

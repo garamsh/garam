@@ -163,8 +163,15 @@ func (o ownSkills) List(ctx context.Context, bot string) ([]hubtool.Skill, error
 	if err != nil {
 		return nil, err
 	}
+	if len(refs) == 0 {
+		return out, nil
+	}
+	as, err := skill.SignedIn(ctx, o.orgs)
+	if err != nil {
+		return out, hubtool.UnreadSkills{N: skillsAmong(refs)}
+	}
 	unread := 0
-	for _, r := range skill.Read(ctx, o.orgs, refs) {
+	for _, r := range skill.Read(ctx, as, skill.Accepted(refs, as.Account())) {
 		switch {
 		case errors.Is(r.Err, skill.ErrGone):
 		case r.Err != nil:
@@ -202,7 +209,14 @@ func (o ownSkills) Read(ctx context.Context, bot, id string) (hubtool.SkillText,
 	if len(refs) == 0 {
 		return none, hubtool.ErrUnknownSkill
 	}
-	r := skill.Read(ctx, o.orgs, refs[:1])[0]
+	as, err := skill.SignedIn(ctx, o.orgs)
+	if err != nil {
+		return none, hubtool.ErrSkillsUnread
+	}
+	if refs = skill.Accepted(refs, as.Account()); len(refs) == 0 {
+		return none, hubtool.ErrUnknownSkill
+	}
+	r := skill.Read(ctx, as, refs[:1])[0]
 	switch {
 	case errors.Is(r.Err, skill.ErrGone):
 		return none, hubtool.ErrUnknownSkill
@@ -210,4 +224,14 @@ func (o ownSkills) Read(ctx context.Context, bot, id string) (hubtool.SkillText,
 		return none, hubtool.ErrSkillsUnread
 	}
 	return hubtool.SkillText{Name: r.Applied.Name, Body: r.Applied.Body}, nil
+}
+
+// skillsAmong counts the skills refs name, which more than one account
+// may have accepted.
+func skillsAmong(refs []skill.Reference) int {
+	named := map[[2]string]bool{}
+	for _, r := range refs {
+		named[[2]string{r.Org, r.Skill}] = true
+	}
+	return len(named)
 }

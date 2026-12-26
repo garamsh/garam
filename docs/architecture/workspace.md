@@ -41,11 +41,10 @@ decides.
 
 ## Decided ([ADR-0442](./adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md))
 
-- **`WorkspaceClass` and `BotPool` are removed.** A workspace's `cpu`,
-  `memory` and `disk` are the Bot's own `resources`, or the
-  `Workspace`'s, and one left out is the installation's default. The
-  place a workspace runs at is an installation value. Until that is
-  built, a workspace is made by its class as before.
+- **A workspace is made by no class.** Its `cpu`, `memory` and `disk`
+  are the Bot's own `resources`, or the `Workspace`'s, and one left out
+  is the installation's default. The place a workspace runs at is an
+  installation value.
 - **A changed default never changes a disk that exists**, and no step of
   an upgrade deletes a workspace's files.
 - **What a workspace on a cluster reaches** is in

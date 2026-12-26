@@ -346,9 +346,13 @@ drag (WebKit bug 323277), so on Linux the command menu is the way in and
 the window refuses the drop, which the engine would otherwise open in
 the app's place. WebKitGTK 2.52.6 also leaves out of a drag what the
 standard promises a page: where one is that carries nothing, that one
-ended outside the window, and on X11 its Escape and the end of a drop.
-The window makes up for that (`frontend/src/webkit-drags.ts`), so the
-shared screens are written to the standard. Under its row of the
+ended outside the window, the pointerdown after one, and on X11 its
+Escape and the end of a drop. On Wayland (2.54.6) it tells a drag the
+keys of the last key event, held or not, and under labwc, though not
+under cosmic-comp, it takes the button for held after a drag and loses
+the next press. The window makes up for that
+(`frontend/src/webkit-drags.ts`, `internal/webkitgtk`), so the shared
+screens are written to the standard. Under its row of the
 menu are the favorites and the tree, whose top folders are parts of the
 menu with a title line each, before the "Pages" part of the pages in no
 folder

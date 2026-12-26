@@ -54,6 +54,7 @@ run
 test "$status" -eq 0 || fail "the published list read back, yet it failed: $(cat "$work/out")"
 grep -qF "s3://bucket/garam/skills/v1/catalog.json --content-type application/json --cache-control public, max-age=300" "$work/aws.log" ||
 	fail "the list was not sent where apps read it: $(cat "$work/aws.log")"
+grep -qx 'configure set default.s3.max_concurrent_requests 4' "$work/aws.log" || fail "the concurrency was not set"
 
 cases=$((cases + 1))
 printf '{"format":1,"items":[1]}' >"$work/served"

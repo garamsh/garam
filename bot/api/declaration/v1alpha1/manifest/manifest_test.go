@@ -31,8 +31,8 @@ func TestParse_ReturnsTheTypedObjectWithDefaults(t *testing.T) {
 }
 
 func TestParse_FILE1_AdmitsOneJSONDocument(t *testing.T) {
-	_, err := manifest.Parse([]byte(`{"apiVersion": "bot.garam.sh/v1alpha1", "kind": "BotPool",
-		"metadata": {"name": "game-team"}, "spec": {"maxBotsPerPod": 50}}`))
+	_, err := manifest.Parse([]byte(`{"apiVersion": "bot.garam.sh/v1alpha1", "kind": "Workspace",
+		"metadata": {"name": "neocity-main"}, "spec": {"resources": {"cpu": 2}}}`))
 	require.NoError(t, err)
 }
 

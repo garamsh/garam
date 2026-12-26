@@ -943,7 +943,11 @@ seen, and no account is used.
 - **Drags**, which are no update but need the same window: with the
   mouse, lines and words of a page and the pages of the menu go where
   they are let go, one Ctrl+Z takes each back alone, and Escape or the
-  outside of the window leaves all as it was.
+  outside of the window leaves all as it was. On Arch the same is
+  done again on Wayland, on the VM's own screen with a mouse and a
+  keyboard of its kernel (uinput): under labwc, which tells a window no
+  Escape during a drag, and under cosmic-comp, where the window fills
+  the screen and has no outside.
 
 ## Open questions
 

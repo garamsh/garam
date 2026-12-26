@@ -171,7 +171,7 @@ func (h *hub) run(t *testing.T, republish time.Duration) {
 }
 
 // bot reads the Bot name as the daemon holds it.
-func (h *hub) bot(t *testing.T, name string) (declared.Bot, string) {
+func (h *hub) bot(t *testing.T, name string) (v1alpha1.Bot, string) {
 	t.Helper()
 	client := &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -185,7 +185,7 @@ func (h *hub) bot(t *testing.T, name string) (declared.Bot, string) {
 	require.NoError(t, response.Body.Close())
 	var entry v1alpha1.Entry
 	require.NoError(t, json.Unmarshal(body, &entry))
-	var bot declared.Bot
+	var bot v1alpha1.Bot
 	require.NoError(t, json.Unmarshal(entry.Object, &bot))
 	return bot, entry.Revision
 }

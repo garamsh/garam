@@ -295,7 +295,7 @@ func TestRun_TakesTheAPIServersRefusalAsInvalid(t *testing.T) {
 	h := newHarness(t)
 	h.objects.refuse = func(op string, o *unstructured.Unstructured) error {
 		if o.GetName() == "a" {
-			return apierrors.NewInvalid(schema.GroupKind{Group: "bot.garam.sh", Kind: kindWorkspace}, "a", nil)
+			return apierrors.NewInvalid(schema.GroupKind{Group: botGroup, Kind: kindWorkspace}, "a", nil)
 		}
 		return nil
 	}
@@ -379,7 +379,7 @@ func TestRun_DeletesAnOrphanOnATombstoneItReadsAfterTheFullSet(t *testing.T) {
 		if served.CompareAndSwap(false, true) {
 			<-reported
 			writeJSON(t, w, map[string]any{"cursor": "c.after-tombstone", "changes": []any{
-				map[string]any{"op": "delete", "id": "pool-deleted", memberGeneration: 3},
+				map[string]any{"op": opDelete, "id": "pool-deleted", memberGeneration: 3},
 			}})
 			return true
 		}
@@ -564,7 +564,7 @@ func TestRun_ReportsNothingAppliedForAWriteThatFailed(t *testing.T) {
 	h := newHarness(t)
 	h.objects.refuse = func(_ string, o *unstructured.Unstructured) error {
 		if o.GetName() == "a" {
-			return apierrors.NewForbidden(schema.GroupResource{Group: "bot.garam.sh", Resource: "workspaces"}, "a",
+			return apierrors.NewForbidden(schema.GroupResource{Group: botGroup, Resource: "workspaces"}, "a",
 				errors.New("the Role grants no create"))
 		}
 		return nil

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
 // SeatBot is the bot a seat is filled with: the seat's words and the
@@ -81,6 +82,9 @@ type Hub interface {
 	Isolation(ctx context.Context, bot string) (string, error)
 	// AI says what bot runs on now, zero where this PC holds no such bot.
 	AI(ctx context.Context, bot string) (AI, error)
+	// Look answers how this PC draws bot now, zero where it holds no such
+	// bot.
+	Look(ctx context.Context, bot string) (participant.Drawn, error)
 	// Ended tells the owner that the registration of the bot named name
 	// with organization ended.
 	Ended(ctx context.Context, organization, name string)

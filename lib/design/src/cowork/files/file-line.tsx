@@ -200,7 +200,7 @@ function Drawn({
           {tools}
         </span>
         <div className={framed}>{view(false, true)}</div>
-        <figcaption className="flex h-10.5 min-w-0 items-center gap-2 px-3.5 text-sm">
+        <figcaption className="flex h-10 min-w-0 items-center gap-2 px-3 text-sm">
           <Icon aria-hidden className="size-4 shrink-0" />
           <span className="truncate">{file.name}</span>
           <span className="ml-auto shrink-0 text-xs text-muted-foreground">

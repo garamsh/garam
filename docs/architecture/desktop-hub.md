@@ -1005,7 +1005,8 @@ once the registered bot's record carries the value (#2779;
   `internal/skill/catalog` reads the published list at start, every
   hour and when it is asked five minutes after the last try, checks
   each entry's hash and rules again, and keeps the last list in a file
-  beside `hub.db`. Nothing is added from a list read more than 24 hours
+  beside `hub.db`. A list of a lower sequence than the one kept is not
+  taken. Nothing is added from a list read more than 24 hours
   ago. A newer version of a kept public skill is shown and is taken
   only when the owner asks.
   `internal/skill/github` asks `api.github.com` and
@@ -1693,6 +1694,13 @@ signs.
   no answer. A bind declares again a record that does not show it, as
   for the name. A page draws an errand's bot with the look garam answers
   there, and a bot of this PC anywhere else with the look kept here.
+- A Sync tells an organization the look of each registered bot it has on
+  this PC, that of the personal bot it is shown as one with where there
+  is one, so that its people see the face its owner sees
+  ([ADR-0403](./adr/0403-a-personal-bots-record-holds-the-look-it-is-drawn-with-as-names-of-parts-and-an-errand-keeps-it-as-picked.md)).
+  Only a changed look is told again, and a garam without the route is
+  told once it has it. Teams, the Cowork's people and a chat room draw a
+  bot with the look garam answers.
 - A declaration carries, as `ai`, the engine the bot runs on and the
   model where one is set, which garam shows the owner and decides
   nothing by

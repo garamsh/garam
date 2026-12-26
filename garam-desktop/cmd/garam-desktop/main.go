@@ -291,6 +291,7 @@ func main() {
 				List: publicSkills, GitHub: skillgithub.New(), Tongue: speech.Tongue,
 				Orgs:    account.SkillAdmin{Client: signedIn},
 				Applied: account.SkillAdmin{Client: signedIn},
+				Listed:  hub.Organizations,
 				PickFile: func() (string, error) {
 					return wails.Dialog.OpenFile().AddFilter("Markdown, text", "*.md;*.txt").PromptForSingleSelection()
 				},
@@ -332,7 +333,7 @@ func main() {
 			app.Bound(registeredBots),
 			app.Bound(app.NewSeatMemoryService(hub.Registered, local, chats)),
 			app.Bound(personalBots),
-			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered, hub.Skills.Left)),
+			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered, app.LeftSkills(hub.Skills, account.SkillAdmin{Client: signedIn}))),
 			app.Bound(app.NewTeamService(app.AccountTeams{Client: signedIn})),
 			app.Bound(app.NewSeatAdminService(account.SeatAdmin{Client: signedIn})),
 			app.Bound(app.NewSkillAdminService(account.SkillAdmin{Client: signedIn})),

@@ -41,3 +41,9 @@ Bots that were given it keep it.
 `.github/workflows/skills-catalog.yml` builds the file and publishes it
 when a change here is merged into `dev`. `make -C tooling ci` builds the
 list, and `ci.yml` holds a change to the versions.
+
+The file carries a `sequence`, the time of the commit it was built from.
+An app that holds a list takes none of a lower sequence, so an earlier
+file served again changes nothing. To undo a change, merge a change that
+undoes it; running an earlier publication again does not reach an app
+that has read a later one.

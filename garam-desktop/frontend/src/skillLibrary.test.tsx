@@ -384,7 +384,7 @@ test("an organization's skill that is on is offered to the person's bots and add
     sha256: "seen-orders",
     origin: { kind: "org", org: "Acme" },
   });
-  expect(calls.addOrg).toHaveBeenCalledWith("acme", "sk", "seen-orders", {
+  expect(calls.addOrg).toHaveBeenCalledWith(SAM, "acme", "sk", "seen-orders", {
     allBots: false,
     bots: ["ada"],
   });
@@ -399,12 +399,17 @@ test("giving, taking a version and removing an organization's skill name it", as
   await of.takeVersion!({ id: one.id, sha256: "seen-newer" });
   await of.remove!(one.id);
 
-  expect(calls.giveOrg).toHaveBeenCalledWith("acme", "sk", {
+  expect(calls.giveOrg).toHaveBeenCalledWith(SAM, "acme", "sk", {
     allBots: true,
     bots: [],
   });
-  expect(calls.takeOrgVersion).toHaveBeenCalledWith("acme", "sk", "seen-newer");
-  expect(calls.removeOrg).toHaveBeenCalledWith("acme", "sk");
+  expect(calls.takeOrgVersion).toHaveBeenCalledWith(
+    SAM,
+    "acme",
+    "sk",
+    "seen-newer",
+  );
+  expect(calls.removeOrg).toHaveBeenCalledWith(SAM, "acme", "sk");
   expect(calls.give).not.toHaveBeenCalled();
   expect(calls.remove).not.toHaveBeenCalled();
 });
@@ -447,7 +452,7 @@ test("a newer version of an organization's skill is shown with both texts and ta
   ]);
   render(
     <HeldFor account="newer">
-      <Skills library={calls} />
+      <Skills library={calls} account={SAM} />
     </HeldFor>,
   );
   fireEvent.mouseDown(await screen.findByRole("tab", { name: /In use/ }), {
@@ -459,7 +464,12 @@ test("a newer version of an organization's skill is shown with both texts and ta
     await screen.findByRole("button", { name: "Use the new version" }),
   );
 
-  expect(calls.takeOrgVersion).toHaveBeenCalledWith("acme", "sk", "seen-newer");
+  expect(calls.takeOrgVersion).toHaveBeenCalledWith(
+    SAM,
+    "acme",
+    "sk",
+    "seen-newer",
+  );
 });
 
 test("a garam that does not answer leaves the person's own skills listed", async () => {

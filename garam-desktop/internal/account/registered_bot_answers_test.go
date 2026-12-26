@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
@@ -65,6 +67,10 @@ func (h *touched) Isolation(context.Context, string) (string, error) { return "i
 
 func (h *touched) AI(context.Context, string) (registeredbot.AI, error) {
 	return registeredbot.AI{}, nil
+}
+
+func (h *touched) Look(context.Context, string) (participant.Drawn, error) {
+	return participant.Drawn{}, nil
 }
 
 // readingAnswer syncs one active registration against a garam that
@@ -194,3 +200,44 @@ func (h *touched) Hold(context.Context, string) (func(context.Context) error, er
 }
 
 func (h *touched) KeepsMemory() bool { return false }
+
+func TestSetLook_SendsThePartsWornAndLeavesAServerWithoutTheRouteUntold(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status int
+		body   string
+		want   error
+	}{
+		"taken":                 {http.StatusOK, record + `"active"}`, nil},
+		"a garam without route": {http.StatusNotFound, "404 page not found", registeredbot.ErrUntold},
+	} {
+		t.Run(name, func(t *testing.T) {
+			garam := newFake()
+			var sent string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/v1/orgs/acme/registered-bots/reg-1/look" {
+					garam.ServeHTTP(w, r)
+					return
+				}
+				raw, _ := io.ReadAll(r.Body)
+				sent = r.Method + " " + string(raw)
+				if tc.status == http.StatusOK {
+					w.Header().Set("Content-Type", asJSON)
+				}
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			t.Cleanup(srv.Close)
+			getenv, _ := sessionEnvironment(t, srv.URL)
+			client := fromEnvironment(t, getenv, newRing(true))
+			signIn(t, client, srv)
+
+			err := account.RegisteredBots{Client: client}.SetLook(t.Context(), "acme", "reg-1",
+				participant.Drawn{Color: "amber", Face: "glasses"})
+
+			require.ErrorIs(t, err, tc.want)
+			method, body, _ := strings.Cut(sent, " ")
+			assert.Equal(t, http.MethodPut, method)
+			assert.JSONEq(t, `{"color":"amber","face":"glasses"}`, body)
+		})
+	}
+}

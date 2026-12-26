@@ -189,6 +189,8 @@ func TestTaskTools_TakeATokenOfTheBotAtTheRelayedPathAndSurviveARestart(t *testi
 	})
 	assert.ElementsMatch(t, listedHere, alwaysLoaded(t, answer.Body.String()),
 		"the tools a harness that searches is sent all the same (bot ADR 0111)")
+	assert.Contains(t, alwaysLoaded(t, answer.Body.String()), hubtool.AskInChat,
+		"a bot asks a person to choose without searching for the tool (bot ADR 0134)")
 	for _, other := range []string{"/", interface8.ControllerPath + "mail", interface8.ToolsPath + bottasks.Tool} {
 		assert.Equal(t, http.StatusNotFound, listed(t, tasks, other, token.Token).Code, other)
 	}

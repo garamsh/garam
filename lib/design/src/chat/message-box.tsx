@@ -81,7 +81,7 @@ export function MessageBox({
   const [waiting, setWaiting] = useState(false);
   const off = stops ? waiting : send.disabled;
   return (
-    <div className="flex flex-col rounded-composer border border-input py-2.5 pr-3 pl-4 focus-within:border-muted-foreground">
+    <div className="flex flex-col rounded-composer border border-input py-2 pr-3 pl-4 focus-within:border-muted-foreground">
       {above}
       <Textarea
         ref={words}
@@ -146,7 +146,7 @@ export function MessageBox({
           {offered.text}. {offered.hint}
         </span>
       )}
-      <div className="flex h-8.5 items-center gap-3 text-muted-foreground">
+      <div className="flex h-8 items-center gap-3 text-muted-foreground">
         {start}
         <span className="ml-auto flex min-w-0 items-center gap-3">
           {note && (

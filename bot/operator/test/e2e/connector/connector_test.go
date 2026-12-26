@@ -45,7 +45,7 @@ func botSpec(name string) map[string]any {
 			"persona": map[string]any{"role": "End-to-end tester"},
 			// It reaches its model through the stub issuer's route, a paid key (interface 1 ACCT-2).
 			"agent":      map[string]any{"harness": harness, "paidKeys": true},
-			"workspaces": []any{map[string]any{"name": "main", "template": map[string]any{"lifetime": "Bot"}}},
+			"workspaces": []any{map[string]any{"name": "main", "template": map[string]any{"lifetime": kindBot}}},
 		},
 	}
 }

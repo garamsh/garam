@@ -703,7 +703,8 @@ func TestChart_RendersNothingThatDeletesADefinition(t *testing.T) {
 	} {
 		objects := render(t, args...)
 		for _, object := range objects {
-			if _, hook := object.GetAnnotations()["helm.sh/hook"]; hook || object.GetKind() == "Job" || object.GetKind() == "CronJob" {
+			_, hook := object.GetAnnotations()["helm.sh/hook"]
+			if hook || object.GetKind() == "Job" || object.GetKind() == "CronJob" {
 				t.Errorf("%s: %s %s is rendered, a hook or a Job", name, object.GetKind(), object.GetName())
 			}
 			if object.GetKind() == "CustomResourceDefinition" {

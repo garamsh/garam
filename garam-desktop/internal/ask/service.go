@@ -350,8 +350,8 @@ func outside(r Row) bool {
 }
 
 // following is the owner's next message, which tells the bot of every
-// answer it was not told of. It is nil while the asking turn has another
-// card open.
+// answer it was not told of. It is nil while the asking turn has
+// another card open.
 func (s *Service) following(
 	ctx context.Context, r Row, e effect, asked message.Message, said string, w *Writes,
 ) (*message.Message, error) {

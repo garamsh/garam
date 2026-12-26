@@ -11,7 +11,8 @@ import (
 // the bot asked is still open (ADR-0432).
 const OpenCardNote = "The card you asked them with is still open: they wrote this without answering it."
 
-// ErrNotTheirChat is a turn that is not of the owner's chat with the bot.
+// ErrNotTheirChat is a turn that is not of the owner's chat with the
+// bot.
 var ErrNotTheirChat = errors.New("that message is not of the owner's chat with the bot")
 
 // WithOpenCards has a bot told that a card it asked is still open.

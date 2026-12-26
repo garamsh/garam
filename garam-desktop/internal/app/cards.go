@@ -56,8 +56,8 @@ func (w cardWorld) Connector(ctx context.Context, id string) (string, bool, erro
 	return "", false, nil
 }
 
-// Held implements cardask.World. One that is being sent, or may have been,
-// no longer waits.
+// Held implements cardask.World. One that is being sent, or may have
+// been, no longer waits.
 func (w cardWorld) Held(ctx context.Context, ref cardask.Ref, id string) (cardask.Held, bool, error) {
 	if w.held == nil {
 		return cardask.Held{}, false, nil

@@ -94,8 +94,8 @@ func (a asksAs) Ask(ctx context.Context, d hubtool.AskDraft) (bool, error) {
 	return true, nil
 }
 
-// onTask asks d on the task it names: the task's question is the record,
-// and the card draws it.
+// onTask asks d on the task it names: the task's question is the
+// record, and the card draws it.
 func (a asksAs) onTask(ctx context.Context, d hubtool.AskDraft) error {
 	s, c := a.service, a.call
 	if err := s.cards.Askable(ctx, c.Bot, c.Task); err != nil {
@@ -202,8 +202,8 @@ func (s *service) askForConnectorByCard(ctx context.Context, c Call) (Answer, bo
 	return asked(err), true
 }
 
-// allowedToAsk says whether the automation that gave c's task allows the
-// kind c asks for by the old tool that asked it.
+// allowedToAsk says whether the automation that gave c's task allows
+// the kind c asks for by the old tool that asked it.
 func (s *service) allowedToAsk(ctx context.Context, c Call) bool {
 	var d struct {
 		Kind string `json:"kind"`
@@ -224,8 +224,8 @@ func (s *service) allowedToAsk(ctx context.Context, c Call) bool {
 }
 
 // Reachable answers the names of those bot can write to now, by ID: the
-// owner and their other bots for a bot of the owner's, and what contacts
-// answers for a registered one.
+// owner and their other bots for a bot of the owner's, and what
+// contacts answers for a registered one.
 func Reachable(
 	ctx context.Context, participants participant.Service, messages Messages, restricted Restricted, contacts Contacts,
 	bot string,

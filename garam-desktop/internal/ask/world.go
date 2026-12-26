@@ -7,8 +7,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 )
 
-// Messages is what the cards need of the hub's messages. message.Service
-// is it.
+// Messages is what the cards need of the hub's messages.
+// message.Service is it.
 type Messages interface {
 	Deciding(f func() error) error
 	Turn(ctx context.Context, id string) (message.Message, error)

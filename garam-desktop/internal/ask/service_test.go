@@ -31,7 +31,8 @@ import (
 	"github.com/garamsh/garam/lib/card"
 )
 
-// daemonBots is the daemon's bots, which keeps what each task was given.
+// daemonBots is the daemon's bots, which keeps what each task was
+// given.
 type daemonBots struct {
 	message.Bots
 	// given is the input of each task, by the message's ID.
@@ -200,8 +201,8 @@ func (h *hub) end(t *testing.T, turn message.Message) {
 	h.deliver(t)
 }
 
-// next is the message the answer to a card gave mira, and false where it
-// gave none.
+// next is the message the answer to a card gave mira, and false where
+// it gave none.
 func (h *hub) next(t *testing.T) (message.Message, bool) {
 	t.Helper()
 	m, ok, err := h.messages.InHandOf(t.Context(), "mira")

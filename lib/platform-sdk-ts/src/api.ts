@@ -1249,6 +1249,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public-skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List garam's public skills. Takes a person's session alone.
+         * @description Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
+         */
+        get: operations["listPublicSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/skills/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a public skill to the organization. Requires `iam:document.write` and `iam:bot.configure` on the organization; takes a person's session alone.
+         * @description Makes the skill's page and applies the list's text as its first version, switched on, with `target`, in one step. It asks what `createOrgSkill` and `applyOrgSkill` ask. garam takes the text from its own copy of the list and keeps `source` with the version. The name and the line are those of `language`.
+         *
+         *     A skill that is not in the list is 404. Where `version` or `sha256` is not the list's the answer is 409 `skill.changed`, and where the organization has this public skill already it is 409 `skill.exists`. Past 50 skills switched on it is 409 `skill.too_many`. A list read more than 24 hours ago is applied from no longer: the answer is then 503.
+         */
+        post: operations["addPublicSkill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/skills": {
         parameters: {
             query?: never;
@@ -1313,6 +1355,26 @@ export interface paths {
          *     A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
          */
         patch: operations["changeOrgSkill"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/skills/{skill}/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the applied text of a skill for a personal bot. Requires being a member and `iam:document.read` on the page; takes a person's session alone.
+         * @description What a member's PC gives a personal bot of theirs (ADR-0431 decision 4). Without `accepted` it answers the version in use. With it, it answers that version, and `latest` says which is in use. A skill that is off or was never applied is 404, as is an `accepted` greater than the version in use or one the skill does not have, and a page the caller may not read. Where the key cannot be had the answer is 503.
+         */
+        get: operations["getCurrentOrgSkill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/orgs/{org}/skills/{skill}/versions": {
@@ -2723,6 +2785,26 @@ export interface paths {
          *     Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. A garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
          */
         get: operations["listMyChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/chat-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the cards that wait for the caller, in every organization.
+         * @description The open cards of the caller's chats in each organization they are an active member of, the latest first, 50 to a page (ADR-0432). An organization where the caller holds no `iam:chat.read` has its cards left out and is `read` in `orgs`, as `listMyChats` says. A garam of before answers 404.
+         */
+        get: operations["listMyChatCards"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4227,7 +4309,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the caller's chat with a bot. Requires `iam:chat.read`.
-         * @description Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
+         * @description Deletes for good every message between the caller and the bot `with`, its cards, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
          */
         delete: operations["deleteChat"];
         options?: never;
@@ -4399,6 +4481,78 @@ export interface paths {
         get: operations["followChatWork"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bot-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the person of the chat turn the bot is working on with a card. Is a bot on a cluster.
+         * @description The card is put in the chat the turn came from, under that turn, and asked of who wrote it, which garam finds itself (ADR-0432). The bot's token needs the scope `iam:message.send` and no other. The bot should then end its turn: no route tells it the answer, which comes to it as a new turn of that chat.
+         *
+         *     `message`, the labels and the notes are the bot's words and are drawn as such. None of a card's words is written to a log or a trace. A `contact` is named by its ID alone, which garam looks up as the calling bot and names itself. One the bot may not name is 404, as one that does not exist, and no card is made. `choose` takes `choices` and `contact` takes `contacts`, and a field of the other kind is 400, as is a control character, line breaks and tabs in `message` alone excepted, or a character that reorders the text around it.
+         *
+         *     Without a chat turn in hand it is 409 `chat.no_turn`, as it is where `turn` is given and is not the turn in hand, so that a request arriving late asks nothing under the next one. A turn makes one card: a second is 409 `chat.asked`. A card a later turn of the chat makes takes back the one before. A bot makes at most 10 a minute, and one more is 429. Where the key cannot be had it is 503.
+         */
+        post: operations["askInBotChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/chat/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the cards of one conversation. Requires `iam:chat.read`.
+         * @description The cards of the caller's chat with the bot `with`, the latest first, 50 to a page, open or not (ADR-0432). Only the caller's own chat is read: another member's, an administrator asking among them, is answered 404, as is a `with` the caller has no chat with. A chat that has no card answers an empty list. Where the key cannot be had it is 503. A garam of before answers 404.
+         */
+        get: operations["listChatCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/chat/cards/{card}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a card of the caller's chat. Requires `iam:chat.post` and `iam:bot.chat`.
+         * @description Keeps the answer and adds the caller's message saying it to the chat, which begins a turn of the bot: both are done or neither (ADR-0432). Only who was asked answers, while they may still chat with the bot. Another's card, an administrator's asking among them, is answered 404 as one that is not there.
+         *
+         *     `revision` is the one of the card the caller was shown. `accept` takes `pick`, the `const` of one of its choices, or `words`, the caller's own, and not both. `decline` and `cancel` take neither. `words` are 1 to 2000 characters, not all space, with line breaks and tabs and no other control character, and none that reorders the text around it.
+         *
+         *     `cancel` is open to who was asked also once they no longer hold `iam:bot.chat`, so that no card stays waiting on them. It then adds no message and begins no turn.
+         *
+         *     A card that asks about a task, which has `task`, is that task's question, answered by the task's own operation (ADR-0432). A request names no target: what a choice does is read from what garam keeps of the card. A choice of a contact says which one and permits nothing.
+         *
+         *     The first answer stands. A card already answered is 409 `chat.answered`, one the bot took back by asking again is 409 `chat.card_withdrawn`, and one that no longer has `revision`, because what it asks changed, is 409 `chat.card_changed`. Each carries the card as it now is. Where the key cannot be had it is 503.
+         */
+        post: operations["answerChatCard"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7628,7 +7782,7 @@ export interface components {
             access_token: string;
             /** @enum {string} */
             issued_token_type: "urn:ietf:params:oauth:token-type:access_token";
-            /** @description Always `Bearer`. */
+            /** @description `DPoP` for a token bound to a key by `cnf.jkt`, which a desktop's exchange for a bot answers (RFC 9449 §5), and `Bearer` for any other. */
             token_type: string;
             /** @description Seconds the token lives: at most 300, at most 600 for a desktop's exchange for a bot, and no more than the session has left. */
             expires_in: number;
@@ -9427,6 +9581,8 @@ export interface components {
             target?: components["schemas"]["OrgSkillTarget"];
             /** @description The version in use; absent where it was never applied. */
             version?: number;
+            /** @description Where the version in use is from; absent unless the skill was made from a public one. */
+            source?: components["schemas"]["OrgSkillSource"];
             /** @description Whether the page's title or body differs from the version in use. */
             changed?: boolean;
             /** @description The GRN of whoever last changed the page, where `changed`. */
@@ -9470,6 +9626,8 @@ export interface components {
             appliedAt: string;
         };
         OrgSkillVersion: {
+            /** @description Absent unless the skill was made from a public one. */
+            source?: components["schemas"]["OrgSkillSource"];
             version: number;
             name: string;
             summary: string;
@@ -9478,6 +9636,86 @@ export interface components {
             appliedBy: string;
             /** Format: date-time */
             appliedAt: string;
+        };
+        /** @description The public skill a skill was made from. A later version applied from the page carries it too, so `sha256` is that of the list's text and not of an edited one. */
+        OrgSkillSource: {
+            /** @description The public skill's ID in the list. */
+            skill: string;
+            /** @description The list's number for the text. */
+            version: number;
+            /** @description The SHA-256 of the list's text. */
+            sha256: string;
+            author: string;
+            repository: string;
+            commit: string;
+            /** @description The licence's SPDX identifier. */
+            license: string;
+            /** @description The licence in full. Absent from `listOrgSkills`; present where one skill or a version of it is read. */
+            licenseText?: string;
+        };
+        OrgSkillCurrent: {
+            /** @description The version answered. */
+            version: number;
+            name: string;
+            summary: string;
+            body: string;
+            /** @description The version in use. */
+            latest: number;
+        };
+        PublicSkillList: {
+            /**
+             * Format: date-time
+             * @description When garam read the list.
+             */
+            asOf: string;
+            items: components["schemas"]["PublicSkill"][];
+        };
+        /** @description A skill of garam's public list (ADR-0431 decision 6). */
+        PublicSkill: {
+            id: string;
+            /** @description The list's number for the text. */
+            version: number;
+            name: components["schemas"]["PublicSkillWords"];
+            summary: components["schemas"]["PublicSkillWords"];
+            /** @description Known values are `docs`, `mail`, `calendar`, `research`, `support`, `development` and `design`. A later list may hold another. */
+            categories: string[];
+            /** @description The text a bot reads, as its author wrote it. */
+            body: string;
+            /** @description The SHA-256 of `body`. */
+            sha256: string;
+            /** @description The files of the source's folder that are not taken. */
+            left: number;
+            source: components["schemas"]["PublicSkillOrigin"];
+            license: components["schemas"]["PublicSkillLicense"];
+        };
+        PublicSkillWords: {
+            ko: string;
+            en: string;
+        };
+        PublicSkillOrigin: {
+            author: string;
+            repository: string;
+            path: string;
+            commit: string;
+        };
+        PublicSkillLicense: {
+            spdx: string;
+            /** @description The licence in full. */
+            text: string;
+        };
+        PublicSkillAddition: {
+            /** @description The public skill's ID in the list. */
+            skill: string;
+            /** @description The list's number the caller was shown. */
+            version: number;
+            /** @description The SHA-256 of the text the caller was shown. */
+            sha256: string;
+            /**
+             * @description The language of the skill's name and line.
+             * @enum {string}
+             */
+            language: "ko" | "en";
+            target: components["schemas"]["OrgSkillTarget"];
         };
         OrgSkillCreate: {
             /** @description The page's title, which is the skill's name. */
@@ -10515,7 +10753,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -10707,6 +10945,116 @@ export interface components {
             quoted?: components["schemas"]["ChatQuote"];
             /** Format: date-time */
             sentAt: string;
+            /** @description The identifier of the card this message answers, where it was made by `answerChatCard`. */
+            card?: string;
+        };
+        ChatCardDraft: {
+            /** @enum {string} */
+            kind: "choose" | "contact";
+            /** @description What the bot asks. */
+            message: string;
+            /** @description The identifier of the message whose turn asks. Where it is given and is not the turn in hand, the call is 409. */
+            turn?: string;
+            /** @description Of `choose`, where the question is about a task the bot has in hand: it is asked on that task. */
+            task?: {
+                id: string;
+                /** @description The task's `over` as the bot last read it. */
+                over: string;
+            };
+            /** @description Of `choose`, which needs it. No two have one label. */
+            choices?: {
+                label: string;
+                note?: string;
+            }[];
+            /** @description Of `contact`, which needs it. The IDs of the bot's contacts to choose between. */
+            contacts?: string[];
+        };
+        /** @description One question a bot put to a person in their chat (ADR-0432). The bot's words are `message` and the choices' `title` and `note`. What garam says of a choice's target is in `facts`, and a screen keeps the two apart. */
+        ChatCard: {
+            id: string;
+            /** @description The organization's identifier. */
+            org: string;
+            /** @description The GRN of the bot that asked. */
+            bot: string;
+            /** @description The identifier of the message whose turn asked, under which the card is drawn. */
+            turn: string;
+            /** @description `choose`, `contact`, `skill`, `connector` or `send`. It is no closed list: a screen that does not know a `kind` or a `state` shows `message`, says a newer version is needed and draws no button. */
+            kind: string;
+            message: string;
+            choices: components["schemas"]["ChatCardChoice"][];
+            facts: components["schemas"]["ChatCardFact"][];
+            /** @description The digest of what the card does and shows, which an answer names. */
+            revision: string;
+            /**
+             * @description `withdrawn` is one the bot took back by asking again.
+             * @enum {string}
+             */
+            state: "open" | "answered" | "withdrawn";
+            /** @description The task's question this card draws; absent where it draws none. */
+            task?: {
+                id: string;
+                question: string;
+            };
+            answer?: components["schemas"]["ChatCardAnswer"];
+            /** Format: date-time */
+            askedAt: string;
+            /** @description The organization's name, which `listMyChatCards` alone gives. */
+            orgName?: string;
+            /** @description The bot's name in that organization, which `listMyChatCards` alone gives; absent where there is none to show. */
+            botName?: string;
+        };
+        ChatCardChoice: {
+            /** @description The choice's place in the card, which `pick` names. */
+            const: string;
+            /** @description The bot's label, empty where only facts name the choice. */
+            title: string;
+            note?: string;
+        };
+        ChatCardFact: {
+            /** @description Which fact it is. `name` is what the target is called, `affiliation` where it belongs and `source` where it comes from. Where two choices have one `name`, each has an `affiliation` or a `source` that tells them apart. A screen draws none of a name it does not know. */
+            name: string;
+            value: string;
+            /** @description The `const` of the choice it is of; absent for the card as a whole. */
+            of?: string;
+        };
+        /** @description Present where `state` is `answered`. */
+        ChatCardAnswer: {
+            /** @enum {string} */
+            action: "accept" | "decline" | "cancel";
+            /** @description The `const` of the choice taken. */
+            pick?: string;
+            /** @description The person's own words. */
+            words?: string;
+            /** @description The GRN of the member who answered. */
+            by: string;
+            /** Format: date-time */
+            at: string;
+        };
+        ChatCardAnswerDraft: {
+            revision: string;
+            /** @enum {string} */
+            action: "accept" | "decline" | "cancel";
+            pick?: string;
+            words?: string;
+        };
+        ChatCardAnswered: {
+            card: components["schemas"]["ChatCard"];
+            message?: components["schemas"]["ChatMessage"];
+        };
+        /** @description A refusal of an answer, with the card as it now is. */
+        ChatCardRefusal: components["schemas"]["Error"] & {
+            card?: components["schemas"]["ChatCard"];
+        };
+        ChatCardList: {
+            cards: components["schemas"]["ChatCard"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        MyChatCardList: {
+            cards: components["schemas"]["ChatCard"][];
+            orgs?: components["schemas"]["OrgReads"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         /** @description The message `repliedTo` names, given with the reply so that a reader of one page needs no other. Present where `repliedTo` is and that message is still kept. */
         ChatQuote: {
@@ -15067,6 +15415,62 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listPublicSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSkillList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    addPublicSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicSkillAddition"];
+            };
+        };
+        responses: {
+            /** @description The skill, with version 1 in use. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkill"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listOrgSkills: {
         parameters: {
             query?: {
@@ -15222,6 +15626,39 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCurrentOrgSkill: {
+        parameters: {
+            query?: {
+                /** @description The number of the version the member accepted. */
+                accepted?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkillCurrent"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -17917,6 +18354,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyChatList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyChatCards: {
+        parameters: {
+            query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cards. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyChatCardList"];
                 };
             };
             400: components["responses"]["Error"];
@@ -21163,6 +21631,116 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    askInBotChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatCardDraft"];
+            };
+        };
+        responses: {
+            /** @description Asked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listChatCards: {
+        parameters: {
+            query: {
+                /** @description The GRN of the other member or bot, or of the group. */
+                with: components["parameters"]["chatWith"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cards. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatCardList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    answerChatCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The card's `id`. */
+                card: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatCardAnswerDraft"];
+            };
+        };
+        responses: {
+            /** @description The card as answered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatCardAnswered"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description The card was answered or has changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ChatCardRefusal"];
+                };
+            };
             503: components["responses"]["Error"];
         };
     };

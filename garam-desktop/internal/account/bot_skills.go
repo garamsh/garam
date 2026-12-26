@@ -36,7 +36,7 @@ const skillScope = "iam:bot.read"
 func (b BotSkills) as(ctx context.Context, bot string) (*platformsdk.ClientWithResponses, registeredbot.Acting, error) {
 	api, a, err := BotTasks(b).as(ctx, bot, skillScope)
 	// A garam of before the routes knows no such scope to give.
-	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok && refusal.Code == "invalid_scope" {
+	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok && refusal.Code == codeScopeUnknown {
 		return nil, a, hubtool.ErrSkillsNotAnswered
 	}
 	return api, a, err

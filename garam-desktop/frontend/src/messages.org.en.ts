@@ -173,6 +173,7 @@ export const orgEn = {
   "team.empty": "No members yet",
   "team.more": "+{count}",
   "team.name": "Name",
+  "team.skills": "Skills",
   "team.members": "Members",
   "team.membersCount": "Members {count}",
   "team.members.reading": "Reading members…",

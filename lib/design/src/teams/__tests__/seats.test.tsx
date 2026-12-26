@@ -37,9 +37,9 @@ const port = {
   presence: () => Promise.resolve([]),
 } as unknown as TeamsPort;
 
-const show = (team?: string) =>
+const show = (team?: string, more: Partial<TeamsEnv> = {}) =>
   render(
-    <TeamsProvider env={env}>
+    <TeamsProvider env={{ ...env, ...more }}>
       <TeamsScreen
         port={port}
         org="acme"
@@ -78,5 +78,21 @@ describe("the seats no bot is in", () => {
         "Night",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("a team's tabs", () => {
+  it("show its skills beside its members, by keyboard", async () => {
+    show("t1", { skills: (team) => <p>skills of {team.name}</p> });
+    const user = userEvent.setup();
+
+    const members = await screen.findByRole("tab", { name: /team.members/ });
+    expect(screen.getByText("skills of Sales")).not.toBeVisible();
+    members.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByText("skills of Sales")).toBeVisible();
+    expect(
+      screen.queryByRole("list", { name: "team.members" }),
+    ).not.toBeInTheDocument();
   });
 });

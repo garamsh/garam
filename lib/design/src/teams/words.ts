@@ -43,6 +43,7 @@ export type Word =
   | "team.lead"
   | "team.list"
   | "team.members"
+  | "team.skills"
   | "team.membersCount"
   | "team.members.reading"
   | "team.members.unread"

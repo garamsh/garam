@@ -97,6 +97,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
   settings: true,
   automations: true,
   automationFolder: true,
+  automationUnusable: true,
   canvasImages: true,
   mailOrganizations: true,
   connectors: true,

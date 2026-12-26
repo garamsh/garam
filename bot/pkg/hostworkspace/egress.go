@@ -163,6 +163,8 @@ type egressProxy struct {
 	net       hostnet.Net
 	tunnels   sync.WaitGroup
 	closeOnce sync.Once
+	// closed ends with close what keeps the workspace's trusted roots in step.
+	closed chan struct{}
 
 	mu sync.Mutex
 	// narrowed are rules a destination is held to beside rules, each of them (narrow).
@@ -254,7 +256,7 @@ func startEgress(path string, rules egressRules, log *slog.Logger, network hostn
 	if err != nil {
 		return nil, err
 	}
-	e := &egressProxy{rules: rules, listener: listener, log: log, net: network}
+	e := &egressProxy{rules: rules, listener: listener, log: log, net: network, closed: make(chan struct{})}
 	e.forward = &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) { r.Out.Host = r.In.Host },
 		Transport: &http.Transport{
@@ -278,6 +280,9 @@ func startEgress(path string, rules egressRules, log *slog.Logger, network hostn
 			},
 			ErrorHandler: e.refuse,
 		}
+		if g.trust != nil {
+			go g.trust.follow(e.closed, g.dir, g.bot, log)
+		}
 	}
 	e.server = &http.Server{Handler: e, ReadHeaderTimeout: 30 * time.Second}
 	go func() { _ = e.server.Serve(listener) }()
@@ -286,7 +291,10 @@ func startEgress(path string, rules egressRules, log *slog.Logger, network hostn
 }
 
 func (e *egressProxy) close() {
-	e.closeOnce.Do(func() { _ = e.server.Close() })
+	e.closeOnce.Do(func() {
+		close(e.closed)
+		_ = e.server.Close()
+	})
 }
 
 func (e *egressProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {

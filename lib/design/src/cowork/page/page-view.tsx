@@ -734,7 +734,7 @@ export function PageView({
             <button
               type="button"
               onClick={closePreview}
-              className="inline-flex min-h-7 items-center rounded px-2 font-medium underline underline-offset-2 hover:bg-background touch:min-h-11"
+              className="inline-flex min-h-8 items-center rounded px-2 font-medium underline underline-offset-2 hover:bg-background touch:min-h-11"
             >
               {t("backToNow")}
             </button>
@@ -791,7 +791,7 @@ export function PageView({
               onClick={showHistory}
               disabled={!openHistory}
               title={t("history")}
-              className="-mx-1 inline-flex h-7 items-center gap-1.5 rounded px-1 hover:bg-muted hover:text-foreground touch:h-11"
+              className="-mx-1 inline-flex h-8 items-center gap-1.5 rounded px-1 hover:bg-muted hover:text-foreground touch:h-11"
             >
               <Face id={page.by} size={16} />
               {t("editedBy", { who: name(page.by), when: ago(t, page.at) })}

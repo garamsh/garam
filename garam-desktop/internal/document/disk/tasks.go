@@ -185,7 +185,7 @@ func (s *Store) TaskPages(_ context.Context) ([]document.TaskPage, error) {
 	out := []document.TaskPage{}
 	memory := s.reservedID("memory")
 	for _, p := range s.pages {
-		if len(p.Tasks) == 0 && !taskOf(p).Is() || p.Reserved != "" || s.within(p, memory) || s.trashed(p) {
+		if len(p.Tasks) == 0 && !taskOf(p).Is() || isTemplate(p) || p.Reserved != "" || s.within(p, memory) || s.trashed(p) {
 			continue
 		}
 		t, err := s.taskPage(p)
@@ -253,6 +253,9 @@ func (s *Store) MakeTaskPage(_ context.Context, author, id, parent, title, body 
 		if s.trashed(up) {
 			return document.TaskPage{}, document.ErrReserved
 		}
+		if isTemplate(up) {
+			return document.TaskPage{}, cowork.ErrTemplate
+		}
 	}
 	p := page.Page{
 		ID: cmp.Or(id, uuid.NewString()), Parent: parent, Position: len(s.childIDs(parent)) + 1, Kind: cowork.PageKindPage,
@@ -271,7 +274,9 @@ func (s *Store) freeTitle(parent, title string) string {
 	}
 	taken := map[string]bool{}
 	for _, kid := range s.childIDs(parent) {
-		taken[s.pages[kid].Title] = true
+		if q := s.pages[kid]; !unlisted(q) {
+			taken[q.Title] = true
+		}
 	}
 	try := title
 	for i := 2; taken[try]; i++ {

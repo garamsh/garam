@@ -425,7 +425,7 @@ export function PageTree({
           }}
           style={{ paddingLeft: 12 + (depth - 1) * 20 }}
           className={cn(
-            "group/item relative flex h-8 cursor-pointer items-center gap-2.5 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
+            "group/item relative flex h-8 cursor-pointer items-center gap-2 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
             lit === p.id
               ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
               : "text-sidebar-foreground hover:bg-sidebar-accent/60",
@@ -712,7 +712,7 @@ export function PageTree({
             }}
             style={{ paddingLeft: 12 }}
             className={cn(
-              "flex h-8 cursor-pointer items-center gap-2.5 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
+              "flex h-8 cursor-pointer items-center gap-2 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
               skills.current
                 ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
                 : "text-sidebar-foreground hover:bg-sidebar-accent/60",
@@ -937,7 +937,7 @@ export function PageTree({
         <button
           type="button"
           onClick={() => sections.onNewFolder!(null)}
-          className="mt-3.5 flex h-8 w-full items-center gap-1 rounded-lg px-3 text-left text-xs font-[450] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground touch:h-11"
+          className="mt-4 flex h-8 w-full items-center gap-1 rounded-lg px-3 text-left text-xs font-[450] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground touch:h-11"
         >
           <PlusIcon className="size-3.5" />
           {t("newFolder")}
@@ -972,7 +972,7 @@ export function PageTree({
                         ),
                       })
                     }
-                    className="flex h-8 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm text-muted-foreground hover:bg-sidebar-accent/60 touch:h-11"
+                    className="flex h-8 w-full items-center gap-2 rounded-md px-3 text-left text-sm text-muted-foreground hover:bg-sidebar-accent/60 touch:h-11"
                   >
                     <FolderIcon className="size-4 shrink-0" />
                     <span className="min-w-0 flex-1 truncate">
@@ -1002,7 +1002,7 @@ export function PageTree({
       <div
         ref={ghost}
         aria-hidden
-        className="pointer-events-none fixed -left-[999px] top-0 flex h-[2.125rem] w-[15.625rem] -rotate-[1.5deg] items-center gap-2 rounded-lg border bg-popover px-3 text-xs font-[550] shadow-lg"
+        className="pointer-events-none fixed -left-[999px] top-0 flex h-8 w-[15.625rem] -rotate-[1.5deg] items-center gap-2 rounded-lg border bg-popover px-3 text-xs font-[550] shadow-lg"
       >
         <GripVerticalIcon className="size-3.5 text-muted-foreground" />
         <span className="truncate" />

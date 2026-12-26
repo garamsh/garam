@@ -2,7 +2,8 @@ import type { Port } from "./coworkPort";
 
 // Whether nothing at all is in a page, so that moving it to the trash
 // loses nothing: no title, line, page or file inside, comment, grant,
-// value or property of its own. One that cannot be read is not empty.
+// value or property of its own, and it is no template. One that cannot
+// be read is not empty.
 export async function nothingIn(port: Port, id: string): Promise<boolean> {
   try {
     const page = await port.getPage(id);
@@ -15,6 +16,7 @@ export async function nothingIn(port: Port, id: string): Promise<boolean> {
       page.title.trim() ||
       stored?.kind !== "page" ||
       stored.sheet?.template ||
+      stored.sheet?.asTemplate ||
       page.folder ||
       page.share?.length ||
       Object.keys(page.values).length ||

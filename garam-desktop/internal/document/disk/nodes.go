@@ -296,6 +296,9 @@ func (s *Store) relocate(editor string, cur document.Node, parent, name string, 
 			return document.Node{}, err
 		}
 	}
+	if parent != "" && !document.InTrash(to) && isTemplate(s.pages[cur.ID]) {
+		return document.Node{}, cowork.ErrTemplate
+	}
 	next := cur
 	if !document.InTrash(to) {
 		next.Properties = in.Fit(cur.Properties)

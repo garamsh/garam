@@ -383,9 +383,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   name, its kind (a model key, an http secret or another, ADR-0247), the sites
   the value may be sent to and the value; a model key also keeps its
   provider, which fixes its one site, the models it allows and the
-  owner's own limits for their bot, none of them a plan limit; the
-  LLM gateway applies them to a bot on mvmd (#2715), and the screen says
-  they are not applied in normal mode. Its
+  tokens the owner lets each bot use of it on a day, which is no plan
+  limit and which the app holds (ADR-0444, below). Its
   SQLite code is in
   `sqlite/` and its keyring in `keyring/`. `hub.db` keeps the name and
   the sites, the Secret Service keyring the value under `secret/` and
@@ -440,7 +439,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   of the caller `garam`
   named by `secret.GatewayName`, its value sealed with `sealed` to the
   first key `GET /v1/keys` answers, under every other field of it; a
-  model key is an `llm` secret with its model API, models and limits.
+  model key is an `llm` secret with its model API and models.
   Each bot binds `secret.StandIn` to each copy, which the bot sends in
   place of the value, and its engine as its model key; a bot in the
   host sandbox or on mvmd gets each HTTP secret's stand-in in its
@@ -506,7 +505,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   Where the app finds no gateway program, the hub asks nothing of a
   gateway.
 - The page's secrets screen, under Settings, lists each secret with its
-  kind, its sites or its model key's models and limits, and the bots
+  kind, its sites or its model key's models and limit, and the bots
   given it, each "Kept outside the bot", explained when it is pressed,
   with a take-back; a secret of another kind shows that no bot can use
   it and no place (ADR-0324). It lists each Claude bot's login as
@@ -514,7 +513,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   works apart from the PC or on the host sandbox (bot ADR 0077 decision
   6), and never a value. It asks the kind, a model
   key or an HTTP secret, when it adds a secret, changes a secret's
-  sites, or a model key's models and limits, and removes it once the
+  sites, or a model key's models and limit, and removes it once the
   owner confirms; it changes no name and no value, and gives none.
   Below, `app.OrgKeyService.List` lists each organization the owner is
   in with its model routes' names, providers, clusters and states from
@@ -523,23 +522,35 @@ The app around them is [desktop-app.md](./desktop-app.md).
   keys on its cluster, and no desktop route takes a key's value
   (ADR-0324, ADR-0341). Under each bot given a model key it shows, by
   model, the requests, the tokens in and out and the requests refused
-  that the egress gateway recorded for that bot's binding, since when,
-  and the last limit it reached, as information that never counts
-  toward a plan; a bot with no report shows nothing (ADR-0304).
-- `egress.Gateway.Usage` reads the gateway's records (`GET
-  /v1/records`, by epoch and the last sequence kept) and keeps their
-  `llmUsage` and `llmLimit` records of the caller `garam`; a binding
-  is the copy name `secret.GatewayName` of one bot's model key.
-  `app.LLMUsage` reads them at the app's start and each minute after
-  into `secret.Ledger`, which sums each binding's usage by model in
-  memory and keeps the last limit reached, and has the gateway forget
-  each page it kept (`DELETE /v1/records`); a gateway started again
-  numbers its records anew under another epoch, so nothing is counted
-  twice. The ledger is in memory by decision, as the usage is information
-  only: an app started again counts from zero what it reads from the
-  gateway from then on.
-  `secret.Service.List` puts each bot's usage on its use of a
-  model key. Nothing of it reaches `hub.db` or a plan limit.
+  that the egress gateway recorded for that bot's binding, and since
+  when, as information that never counts toward a plan; a bot with no
+  report shows nothing (ADR-0304). It says which bot used up the day's
+  limit, and where the use could not be read, that the limit may not
+  hold.
+- `egress.Gateway.Usage` reads the records of the gateway in use, and
+  of each one of before that a connection is still open to (`GET
+  /v1/records`, by epoch and the last sequence kept), and keeps the
+  `llmUsage` records of the caller `garam`; a binding is the copy name
+  `secret.GatewayName` of one bot's model key. `app.LLMUsage` reads them
+  at the app's start and every ten seconds after into `secret.Ledger`,
+  and has the gateway forget each page it counted (`DELETE
+  /v1/records`). The ledger sums each binding's usage by model in memory
+  for the owner to read, from the app's start on. `hub.db` keeps the
+  tokens of each binding on the day by UTC, and with them how far the
+  records of an epoch are counted, so that none is counted twice.
+- The owner's limit of tokens a day is held against that count
+  ([ADR-0444](./adr/0444-the-desktop-holds-a-model-keys-limit-of-a-day-itself-from-the-use-it-keeps-and-the-limit-of-requests-a-minute-goes.md)).
+  `secret.Service.HoldLimits`, after each read, leaves the key of a bot
+  that reached it out of the gateway's table, with the keyring locked
+  too, and puts it back once the day is over or the owner raised the
+  limit; a start gives a table without it. The bot's workspace and list
+  of model keys stay, so the daemon runs the bot on. That is a little
+  over two minutes after the limit is reached at the latest: the gateway
+  gives the records of a minute once a minute, after it is over. A
+  gateway without an app, two minutes at the most while the app is
+  replaced, is read by the app that follows. No key is taken where the
+  records cannot be read, which the secrets screen says. No count enters
+  a plan limit.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_contacts`,
   `find_contacts`, `list_skills`, `read_skill`, `find_skills`,

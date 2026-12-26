@@ -296,7 +296,12 @@ func (s *service) withScopesLocked(name string, body []byte) []byte {
 		return body
 	}
 
-	return encoded(object)
+	whole, err := v1alpha1.MarshalDocument(object)
+	if err != nil {
+		return body
+	}
+
+	return whole
 }
 
 // decodedObject is one JSON object, each number as it is written.
@@ -438,5 +443,5 @@ func oldForm(o *object) ([]byte, error) {
 		return o.source, nil
 	}
 
-	return json.Marshal(object)
+	return v1alpha1.MarshalDocument(object)
 }

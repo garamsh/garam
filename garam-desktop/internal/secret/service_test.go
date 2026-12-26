@@ -253,7 +253,7 @@ func TestAdd_KeepsTheKindWithWhatItNeedsAndNothingElse(t *testing.T) {
 	model, err := h.secrets.Add(t.Context(), secret.NewSecret{
 		Name: "Claude key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
 		AllowedModels: []string{"claude-sonnet-5-5", " claude-haiku-5-5 ", "claude-sonnet-5-5"},
-		Limits:        secret.Limits{RequestsPerMinute: 30, TokensPerDay: 200000},
+		Limits:        secret.Limits{TokensPerDay: 200000},
 		Sites:         []string{"evil.example.com"},
 	})
 	require.NoError(t, err)
@@ -266,7 +266,7 @@ func TestAdd_KeepsTheKindWithWhatItNeedsAndNothingElse(t *testing.T) {
 	assert.Equal(t, secret.Secret{
 		ID: "claude-key", Name: "Claude key", Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
 		AllowedModels: []string{"claude-sonnet-5-5", "claude-haiku-5-5"},
-		Limits:        secret.Limits{RequestsPerMinute: 30, TokensPerDay: 200000},
+		Limits:        secret.Limits{TokensPerDay: 200000},
 		Sites:         []string{"api.anthropic.com"}, Uses: []secret.Use{},
 	}, model, "a model key goes to its provider's host alone")
 	assert.Equal(t, secret.Secret{
@@ -279,12 +279,12 @@ func TestAdd_KeepsTheKindWithWhatItNeedsAndNothingElse(t *testing.T) {
 	assert.Equal(t, []secret.Secret{model, http}, listed)
 
 	changed, err := h.secrets.Change(t.Context(), "claude-key", secret.Change{
-		Name: "Claude key", AllowedModels: []string{"claude-opus-5-5"}, Limits: secret.Limits{RequestsPerMinute: 5},
+		Name: "Claude key", AllowedModels: []string{"claude-opus-5-5"}, Limits: secret.Limits{TokensPerDay: 5},
 		Sites: []string{"evil.example.com"},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"claude-opus-5-5"}, changed.AllowedModels)
-	assert.Equal(t, secret.Limits{RequestsPerMinute: 5}, changed.Limits)
+	assert.Equal(t, secret.Limits{TokensPerDay: 5}, changed.Limits)
 	assert.Equal(t, secret.KindModel, changed.Kind, "a change keeps the kind")
 	assert.Equal(t, []string{"api.anthropic.com"}, changed.Sites)
 }

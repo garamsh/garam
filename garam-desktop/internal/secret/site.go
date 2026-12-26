@@ -136,7 +136,7 @@ func shape(kind Kind, provider Provider, raw []string, models []string, limits L
 	if provider != ProviderAnthropic && provider != ProviderOpenAI {
 		return Secret{}, ErrKind
 	}
-	if limits.RequestsPerMinute < 0 || limits.TokensPerDay < 0 {
+	if limits.TokensPerDay < 0 {
 		return Secret{}, ErrLimits
 	}
 	for _, m := range models {

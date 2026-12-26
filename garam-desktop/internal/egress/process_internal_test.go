@@ -36,7 +36,7 @@ func TestGateway_ACallThatIsNeverAnsweredEnds(t *testing.T) {
 		"/v1/keys":  set,
 		"/v1/table": set,
 		"/v1/workspaces/" + egresssocket.ID("ann") + "/ca": set,
-		"/v1/records": func(ctx context.Context, g *Gateway) error { _, err := g.Usage(ctx, "", 0); return err },
+		"/v1/records": func(ctx context.Context, g *Gateway) error { _, err := g.Usage(ctx, g.dir, "", 0); return err },
 	} {
 		t.Run(silent, func(t *testing.T) {
 			dir, err := os.MkdirTemp("", "eg")

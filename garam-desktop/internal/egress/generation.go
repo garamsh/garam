@@ -127,10 +127,12 @@ func useGeneration(home, dir string) error {
 }
 
 // grantsOf are what a table lets each workspace use, where, and of a
-// model key which models within which limits: a line each, of the
-// workspace, the secret's name and what of it. Which value a secret has
-// is not among them: one that is replaced goes on being put in on a
-// connection that was open.
+// model key which models: a line each, of the workspace, the secret's
+// name and what of it. Which value a secret has is not among them: one
+// that is replaced goes on being put in on a connection that was open.
+// A model key's limits line says that its gateway holds none, for a
+// version before ADR-0444 that takes over: where the owner set one, it
+// ends this gateway.
 func grantsOf(table egressapi.Table) []string {
 	of := map[egressapi.SecretRef][]string{}
 	for _, s := range table.Secrets {
@@ -144,7 +146,7 @@ func grantsOf(table egressapi.Table) []string {
 			of[s.SecretRef] = append(of[s.SecretRef], "model "+model)
 		}
 		of[s.SecretRef] = append(of[s.SecretRef],
-			fmt.Sprintf("limits %s %d %d", s.LLM.Provider, s.LLM.Limits.RequestsPerMinute, s.LLM.Limits.TokensPerDay))
+			fmt.Sprintf("limits %s 0 0", s.LLM.Provider))
 	}
 	grants := []string{}
 	for _, w := range table.Workspaces {
@@ -221,8 +223,21 @@ func grantsOnly(dir string, kept func(grant string) bool) bool {
 	return known && !slices.ContainsFunc(had, func(g string) bool { return !kept(g) })
 }
 
+// among says of a grant whether it is one of grants. The limits a
+// gateway of before holds itself are narrower than none, so they are
+// grants of any model key that is still granted.
 func among(grants []string) func(string) bool {
-	return func(g string) bool { _, has := slices.BinarySearch(grants, g); return has }
+	of := map[string]bool{}
+	for _, g := range grants {
+		of[g] = true
+		if key, _, is := strings.Cut(g, " limits "); is {
+			of[key] = true
+		}
+	}
+	return func(g string) bool {
+		key, _, is := strings.Cut(g, " limits ")
+		return of[g] || is && of[key]
+	}
 }
 
 func nothing(string) bool { return false }

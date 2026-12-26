@@ -109,7 +109,10 @@ export function stateOf(
   }
   // The daemon does not know it: its gateway refuses the key's requests.
   if (keySpent) {
-    return { kind: "notReady", sentence: t("state.keyLimit") };
+    return {
+      kind: "notReady",
+      sentence: t("state.keyLimit", { time: day(dayLimitEnds()) }),
+    };
   }
   if (current) {
     return {
@@ -185,6 +188,13 @@ export function atWork({
   activity: { current },
 }: Bot): boolean {
   return !stopped && !fault && Boolean(current);
+}
+
+// dayLimitEnds is when a model key's limit of a day begins anew: the
+// next midnight by UTC (ADR-0444).
+export function dayLimitEnds(now: number = Date.now()): string {
+  const day = 24 * 60 * 60_000;
+  return new Date((Math.floor(now / day) + 1) * day).toISOString();
 }
 
 // limitEnds is when a Bot whose accounts all reached a usage limit goes

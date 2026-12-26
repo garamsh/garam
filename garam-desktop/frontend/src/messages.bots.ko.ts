@@ -117,7 +117,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
 
   "state.takesNoWork": "작업을 받지 않습니다",
   "state.since": "{time}부터",
-  "state.keyLimit": "오늘 한도를 다 썼습니다",
+  "state.keyLimit": "오늘 한도를 다 썼습니다. {time}에 풀립니다",
   "state.usageLimit": "사용 한도를 다 썼어요. {time}에 풀려요",
   "state.usageLimitUnknown": "사용 한도를 다 썼어요",
   "state.signInNeeded": "설정의 AI 계정에서 다시 로그인해야 해요",

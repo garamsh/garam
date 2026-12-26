@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"unicode/utf8"
 
 	apivalidation "k8s.io/apimachinery/pkg/api/validation"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -63,7 +64,7 @@ func ParseObject(data []byte) (manifest.Object, OldForm, error) {
 	if err != nil {
 		return nil, OldForm{}, err
 	}
-	rest, err := json.Marshal(object)
+	rest, err := MarshalDocument(object)
 	if err != nil {
 		return nil, OldForm{}, err
 	}
@@ -108,6 +109,26 @@ func decoded(document []byte) (map[string]any, error) {
 	}
 
 	return object, nil
+}
+
+// MarshalDocument is value as JSON that reads back the same as YAML, which admission reads a document
+// as: json.Marshal writes as they are the characters YAML takes only escaped, or folds as a line break.
+func MarshalDocument(value any) ([]byte, error) {
+	document, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	escaped := make([]byte, 0, len(document))
+	// Every one of them stands within a string, since JSON has none outside.
+	for _, r := range string(document) {
+		if r >= 0x7f && r <= 0x9f || r == 0xfffe || r == 0xffff {
+			escaped = fmt.Appendf(escaped, `\u%04x`, r)
+		} else {
+			escaped = utf8.AppendRune(escaped, r)
+		}
+	}
+
+	return escaped, nil
 }
 
 // take takes the old form's members out of object, and puts a scope at each service that states none,
@@ -186,7 +207,7 @@ func (f OldForm) Put(document []byte) ([]byte, error) {
 		}
 	}
 
-	return json.Marshal(object)
+	return MarshalDocument(object)
 }
 
 // Bot is a Bot as the objects routes carry it: interface 1's, and what the old form holds beside it.

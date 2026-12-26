@@ -77,6 +77,9 @@ func (g *gateway) Set(_ context.Context, copies []secret.Copy, errands map[strin
 		if c.Missing != "" {
 			continue
 		}
+		if c.Spent {
+			continue
+		}
 		next[c.Binding.Gateway] = kept{value: string(c.Value), sites: slices.Clone(c.Binding.Sites), llm: c.LLM}
 	}
 	for _, name := range slices.Sorted(maps.Keys(g.held)) {
@@ -186,8 +189,7 @@ func TestGive_KeepsAModelKeyWithItsLLMSettingsAndNoOtherSecret(t *testing.T) {
 
 	assert.Equal(t, map[string]kept{secret.GatewayName(model.ID, "ann"): {
 		value: value, sites: []string{"api.anthropic.com"},
-		llm: &secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-sonnet-5-5", "claude-opus-5-5"},
-			Limits: secret.Limits{TokensPerDay: 1000}},
+		llm: &secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-sonnet-5-5", "claude-opus-5-5"}},
 	}}, g.held)
 }
 

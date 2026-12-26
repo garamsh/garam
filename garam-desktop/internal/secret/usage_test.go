@@ -1,39 +1,107 @@
 package secret_test
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
 var noon = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 
-// The ledger sums each binding's usage by model, keeps the oldest time
-// counted and the last limit reached, and skips an event naming no
-// binding or no model.
+// brokenStore is a store that cannot be read or written while broken.
+type brokenStore struct {
+	secret.UsageStore
+	broken bool
+}
+
+var errStore = errors.New("the store is broken")
+
+func (f *brokenStore) UsedOn(ctx context.Context, day string) (map[string]int64, error) {
+	if f.broken {
+		return nil, errStore
+	}
+	return f.UsageStore.UsedOn(ctx, day)
+}
+
+func (f *brokenStore) CountUsed(ctx context.Context, epoch string, through int64, used []secret.DayTokens) error {
+	if f.broken {
+		return errStore
+	}
+	return f.UsageStore.CountUsed(ctx, epoch, through, used)
+}
+
+// limited is a hub whose model key lets ann and bob use 1000 tokens a
+// day, over a gateway, at now.
+type limited struct {
+	secret.Service
+	t       *testing.T
+	gateway *gateway
+	ledger  *secret.Ledger
+	store   *brokenStore
+	keyring *keyring
+	key     secret.Secret
+	now     time.Time
+	open    func()
+	records int64
+}
+
+func newLimited(t *testing.T) *limited {
+	t.Helper()
+	start, k, repository := restartable(t)
+	h := &limited{t: t, keyring: k, now: noon, store: &brokenStore{UsageStore: repository.(secret.UsageStore)}}
+	h.open = func() {
+		h.gateway, h.ledger = &gateway{held: map[string]kept{}}, secret.NewLedger(h.store)
+		h.Service = start(h.gateway, secret.WithUsage(h.ledger), secret.WithClock(func() time.Time { return h.now }))
+	}
+	h.open()
+	h.key = claude(t, h.Service, "ann", "bob")
+	require.Equal(t, 1000, h.key.Limits.TokensPerDay)
+	return h
+}
+
+// uses has bot use tokens of the key, half of them in, and the limits be
+// held against it.
+func (h *limited) uses(bot, model string, tokens int64) {
+	h.t.Helper()
+	h.records++
+	require.NoError(h.t, h.ledger.Count(h.t.Context(), "e", h.records, []secret.UsageEvent{{Binding: secret.GatewayName(h.key.ID, bot),
+		Model: model, At: h.now, Requests: 1, InputTokens: tokens / 2, OutputTokens: tokens - tokens/2}}))
+	require.NoError(h.t, h.HoldLimits(h.t.Context()))
+}
+
+// has says whether the gateway puts the key in for bot.
+func (h *limited) has(bot string) bool {
+	_, has := h.gateway.held[secret.GatewayName(h.key.ID, bot)]
+	return has
+}
+
+func (h *limited) spent() map[string]bool {
+	h.t.Helper()
+	spent, err := h.Spent(h.t.Context())
+	require.NoError(h.t, err)
+	return spent
+}
+
 func TestLedger_SumsEachBindingsUsageByModel(t *testing.T) {
-	l := secret.NewLedger()
-	l.Add(
-		secret.UsageEvent{Binding: "b1", Model: "claude-opus", At: noon, Requests: 2, InputTokens: 100, OutputTokens: 40},
-		secret.UsageEvent{Binding: "b1", Model: "claude-opus", At: noon.Add(-time.Hour), Requests: 1, InputTokens: 10, OutputTokens: 4, Refused: 1},
-		secret.UsageEvent{Binding: "b1", Model: "claude-haiku", At: noon, Requests: 5},
-		secret.UsageEvent{Binding: "b2", Model: "claude-opus", At: noon, Requests: 7},
-		secret.UsageEvent{Binding: "b1", Model: "claude-opus", At: noon.Add(time.Minute), Reached: true, Limit: "tokensPerDay"},
-		secret.UsageEvent{Binding: "", Model: "claude-opus", Requests: 9},
-		secret.UsageEvent{Binding: "b1", Model: "", Requests: 9},
-	)
-	limitAt := noon.Add(time.Minute)
+	_, _, repository := restartable(t)
+	l := secret.NewLedger(repository.(secret.UsageStore))
+	require.NoError(t, l.Count(t.Context(), "e", 7, []secret.UsageEvent{
+		{Binding: "b1", Model: "claude-opus", At: noon, Requests: 2, InputTokens: 100, OutputTokens: 40},
+		{Binding: "b1", Model: "claude-opus", At: noon.Add(-time.Hour), Requests: 1, InputTokens: 10, OutputTokens: 4, Refused: 1},
+		{Binding: "b1", Model: "claude-haiku", At: noon, Requests: 5},
+		{Binding: "b2", Model: "claude-opus", At: noon, Requests: 7},
+		{Binding: "", Model: "claude-opus", Requests: 9},
+		{Binding: "b1", Model: "", Requests: 9},
+	}))
 	assert.Equal(t, []secret.ModelUsage{
 		{Model: "claude-haiku", Requests: 5, Since: noon},
-		{
-			Model: "claude-opus", Requests: 3, InputTokens: 110, OutputTokens: 44, Refused: 1,
-			Since: noon.Add(-time.Hour), Limit: "tokensPerDay", LimitAt: &limitAt,
-		},
+		{Model: "claude-opus", Requests: 3, InputTokens: 110, OutputTokens: 44, Refused: 1, Since: noon.Add(-time.Hour)},
 	}, l.Of("b1"))
 	assert.Equal(t, []secret.ModelUsage{}, l.Of("b3"), "a binding no event named has no usage")
 }
@@ -41,113 +109,128 @@ func TestLedger_SumsEachBindingsUsageByModel(t *testing.T) {
 // A model key lists, on each bot given it, the usage of that bot's own
 // binding, and nothing where none arrived; another kind lists none.
 func TestList_ShowsEachBotsModelUsageOfAModelKey(t *testing.T) {
-	ledger := secret.NewLedger()
-	secrets, _ := withGateway(t, &gateway{held: map[string]kept{}}, secret.WithUsage(ledger))
-	key, err := secrets.Add(t.Context(), secret.NewSecret{
-		Name: "Claude key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-opus-5-5"},
-	})
-	require.NoError(t, err)
-	require.NoError(t, secrets.Give(t.Context(), key.ID, "ann"))
-	require.NoError(t, secrets.Give(t.Context(), key.ID, "bob"))
-	http := github(t, secrets, "ann")
-	ledger.Add(
-		secret.UsageEvent{Binding: secret.GatewayName(key.ID, "ann"), Model: "claude-opus", At: noon, Requests: 3, InputTokens: 30, OutputTokens: 12},
-		secret.UsageEvent{Binding: secret.GatewayName(http.ID, "ann"), Model: "claude-opus", At: noon, Requests: 99},
-	)
+	h := newLimited(t)
+	http := github(t, h.Service, "ann")
+	h.uses("ann", "claude-opus", 1000)
+	require.NoError(t, h.ledger.Count(t.Context(), "e", 9, []secret.UsageEvent{{Binding: secret.GatewayName(http.ID, "ann"), Model: "m", At: noon, Requests: 99}}))
 
-	listed, err := secrets.List(t.Context())
+	listed, err := h.List(t.Context())
 	require.NoError(t, err)
 	byID := map[string]secret.Secret{}
 	for _, s := range listed {
 		byID[s.ID] = s
 	}
-	require.Len(t, byID[key.ID].Uses, 2)
-	assert.Equal(t, []secret.ModelUsage{{Model: "claude-opus", Requests: 3, InputTokens: 30, OutputTokens: 12, Since: noon}},
-		byID[key.ID].Uses[0].Usage, "ann's binding")
-	assert.Equal(t, []secret.ModelUsage{}, byID[key.ID].Uses[1].Usage, "bob's binding reported nothing")
-	assert.Nil(t, byID[http.ID].Uses[0].Usage, "an HTTP secret carries no model usage")
+	assert.Equal(t, []secret.Use{
+		{Bot: "ann", Spent: true, Usage: []secret.ModelUsage{{Model: "claude-opus", Requests: 1, InputTokens: 500, OutputTokens: 500, Since: noon}}},
+		{Bot: "bob", Usage: []secret.ModelUsage{}},
+	}, byID[h.key.ID].Uses)
+	assert.Equal(t, []secret.Use{{Bot: "ann"}}, byID[http.ID].Uses, "an HTTP secret carries no model usage")
 }
 
-// A bot has used up its day once its own binding reached the limit of
-// tokens a day, until the day is over or the key is given another limit.
-func TestSpent_IsABotThatUsedUpTheTokensOfItsDay(t *testing.T) {
-	assert.Equal(t, connection.LimitTokensPerDay, secret.LimitTokensPerDay)
-	ledger := secret.NewLedger()
-	now := noon
-	secrets, _ := withGateway(t, &gateway{held: map[string]kept{}}, secret.WithUsage(ledger), secret.WithClock(func() time.Time { return now }))
-	key, err := secrets.Add(t.Context(), secret.NewSecret{
-		Name: "Claude key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-opus-5-5"},
-		Limits: secret.Limits{TokensPerDay: 1000},
-	})
-	require.NoError(t, err)
-	for _, bot := range []string{"ann", "bob"} {
-		require.NoError(t, secrets.Give(t.Context(), key.ID, bot))
-	}
-	is := func(want map[string]bool) {
-		t.Helper()
-		got, err := secrets.Spent(t.Context())
+func TestHoldLimits_TakesTheKeyFromABotThatUsedUpItsDay(t *testing.T) {
+	h := newLimited(t)
+	h.uses("ann", "claude-opus", 600)
+	assert.True(t, h.has("ann"))
+	assert.Empty(t, h.spent())
+
+	h.uses("ann", "claude-haiku", 400)
+	assert.False(t, h.has("ann"), "the models count together")
+	assert.True(t, h.has("bob"), "each bot has a day of its own")
+	assert.Equal(t, map[string]bool{"ann": true}, h.spent())
+
+	h.now = time.Date(2026, 12, 14, 23, 59, 59, 0, time.UTC)
+	require.NoError(t, h.HoldLimits(t.Context()))
+	assert.False(t, h.has("ann"))
+	h.now = h.now.Add(time.Second)
+	require.NoError(t, h.HoldLimits(t.Context()))
+	assert.True(t, h.has("ann"), "the day is over")
+	assert.Empty(t, h.spent())
+}
+
+func TestChange_OfALimitHoldsAgainstWhatWasUsedToday(t *testing.T) {
+	h := newLimited(t)
+	h.uses("ann", "claude-opus", 1000)
+	require.False(t, h.has("ann"))
+	for _, c := range []struct {
+		tokens int
+		has    bool
+	}{{1001, true}, {500, false}, {0, true}} {
+		_, err := h.Change(t.Context(), h.key.ID, secret.Change{Name: "Claude", AllowedModels: h.key.AllowedModels, Limits: secret.Limits{TokensPerDay: c.tokens}})
 		require.NoError(t, err)
-		assert.Equal(t, want, got)
+		assert.Equal(t, c.has, h.has("ann"), c.tokens)
+		assert.Equal(t, !c.has, h.spent()["ann"], c.tokens)
 	}
-	reached := func(limit string) {
-		ledger.Add(secret.UsageEvent{Binding: secret.GatewayName(key.ID, "ann"), Model: "claude-opus", At: now, Reached: true, Limit: limit})
-	}
-	is(map[string]bool{})
-	reached(connection.LimitRequestsPerMinute)
-	is(map[string]bool{})
-	reached(connection.LimitTokensPerDay)
-	is(map[string]bool{"ann": true})
-
-	before := now
-	now = now.Add(24 * time.Hour)
-	is(map[string]bool{})
-	now = before
-	is(map[string]bool{"ann": true})
-	_, err = secrets.Change(t.Context(), key.ID, secret.Change{Name: "Claude key", Limits: secret.Limits{TokensPerDay: 2000}, AllowedModels: []string{"claude-opus-5-5"}})
-	require.NoError(t, err)
-	is(map[string]bool{})
-	reached(connection.LimitTokensPerDay)
-	is(map[string]bool{})
-	now = now.Add(time.Second)
-	reached(connection.LimitTokensPerDay)
-	is(map[string]bool{"ann": true})
 }
 
-// What a bot used is counted anew once the app starts again, and what
-// its owner lets it use is as it was until they change it.
-func TestDayLimits_StayAsTheyAreWhereTheCountBeginsAnew(t *testing.T) {
-	open, _, _ := restartable(t)
-	ledger := secret.NewLedger()
-	secrets := open(&gateway{held: map[string]kept{}}, secret.WithUsage(ledger))
-	key, err := secrets.Add(t.Context(), secret.NewSecret{
-		Name: "Claude key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-opus-5-5"},
-		Limits: secret.Limits{TokensPerDay: 1000},
-	})
+// An app that starts again gives its first table without the key.
+func TestSyncGateway_HoldsALimitThatWasUsedUpBeforeTheAppStarted(t *testing.T) {
+	h := newLimited(t)
+	h.uses("ann", "claude-opus", 1000)
+	h.open()
+	require.NoError(t, h.SyncGateway(t.Context()))
+	assert.True(t, h.has("bob"))
+	assert.False(t, h.has("ann"))
+}
+
+// Taking a key out reads no value, so a locked keyring leaves none in.
+func TestHoldLimits_WithALockedKeyringTakesTheKeyOut(t *testing.T) {
+	h := newLimited(t)
+	require.True(t, h.has("ann"))
+	h.keyring.locked = true
+	require.NoError(t, h.ledger.Count(t.Context(), "e", 1, []secret.UsageEvent{{Binding: secret.GatewayName(h.key.ID, "ann"), Model: "m", At: h.now, InputTokens: 1000}}))
+
+	require.ErrorIs(t, h.HoldLimits(t.Context()), secret.ErrKeyringLocked)
+
+	assert.False(t, h.has("ann"))
+	assert.True(t, h.has("bob"))
+}
+
+func TestHoldLimits_KeepsTheGatewayAsItIsWhereWhatWasUsedCannotBeRead(t *testing.T) {
+	h := newLimited(t)
+	h.uses("ann", "claude-opus", 1000)
+	h.store.broken = true
+
+	require.ErrorIs(t, h.HoldLimits(t.Context()), errStore)
+	require.NoError(t, h.FollowErrands(t.Context()))
+
+	assert.False(t, h.has("ann"), "it was known to be spent")
+	assert.True(t, h.has("bob"))
+	assert.True(t, h.ledger.Unread())
+}
+
+func TestList_SaysOfAKeyWithALimitThatItsUseWasNotRead(t *testing.T) {
+	h := newLimited(t)
+	free, err := h.Add(t.Context(), secret.NewSecret{Name: "Free", Value: value, Kind: secret.KindModel, Provider: secret.ProviderOpenAI, AllowedModels: []string{"m"}})
 	require.NoError(t, err)
-	require.NoError(t, secrets.Give(t.Context(), key.ID, "ann"))
+	unread := func() map[string]bool {
+		listed, err := h.List(t.Context())
+		require.NoError(t, err)
+		said := map[string]bool{}
+		for _, s := range listed {
+			said[s.ID] = s.Unread
+		}
+		return said
+	}
+	assert.Equal(t, map[string]bool{h.key.ID: false, free.ID: false}, unread())
+	h.ledger.Read(errStore)
+	assert.Equal(t, map[string]bool{h.key.ID: true, free.ID: false}, unread())
+	h.ledger.Read(nil)
+	assert.Equal(t, map[string]bool{h.key.ID: false, free.ID: false}, unread())
+}
+
+func TestDayLimits_NamesTheKeysOfABotThatHaveOne(t *testing.T) {
+	h := newLimited(t)
+	require.NoError(t, h.TakeBack(t.Context(), h.key.ID, "bob"))
 	is := func(bot, want string) {
 		t.Helper()
-		got, err := secrets.DayLimits(t.Context(), bot)
+		got, err := h.DayLimits(t.Context(), bot)
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
 	}
-	ledger.Add(secret.UsageEvent{Binding: secret.GatewayName(key.ID, "ann"), Model: "claude-opus", At: time.Now(), Reached: true, Limit: connection.LimitTokensPerDay})
-	spent, err := secrets.Spent(t.Context())
-	require.NoError(t, err)
-	require.True(t, spent["ann"])
-	is("ann", key.ID+"=1000")
+	is("ann", h.key.ID+"=1000")
 	is("bob", "")
-
-	secrets = open(&gateway{held: map[string]kept{}}, secret.WithUsage(secret.NewLedger()))
-	spent, err = secrets.Spent(t.Context())
-	require.NoError(t, err)
-	assert.False(t, spent["ann"])
-	is("ann", key.ID+"=1000")
-
-	for limits, want := range map[secret.Limits]string{
-		{TokensPerDay: 1000, RequestsPerMinute: 5}: key.ID + "=1000", {TokensPerDay: 2000}: key.ID + "=2000", {}: "",
-	} {
-		_, err = secrets.Change(t.Context(), key.ID, secret.Change{Name: "Claude key", Limits: limits, AllowedModels: []string{"claude-opus-5-5"}})
+	for limits, want := range map[secret.Limits]string{{TokensPerDay: 2000}: h.key.ID + "=2000", {}: ""} {
+		_, err := h.Change(t.Context(), h.key.ID, secret.Change{Name: "Claude", Limits: limits, AllowedModels: h.key.AllowedModels})
 		require.NoError(t, err)
 		is("ann", want)
 	}

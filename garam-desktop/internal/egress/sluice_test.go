@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -74,8 +73,8 @@ func ask(t *testing.T, dir, bot, name, placeholder string) (int, string) {
 // gateway carries ends there.
 const modelSite = "model.invalid"
 
-func modelKey(bot string, limits secret.Limits) secret.Copy {
-	return secret.Copy{Bot: bot, Value: "made-up", LLM: &secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"m"}, Limits: limits},
+func modelKey(bot string) secret.Copy {
+	return secret.Copy{Bot: bot, Value: "made-up", LLM: &secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"m"}},
 		Binding: secret.Binding{Secret: "claude", Gateway: secret.GatewayName("claude", bot), Model: secret.ProviderAnthropic,
 			Placeholder: secret.StandIn("claude", bot), Sites: []string{modelSite}}}
 }
@@ -89,7 +88,7 @@ func httpSecret(id, bot string, sites ...string) secret.Copy {
 // has, which the key's own is wherever no other secret is for it.
 func TestSluice_CarriesAModelKeysRequestForABotWithNoOtherSecret(t *testing.T) {
 	dir := sluice(t)
-	key := modelKey("ann", secret.Limits{})
+	key := modelKey("ann")
 	setAll(t, egress.New(dir), []secret.Copy{key})
 
 	status, said := ask(t, dir, "ann", key.Binding.Gateway, key.Binding.Placeholder)
@@ -100,7 +99,7 @@ func TestSluice_CarriesAModelKeysRequestForABotWithNoOtherSecret(t *testing.T) {
 
 func TestSluice_TakesNoOtherSecretOfTheBotAtTheModelsListener(t *testing.T) {
 	dir := sluice(t)
-	key, same, other := modelKey("ann", secret.Limits{}), httpSecret("same", "ann", modelSite), httpSecret("other", "ann", "other.invalid")
+	key, same, other := modelKey("ann"), httpSecret("same", "ann", modelSite), httpSecret("other", "ann", "other.invalid")
 	setAll(t, egress.New(dir), []secret.Copy{key, same, other})
 
 	for _, s := range []secret.Copy{same, other} {
@@ -113,44 +112,54 @@ func TestSluice_TakesNoOtherSecretOfTheBotAtTheModelsListener(t *testing.T) {
 	assert.Equal(t, http.StatusBadGateway, status, said)
 }
 
-// What an errand uses is counted against its bot's limits: the gateway
-// counts by the socket a request comes to.
-func TestSluice_CountsAnErrandsRequestsAgainstItsBotsLimit(t *testing.T) {
+// A key that is spent for the day is put in for no request of the bot's
+// nor of its errands', while the bot keeps the rest of what it has.
+func TestSluice_PutsInNoModelKeyThatIsSpentForTheDay(t *testing.T) {
 	dir := sluice(t)
-	key := modelKey("ann", secret.Limits{RequestsPerMinute: 2})
-	others := modelKey("bob", secret.Limits{RequestsPerMinute: 2})
-	set := func() {
-		left, err := egress.New(dir).Set(t.Context(), []secret.Copy{key, others},
-			map[string][]string{"ann": {"errand-1", "errand-2"}, "bob": {"errand-3"}})
-		require.NoError(t, err)
-		require.Empty(t, left)
-	}
-	as := func(bot string) int {
+	key, others, mail := modelKey("ann"), modelKey("bob"), httpSecret("mail", "ann", "mail.invalid")
+	as := func(bot string, key secret.Copy) int {
 		status, _ := ask(t, dir, bot, key.Binding.Gateway, key.Binding.Placeholder)
 		return status
 	}
-	// The gateway's minute is the clock's, and the requests are to be in
-	// one.
-	if left := time.Until(time.Now().Truncate(time.Minute).Add(time.Minute)); left < 5*time.Second {
-		time.Sleep(left)
+	models := func() []egresssocket.Model {
+		listed, err := egresssocket.ReadModels(dir, "ann")
+		require.NoError(t, err)
+		return listed
+	}
+	set := func() {
+		left, err := egress.New(dir).Set(t.Context(), []secret.Copy{key, others, mail}, map[string][]string{"ann": {"errand-1"}})
+		require.NoError(t, err)
+		require.Empty(t, left)
 	}
 	set()
+	before := models()
+	require.Len(t, before, 1)
+	require.Equal(t, http.StatusBadGateway, as("ann", key), "control: the key is put in")
+	require.Equal(t, http.StatusBadGateway, as("errand-1", key))
 
-	require.Equal(t, http.StatusBadGateway, as("ann"))
-	require.Equal(t, http.StatusBadGateway, as("errand-1"))
+	key.Spent = true
 	set()
 
-	for _, bot := range []string{"errand-1", "errand-2", "ann"} {
-		assert.Equal(t, http.StatusTooManyRequests, as(bot), bot)
-	}
-	assert.Equal(t, http.StatusNotFound, as("errand-3"), "the errand of another bot has nothing of this one's")
-	status, _ := ask(t, dir, "errand-3", others.Binding.Gateway, others.Binding.Placeholder)
-	assert.Equal(t, http.StatusBadGateway, status)
+	assert.Equal(t, http.StatusNotFound, as("ann", key))
+	assert.Equal(t, http.StatusNotFound, as("errand-1", key))
+	assert.Equal(t, http.StatusBadGateway, as("bob", others))
+	assert.Equal(t, before, models(), "the daemon runs the bot as before")
+	hosts, err := egresssocket.ReadHosts(dir, "ann")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"mail.invalid"}, hosts)
+
+	mail.Bot, mail.Binding = "bob", httpSecret("mail", "bob", "mail.invalid").Binding
+	set()
+	assert.Equal(t, http.StatusNotFound, as("ann", key), "it is all the bot was given")
+
+	key.Spent = false
+	set()
+	assert.Equal(t, http.StatusBadGateway, as("ann", key))
 }
 
 func TestSluice_GivesAnErrandItsBotsModelKeyAndNothingElse(t *testing.T) {
 	dir := sluice(t)
-	key, same, other := modelKey("ann", secret.Limits{}), httpSecret("same", "ann", modelSite), httpSecret("other", "ann", "other.invalid")
+	key, same, other := modelKey("ann"), httpSecret("same", "ann", modelSite), httpSecret("other", "ann", "other.invalid")
 	g := egress.New(dir)
 	require.NoError(t, g.SetApps(t.Context(), []egress.App{{Bot: "ann", Registration: "R", Organization: "acme", Connection: "mail",
 		Hosts: []string{"mail.invalid"}}}))
@@ -186,7 +195,7 @@ func TestSluice_GivesAnErrandItsBotsModelKeyAndNothingElse(t *testing.T) {
 // reaches its bot's by then or none.
 func TestSluice_AnErrandFollowsItsBotsSocket(t *testing.T) {
 	dir := gatewayDir(t)
-	key := modelKey("ann", secret.Limits{})
+	key := modelKey("ann")
 	reach := func(bot string) error {
 		conn, err := net.Dial("unix", egresssocket.LLM(dir, bot))
 		if err == nil {
@@ -197,13 +206,13 @@ func TestSluice_AnErrandFollowsItsBotsSocket(t *testing.T) {
 	for range 2 {
 		stop := sluiceIn(t, dir)
 		for range 2 {
-			left, err := egress.New(dir).Set(t.Context(), []secret.Copy{key, modelKey("bob", secret.Limits{})}, map[string][]string{"ann": {"errand-1"}})
+			left, err := egress.New(dir).Set(t.Context(), []secret.Copy{key, modelKey("bob")}, map[string][]string{"ann": {"errand-1"}})
 			require.NoError(t, err)
 			require.Empty(t, left)
 			status, _ := ask(t, dir, "errand-1", key.Binding.Gateway, key.Binding.Placeholder)
 			assert.Equal(t, http.StatusBadGateway, status)
 			// The bot's key is taken back and given again.
-			left, err = egress.New(dir).Set(t.Context(), []secret.Copy{modelKey("bob", secret.Limits{})}, map[string][]string{"ann": {"errand-1"}})
+			left, err = egress.New(dir).Set(t.Context(), []secret.Copy{modelKey("bob")}, map[string][]string{"ann": {"errand-1"}})
 			require.NoError(t, err)
 			require.Empty(t, left)
 			require.Error(t, reach("errand-1"))

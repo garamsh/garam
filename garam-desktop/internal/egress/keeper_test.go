@@ -192,7 +192,7 @@ const carried = "did not resolve"
 
 func TestKeeper_GoesOnWhileTheAppIsReplaced(t *testing.T) {
 	p := newPC(t, soon)
-	key := modelKey("ann", secret.Limits{})
+	key := modelKey("ann")
 	before := p.kept(0)
 	assert.False(t, before.up())
 	before.serves(key)
@@ -225,7 +225,7 @@ func TestKeeper_GoesOnWhileTheAppIsReplaced(t *testing.T) {
 
 func TestKeeper_AnotherReleaseOfTheGatewayStartsBesideTheOneInUse(t *testing.T) {
 	p := newPC(t, soon)
-	key := modelKey("ann", secret.Limits{})
+	key := modelKey("ann")
 	before := p.kept(0)
 	before.up()
 	before.serves(key)
@@ -264,7 +264,7 @@ func TestKeeper_AnotherReleaseOfTheGatewayStartsBesideTheOneInUse(t *testing.T) 
 
 func TestKeeper_WhatWasTakenBackIsLeftToNoConnection(t *testing.T) {
 	p := newPC(t, soon)
-	ann, bob := modelKey("ann", secret.Limits{}), modelKey("bob", secret.Limits{})
+	ann, bob := modelKey("ann"), modelKey("bob")
 	before := p.kept(0)
 	before.up()
 	before.serves(ann, bob)
@@ -289,7 +289,7 @@ func TestKeeper_WhatWasTakenBackIsLeftToNoConnection(t *testing.T) {
 // its own gateway none.
 func (p *pc) left(release int) (now *app, ann, bob secret.Copy, bots [2]*open) {
 	p.t.Helper()
-	ann, bob = modelKey("ann", secret.Limits{}), modelKey("bob", secret.Limits{})
+	ann, bob = modelKey("ann"), modelKey("bob")
 	before := p.kept(0)
 	before.up()
 	before.serves(ann, bob)
@@ -390,12 +390,34 @@ func TestDrop_WhereTheGatewayDoesNotRunEndsTheOneBefore(t *testing.T) {
 	p.refuses(bots[0], ann)
 }
 
+// A key that is used up for the day is left to no gateway of before
+// either, where the one in use is gone.
+func TestSet_WhereTheGatewayDoesNotRunLeavesASpentKeyToNone(t *testing.T) {
+	p := newPC(t, soon)
+	now, ann, bob, bots := p.left(1)
+	g := egress.New(now.Dir())
+	setAll(t, g, []secret.Copy{ann, bob})
+	now.end()
+	require.NoError(t, p.unit("", now.Dir())(t.Context(), "stop"))
+	require.Eventually(t, func() bool { return p.running() == 1 }, soon, step)
+	_, err := g.Set(t.Context(), []secret.Copy{ann, bob}, nil)
+	require.Error(t, err)
+	_, err = bots[0].asks(ann)
+	require.NoError(t, err, "control: the one before grants what the bots have")
+
+	ann.Spent = true
+	_, err = g.Set(t.Context(), []secret.Copy{ann, bob}, nil)
+
+	require.Error(t, err)
+	p.refuses(bots[0], ann)
+}
+
 // A process of a bot's reads the CA it trusts as it starts.
 func TestDrop_ByAnAppThatGaveNothingLeavesEachBotItsCA(t *testing.T) {
 	for name, release := range map[string]int{"the same gateway": 0, "another release of it": 1} {
 		t.Run(name, func(t *testing.T) {
 			p := newPC(t, soon)
-			gh, bob := httpSecret("gh", "ann", "api.github.com"), modelKey("bob", secret.Limits{})
+			gh, bob := httpSecret("gh", "ann", "api.github.com"), modelKey("bob")
 			before := p.kept(0)
 			before.up()
 			before.serves(gh, bob)
@@ -419,10 +441,9 @@ func TestDrop_ByAnAppThatGaveNothingLeavesEachBotItsCA(t *testing.T) {
 }
 
 func TestKeeper_ANarrowerModelKeyIsLeftToNoConnection(t *testing.T) {
-	wide := modelKey("ann", secret.Limits{TokensPerDay: 1000})
+	wide := modelKey("ann")
 	for name, narrow := range map[string]func(*secret.LLM){
 		"fewer models": func(l *secret.LLM) { l.AllowedModels = []string{"other"} },
-		"lower limits": func(l *secret.LLM) { l.Limits.TokensPerDay = 10 },
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := newPC(t, soon)
@@ -450,6 +471,39 @@ func TestKeeper_ANarrowerModelKeyIsLeftToNoConnection(t *testing.T) {
 	}
 }
 
+// A gateway that an app before ADR-0444 filled holds the owner's limits
+// itself, and its bots go on through it.
+func TestKeeper_AGatewayOfBeforeThatHoldsALimitIsLeftToItsConnections(t *testing.T) {
+	p := newPC(t, soon)
+	key := modelKey("ann")
+	before := p.kept(0)
+	before.up()
+	before.serves(key)
+	bot := p.open("ann")
+	_, err := bot.asks(key)
+	require.NoError(t, err)
+	before.end()
+	require.NoError(t, before.Leave())
+	file := filepath.Join(before.Dir(), "granted")
+	raw, err := os.ReadFile(file) //nolint:gosec // the test's folder
+	require.NoError(t, err)
+	none := " limits anthropic 0 0"
+	require.Contains(t, string(raw), none, "an app of before reads that this gateway holds no limit")
+	require.NoError(t, os.WriteFile(file, []byte(strings.ReplaceAll(string(raw), none, " limits anthropic 60 1000")), 0o600))
+
+	next := p.kept(1)
+	next.up()
+	next.serves(key)
+	_, err = bot.asks(key)
+	require.NoError(t, err)
+	assert.Equal(t, 2, p.running())
+
+	key.Spent = true
+	next.serves(key)
+	_, err = bot.asks(key)
+	require.Error(t, err, "a key that is spent for the day is left to no connection")
+}
+
 // An app of a release without a keeper listens for tokens at the path
 // where the keeper did.
 func TestKeeper_ThatEndsLeavesTheSocketOfTheAppThatListensNow(t *testing.T) {
@@ -473,7 +527,7 @@ func TestRunner_WhereASocketsPathIsTooLongForAGenerationTheGatewayIsTheApps(t *t
 	room := 103 - len(egresssocket.Proxy("", ""))
 	p.home = filepath.Join(p.home, strings.Repeat("h", room-len(p.home)-2))
 	require.NoError(t, os.MkdirAll(p.home, 0o700))
-	key := modelKey("ann", secret.Limits{})
+	key := modelKey("ann")
 	one := p.app(0, nil)
 	assert.Equal(t, p.home, one.Dir())
 	one.up()
@@ -533,7 +587,7 @@ func TestKeeper_HoldsAQuestionForATokenUntilAnAppAnswers(t *testing.T) {
 
 func TestRunner_WhereNoKeeperStartsTheGatewayEndsWithTheApp(t *testing.T) {
 	p := newPC(t, soon)
-	key := modelKey("ann", secret.Limits{})
+	key := modelKey("ann")
 	for name, unit := range map[string]func(context.Context, string) error{
 		"no launcher": nil,
 		"no unit": func(_ context.Context, verb string) error {

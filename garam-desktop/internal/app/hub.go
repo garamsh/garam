@@ -322,9 +322,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	recorder.material = handled
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
-	// The model usage the egress gateway records is kept in memory, read
-	// from the gateway's records while the app runs (bot ADR 0096).
-	ledger := secret.NewLedger()
+	// The model usage the egress gateway records is read from its records
+	// while the app runs (bot ADR 0096), and the tokens of the day are
+	// kept, which hold the owner's limits (ADR-0444).
+	ledger := secret.NewLedger(secretRepository)
 	gatewayOpts := []secret.Option{secret.WithUsage(ledger)}
 	var gateway *egress.Gateway
 	if parts.EgressDir != "" {
@@ -421,7 +422,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}, parts.Now)
 	asking.service = cards
 	toolOptions = append(toolOptions, bottool.WithCards(cards))
-	usage := llmUsageOf(gateway, ledger)
+	usage := llmUsageOf(gateway, ledger, secrets)
 	var errands *errand.Service
 	var served []bottooldaemon.Option
 	if parts.Errands != nil {
@@ -516,11 +517,12 @@ func (a automationTasks) Permits(ctx context.Context, task, tool string) (bool, 
 	return a.automations.Permits(ctx, m.Automation, tool)
 }
 
-// llmUsageOf is the reading of gateway's records into ledger, and nil
-// where the hub runs no gateway.
-func llmUsageOf(gateway *egress.Gateway, ledger *secret.Ledger) *LLMUsage {
+// llmUsageOf is the reading of gateway's records into ledger, which
+// secrets holds its limits against, and nil where the hub runs no
+// gateway.
+func llmUsageOf(gateway *egress.Gateway, ledger *secret.Ledger, secrets secret.Service) *LLMUsage {
 	if gateway == nil {
 		return nil
 	}
-	return NewLLMUsage(gateway, ledger, slog.Default().With("component", "llm-usage"))
+	return NewLLMUsage(gateway, ledger, secrets.HoldLimits, slog.Default().With("component", "llm-usage"))
 }

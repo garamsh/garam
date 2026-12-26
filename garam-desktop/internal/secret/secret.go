@@ -79,8 +79,9 @@ func (p Provider) host() string {
 // Limits are what the owner lets one bot use of a model key. Zero is no
 // limit. They are the owner's own, for their own bot, and no plan limit.
 type Limits struct {
-	RequestsPerMinute int `json:"requestsPerMinute"`
-	TokensPerDay      int `json:"tokensPerDay"`
+	// TokensPerDay are the tokens in and out, of every model together,
+	// on a day by UTC (ADR-0444).
+	TokensPerDay int `json:"tokensPerDay"`
 }
 
 // Secret is one of the owner's secrets. It never holds the value.
@@ -103,6 +104,9 @@ type Secret struct {
 	Sites []string `json:"sites"`
 	// Uses are the bots given the secret, in identifier order.
 	Uses []Use `json:"uses"`
+	// Unread is a model key with a limit of a day whose use could not be
+	// read, so that the limit may not hold now.
+	Unread bool `json:"unread"`
 }
 
 // Use is one bot given a secret, which it holds a stand-in of and never
@@ -110,10 +114,13 @@ type Secret struct {
 type Use struct {
 	Bot string `json:"bot"`
 	// Usage is, for a model key, what the bot used of each model through
-	// it as mvmd's LLM gateway reported it, none where no report came,
+	// it as the egress gateway reported it, none where no report came,
 	// and nil for a secret of another kind. It is information only and
 	// never counted in a plan limit.
 	Usage []ModelUsage `json:"usage"`
+	// Spent says that the bot used up the tokens it may use of the key
+	// today, so its requests get no key until the day is over.
+	Spent bool `json:"spent"`
 }
 
 // NewSecret is what the owner gives to add a secret. Value goes only to

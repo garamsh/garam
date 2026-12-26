@@ -341,6 +341,109 @@ func TestSyncGateway_WithALockedKeyringEmptiesTheGatewayOfWhatIsDeniedNow(t *tes
 	assert.Equal(t, []int{2, 2}, holds)
 }
 
+// The gateway of before still has its table where the first of this
+// app's did not reach it.
+func TestSyncGateway_WhoseTableWasNotTakenEmptiesTheGatewayOfWhatIsDeniedNow(t *testing.T) {
+	p := placeOf(t)
+	open, k, _ := restartable(t)
+	key := claude(t, open(p.gateway), "ann", "bob")
+	require.NoError(t, open(p.gateway).SyncGateway(t.Context()))
+	other := open(&gateway{})
+	require.NoError(t, other.TakeBack(t.Context(), key.ID, "ann"), "it knows nothing of this gateway")
+	require.Len(t, p.holds(), 2)
+
+	next := open(egress.New(p.dir))
+	p.refuses.Store(true)
+	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrGateway)
+	p.refuses.Store(false)
+	k.locked = true
+	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrKeyringLocked)
+	assert.Empty(t, p.holds())
+}
+
+// Nothing counts as denied before its organization was asked, whatever
+// the syncs before came to, and the sync is tried again until it was.
+func TestSyncGateway_WithALockedKeyringTakesNoUseThatWasNotAskedAboutForDenied(t *testing.T) {
+	for name, before := range map[string]func(*testing.T, *place, secret.Service){
+		"the gateway did not answer": func(t *testing.T, p *place, s secret.Service) {
+			p.off.Store(true)
+			require.ErrorIs(t, s.SyncGateway(t.Context()), secret.ErrGateway)
+			p.off.Store(false)
+		},
+		"the decisions were forgotten": func(t *testing.T, _ *place, s secret.Service) {
+			require.ErrorIs(t, s.SyncGateway(t.Context()), secret.ErrKeyringLocked)
+			s.ForgetDecisions()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := placeOf(t)
+			open, k, _ := restartable(t)
+			var mu sync.Mutex
+			var holds []int
+			check := secret.WithCheck(func(context.Context, string, string) (bool, time.Time, error) {
+				mu.Lock()
+				defer mu.Unlock()
+				if p.table.Load() != nil {
+					holds = append(holds, len(p.holds()))
+				}
+				return true, time.Now().Add(time.Hour), nil
+			})
+			governs := secret.WithOrganizations(members{"ann"}.decides)
+			first := open(p.gateway, check, governs)
+			claude(t, first, "ann", "bob")
+			github(t, first, "ann")
+			require.NoError(t, open(p.gateway, check, governs).SyncGateway(t.Context()))
+			require.Len(t, p.holds(), 2)
+			k.locked = true
+			next := open(egress.New(p.dir), check, governs)
+			before(t, p, next)
+			require.ErrorIs(t, next.FollowErrands(t.Context()), secret.ErrKeyringLocked)
+			assert.True(t, next.GatewayBehind())
+			holds = nil
+			require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrKeyringLocked)
+			assert.Equal(t, []int{2, 2, 2}, holds)
+			assert.Len(t, p.holds(), 2)
+			assert.False(t, next.GatewayBehind())
+		})
+	}
+}
+
+// A sync that asked nothing counts as one that did for no later one.
+func TestSyncGateway_ThatReachedNoGatewayLeavesTheUsesToBeAskedAbout(t *testing.T) {
+	p := placeOf(t)
+	open, k, _ := restartable(t)
+	check := secret.WithCheck(func(context.Context, string, string) (bool, time.Time, error) {
+		return true, time.Now().Add(time.Hour), nil
+	})
+	key := claude(t, open(p.gateway, check), "ann", "bob")
+	k.locked = true
+	next := open(egress.New(p.dir), check)
+	require.NoError(t, next.TakeBack(t.Context(), key.ID, "ann"))
+	p.off.Store(true)
+	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrGateway)
+	p.off.Store(false)
+	require.ErrorIs(t, next.FollowErrands(t.Context()), secret.ErrKeyringLocked)
+	assert.True(t, next.GatewayBehind())
+	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrKeyringLocked)
+	assert.False(t, next.GatewayBehind())
+}
+
+// A gateway that does not run now is not the only one that may have it.
+func TestTakeBack_OfACopyThatMayStayFailsThoughNoGatewayIsReady(t *testing.T) {
+	g := &gateway{held: map[string]kept{}}
+	f := &stuck{Gateway: g}
+	secrets, _ := withGateway(t, f)
+	added := github(t, secrets, "ann")
+	g.off, f.stuck = true, true
+	require.ErrorIs(t, secrets.TakeBack(t.Context(), added.ID, "ann"), secret.ErrGateway)
+	assert.True(t, secrets.GatewayBehind())
+	require.ErrorIs(t, secrets.SyncGateway(t.Context()), secret.ErrGateway)
+	assert.True(t, secrets.GatewayBehind())
+	f.stuck = false
+	require.NoError(t, secrets.SyncGateway(t.Context()))
+	assert.False(t, secrets.GatewayBehind())
+}
+
 // A gateway given no copy since the start holds none to take back.
 func TestTakeBack_WithAKeyringLockedSinceTheStartIsDone(t *testing.T) {
 	p := placeOf(t)

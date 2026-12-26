@@ -361,6 +361,63 @@ func TestLeave_EndsWhatTheAppBeforeGaveWhereABotMayNotHaveAllOfIt(t *testing.T) 
 	}
 }
 
+func TestLeave_CountsNoTableThatTheGatewayDidNotTake(t *testing.T) {
+	p := newPC(t, soon)
+	now, ann, bob, bots := p.left(0)
+	g := egress.New(now.Dir())
+	ended, end := context.WithCancel(t.Context())
+	end()
+	_, err := g.Set(ended, []secret.Copy{bob}, nil)
+	require.Error(t, err)
+	require.NoError(t, g.Leave(t.Context(), []string{bob.Binding.Gateway}))
+	p.refuses(bots[0], ann)
+}
+
+// The gateway in use can be gone while a bot is at the one before.
+func TestDrop_WhereTheGatewayDoesNotRunEndsTheOneBefore(t *testing.T) {
+	p := newPC(t, soon)
+	now, ann, bob, bots := p.left(1)
+	g := egress.New(now.Dir())
+	setAll(t, g, []secret.Copy{ann, bob})
+	_, err := bots[0].asks(ann)
+	require.NoError(t, err, "control: both grant the same")
+	now.end()
+	require.NoError(t, p.unit("", now.Dir())(t.Context(), "stop"))
+	require.Eventually(t, func() bool { return p.running() == 1 }, soon, step)
+	dropped, err := g.Drop(t.Context(), "claude", "ann")
+	require.NoError(t, err)
+	assert.False(t, dropped)
+	p.refuses(bots[0], ann)
+}
+
+// A process of a bot's reads the CA it trusts as it starts.
+func TestDrop_ByAnAppThatGaveNothingLeavesEachBotItsCA(t *testing.T) {
+	for name, release := range map[string]int{"the same gateway": 0, "another release of it": 1} {
+		t.Run(name, func(t *testing.T) {
+			p := newPC(t, soon)
+			gh, bob := httpSecret("gh", "ann", "api.github.com"), modelKey("bob", secret.Limits{})
+			before := p.kept(0)
+			before.up()
+			before.serves(gh, bob)
+			had, err := egresssocket.ReadCA(p.home, "ann")
+			require.NoError(t, err)
+			require.NotEmpty(t, had)
+			before.end()
+			require.NoError(t, before.Leave())
+			now := p.kept(release)
+			now.up()
+			for range 2 {
+				_, err := egress.New(now.Dir()).Drop(t.Context(), "claude", "bob")
+				require.NoError(t, err)
+			}
+			now.serves(gh)
+			has, err := egresssocket.ReadCA(p.home, "ann")
+			require.NoError(t, err)
+			assert.Equal(t, had, has)
+		})
+	}
+}
+
 func TestKeeper_ANarrowerModelKeyIsLeftToNoConnection(t *testing.T) {
 	wide := modelKey("ann", secret.Limits{TokensPerDay: 1000})
 	for name, narrow := range map[string]func(*secret.LLM){

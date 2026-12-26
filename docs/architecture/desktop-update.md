@@ -273,7 +273,10 @@ the task has ended (interface 12's STOP-10).
   put its table yet, as where the keyring is locked. Where a secret is
   taken back meanwhile, or an organization denies one, it empties
   `sluice` and ends each other generation that grants it. The bots have
-  their secrets again with its first table.
+  their secrets again with its first table, and the CA of each stays, so
+  a process of a bot's that runs trusts the gateway still. Taking back
+  answers that it failed, and is tried again each minute, where a
+  gateway may hold the secret still.
 - **A bot reaches the gateway in use and no other thing of it.** The
   runner outside the sandbox opens the connection, to the socket of that
   bot. The folder of the generations, with its keys and control sockets,
@@ -923,6 +926,9 @@ seen, and no account is used.
 - **Back to that release** while the keeper of the version after waits
   for its next app: once the keeper is gone, the app of before answers
   the gateway's questions for a token at the path the keeper had.
+- **A secret taken back over a gateway that another app filled:** the
+  bot's requests are refused, and a program of its that runs all the
+  while trusts the gateway still once the app has put its table.
 - **The administrator's password:** a session away from the PC's screen
   is told of the package, and one at the screen is asked once and gets
   the version.

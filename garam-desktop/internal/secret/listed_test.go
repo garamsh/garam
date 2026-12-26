@@ -5,6 +5,7 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"os"
@@ -32,6 +33,8 @@ type place struct {
 	dir        string
 	gateway    *egress.Gateway
 	off, dying atomic.Bool
+	// refuses has it take no table.
+	refuses atomic.Bool
 	// table is the last one it took.
 	table atomic.Pointer[egressapi.Table]
 }
@@ -72,6 +75,9 @@ func placeOf(t *testing.T) *place {
 		err := json.NewDecoder(r.Body).Decode(&table)
 		if err == nil {
 			_, err = table.Check()
+		}
+		if err == nil && p.refuses.Load() {
+			err = errors.New("it is refused")
 		}
 		if err != nil {
 			w.WriteHeader(http.StatusBadRequest)
@@ -151,6 +157,7 @@ func TestGive_AKeyTheDaemonIsNotToldOfLeavesTheListsIncomplete(t *testing.T) {
 			secrets, k := withGateway(t, p.gateway)
 			key := claude(t, secrets)
 			require.True(t, p.listed(t), "no bot was given a key")
+			require.NoError(t, secrets.SyncGateway(t.Context()), "as the app's start does")
 
 			tt.breaks(p, k)
 			err := secrets.Give(t.Context(), key.ID, "ann")

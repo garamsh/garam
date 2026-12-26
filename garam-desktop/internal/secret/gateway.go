@@ -39,11 +39,12 @@ type Gateway interface {
 	// its limits, and with none of its other secrets.
 	Set(ctx context.Context, copies []Copy, errands map[string][]string) (LeftOut, error)
 	// Drop takes the copy of the secret id for bot out of those Set was
-	// last given, and leaves the others as they are. It is false where
-	// Set was given none yet: every copy an app before this one gave is
-	// then forgotten, until the next Set.
+	// last given, and leaves the others as they are. It is false where the
+	// gateway does not run and so holds none, and where Set was given none
+	// yet: every copy an app before this one gave is then forgotten, until
+	// the next Set. An error says that a gateway may hold the copy still.
 	Drop(ctx context.Context, id, bot string) (bool, error)
-	// Leave leaves a gateway that Set was given nothing for the copies an
+	// Leave leaves a gateway that took no table of Set's yet the copies an
 	// app before this one gave it, where each is one of names, a
 	// GatewayName each. Where one is not, every copy is forgotten.
 	Leave(ctx context.Context, names []string) error
@@ -351,11 +352,13 @@ func (s *service) stands(u use) answer {
 }
 
 // questions are the uses to ask the permission check about: near are
-// those it answers on this PC, and far those of the bots an organization
-// decides for. turn is when they are asked.
+// those it answers on this PC, and far those of the bots an
+// organization decides for. turn is when they are asked, and whole says
+// that they are all there are.
 type questions struct {
 	near, far []use
 	turn      int
+	whole     bool
 }
 
 // questionsOf are the questions about the uses of the secret id, of
@@ -460,7 +463,7 @@ func (s *service) ForgetDecisions() {
 	s.step.Lock()
 	defer s.step.Unlock()
 	s.turn++
-	s.forgotten = s.turn
+	s.forgotten, s.asked = s.turn, false
 	maps.DeleteFunc(s.answers, func(_ use, a answer) bool { return !a.until.IsZero() })
 	s.behind.Store(true)
 }
@@ -481,9 +484,9 @@ func (s *service) end(id, bot string) {
 // keyring does not answer.
 func (s *service) SyncGateway(ctx context.Context) error {
 	q := s.toAsk(ctx)
-	left, err := s.askAndSync(ctx, q.near, q.turn, len(q.far) == 0)
+	left, err := s.askAndSync(ctx, q.near, q.turn, q.whole && len(q.far) == 0)
 	if len(q.far) > 0 {
-		left, err = s.askAndSync(ctx, q.far, q.turn, true)
+		left, err = s.askAndSync(ctx, q.far, q.turn, q.whole)
 	}
 	if err != nil {
 		return err
@@ -498,7 +501,7 @@ func (s *service) askAndSync(ctx context.Context, uses []use, turn int, last boo
 	s.step.Lock()
 	defer s.step.Unlock()
 	s.note(answers)
-	s.asked = s.asked || last
+	s.asked = s.asked || last && turn > s.forgotten
 	return s.sync(ctx)
 }
 
@@ -519,6 +522,7 @@ func (s *service) toAsk(ctx context.Context) questions {
 	if err != nil {
 		return questions{turn: q.turn}
 	}
+	q.whole = true
 	return q
 }
 
@@ -571,6 +575,10 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 		return nil, gatewayFailed(err)
 	}
 	if !ready {
+		// The gateway of an app before may run still.
+		if err := s.dropDenied(ctx); err != nil {
+			return nil, err
+		}
 		if again, err = s.modelKeyGiven(ctx); err != nil || again {
 			return nil, err
 		}
@@ -581,7 +589,8 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	all, err := s.copies(ctx)
 	if err != nil {
 		stayed := s.dropDenied(ctx)
-		again = stayed != nil
+		// What was not asked about yet may be denied.
+		again = stayed != nil || !s.asked
 		return nil, errors.Join(err, stayed)
 	}
 	// One that a table the gateway did not take leaves out may be there

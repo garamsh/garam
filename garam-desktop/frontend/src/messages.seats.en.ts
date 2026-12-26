@@ -3,6 +3,7 @@
 export const seatsEn = {
   "seat.accept.account": "AI account",
   "seat.accept.action": "Accept",
+  "seat.accept.addAccount": "Add an AI account",
   "seat.accept.apart":
     "Personal memory and connectors are not used for the organization's work",
   "seat.accept.bot": "Bot",
@@ -13,6 +14,8 @@ export const seatsEn = {
   "seat.accept.model": "Model",
   "seat.accept.modelDefault": "Default model",
   "seat.accept.newBot": "A new bot",
+  "seat.accept.noAccount":
+    "This PC has no AI account for it. Add an account first",
   "seat.accept.title": "Accept the seat of {organization}",
   "seat.add": "Add seat",
   "seat.approve": "Approve",

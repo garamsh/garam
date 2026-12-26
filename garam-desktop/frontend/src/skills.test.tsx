@@ -352,6 +352,7 @@ test("a seat's changed terms say how many skills wait too", () => {
       seat={seat(2)}
       organization="Acme"
       bots={[]}
+      addAccount={() => {}}
       done={() => {}}
     />,
   );

@@ -19,7 +19,7 @@ export class GaramApiError extends Error {
     readonly status: number,
     message: string,
     readonly kind: string = "unknown",
-    readonly reason?: { code: string; path?: string },
+    readonly reason?: { code: string; path?: string; line?: number },
   ) {
     super(message);
     this.name = "GaramApiError";
@@ -189,7 +189,7 @@ export function garamClient(config: GaramClientConfig) {
     // the one the connection failure arrives as, with the reason where
     // its body names one.
     if (!response.ok) {
-      const { detail, kind, reason, path } = await errorBody(response);
+      const { detail, kind, reason, path, line } = await errorBody(response);
       if (response.status === 503) {
         throw new GaramUnreachableError(
           reason === undefined ? {} : { reason: { code: reason, path } },
@@ -199,7 +199,7 @@ export function garamClient(config: GaramClientConfig) {
         response.status,
         detail ?? `${response.status} ${response.statusText}`,
         kind,
-        reason === undefined ? undefined : { code: reason, path },
+        reason === undefined ? undefined : { code: reason, path, line },
       );
     }
     return response;
@@ -301,6 +301,8 @@ const ErrorBodyParser = parserFor<components["schemas"]["Error"]>()(
     kind: z.string(),
     reason: z.string().optional(),
     path: z.string().optional(),
+    // A line that is no number is left out, not the whole problem.
+    line: z.number().optional().catch(undefined),
     resource: z.string().optional(),
   }),
 );

@@ -81,13 +81,13 @@ export function ChatTranscript({
   const press = useLongPress();
   const dated = lines.some((line) => !line.today);
   return (
-    <ol aria-label={label} className="flex flex-col gap-3.5">
+    <ol aria-label={label} className="flex flex-col gap-3">
       {lines.map((line, at) => {
         const named = !line.mine && !direct;
         const meta = (
           <span
             className={cn(
-              "flex h-7.5 items-center gap-0.5 whitespace-nowrap text-muted-foreground max-md:h-10 [&_[data-more]]:size-7 max-md:[&_[data-more]]:size-10",
+              "flex h-8 items-center gap-0.5 whitespace-nowrap text-muted-foreground max-md:h-10 [&_[data-more]]:size-7 max-md:[&_[data-more]]:size-10",
               // Under the reader's own it takes no room, and lies over
               // the space between messages while it shows.
               line.mine
@@ -130,14 +130,14 @@ export function ChatTranscript({
               key={line.id}
               ref={line.current ? currentRef : undefined}
               aria-current={line.current || undefined}
-              className="flex flex-col gap-4.5"
+              className="flex flex-col gap-4"
             >
               {dated && (at === 0 || lines[at - 1].dayKey !== line.dayKey) && (
                 <p className="text-center text-caption text-muted-foreground">
                   {line.day}
                 </p>
               )}
-              <div className={cn("flex gap-2.5", line.mine && "justify-end")}>
+              <div className={cn("flex gap-2", line.mine && "justify-end")}>
                 {named && line.face && (
                   <span aria-hidden className="shrink-0">
                     {line.face}
@@ -172,14 +172,14 @@ export function ChatTranscript({
                     <div className="relative flex max-w-full min-w-0 flex-col items-end md:pb-1">
                       <div
                         className={cn(
-                          "max-w-full min-w-0 rounded-composer bg-muted px-4.25 py-2.75 text-read leading-chat break-keep wrap-anywhere",
+                          "max-w-full min-w-0 rounded-composer bg-muted px-4 py-3 text-read leading-chat break-keep wrap-anywhere",
                           line.current && "ring-2 ring-ring",
                         )}
                       >
                         {line.quote && (
                           <ChatQuote
                             {...line.quote}
-                            className="mb-1.75 max-w-115"
+                            className="mb-2 max-w-115"
                           />
                         )}
                         {line.body}
@@ -197,7 +197,7 @@ export function ChatTranscript({
                         {line.quote && (
                           <ChatQuote
                             {...line.quote}
-                            className="mb-1.75 max-w-115"
+                            className="mb-2 max-w-115"
                           />
                         )}
                         {line.body}

@@ -320,7 +320,7 @@ export function ChatList<C extends ListedChat>({
                   {row(chat, {
                     current,
                     className:
-                      "flex min-h-12.5 w-full min-w-0 items-center gap-2.5 rounded-row pr-2.5 pl-5.5 text-left text-sm transition-colors outline-none [--status-surface:var(--sidebar)] hover:bg-sidebar-accent hover:[--status-surface:var(--sidebar-accent)] focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-sidebar-accent aria-[current]:[--status-surface:var(--sidebar-accent)] py-1 max-md:min-h-14",
+                      "flex min-h-12 w-full min-w-0 items-center gap-2 rounded-row pr-2 pl-5 text-left text-sm transition-colors outline-none [--status-surface:var(--sidebar)] hover:bg-sidebar-accent hover:[--status-surface:var(--sidebar-accent)] focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-sidebar-accent aria-[current]:[--status-surface:var(--sidebar-accent)] py-1 max-md:min-h-14",
                     children: (
                       <>
                         {chat.face}

@@ -171,7 +171,7 @@ export function PanelHead({
 }) {
   const from = useContext(PanelBack);
   return (
-    <div className="flex h-18 shrink-0 items-center gap-1.5 border-b pr-3.5 pl-5 text-read font-semibold max-md:h-13 max-md:pr-1.5 max-md:pl-1 max-md:text-base">
+    <div className="flex h-18 shrink-0 items-center gap-1.5 border-b pr-3 pl-5 text-read font-semibold max-md:h-13 max-md:pr-1.5 max-md:pl-1 max-md:text-base">
       {from && (
         <Button
           type="button"
@@ -243,7 +243,7 @@ export function PanelPage({
       />
       <div className="min-h-0 flex-1 overflow-y-auto p-7 text-read leading-page max-md:px-5 max-md:py-6 max-md:text-base">
         <h1 className="mb-3 text-2xl font-bold break-words">{title}</h1>
-        <p className="mb-6.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+        <p className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground">
           {face}
           {author}
           {time}
@@ -284,7 +284,7 @@ export function PanelToggle({
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col not-first:mt-6.5">
+    <section aria-label={title} className="flex flex-col not-first:mt-6">
       <h3 className="mx-2 mb-1.5 text-xs font-medium text-muted-foreground">
         {title}
       </h3>
@@ -294,7 +294,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const row =
-  "flex min-h-10 w-full min-w-0 items-center gap-2.75 rounded-row px-2 text-left text-sm max-md:min-h-12";
+  "flex min-h-10 w-full min-w-0 items-center gap-3 rounded-row px-2 text-left text-sm max-md:min-h-12";
 const pressed =
   "outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
 
@@ -329,7 +329,7 @@ export function ChatOverview({
   bot?: { face: ReactNode; open: () => void };
 }) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 max-md:px-2 max-md:py-4.5">
+    <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 max-md:px-2 max-md:py-4">
       {(made.length > 0 || older) && (
         <Section title={labels.made}>
           <ul className="flex flex-col">
@@ -385,7 +385,7 @@ export function ChatOverview({
           )}
         </Section>
       )}
-      {record && <div className="not-first:mt-6.5">{record}</div>}
+      {record && <div className="not-first:mt-6">{record}</div>}
       {bot && (
         <Section title={labels.bot}>
           <button

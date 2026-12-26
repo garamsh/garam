@@ -27,7 +27,7 @@ export function ChoosePart({ card, busy, press }: PartProps) {
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-8.5 justify-start rounded-row px-3.25 py-1.5 text-left text-sm font-choice wrap-anywhere whitespace-normal max-md:min-h-10"
+            className="h-auto min-h-8 justify-start rounded-row px-3 py-1.5 text-left text-sm font-choice wrap-anywhere whitespace-normal max-md:min-h-10"
             aria-describedby={choice.note ? `${id}${choice.const}` : undefined}
             disabled={busy}
             onClick={() => press({ action: "accept", pick: choice.const })}
@@ -37,7 +37,7 @@ export function ChoosePart({ card, busy, press }: PartProps) {
           {choice.note && (
             <p
               id={`${id}${choice.const}`}
-              className="px-3.25 pt-1 text-xs wrap-anywhere text-muted-foreground"
+              className="px-3 pt-1 text-xs wrap-anywhere text-muted-foreground"
             >
               <bdi>{choice.note}</bdi>
             </p>

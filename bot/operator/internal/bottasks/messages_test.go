@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -350,6 +351,29 @@ func TestService_SaysNoTokenOfAnyCall(t *testing.T) {
 			assert.NotContains(t, log.String(), secret)
 			assert.NotContains(t, log.String(), "private")
 		})
+	}
+}
+
+// TestService_LogsWhichBotCalledWhichToolAndHowItEnded holds that the log of a call names the tool,
+// the bot and the result, and of the arguments only that garam's own skill was read.
+func TestService_LogsWhichBotCalledWhichToolAndHowItEnded(t *testing.T) {
+	var log bytes.Buffer
+	server := httptest.NewServer(&post{})
+	t.Cleanup(server.Close)
+	s, err := bottasks.NewService(bottasks.Config{
+		Bots: both(), Delegation: &delegation{}, Garam: server.URL, HTTP: server.Client(),
+		Log: slog.New(slog.NewTextHandler(&log, nil)),
+	})
+	require.NoError(t, err)
+
+	for _, c := range []struct{ tool, arguments, line string }{
+		{hubtool.ReadSkill, `{"skill":"garam"}`, "tool=read_skill bot=%s namespace=%s result=done skill=garam\n"},
+		{hubtool.ReadSkill, `{"skill":".."}`, "tool=read_skill bot=%s namespace=%s result=refused\n"},
+		{hubtool.ListInbox, `{}`, "tool=list_inbox bot=%s namespace=%s result=done\n"},
+	} {
+		log.Reset()
+		said(t, s, keeper, c.tool, c.arguments)
+		assert.Contains(t, log.String(), fmt.Sprintf(c.line, keeper.Name, keeper.Namespace), c.tool)
 	}
 }
 

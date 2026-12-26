@@ -18073,8 +18073,12 @@ components:
             an `errand` garam itself, by its issuer's URL.
         requested_token_type:
           type: string
-          enum: ['urn:ietf:params:oauth:token-type:jwt']
-          description: Absent is the same.
+          enum:
+            - 'urn:ietf:params:oauth:token-type:jwt'
+            - 'urn:ietf:params:oauth:token-type:access_token'
+          description: >-
+            The token issued, a JWT that is the access token, by either
+            name. Absent is the same.
         actor_token:
           type: string
           description: >-

@@ -7859,10 +7859,10 @@ export interface components {
             /** @description The one service the token is for: `policy`, `codehub`, or with an `errand` garam itself, by its issuer's URL. */
             audience: string;
             /**
-             * @description Absent is the same.
+             * @description The token issued, a JWT that is the access token, by either name. Absent is the same.
              * @enum {string}
              */
-            requested_token_type?: "urn:ietf:params:oauth:token-type:jwt";
+            requested_token_type?: "urn:ietf:params:oauth:token-type:jwt" | "urn:ietf:params:oauth:token-type:access_token";
             /** @description A bot assertion signed with the session's key, which makes the exchange a desktop's for a bot (ADR-0372). Absent, the exchange is the CLI session's. */
             actor_token?: string;
             /**

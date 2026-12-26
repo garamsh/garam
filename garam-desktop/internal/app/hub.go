@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
+	asksqlite "github.com/garamsh/garam/garam-desktop/internal/ask/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/automation/filestore"
 	automationsqlite "github.com/garamsh/garam/garam-desktop/internal/automation/sqlite"
@@ -70,6 +72,8 @@ type Hub struct {
 	Tasks *document.TaskService
 	// HeldTasks are what bots send others in tasks that waits for the
 	// owner, nil where the hub is given nowhere to keep them.
+	// Cards are what bots ask the owner with (ADR-0432).
+	Cards     *cardask.Service
 	HeldTasks *bottool.HeldTasks
 	// BotComments is what this PC's bots read and write about the
 	// owner's pages, nil on a PC that keeps no Cowork.
@@ -214,7 +218,11 @@ func DecisionMaxAgeFromEnvironment(getenv func(string) string) (time.Duration, e
 // NewHub wires the hub over db, whose migrations are applied, and keeps
 // the owner under name unless it is kept.
 func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, error) {
-	participants := participant.NewService(participantsqlite.New(db), participantdaemon.New(parts.Daemon))
+	asking := &lateCards{}
+	participants := participant.Service(cardedParticipants{
+		Service: participant.NewService(participantsqlite.New(db), participantdaemon.New(parts.Daemon)), cards: asking,
+	})
+	cardRepository := asksqlite.New(db)
 	if err := participants.EnsureOwner(ctx, name); err != nil {
 		return Hub{}, err
 	}
@@ -249,7 +257,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	requestBots := outsidesqlite.New(db)
 	requests := outside.New(messagedaemon.New(parts.Daemon), kept, requestBots, parts.Now)
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
-		message.WithRegistrar(applications), message.WithEngines(runs))
+		message.WithRegistrar(applications), message.WithEngines(runs),
+		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) {
+			return cardask.HasOpen(ctx, cardRepository, bot)
+		}))
 	platform2 := parts.Registered
 	if platform2 == nil {
 		platform2 = signedOutPlatform{}
@@ -385,6 +396,22 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		}, parts.Now)
 		toolOptions = append(toolOptions, bottool.WithHeldTasks(held))
 	}
+	cards := cardask.NewService(cardRepository, messages, permissions, cardWorld{
+		participants: participants, messages: kept, restricted: restricted, contacts: contactsOf(platform2, registered),
+		connectors: connected, held: held, tasks: tasks,
+		organization: func(ctx context.Context, bot string) (string, error) {
+			id, _, ok, err := registered.Standing(ctx, bot)
+			switch {
+			case err != nil:
+				return "", err
+			case !ok:
+				return "", organization.ErrUnknown
+			}
+			return organizations.Named(ctx, id)
+		},
+	}, parts.Now)
+	asking.service = cards
+	toolOptions = append(toolOptions, bottool.WithCards(cards))
 	usage := llmUsageOf(gateway, ledger)
 	var errands *errand.Service
 	var served []bottooldaemon.Option
@@ -417,6 +444,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Documents:        documents,
 		Tasks:            tasks,
 		HeldTasks:        held,
+		Cards:            cards,
 		BotComments:      botComments,
 		Connectors:       connected,
 		Skills:           ownKept,

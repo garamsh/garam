@@ -142,6 +142,9 @@ type service struct {
 	// held keeps what a bot sends another in a task until the owner
 	// approves it; nil has the hub refuse it.
 	held *HeldTasks
+	// cards keeps what bots ask their owner with; nil asks by the old
+	// tools' ways alone.
+	cards Cards
 	// asking holds ask_owner from its look for the same question to the
 	// one it asks.
 	asking sync.Mutex
@@ -193,6 +196,9 @@ func NewService(
 	}
 	for _, o := range options {
 		o(s)
+	}
+	if s.held != nil && s.cards != nil {
+		s.held.OnHeld(s.noticed)
 	}
 	return s
 }

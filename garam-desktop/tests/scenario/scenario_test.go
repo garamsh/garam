@@ -28,6 +28,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -40,6 +41,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
+	"github.com/garamsh/garam/lib/card"
 )
 
 // clock is the hub's time, which the story moves on. Each reading is a
@@ -588,15 +590,20 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 
 		s.chat(t, "noor", "Echo hello too.")
 		task = s.wake(t, "noor")
-		refused := s.call(t, "noor", bottool.AskForConnector, map[string]string{"connector": notes.ID})
-		assert.True(t, refused.IsError)
-		assert.Contains(t, text(t, refused), "needs-grant")
-		requests, err := s.hub.Messages.Requests(ctx)
+		asked := s.call(t, "noor", hubtool.AskInChat, map[string]string{
+			"kind": "connector", "question": "May I use Notes?", "connector": notes.ID,
+		})
+		require.False(t, asked.IsError, text(t, asked))
+		s.end(t, "noor", task.id, "")
+		cards, err := s.hub.Cards.OpenCards(ctx)
 		require.NoError(t, err)
-		require.Len(t, requests, 1, "the owner is asked")
-		assert.Equal(t, [3]string{"noor", string(permission.ActionToolCall), notes.ID},
-			[3]string{requests[0].Principal, string(requests[0].Action), requests[0].Resource})
-		require.NoError(t, s.hub.Messages.Grant(ctx, requests[0].ID))
+		require.Len(t, cards, 1, "the owner is asked")
+		assert.Equal(t, [2]string{"noor", string(card.KindConnector)},
+			[2]string{cards[0].Bot, string(cards[0].Kind)})
+		_, err = s.hub.Cards.Answer(ctx, cards[0].ID, cards[0].Revision,
+			card.Answer{Action: card.Accept, Pick: card.AllowAlways}, "Give")
+		require.NoError(t, err)
+		task = s.wake(t, "noor")
 		answer = s.call(t, "noor", "notes__echo", map[string]string{"say": "again"})
 		require.False(t, answer.IsError, "the control: granted, noor calls it: %s", text(t, answer))
 		assert.Equal(t, "said again", text(t, answer))

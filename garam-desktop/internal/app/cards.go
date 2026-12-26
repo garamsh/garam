@@ -1,0 +1,346 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/garamsh/garam/bot/api/hubtool"
+	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
+	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/card"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// cardWorld is what a card points at, kept by the rest of the hub.
+type cardWorld struct {
+	participants participant.Service
+	messages     message.Repository
+	restricted   bottool.Restricted
+	contacts     bottool.Contacts
+	connectors   connectors.Service
+	held         *bottool.HeldTasks
+	tasks        *document.TaskService
+	// organization answers the name of the organization bot is
+	// registered with.
+	organization func(ctx context.Context, bot string) (string, error)
+}
+
+var _ cardask.World = cardWorld{}
+
+// Contacts implements cardask.World.
+func (w cardWorld) Contacts(ctx context.Context, bot string, ids []string) (map[string]string, error) {
+	return bottool.Reachable(ctx, w.participants, w.restricted, w.contacts, bot, ids)
+}
+
+// Name implements cardask.World.
+func (w cardWorld) Name(ctx context.Context, id string) (string, error) {
+	p, err := w.participants.Resolve(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return p.Name, nil
+}
+
+// Connector implements cardask.World.
+func (w cardWorld) Connector(ctx context.Context, id string) (string, bool, error) {
+	all, err := w.connectors.List(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	for _, c := range all {
+		if c.ID == id {
+			return c.Name, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+// Held implements cardask.World. One that is being sent, or may have
+// been, no longer waits.
+func (w cardWorld) Held(ctx context.Context, ref cardask.Ref, id string) (cardask.Held, bool, error) {
+	if w.held == nil {
+		return cardask.Held{}, false, nil
+	}
+	switch ref {
+	case cardask.RefHeldTask:
+		return w.heldTask(ctx, id)
+	case cardask.RefHeldComment:
+		return w.heldComment(ctx, id)
+	}
+	return cardask.Held{}, false, nil
+}
+
+func (w cardWorld) heldTask(ctx context.Context, id string) (cardask.Held, bool, error) {
+	all, err := w.held.List(ctx)
+	if err != nil {
+		return cardask.Held{}, false, err
+	}
+	i := slices.IndexFunc(all, func(t bottool.HeldTask) bool { return t.ID == id && t.State == bottool.TaskHeld })
+	if i < 0 {
+		return cardask.Held{}, false, nil
+	}
+	t := all[i]
+	out := cardask.Held{Title: t.Title, Body: t.Body, Move: string(t.Move), Due: t.Due, Parent: t.Parent}
+	out.To = w.names(ctx, t.Bot, t.Organization, []string{t.To})
+	out.Scope, out.Organization = w.scope(ctx, t.Bot, t.Scope)
+	if t.Parent != "" {
+		// One whose title cannot be read is still told apart.
+		if title, err := w.held.ParentTitle(ctx, t); err == nil && title != "" {
+			out.Parent = title
+		}
+	}
+	if q := t.Question; q != nil {
+		out.Question = q.Text
+		for _, b := range q.Buttons {
+			label := b.Label
+			if b.Note != "" {
+				label += " \u2014 " + b.Note
+			}
+			out.Buttons = append(out.Buttons, label)
+		}
+	}
+	return out, true, nil
+}
+
+func (w cardWorld) heldComment(ctx context.Context, id string) (cardask.Held, bool, error) {
+	all, err := w.held.Comments(ctx)
+	if err != nil {
+		return cardask.Held{}, false, err
+	}
+	i := slices.IndexFunc(all, func(c bottool.HeldComment) bool { return c.ID == id && c.State == bottool.TaskHeld })
+	if i < 0 {
+		return cardask.Held{}, false, nil
+	}
+	c := all[i]
+	out := cardask.Held{Title: c.Title, Body: c.Body, Quote: c.Quote, Before: c.Before, After: c.After}
+	out.To = w.names(ctx, c.Bot, c.Organization, c.Mentions)
+	out.Scope, out.Organization = w.scope(ctx, c.Bot, c.Scope)
+	if c.Thread != "" {
+		first, quote, err := w.held.Thread(ctx, c)
+		if err != nil {
+			out.Unshown = true
+			return out, true, nil
+		}
+		out.Quote, out.Thread = quote, first.Name
+		if !first.Deleted {
+			out.Thread += ": " + first.Body
+		}
+	}
+	return out, true, nil
+}
+
+// names answers what those of ids are called, as the organization or
+// this PC names them, and empty where one of them cannot be named.
+func (w cardWorld) names(ctx context.Context, bot string, organization bool, ids []string) string {
+	var found map[string]hubtool.Contact
+	if organization {
+		if w.contacts == nil {
+			return ""
+		}
+		var err error
+		if found, err = w.contacts.Lookup(ctx, bot, ids); err != nil {
+			return ""
+		}
+	}
+	names := make([]string, 0, len(ids))
+	for _, id := range ids {
+		name := found[id].Name
+		if !organization {
+			name, _ = w.Name(ctx, id)
+		}
+		if name == "" {
+			return ""
+		}
+		names = append(names, name)
+	}
+	return strings.Join(names, ", ")
+}
+
+// scope is how far allowing bot's held send for good reaches, with the
+// organization's name where it reaches one.
+func (w cardWorld) scope(ctx context.Context, bot string, s bottool.TaskScope) (cardask.Scope, string) {
+	switch s {
+	case bottool.ScopeRecipient:
+		return cardask.ScopeRecipient, ""
+	case bottool.ScopeOrganization:
+		if w.organization == nil {
+			return cardask.ScopeOrganization, ""
+		}
+		name, _ := w.organization(ctx, bot)
+		return cardask.ScopeOrganization, name
+	}
+	return "", ""
+}
+
+// Decide implements cardask.World.
+func (w cardWorld) Decide(ctx context.Context, ref cardask.Ref, id string, allow, forGood bool) error {
+	var err error
+	switch {
+	case w.held == nil:
+		return bottool.ErrNotHeld
+	case ref == cardask.RefHeldTask && allow:
+		err = w.held.Approve(ctx, id, forGood)
+	case ref == cardask.RefHeldTask:
+		return w.held.Refuse(ctx, id)
+	case allow:
+		err = w.held.ApproveComment(ctx, id, forGood)
+	default:
+		return w.held.RefuseComment(ctx, id)
+	}
+	return ended(err)
+}
+
+// ended tells apart the approval's refusals that leave nothing held.
+func ended(err error) error {
+	switch {
+	case errors.Is(err, bottool.ErrHeldNotAllowed), errors.Is(err, bottool.ErrCommentNotAllowed):
+		return &cardask.Ended{Sent: true, Err: err}
+	case errors.Is(err, bottool.ErrHeldMoved), errors.Is(err, bottool.ErrHeldNobody),
+		errors.Is(err, bottool.ErrHeldNoPage), errors.Is(err, bottool.ErrCommentMoved),
+		errors.Is(err, bottool.ErrCommentNobody), errors.Is(err, bottool.ErrCommentNoPage):
+		return &cardask.Ended{Err: err}
+	}
+	return err
+}
+
+// Asking implements cardask.World.
+func (w cardWorld) Asking(ctx context.Context, page, question string) (bool, error) {
+	if w.tasks == nil {
+		return false, nil
+	}
+	all, err := w.tasks.Questions(ctx, participant.OwnerID, page)
+	if errorx.IsKind(err, errorx.KindNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(all, func(q document.TaskQuestion) bool {
+		return q.ID == question && q.Answer == nil && q.WithdrawnAt == nil
+	}), nil
+}
+
+// Answer implements cardask.World.
+func (w cardWorld) Answer(ctx context.Context, page, question, pick, words string) error {
+	if w.tasks == nil {
+		return card.ErrChanged
+	}
+	d := document.TaskAnswerDraft{Words: words}
+	if words == "" {
+		all, err := w.tasks.Questions(ctx, participant.OwnerID, page)
+		if err != nil {
+			return err
+		}
+		for _, q := range all {
+			if q.ID != question {
+				continue
+			}
+			for i, b := range q.Buttons {
+				if b.Label == pick {
+					d.Button = &i
+				}
+			}
+		}
+		if d.Button == nil {
+			return card.ErrChanged
+		}
+	}
+	_, err := w.tasks.Answer(ctx, participant.OwnerID, page, question, d)
+	return err
+}
+
+// Cards answers the cards of the owner's chat with bot, the oldest
+// first.
+func (s *MessageService) Cards(ctx context.Context, bot string) ([]cardask.Card, error) {
+	if _, ok := clusterBot(bot); ok || s.cards == nil {
+		return []cardask.Card{}, nil
+	}
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return nil, err
+	}
+	return s.cards.Cards(ctx, bot)
+}
+
+// OpenCards answers every card that waits for the owner.
+func (s *MessageService) OpenCards(ctx context.Context) ([]cardask.Card, error) {
+	if s.cards == nil {
+		return []cardask.Card{}, nil
+	}
+	return s.cards.OpenCards(ctx)
+}
+
+// AnswerCard answers the card id as the screen showed it at revision:
+// action is accept, decline or cancel, pick the button pressed or words
+// the owner's own, and said what the chat says of it. It answers the
+// card as it then stands.
+func (s *MessageService) AnswerCard(
+	ctx context.Context, id, revision, action, pick, words, said string,
+) (cardask.Card, error) {
+	if s.cards == nil {
+		return cardask.Card{}, cardask.ErrUnknown
+	}
+	return s.cards.Answer(ctx, id, revision,
+		card.Answer{Action: card.Action(action), Pick: pick, Words: words}, said)
+}
+
+// carded answers what the open cards point at, which is answered as a
+// card and so is left out of the lists of what waits.
+func (s *MessageService) carded(ctx context.Context, ref cardask.Ref) (map[string]bool, error) {
+	out := map[string]bool{}
+	if s.cards == nil {
+		return out, nil
+	}
+	all, err := s.cards.OpenCards(ctx)
+	for _, c := range all {
+		// What a card cannot show just now stays where it waits.
+		if c.RefKind == ref && !c.Unread {
+			out[c.Ref] = true
+		}
+	}
+	return out, err
+}
+
+// uncarded is all without what an open card points at.
+func uncarded[T any](
+	ctx context.Context, s *MessageService, ref cardask.Ref, all []T, id func(T) string,
+) ([]T, error) {
+	carded, err := s.carded(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(one T) bool { return carded[id(one)] }), nil
+}
+
+// WithCards has s answer the cards bots ask the owner with. It is a
+// function rather than a method so the page's bindings do not carry it.
+func WithCards(s *MessageService, cards *cardask.Service) *MessageService {
+	s.cards = cards
+	return s
+}
+
+// cardedParticipants is a participant.Service that drops the cards of a
+// bot as it is retired.
+type cardedParticipants struct {
+	participant.Service
+	cards *lateCards
+}
+
+// lateCards is the cards, which are made after the participants.
+type lateCards struct{ service *cardask.Service }
+
+// Retire implements participant.Service.
+func (p cardedParticipants) Retire(ctx context.Context, id string) error {
+	if p.cards.service != nil {
+		if err := p.cards.service.Forget(ctx, id); err != nil {
+			return err
+		}
+	}
+	return p.Service.Retire(ctx, id)
+}

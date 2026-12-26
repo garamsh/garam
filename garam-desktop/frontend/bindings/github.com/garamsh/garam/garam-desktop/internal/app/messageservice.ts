@@ -17,6 +17,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as account$0 from "../account/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as ask$0 from "../ask/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as bottool$0 from "../bottool/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -25,6 +28,16 @@ import * as message$0 from "../message/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * AnswerCard answers the card id as the screen showed it at revision:
+ * action is accept, decline or cancel, pick the button pressed or words
+ * the owner's own, and said what the chat says of it. It answers the
+ * card as it then stands.
+ */
+export function AnswerCard(id: string, revision: string, action: string, pick: string, words: string, said: string): $CancellablePromise<ask$0.Card> {
+    return $Call.ByID(2195510506, id, revision, action, pick, words, said);
+}
 
 /**
  * AnswerOwnerAsk answers the ask with one of its choices.
@@ -64,6 +77,14 @@ export function ApproveMessage(id: string, forGood: boolean): $CancellablePromis
  */
 export function ApproveTask(id: string, forGood: boolean): $CancellablePromise<void> {
     return $Call.ByID(1644068378, id, forGood);
+}
+
+/**
+ * Cards answers the cards of the owner's chat with bot, the oldest
+ * first.
+ */
+export function Cards(bot: string): $CancellablePromise<ask$0.Card[] | null> {
+    return $Call.ByID(4219918641, bot);
 }
 
 /**
@@ -217,6 +238,13 @@ export function MarkRead(id: string): $CancellablePromise<void> {
  */
 export function MessageFile(id: string, index: number): $CancellablePromise<message$0.Upload> {
     return $Call.ByID(2027950671, id, index);
+}
+
+/**
+ * OpenCards answers every card that waits for the owner.
+ */
+export function OpenCards(): $CancellablePromise<ask$0.Card[] | null> {
+    return $Call.ByID(3698636713);
 }
 
 /**

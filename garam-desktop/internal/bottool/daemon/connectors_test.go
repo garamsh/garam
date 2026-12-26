@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	connectorsqlite "github.com/garamsh/garam/garam-desktop/internal/connectors/sqlite"
@@ -251,11 +252,10 @@ func TestServer_AsksTheOwnerOnceForAConnectorNotGivenAndCallsItOnceGranted(t *te
 	_, listed := h.callOnce(t, "noor", "github__echo", map[string]string{"say": "hi"})
 	require.False(t, listed, "a connector not given is in no list")
 
-	for range 2 {
-		answer := h.call(t, "noor", bottool.AskForConnector, map[string]string{"connector": "github"})
-		assert.True(t, answer.IsError)
-		assert.Contains(t, text(t, answer), "needs-grant")
-	}
+	asked := map[string]string{"kind": "connector", "question": "May I?", "connector": "github"}
+	first := h.call(t, "noor", hubtool.AskInChat, asked)
+	require.False(t, first.IsError, text(t, first))
+	assert.True(t, h.call(t, "noor", hubtool.AskInChat, asked).IsError, "one task asks once")
 
 	requests, err := h.messages.Requests(t.Context())
 	require.NoError(t, err)
@@ -363,5 +363,5 @@ func TestServer_PutsNoMoreToolsThanTheDaemonTakesAndSaysSo(t *testing.T) {
 	assert.Len(t, listed, v1alpha1.MaxTools)
 	assert.Equal(t, bottool.SendChat, listed[0], "the hub's own tools are kept")
 	assert.Contains(t, listed, "github__echo")
-	assert.Contains(t, listed, bottool.AskForConnector)
+	assert.Contains(t, listed, hubtool.AskInChat)
 }

@@ -15,6 +15,7 @@ const entry = (id: string, over: Partial<Entry>): Entry => ({
   group: "",
   body: "Hello",
   repliedTo: "",
+  Card: "",
   sentAt: "2026-12-11T10:00:00Z",
   state: State.StateSent,
   task: TaskState.TaskDone,
@@ -38,6 +39,7 @@ const answer = entry("9", {
   sender: "ada",
   recipient: "owner",
   repliedTo: "1",
+  Card: "",
   sentAt: "2026-12-11T10:00:30Z",
   task: TaskState.$zero,
 });

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -119,6 +120,39 @@ func (b BotContacts) Find(ctx context.Context, bot string, s hubtool.ContactSear
 	}
 	err = convert(*resp.JSON200, &out)
 	return out, err
+}
+
+// lookupAtMost is how many addresses garam takes in one lookup.
+const lookupAtMost = 50
+
+// Lookup implements bottool.Contacts.
+func (b BotContacts) Lookup(ctx context.Context, bot string, ids []string) (map[string]hubtool.Contact, error) {
+	out := map[string]hubtool.Contact{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	api, a, err := b.as(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	for chunk := range slices.Chunk(ids, lookupAtMost) {
+		resp, err := api.LookupContactsWithResponse(ctx, a.Organization,
+			&platformsdk.LookupContactsParams{Id: chunk, PresenceStates: &contactStates})
+		if err != nil {
+			return nil, errorx.Wrap(err, "look up the bot's contacts", errorx.KindUnavailable)
+		}
+		if resp.JSON200 == nil {
+			return nil, unanswered(resp.HTTPResponse, resp.Body)
+		}
+		for _, one := range resp.JSON200.Entries {
+			var c hubtool.Contact
+			if err := convert(one.Contact, &c); err != nil {
+				return nil, err
+			}
+			out[one.Id] = c
+		}
+	}
+	return out, nil
 }
 
 // teamPages is how many pages of a hundred the mail of the teams a bot

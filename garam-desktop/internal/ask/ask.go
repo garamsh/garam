@@ -1,0 +1,124 @@
+// Package ask keeps the cards the bots of this PC ask their owner with
+// (ADR-0432). A press does only what is kept in the card's row, checked
+// again as it is pressed: nothing is read from what the card says.
+package ask
+
+import (
+	"context"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	"github.com/garamsh/garam/lib/card"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// Ref names what a card points at where that is kept elsewhere.
+type Ref string
+
+// What a card can point at.
+const (
+	RefHeldMessage Ref = "held_message"
+	RefHeldTask    Ref = "held_task"
+	RefHeldComment Ref = "held_comment"
+	RefGrant       Ref = "grant"
+	RefQuestion    Ref = "cowork_question"
+)
+
+// Card is one card of a bot's chat with the owner.
+type Card struct {
+	card.Card
+	Bot string
+	// Task is the message ID of the turn that asked.
+	Task    string
+	RefKind Ref
+	Ref     string
+	// Gone is set on a card withdrawn because what it asked about no
+	// longer waits, and not because the bot asked again.
+	Gone bool `json:"gone"`
+	// Unread is set on an open card whose asked text could not be read
+	// just now, so what it points at is listed where it waits too.
+	Unread bool `json:"unread"`
+}
+
+// Row is a Card as it is kept.
+type Row struct {
+	Card
+	// Effect is what a press does. No screen is answered it.
+	Effect []byte
+	// Told is set once the bot was given the answer.
+	Told bool
+	// Unsent is set where the owner allowed a held send that could then
+	// no longer be done.
+	Unsent bool
+}
+
+// Writes is what one answer changes in the hub's database, all of it or
+// nothing.
+type Writes struct {
+	// Card is the ID of the card answered, which is still open.
+	Card   string
+	Answer card.Answer
+	// Grant is given for good.
+	Grant *permission.Grant
+	// Request is the grant request answered with RequestState.
+	Request      string
+	RequestState message.RequestState
+	// Release and Refuse are held messages.
+	Release, Refuse string
+	// Unsent is set on the card as Row.Unsent is.
+	Unsent bool
+	// Message is what the owner says next, which gives Bot a task, and
+	// Told the cards it tells the bot of.
+	Message *message.Message
+	Bot     string
+	Told    []string
+}
+
+// Repository keeps the cards.
+type Repository interface {
+	// Add keeps r. Where withdraw is set, the bot's open cards that are
+	// no held send are withdrawn with it.
+	Add(ctx context.Context, r Row, withdraw bool) error
+	// Get answers ErrUnknown for an ID of none.
+	Get(ctx context.Context, id string) (Row, error)
+	// Open answers every open card, the oldest first.
+	Open(ctx context.Context) ([]Row, error)
+	// Of answers bot's cards, the oldest first.
+	Of(ctx context.Context, bot string) ([]Row, error)
+	// Change keeps r's choices, facts and revision.
+	Change(ctx context.Context, r Row) error
+	// Withdraw takes back the card id, whose target is gone.
+	Withdraw(ctx context.Context, id string) error
+	// Commit makes w, or answers false where the card is not open.
+	Commit(ctx context.Context, w Writes) (bool, error)
+	// Delete drops bot's cards, but for those deferred.
+	Delete(ctx context.Context, bot string) error
+	// Defer keeps the card id as one whose target is still to be
+	// refused. Of and Open answer it no more.
+	Defer(ctx context.Context, id string) error
+	// Deferred answers every card kept by Defer.
+	Deferred(ctx context.Context) ([]Row, error)
+	// Drop drops the card id.
+	Drop(ctx context.Context, id string) error
+}
+
+// The refusals of a card.
+var (
+	ErrUnknown = errorx.NewWithCode(errorx.KindNotFound, "card.unknown", "no such card", nil)
+	// ErrOwnersChat is an ask from a turn that is not of the owner's
+	// chat.
+	ErrOwnersChat = errorx.New(errorx.KindPermissionDenied,
+		"you can ask with a card only in a task from your owner's chat")
+	// ErrAsked is a second ask of one turn.
+	ErrAsked = errorx.New(errorx.KindFailedPrecondition,
+		"you already asked in this task: end your turn, and their answer comes to you")
+	// ErrNobody is a contact the bot does not have.
+	ErrNobody = errorx.New(errorx.KindNotFound,
+		"one of those is not among your contacts: look them up and give their IDs")
+	// ErrNoConnector is a connector the hub does not hold.
+	ErrNoConnector = errorx.New(errorx.KindNotFound, "there is no such connector: list_connectors lists them")
+	// ErrGiven is a connector the bot already has.
+	ErrGiven = errorx.New(errorx.KindFailedPrecondition, "you are already given that connector")
+	// ErrSaid is an answer with nothing to say in the chat.
+	ErrSaid = errorx.New(errorx.KindInvalidArgument, "an answer says in the chat what was answered")
+)

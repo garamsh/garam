@@ -73,12 +73,12 @@ func (p *onePlace) AccessBot(name string) (AccessBot, bool, error) {
 	}, p.uid != "", nil
 }
 
-func (p *onePlace) WorkspaceClass(name string) (declaration.WorkspaceClassSpec, bool) {
+func (p *onePlace) Home(bot, attachment string) (Home, bool) {
 	if p.Service != nil {
-		return p.Service.WorkspaceClass(name)
+		return p.Service.Home(bot, attachment)
 	}
 	one := resource.MustParse("1Gi")
-	return declaration.WorkspaceClassSpec{Provider: "container", Resources: declaration.WorkspaceResources{
+	return Home{Class: "standard", Provider: "container", Resources: v1alpha1.WorkspaceResources{
 		CPU: resource.MustParse("1"), Memory: one, Disk: one,
 	}}, true
 }

@@ -38,10 +38,9 @@ const (
 
 // The kinds of interface 1 the objects routes take.
 const (
-	KindBot            = "Bot"
-	KindWorkspace      = "Workspace"
-	KindWorkspaceClass = "WorkspaceClass"
-	KindBotPool        = "BotPool"
+	KindBot       = "Bot"
+	KindWorkspace = "Workspace"
+	KindBotPool   = "BotPool"
 )
 
 // Kinds are the kinds the objects routes take, in the order a list sorts them.

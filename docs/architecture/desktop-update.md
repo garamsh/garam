@@ -765,6 +765,12 @@ was cut off before it does anything else.
   launcher are the first that do. An update in the app follows no
   version that could not read its data back (§What is downloaded, the
   oldest version it may follow).
+- **The daemon's Bots follow it** from the form that names a
+  WorkspaceClass to the one that states resources
+  ([ADR-0442](adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)):
+  the first release takes both and keeps the old one in `state.json`,
+  with what it has no place for in a member the version before passes
+  over.
 - **A package can skip the release between.** If its version is then
   undone after it was ready, the version before cannot read the data,
   and the launcher puts the copy back. What was written since, by at

@@ -24,6 +24,7 @@ import (
 const (
 	reasonStarting     = "Starting"
 	reasonUnresponsive = "Unresponsive"
+	reasonNoWorkspace  = "NoWorkspace"
 )
 
 // stop is how far a Bot's stop has come; a Bot with none is not stopped.
@@ -381,6 +382,8 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 			condition.Reason, condition.Message = s.hostReason, s.host.Message
 		}
 	case s.accountsExhausted(bot, &condition):
+	case s.homelessLocked(bot) != "":
+		condition.Reason, condition.Message = reasonNoWorkspace, s.homelessLocked(bot)
 	case !reported:
 	default:
 		if latest.body.ObservedGeneration > 0 {
@@ -399,33 +402,26 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 }
 
 // hasWorkspaceLocked reports whether the daemon gives the Bot a workspace: the first attachment, the
-// one the driver drives, is a template of the Bot lifetime whose class names a linked provider, which
+// one the driver drives, is a template of the Bot lifetime whose home is a linked provider, which
 // has an image for the Bot's harness. s.mu is held.
 func (s *service) hasWorkspaceLocked(bot *declaration.Bot) bool {
 	_, ok := s.opts.WorkspaceProviders[s.providerOfLocked(bot)][bot.Spec.Agent.Harness]
 	return ok
 }
 
-// providerOfLocked is the provider the class of the Bot's first attachment names, linked or not, and
-// empty where the daemon serves no such attachment. s.mu is held.
+// providerOfLocked is the provider of the workspace of the Bot's first attachment, linked or not, and
+// empty where the daemon serves no such attachment or cannot tell it. s.mu is held.
 func (s *service) providerOfLocked(bot *declaration.Bot) string {
 	if len(bot.Spec.Workspaces) == 0 {
 		return ""
 	}
-	template := bot.Spec.Workspaces[0].Template
-	if template == nil || template.Lifetime != declaration.LifetimeBot {
+	first := bot.Spec.Workspaces[0]
+	if first.Template == nil || first.Template.Lifetime != declaration.LifetimeBot {
 		return ""
 	}
-	o, ok := s.objects[v1alpha1.KindWorkspaceClass+"/"+template.Class]
-	if !ok {
-		return ""
-	}
-	class, ok := o.value.(*declaration.WorkspaceClass)
-	if !ok {
-		return ""
-	}
+	home, _ := s.homeLocked(bot, first)
 
-	return class.Spec.Provider
+	return home.Provider
 }
 
 // lacksSandboxLocked reports whether the Bot requires a sandbox and its provider runs its workspaces with

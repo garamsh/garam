@@ -14,7 +14,7 @@ export interface Kind {
 }
 
 // How each kind of card is drawn. A kind that is not here shows what the
-// bot said and that a newer version is needed, with no button.
+// bot said and that a newer one is needed, with no button.
 export const KINDS: ReadonlyMap<string, Kind> = new Map([
   ["choose", { part: ChoosePart, words: true }],
   ["contact", { part: ContactPart, words: true }],

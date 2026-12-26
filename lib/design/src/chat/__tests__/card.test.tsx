@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -118,8 +119,11 @@ describe.each(Object.keys(CARDS))("a %s card", (kind) => {
   test("open, names who asks and sends one press", async () => {
     const { port } = draw(open);
     screen.getByRole("region", { name: "card.asks Loa" });
-    fireEvent.click(button(label));
-    fireEvent.click(button(label));
+    // Both in one frame, before the button is drawn disabled.
+    act(() => {
+      button(label).click();
+      button(label).click();
+    });
     expect(port.answer).toHaveBeenCalledTimes(1);
     expect(port.answer).toHaveBeenCalledWith(open, "r1", answer);
     expect(button(label)).toHaveProperty("disabled", true);

@@ -104,7 +104,7 @@ export const chatEn = {
 
   "ask.busy": "It is in the middle of a task right now.",
   "ask.idle": "It reports no task right now.",
-  "ask.doing": "Doing now · {age}",
+  "ask.doing": "Doing now, {age}",
   "ask.cancel": "Cancel",
 
   "age.minutes": "{count} min",

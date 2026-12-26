@@ -106,7 +106,7 @@ test("a held message's conversation is in Korean", async () => {
   fireEvent.click(screen.getByRole("button", { name: "대화" }));
 
   expect(
-    await screen.findByText("ada · bo 사이에는 아직 대화가 없습니다."),
+    await screen.findByText("ada, bo 사이에는 아직 대화가 없습니다."),
   ).toBeTruthy();
 });
 

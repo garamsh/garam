@@ -61,6 +61,7 @@ export const shellEn = {
   "update.download": "Download",
   "update.install": "Download the package and install it.",
   "update.turnOn": "Update",
+  "update.changes": "What changed",
   "update.goesOn": "Your bots go on with their work.",
   "update.cuts": "Installing it ends the work your bots have in hand.",
   "update.wentBack":

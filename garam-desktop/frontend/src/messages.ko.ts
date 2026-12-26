@@ -46,7 +46,7 @@ export const ko: Record<Word, string> = {
   "commands.title": "명령",
   "commands.viewAs": "보기: {view}",
   "commands.findInCowork": "찾기, 이동, 만들기…",
-  "commands.find": "페이지·봇·사람·설정 찾기",
+  "commands.find": "페이지, 봇, 사람, 설정 찾기",
   "commands.found": "찾은 것",
   "commands.none": "찾은 것이 없어요",
   "commands.pages": "페이지",

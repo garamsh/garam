@@ -254,6 +254,18 @@ test("opens a bot's chat from its thread", async () => {
   expect(openChat).toHaveBeenCalledWith("ada", "");
 });
 
+// The menu's row says a number alone, so the list is where a new message
+// begins.
+test("begins a new message from the list's heading", async () => {
+  const setComposing = vi.fn();
+  render(<Inbox core={chatOf({})} setComposing={setComposing} />);
+  // The heading moves once the lists are read.
+  await screen.findByRole("tab", { name: /Notifications/ });
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "New message" }));
+  expect(setComposing).toHaveBeenCalledWith(true);
+});
+
 test("writes a new message to a bot of this PC", async () => {
   const sendMail = vi.fn(async () => {});
   const setComposing = vi.fn();

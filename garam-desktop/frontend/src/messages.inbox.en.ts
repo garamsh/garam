@@ -48,7 +48,7 @@ export const inboxEn = {
   "inbox.empty": "Nothing for you.",
   "inbox.choose": "Choose a message",
   "inbox.thread": "Messages with {name}",
-  "inbox.yourBot": "Your bot · this PC",
+  "inbox.yourBot": "Your bot, this PC",
   "inbox.you": "You",
   "inbox.outside": "Outside this PC",
   "inbox.replyTo": "Reply to {name}",

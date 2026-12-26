@@ -1058,9 +1058,7 @@ test("offers the bots on an organization's clusters by name and place, and chats
   expect(chatBots).toHaveBeenCalledWith("acme");
   // Where it runs is read after the list.
   await waitFor(() =>
-    expect(row.closest("label")?.textContent).toBe(
-      "CleoOrganization cluster (lab-1)",
-    ),
+    expect(row.closest("label")?.textContent).toBe("Cleolab-1"),
   );
   expect(within(everyone).getByRole("radio", { name: /Ada/ })).toBeDefined();
 

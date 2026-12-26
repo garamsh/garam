@@ -1,7 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 
 import type { Block, Grant, Page, Role } from "../port/model";
-import { codeOf, type CoworkPort, NO_CHANGE, refusalOf } from "../port/port";
+import {
+  codeOf,
+  type CoworkPort,
+  type LivePage,
+  NO_CHANGE,
+  type PageCursor,
+  refusalOf,
+} from "../port/port";
 import type { SaveState } from "./header";
 import {
   type Change,
@@ -288,6 +295,24 @@ const LEAVE_WAIT = 3000;
 // again. It is left with the port, so an app that keeps one port for as
 // long as it runs loses nothing by taking a screen down.
 export function usePage(port: CoworkPort, id: string) {
+  const live = useRef<LivePage>(null);
+  const [cursors, setCursors] = useState<{
+    id: string;
+    cursors: PageCursor[];
+    body: string;
+  } | null>(null);
+  const place = useCallback(
+    (at: number | null, body: string) => live.current?.place?.(at, body),
+    [],
+  );
+  const people = useMemo(
+    () => ({
+      cursors: cursors?.id === id ? cursors.cursors : [],
+      body: cursors?.id === id ? cursors.body : "",
+      place,
+    }),
+    [cursors, id, place],
+  );
   const [page, setPage] = useState<Page | null>(null);
   const [pack, setPack] = useState<{
     id: string;
@@ -487,7 +512,8 @@ export function usePage(port: CoworkPort, id: string) {
       setOpening((n) => n + 1);
     };
     screensOf(port).add(s);
-    const watch = { close: () => {} };
+    const watch: LivePage = { close: () => {} };
+    live.current = watch;
     // Sharing may be out of reach where the page is not: the page opens,
     // and its grants stay unread.
     const granted = port.listShares(id).catch(() => undefined);
@@ -514,7 +540,7 @@ export function usePage(port: CoworkPort, id: string) {
         setSave("saved");
         settle(s, takeOver(port, id), p);
         void flush(s);
-        const live = port.openLive(
+        const opened = port.openLive(
           id,
           (next) => heard(s, next),
           // Nothing of a page the person may no longer read stays, on the
@@ -530,8 +556,12 @@ export function usePage(port: CoworkPort, id: string) {
             setConflict(null);
             setFault({ id, error });
           },
+          (cursors, body) => {
+            if (ses.current === s) setCursors({ id, cursors, body });
+          },
         );
-        watch.close = live.close;
+        watch.close = opened.close;
+        watch.place = opened.place;
       })
       .catch((e: unknown) => {
         if (unreachable(e)) lose(port, id);
@@ -544,6 +574,7 @@ export function usePage(port: CoworkPort, id: string) {
     return () => {
       ses.current = null;
       watch.close();
+      setCursors(null);
       setLeaving(null);
       // A write still out goes on. What is not kept waits with the port,
       // and one that was refused is tried once more behind the next page.
@@ -734,6 +765,7 @@ export function usePage(port: CoworkPort, id: string) {
     readShares,
     fault: fault?.id === id ? fault.error : null,
     share,
+    people,
     save,
     conflict,
     retry,

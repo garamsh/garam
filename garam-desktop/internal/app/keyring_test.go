@@ -33,7 +33,7 @@ func lockedCowork(t *testing.T, fake *secretservicetest.Fake) (*app.CoworkPageSe
 	nodes := app.NewCoworkService(store, disk.OpenPins(disk.PinsPath(dir)), func(event string, data any) {
 		*told = append(*told, event)
 	})
-	pages := app.WithKeyringAsk(app.NewCoworkPageService(store, nil, nodes), secretkeyring.Keyring{}.Unlock)
+	pages := app.WithKeyringAsk(app.NewCoworkPageService(store, nil, nodes, nil), secretkeyring.Keyring{}.Unlock)
 	require.Equal(t, "cowork.locked", pages.Notices().Locked)
 	return pages, told
 }

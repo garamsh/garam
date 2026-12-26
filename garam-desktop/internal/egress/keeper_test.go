@@ -390,6 +390,28 @@ func TestDrop_WhereTheGatewayDoesNotRunEndsTheOneBefore(t *testing.T) {
 	p.refuses(bots[0], ann)
 }
 
+// A key that is used up for the day is left to no gateway of before
+// either, where the one in use is gone.
+func TestSet_WhereTheGatewayDoesNotRunLeavesASpentKeyToNone(t *testing.T) {
+	p := newPC(t, soon)
+	now, ann, bob, bots := p.left(1)
+	g := egress.New(now.Dir())
+	setAll(t, g, []secret.Copy{ann, bob})
+	now.end()
+	require.NoError(t, p.unit("", now.Dir())(t.Context(), "stop"))
+	require.Eventually(t, func() bool { return p.running() == 1 }, soon, step)
+	_, err := g.Set(t.Context(), []secret.Copy{ann, bob}, nil)
+	require.Error(t, err)
+	_, err = bots[0].asks(ann)
+	require.NoError(t, err, "control: the one before grants what the bots have")
+
+	ann.Spent = true
+	_, err = g.Set(t.Context(), []secret.Copy{ann, bob}, nil)
+
+	require.Error(t, err)
+	p.refuses(bots[0], ann)
+}
+
 // A process of a bot's reads the CA it trusts as it starts.
 func TestDrop_ByAnAppThatGaveNothingLeavesEachBotItsCA(t *testing.T) {
 	for name, release := range map[string]int{"the same gateway": 0, "another release of it": 1} {

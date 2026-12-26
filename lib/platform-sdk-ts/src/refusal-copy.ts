@@ -157,6 +157,9 @@ const BY_REASON: Record<string, () => string> = {
     "Your change is saved but not yet in effect. Wait a moment and check again; don't repeat the request.",
   change_refused: () =>
     "Your change is saved but the policy service refused it, so it will not take effect on its own. Don't repeat the request; ask whoever runs garam to look at it.",
+  "chat.answered": () => "This was already answered.",
+  "chat.card_changed": () => "What this asks has changed. Look at it again.",
+  "chat.card_withdrawn": () => "The bot asked again and took this one back.",
   code_rejected: () =>
     "That code isn't right or is no longer good. Check it, or send another.",
   email_required: () => "Sign up with an email address, Google or Apple.",
@@ -209,10 +212,14 @@ const BY_REASON: Record<string, () => string> = {
 export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
 
 /**
- * Documented reasons this file reads by status and kind on purpose.
- * None today; a code goes here, with why, rather than being missed.
+ * Documented reasons this file reads by status and kind on purpose; a
+ * code goes here, with why, rather than being missed. `chat.no_turn`
+ * and `chat.asked` refuse a bot's card, and no screen is told.
  */
-export const UNMAPPED_REASONS: readonly string[] = [];
+export const UNMAPPED_REASONS: readonly string[] = [
+  "chat.asked",
+  "chat.no_turn",
+];
 
 /** The sentence for a refusal garam answered with. */
 export function refusalCopy(

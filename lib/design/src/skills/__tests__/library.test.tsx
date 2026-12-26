@@ -83,6 +83,22 @@ describe("the list", () => {
     expect(await screen.findByText("library.none")).toBeVisible();
   });
 
+  test("tells a list never read from an empty one, and reads it", async () => {
+    const user = userEvent.setup();
+    const browse = vi
+      .fn()
+      .mockResolvedValueOnce({ public: [], organization: [] })
+      .mockResolvedValue(read([open()]));
+    const reread = vi.fn(async () => {});
+    library({ browse, reread });
+    expect(await screen.findByText("library.unread")).toBeVisible();
+    expect(screen.queryByText("library.none")).toBeNull();
+    await user.click(await button("library.reread"));
+    expect(reread).toHaveBeenCalledOnce();
+    expect(await button("minutes")).toBeVisible();
+    expect(screen.queryByText("library.unread")).toBeNull();
+  });
+
   test("says why it could not be read, and reads again", async () => {
     const user = userEvent.setup();
     const browse = vi

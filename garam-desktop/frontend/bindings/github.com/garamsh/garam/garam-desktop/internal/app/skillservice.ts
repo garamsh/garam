@@ -100,6 +100,14 @@ export function Public(): $CancellablePromise<$models.PublicSkills> {
 }
 
 /**
+ * ReadPublic reads the public list anew, for a person who asked, however
+ * lately it was tried.
+ */
+export function ReadPublic(): $CancellablePromise<void> {
+    return $Call.ByID(3965672013);
+}
+
+/**
  * Skills answers every skill kept, with who each reaches, and for one of
  * the public list the newer version it holds.
  */

@@ -213,6 +213,17 @@ export function SkillLibrary({
     list.reload();
     mine.reload();
   };
+  const [rereading, setRereading] = useState(false);
+  const reread = () => {
+    setRereading(true);
+    (port.reread?.() ?? Promise.resolve())
+      // The line that no list was loaded stays and says it.
+      .catch((error: unknown) => console.error(error))
+      .then(() => {
+        setRereading(false);
+        list.reload();
+      });
+  };
   const failure = list.failure ?? mine.failure;
   const unread = bots.failure ?? orgs.failure;
   const said = (error: unknown) => t("skills.failed", { reason: why(error) });
@@ -488,6 +499,11 @@ export function SkillLibrary({
       theirs.filter((skill) => skill.org === org),
     );
     const none = !list.data.public.length && !list.data.organization.length;
+    // A list never read is not one that holds nothing.
+    const unread =
+      !list.data.publicAsOf &&
+      !list.data.publicUnreadable &&
+      !list.data.public.length;
     return (
       <>
         {list.data.publicUnreadable && (
@@ -558,7 +574,17 @@ export function SkillLibrary({
             {open.map((skill) => publicCard(skill))}
           </Group>
         )}
-        {!open.length && !theirs.length && (
+        {unread && (
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("library.unread")}
+            </p>
+            <SettingsButton onClick={reread} disabled={rereading}>
+              {t("library.reread")}
+            </SettingsButton>
+          </div>
+        )}
+        {!unread && !open.length && !theirs.length && (
           <div className="mt-6">
             <SettingsEmpty>
               {t(none ? "library.none" : "library.noMatch")}

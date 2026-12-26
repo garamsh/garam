@@ -153,6 +153,12 @@ func (s *SkillService) Public(ctx context.Context) (PublicSkills, error) {
 	return out, nil
 }
 
+// ReadPublic reads the public list anew, for a person who asked, however
+// lately it was tried.
+func (s *SkillService) ReadPublic(ctx context.Context) error {
+	return s.from.List.Read(ctx)
+}
+
 // AddPublic keeps the skill of the public list that was shown. One the
 // list holds otherwise by now is refused as changed.
 func (s *SkillService) AddPublic(ctx context.Context, of PublicRef, t skill.Target) (skill.Skill, error) {

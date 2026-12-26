@@ -448,6 +448,7 @@ function BotPick({
       id: "public",
       label: t("skills.pick.public"),
       picks: read.public.map(publicPick),
+      unread: !read.publicAsOf && !read.publicUnreadable,
     });
   }
 

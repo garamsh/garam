@@ -12,6 +12,9 @@ import type * as skill from "../bindings/github.com/garamsh/garam/garam-desktop/
 // garam's public list (ADR-0431).
 export const skillLibraryCore = {
   public: async () => await SkillService.Public(),
+  readPublic: async () => {
+    await SkillService.ReadPublic();
+  },
   skills: async () => (await SkillService.Skills()) ?? [],
   addPublic: async (of: app.PublicRef, target: skill.Target) => {
     await SkillService.AddPublic(of, target);

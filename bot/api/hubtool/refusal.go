@@ -87,6 +87,16 @@ var cardWords = map[string]string{
 		"the answer comes to you as a new message.",
 }
 
+// pageWords are what a bot is told of each refusal over who manages or may open a page. A cluster's bot with
+// no person as its owner meets them; a PC's bot is told garam's own words.
+var pageWords = map[string]string{
+	"cowork.no_manager": "nothing was done: a page only listed people may open needs a person who manages it, and " +
+		"you have none. A new task needs parent, the id of a page that you and whoever it goes to may open; " +
+		"give it again with one, or ask a person to do this",
+	"cowork.task_unshared": "nothing was done: whoever it goes to may not open that page, and you may not share it " +
+		"with them. Name as parent a page they may already open, or ask a person to share this one with them",
+}
+
 // NotSent is ErrDenied of a message of kind to to.
 func NotSent(kind Kind, to string) error {
 	return fmt.Errorf("send the %s to %q: %w", kind, to, ErrDenied)
@@ -127,6 +137,9 @@ func Refused(what string, status int, reason, detail string) error {
 		return errors.New(said)
 	}
 	if said, ok := cardWords[reason]; ok {
+		return errors.New(said)
+	}
+	if said, ok := pageWords[reason]; ok {
 		return errors.New(said)
 	}
 	return errors.New(Quoted(what, status, detail))

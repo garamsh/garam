@@ -4131,6 +4131,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/iam-policies/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a guardrail or a permit without saving it, against one question.
+         * @description Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
+         */
+        post: operations["tryIamPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}": {
         parameters: {
             query?: never;
@@ -8578,10 +8598,10 @@ export interface components {
          */
         PolicyStatus: "draft" | "active";
         /**
-         * @description What an audit record is: one `write` of a policy, the identical `denial`s of one request collapsed with a count, or the `denial-overflow` of a UTC day.
+         * @description What an audit record is: one `write` of a policy, the identical `denial`s of one request collapsed with a count, the `denial-overflow` of a UTC day, or the identical `trial`s of an unsaved policy by one person, collapsed with a count (ADR-0441).
          * @enum {string}
          */
-        AuditRecordKind: "write" | "denial" | "denial-overflow";
+        AuditRecordKind: "write" | "denial" | "denial-overflow" | "trial";
         /** @description One record of the policy service's audit (ADR-0148). It holds no policy text, no context, no token and no fault text. */
         AuditRecord: {
             /** Format: int64 */
@@ -8610,9 +8630,9 @@ export interface components {
             action: string;
             /** @description The GRN asked about; for a write, the policy's. */
             resource: string;
-            /** @description `deny`, or `created`, `version-added`, `activated`, `rolled-back` or `removed`. */
+            /** @description `deny`, or `created`, `version-added`, `activated`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing. */
             outcome: string;
-            /** @description The policies of a denial's reasons, `fault` for a reason that is an evaluation fault; for a write, the policy. */
+            /** @description The policies of a denial's reasons, `fault` for a reason that is an evaluation fault; for a write, the policy; for a trial, the policy the text would have replaced, if any. */
             policyIds: string[];
             /**
              * Format: int32
@@ -8629,6 +8649,14 @@ export interface components {
              * @description The first second of the UTC day an overflow record holds.
              */
             day?: string;
+            trial?: components["schemas"]["AuditTrial"];
+        };
+        /** @description Who tried an unsaved policy and what was answered, present on a `trial` alone. The record holds no text. */
+        AuditTrial: {
+            /** @description The GRN of who asked. */
+            by: string;
+            now: components["schemas"]["IamPolicyTrialDecision"];
+            applied: components["schemas"]["IamPolicyTrialDecision"];
         };
         OrganizationPage: {
             organizations: components["schemas"]["Organization"][];
@@ -8761,6 +8789,33 @@ export interface components {
             choices?: components["schemas"]["IamPolicyChoices"];
             /** @description The policy laid out, or written from the choices. */
             text?: string;
+        };
+        IamPolicyTrial: {
+            kind: components["schemas"]["IamPolicyKind"];
+            text: string;
+            /** @description The policy whose default version the text would replace. Absent, the text is added as a new policy. */
+            policy?: string;
+            subject: components["schemas"]["IamPolicyEntity"];
+            /** @description A catalogue name, as `iam:org.read`. */
+            action: string;
+            resource: components["schemas"]["IamPolicyEntity"];
+            /** @description The values of the context keys the action declares. */
+            context?: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description `unknown` is a decision that met a condition it had no value for; it is not a denial.
+         * @enum {string}
+         */
+        IamPolicyTrialDecision: "allow" | "deny" | "unknown";
+        IamPolicyTrialResult: {
+            /** @description With any, there is no decision. */
+            problems: components["schemas"]["IamPolicyProblem"][];
+            /** @description Context keys the action declares and the request left out. With any, there is no decision. */
+            needs: string[];
+            now?: components["schemas"]["IamPolicyTrialDecision"];
+            applied?: components["schemas"]["IamPolicyTrialDecision"];
         };
         IamPolicyVersionNumber: {
             /** Format: int32 */
@@ -21134,6 +21189,40 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
+    tryIamPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamPolicyTrial"];
+            };
+        };
+        responses: {
+            /** @description The two decisions, or why there are none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IamPolicyTrialResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
             504: components["responses"]["Error"];

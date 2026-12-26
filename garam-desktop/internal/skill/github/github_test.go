@@ -356,6 +356,7 @@ func TestFetch_SaysWhatGitHubRefused(t *testing.T) {
 		s.answers[api+"commits/HEAD"] = status(code)
 		_, err := fetch(t, s.client(t), "https://github.com/a/b", "")
 		assert.ErrorIs(t, err, want, "%d", code)
+		assert.Equal(t, want.Kind(), errorx.KindOf(err), "%d: the page's status is read from the kind", code)
 	}
 }
 

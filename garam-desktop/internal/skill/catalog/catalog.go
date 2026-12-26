@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -240,22 +239,22 @@ func (c *Catalog) fetch(ctx context.Context) ([]byte, []Item, error) {
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.address, nil)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%w: %w", errRead, err)
+		return nil, nil, errorx.Wrap(errRead, err.Error())
 	}
 	resp, err := c.client.Do(req)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%w: %w", errRead, err)
+		return nil, nil, errorx.Wrap(errRead, err.Error())
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, nil, fmt.Errorf("%w: it answered %s", errRead, resp.Status)
+		return nil, nil, errorx.Wrap(errRead, "it answered "+resp.Status)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
 	switch {
 	case err != nil:
-		return nil, nil, fmt.Errorf("%w: %w", errRead, err)
+		return nil, nil, errorx.Wrap(errRead, err.Error())
 	case len(raw) > maxBytes:
-		return nil, nil, fmt.Errorf("%w: it is longer than %d bytes", errRead, maxBytes)
+		return nil, nil, errorx.Wrap(errRead, "it is too long")
 	}
 	items, err := parse(raw)
 	return raw, items, err
@@ -267,7 +266,7 @@ func parse(raw []byte) ([]Item, error) {
 		Format int `json:"format"`
 	}
 	if err := json.Unmarshal(raw, &form); err != nil {
-		return nil, fmt.Errorf("%w: it is not JSON", errRead)
+		return nil, errorx.Wrap(errRead, "it is not JSON")
 	}
 	// Before the items: a later format may hold them otherwise.
 	if form.Format != format {
@@ -277,7 +276,7 @@ func parse(raw []byte) ([]Item, error) {
 		Items []json.RawMessage `json:"items"`
 	}
 	if err := json.Unmarshal(raw, &list); err != nil {
-		return nil, fmt.Errorf("%w: it is not a list", errRead)
+		return nil, errorx.Wrap(errRead, "it is not a list")
 	}
 	items := []Item{}
 	seen := map[string]bool{}
@@ -323,11 +322,11 @@ func loggable(id string) string {
 func (c *Catalog) keep(held kept) error {
 	raw, err := json.Marshal(held)
 	if err != nil {
-		return fmt.Errorf("keep the list of public skills: %w", err)
+		return errorx.Wrap(err, "keep the list of public skills")
 	}
 	f, err := os.CreateTemp(filepath.Dir(c.file), filepath.Base(c.file)+".*")
 	if err != nil {
-		return fmt.Errorf("keep the list of public skills: %w", err)
+		return errorx.Wrap(err, "keep the list of public skills")
 	}
 	defer func() { _ = os.Remove(f.Name()) }()
 	_, err = f.Write(raw)
@@ -338,7 +337,7 @@ func (c *Catalog) keep(held kept) error {
 		err = os.Rename(f.Name(), c.file)
 	}
 	if err != nil {
-		return fmt.Errorf("keep the list of public skills: %w", err)
+		return errorx.Wrap(err, "keep the list of public skills")
 	}
 	return nil
 }

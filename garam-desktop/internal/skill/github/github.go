@@ -10,7 +10,6 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -187,13 +186,13 @@ func newClient(d dialer, tlsConfig *tls.Config) *Client {
 func (d dialer) public(ctx context.Context, network, address string) (net.Conn, error) {
 	host, at, err := net.SplitHostPort(address)
 	if err != nil || at != port || host != apiHost && host != rawHost {
-		return nil, fmt.Errorf("%s is no address this app asks", address)
+		return nil, errorx.New(errorx.KindPermissionDenied, address+" is no address this app asks")
 	}
 	found, err := d.lookup(ctx, "ip", host)
 	if err != nil {
-		return nil, fmt.Errorf("look up %s: %w", host, err)
+		return nil, errorx.Wrap(err, "look up "+host)
 	}
-	err = fmt.Errorf("%s has no public address", host)
+	err = errorx.New(errorx.KindUnavailable, host+" has no public address")
 	for _, addr := range found {
 		if !publicaddr.Is(addr) {
 			continue
@@ -426,7 +425,7 @@ func (c *Client) get(
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrUnreached, err)
+		return nil, errorx.Wrap(ErrUnreached, err.Error())
 	}
 	req.Header.Set("User-Agent", "garam-desktop")
 	if accept != "" {
@@ -434,7 +433,7 @@ func (c *Client) get(
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrUnreached, err)
+		return nil, errorx.Wrap(ErrUnreached, err.Error())
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
@@ -447,14 +446,14 @@ func (c *Client) get(
 		return nil, ErrLimited
 	default:
 		// A redirect is one of these: it is not followed.
-		return nil, fmt.Errorf("%w: it answered %s", ErrUnreached, resp.Status)
+		return nil, errorx.Wrap(ErrUnreached, "it answered "+resp.Status)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, int64(most)+1))
 	switch {
 	case errors.Is(err, context.Canceled):
 		return nil, err
 	case err != nil:
-		return nil, fmt.Errorf("%w: %w", ErrUnreached, err)
+		return nil, errorx.Wrap(ErrUnreached, err.Error())
 	case len(raw) > most:
 		return nil, long
 	}

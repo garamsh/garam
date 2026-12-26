@@ -742,7 +742,7 @@ function SpaceCowork({
     if (!named.has(r.id))
       named.set(r.id, {
         id: r.id,
-        name: r.org ? `${r.name} · ${r.org}` : r.name,
+        name: r.org ? `${r.name} (${r.org})` : r.name,
         bot: r.bot,
       });
   // One port for the space's life: the shared screens read it again as

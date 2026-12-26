@@ -20,7 +20,6 @@ import {
   FileTextIcon,
   MessagesSquareIcon,
   MoreHorizontalIcon,
-  PencilIcon,
   PenToolIcon,
   PlusIcon,
   SettingsIcon,
@@ -1292,17 +1291,6 @@ function Screens({ core }: { core: Core }) {
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </>
-                        ) : active === "inbox" ? (
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={t("inbox.newMessage")}
-                            title={t("inbox.newMessage")}
-                            aria-pressed={composing}
-                            onClick={() => setComposing(!composing)}
-                          >
-                            <PencilIcon aria-hidden />
-                          </Button>
                         ) : (
                           active === "teams" &&
                           teamsPart === "bots" && (

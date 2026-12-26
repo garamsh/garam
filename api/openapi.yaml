@@ -14264,7 +14264,10 @@ paths:
         assignee, `planned`, where the assignee had asked, and
         otherwise to `requested_by`, in `review`, or to whoever
         asked where the caller is `requested_by`. An answer runs
-        nothing and wakes no bot (ADR-0377).
+        nothing and wakes no bot (ADR-0377), with one exception: where
+        a card draws the question and the person it was asked of may
+        still chat with the bot, the answer is also their message in
+        that chat, and the bot goes on there (ADR-0432 decision 8).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'

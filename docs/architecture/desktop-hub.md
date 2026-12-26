@@ -929,8 +929,12 @@ once the registered bot's record carries the value (#2779;
   skill to personal bots. A team has a Skills tab where the server
   answers its organization's skills, and adding a public skill to an
   organization or a team is offered only to an administrator over a
-  server that takes public skills. **Decided, not built:** the Skills
-  tab of a bot's own screen.
+  server that takes public skills. A bot's own page has a Skills tab
+  ([ADR-0435](./adr/0435-my-bots-opens-a-bot-on-its-own-page-and-the-chat-keeps-the-panel.md)):
+  a personal bot's lists the owner's skills given to it, with a switch
+  each, and adds to it; a seat's bot's and a cluster's lists what its
+  organization applied to the whole of it or to a team it is in, a
+  seat's only what its owner accepted.
 - **The hub adds a skill from garam's list, a file or a GitHub
   address**, and keeps a text only after it was shown: the name, the
   summary, the text and the version that were shown, or none of them.

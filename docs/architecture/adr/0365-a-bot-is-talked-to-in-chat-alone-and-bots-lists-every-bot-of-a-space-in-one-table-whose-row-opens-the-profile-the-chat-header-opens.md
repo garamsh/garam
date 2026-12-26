@@ -4,7 +4,9 @@
 > [ADR-0393](./0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md);
 > superseded in part by
 > [ADR-0398](./0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
-> (Bots as an organization's menu, not built)
+> (Bots as an organization's menu, not built); superseded in part by
+> [ADR-0435](./0435-my-bots-opens-a-bot-on-its-own-page-and-the-chat-keeps-the-panel.md)
+> (the screen a row of the person's own Bots opens)
 > Date: 2026-12-21
 
 Drafted for the desktop's side of plan C of the Chat and Bots review.

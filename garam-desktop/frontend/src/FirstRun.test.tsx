@@ -594,6 +594,7 @@ test("draws a bot's saved look in the chats and saves a new one", async () => {
       name: /^Loa/,
     }),
   );
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Settings" }));
   fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
   fireEvent.click(await screen.findByRole("button", { name: "Change look" }));
   fireEvent.click(screen.getByRole("radio", { name: "Rose" }));

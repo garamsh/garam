@@ -1,3 +1,4 @@
+import { forgetHeld } from "@garam/design/hooks/use-held";
 import {
   act,
   cleanup,
@@ -193,6 +194,10 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
   return core;
 }
 
+// Where the person was on a page is kept, which no test leaves the
+// next.
+afterEach(() => forgetHeld());
+
 // What a delete answers, the changes over one that went through.
 function deleted(
   changes: Partial<Awaited<ReturnType<Core["deleteBot"]>>> = {},
@@ -208,7 +213,7 @@ function deleted(
   };
 }
 
-// Opens the bot's profile from the list of Bots.
+// Opens the bot's page from the list of Bots.
 async function openBot(core: Core) {
   render(<App core={core} />);
   fireEvent.click(screen.getByRole("button", { name: "My bots" }));
@@ -219,14 +224,33 @@ async function openBot(core: Core) {
   );
 }
 
-// Opens one section of the profile's settings.
+// Shows one tab of the bot's page; a panel has none.
+function tab(name: string) {
+  const one = screen.queryByRole("tab", { name: new RegExp(`^${name}`) });
+  if (one) fireEvent.mouseDown(one);
+}
+
+// From the bot's page to the list it was opened from.
+const back = () =>
+  fireEvent.click(
+    within(screen.getByRole("navigation", { name: "breadcrumb" })).getByRole(
+      "button",
+      { name: "My bots" },
+    ),
+  );
+
+// Opens one section of the settings, which a page has on a tab.
 async function settings(section: string) {
+  tab("Settings");
   fireEvent.click(screen.getByRole("button", { name: section }));
 }
 
-// Pauses from the profile's top, or restarts from its settings.
+// Pauses, restarts or deletes, from the settings of a page; a panel has
+// Pause at its top.
 async function choose(item: string) {
   if (item === "Pause…") {
+    if (screen.queryByRole("tab", { name: "Settings" }))
+      await settings("Pause or remove");
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     return;
   }
@@ -239,7 +263,15 @@ const press = (name: string) =>
     fireEvent.click(screen.getByRole("button", { name }));
   });
 
-const row = () => screen.getByRole("table").textContent;
+const row = () => {
+  if (!screen.queryByRole("tab", { name: "Doing" }))
+    return screen.getByRole("table").textContent;
+  tab("Doing");
+  return screen.getByRole("main").textContent;
+};
+
+const chatButton = () =>
+  within(screen.getByRole("main")).getByRole("button", { name: "Chat" });
 
 test("shows the task in hand and the finished ones with outcomes", async () => {
   const core = fake(busy);
@@ -348,11 +380,13 @@ test("asks the bot to check its tasks from its profile", async () => {
   );
 });
 
-test("offers restart and delete in Settings, and pause in the header", async () => {
+test("offers pause, restart and delete in the Settings tab", async () => {
   await openBot(fake(busy));
 
+  expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
   await settings("Pause or remove");
 
+  expect(screen.getByRole("button", { name: "Pause" })).toBeDefined();
   expect(screen.getByRole("button", { name: "Restart…" })).toBeDefined();
   expect(screen.getByRole("button", { name: "Delete…" })).toBeDefined();
 });
@@ -519,8 +553,8 @@ test("keeps the dialog and says why where a pause fails", async () => {
 test("resumes a stopped bot", async () => {
   const core = fake(stopped);
   await openBot(core);
-  expect(row()).toContain("Paused");
   expect(screen.queryByRole("button", { name: /Reviewing/ })).toBeNull();
+  await settings("Pause or remove");
 
   expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
   await press("Resume");
@@ -532,6 +566,7 @@ test("resumes a stopped bot", async () => {
 test("cancels a pending stop from the bot's screen", async () => {
   const core = fake({ ...busy, stopping: true });
   await openBot(core);
+  await settings("Pause or remove");
 
   await press("Don’t pause");
 
@@ -605,62 +640,44 @@ test("says a bot that left the PC in Korean", async () => {
   ).toBeDefined();
 });
 
-test("opens the profile beside the list, with Chat, and closes it", async () => {
+test("opens the bot's own page, with Chat, and goes back to the list", async () => {
   await openBot(fake(busy));
 
-  const profile = screen.getByRole("complementary", {
-    name: "Profile of reviewer",
-  });
-  expect(within(profile).getByRole("button", { name: "Chat" })).toBeDefined();
-  // The list marks the bot whose profile is open, and only it.
   expect(
-    within(screen.getByRole("table"))
-      .getByRole("button", { name: /^reviewer/ })
-      .getAttribute("aria-current"),
+    screen.getByRole("heading", { level: 1, name: "reviewer" }),
+  ).toBeDefined();
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.queryByRole("complementary")).toBeNull();
+  expect(chatButton()).toBeDefined();
+  expect(screen.getAllByRole("tab").map((one) => one.textContent)).toEqual([
+    "Doing",
+    "Skills",
+    "Settings",
+  ]);
+
+  back();
+
+  expect(await screen.findByRole("table")).toBeDefined();
+});
+
+test("is where it was left on the bot's page, and keeps an unsaved edit", async () => {
+  await openBot(fake(busy));
+  await settings("Instructions");
+  const box = await screen.findByRole("textbox", { name: /instructions/i });
+  fireEvent.change(box, { target: { value: "Not saved yet" } });
+  tab("Doing");
+  tab("Settings");
+  expect((box as HTMLTextAreaElement).value).toBe("Not saved yet");
+
+  fireEvent.click(chatButton());
+  fireEvent.click(await screen.findByRole("button", { name: "My bots" }));
+
+  expect(
+    screen.getByRole("tab", { name: "Settings" }).getAttribute("aria-selected"),
   ).toBe("true");
-
-  fireEvent.click(within(profile).getByRole("button", { name: "Close" }));
-
-  expect(
-    screen.queryByRole("complementary", { name: "Profile of reviewer" }),
-  ).toBeNull();
-  expect(
-    within(screen.getByRole("table"))
-      .getByRole("button", { name: /^reviewer/ })
-      .getAttribute("aria-current"),
-  ).toBeNull();
 });
 
-test("the profile takes focus as it opens, Escape closes it and focus goes back to its row", async () => {
-  const user = userEvent.setup();
-  render(<App core={fake(busy)} />);
-  fireEvent.click(screen.getByRole("button", { name: "My bots" }));
-  const name = await within(await screen.findByRole("table")).findByRole(
-    "button",
-    { name: /^reviewer/ },
-  );
-  await user.click(name);
-
-  const profile = screen.getByRole("complementary", {
-    name: "Profile of reviewer",
-  });
-  expect(document.activeElement).toBe(profile);
-  expect(name.getAttribute("aria-current")).toBe("true");
-
-  // An Escape that ends an input method's composition is not the
-  // person's.
-  fireEvent.keyDown(profile, { key: "Escape", keyCode: 229 });
-  expect(profile.isConnected).toBe(true);
-
-  await user.keyboard("{Escape}");
-
-  expect(
-    screen.queryByRole("complementary", { name: "Profile of reviewer" }),
-  ).toBeNull();
-  expect(document.activeElement).toBe(name);
-});
-
-test("Chat in the profile opens the chat with the bot, not a chat in Bots", async () => {
+test("Chat on the bot's page opens the chat with the bot, not a chat in Bots", async () => {
   const core = {
     ...fake(busy),
     participants: async () => [
@@ -672,11 +689,7 @@ test("Chat in the profile opens the chat with the bot, not a chat in Bots", asyn
     screen.queryByRole("textbox", { name: "Message reviewer" }),
   ).toBeNull();
 
-  fireEvent.click(
-    within(
-      screen.getByRole("complementary", { name: "Profile of reviewer" }),
-    ).getByRole("button", { name: "Chat" }),
-  );
+  fireEvent.click(chatButton());
 
   expect(
     await screen.findByRole("textbox", { name: "Message to reviewer" }),
@@ -959,5 +972,74 @@ test("Delete on a bot's row asks in that bot's profile", async () => {
 
   expect(
     await screen.findByRole("alertdialog", { name: "Delete reviewer?" }),
+  ).toBeDefined();
+});
+
+// A core that keeps one skill of the person's own, given to reviewer.
+const withSkills = () => ({
+  ...fake(busy),
+  participants: async () => [
+    { id: "reviewer", kind: "bot", name: "reviewer", role: "", look: "" },
+  ],
+  library: {
+    skills: async () => [
+      {
+        id: "sk-1",
+        name: "Mail replies",
+        summary: "Writes replies",
+        kind: "own",
+        allBots: false,
+        bots: ["reviewer"],
+        allOff: false,
+        off: null,
+      },
+    ],
+    ownBots: async (ids: string[]) => ids,
+    participants: async () => [],
+  },
+});
+
+test("the panel beside the chat says how many skills, and leads to the page's tab", async () => {
+  await openBot(withSkills() as never);
+  expect(await screen.findByRole("tab", { name: "Skills 1" })).toHaveProperty(
+    "ariaSelected",
+    "false",
+  );
+  fireEvent.click(chatButton());
+  const head = await screen.findByRole("heading", {
+    level: 1,
+    name: "reviewer",
+  });
+  fireEvent.click(within(head).getByRole("button"));
+
+  const panel = screen.getByRole("complementary", {
+    name: "Profile of reviewer",
+  });
+  fireEvent.click(
+    await within(panel).findByRole("button", { name: "Skills 1" }),
+  );
+
+  expect(screen.queryByRole("complementary")).toBeNull();
+  expect(
+    (await screen.findByRole("tab", { name: "Skills 1" })).getAttribute(
+      "aria-selected",
+    ),
+  ).toBe("true");
+  expect(await screen.findByText("Mail replies")).toBeDefined();
+});
+
+test("the page's menu pauses and deletes as the row's does", async () => {
+  await openBot(fake(busy));
+
+  fireEvent.keyDown(screen.getByRole("button", { name: "Menu of reviewer" }), {
+    key: "Enter",
+  });
+  expect(
+    (await screen.findAllByRole("menuitem")).map((one) => one.textContent),
+  ).toEqual(["Pause", "Delete"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+
+  expect(
+    await screen.findByRole("checkbox", { name: "Delete the chat too" }),
   ).toBeDefined();
 });

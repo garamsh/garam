@@ -54,7 +54,7 @@ test("names each bot's state in Korean where the account speaks it", async () =>
 });
 
 test("marks the bot whose registration ended as disconnected from the organization, whoever ended it, and says what stays", async () => {
-  render(
+  const drawn = (selected?: string) => (
     <BotList
       core={{
         ...stubCore(),
@@ -62,14 +62,15 @@ test("marks the bot whose registration ended as disconnected from the organizati
           [{ bot: "scout", state: RegistrationState.StateEnded }] as never,
       }}
       bots={[bot("scout", { stopped: true }), bot("mira", { stopped: true })]}
-      selected="scout"
+      selected={selected}
       open={() => {}}
       newBot={() => {}}
       changed={() => {}}
       paused={() => {}}
       chat={() => {}}
-    />,
+    />
   );
+  const { rerender } = render(drawn());
 
   const row = await screen.findByRole("row", {
     name: /scout.*Disconnected from the organization/,
@@ -78,6 +79,7 @@ test("marks the bot whose registration ended as disconnected from the organizati
   expect(screen.getByRole("row", { name: /mira/ }).textContent).not.toContain(
     "Disconnected from the organization",
   );
+  rerender(drawn("scout"));
   expect(
     screen.getByText(/Its memory, files and your chats stay on this PC/),
   ).toBeTruthy();

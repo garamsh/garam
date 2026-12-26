@@ -29,6 +29,7 @@ export function BotSettings({
   changed,
   restart,
   remove,
+  pause,
 }: {
   core: Core;
   bot: Bot;
@@ -37,6 +38,8 @@ export function BotSettings({
   changed: () => void;
   restart: () => void;
   remove: () => void;
+  // Pause or Resume, where the screen has no other place for it.
+  pause?: ReactNode;
 }) {
   const t = useT();
   const { name } = bot;
@@ -89,7 +92,8 @@ export function BotSettings({
       </Section>
       <Section title={t("settings.stop")}>
         <BotSwitch key={`switch-${name}`} core={core} bot={name} />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {pause}
           <Button variant="outline" size="sm" onClick={restart}>
             {t("settings.restart")}
           </Button>

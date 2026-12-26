@@ -1,11 +1,13 @@
 import { BotsEmpty } from "@garam/design/bots/empty";
 import { listedWorks, useNow } from "@garam/design/chat/work";
 import { ScreenHead } from "@garam/design/components/screen-head";
+import { useHeldScroll } from "@garam/design/hooks/use-held";
 import { Button } from "@garam/design/ui/button";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile } from "./BotProfile";
+import { type BotSkillsSource, SkillsOfBot } from "./botSkills";
 import { PersonalBotNotice } from "./PersonalBotNotice";
 import { type BotRow, BotTable } from "./BotTable";
 import { Dot } from "./Dot";
@@ -18,9 +20,22 @@ import type { Undoable } from "./Toast";
 import { usePolled } from "./usePolled";
 import { drawnWork, useSay, useWorks, listable } from "./works";
 
-// The bots of this PC on the person's own Bots: the list, and the
-// profile of the one opened beside it. Where the PC holds none, what
-// to do instead.
+const nobody = async () => [];
+
+// The bot's own page, which scrolls as a whole and is where it was
+// left.
+function PageScroll({ name, children }: { name: string; children: ReactNode }) {
+  const scrolled = useHeldScroll({ org: "", screen: "botPage", id: name });
+  return (
+    <div ref={scrolled} className="min-h-0 flex-1 overflow-y-auto">
+      {children}
+    </div>
+  );
+}
+
+// The bots of this PC on the person's own Bots: the list, and the own
+// page of the one opened (ADR-0435). Where the PC holds none, what to do
+// instead.
 export function BotList({
   core,
   bots,
@@ -30,6 +45,7 @@ export function BotList({
   changed,
   paused,
   chat,
+  skills,
 }: {
   core: Core;
   bots: Bot[];
@@ -43,6 +59,8 @@ export function BotList({
   // Opens the chat with a bot, its panel at one of its works where one
   // is named.
   chat: (name: string, work?: string) => void;
+  // Absent where the app keeps no skills.
+  skills?: BotSkillsSource;
 }) {
   const t = useT();
   const format = useFormat();
@@ -53,6 +71,7 @@ export function BotList({
   // The bot a row asked to delete, until its profile has heard it.
   const [removing, setRemoving] = useState<string>();
   const now = useNow(false, !!works.data?.length);
+  const participants = usePolled(skills?.library.participants ?? nobody);
   // The bots an organization's registration ended for: they stay the
   // owner's (ADR-0394).
   const registered = usePolled(core.registrations);
@@ -112,6 +131,48 @@ export function BotList({
   // Those that work stand first.
   rows.sort((a, b) => Number(b.busy) - Number(a.busy));
   const opened = bots.find((bot) => bot.name === selected);
+  const profile = selected !== undefined && (
+    <BotProfile
+      key={selected}
+      core={core}
+      name={selected}
+      bot={opened}
+      now={Date.now()}
+      changed={changed}
+      paused={paused}
+      close={() => open(undefined)}
+      chat={() => chat(selected)}
+      removing={removing === selected}
+      asked={() => setRemoving(undefined)}
+      page={
+        opened && {
+          back: { label: t("menu.mybots"), go: () => open(undefined) },
+          about: participants.data?.find((one) => one.id === selected)?.role,
+          skills: (counted) =>
+            skills && (
+              <SkillsOfBot
+                from={skills}
+                bot={opened}
+                called={names(selected)}
+                about={
+                  participants.data?.find((one) => one.id === selected)?.role ??
+                  ""
+                }
+                registrations={core.registrations}
+                counted={counted}
+              />
+            ),
+        }
+      }
+    >
+      {left.has(selected) && (
+        <p className="text-xs text-muted-foreground">{t("botList.leftLine")}</p>
+      )}
+    </BotProfile>
+  );
+  // A bot that is no longer listed is said so in a panel beside the
+  // list.
+  if (opened) return <PageScroll name={opened.name}>{profile}</PageScroll>;
   return (
     <>
       {notice}
@@ -129,27 +190,7 @@ export function BotList({
           open(bot.name);
         }}
       >
-        {selected !== undefined && (
-          <BotProfile
-            key={selected}
-            core={core}
-            name={selected}
-            bot={opened}
-            now={Date.now()}
-            changed={changed}
-            paused={paused}
-            close={() => open(undefined)}
-            chat={() => chat(selected)}
-            removing={removing === selected}
-            asked={() => setRemoving(undefined)}
-          >
-            {left.has(selected) && (
-              <p className="text-xs text-muted-foreground">
-                {t("botList.leftLine")}
-              </p>
-            )}
-          </BotProfile>
-        )}
+        {profile}
       </BotTable>
     </>
   );

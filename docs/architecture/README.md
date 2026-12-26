@@ -2747,7 +2747,7 @@ ADRs:
   Chat, Pause, the registration, Work and the settings; People lists
   people and every bot of the organization together; supersedes
   decisions 3 and 6 and part of 4 of 0265 and decision 7 of 0273;
-  accepted
+  accepted, superseded in part by 0435
 - [0366](./adr/0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md)
   — a bot works a browser, an Android or iOS phone, or a desktop
   through one MCP server, `screen`, of six versioned base tools and an
@@ -3151,6 +3151,11 @@ ADRs:
   person neither joins one on a PC nor takes one off it; a bot its owner
   cut off that way stays cut off until they start it; supersedes in part
   0225 and 0270; accepted, built
+- [0435](./adr/0435-my-bots-opens-a-bot-on-its-own-page-and-the-chat-keeps-the-panel.md)
+  — a row of the person's own Bots opens the bot on a page of its own
+  with the tabs Doing, Skills and Settings, and the panel beside a chat
+  stays, with a line of the bot's skills; supersedes in part 0365;
+  accepted, built
 - [0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)
   — a Cowork page's columns, note and collection place are marked lines
   of its one Markdown body; a mark that is part of no group is an

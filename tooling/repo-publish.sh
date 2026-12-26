@@ -46,6 +46,7 @@ die() {
 }
 
 . "$(dirname "$0")/release-read.sh"
+. "$(dirname "$0")/release-order.sh"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT INT TERM
@@ -163,20 +164,8 @@ if grep -Evx "$version_pattern" "$work/wanted" >/dev/null; then
 	die "a version is not a release's: $(grep -Evx "$version_pattern" "$work/wanted" | head -n 1)"
 fi
 
-# A system upgrade takes the highest version listed, so a pre-release
-# above the highest release is not listed (ADR-0399). A tilde sorts
-# before what it follows.
-highest=$(grep -v -e - "$work/wanted" | sort -V | tail -n 1) || highest=
-if test -n "$highest"; then
-	while read -r v; do
-		tilde=$(printf '%s' "$v" | sed 's/-/~/')
-		if test "$tilde" = "$v" ||
-			test "$(printf '%s\n' "$tilde" "$highest" | sort -V | tail -n 1)" = "$highest"; then
-			echo "$v"
-		fi
-	done <"$work/wanted" >"$work/offered"
-	mv "$work/offered" "$work/wanted"
-fi
+offered_versions "$work/wanted" >"$work/offered"
+mv "$work/offered" "$work/wanted"
 
 # missing <listed-versions-file>: the wanted versions it lacks.
 missing() {
@@ -298,9 +287,7 @@ for v in $(cat "$work/wanted"); do
 	put_once "$work/pkg/$name.sig" "$archdir/$name.sig"
 	put_once "$work/pkg/$name" "$archdir/$name"
 done
-# A tilde sorts before what it follows, so -dev and -rc come before the
-# release.
-newest=$(cat "$work/wanted" "$arch/listed" | sed 's/-/~/' | sort -V | tail -n 1 | sed 's/~/-/')
+newest=$(newest_version "$work/wanted" "$arch/listed")
 name=garam-$newest-x86_64.pkg.tar.zst
 package "$newest" "$name"
 repo-add --quiet "$arch/garam.db.tar.gz" "$work/pkg/$name" >/dev/null

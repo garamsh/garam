@@ -51,7 +51,8 @@ lint: check-case-names
 	@cd $(REPO_ROOT) && $(SHFMT) -ln posix $(SHELL_SCRIPTS) >/dev/null
 
 # The script tests, none of which needs Docker:
-# tooling/release-version-test.sh (ADR-0157),
+# tooling/release-version-test.sh (ADR-0443),
+# tooling/release-order-test.sh (ADR-0443),
 # tooling/release-index.test.mjs, tooling/release-publish-test.sh (ADR-0231) and
 # tooling/update-bundle-test.sh (ADR-0395),
 # tooling/release-purge-test.sh, tooling/browser-pin-test.sh (ADR-0368),
@@ -65,6 +66,7 @@ lint: check-case-names
 test:
 	$(go-test)
 	@cd $(REPO_ROOT) && tooling/release-version-test.sh
+	@cd $(REPO_ROOT) && tooling/release-order-test.sh
 	@cd $(REPO_ROOT) && node --test tooling/release-index.test.mjs
 	@cd $(REPO_ROOT) && tooling/release-publish-test.sh
 	@cd $(REPO_ROOT) && tooling/update-bundle-test.sh

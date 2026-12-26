@@ -145,7 +145,6 @@ export const coworkWordsEn: Record<Word, string> = {
   untitledFolder: "Untitled folder",
   "moved.access": "Moved. Access now follows “{place}”",
   "moved.manager": "A manager can move it back",
-  "moved.nested": "Shown as a page here. It is a folder again at the top",
   "folder.empty": "Empty folder",
   "folder.cards": "Cards",
   "folder.list": "List",

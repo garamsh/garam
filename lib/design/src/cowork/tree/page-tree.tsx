@@ -36,6 +36,7 @@ import {
   canEdit,
   childrenOf,
   dropPlacement,
+  holdsFolder,
   moveChangesAccess,
   type Pages,
   type Place,
@@ -52,8 +53,6 @@ export interface TreeMove {
   parent: string | null;
   before: string | null;
   changesAccess: boolean;
-  // A folder went under a page, where it is drawn as a page (ADR-0388).
-  folderNested: boolean;
 }
 
 // Cowork's tree of pages (ADR-0362): a page dragged onto another's
@@ -91,10 +90,10 @@ export function PageTree({
   onOpen: (id: string) => void;
   onNewPage: (parent: string) => void;
   onMove: (move: TreeMove) => void;
-  // Where the app makes folders, a top row's menu makes a page a folder
+  // Where the app makes folders, a row's menu makes a page a folder
   // or back. Making a new one is the app's menu and palette.
   onFolder?: (id: string, on: boolean) => void;
-  // Whether a top page may be marked: a page's kind is the app's to
+  // Whether a page may be marked: a page's kind is the app's to
   // know, and a file, a canvas or a room is no folder.
   mayBeFolder?: (page: Page) => boolean;
   // Copies a page beside itself. Offered to whoever may write the page,
@@ -134,7 +133,6 @@ export function PageTree({
       id,
       parent,
       before,
-      folderNested: !!pages[id]?.folder && parent !== null,
       changesAccess: moveChangesAccess(
         pages,
         id,
@@ -479,8 +477,8 @@ export function PageTree({
                         : []),
                       ...(movable &&
                       onFolder &&
-                      p.parent === null &&
-                      (p.folder || mayBeFolder(p))
+                      (p.folder ||
+                        (holdsFolder(pages, p.parent) && mayBeFolder(p)))
                         ? [
                             {
                               id: "folder",

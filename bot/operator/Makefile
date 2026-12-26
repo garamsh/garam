@@ -413,7 +413,7 @@ CHART_PACKAGE_DIR ?= $(LOCALBIN)/chart
 
 .PHONY: chart-package
 chart-package: helm ## Package the connector chart under CHART_VERSION into bin/chart, and push nothing.
-	@test -n "$(CHART_VERSION)" || { echo "chart-package: CHART_VERSION is empty; pass the release version: make chart-package CHART_VERSION=0.1.N-dev.M"; exit 1; }
+	@test -n "$(CHART_VERSION)" || { echo "chart-package: CHART_VERSION is empty; pass the release version: make chart-package CHART_VERSION=H.M.L-dev.N"; exit 1; }
 	rm -rf "$(CHART_PACKAGE_DIR)"
 	mkdir -p "$(CHART_PACKAGE_DIR)"
 	"$(HELM)" package $(CHART) --version "$(CHART_VERSION)" --app-version "$(CHART_VERSION)" --destination "$(CHART_PACKAGE_DIR)"
@@ -504,14 +504,14 @@ build-images: ## Build the manager's, the connector's and the tool proxy's image
 	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/tool-proxy.Dockerfile -t garam-bot/operator-tool-proxy:$(REVISION) ..
 
 # Refuses IMAGE_REF where ADR 0078's tag rule forbids its push: under
-# garam/bot/operator-<image>, a release version tag (0.1.N, 0.1.N-dev.M or 0.1.N-rc.M, ADR 0130)
+# garam/bot/operator-<image>, a release version tag (H.M.L, H.M.L-dev.N or H.M.L-rc.N, ADR 0133)
 # outside operator-release.yml's run for that version, and any tag but those or the 12-hex commit
 # hash (#401). Under garam/charts/garam-connector it refuses everything but a release version in its
 # release run (ADR 0118). Every target that pushes runs it
 # first, and so does operator-release.yml. It stops mistakes, not a determined pusher, since a
 # local shell can export GITHUB_WORKFLOW_REF; IAM stops the rest.
 .PHONY: verify-image-ref
-verify-image-ref: ## Refuse an IMAGE_REF under garam/bot/operator-<image> unless it is the 12-hex commit hash, or a release version (0.1.N, 0.1.N-dev.M, 0.1.N-rc.M) in its release run; under garam/charts/garam-connector, unless it is the latter.
+verify-image-ref: ## Refuse an IMAGE_REF under garam/bot/operator-<image> unless it is the 12-hex commit hash, or a release version (H.M.L, H.M.L-dev.N, H.M.L-rc.N) in its release run; under garam/charts/garam-connector, unless it is the latter.
 	go run ./hack/imageref "$(IMAGE_REF)"
 
 # Departs from the scaffold, and a regeneration restores the scaffold's form: it

@@ -154,6 +154,8 @@ release 0.18.0.
     `hosts` and leaves `internet` out. `Listed` with no host is a bot
     that reaches none. An absent `permissions.internet` is open at a
     cluster, and is what `permissions.egress` said before at a PC.
+    A confined bot (bot ADR 0115) reaches the hosts it names alone,
+    whatever the setting, and one declared `Open` is refused.
 
 ### A client that is not an MCP tool
 

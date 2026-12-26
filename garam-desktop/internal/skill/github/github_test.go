@@ -156,6 +156,7 @@ func TestParse_RefusesWhatIsNotARepositoryFolderOrSkillFile(t *testing.T) {
 		"https://github.com/a/b/tree/main/%2e%2e/x",
 		"https://github.com/a/b/tree/main/x%5cy",
 		"https://github.com/a/b/tree/main/x%00",
+		"https://github.com/a/b/tree/main/x%E2%80%AEy",
 		"https://github.com/a%20b/c",
 		"https://github.com/a/b/tree",
 		"https://github.com/a/b/blob/main",
@@ -266,6 +267,41 @@ func TestFetch_WalksDownARepositoryTooLargeToListWhole(t *testing.T) {
 	s.answers[api+"git/trees/"+sub+"?recursive=1"] = treeOf(true)
 	_, err = fetch(t, s.client(t), "https://github.com/a/b/tree/"+head+"/y", "")
 	assert.ErrorIs(t, err, ErrWide)
+}
+
+func TestFetch_ListsNoPathWithACharacterNobodySees(t *testing.T) {
+	s := repository(file("a\u202eb/SKILL.md"), file("x\u200b/SKILL.md"), file("y/SKILL.md"))
+	found, err := fetch(t, s.client(t), "https://github.com/a/b", "")
+	require.NoError(t, err)
+	require.NotNil(t, found.File, "one path is left to take")
+	assert.Equal(t, "y/SKILL.md", found.File.Path)
+
+	s = repository(file("a\u202eb/SKILL.md"))
+	_, err = fetch(t, s.client(t), "https://github.com/a/b", "")
+	assert.ErrorIs(t, err, ErrNoSkill)
+}
+
+func TestFetch_SaysWhereTheAddressNamedTheCommit(t *testing.T) {
+	s := repository(file("y/SKILL.md"))
+	for _, kind := range []string{"heads", "tags"} {
+		s.answers[api+"git/matching-refs/"+kind+"/main"] = says(`[]`)
+		s.answers[api+"git/matching-refs/"+kind+"/abcdef1"] = says(`[]`)
+	}
+	s.answers[api+"git/matching-refs/heads/main"] = says(`[{"ref":"refs/heads/main"}]`)
+	s.answers[api+"commits/heads/main"] = says(head)
+	s.answers[api+"commits/abcdef1"] = says(head)
+	c := s.client(t)
+	for address, named := range map[string]bool{
+		"https://github.com/a/b":                              false,
+		"https://github.com/a/b/tree/main/y":                  false,
+		"https://github.com/a/b/tree/" + head + "/y":          true,
+		"https://github.com/a/b/blob/" + head + "/y/SKILL.md": true,
+		"https://github.com/a/b/tree/abcdef1/y":               true,
+	} {
+		found, err := fetch(t, c, address, "")
+		require.NoError(t, err, address)
+		assert.Equal(t, named, found.File.CommitNamed, address)
+	}
 }
 
 func TestFetch_FollowsNoRedirect(t *testing.T) {

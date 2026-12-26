@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -56,6 +55,8 @@ var (
 type PublicSkill struct {
 	catalog.Item
 	Added bool `json:"added"`
+	// Seen is handed back to add it.
+	Seen string `json:"seen"`
 }
 
 // PublicSkills is the public list as it was last read.
@@ -66,12 +67,10 @@ type PublicSkills struct {
 	State  catalog.State `json:"state"`
 }
 
-// PublicRef is an entry of the public list at the version that was
-// shown.
+// PublicRef is an entry of the public list as it was shown.
 type PublicRef struct {
-	ID      string `json:"id"`
-	Version int    `json:"version"`
-	SHA256  string `json:"sha256"`
+	ID   string `json:"id"`
+	Seen string `json:"seen"`
 }
 
 // Import is where a text that is not of the public list is from: a
@@ -89,8 +88,11 @@ type SkillPreview struct {
 	Name    string       `json:"name"`
 	Summary string       `json:"summary"`
 	Body    string       `json:"body"`
-	SHA256  string       `json:"sha256"`
+	Seen    string       `json:"seen"`
 	Source  skill.Source `json:"source"`
+	// CommitNamed is an address that named the commit itself: it is not
+	// known to be on a branch of the repository, and may be a fork's.
+	CommitNamed bool `json:"commitNamed"`
 }
 
 // SkillImport answers a Preview: the text, or the paths of the skills
@@ -112,12 +114,12 @@ type NewerSkill struct {
 	Name    string `json:"name"`
 	Summary string `json:"summary"`
 	Body    string `json:"body"`
-	SHA256  string `json:"sha256"`
+	Seen    string `json:"seen"`
 }
 
 type shownSkill struct {
 	from    Import
-	sha256  string
+	seen    string
 	content skill.Content
 }
 
@@ -132,11 +134,15 @@ func (s *SkillService) Public(ctx context.Context) (PublicSkills, error) {
 	if err != nil {
 		return PublicSkills{}, err
 	}
+	tongue := s.from.Tongue(ctx)
 	out := PublicSkills{Items: make([]PublicSkill, len(list.Items)), ReadAt: list.ReadAt, State: list.State}
 	for i, item := range list.Items {
-		out.Items[i] = PublicSkill{Item: item, Added: slices.ContainsFunc(kept, func(one skill.Skill) bool {
-			return one.Kind == skill.KindPublic && one.Source.ID == item.ID
-		})}
+		out.Items[i] = PublicSkill{
+			Item: item, Seen: skill.Seen(inTongue(item, tongue).Draft, item.Version),
+			Added: slices.ContainsFunc(kept, func(one skill.Skill) bool {
+				return one.Kind == skill.KindPublic && one.Source.ID == item.ID
+			}),
+		}
 	}
 	return out, nil
 }
@@ -148,15 +154,16 @@ func (s *SkillService) AddPublic(ctx context.Context, of PublicRef, t skill.Targ
 	if err != nil {
 		return skill.Skill{}, err
 	}
-	if item.Version != of.Version || item.SHA256 != of.SHA256 {
+	content := inTongue(item, s.from.Tongue(ctx))
+	if skill.Seen(content.Draft, item.Version) != of.Seen {
 		return skill.Skill{}, skill.ErrChanged
 	}
-	return s.skills.Add(ctx, inTongue(item, s.from.Tongue(ctx)), t)
+	return s.skills.Add(ctx, content, t)
 }
 
 // TakeVersion puts the list's version of a public skill in the place of
-// the kept one. sha256 is that of the text the person was shown.
-func (s *SkillService) TakeVersion(ctx context.Context, id, sha256 string) (skill.Skill, error) {
+// the kept one. seen is that of the version the person was shown.
+func (s *SkillService) TakeVersion(ctx context.Context, id, seen string) (skill.Skill, error) {
 	kept, err := s.skills.List(ctx)
 	if err != nil {
 		return skill.Skill{}, err
@@ -175,13 +182,14 @@ func (s *SkillService) TakeVersion(ctx context.Context, id, sha256 string) (skil
 	if item.Version <= kept[i].Source.Version {
 		return skill.Skill{}, skill.ErrChanged
 	}
-	return s.skills.TakeNew(ctx, id, inTongue(item, s.from.Tongue(ctx)), sha256)
+	return s.skills.TakeNew(ctx, id, inTongue(item, s.from.Tongue(ctx)), seen)
 }
 
 // Preview answers the text of a GitHub address or of a file the person
 // picks, and keeps nothing.
 func (s *SkillService) Preview(ctx context.Context, from Import) (SkillImport, error) {
 	var content skill.Content
+	var commitNamed bool
 	switch from.Kind {
 	case skill.KindFile:
 		file, err := s.from.PickFile()
@@ -193,6 +201,10 @@ func (s *SkillService) Preview(ctx context.Context, from Import) (SkillImport, e
 			return SkillImport{}, err
 		}
 		base := filepath.Base(file)
+		// The name is shown as where the text is from.
+		if !skilltext.Plain(base) {
+			return SkillImport{}, errFileRead
+		}
 		content, err = imported(raw, strings.TrimSuffix(base, filepath.Ext(base)),
 			skill.KindFile, skill.Source{Path: base})
 		if err != nil {
@@ -220,22 +232,23 @@ func (s *SkillService) Preview(ctx context.Context, from Import) (SkillImport, e
 		if err != nil {
 			return SkillImport{}, err
 		}
-		from.Path = f.Path
+		from.Path, commitNamed = f.Path, f.CommitNamed
 	default:
 		return SkillImport{}, skill.ErrKind
 	}
-	sum := skilltext.Sum(content.Body)
-	s.remember(shownSkill{from: from, sha256: sum, content: content})
+	seen := skill.Seen(content.Draft, content.Source.Version)
+	s.remember(shownSkill{from: from, seen: seen, content: content})
 	return SkillImport{Preview: &SkillPreview{
-		From: from, Name: content.Name, Summary: content.Summary, Body: content.Body, SHA256: sum, Source: content.Source,
+		From: from, Name: content.Name, Summary: content.Summary, Body: content.Body, Seen: seen,
+		Source: content.Source, CommitNamed: commitNamed,
 	}}, nil
 }
 
-// AddPreviewed keeps the text that Preview showed as from, by its
-// SHA-256. One that was not shown is refused as changed.
-func (s *SkillService) AddPreviewed(ctx context.Context, from Import, sha256 string, t skill.Target) (skill.Skill, error) {
+// AddPreviewed keeps what Preview showed as from, by its Seen. What was
+// not shown is refused as changed.
+func (s *SkillService) AddPreviewed(ctx context.Context, from Import, seen string, t skill.Target) (skill.Skill, error) {
 	s.mu.Lock()
-	i := slices.IndexFunc(s.shown, func(one shownSkill) bool { return one.from == from && one.sha256 == sha256 })
+	i := slices.IndexFunc(s.shown, func(one shownSkill) bool { return one.from == from && one.seen == seen })
 	var content skill.Content
 	if i >= 0 {
 		content = s.shown[i].content
@@ -253,7 +266,7 @@ func (s *SkillService) remember(shown shownSkill) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.shown = slices.DeleteFunc(s.shown, func(one shownSkill) bool {
-		return one.from == shown.from && one.sha256 == shown.sha256
+		return one.from == shown.from && one.seen == shown.seen
 	})
 	s.shown = append(s.shown, shown)
 	s.shown = s.shown[max(0, len(s.shown)-shownSkills):]
@@ -265,15 +278,16 @@ func skillFileAt(file string) ([]byte, error) {
 	if ext := strings.ToLower(filepath.Ext(file)); ext != ".md" && ext != ".txt" {
 		return nil, errFileKind
 	}
-	// A pipe or a device would hold the read.
-	if info, err := os.Stat(file); err != nil || !info.Mode().IsRegular() {
-		return nil, errFileRead
-	}
-	f, err := os.Open(file) //nolint:gosec // the person picked it
+	f, err := openPicked(file)
 	if err != nil {
 		return nil, errFileRead
 	}
 	defer func() { _ = f.Close() }()
+	// What is open is what is read, whatever the name leads to by now. A
+	// pipe or a device holds no file's text.
+	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
+		return nil, errFileRead
+	}
 	const most = skilltext.MaxBodyBytes + skilltext.MaxHeadBytes
 	raw, err := io.ReadAll(io.LimitReader(f, most+1))
 	switch {
@@ -295,13 +309,12 @@ func imported(raw []byte, name string, kind skill.Kind, source skill.Source) (sk
 	if text.Name == "" {
 		text.Name = name
 	}
-	text.Name, text.Summary = strings.TrimSpace(text.Name), strings.TrimSpace(text.Summary)
+	draft := skill.Canonical(skill.Draft{Name: text.Name, Summary: text.Summary, Body: text.Body})
+	text = skilltext.Text{Name: draft.Name, Summary: draft.Summary, Body: draft.Body}
 	if err := skilltext.Check(text); err != nil {
 		return skill.Content{}, skill.Refused(err)
 	}
-	return skill.Content{
-		Draft: skill.Draft{Name: text.Name, Summary: text.Summary, Body: text.Body}, Kind: kind, Source: source,
-	}, nil
+	return skill.Content{Draft: draft, Kind: kind, Source: source}, nil
 }
 
 // inTongue answers item as it is kept, named in tongue.
@@ -311,7 +324,7 @@ func inTongue(item catalog.Item, tongue Tongue) skill.Content {
 		name, summary = item.Name.Ko, item.Summary.Ko
 	}
 	return skill.Content{
-		Draft: skill.Draft{Name: name, Summary: summary, Body: item.Body},
+		Draft: skill.Canonical(skill.Draft{Name: name, Summary: summary, Body: item.Body}),
 		Kind:  skill.KindPublic,
 		Source: skill.Source{
 			ID: item.ID, URL: item.Source.Repository, Path: item.Source.Path, Commit: item.Source.Commit,

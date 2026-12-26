@@ -5,6 +5,7 @@
 package catalog
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -31,6 +32,9 @@ const (
 	format = 1
 	// maxBytes is the most bytes the list holds.
 	maxBytes = 4 << 20
+	// maxKept is the most bytes of the file of the last list: the list
+	// and when it was read.
+	maxKept = maxBytes + 1<<10
 	// readWait is how long a read of the list takes at most.
 	readWait = 20 * time.Second
 	// fresh is how old a read is at most where a screen is opened and
@@ -41,7 +45,10 @@ const (
 	trusted = 24 * time.Hour
 )
 
-var idForm = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+var (
+	idForm     = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	commitForm = regexp.MustCompile(`^[0-9a-f]{40}$`)
+)
 
 // Words is what garam writes of a skill, in both languages of the app.
 type Words struct {
@@ -157,8 +164,13 @@ func New(releases, file string, transport http.RoundTripper, now func() time.Tim
 // load takes up the file of an earlier read. One that cannot be read is
 // as none.
 func (c *Catalog) load() {
-	raw, err := os.ReadFile(c.file)
+	f, err := os.Open(c.file)
 	if err != nil {
+		return
+	}
+	defer func() { _ = f.Close() }()
+	raw, err := io.ReadAll(io.LimitReader(f, maxKept+1))
+	if err != nil || len(raw) > maxKept {
 		return
 	}
 	var held kept
@@ -296,8 +308,18 @@ func parse(raw []byte) ([]Item, error) {
 // holds says whether item is as it says and as a skill is to be.
 func holds(item Item) bool {
 	if !idForm.MatchString(item.ID) || item.Version < 1 || item.SHA256 != skilltext.Sum(item.Body) ||
-		!strings.HasPrefix(item.Source.Repository, "https://") {
+		!strings.HasPrefix(item.Source.Repository, "https://") || !commitForm.MatchString(item.Source.Commit) {
 		return false
+	}
+	// A carriage return would be dropped from the text as it is kept, so
+	// that another text than the shown one were kept.
+	if strings.Contains(item.Body, "\r") || !skilltext.Visible(item.License.Text) {
+		return false
+	}
+	for _, line := range []string{item.Source.Author, item.Source.Repository, item.Source.Path, item.License.SPDX} {
+		if !skilltext.Plain(line) {
+			return false
+		}
 	}
 	for _, shown := range []skilltext.Text{
 		{Name: item.Name.Ko, Summary: item.Summary.Ko, Body: item.Body},
@@ -320,8 +342,12 @@ func loggable(id string) string {
 
 // keep writes the file whole or not at all.
 func (c *Catalog) keep(held kept) error {
-	raw, err := json.Marshal(held)
-	if err != nil {
+	// Not escaped for HTML, which would make the file longer than the
+	// list it was read as.
+	var raw bytes.Buffer
+	enc := json.NewEncoder(&raw)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(held); err != nil {
 		return errorx.Wrap(err, "keep the list of public skills")
 	}
 	f, err := os.CreateTemp(filepath.Dir(c.file), filepath.Base(c.file)+".*")
@@ -329,7 +355,7 @@ func (c *Catalog) keep(held kept) error {
 		return errorx.Wrap(err, "keep the list of public skills")
 	}
 	defer func() { _ = os.Remove(f.Name()) }()
-	_, err = f.Write(raw)
+	_, err = f.Write(raw.Bytes())
 	if closed := f.Close(); err == nil {
 		err = closed
 	}

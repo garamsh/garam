@@ -67,8 +67,13 @@ func publicItem(version int, body string) catalog.Item {
 	}
 }
 
+// seenOf is the value the screen is answered for item in English.
+func seenOf(item catalog.Item) string {
+	return skill.Seen(skill.Draft{Name: item.Name.En, Summary: item.Summary.En, Body: item.Body}, item.Version)
+}
+
 func refOf(item catalog.Item) app.PublicRef {
-	return app.PublicRef{ID: item.ID, Version: item.Version, SHA256: item.SHA256}
+	return app.PublicRef{ID: item.ID, Seen: seenOf(item)}
 }
 
 func skillService(t *testing.T, from app.SkillSources) *app.SkillService {
@@ -101,24 +106,34 @@ func TestAddPublic_AddsTheVersionThatWasShownAlone(t *testing.T) {
 		List: list, Tongue: func(context.Context) app.Tongue { return app.Korean },
 	})
 
-	for why, of := range map[string]app.PublicRef{
-		"another hash":    {ID: "mail", Version: 1, SHA256: skilltext.Sum("another\n")},
-		"another version": {ID: "mail", Version: 2, SHA256: first.SHA256},
+	before, err := s.Public(t.Context())
+	require.NoError(t, err)
+	of := app.PublicRef{ID: "mail", Seen: before.Items[0].Seen}
+	// What the list says of the entry changes after it was shown.
+	for why, change := range map[string]func(*catalog.Item){
+		"another name":    func(i *catalog.Item) { i.Name.Ko = "다른 이름" },
+		"another summary": func(i *catalog.Item) { i.Summary.Ko = "다른 소개" },
+		"another text":    func(i *catalog.Item) { i.Body = "Another.\n" },
+		"another version": func(i *catalog.Item) { i.Version = 2 },
 	} {
+		changed := first
+		change(&changed)
+		list.list.Items = []catalog.Item{changed}
 		_, err := s.AddPublic(t.Context(), of, skill.Target{AllBots: true})
 		assert.ErrorIs(t, err, skill.ErrChanged, why)
 	}
-	_, err := s.AddPublic(t.Context(), app.PublicRef{ID: "gone", Version: 1, SHA256: first.SHA256}, skill.Target{})
+	list.list.Items = []catalog.Item{first}
+	_, err = s.AddPublic(t.Context(), app.PublicRef{ID: "gone", Seen: of.Seen}, skill.Target{})
 	assert.ErrorIs(t, err, catalog.ErrNotListed)
 	list.list.State = catalog.Old
-	_, err = s.AddPublic(t.Context(), refOf(first), skill.Target{})
+	_, err = s.AddPublic(t.Context(), of, skill.Target{})
 	assert.ErrorIs(t, err, catalog.ErrOld)
 	none, err := s.Skills(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, none)
 
 	list.list.State = catalog.Current
-	added, err := s.AddPublic(t.Context(), refOf(first), skill.Target{AllBots: true})
+	added, err := s.AddPublic(t.Context(), of, skill.Target{AllBots: true})
 	require.NoError(t, err)
 	assert.Equal(t, "메일", added.Name)
 	assert.Equal(t, "답장", added.Summary)
@@ -129,7 +144,7 @@ func TestAddPublic_AddsTheVersionThatWasShownAlone(t *testing.T) {
 
 	shown, err := s.Public(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []app.PublicSkill{{Item: first, Added: true}}, shown.Items)
+	assert.Equal(t, []app.PublicSkill{{Item: first, Added: true, Seen: of.Seen}}, shown.Items)
 }
 
 func TestSkills_MarksANewerVersionAndTakesItWhenAsked(t *testing.T) {
@@ -142,7 +157,7 @@ func TestSkills_MarksANewerVersionAndTakesItWhenAsked(t *testing.T) {
 	kept, err := s.Skills(t.Context())
 	require.NoError(t, err)
 	assert.Nil(t, kept[0].Newer)
-	_, err = s.TakeVersion(t.Context(), added.ID, first.SHA256)
+	_, err = s.TakeVersion(t.Context(), added.ID, seenOf(first))
 	assert.ErrorIs(t, err, skill.ErrChanged, "there is no newer one")
 
 	list.list.Items = []catalog.Item{second}
@@ -150,12 +165,16 @@ func TestSkills_MarksANewerVersionAndTakesItWhenAsked(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "First.\n", kept[0].Body, "nothing changes by itself")
 	assert.Equal(t, &app.NewerSkill{
-		Version: 2, Name: "Mail", Summary: "Replies", Body: "Second.\n", SHA256: second.SHA256,
+		Version: 2, Name: "Mail", Summary: "Replies", Body: "Second.\n", Seen: seenOf(second),
 	}, kept[0].Newer)
 
-	_, err = s.TakeVersion(t.Context(), added.ID, first.SHA256)
-	assert.ErrorIs(t, err, skill.ErrChanged)
-	taken, err := s.TakeVersion(t.Context(), added.ID, second.SHA256)
+	renamed := second
+	renamed.Name.En = "Another"
+	list.list.Items = []catalog.Item{renamed}
+	_, err = s.TakeVersion(t.Context(), added.ID, kept[0].Newer.Seen)
+	assert.ErrorIs(t, err, skill.ErrChanged, "the name is not the one that was shown")
+	list.list.Items = []catalog.Item{second}
+	taken, err := s.TakeVersion(t.Context(), added.ID, kept[0].Newer.Seen)
 	require.NoError(t, err)
 	assert.Equal(t, "Second.\n", taken.Body)
 	assert.Equal(t, 2, taken.Source.Version)
@@ -171,7 +190,7 @@ func TestPreview_KeepsNothingAndAddsTheTextThatWasShown(t *testing.T) {
 	commit := strings.Repeat("a", 40)
 	fetch := &fetched{found: github.Found{File: &github.File{
 		Repository: "https://github.com/a/b", Owner: "a", Path: "skills/reply/SKILL.md", Commit: commit,
-		Content: []byte("---\ndescription: When to reply\n---\nReply.\n"), Left: 3,
+		Content: []byte("---\ndescription: When to reply\n---\nReply.\n"), Left: 3, CommitNamed: true,
 	}}}
 	s := skillService(t, app.SkillSources{GitHub: fetch})
 	asked := app.Import{Kind: skill.KindGitHub, URL: "https://github.com/a/b"}
@@ -182,7 +201,8 @@ func TestPreview_KeepsNothingAndAddsTheTextThatWasShown(t *testing.T) {
 	source := skill.Source{URL: asked.URL, Path: from.Path, Commit: commit, Author: "a", Left: 3}
 	assert.Equal(t, &app.SkillPreview{
 		From: from, Name: "reply", Summary: "When to reply", Body: "Reply.\n",
-		SHA256: skilltext.Sum("Reply.\n"), Source: source,
+		Seen:   skill.Seen(skill.Draft{Name: "reply", Summary: "When to reply", Body: "Reply.\n"}, 0),
+		Source: source, CommitNamed: true,
 	}, got.Preview)
 	kept, err := s.Skills(t.Context())
 	require.NoError(t, err)
@@ -192,14 +212,14 @@ func TestPreview_KeepsNothingAndAddsTheTextThatWasShown(t *testing.T) {
 		from app.Import
 		sum  string
 	}{
-		"another text":    {from, skilltext.Sum("Other.\n")},
-		"another address": {app.Import{Kind: skill.KindGitHub, URL: "https://github.com/a/c", Path: from.Path}, got.Preview.SHA256},
-		"a file":          {app.Import{Kind: skill.KindFile}, got.Preview.SHA256},
+		"another text":    {from, skill.Seen(skill.Draft{Name: "other", Body: "Reply.\n"}, 0)},
+		"another address": {app.Import{Kind: skill.KindGitHub, URL: "https://github.com/a/c", Path: from.Path}, got.Preview.Seen},
+		"a file":          {app.Import{Kind: skill.KindFile}, got.Preview.Seen},
 	} {
 		_, err := s.AddPreviewed(t.Context(), other.from, other.sum, skill.Target{AllBots: true})
 		assert.ErrorIs(t, err, skill.ErrChanged, why)
 	}
-	added, err := s.AddPreviewed(t.Context(), from, got.Preview.SHA256, skill.Target{AllBots: true})
+	added, err := s.AddPreviewed(t.Context(), from, got.Preview.Seen, skill.Target{AllBots: true})
 	require.NoError(t, err)
 	assert.Equal(t, skill.KindGitHub, added.Kind)
 	assert.Equal(t, source, added.Source)
@@ -228,7 +248,7 @@ func TestPreview_TakesAPickedFileByTheSameRules(t *testing.T) {
 	assert.Equal(t, "Reply", got.Preview.Name)
 	assert.Equal(t, "Reply.\n", got.Preview.Body)
 	assert.Equal(t, skill.Source{Path: "Reply.TXT"}, got.Preview.Source, "the folders it lies in are not kept")
-	added, err := s.AddPreviewed(t.Context(), got.Preview.From, got.Preview.SHA256, skill.Target{})
+	added, err := s.AddPreviewed(t.Context(), got.Preview.From, got.Preview.Seen, skill.Target{})
 	require.NoError(t, err)
 	assert.Equal(t, skill.KindFile, added.Kind)
 
@@ -242,6 +262,27 @@ func TestPreview_TakesAPickedFileByTheSameRules(t *testing.T) {
 		require.Error(t, err, why)
 		assert.Equal(t, refused.code, codeOf(t, err), why)
 	}
+
+	_, err = preview("a\u202eb.md", "Text.\n")
+	require.Error(t, err)
+	assert.Equal(t, "skill.fileRead", codeOf(t, err), "the name is shown")
+
+	// What is shown is what is kept, however the lines end.
+	got, err = preview("ends.md", "one\r\r\ntwo\r\r\r\n")
+	require.NoError(t, err)
+	assert.Equal(t, "one\ntwo\n", got.Preview.Body)
+	added, err = s.AddPreviewed(t.Context(), got.Preview.From, got.Preview.Seen, skill.Target{})
+	require.NoError(t, err)
+	assert.Equal(t, got.Preview.Body, added.Body)
+
+	// Two showings of one text under two names are each added as shown.
+	first, err := preview("same.md", "---\nname: First\n---\nSame.\n")
+	require.NoError(t, err)
+	_, err = preview("same.md", "---\nname: Second\n---\nSame.\n")
+	require.NoError(t, err)
+	added, err = s.AddPreviewed(t.Context(), first.Preview.From, first.Preview.Seen, skill.Target{})
+	require.NoError(t, err)
+	assert.Equal(t, "First", added.Name)
 
 	// A device: what is read of one is not a file's text.
 	picked = filepath.Join(dir, "device.md")

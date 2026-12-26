@@ -2,8 +2,10 @@ package skill
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -37,8 +39,8 @@ type Service interface {
 	// Edit changes the words of a skill written here.
 	Edit(ctx context.Context, id string, d Draft) (Skill, error)
 	// TakeNew puts c, a later version of the source of the skill id, in
-	// place of its text. seen is the SHA-256 of the text the person was
-	// shown; another is ErrChanged.
+	// place of its text. seen is the Seen of what the person was shown;
+	// another is ErrChanged.
 	TakeNew(ctx context.Context, id string, c Content, seen string) (Skill, error)
 	// Give changes who the skill id reaches.
 	Give(ctx context.Context, id string, t Target) (Skill, error)
@@ -134,7 +136,7 @@ func (s *service) TakeNew(ctx context.Context, id string, c Content, seen string
 	if err != nil {
 		return Skill{}, err
 	}
-	if skilltext.Sum(d.Body) != seen {
+	if Seen(d, c.Source.Version) != seen {
 		return Skill{}, ErrChanged
 	}
 	s.writing.Lock()
@@ -313,10 +315,30 @@ func (s *service) fit(ctx context.Context, all []Skill, id string, t Target) (Ta
 	return t, nil
 }
 
+// lineEnd is a line feed with the carriage returns before it.
+var lineEnd = regexp.MustCompile(`\r+\n`)
+
+// Canonical answers d as it is kept. What a person is shown of a text to
+// be added is this, so that nothing is changed after.
+func Canonical(d Draft) Draft {
+	d.Name, d.Summary = strings.TrimSpace(d.Name), strings.TrimSpace(d.Summary)
+	d.Body = lineEnd.ReplaceAllString(d.Body, "\n")
+	return d
+}
+
+// Seen answers the value that stands for the name, the summary, the text
+// and the version a person was shown: an addition is refused where one of
+// them is another by then.
+func Seen(d Draft, version int) string {
+	d = Canonical(d)
+	// Strings and a number: there is no error to have.
+	raw, _ := json.Marshal([]any{d.Name, d.Summary, d.Body, version})
+	return skilltext.Sum(string(raw))
+}
+
 // checked answers d as it is kept, held to the rules of a skill's text.
 func checked(d Draft) (Draft, error) {
-	d.Name, d.Summary = strings.TrimSpace(d.Name), strings.TrimSpace(d.Summary)
-	d.Body = strings.ReplaceAll(d.Body, "\r\n", "\n")
+	d = Canonical(d)
 	return d, Refused(skilltext.Check(skilltext.Text{Name: d.Name, Summary: d.Summary, Body: d.Body}))
 }
 

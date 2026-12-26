@@ -45,7 +45,8 @@ func (s *SkillService) Skills(ctx context.Context) ([]OwnSkill, error) {
 		if item, found := newerThan(listed, one); found {
 			words := inTongue(item, tongue)
 			out[i].Newer = &NewerSkill{
-				Version: item.Version, Name: words.Name, Summary: words.Summary, Body: words.Body, SHA256: item.SHA256,
+				Version: item.Version, Name: words.Name, Summary: words.Summary, Body: words.Body,
+				Seen: skill.Seen(words.Draft, item.Version),
 			}
 		}
 	}

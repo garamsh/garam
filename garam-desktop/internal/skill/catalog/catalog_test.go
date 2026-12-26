@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -22,7 +23,7 @@ func item(id, body string) catalog.Item {
 		ID: id, Version: 1,
 		Name: catalog.Words{Ko: "이름", En: "Name"}, Summary: catalog.Words{Ko: "소개", En: "Line"},
 		Categories: []string{"docs"}, Body: body, SHA256: skilltext.Sum(body),
-		Source: catalog.Source{Author: "A", Repository: "https://github.com/a/b", Path: "c", Commit: "d"},
+		Source: catalog.Source{Author: "A", Repository: "https://github.com/a/b", Path: "c", Commit: strings.Repeat("d", 40)},
 	}
 }
 
@@ -91,8 +92,24 @@ func TestRead_LeavesOutAnEntryThatIsNotAsItSays(t *testing.T) {
 	link.Source.Repository = "javascript:alert(1)"
 	version := item("no-version", "Text.\n")
 	version.Version = 0
-	p.holds(t, 1, item("good", "Text.\n"), other, unseen, nameless, link, version, item("good", "Twice.\n"),
-		item("Not An ID", "Text.\n"))
+	held := []catalog.Item{
+		item("good", "Text.\n"), other, unseen, nameless, link, version, item("good", "Twice.\n"),
+		item("Not An ID", "Text.\n"), item("returns", "one\r\ntwo\n"),
+	}
+	for id, spoil := range map[string]func(*catalog.Item){
+		"path":         func(i *catalog.Item) { i.Source.Path = "a\u202eb" },
+		"repository":   func(i *catalog.Item) { i.Source.Repository = "https://github.com/a/\u200bb" },
+		"author":       func(i *catalog.Item) { i.Source.Author = "A\nB" },
+		"spdx":         func(i *catalog.Item) { i.License.SPDX = "MIT\u2066" },
+		"licence-text": func(i *catalog.Item) { i.License.Text = "as is\u202e" },
+		"short-commit": func(i *catalog.Item) { i.Source.Commit = "abcdef1" },
+		"a-reference":  func(i *catalog.Item) { i.Source.Commit = "main" },
+	} {
+		one := item(id, "Text.\n")
+		spoil(&one)
+		held = append(held, one)
+	}
+	p.holds(t, 1, held...)
 	c := p.open(filepath.Join(t.TempDir(), "list.json"))
 	require.NoError(t, c.Read(t.Context()))
 	got := c.Get()
@@ -186,4 +203,27 @@ func TestFreshen_ReadsAgainAfterFiveMinutes(t *testing.T) {
 	p.now = p.now.Add(time.Second)
 	require.NoError(t, c.Freshen(t.Context()))
 	assert.Equal(t, 2, p.reads)
+}
+
+func TestNew_ReadsNoMoreOfTheKeptFileThanTheListMayHold(t *testing.T) {
+	p := storage(t)
+	// Characters that JSON may escape, which the file is not to grow by.
+	long := item("one", "Text.\n")
+	long.License.Text = strings.Repeat("<", 1<<20)
+	raw, err := json.Marshal(map[string]any{"format": 1, "items": []catalog.Item{long}})
+	require.NoError(t, err)
+	p.list = strings.NewReplacer(`\u003c`, "<").Replace(string(raw))
+	file := filepath.Join(t.TempDir(), "list.json")
+	require.NoError(t, p.open(file).Read(t.Context()))
+	assert.Equal(t, []string{"one"}, ids(p.open(file).Get()))
+	info, err := os.Stat(file)
+	require.NoError(t, err)
+	assert.Less(t, info.Size(), int64(len(p.list)+1<<10))
+
+	f, err := os.OpenFile(file, os.O_APPEND|os.O_WRONLY, 0)
+	require.NoError(t, err)
+	_, err = f.WriteString(strings.Repeat(" ", 4<<20))
+	require.NoError(t, err)
+	require.NoError(t, f.Close())
+	assert.Empty(t, p.open(file).Get().Items)
 }

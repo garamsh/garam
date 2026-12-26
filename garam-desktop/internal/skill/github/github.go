@@ -121,7 +121,7 @@ func Parse(raw string) (Address, error) {
 
 // segment says whether s is one plain part of a path.
 func segment(s string) bool {
-	return s != "" && s != "." && s != ".." &&
+	return s != "" && s != "." && s != ".." && skilltext.Plain(s) &&
 		!strings.ContainsFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f || r == '\\' })
 }
 
@@ -140,6 +140,9 @@ type File struct {
 	Content []byte
 	// Left counts the other files, links and submodules of its folder.
 	Left int
+	// CommitNamed is an address that named the commit itself, which may
+	// be on no branch of the repository: a fork's commit is read so too.
+	CommitNamed bool
 }
 
 // Found is what a fetch answers: the file, or the paths of the SKILL.md
@@ -211,7 +214,7 @@ func (d dialer) public(ctx context.Context, network, address string) (net.Conn, 
 func (c *Client) Fetch(ctx context.Context, a Address, chosen string) (Found, error) {
 	ctx, cancel := context.WithTimeout(ctx, fetchWait)
 	defer cancel()
-	commit, folder, err := c.resolve(ctx, a)
+	commit, folder, named, err := c.resolve(ctx, a)
 	if err != nil {
 		return Found{}, err
 	}
@@ -229,7 +232,7 @@ func (c *Client) Fetch(ctx context.Context, a Address, chosen string) (Found, er
 	var skills []string
 	for _, e := range entries {
 		// A link's mode is 120000 and a submodule's type is commit.
-		if e.Type == "blob" && (e.Mode == "100644" || e.Mode == "100755") && path.Base(e.Path) == skillFile {
+		if e.Type == "blob" && (e.Mode == "100644" || e.Mode == "100755") && path.Base(e.Path) == skillFile && plainPath(e.Path) {
 			skills = append(skills, e.Path)
 		}
 	}
@@ -249,8 +252,13 @@ func (c *Client) Fetch(ctx context.Context, a Address, chosen string) (Found, er
 	}
 	return Found{File: &File{
 		Repository: a.URL(), Owner: a.Owner, Path: chosen, Commit: commit, Content: content,
-		Left: beside(entries, chosen),
+		Left: beside(entries, chosen), CommitNamed: named,
 	}}, nil
+}
+
+// plainPath says whether every part of the path p is a plain one.
+func plainPath(p string) bool {
+	return !slices.ContainsFunc(strings.Split(p, "/"), func(part string) bool { return !segment(part) })
 }
 
 // beside counts what else the folder of the file holds.
@@ -267,26 +275,29 @@ func beside(entries []entry, file string) int {
 
 // resolve answers the commit a names and the path of it in the
 // repository. A reference may hold slashes, so the longest branch or tag
-// that begins what follows is taken.
-func (c *Client) resolve(ctx context.Context, a Address) (commit, under string, err error) {
+// that begins what follows is taken. named is a commit that the address
+// gave, rather than a branch or a tag.
+func (c *Client) resolve(ctx context.Context, a Address) (commit, under string, named bool, err error) {
 	reference, rest := "HEAD", []string(nil)
 	if a.form != "" {
 		if reference, rest, err = c.reference(ctx, a); err != nil {
-			return "", "", err
+			return "", "", false, err
 		}
 	}
 	under = strings.Join(rest, "/")
+	// A branch or a tag is answered with its kind before a slash.
+	named = a.form != "" && !strings.Contains(reference, "/")
 	if commitForm.MatchString(reference) {
-		return reference, under, nil
+		return reference, under, named, nil
 	}
 	raw, err := c.api(ctx, a, "application/vnd.github.sha", "", append([]string{"commits"}, strings.Split(reference, "/")...)...)
 	if err != nil {
-		return "", "", err
+		return "", "", false, err
 	}
 	if commit = strings.TrimSpace(string(raw)); !commitForm.MatchString(commit) {
-		return "", "", ErrUnreached
+		return "", "", false, ErrUnreached
 	}
-	return commit, under, nil
+	return commit, under, named, nil
 }
 
 // reference answers the branch, tag or commit that begins a.rest, and

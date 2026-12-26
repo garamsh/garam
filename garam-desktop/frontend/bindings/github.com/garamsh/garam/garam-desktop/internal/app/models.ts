@@ -764,7 +764,7 @@ export interface NewerSkill {
     "name": string;
     "summary": string;
     "body": string;
-    "sha256": string;
+    "seen": string;
 }
 
 /**
@@ -961,13 +961,11 @@ export interface PreparedUpdate {
 }
 
 /**
- * PublicRef is an entry of the public list at the version that was
- * shown.
+ * PublicRef is an entry of the public list as it was shown.
  */
 export interface PublicRef {
     "id": string;
-    "version": number;
-    "sha256": string;
+    "seen": string;
 }
 
 /**
@@ -989,6 +987,11 @@ export interface PublicSkill {
     "source": catalog$0.Source;
     "license": catalog$0.License;
     "added": boolean;
+
+    /**
+     * Seen is handed back to add it.
+     */
+    "seen": string;
 }
 
 /**
@@ -1140,8 +1143,14 @@ export interface SkillPreview {
     "name": string;
     "summary": string;
     "body": string;
-    "sha256": string;
+    "seen": string;
     "source": skill$0.Source;
+
+    /**
+     * CommitNamed is an address that named the commit itself: it is not
+     * known to be on a branch of the repository, and may be a fork's.
+     */
+    "commitNamed": boolean;
 }
 
 /**

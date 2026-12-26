@@ -875,7 +875,11 @@ once the registered bot's record carries the value (#2779;
   a bot is given at most 50 by name. **Decided, not built:** the
   screens that keep them.
 - **The hub adds a skill from garam's list, a file or a GitHub
-  address**, and keeps a text only after it was shown.
+  address**, and keeps a text only after it was shown: the name, the
+  summary, the text and the version that were shown, or none of them.
+  A field with a character nobody sees is refused, a picked file is read
+  through no link, and an address that names a commit itself is said to
+  be on no known branch.
   `internal/skill/catalog` reads the published list at start, every
   hour and when it is asked five minutes after the last try, checks
   each entry's hash and rules again, and keeps the last list in a file

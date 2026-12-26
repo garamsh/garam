@@ -155,3 +155,12 @@ func TestCheck_CharactersNobodySees(t *testing.T) {
 func TestSum(t *testing.T) {
 	assert.Equal(t, "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824", skilltext.Sum("hello"))
 }
+
+func TestPlain_IsOneLineAReaderSeesWhole(t *testing.T) {
+	assert.True(t, skilltext.Plain("skills/답장/SKILL.md"))
+	for _, s := range []string{"a\nb", "a\r\n", "a\u202eb", "a\u200bb", "a\x00"} {
+		assert.False(t, skilltext.Plain(s), "%q", s)
+	}
+	assert.True(t, skilltext.Visible("one\r\ntwo\n"))
+	assert.False(t, skilltext.Visible("one\ntwo\u202e"))
+}

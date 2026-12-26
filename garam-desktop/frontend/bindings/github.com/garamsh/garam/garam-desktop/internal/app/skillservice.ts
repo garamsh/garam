@@ -20,11 +20,11 @@ import * as skill$0 from "../skill/models.js";
 import * as $models from "./models.js";
 
 /**
- * AddPreviewed keeps the text that Preview showed as from, by its
- * SHA-256. One that was not shown is refused as changed.
+ * AddPreviewed keeps what Preview showed as from, by its Seen. What was
+ * not shown is refused as changed.
  */
-export function AddPreviewed($from: $models.Import, sha256: string, t: skill$0.Target): $CancellablePromise<skill$0.Skill> {
-    return $Call.ByID(2098749956, $from, sha256, t);
+export function AddPreviewed($from: $models.Import, seen: string, t: skill$0.Target): $CancellablePromise<skill$0.Skill> {
+    return $Call.ByID(2098749956, $from, seen, t);
 }
 
 /**
@@ -103,8 +103,8 @@ export function SwitchAll(id: string, on: boolean): $CancellablePromise<skill$0.
 
 /**
  * TakeVersion puts the list's version of a public skill in the place of
- * the kept one. sha256 is that of the text the person was shown.
+ * the kept one. seen is that of the version the person was shown.
  */
-export function TakeVersion(id: string, sha256: string): $CancellablePromise<skill$0.Skill> {
-    return $Call.ByID(526136149, id, sha256);
+export function TakeVersion(id: string, seen: string): $CancellablePromise<skill$0.Skill> {
+    return $Call.ByID(526136149, id, seen);
 }

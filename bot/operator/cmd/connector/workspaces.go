@@ -24,8 +24,8 @@ import (
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/harnesscontext"
-	"github.com/garamsh/garam/bot/operator/internal/egressroute"
 	"github.com/garamsh/garam/bot/operator/internal/keypins"
+	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
@@ -185,11 +185,8 @@ type workspaceEnv struct {
 	pins       keypins.Stores
 	// pluginStatus writes the Bots' plugin states (bot ADR 0098).
 	pluginStatus workspaceaccess.PluginStatusWriter
-	// routes reads the cluster's model routes, which the agent-sandbox place binds (operator ADR 0120).
-	routes interface {
-		egressroute.Lister
-		egressroute.ConnectionLister
-	}
+	// providers reads the cluster's model providers, which the agent-sandbox place binds (operator ADR 0120).
+	providers modelprovider.Lister
 	// service and address are the bot token server's Service and listen address, whose names and port
 	// are the origins a proof names.
 	service string
@@ -201,7 +198,9 @@ type workspaceEnv struct {
 	// announced answers whether the cluster announces a capability, which the agent-sandbox place's plugins
 	// and model routes need (ADR 0356).
 	announced func(capability string) bool
-	log       *slog.Logger
+	// announcedInternet answers whether the cluster announces internet-egress, and whether that was read.
+	announcedInternet func() (announced, read bool)
+	log               *slog.Logger
 	// controllers serves the tools the places' tool proxy relays to the connector, nil where it serves none.
 	controllers workspaceaccess.ControllerIssuer
 }
@@ -303,13 +302,13 @@ func sandboxProvider(o workspaceOptions, env workspaceEnv) (workspace.Provider, 
 // placesOf are the places the connector serves workspaces at: the Pod place, and the agent-sandbox
 // place where its provider runs (bot ADR 0095). garam runs no model gateway, and a workspace reaches its
 // model at the egress gateway's LLM listener with the placeholder of the model route its place binds by
-// name (bot ADR 0096): the agent-sandbox place binds the cluster's EgressRoutes its Bots name (operator
+// name (bot ADR 0096): the agent-sandbox place binds the cluster's ModelProviders its Bots name (operator
 // ADR 0120), and the Pod place, whose workspaces leave by no egress gateway, binds none, so a Bot there
 // that reaches its model with an API key waits for one. The Pod place's tool issuer is
 // the chart's tool proxy's, verified against the roots it publishes (ADR 0103); the agent-sandbox place
 // has none in v1, since a credential of the chart's services' audiences is not sent to a service the
 // chart does not run for it (ADR 0100 decision 7). The agent-sandbox place is given no egress rule,
-// which its provider refuses: its workspaces leave by the EgressPolicy of their routes alone.
+// which its provider refuses: its workspaces leave by their EgressPolicy alone.
 func placesOf(
 	o workspaceOptions, env workspaceEnv, pod workspace.Provider, podEgress []workspace.EgressRule,
 	sandboxes workspace.Provider,
@@ -343,10 +342,11 @@ func placesOf(
 		return nil, errors.New("with --agent-sandbox-namespace, --agent-sandbox-egress-llm-url and " +
 			"--agent-sandbox-tool-proxy-url are required")
 	}
-	issuer := egressroute.Issuer{Routes: env.routes, Connections: env.routes}
+	issuer := modelprovider.Issuer{Providers: env.providers}
 	sandboxPlace := workspaceaccess.Place{
 		Provider: sandboxes, ModelURL: o.sandboxEgressLLMURL, ToolProxyURL: o.sandboxToolProxyURL,
-		Model: issuer, Services: issuer, Announced: env.announced, HarnessContext: harnessContext,
+		Model: issuer, Providers: issuer, Announced: env.announced, AnnouncedInternet: env.announcedInternet,
+		HarnessContext: harnessContext,
 	}
 	// The chart's tool proxy issues for the place only where it is the place's own tool proxy: a credential
 	// of its audience is not sent to a proxy the chart does not run (ADR 0125).
@@ -365,6 +365,10 @@ func placesOf(
 			return nil, err
 		}
 		sandboxPlace.GatewayProxyURL, sandboxPlace.GatewayHosts = o.sandboxEgressProxyURL, []string{host}
+	}
+	// The place's egress gateway reads what each workspace may reach from its EgressPolicy.
+	if host, ok := sandboxes.(workspaceaccess.EgressHost); ok {
+		sandboxPlace.EgressHost = host
 	}
 	// mvmd carries a Bot's plugins on its Sandboxes (bot ADR 0098).
 	if host, ok := sandboxes.(workspaceaccess.PluginHost); ok {

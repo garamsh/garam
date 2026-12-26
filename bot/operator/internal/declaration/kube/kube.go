@@ -30,7 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
-	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 )
 
 // FieldManager is the one field manager every write is made under (ADR 0089 decision 2).
@@ -216,16 +216,10 @@ func (o *Objects) WriteTrustPolicy(ctx context.Context, spec connection.TrustPol
 	return nil
 }
 
-// Routes reads the cluster's EgressRoutes from the API server: they are cluster-scoped, and the cache
+// Routes reads the cluster's ModelProviders from the API server: they are cluster-scoped, and the cache
 // holds the watched namespaces alone (REP-15).
 func (o *Objects) Routes(ctx context.Context) ([]connection.Route, error) {
-	return egressroute.List(ctx, o.direct)
-}
-
-// ConnectionRoutes reads the names of the cluster's Ready EgressRoutes backed by a connection from the
-// API server, by which a Bot's services are reached (bot ADR 0108).
-func (o *Objects) ConnectionRoutes(ctx context.Context) ([]string, error) {
-	return egressroute.ConnectionRoutes(ctx, o.direct)
+	return modelprovider.List(ctx, o.direct)
 }
 
 // Capabilities reads the RuntimeClass named class from the API server, which is cluster-scoped, and the

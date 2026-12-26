@@ -1,0 +1,229 @@
+package workspaceaccess
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/sandboxworkspace"
+)
+
+// The services of the tests below, and a host a Bot names.
+const (
+	codehubService = "codehub"
+	wikiService    = "wiki"
+	namedHost      = "example.org"
+	// hubHost is the host codehubService is served at.
+	hubHost = "hub.example"
+)
+
+var (
+	codehubDeclared   = DeclaredService{Name: codehubService, Server: "https://hub.example/git"}
+	wikiDeclared      = DeclaredService{Name: wikiService, Server: "https://wiki.example:8443"}
+	codehubConnection = sandboxworkspace.Connection{Name: codehubService, Hosts: []string{hubHost}, PathPrefix: "/git/"}
+	wikiConnection    = sandboxworkspace.Connection{Name: wikiService, Hosts: []string{"wiki.example:8443"}}
+)
+
+// providerNames are the model providers of a cluster, or its error.
+type providerNames struct {
+	names []string
+	err   error
+}
+
+func (p providerNames) ProviderNames(context.Context) ([]string, error) { return p.names, p.err }
+
+// policies stands in for the provider's EgressPolicies.
+type policies struct {
+	mu    sync.Mutex
+	held  map[workspace.Name]sandboxworkspace.Egress
+	given int
+	err   error
+}
+
+func (p *policies) SetEgress(_ context.Context, name workspace.Name, egress sandboxworkspace.Egress) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.err != nil {
+		return p.err
+	}
+	if p.held == nil {
+		p.held = map[workspace.Name]sandboxworkspace.Egress{}
+	}
+	p.held[name] = egress
+	p.given++
+	return nil
+}
+
+func (p *policies) Connections(_ context.Context, name workspace.Name) ([]sandboxworkspace.Connection, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.held[name].Connections, p.err
+}
+
+func announcing(announced, read bool) func() (bool, bool) {
+	return func() (bool, bool) { return announced, read }
+}
+
+func TestEgressOf_INET1_GivesTheInternetOnlyWhereItIsAnnouncedAndTheBotIsNotKeptToItsHosts(t *testing.T) {
+	for name, test := range map[string]struct {
+		announced  func() (bool, bool)
+		hostsAlone bool
+		want       sandboxworkspace.Internet
+	}{
+		"announced":                         {announced: announcing(true, true), want: sandboxworkspace.InternetOn},
+		"not announced":                     {announced: announcing(false, true), want: sandboxworkspace.InternetOff},
+		"not read":                          {announced: announcing(false, false), want: sandboxworkspace.InternetHeld},
+		"a place that reads none":           {want: sandboxworkspace.InternetHeld},
+		"announced, its hosts alone":        {announced: announcing(true, true), hostsAlone: true, want: sandboxworkspace.InternetOff},
+		"not read, its hosts alone":         {announced: announcing(false, false), hostsAlone: true, want: sandboxworkspace.InternetOff},
+		"a place that reads none, likewise": {hostsAlone: true, want: sandboxworkspace.InternetOff},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := egressOf(t.Context(), Place{AnnouncedInternet: test.announced},
+				Declared{Hosts: []string{namedHost}, HostsAlone: test.hostsAlone})
+
+			require.NoError(t, err)
+			assert.Equal(t, sandboxworkspace.Egress{Hosts: []string{namedHost}, Internet: test.want}, got)
+		})
+	}
+}
+
+func TestEgressOf_GivesNothingWhereTheClusterDoesNotAnnounceEgress(t *testing.T) {
+	place := Place{
+		Announced:         func(capability string) bool { return capability != capabilityEgress },
+		AnnouncedInternet: announcing(true, true),
+	}
+
+	got, err := egressOf(t.Context(), place, Declared{Hosts: []string{namedHost}, Services: []DeclaredService{codehubDeclared}})
+
+	require.NoError(t, err)
+	assert.Equal(t, sandboxworkspace.Egress{}, got)
+}
+
+func TestEgressOf_ConnectsEachServiceAtItsServerAndNoneOfAModelProvidersName(t *testing.T) {
+	declared := Declared{HostsAlone: true, Services: []DeclaredService{codehubDeclared, wikiDeclared}}
+
+	got, err := egressOf(t.Context(), Place{Providers: providerNames{names: []string{"anthropic"}}}, declared)
+	require.NoError(t, err)
+	assert.Equal(t, sandboxworkspace.Egress{Connections: []sandboxworkspace.Connection{codehubConnection, wikiConnection}}, got,
+		"a Bot of no host is given none, its services' by their connections alone")
+
+	got, err = egressOf(t.Context(), Place{Providers: providerNames{names: []string{codehubService}}}, declared)
+	require.NoError(t, err)
+	assert.Equal(t, []sandboxworkspace.Connection{wikiConnection}, got.Connections)
+
+	_, err = egressOf(t.Context(), Place{Providers: providerNames{err: errors.New("the API server is down")}}, declared)
+	assert.Error(t, err, "a name that may be a provider's is not connected on a guess")
+}
+
+func TestConnectionOf_EndsThePrefixAtASegmentAndRefusesAServerNoConnectionCanName(t *testing.T) {
+	for server, want := range map[string]struct {
+		host, prefix string
+		ok           bool
+	}{
+		"https://hub.example":        {host: hubHost, ok: true},
+		"https://hub.example/":       {host: hubHost, ok: true},
+		"https://hub.example:443/a":  {host: hubHost, prefix: "/a/", ok: true},
+		"https://hub.example:80/a/b": {host: "hub.example:80", prefix: "/a/b/", ok: true},
+		"http://hub.example":         {},
+		"https://hub.example/%zz":    {},
+		"":                           {},
+	} {
+		got, ok := connectionOf(DeclaredService{Name: codehubService, Server: server})
+		assert.Equal(t, want.ok, ok, server)
+		if ok {
+			assert.Equal(t, sandboxworkspace.Connection{Name: codehubService, Hosts: []string{want.host}, PathPrefix: want.prefix}, got, server)
+		}
+	}
+}
+
+// withPolicies is h with an egress host of its own at its place.
+func (h *pluginHarness) withPolicies(change func(*Place)) *policies {
+	held := &policies{}
+	place := h.service.cfg.Places[sandboxworkspace.Name]
+	place.EgressHost, place.AnnouncedInternet = held, announcing(true, true)
+	if change != nil {
+		change(&place)
+	}
+	h.service.cfg.Places[sandboxworkspace.Name] = place
+	return held
+}
+
+func TestSyncEgress_AChangedDeclarationReachesARunningWorkspaceWithoutAnAcquire(t *testing.T) {
+	h := newPluginHarness(t)
+	held := h.withPolicies(func(p *Place) { p.Plugins = nil })
+	before, err := h.service.cfg.Places[sandboxworkspace.Name].Provider.Get(t.Context(), h.name)
+	require.NoError(t, err)
+
+	h.service.syncEgress(t.Context())
+	assert.Equal(t, sandboxworkspace.Egress{Internet: sandboxworkspace.InternetOn}, held.held[h.name],
+		"a place that carries no plugin is given it too")
+
+	h.bots.set(func(d *Declared) { d.Hosts, d.HostsAlone = []string{namedHost}, true })
+	h.service.syncEgress(t.Context())
+	assert.Equal(t, sandboxworkspace.Egress{Hosts: []string{namedHost}}, held.held[h.name])
+	after, err := h.service.cfg.Places[sandboxworkspace.Name].Provider.Get(t.Context(), h.name)
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "the workspace is the one it was")
+}
+
+func TestSyncEgress_ABotMadeAgainGivesTheOldOnesWorkspaceNothing(t *testing.T) {
+	h := newPluginHarness(t)
+	held := h.withPolicies(nil)
+	h.bots.set(func(d *Declared) { d.UID = "another" })
+
+	h.service.syncEgress(t.Context())
+
+	assert.Zero(t, held.given)
+}
+
+func TestGiveEgress_AClusterWithoutTheDefinitionIsGivenNoneAndAnotherFailureIsAnswered(t *testing.T) {
+	h := newPluginHarness(t)
+	held := h.withPolicies(nil)
+	at := target{name: h.name, place: h.service.cfg.Places[sandboxworkspace.Name]}
+
+	held.err = sandboxworkspace.ErrNoEgressPolicies
+	assert.NoError(t, h.service.giveEgress(t.Context(), at, mira, Declared{}))
+	held.err = errors.New("the API server is down")
+	assert.Error(t, h.service.giveEgress(t.Context(), at, mira, Declared{}))
+}
+
+func TestSyncPlugins_STA3_TheBotsServicesConditionSaysWhichServiceIsNotConnectedAndWhy(t *testing.T) {
+	both := []DeclaredService{wikiDeclared, codehubDeclared}
+	for name, test := range map[string]struct {
+		connections []sandboxworkspace.Connection
+		providers   ProviderNames
+		services    []DeclaredService
+		want        *ServicesReport
+	}{
+		"each service is connected": {
+			connections: []sandboxworkspace.Connection{codehubConnection, wikiConnection}, services: both, want: &ServicesReport{},
+		},
+		"one is not": {
+			connections: []sandboxworkspace.Connection{codehubConnection}, services: both,
+			want: &ServicesReport{Unavailable: []string{wikiService}},
+		},
+		"one has the name of a model provider": {
+			connections: []sandboxworkspace.Connection{codehubConnection}, services: both,
+			providers: providerNames{names: []string{wikiService}},
+			want:      &ServicesReport{Unavailable: []string{wikiService}, ProviderNamed: []string{wikiService}},
+		},
+		"a Bot that declares none has no condition": {connections: []sandboxworkspace.Connection{codehubConnection}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newPluginHarness(t)
+			held := h.withPolicies(func(p *Place) { p.Providers = test.providers })
+			require.NoError(t, held.SetEgress(t.Context(), h.name, sandboxworkspace.Egress{Connections: test.connections}))
+			h.bots.set(func(d *Declared) { d.Services = test.services })
+
+			h.pass()
+
+			assert.Equal(t, test.want, h.bots.last(t).Services)
+		})
+	}
+}

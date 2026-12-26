@@ -99,14 +99,16 @@ func TestCheckDialAddress_RefusesThePlacesOwnNetwork(t *testing.T) {
 		// Mapped and embedded IPv4.
 		"::ffff:127.0.0.1", "::ffff:169.254.169.254", "::ffff:10.0.0.1",
 		"64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe", "64:ff9b::a00:1", "::7f00:1", "::a9fe:a9fe",
-		"64:ff9b:1:abcd::7f00:1", "64:ff9b:1::a9fe:a9fe",
+		"64:ff9b:1:abcd::7f00:1", "64:ff9b:1::a9fe:a9fe", "64:ff9b:1:abcd::5db8:d70e",
+		// Outside global unicast, the later special-purpose ranges, and a cloud's host service.
+		"1fff:ffff::1", "4000::1", "5f00::1", "100:0:0:1::1", "2001:1ff:ffff::1", "3fff:fff::1", "168.63.129.16",
 	} {
 		assert.Error(t, v1alpha1.CheckDialAddress(netip.MustParseAddr(address), own, allowed), address)
 	}
 	for _, address := range []string{
 		"93.184.215.14", "172.32.0.1", "100.128.0.1", "2606:4700::1111", "127.0.0.2", "::ffff:127.0.0.2",
 		// A NAT64 route to a public IPv4 server, in each form.
-		"64:ff9b::5db8:d70e", "64:ff9b:1:abcd::5db8:d70e",
+		"64:ff9b::5db8:d70e", "2001:200::1", "3fff:1000::1", "168.63.129.17",
 	} {
 		assert.NoError(t, v1alpha1.CheckDialAddress(netip.MustParseAddr(address), own, allowed), address)
 	}

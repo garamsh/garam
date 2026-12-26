@@ -8,7 +8,7 @@ import (
 	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 )
 
 const (
@@ -49,7 +49,7 @@ func TestRun_ReportsTheClustersRoutesAndNoneWhereTheyCannotBeListed(t *testing.T
 		return ok && len(routes) == 0
 	})
 
-	h.objects.setRoutes(nil, fmt.Errorf("%w: forbidden", egressroute.ErrUnreadable))
+	h.objects.setRoutes(nil, fmt.Errorf("%w: forbidden", modelprovider.ErrUnreadable))
 	h.lastReport(func(r map[string]any) bool {
 		_, ok := routesOf(r)
 		return !ok && carries("a")(r)

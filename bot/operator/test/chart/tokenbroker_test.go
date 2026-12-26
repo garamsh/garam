@@ -44,17 +44,12 @@ func TestChart_ServesTheTokenBrokerToItsSendersAlone(t *testing.T) {
 	}
 
 	name := releaseName + "-connector-token-review"
-	// The routes read comes with the broker: the connector binds each service of a Bot by the route of its
-	// name, and reads none without the right (bot ADR 0108).
-	routes := releaseName + "-connector-routes"
-	ownRoles := []string{
-		"ClusterRole " + name, "ClusterRoleBinding " + name, "ClusterRole " + routes, "ClusterRoleBinding " + routes,
-	}
+	ownRoles := []string{"ClusterRole " + name, "ClusterRoleBinding " + name}
 	found := beyondDefinitionsRead(objects)
 	slices.Sort(found)
 	slices.Sort(ownRoles)
 	if !slices.Equal(found, ownRoles) {
-		t.Fatalf("the cluster rights rendered = %q, want the TokenReview and routes ClusterRoles and their bindings", found)
+		t.Fatalf("the cluster rights rendered = %q, want the TokenReview ClusterRole and its binding", found)
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{{

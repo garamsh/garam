@@ -192,11 +192,19 @@ var runtimeClassRead = []string{
 	"ClusterRoleBinding " + releaseName + "-connector-runtime-class",
 }
 
-// beyondDefinitionsRead names what forbidden names in objects other than definitionsRead and
-// runtimeClassRead.
+// modelProvidersRead is the connector's read of the cluster's ModelProviders, its ClusterRole and its
+// binding, which a render with garam on and the agent-sandbox place on holds by default (operator ADR 0120).
+var modelProvidersRead = []string{
+	"ClusterRole " + releaseName + "-connector-model-providers",
+	"ClusterRoleBinding " + releaseName + "-connector-model-providers",
+}
+
+// beyondDefinitionsRead names what forbidden names in objects other than definitionsRead,
+// runtimeClassRead and modelProvidersRead.
 func beyondDefinitionsRead(objects []unstructured.Unstructured) []string {
 	return slices.DeleteFunc(forbidden(objects), func(found string) bool {
-		return slices.Contains(definitionsRead, found) || slices.Contains(runtimeClassRead, found)
+		return slices.Contains(definitionsRead, found) || slices.Contains(runtimeClassRead, found) ||
+			slices.Contains(modelProvidersRead, found)
 	})
 }
 

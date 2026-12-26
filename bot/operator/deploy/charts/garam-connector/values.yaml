@@ -87,15 +87,14 @@ connector:
   # On by default with garam on. Set false and the chart renders no cluster right for it, the reports
   # name no release, and garam takes the cluster's release as unknown.
   readDefinitions: true
-  # readRoutes gives the connector get, list and watch on the cluster's EgressRoutes, a right cluster-wide, so its
-  # reports name each model and API route of the cluster, its hosts, models and state, and never its key,
-  # and an agent-sandbox workspace binds the routes its Bot names (operator ADR 0120, cluster-connection
-  # REP-15). Off, the chart renders no cluster right for it, the reports carry no routes, garam takes the
-  # cluster's routes as unknown, and a Bot that reaches its model with an API key waits for a route.
-  # It needs garam on. It is on whatever this says where tokenBroker.senders is set: the connector binds
-  # a route of each service the Bot declares by the route's name, and reads none without this right, so
-  # the Bot's service would stay unavailable (bot ADR 0108).
-  readRoutes: false
+  # readModelProviders gives the connector get, list and watch on the cluster's ModelProviders, a right
+  # cluster-wide, so its reports name each model API of the cluster, its host, models and state, and never
+  # its key, and an agent-sandbox workspace binds the ones its Bot names (operator ADR 0120,
+  # cluster-connection REP-15). On by default, and it renders the right where workspaces.agentSandbox.namespace
+  # is set and garam is on. Set false and the chart renders no cluster right for it, the reports carry no
+  # routes, garam takes the cluster's as unknown, and a Bot that reaches its model with an API key waits for
+  # one.
+  readModelProviders: true
   trustPolicy:
     # access is the connector's right on the cluster's TrustPolicy (sandbox.garam.sh/v1alpha1, named default),
     # the trusted signers of workspace plugins and images the cluster enforces: none, read or write (operator ADR
@@ -260,8 +259,8 @@ workspaces:
     # its complete Service name https://garam-tool-proxy.<toolProxy.namespace>.svc (operator ADR 0123).
     # Set, toolProxyURL is the proxy they reach instead, and the chart opens nothing to the node for it.
     # A workspace reaches its model at egressLLMURL's /llm/<route>/ with the route's placeholder as its
-    # key, and its Sandbox's EgressPolicy names the routes its Bot uses, which connector.readRoutes lets
-    # the connector read.
+    # key, and its Sandbox's EgressPolicy names the model providers its Bot uses, which
+    # connector.readModelProviders lets the connector read.
     egressLLMURL: ""
     toolProxyURL: ""
     # egressProxyURL is the egress gateway's forward proxy, http://<host>:<port>, such as

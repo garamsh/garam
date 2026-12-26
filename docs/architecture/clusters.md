@@ -249,7 +249,7 @@ garam-server's `clusters.md`.
   installation lists or a provider's host at the LLM listener. An
   organization may keep its bots to named hosts. On a cluster connected
   to garam, a Bot garam did not make is not run. The wire is
-  `specs/sandbox-capabilities` 1.0.0-rc.7.
+  `specs/sandbox-capabilities` 1.0.0-rc.8.
 - **A PC's desktop is its gateway's token broker**
   ([ADR-0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)).
   It serves the same `TokenBroker/IssueToken` on a Unix socket of mode

@@ -224,32 +224,32 @@ subjects:
     name: {{ $root.Release.Name }}-connector
     namespace: {{ $root.Release.Namespace }}
 {{- end }}
-{{- if include "garam-connector.readRoutes" . }}
+{{- if include "garam-connector.readModelProviders" . }}
 ---
-# The connector's read of the cluster's EgressRoutes, which it reports to garam by name, hosts, models
+# The connector's read of the cluster's ModelProviders, which it reports to garam by name, host, models
 # and state, and whose names a Bot's workspace binds (operator ADR 0120, cluster-connection REP-15). It
-# reads no Secret: a route names its key, which the egress gateway alone reads.
+# reads no Secret: a provider names its key, which the egress gateway alone reads.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ .Release.Name }}-connector-routes
+  name: {{ .Release.Name }}-connector-model-providers
   labels:
     {{- include "garam-connector.labels" . | nindent 4 }}
 rules:
   - apiGroups: [sandbox.garam.sh]
-    resources: [egressroutes]
+    resources: [modelproviders]
     verbs: [get, list, watch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: {{ .Release.Name }}-connector-routes
+  name: {{ .Release.Name }}-connector-model-providers
   labels:
     {{- include "garam-connector.labels" . | nindent 4 }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: {{ .Release.Name }}-connector-routes
+  name: {{ .Release.Name }}-connector-model-providers
 subjects:
   - kind: ServiceAccount
     name: {{ .Release.Name }}-connector

@@ -23,7 +23,7 @@ import (
 	"golang.org/x/sync/errgroup"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
-	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 )
 
 // resync is how often every held declaration is applied again with no change to wake it, so drift in
@@ -457,10 +457,10 @@ func (s *service) trustPolicyOf(ctx context.Context) *connection.TrustPolicySpec
 func (s *service) routesOf(ctx context.Context) []connection.Route {
 	routes, err := s.cfg.Objects.Routes(ctx)
 	switch {
-	case errors.Is(err, egressroute.ErrUnreadable):
+	case errors.Is(err, modelprovider.ErrUnreadable):
 		return nil
 	case err != nil:
-		s.cfg.Log.Warn("the cluster's EgressRoutes could not be read; the report names none", "error", err)
+		s.cfg.Log.Warn("the cluster's ModelProviders could not be read; the report names none", "error", err)
 		return nil
 	}
 	return routes

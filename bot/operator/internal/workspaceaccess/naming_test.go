@@ -49,3 +49,12 @@ func TestSpecOf_GivesTheHarnessContextOfThePlaceToClaudeCodeAlone(t *testing.T) 
 		assert.Equal(t, gatewayProxy, other.Env["HTTPS_PROXY"], harness)
 	}
 }
+
+// A workspace's name finds the files its Bot already has, so what the name is made of never changes: this
+// pair is written down, not computed.
+func TestWorkspaceName_IsTheNameThePlacesWorkspacesAlreadyHave(t *testing.T) {
+	name := workspaceName(Release{Namespace: "garam-system", Name: "garam"}, Bot{Namespace: "game-team", Name: miraName},
+		"0b9a7c1e-5d3f-4e52-9a41-6f2f1d0c8b7a", "main")
+
+	assert.Equal(t, v1alpha1.Name("wda9171b0fc63-1e57ab78f15e8bedf32de40827030b7811e7fbba"), name)
+}

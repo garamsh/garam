@@ -299,9 +299,10 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 			Reader: objects.Reader(), Claims: objects, Release: o.releaseNamespace + "/" + o.releaseName,
 		},
 		pins:     pinskube.NewStores(workspaceKube, o.releaseNamespace, pinSecrets, workspacePinsKey),
-		liveBots: liveBots, pluginStatus: pluginStatus, routes: objects,
+		liveBots: liveBots, pluginStatus: pluginStatus, providers: objects,
 		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
 		principal: principals.of, announced: gate.On, log: log,
+		announcedInternet: func() (bool, bool) { return gate.Announced(workspaceaccess.CapabilityInternetEgress) },
 	}
 	tasks := newTaskTools(o.toolRelayAddress, &env)
 	workspaces, err := workspaceAccess(ctx, o.workspaces, env)

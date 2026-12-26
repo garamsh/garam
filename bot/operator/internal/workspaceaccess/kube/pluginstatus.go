@@ -59,7 +59,7 @@ func withServices(
 		ObservedGeneration: generation,
 	}
 	if len(report.Unavailable) > 0 {
-		want.Status, want.Reason = metav1.ConditionFalse, report.Reason
+		want.Status, want.Reason = metav1.ConditionFalse, botv1.ReasonNoRoute
 		want.Message = servicesMessage(report)
 	}
 	changed := apimeta.SetStatusCondition(&conditions, want)
@@ -68,12 +68,12 @@ func withServices(
 
 // servicesMessage is the display text of a False ServicesAvailable condition.
 func servicesMessage(report *workspaceaccess.ServicesReport) string {
-	names := strings.Join(report.Unavailable, ", ")
-	if report.Reason == botv1.ReasonRoutesUnreadable {
-		return "no route is bound for " + names + ": the connector cannot list the cluster's EgressRoutes " +
-			"(set connector.readRoutes in the chart)"
+	message := "the bot's workspace is given no connection to " + strings.Join(report.Unavailable, ", ")
+	if len(report.ProviderNamed) > 0 {
+		message += "; a ModelProvider of the cluster is named " + strings.Join(report.ProviderNamed, ", ") +
+			", and a service cannot share its name"
 	}
-	return "no connection-backed EgressRoute is named " + names
+	return message
 }
 
 // WritePlugins patches the Bot of uid where its status differs from report. A Bot that is gone or was

@@ -48,20 +48,20 @@ state your cluster's connector reports
 ([ADR-0341](../architecture/adr/0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)).
 garam runs no model gateway (garam-bot ADR 0096).
 
-- On mvmd, register each key as a model route, as mvmd ADR 0175 states
-  ([at `2e7abdb4`](https://github.com/garamsh/mvmd/blob/2e7abdb4a74397057ef7a7decb37340b7a9c8e35/docs/architecture/adr/0175-a-clusters-administrator-registers-a-model-or-api-route-as-a-cluster-scoped-egressroute-whose-key-is-a-secret-of-the-gateways-namespace-which-the-node-agent-seals-to-its-gateways-key-and-the-caller-sees-only-its-name.md)):
+- Register each key as a model provider (`specs/sandbox-capabilities`,
+  capability `egress`):
   1. Write the key as a `Secret` in the egress gateway's namespace, the
-     one `mvm-node --egress-secret-namespace` names. A route reaches no
-     Secret of another namespace.
-  2. Write a cluster-scoped `EgressRoute` (`mvmd.garam.sh/v1alpha1`)
-     naming the model API's `hosts`, its `llm.provider` (`anthropic`
-     or `openai`) and `llm.allowedModels`, and the Secret by
-     `secretRef.name` and `secretRef.key`.
-  3. Read its `Ready` condition: `True` once the gateway has it,
+     one your sandbox implementation is configured with. A provider
+     reaches no Secret of another namespace.
+  2. Write a cluster-scoped `ModelProvider`
+     (`sandbox.garam.sh/v1alpha1`) naming the model API's `provider`
+     (`anthropic` or `openai`), its `host` and its `allowedModels`, and
+     the Secret by `secretRef.name` and `secretRef.key`.
+  3. Read its `Ready` condition: `True` once the gateway can use it,
      `False` with `KeyMissing` where the Secret or its key is not
-     there, or `Rejected` where the route was refused.
-- In step 4, set `connector.readRoutes=true` so the connector may list
-  the routes. It reads no Secret.
+     there, or `Rejected` where the provider was refused.
+- In step 4, the chart lets the connector list the providers where its
+  agent-sandbox place is on. It reads no Secret.
 - In garam, a bot names the route it uses by its name, from the
   routes the cluster it runs on reported. A route whose key is missing
   or refused is shown with that reason.
@@ -132,32 +132,23 @@ run its bots, and the console says so.
 A bot that names `codehub` in `permissions.services` reaches it through
 the cluster's egress gateway, which puts the bot's own token in place
 of a placeholder the workspace sends; the workspace never holds the
-token (bot ADR 0108). The cluster needs three things, and a bot whose
-service is missing one shows it in its `ServicesAvailable` condition
-(`kubectl get bot <name> -o yaml`), with a reason and the service
-names.
+token (bot ADR 0108). A bot whose service is not connected shows it in
+its `ServicesAvailable` condition (`kubectl get bot <name> -o yaml`),
+with the service names. The cluster needs two things:
 
-1. **An `EgressRoute` named `codehub`** that names a `connection` and
-   no `secretRef` (the gateway's operator guide says how). A route that
-   holds a Secret carries one key for every bot and is not one. No
-   such route: reason `NoRoute`.
+1. **No `ModelProvider` named `codehub`.** The connector writes the
+   connection itself, from the service the bot declares, and a name
+   that is also a model provider's has no token put in, so the
+   condition is then `NoRoute` and says so.
 2. **The connector's token broker.** Set `connector.tokenBroker.senders`
    to the egress gateway (its namespace, ServiceAccount and pod labels
    or node CIDR), and name the `codehub` connection under
    `connector.tokenBroker.services` with its `audience`, `scope`,
    `hosts` and `header`, as the chart's `values.yaml` describes. A
    connection not named there is asked of garam.
-3. **The connector's read of the routes**, `connector.readRoutes`. The
-   chart turns it on by itself where `tokenBroker.senders` is set. If
-   the connector still may not list the `EgressRoute`s (an older chart,
-   a policy that removes the role), it binds no route, logs `the place
-   binds no route for the Bot's services`, and the condition says
-   `RoutesUnreadable`.
 
-A route that is briefly not `Ready` keeps its binding, so the bot's
-workspace is not replaced. A new route reaches a bot's workspace the
-next time the workspace is made again, so restart the bot's workspace
-after adding one.
+A service a bot declares, or no longer does, reaches its running
+workspace within about 15 seconds, and the workspace is not made again.
 
 ## Ending a registration
 

@@ -66,7 +66,7 @@ func pinsService(t *testing.T, held Pods, store keypins.Store, change ...func(*C
 
 // podOf is the Pod name of the Bot mira, by its UID.
 func podOf(name, uid string) pinnedPod {
-	return pinnedPod{bot: Bot{Namespace: team, Name: "mira"}, name: name, uid: uid}
+	return pinnedPod{bot: Bot{Namespace: team, Name: miraName}, name: name, uid: uid}
 }
 
 var (
@@ -159,7 +159,7 @@ func TestRecheckPins_NeitherReadsNorDropsAPodOfANamespaceNotWatched(t *testing.T
 	store := keypins.NewMemory(time.Now())
 	reads := &podReads{pods: pods{}}
 	s := pinsService(t, reads, store)
-	elsewhere := pinnedPod{bot: Bot{Namespace: "left-team", Name: "mira"}, name: livingPod, uid: livingUID}
+	elsewhere := pinnedPod{bot: Bot{Namespace: "left-team", Name: miraName}, name: livingPod, uid: livingUID}
 	pinTo(t, s, elsewhere, "key-elsewhere")
 
 	s.recheckPins(context.Background())

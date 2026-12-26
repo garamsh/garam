@@ -53,10 +53,13 @@ type Place struct {
 	// Controllers serves the controller-mode tools the place's tool proxy relays to it. Nil serves
 	// none, and so does a place without Tools.
 	Controllers ControllerIssuer
-	// Services binds the routes its workspaces reach their services by, and is nil at a place with no
-	// gateway to bind them: a Bot's service is then held unavailable, and its workspace gets none
-	// (bot ADR 0108).
-	Services ServiceIssuer
+	// EgressHost says what its workspaces may reach, and is nil at a place whose workspaces leave by no
+	// gateway that reads it: a Bot's service is then held unavailable, and what the Bot declares it may
+	// reach is not applied (bot ADR 0108).
+	EgressHost EgressHost
+	// Providers names the model providers of the place's cluster, whose names a service cannot take. Nil,
+	// none is.
+	Providers ProviderNames
 	// Plugins carries the Bots' plugins on its workspaces, and is nil at a place that carries none
 	// (bot ADR 0098).
 	Plugins PluginHost
@@ -68,17 +71,23 @@ type Place struct {
 	// place whose cluster does not announce one acts as a place with none. Nil answers every
 	// capability, which is a place whose cluster's announcement is not read.
 	Announced func(capability string) bool
+	// AnnouncedInternet answers whether the cluster announces internet-egress, and whether its
+	// announcement was read. A capability not read is not off, as it is under Announced: a workspace then
+	// keeps what it was given, and a new one is not given the internet. Nil is never read.
+	AnnouncedInternet func() (announced, read bool)
 }
 
 // Capabilities garam turns on by what the cluster announces.
 const (
 	capabilityPlugins = "plugins"
 	capabilityEgress  = "egress"
+	// CapabilityInternetEgress is the one AnnouncedInternet answers for.
+	CapabilityInternetEgress = "internet-egress"
 )
 
 // plugins is the place's plugin host, or nil where it has none or its cluster does not announce plugins.
 func (p Place) plugins() PluginHost {
-	if p.Announced != nil && !p.Announced(capabilityPlugins) {
+	if !p.serves(capabilityPlugins) {
 		return nil
 	}
 	return p.Plugins
@@ -86,18 +95,16 @@ func (p Place) plugins() PluginHost {
 
 // model is the place's model issuer, or nil where it has none or its cluster does not announce egress.
 func (p Place) model() ModelIssuer {
-	if p.Announced != nil && !p.Announced(capabilityEgress) {
+	if !p.serves(capabilityEgress) {
 		return nil
 	}
 	return p.Model
 }
 
-// services is the place's service issuer, or nil where it has none or its cluster does not announce egress.
-func (p Place) services() ServiceIssuer {
-	if p.Announced != nil && !p.Announced(capabilityEgress) {
-		return nil
-	}
-	return p.Services
+// serves answers whether the place acts on capability: its cluster announces it, or what it announces is
+// not read.
+func (p Place) serves(capability string) bool {
+	return p.Announced == nil || p.Announced(capability)
 }
 
 // PrincipalHost is a place's provider that names on each workspace whom it acts for: the agent-sandbox
@@ -144,7 +151,7 @@ type Config struct {
 	Recheck      time.Duration
 	SweepEvery   time.Duration
 	// PluginStatus writes what the places read of each Bot's plugins to its status, and PluginsEvery
-	// is how often the plugin lists are given and read, 15 seconds by default. Without PluginStatus
+	// is how often the plugin lists, and what each workspace may reach, are given, 15 seconds by default. Without PluginStatus
 	// the lists are given and nothing is written (PLUG-1, PLUG-2).
 	PluginStatus PluginStatusWriter
 	PluginsEvery time.Duration
@@ -274,6 +281,7 @@ func (s *service) Run(ctx context.Context) error {
 	every(s.cfg.Recheck, bounded(s.cfg.Recheck, s.recheckPins))
 	every(s.cfg.SweepEvery, bounded(s.cfg.SweepEvery, func(ctx context.Context) { s.sweep(ctx, 0) }))
 	every(s.cfg.PluginsEvery, bounded(s.cfg.PluginsEvery, s.syncPlugins))
+	every(s.cfg.PluginsEvery, bounded(s.cfg.PluginsEvery, s.syncEgress))
 	<-ctx.Done()
 	loops.Wait()
 	return ctx.Err()

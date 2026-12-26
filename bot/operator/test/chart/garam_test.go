@@ -331,21 +331,16 @@ func TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault(t *testing.T) 
 	}
 }
 
-// With connector.readRoutes the connector reads the cluster's EgressRoutes and nothing else: beside the
-// definitions read, the one cluster right is get, list and watch on egressroutes, bound to the connector's
-// ServiceAccount alone, and no right on a Secret (operator ADR 0120). Off, the default, or with garam off,
-// the chart renders none.
-func TestChart_GrantsTheConnectorTheRoutesReadAloneWhereReadRoutesIsOn(t *testing.T) {
-	const on = "--set=connector.readRoutes=true"
-	objects := render(t, on)
-	name := releaseName + "-connector-routes"
-	ownRoles := []string{"ClusterRole " + name, "ClusterRoleBinding " + name}
-	if found := beyondDefinitionsRead(objects); !slices.Equal(found, ownRoles) {
-		t.Fatalf("the cluster rights rendered = %q, want the connector's routes ClusterRole and its binding", found)
-	}
+// With the agent-sandbox place and garam on, the connector reads the cluster's ModelProviders: get, list
+// and watch on modelproviders, bound to the connector's ServiceAccount alone, and no right on a Secret
+// (operator ADR 0120). Without the place, with garam off, or with connector.readModelProviders=false, the
+// chart renders none.
+func TestChart_GrantsTheConnectorTheModelProvidersReadWhereItsWorkspacesUseThem(t *testing.T) {
+	objects := render(t, sandboxWorkspaceValues...)
+	name := releaseName + "-connector-model-providers"
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{{
-		APIGroups: []string{sandboxGroup}, Resources: []string{"egressroutes"}, Verbs: readVerbs,
+		APIGroups: []string{sandboxGroup}, Resources: []string{"modelproviders"}, Verbs: readVerbs,
 	}}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
@@ -356,8 +351,16 @@ func TestChart_GrantsTheConnectorTheRoutesReadAloneWhereReadRoutesIsOn(t *testin
 		t.Errorf("the ClusterRoleBinding binds %s to %+v, want %s to the connector's ServiceAccount alone",
 			binding.RoleRef.Name, binding.Subjects, name)
 	}
-	if found := forbidden(render(t, append(slices.Clone(garamOffValues), on)...)); len(found) > 0 {
-		t.Errorf("with garam off the chart renders %q, want no cluster right", found)
+	for without, args := range map[string][]string{
+		"the place":                    nil,
+		"garam":                        append(slices.Clone(garamOffValues), sandboxWorkspaceValues...),
+		"connector.readModelProviders": append(slices.Clone(sandboxWorkspaceValues), "--set=connector.readModelProviders=false"),
+	} {
+		for _, found := range forbidden(render(t, args...)) {
+			if slices.Contains(modelProvidersRead, found) {
+				t.Errorf("without %s the chart renders %q, want no read of the model providers", without, found)
+			}
+		}
 	}
 }
 

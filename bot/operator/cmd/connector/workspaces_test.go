@@ -26,7 +26,7 @@ import (
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/harnesscontext"
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
-	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
@@ -222,8 +222,8 @@ func TestPlacesOf_GivesTheAgentSandboxPlaceAloneAModelIssuer(t *testing.T) {
 		sandboxEgressLLMURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
 	}
 
-	routes := egressroute.Reader{}
-	places, err := placesOf(with, workspaceEnv{routes: routes}, nil, nil, sandboxStub{})
+	providers := modelprovider.Reader{}
+	places, err := placesOf(with, workspaceEnv{providers: providers}, nil, nil, sandboxStub{})
 	require.NoError(t, err)
 	pod := places["pod"]
 	assert.Equal(t, gatewayURL, pod.ModelURL)
@@ -235,9 +235,9 @@ func TestPlacesOf_GivesTheAgentSandboxPlaceAloneAModelIssuer(t *testing.T) {
 	assert.Equal(t, sandboxGatewayURL, sandboxes.ModelURL)
 	assert.Equal(t, sandboxToolsURL, sandboxes.ToolProxyURL)
 	assert.Empty(t, sandboxes.Egress, "its provider refuses every egress rule")
-	issuer := egressroute.Issuer{Routes: routes, Connections: routes}
-	assert.Equal(t, issuer, sandboxes.Model, "it binds the cluster's routes its Bots name (operator ADR 0120)")
-	assert.Equal(t, issuer, sandboxes.Services, "it binds the connection route of a Bot's services (bot ADR 0108)")
+	issuer := modelprovider.Issuer{Providers: providers}
+	assert.Equal(t, issuer, sandboxes.Model, "it binds the model providers its Bots name (operator ADR 0120)")
+	assert.Equal(t, issuer, sandboxes.Providers, "no service takes the name of a model provider")
 	assert.Nil(t, sandboxes.Tools)
 
 	without, err := placesOf(workspaceOptions{podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL},

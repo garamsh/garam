@@ -279,21 +279,15 @@ type issuer struct {
 	emptyTool  bool
 	toolsAsked int
 	trustAsked int
-	// routed are the services the place reaches by a route of its gateway.
-	routed []string
+	// providers are the names of the model providers of the place's cluster.
+	providers []string
 }
 
-// ServiceRoutes binds each of services the place reaches by a route, under the placeholder of its name.
-func (i *issuer) ServiceRoutes(_ context.Context, services []string) ([]workspace.SecretBinding, error) {
+// ProviderNames answers the model providers of the place's cluster.
+func (i *issuer) ProviderNames(context.Context) ([]string, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	var bindings []workspace.SecretBinding
-	for _, s := range services {
-		if slices.Contains(i.routed, s) {
-			bindings = append(bindings, workspace.SecretBinding{Placeholder: "{sandbox-route:" + s + "}", Secret: s})
-		}
-	}
-	return bindings, nil
+	return i.providers, nil
 }
 
 // issuerRoute is the model route the issuer answers its place takes for every Bot while it has a gateway.
@@ -403,6 +397,8 @@ type harness struct {
 }
 
 type options struct {
+	// egress, where set, is the place's egress host.
+	egress *egressHost
 	// controllers serves the place's controller-mode tools.
 	controllers workspaceaccess.ControllerIssuer
 	// noToolIssuer gives the place no tool issuer.
@@ -450,7 +446,10 @@ func newHarness(t *testing.T, o options) *harness {
 	}
 	place := workspaceaccess.Place{
 		Provider: h.provider, ModelURL: "https://gateway.invalid/v1", ToolProxyURL: "https://tools.invalid",
-		Model: h.issuer, Tools: h.issuer, Services: h.issuer,
+		Model: h.issuer, Tools: h.issuer, Providers: h.issuer,
+	}
+	if o.egress != nil {
+		place.EgressHost = o.egress
 	}
 	place.Controllers = o.controllers
 	if o.noToolIssuer {

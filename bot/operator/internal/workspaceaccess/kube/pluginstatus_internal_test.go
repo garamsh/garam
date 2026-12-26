@@ -11,27 +11,30 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
+// wikiName is a service named as a model provider is.
+const wikiName = "wiki"
+
 func TestWithServices_SetsKeepsAndRemovesTheServicesConditionAndLeavesTheOthers(t *testing.T) {
 	running := metav1.Condition{Type: botv1.ConditionRunning, Status: metav1.ConditionTrue, Reason: "Running"}
 	const generation = 3
 	conditions := []metav1.Condition{running}
 
 	got, changed := withServices(generation, conditions, &workspaceaccess.ServicesReport{
-		Unavailable: []string{"codehub", "wiki"}, Reason: botv1.ReasonRoutesUnreadable,
+		Unavailable: []string{"codehub", wikiName}, ProviderNamed: []string{wikiName},
 	})
 	require.True(t, changed)
 	require.Len(t, got, 2)
 	assert.Equal(t, running, got[0], "the manager's condition is kept as it was")
 	assert.Equal(t, botv1.ConditionServicesAvailable, got[1].Type)
 	assert.Equal(t, metav1.ConditionFalse, got[1].Status)
-	assert.Equal(t, botv1.ReasonRoutesUnreadable, got[1].Reason)
+	assert.Equal(t, botv1.ReasonNoRoute, got[1].Reason)
 	assert.Equal(t, int64(generation), got[1].ObservedGeneration)
 	assert.Contains(t, got[1].Message, "codehub, wiki")
-	assert.Contains(t, got[1].Message, "readRoutes")
+	assert.Contains(t, got[1].Message, "ModelProvider of the cluster is named wiki")
 
 	conditions = got
 	_, changed = withServices(generation, conditions, &workspaceaccess.ServicesReport{
-		Unavailable: []string{"codehub", "wiki"}, Reason: botv1.ReasonRoutesUnreadable,
+		Unavailable: []string{"codehub", wikiName}, ProviderNamed: []string{wikiName},
 	})
 	assert.False(t, changed, "the same report changes nothing, so the Bot is not written")
 

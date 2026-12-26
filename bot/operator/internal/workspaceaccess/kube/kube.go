@@ -117,8 +117,12 @@ func (b Bots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess
 		declared.Tools = append(declared.Tools, tool.Name)
 	}
 	for _, service := range read.Spec.Permissions.Services {
-		declared.Services = append(declared.Services, service.Name)
+		declared.Services = append(declared.Services, workspaceaccess.DeclaredService{Name: service.Name, Server: service.Server})
 	}
+	for _, egress := range read.Spec.Permissions.Egress {
+		declared.Hosts = append(declared.Hosts, egress.Host)
+	}
+	declared.HostsAlone = read.Spec.Agent.Confined || read.Spec.Permissions.Internet == botv1.InternetListed
 	if read.Spec.WorkspaceStart != nil {
 		declared.WorkspaceStart = read.Spec.WorkspaceStart.Time
 	}

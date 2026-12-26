@@ -35,9 +35,13 @@ type Declared struct {
 	Attachments map[string]Attachment
 	// Tools are the names of the tools it may call.
 	Tools []string
-	// Services are the names of the services its workspace reaches with their own clients
-	// (interface 1 SVC-1).
-	Services []string
+	// Services are the services its workspace reaches with their own clients (interface 1 SVC-1).
+	Services []DeclaredService
+	// Hosts are the hosts it names in permissions.egress, and HostsAlone is whether it reaches them
+	// alone, and not the internet besides: a Bot whose permissions.internet is Listed, and every
+	// confined one (interface 1 INET-1).
+	Hosts      []string
+	HostsAlone bool
 	// WorkspaceStart is when someone answerable for it last asked that a workspace its place stopped
 	// on its own run again, and zero where nobody did (interface 1 START-1).
 	WorkspaceStart time.Time

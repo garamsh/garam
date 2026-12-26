@@ -35,7 +35,10 @@ const (
 	// releaseNamespace holds the gateway's trust ConfigMap.
 	releaseNamespace = "garam-system"
 	team             = "game-team"
-	release          = "garam-system/garam"
+	// absentName names no object, and codehubName a service a Bot declares.
+	absentName  = "absent"
+	codehubName = "codehub"
+	release     = "garam-system/garam"
 	// mira names the Bot, its StatefulSet and its ServiceAccount.
 	mira      = "mira"
 	botUID    = "bot-uid"
@@ -190,6 +193,38 @@ func TestBots_ReadsTheBotsAttachmentsAndToolsAndRefusesWhatThisReleaseDoesNotSer
 	assert.False(t, ok, "a Bot that does not exist")
 }
 
+func TestBots_ReadsWhatABotMayReachAndKeepsAListedOrConfinedOneToItsHosts(t *testing.T) {
+	for name, test := range map[string]struct {
+		internet   botv1.Internet
+		confined   bool
+		hostsAlone bool
+	}{
+		"open":               {internet: botv1.InternetOpen},
+		absentName:           {},
+		"listed":             {internet: botv1.InternetListed, hostsAlone: true},
+		"confined, absent":   {confined: true, hostsAlone: true},
+		"confined, and open": {internet: botv1.InternetOpen, confined: true, hostsAlone: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bots := kube.Bots{Reader: reader(t, &botv1.Bot{Namespace: team, Name: mira, UID: botUID, Spec: botv1.BotSpec{
+				Agent: botv1.Agent{Confined: test.confined},
+				Permissions: botv1.Permissions{
+					Internet: test.internet, Egress: []botv1.EgressPermission{{Host: "example.org"}},
+					Services: []botv1.ServicePermission{{Name: codehubName, Server: "https://hub.example", Audience: codehubName}},
+				},
+			}})}
+
+			declared, ok, err := bots.Bot(context.Background(), workspaceaccess.Bot{Namespace: team, Name: mira})
+
+			require.NoError(t, err)
+			require.True(t, ok)
+			assert.Equal(t, test.hostsAlone, declared.HostsAlone)
+			assert.Equal(t, []string{"example.org"}, declared.Hosts)
+			assert.Equal(t, []workspaceaccess.DeclaredService{{Name: codehubName, Server: "https://hub.example"}}, declared.Services)
+		})
+	}
+}
+
 func TestBots_ReadsAClassInWholeCPUsAndBytesRoundedUp(t *testing.T) {
 	class := &botv1.WorkspaceClass{
 		Namespace: team, Name: standard,
@@ -255,7 +290,7 @@ func TestPublishedRoots_AnswersTheRootsTheGatewayPublishedAndNoneBeforeIt(t *tes
 	require.NoError(t, err)
 	assert.Equal(t, "the roots", read)
 
-	_, err = kube.PublishedRoots{Kube: kubefake.NewClientset(), Namespace: releaseNamespace, Name: "absent", Key: trustKey}.
+	_, err = kube.PublishedRoots{Kube: kubefake.NewClientset(), Namespace: releaseNamespace, Name: absentName, Key: trustKey}.
 		Roots(context.Background())
 	assert.Error(t, err, "a ConfigMap that does not exist is no absent root")
 }
@@ -278,7 +313,7 @@ func TestToolCatalogs_AnswersTheBotsCatalogByItsUIDAndNoneForNoneOrOneOfAnotherF
 	assert.True(t, ok)
 	assert.Equal(t, held, read)
 	for name, of := range map[string]string{
-		"no catalog": "absent", "one of another form": "malformed", "one in another namespace": "elsewhere",
+		"no catalog": absentName, "one of another form": "malformed", "one in another namespace": "elsewhere",
 		"a UID no name can carry": "A/../b",
 	} {
 		_, ok, err := catalogs.Catalog(context.Background(), of)
@@ -309,7 +344,7 @@ func TestToolCatalogs_WarnsOfACatalogNotOfItsFormByItsNameAlone(t *testing.T) {
 	assert.NotContains(t, log.String(), "held-data-1", "no value of the ConfigMap is logged")
 
 	log.Reset()
-	_, ok, err = catalogs.Catalog(context.Background(), "absent")
+	_, ok, err = catalogs.Catalog(context.Background(), absentName)
 	require.NoError(t, err)
 	assert.False(t, ok)
 	assert.Empty(t, log.String(), "an absent catalog is not warned of: the manager has not written it yet")

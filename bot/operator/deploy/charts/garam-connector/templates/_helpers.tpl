@@ -126,13 +126,11 @@ capabilities:
 
 
 {{/*
-readRoutes answers "true" where the connector reads the cluster's EgressRoutes: connector.readRoutes, or a
-connector.tokenBroker.senders gateway, whose services the connector binds a route of by name (bot ADR
-0108), so the broker cannot be set up with its routes unread. Garam off, it answers nothing.
+readModelProviders answers "true" where the connector reads the cluster's ModelProviders:
+connector.readModelProviders, with garam on and the agent-sandbox place on, whose workspaces alone use one.
 */}}
-{{- define "garam-connector.readRoutes" -}}
-{{- $c := .Values.connector -}}
-{{- if and (or $c.readRoutes $c.tokenBroker.senders) (include "garam-connector.garamOn" .) -}}
+{{- define "garam-connector.readModelProviders" -}}
+{{- if and .Values.connector.readModelProviders .Values.workspaces.agentSandbox.namespace (include "garam-connector.garamOn" .) -}}
 true
 {{- end -}}
 {{- end -}}

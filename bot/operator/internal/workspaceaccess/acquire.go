@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
@@ -74,15 +73,6 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 			return fmt.Errorf("read the %s place's model routes: %w", t.provider, err)
 		}
 	}
-	if caps.SecretBindings {
-		services, err := s.serviceRoutes(ctx, t.place, c.bot, c.declared)
-		if err != nil {
-			return fmt.Errorf("read the %s place's service routes: %w", t.provider, err)
-		}
-		// A service route is bound before a model route, so the bindings' bound takes a model route
-		// before a service the Bot declares.
-		spec.SecretBindings = append(services, spec.SecretBindings[:min(len(spec.SecretBindings), workspace.MaxSecretBindings-len(services))]...)
-	}
 	if caps.Labels {
 		spec.Labels = labelsOf(s.cfg.Release, c.bot, c.declared.UID, c.attachment)
 	}
@@ -93,6 +83,10 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	// Whom it acts for is written at once, as the node agent binds the gateway's broker secrets only for
 	// a Sandbox that names one, and reads the Sandbox again on its next pass (garam root ADR-0344).
 	if err := s.givePrincipal(ctx, t, c.bot); err != nil {
+		return providerError(err)
+	}
+	// What it may reach is no part of its spec, so a change of it never makes its workload again.
+	if err := s.giveEgress(ctx, t, c.bot, c.declared); err != nil {
 		return providerError(err)
 	}
 	// Its plugins are given before it starts, so a workspace started again comes up with its list; one
@@ -161,17 +155,11 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 			model.BaseURL = routeURL(t.place.ModelURL, route)
 		}
 	}
-	// The services are the ones the workspace holds a binding for, not the routes the place lists now,
-	// so the answer names what its gateway really substitutes (bot ADR 0108).
-	var services map[string]string
-	for _, b := range ws.Spec.SecretBindings {
-		if !slices.Contains(c.declared.Services, b.Secret) {
-			continue
-		}
-		if services == nil {
-			services = map[string]string{}
-		}
-		services[b.Secret] = b.Placeholder
+	// The services are the ones the workspace may use now, so the answer names what its gateway really
+	// substitutes (bot ADR 0108).
+	services, err := connected(r.Context(), t, c.declared)
+	if err != nil {
+		return err
 	}
 	held, err := s.toolsOf(r.Context(), c, t)
 	if err != nil {

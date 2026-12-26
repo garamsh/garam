@@ -332,3 +332,11 @@ closed when the installation lists it or a provider names it.
 - **Accept `template.class` on a cluster for one release.** It closes
   step 5's wait and leaves the removed name in the CRD, which decision 2
   rules out.
+
+## Errata
+
+- 2026-12-26 — decision 7's list of ranges was not whole when written,
+  and it reads `64:ff9b:1::/48` by the IPv4 address it carries, whose
+  place in that range each network chooses (RFC 8215). The table of
+  `specs/sandbox-capabilities/capabilities.md`, §internet-egress, names
+  the exact ranges, and `64:ff9b:1::/48` is refused whole.

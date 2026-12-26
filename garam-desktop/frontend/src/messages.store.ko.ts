@@ -45,7 +45,7 @@ export const storeKo: Record<keyof typeof storeEn, string> = {
   "shop.order.say": "보내기",
   "shop.order.message": "{maker}에게 메시지",
   "shop.order.askChanges": "수정 요청하기",
-  "shop.order.changesBody": "무엇을 바꿔야 하나요?",
+  "shop.order.changesBody": "무엇을 바꿔야 합니까?",
   "shop.order.withdraw": "철회",
   "shop.order.withdrawAsk": "이 주문을 철회할까요?",
   "shop.order.keep": "유지",

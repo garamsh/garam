@@ -8684,7 +8684,11 @@ type ModelRouteProvider string
 
 // ModelRouteList defines model for ModelRouteList.
 type ModelRouteList struct {
-	Routes []ModelRoute `json:"routes"`
+	// DefaultEngine The engine a new bot is made with where its maker names none, as a declaration's `spec.agent.harness` names it. It is the server's setting, the same for every organization, and a client takes a name it does not know as it stands. A server without the setting omits it, and the engine is then `claude-code` (ADR-0445).
+	//
+	// Example: claude-code
+	DefaultEngine *string      `json:"defaultEngine,omitempty"`
+	Routes        []ModelRoute `json:"routes"`
 }
 
 // MovedMemory defines model for MovedMemory.
@@ -16642,7 +16646,7 @@ type ClientInterface interface {
 
 	// ListModelRoutes List the model routes the organization's clusters reported. Requires the `member` role.
 	//
-	// Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+	// Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. The answer also carries the engine a new bot is made with (`defaultEngine`, ADR-0445): a Bot declared anew whose `agent` names no `harness` is written with it. Authorized as `iam:org.read` on the organization.
 	//
 	// Corresponds with GET /v1/orgs/{org}/model-routes (the `ListModelRoutes` operationId).
 	ListModelRoutes(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -26298,7 +26302,7 @@ func (c *Client) SuspendOrgMember(ctx context.Context, org Org, memberGrn Member
 
 // ListModelRoutes List the model routes the organization's clusters reported. Requires the `member` role.
 //
-// Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+// Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. The answer also carries the engine a new bot is made with (`defaultEngine`, ADR-0445): a Bot declared anew whose `agent` names no `harness` is written with it. Authorized as `iam:org.read` on the organization.
 //
 // Corresponds with GET /v1/orgs/{org}/model-routes (the `ListModelRoutes` operationId).
 func (c *Client) ListModelRoutes(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -58426,7 +58430,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListModelRoutesWithResponse List the model routes the organization's clusters reported. Requires the `member` role.
 	//
-	// Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+	// Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. The answer also carries the engine a new bot is made with (`defaultEngine`, ADR-0445): a Bot declared anew whose `agent` names no `harness` is written with it. Authorized as `iam:org.read` on the organization.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -100511,7 +100515,7 @@ func (c *ClientWithResponses) SuspendOrgMemberWithResponse(ctx context.Context, 
 
 // ListModelRoutesWithResponse List the model routes the organization's clusters reported. Requires the `member` role.
 //
-// Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+// Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. The answer also carries the engine a new bot is made with (`defaultEngine`, ADR-0445): a Bot declared anew whose `agent` names no `harness` is written with it. Authorized as `iam:org.read` on the organization.
 //
 // Returns a wrapper object for the known response body format(s).
 //

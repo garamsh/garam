@@ -2,7 +2,7 @@ import { Blocks, type BlocksActions } from "@garam/design/cowork/blocks/blocks";
 import { Collection } from "@garam/design/cowork/collection/collection";
 import type { CollectionActions } from "@garam/design/cowork/collection/actions";
 import { useShownSort } from "@garam/design/cowork/collection/use-shown-sort";
-import { moveTargets } from "@garam/design/cowork/tree/tree";
+import { moveTargets, holdsFolder } from "@garam/design/cowork/tree/tree";
 import { useShownView } from "@garam/design/cowork/collection/use-shown-view";
 import { useName } from "@garam/design/cowork/env/env";
 import { FilePage } from "@garam/design/cowork/files/file-page";
@@ -528,7 +528,10 @@ export function PageScreen({
     changed();
     return answered;
   };
-  const gather: NonNullable<PageActions["starts"]>["gather"] = async (make) => {
+  const gather: NonNullable<PageActions["starts"]>["gather"] = async (
+    make,
+    layout,
+  ) => {
     let before: Sheet["views"] = null;
     let wrote: Sheet;
     try {
@@ -536,14 +539,21 @@ export function PageScreen({
         const answered = await setSheet((sheet) => {
           before = sheet.views;
           const views = sheet.views ?? [];
-          const table = views.find((v) => String(v.layout) === "table");
+          const held = views.find((v) => String(v.layout) === layout);
           return {
             ...sheet,
             views: [
               // An untouched table first says nothing, so it takes
               // another ID.
-              { ...(table ?? { name: "table", layout: "table" }), id: "shown" },
-              ...views.filter((v) => v !== table),
+              {
+                ...(held ?? {
+                  name: layout,
+                  layout,
+                  ...(layout === "board" && { groupBy: "status" }),
+                }),
+                id: "shown",
+              },
+              ...views.filter((v) => v !== held),
             ] as Sheet["views"],
           };
         });
@@ -571,6 +581,37 @@ export function PageScreen({
         });
     return () => quietly(write(putBack()));
   };
+  // A page that is a folder shows what it holds (ADR-0439), so this is
+  // gathering with the sheet's mark in place of a view.
+  const toFolder: NonNullable<PageActions["starts"]>["folder"] = async (
+    make,
+  ) => {
+    const set = async (on: boolean) => {
+      const next = await port.setFolder!(id, on);
+      changed();
+      return next;
+    };
+    try {
+      await p.afterSaves(() => set(true), make);
+    } catch (error) {
+      if (error instanceof NotSaved) throw error;
+      throw new Error(
+        (error as { code?: string }).code === "cowork.folder_unknown"
+          ? t("cowork.noFolders")
+          : message(error, t),
+      );
+    }
+    return () => quietly(write(p.afterSaves(() => set(false))));
+  };
+  // What may be made a folder is what the tree's menu offers it for.
+  const folderable =
+    !!port.setFolder &&
+    port.folders() &&
+    stored?.kind === "page" &&
+    holdsFolder(all, page.parent) &&
+    !["assignee", "status", "accountable", "when"].some(
+      (of) => of in page.values,
+    );
   const actions: PageActions = {
     go: open,
     setTitle: p.setTitle,
@@ -634,7 +675,11 @@ export function PageScreen({
     },
     // A canvas has no lines.
     ...((stored?.kind ?? "page") === "page" && {
-      starts: { write: p.write, gather },
+      starts: {
+        write: p.write,
+        gather,
+        ...(folderable && { folder: toFolder }),
+      },
       // Kept by the page above, so offered to whoever may change that
       // one, and not from the trash.
       ...(parent &&
@@ -858,6 +903,9 @@ export function PageScreen({
                   name: t("cowork.templateOf", {
                     name: all[parent]?.title ?? "",
                   }),
+                  lines: fromMarkdown(template, port.viewer()).map(
+                    (b) => b.type,
+                  ),
                 },
               ]
             : []

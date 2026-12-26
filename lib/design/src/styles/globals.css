@@ -303,6 +303,14 @@
   letter-spacing: -0.025em;
 }
 
+/* A Cowork page's own title, the size its design gives it. */
+@utility page-title {
+  font-size: 2.125rem;
+  line-height: 2.75rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
 /* A page's text and headings (ADR-0364 decision 4). The body is 16px
    on a 40rem measure, 40 to 45 Korean characters a line (ADR-0363
    decision 8). */

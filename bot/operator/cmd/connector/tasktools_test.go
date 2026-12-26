@@ -28,7 +28,11 @@ type taskDeclarations struct {
 	declaration.Service
 	unread  bool
 	applied map[string]declaration.AppliedBot
+	// declared names the Bots a declaration held names that no pass has found applied.
+	declared map[string]bool
 }
+
+func (d *taskDeclarations) Declares(_, name string) bool { return d.declared[name] }
 
 func (d *taskDeclarations) Status() (declaration.Status, bool) {
 	return declaration.Status{}, !d.unread
@@ -243,4 +247,50 @@ func TestTaskTools_SayABotTheyCannotYetReadIsUnread(t *testing.T) {
 	assert.True(t, unread(), "the read between the two calls of one renewal is not missed")
 
 	assert.False(t, started(t, declarations, bots).Unread(t.Context(), mira, brokerBotUID))
+}
+
+// A workspace builds its session's tools once, so a Bot asked about before it is applied is named the
+// entry and its session tokens wait, rather than open a session that never has it.
+func TestTaskTools_HoldTheTokensOfADeclaredBotUntilItIsApplied(t *testing.T) {
+	declarations, bots := declaredMira()
+	applied := declarations.applied[brokerBot]
+	delete(declarations.applied, brokerBot)
+	declarations.declared = map[string]bool{brokerBot: true}
+	tasks := started(t, declarations, bots)
+	served := func() []string {
+		names, err := tasks.Served(t.Context(), mira, brokerBotUID)
+		require.NoError(t, err)
+		return names
+	}
+
+	assert.Equal(t, []string{bottasks.Tool}, served())
+	_, err := tasks.ControllerToken(t.Context(), mira, brokerBotUID, bottasks.Tool)
+	require.ErrorIs(t, err, workspaceaccess.ErrToolsNotKnown)
+
+	declarations.applied[brokerBot] = applied
+	assert.Equal(t, []string{bottasks.Tool}, served())
+	token, err := tasks.ControllerToken(t.Context(), mira, brokerBotUID, bottasks.Tool)
+	require.NoError(t, err)
+	assert.NotEmpty(t, token.Token)
+}
+
+// A Bot garam did not declare is served none, waits for nothing, and is logged once.
+func TestTaskTools_ServeABotWrittenByHandNoneAndSaySoOnce(t *testing.T) {
+	declarations, bots := declaredMira()
+	delete(declarations.applied, brokerBot)
+	var logged strings.Builder
+	tasks := &taskTools{}
+	require.NoError(t, tasks.bind(bottasks.Config{
+		Bots:       hubBots{record: clusterRecord, declarations: declarations, bots: bots},
+		Delegation: noDelegation{}, Garam: "https://garam.invalid/api", HTTP: http.DefaultClient,
+	}, slog.New(slog.NewTextHandler(&logged, nil))))
+
+	for range 2 {
+		names, err := tasks.Served(t.Context(), mira, brokerBotUID)
+		require.NoError(t, err)
+		assert.Empty(t, names)
+	}
+
+	assert.False(t, tasks.Unread(t.Context(), mira, brokerBotUID))
+	assert.Equal(t, 1, strings.Count(logged.String(), "level=INFO msg=\"the Bot is answered no garam tools\""))
 }

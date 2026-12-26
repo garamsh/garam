@@ -33,36 +33,35 @@ const t = (w: string) => w;
 
 describe("the entries of the ⋯", () => {
   const run = {
+    wide: { on: false, toggle: vi.fn() },
     history: vi.fn(),
-    markdown: vi.fn(),
     saveTemplate: vi.fn(),
-    duplicate: vi.fn(),
   };
+  const pin = { id: "pin", label: "pin", key: "p", run: vi.fn() };
+  const ask = { id: "ask", label: "ask", key: "a", run: vi.fn() };
 
-  it("gives each entry its own letter, none twice", () => {
-    const keys = moreItems(t, false, run).map((m) => m.key);
-    expect(keys).toEqual(["h", "m", "s", "d"]);
-    expect(new Set(keys).size).toBe(keys.length);
+  it("puts the favourite first, however the app lists what it adds", () => {
+    expect(moreItems(t, false, run, [ask, pin]).map((m) => m.id)).toEqual([
+      "pin",
+      "wide",
+      "history",
+      "template",
+      "ask",
+    ]);
   });
 
-  it("stays within seven entries with the trash beside them", () => {
-    expect(moreItems(t, false, run).length + 1).toBeLessThanOrEqual(MORE_LIMIT);
+  it("stays within five entries with the trash beside them", () => {
+    expect(moreItems(t, false, run, [pin]).length + 1).toBe(MORE_LIMIT);
   });
 
   it("drops what writes for a reader, and the history where there is none", () => {
     expect(moreItems(t, true, run).map((m) => m.id)).toEqual([
+      "wide",
       "history",
-      "markdown",
     ]);
     expect(
       moreItems(t, false, { ...run, history: undefined }).map((m) => m.id),
-    ).toEqual(["markdown", "template", "duplicate"]);
-  });
-
-  it("offers no copy where the app has none to make", () => {
-    expect(
-      moreItems(t, false, { ...run, duplicate: undefined }).map((m) => m.id),
-    ).toEqual(["history", "markdown", "template"]);
+    ).toEqual(["wide", "template"]);
   });
 
   it("writes a key as Ctrl Alt and its letter", () => {

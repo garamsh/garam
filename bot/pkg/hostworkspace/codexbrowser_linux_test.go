@@ -1,13 +1,17 @@
 package hostworkspace_test
 
 import (
+	"bufio"
+	"context"
 	"io"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -175,4 +179,56 @@ func TestEngines_CodexShowsACodeWhereTheBrowserCannotComeBack(t *testing.T) {
 			}
 		})
 	}
+}
+
+// What a command last answered on its port is still on its way out when it ends.
+func TestEngineCommand_HandsOnAllTheCommandAnsweredAsItEnded(t *testing.T) {
+	if _, err := os.Stat("/usr/bin/python3"); err != nil {
+		t.Skip("the scripted engine needs /usr/bin/python3")
+	}
+	// More than the way back holds at once, and little enough for the command
+	// to be done sending it before anything has read it.
+	const size = 1 << 20
+	program := filepath.Join(t.TempDir(), "codex")
+	require.NoError(t, os.WriteFile(program, []byte(`#!/usr/bin/python3 -I
+import os, socket
+listener = socket.create_server(("127.0.0.1", 1455))
+print("ready", flush=True)
+conn, _ = listener.accept()
+conn.sendall(b"." * `+strconv.Itoa(size)+`)
+conn.close()
+with open(os.path.join(os.environ["CODEX_HOME"], "auth.json"), "w") as f:
+    f.write("{}")
+`), 0o700)) //nolint:gosec // the engine is run
+	p := hostworkspace.NewScriptedEnginePlace(t, program)
+
+	output, stdout := io.Pipe()
+	var dial func(context.Context) (net.Conn, error)
+	read := make(chan int64, 1)
+	go func() {
+		defer func() { _, _ = io.Copy(io.Discard, output) }()
+		if _, err := bufio.NewReader(output).ReadString('\n'); err != nil {
+			read <- 0
+			return
+		}
+		conn, err := dial(t.Context())
+		if err != nil {
+			read <- 0
+			return
+		}
+		defer conn.Close()
+		// A reader that comes after the command has ended.
+		time.Sleep(2 * time.Second)
+		n, _ := io.Copy(io.Discard, conn)
+		read <- n
+	}()
+	code, err := p.SignIn(t.Context(), hostworkspace.EngineCommand{
+		Harness: "codex", Account: hostworkspace.DefaultAccount, Stdout: stdout,
+		Loopback: 1455, Reach: func(d func(context.Context) (net.Conn, error)) { dial = d },
+	})
+	require.NoError(t, stdout.Close())
+	require.NoError(t, err)
+	require.Zero(t, code)
+
+	assert.Equal(t, int64(size), <-read)
 }

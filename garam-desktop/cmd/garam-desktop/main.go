@@ -143,7 +143,7 @@ func main() {
 	}
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
 	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals, hub.Errands.Removed)
-	app.ConnectRequests(hub, garam.Webhooks(), personalBots)
+	app.ConnectRequests(hub, pc, garam.Webhooks(), app.RecordsOf(personalBots))
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
 	go func() {

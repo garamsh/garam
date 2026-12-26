@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"time"
 
@@ -38,6 +39,8 @@ const (
 // Outside is what starting automations by requests from outside needs
 // beside the automations themselves.
 type Outside struct {
+	// PC is this PC's ID.
+	PC       string
 	Webhooks Webhooks
 	Owners   Owners
 	Tasks    Tasks
@@ -65,6 +68,9 @@ func (s *service) connected() (*Outside, error) {
 	return o, nil
 }
 
+// webhookID is an ID as the app draws one, which is what garam takes.
+var webhookID = regexp.MustCompile(`^[A-Z2-7]{26}$`)
+
 // webhook answers the webhook automation id, its bot checked as one
 // that may have a webhook.
 func (s *service) webhook(ctx context.Context, id string) (Resource, *Outside, error) {
@@ -78,6 +84,9 @@ func (s *service) webhook(ctx context.Context, id string) (Resource, *Outside, e
 	}
 	if !r.Spec.Webhook {
 		return Resource{}, nil, ErrNotWebhook
+	}
+	if !webhookID.MatchString(id) {
+		return Resource{}, nil, ErrWebhookID
 	}
 	if err := s.outsideBot(ctx, r.Spec.Bot); err != nil {
 		return Resource{}, nil, err
@@ -110,6 +119,16 @@ func (s *service) Hook(ctx context.Context, id string) (Hooked, error) {
 	record, err := o.Owners.Record(ctx, r.Spec.Bot)
 	if err != nil {
 		return Hooked{}, errorx.Wrap(err, "find the bot's record")
+	}
+	// Kept first, so that none this PC made goes unmarked.
+	if _, err := s.repository.Update(ctx, id, func(r *Resource) bool {
+		if r.HookedBy == o.PC {
+			return false
+		}
+		r.HookedBy = o.PC
+		return true
+	}); err != nil {
+		return Hooked{}, err
 	}
 	address, secret, err := o.Webhooks.Put(ctx, id, record)
 	if err != nil {
@@ -175,13 +194,13 @@ func (s *service) addresses(ctx context.Context, all []Resource) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, addressWait)
 	defer cancel()
-	addresses, err := o.Webhooks.Addresses(ctx)
+	hooks, err := o.Webhooks.Hooks(ctx)
 	if err != nil {
 		return
 	}
 	for i := range all {
 		if all[i].Spec.Webhook {
-			all[i].Status.Address = addresses[all[i].ID]
+			all[i].Status.Address = hooks[all[i].ID].Address
 		}
 	}
 }
@@ -240,9 +259,11 @@ func (s *service) Fetch(ctx context.Context) (waits bool, err error) {
 	if o == nil {
 		return false, nil
 	}
+	s.fetching.Lock()
+	defer s.fetching.Unlock()
 	var failed []error
 	if s.purge.Swap(false) {
-		if err := s.purgeRegistered(ctx); err != nil {
+		if err := s.purgeRegistered(ctx, o); err != nil {
 			s.purge.Store(true)
 			failed = append(failed, err)
 		}
@@ -251,20 +272,48 @@ func (s *service) Fetch(ctx context.Context) (waits bool, err error) {
 	if err != nil {
 		return false, errors.Join(append(failed, err)...)
 	}
+	asked := map[string]bool{}
 	for _, request := range requests {
+		asked[request.Automation] = true
 		waiting, err := s.fetch(ctx, o, request)
 		waits = waits || waiting
 		if err != nil {
 			failed = append(failed, errorx.Wrap(err, fmt.Sprintf("take a request of the automation %s", request.Automation)))
 		}
 	}
+	failed = append(failed, s.settleWaiting(ctx, asked))
 	return waits, errors.Join(failed...)
 }
 
+// settleWaiting says anew why each automation with no request waits,
+// so that no reason outlives what it was about.
+func (s *service) settleWaiting(ctx context.Context, asked map[string]bool) error {
+	all, err := s.repository.List(ctx)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, r := range all {
+		if !r.Spec.Webhook || r.Status.Waiting == "" || asked[r.ID] {
+			continue
+		}
+		switch err := s.outsideBot(ctx, r.Spec.Bot); {
+		case errors.Is(err, ErrWebhookBot):
+			failed = append(failed, s.waiting(ctx, r.ID, ReasonOrganization))
+		case err != nil:
+			failed = append(failed, err)
+		default:
+			failed = append(failed, s.waiting(ctx, r.ID, ""))
+		}
+	}
+	return errors.Join(failed...)
+}
+
 // purgeRegistered deletes the webhook of every automation whose bot is
-// in an organization. It asks by the automation and not by what garam
-// lists, which may no longer show it.
-func (s *service) purgeRegistered(ctx context.Context) error {
+// in an organization, where this PC made it: a copy of another PC's
+// folder deletes none of that PC's. It asks by the automation and not
+// by what garam lists, which may no longer show it.
+func (s *service) purgeRegistered(ctx context.Context, o *Outside) error {
 	all, err := s.repository.List(ctx)
 	if err != nil {
 		return err
@@ -276,9 +325,11 @@ func (s *service) purgeRegistered(ctx context.Context) error {
 		}
 		switch err := s.outsideBot(ctx, r.Spec.Bot); {
 		case errors.Is(err, ErrWebhookBot):
-			if err := s.unhook(ctx, r.ID); err != nil {
-				failed = append(failed, err)
-				continue
+			if r.HookedBy == o.PC {
+				if err := s.unhook(ctx, r.ID); err != nil {
+					failed = append(failed, err)
+					continue
+				}
 			}
 			failed = append(failed, s.waiting(ctx, r.ID, ReasonOrganization))
 		case err != nil:
@@ -295,16 +346,24 @@ func (s *service) fetch(ctx context.Context, o *Outside, request Request) (waits
 	r, err := s.repository.Get(ctx, request.Automation)
 	// A file that cannot be read is not one that is gone.
 	if errors.Is(err, ErrUnknown) {
+		// An editor that writes by renaming leaves no file for a moment,
+		// so it is one gone at two looks in a row.
+		if !s.missing[request.Automation] {
+			s.missing[request.Automation] = true
+			return true, nil
+		}
 		return false, s.unhook(ctx, request.Automation)
 	}
+	delete(s.missing, request.Automation)
 	if err != nil {
 		return false, err
 	}
 	if !r.Spec.Webhook {
 		return false, s.unhook(ctx, r.ID)
 	}
-	if !r.Spec.On || slices.Contains(r.Requests, request.ID) {
-		return false, o.Webhooks.Take(ctx, request.ID)
+	// What came while it was off is dropped, as is what was sent before.
+	if !r.Spec.On || request.ReceivedAt.Before(r.Since) || slices.Contains(r.Requests, request.ID) {
+		return false, errors.Join(s.waiting(ctx, r.ID, ""), o.Webhooks.Take(ctx, request.ID))
 	}
 	switch err := s.outsideBot(ctx, r.Spec.Bot); {
 	case errors.Is(err, ErrWebhookBot):
@@ -332,14 +391,18 @@ func (s *service) fetch(ctx context.Context, o *Outside, request Request) (waits
 		return true, s.waiting(ctx, r.ID, reason)
 	}
 	busy, err := o.Tasks.Requested(ctx, r.Spec.Bot)
-	if err != nil || busy {
-		return busy, err
+	if err != nil {
+		return false, err
+	}
+	if busy {
+		return true, s.waiting(ctx, r.ID, "")
 	}
 	return false, s.start(ctx, o, r.ID, request)
 }
 
-// start records the request as taken before it takes it, and takes it
-// before it sends it, so that it is sent once at most.
+// start records the request as taken, sends it and takes it from
+// garam, in that order: garam drops the body as it is taken, and a
+// request whose ID is recorded is not sent again.
 func (s *service) start(ctx context.Context, o *Outside, id string, request Request) error {
 	claimed := false
 	r, err := s.repository.Update(ctx, id, func(r *Resource) bool {
@@ -357,24 +420,25 @@ func (s *service) start(ctx context.Context, o *Outside, id string, request Requ
 	if err != nil {
 		return err
 	}
-	if err := o.Webhooks.Take(ctx, request.ID); err != nil {
-		// Nothing was sent, so one garam still holds is taken again.
+	_, err = s.sender.Send(ctx, message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: r.Spec.Bot, Body: r.Instruction,
+		Automation: r.ID, Outside: requestText(request), OutsideCut: request.Cut,
+	})
+	switch {
+	// One too long for a message is so at every look.
+	case errors.Is(err, message.ErrBody):
+		return errors.Join(s.record(ctx, r.ID, nil, err.Error()), s.waiting(ctx, r.ID, ""),
+			o.Webhooks.Take(ctx, request.ID))
+	case err != nil:
+		// Nothing was sent, so it is sent at a later look.
 		_, unclaimed := s.repository.Update(ctx, id, func(r *Resource) bool {
 			r.Requests = slices.DeleteFunc(r.Requests, func(taken string) bool { return taken == request.ID })
 			return true
 		})
-		return errors.Join(err, unclaimed)
+		return errors.Join(err, unclaimed, s.record(ctx, r.ID, nil, err.Error()))
 	}
 	now := s.now()
-	_, sendErr := s.sender.Send(ctx, message.Draft{
-		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: r.Spec.Bot, Body: r.Instruction,
-		Automation: r.ID, Outside: requestText(request), OutsideCut: request.Cut,
-	})
-	reason := ""
-	if sendErr != nil {
-		reason = sendErr.Error()
-	}
-	return errors.Join(sendErr, s.record(ctx, r.ID, &now, reason), s.waiting(ctx, r.ID, ""))
+	return errors.Join(s.record(ctx, r.ID, &now, ""), s.waiting(ctx, r.ID, ""), o.Webhooks.Take(ctx, request.ID))
 }
 
 // requestText is the request as its message carries it.

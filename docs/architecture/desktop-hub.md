@@ -614,6 +614,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   decision 15), named by its title or the question's start. The same
   question and buttons, while they wait for the owner, are answered with
   the task they wait in and not asked again.
+  **Decided, not built:** `ask_in_chat` takes the place of `ask_owner`
+  and `ask_for_connector`. The hub keeps a card, the chat and the Inbox
+  draw that one record, and a press answers it, does what the hub
+  looked up and gives the bot its next turn in one step
+  ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
 - The hub keeps no products, processes, items or orders. They live on the
   platform and a registered bot works them through `internal/bottool/`'s
   `Board`, which `internal/account/` implements with the platform SDK
@@ -850,6 +855,12 @@ once the registered bot's record carries the value (#2779;
   personal bot and an errand's Bot are served neither tool. **Decided,
   not built:** what an administrator applied waits beside changed terms
   until the owner accepts it here.
+- **Decided, not built: the hub keeps the owner's own skills**
+  ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)):
+  the text with its source, version and SHA-256, and which personal bots
+  are given it. It reads garam's list of public texts at start and every
+  hour, and fetches one from a GitHub address itself, from GitHub's own
+  hosts alone.
 - **The core tells garam what its bots are doing** (ADR-0398 decisions
   5 and 6): one function reads each bot's state off the daemon
   (`internal/presence`), and `reportMyRunner` carries what changed, at
@@ -950,16 +961,22 @@ hub decides is how a bot reaches them:
   for it is not built.
   - It allows outputs alone, and its bot is in no organization. The
     webhooks of a bot that is in one are deleted at a start, at a
-    sign-in and as a registration is kept, and a deletion that failed is
-    tried again.
+    sign-in and as a registration is kept, where this PC made them, so
+    that a copy of another PC's files deletes none of its webhooks, and
+    a deletion that failed is tried again.
   - The app looks when garam says a request waits, hourly without that,
     and every few seconds while one waits for its bot to be free or able.
     One at a time is given for each bot.
-  - A request is recorded as taken, then taken from garam, then sent, so
-    that it is sent once at most.
-  - A request whose automation is off is taken and not sent. A webhook
-    whose automation file is gone is deleted; a file that cannot be read
-    deletes nothing.
+  - A request is recorded as sent, sent, then taken from garam, which
+    drops its body as it is taken. A take that failed is made again
+    and nothing is sent twice. A send that failed for a passing reason
+    is made again; one too long for a message is taken, with the reason
+    in the automation's status.
+  - A request whose automation is off, or that came while it was, is
+    taken and not sent.
+  - A webhook whose automation file is gone at two looks in a row is
+    deleted; a file that cannot be read deletes nothing.
+  - Only a file the app named can be a webhook's.
   - The secret is answered once, to the call that made it, and the PC
     keeps none.
 - A bot's own permissions are the Bots screen's Permissions tab, served

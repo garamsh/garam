@@ -346,11 +346,25 @@ test("walks the menu by the keys: Up and Down, Right to fold out, Left to fold",
 test("opens an organization's home from its name, which gives way to Chat with nothing for today", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
+  toMenu("My bots");
   toOrg("Acme");
 
   // Acme has nothing for today, so its home gives way to the chats
   // (ADR-0364, S3·1).
   await waitFor(() => expect(current()).toEqual(["Chat"]));
+});
+
+test("opens on Chat where the organization has something for today", async () => {
+  await show({
+    ...stubCore({ ...organizationsOf(orgs, "o1") }),
+    participants: async () => [
+      { id: "ada", kind: Kind.KindBot, name: "Ada", role: "", look: "" },
+    ],
+    coworkSpace: () =>
+      fakeCowork([coworkNode("Read the notes", NodeType.NodeTodo)]),
+  });
+
+  expect(current()).toEqual(["Chat"]);
 });
 
 test("Cowork's column opens no Documents: its documents are pages there", async () => {

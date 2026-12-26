@@ -21,6 +21,9 @@ var (
 	// schedule.
 	ErrNotWebhook = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.not_webhook",
 		"this automation is not started by a request from outside", nil)
+	// ErrWebhookID is a webhook for a file the owner named.
+	ErrWebhookID = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.webhook_id",
+		"only an automation made in the app can be started by a request from outside", nil)
 	// ErrUnserved is a garam with no webhooks.
 	ErrUnserved = errorx.NewWithCode(errorx.KindUnimplemented, "automation.unserved",
 		"garam does not take requests from outside yet", nil)

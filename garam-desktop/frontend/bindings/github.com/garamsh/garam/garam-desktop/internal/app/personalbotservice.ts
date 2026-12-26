@@ -18,14 +18,6 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
- * Record answers the GRN of the personal bot name's record at garam,
- * declaring one where this PC has none.
- */
-export function Record(name: string): $CancellablePromise<string> {
-    return $Call.ByID(3348378549, name);
-}
-
-/**
  * Retry takes up the deletions that failed and declares every personal
  * bot: one garam holds none for is recorded, and the others' records
  * take the name this session signed in with (ADR-0400). The app calls

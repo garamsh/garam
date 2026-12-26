@@ -49,7 +49,7 @@ func TestOutsideRequest_AConfinedBotDoesItAndItsAnswerReachesTheOwnersChat(t *te
 	_, err = s.hub.Participants.SetEngine(ctx, "mira", "codex")
 	require.NoError(t, err)
 	garam := &oneRequest{}
-	app.ConnectRequests(s.hub, garam, recorded{})
+	app.ConnectRequests(s.hub, "pc-1", garam, recorded{})
 	made, err := s.hub.Automations.Create(ctx, automation.Draft{
 		Spec:        automation.Spec{Bot: "mira", Webhook: true, On: true},
 		Instruction: "Say what was pushed.",
@@ -57,7 +57,7 @@ func TestOutsideRequest_AConfinedBotDoesItAndItsAnswerReachesTheOwnersChat(t *te
 	require.NoError(t, err)
 	_, err = s.hub.Automations.Hook(ctx, made.ID)
 	require.NoError(t, err)
-	garam.waiting = []automation.Request{{ID: "r-1", Automation: made.ID, Event: "push", Body: "three commits"}}
+	garam.waiting = []automation.Request{{ID: "r-1", Automation: made.ID, Event: "push", Body: "three commits", ReceivedAt: time.Now()}}
 
 	waits, err := s.hub.Automations.Fetch(ctx)
 	require.NoError(t, err)

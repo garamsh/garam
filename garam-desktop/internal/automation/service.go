@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -104,6 +105,10 @@ type service struct {
 	touch      chan struct{}
 	// purge says the webhooks of organizations' bots are yet to delete.
 	purge atomic.Bool
+	// fetching keeps one look at a time, and guards missing: the
+	// automations whose file the last look for them did not find.
+	fetching sync.Mutex
+	missing  map[string]bool
 }
 
 // Option sets what NewService is not given positionally.
@@ -122,7 +127,7 @@ func NewService(
 ) Service {
 	s := &service{
 		repository: repository, participants: participants, sender: sender, engines: engines, now: now,
-		touch: make(chan struct{}, 1),
+		touch: make(chan struct{}, 1), missing: map[string]bool{},
 	}
 	for _, o := range options {
 		o(s)
@@ -171,6 +176,9 @@ func (s *service) Change(ctx context.Context, id string, d Draft) (Resource, err
 	if err != nil {
 		return Resource{}, err
 	}
+	if d.Spec.Webhook && !webhookID.MatchString(id) {
+		return Resource{}, ErrWebhookID
+	}
 	// One whose file cannot be read is not known to have a webhook; a
 	// request for it says so later.
 	old, err := s.repository.Get(ctx, id)
@@ -192,6 +200,10 @@ func (s *service) Change(ctx context.Context, id string, d Draft) (Resource, err
 		if !sameSchedule(r.Spec.Schedule, d.Spec.Schedule) || d.Spec.On && !r.Spec.On {
 			r.Since = s.now()
 		}
+		// Why the last bot's requests waited says nothing of another's.
+		if r.Spec.Bot != d.Spec.Bot {
+			r.Status.Waiting = ""
+		}
 		r.Spec, r.Instruction = d.Spec, d.Instruction
 		return true
 	})
@@ -201,27 +213,44 @@ func (s *service) Change(ctx context.Context, id string, d Draft) (Resource, err
 	if widened {
 		return Resource{}, ErrAllow
 	}
-	if old.Spec.Webhook && r.Spec.Webhook && old.Spec.Bot != r.Spec.Bot {
-		if err := s.rename(ctx, r); err != nil {
+	if old.Spec.Webhook && r.Spec.Webhook {
+		err := s.rename(ctx, r)
+		// A save that changes no bot stands where garam cannot be read.
+		if err != nil && (old.Spec.Bot != r.Spec.Bot || !errors.Is(err, errUnread)) {
 			return Resource{}, errors.Join(err, s.record(ctx, id, nil, err.Error()))
 		}
 	}
 	return s.shown(ctx, r), nil
 }
 
-// rename names r's bot for its webhook, where it has one: a new one is
-// made only by Hook, which answers its secret.
+// errUnread is garam's webhooks not read.
+var errUnread = errors.New("the webhooks were not read")
+
+// rename names r's bot for its webhook, where garam holds one of
+// another bot: a new one is made only by Hook, which answers its
+// secret.
 func (s *service) rename(ctx context.Context, r Resource) error {
 	o := s.outside.Load()
 	if o == nil {
 		return nil
 	}
-	addresses, err := o.Webhooks.Addresses(ctx)
+	hooks, err := o.Webhooks.Hooks(ctx)
 	if errors.Is(err, ErrUnserved) {
 		return nil
 	}
-	if err != nil || addresses[r.ID] == "" {
-		return err
+	if err != nil {
+		return fmt.Errorf("%w: %w", errUnread, err)
+	}
+	hook, held := hooks[r.ID]
+	if !held {
+		return nil
+	}
+	record, err := o.Owners.Record(ctx, r.Spec.Bot)
+	if err != nil {
+		return errorx.Wrap(err, "find the bot's record")
+	}
+	if hook.Bot == record {
+		return nil
 	}
 	_, err = s.Hook(ctx, r.ID)
 	return err

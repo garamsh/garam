@@ -2736,7 +2736,8 @@ ADRs:
   headings 23 and 18 px; the first bot is made from its name alone; a
   row with a list keeps its mark folded in or out; supersedes decision
   4 and the marking of decision 3 of 0362; the web's side is
-  garam-server ADR-0358; accepted (garam#3214)
+  garam-server ADR-0358; accepted (garam#3214); superseded in
+  part by 0430
 - [0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)
   — a bot is talked to in Chat alone, and its name in the Chat header
   opens its profile; Bots lists every bot of the space in one table
@@ -3123,3 +3124,24 @@ ADRs:
   reaches none until it is applied; bots read it through `hub` at each
   call, a seat's bot only the version its owner accepted; text alone, no
   files yet; adds to 0386 and 0394; accepted, not built
+- [0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)
+  — the desktop opens on Chat, and an organization's home is reached by
+  picking the chosen organization; an empty pane is one line and an
+  outlined button without an icon; supersedes part of 0362 and 0364;
+  accepted
+- [0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)
+  — every skill garam manages is read through `hub`; a person's own are
+  kept on their PC and given to personal bots; a public one is garam's
+  copy of a licensed text, unchecked and said to be, pinned to the
+  version a person added; a member may turn an organization's skill on
+  for a bot of theirs; adds to 0429; accepted, not built
+- [0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)
+  — a bot asks with one tool and one card of five kinds, in the terms of
+  MCP's elicitation; garam looks up what a press does; the press is the
+  answer and the bot goes on at once; the chat and the Inbox draw one
+  record; supersedes in part 0377; accepted, not built
+- [0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)
+  — garam's own skill is one text with the release, one line of it
+  always read and the body on demand; it says only when to use what, and is
+  kept only where a trial with and without it comes out better; adds to
+  0386 and 0429; accepted, not built

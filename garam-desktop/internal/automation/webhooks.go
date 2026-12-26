@@ -19,14 +19,21 @@ type Request struct {
 	Cut bool
 }
 
+// Hook is a webhook as garam holds it: where its requests are sent,
+// and the GRN of the bot whose record it is.
+type Hook struct {
+	Address string
+	Bot     string
+}
+
 // Webhooks is garam.sh as the webhooks of the person's automations use
 // it, as the signed-in person. A garam without them is ErrUnserved.
 type Webhooks interface {
 	// SignedIn is an error where no one is signed in.
 	SignedIn(ctx context.Context) error
-	// Addresses answers the address of each webhook, by its
-	// automation's ID.
-	Addresses(ctx context.Context) (map[string]string, error)
+	// Hooks answers the webhooks of the bots whose record at garam is
+	// this PC's, by their automation's ID.
+	Hooks(ctx context.Context) (map[string]Hook, error)
 	// Put makes the webhook of the automation, or names another bot for
 	// it; bot is the personal bot's GRN. secret is what a new one is
 	// signed with, empty for one that was there.

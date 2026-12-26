@@ -101,9 +101,11 @@ organization stays that organization's: choosing another changes the
 lower group and leaves the screen shown as it was, and a screen of
 another organization than the chosen one marks no row and keeps its list beside
 itself. Opening something from the person's own group chooses nothing.
-The app opens on the chosen organization's home (`OrgHome.tsx`,
+The app opens on Chat
+([ADR-0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)).
+The chosen organization's home (`OrgHome.tsx`,
 [ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
-decision 2), and on Chat where there is none: its name and size, the
+decision 2) shows its name and size, the
 person's first to-do, next meeting and the page a bot changed last, a
 line each, and the bots members asked to register for an administrator.
 Where none of these holds
@@ -142,9 +144,11 @@ Opened while the Cowork is shown it lists pages before a word is typed,
 each with the pages it is under
 ([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)). A screen changes at once, and a dialog grows in over 120 ms unless the
 person asks for less motion; a screen's title is `lib/design`'s
-`screen-title`, and a pane with nothing in it says one line under one
-icon (`EmptyPane.tsx`), or nothing where there is nothing to choose
-(ADR-0364 decisions 1, 3 and 4).
+`screen-title`, and a pane with nothing in it says one line, with an
+outlined button where one action fills it (`lib/design`'s
+`empty-pane`), or nothing where there is nothing to choose
+(ADR-0364 decisions 1, 3 and 4,
+[ADR-0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)).
 A screen
 left holds what was chosen, typed and scrolled on it
 ([Shared screens](./shared-screens.md)); none of the shell is kept in
@@ -1448,6 +1452,9 @@ account's places and bots are is the platform's.
   — the `.deb`'s AppArmor profile of the app
 - [ADR-0422](./adr/0422-the-panel-beside-a-chat-says-what-the-bot-made-in-it-opens-its-pages-and-settings-in-the-same-place-and-keeps-the-width-it-was-dragged-to.md)
   — the panel beside a chat, what it lists and the width it keeps
+- [ADR-0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)
+  — the app opening on Chat, and an empty pane of one line and an
+  outlined button
 - [ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)
   — a bot talked to in Chat alone, Bots as one table of every bot of
   the space with where each runs, the chosen bots started or paused

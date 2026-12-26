@@ -80,7 +80,7 @@ export function InboxListRow({
           <span
             role="img"
             aria-label={mark}
-            className="size-2 shrink-0 rounded-full bg-primary"
+            className="size-2 shrink-0 rounded-full bg-brand"
           />
         )
       }

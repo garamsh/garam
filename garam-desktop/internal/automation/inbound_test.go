@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,8 +25,10 @@ import (
 type outsideGaram struct {
 	hooks    map[string]string
 	requests []automation.Request
-	taken    []string
-	deleted  []string
+	// lost drops a request as it is taken and answers no.
+	lost    bool
+	taken   []string
+	deleted []string
 
 	signedOut, listing, taking, deleting error
 	// onTake runs as a request is taken.
@@ -34,10 +37,10 @@ type outsideGaram struct {
 
 func (g *outsideGaram) SignedIn(context.Context) error { return g.signedOut }
 
-func (g *outsideGaram) Addresses(context.Context) (map[string]string, error) {
-	out := map[string]string{}
-	for id := range g.hooks {
-		out[id] = "https://garam.test/v1/webhooks/" + id
+func (g *outsideGaram) Hooks(context.Context) (map[string]automation.Hook, error) {
+	out := map[string]automation.Hook{}
+	for id, bot := range g.hooks {
+		out[id] = automation.Hook{Address: "https://garam.test/v1/webhooks/" + id, Bot: bot}
 	}
 	return out, g.listing
 }
@@ -76,6 +79,10 @@ func (g *outsideGaram) Take(_ context.Context, id string) error {
 		return g.taking
 	}
 	g.taken = append(g.taken, id)
+	if g.lost {
+		g.requests = slices.DeleteFunc(g.requests, func(r automation.Request) bool { return r.ID == id })
+		return errors.New("the answer was lost")
+	}
 	return nil
 }
 
@@ -110,7 +117,7 @@ func newInbound(t *testing.T) inbound {
 }
 
 func (in inbound) connect() {
-	in.Connect(automation.Outside{Webhooks: in.garam, Owners: in.bot, Tasks: in.bot})
+	in.Connect(automation.Outside{PC: "pc-1", Webhooks: in.garam, Owners: in.bot, Tasks: in.bot})
 }
 
 // restart closes the app and starts it again.
@@ -141,7 +148,9 @@ func (in inbound) hooked() automation.Resource {
 }
 
 func (in inbound) request(a automation.Resource) {
-	in.garam.requests = []automation.Request{{ID: "r-1", Automation: a.ID, Event: "push", Body: "the pushed words"}}
+	in.garam.requests = []automation.Request{{
+		ID: "r-1", Automation: a.ID, Event: "push", Body: "the pushed words", ReceivedAt: in.clock.now,
+	}}
 }
 
 func (in inbound) fetch() bool {
@@ -230,50 +239,95 @@ func TestWebhook_ARequestIsSentAsTheOwnersFiringWithTheRequestBesideTheirWords(t
 	assert.Equal(t, []string{"r-1", "r-1"}, in.garam.taken)
 }
 
-func TestWebhook_ARequestIsNotRunTwiceWhereTheAppStopsAroundItsSend(t *testing.T) {
-	t.Run("as it is taken", func(t *testing.T) {
-		in := newInbound(t)
-		a := in.hooked()
-		in.request(a)
-		in.garam.onTake = func() { panic("the app stops") }
-		assert.Panics(t, func() { _, _ = in.Fetch(context.Background()) })
+// garam drops a request's body as it is taken, so it is sent first.
+func TestWebhook_ARequestIsSentOnceWhereTheAnswerToTakingItIsLost(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	in.request(a)
+	in.garam.lost = true
 
-		in.garam.onTake = nil
-		in.restart()
-		in.fetch()
+	_, err := in.Fetch(context.Background())
+	require.Error(t, err)
+	in.garam.lost = false
+	in.fetch()
 
-		assert.Empty(t, in.sender.sent)
-		assert.Equal(t, []string{"r-1"}, in.garam.taken)
-	})
-	t.Run("as it is sent", func(t *testing.T) {
-		in := newInbound(t)
-		a := in.hooked()
-		in.request(a)
-		in.sender.err = errors.New("the app stops")
-		_, err := in.Fetch(context.Background())
-		require.Error(t, err)
-
-		in.sender.err = nil
-		in.restart()
-		in.fetch()
-
-		assert.Len(t, in.sender.sent, 1)
-	})
+	assert.Len(t, in.sender.sent, 1)
 }
 
-func TestWebhook_ARequestThatCouldNotBeTakenIsSentAtTheNextLook(t *testing.T) {
+func TestWebhook_ARequestIsSentOnceWhereTheAppStopsAsItIsTaken(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	in.request(a)
+	in.garam.onTake = func() { panic("the app stops") }
+	assert.Panics(t, func() { _, _ = in.Fetch(context.Background()) })
+
+	in.garam.onTake = nil
+	in.restart()
+	in.fetch()
+
+	assert.Len(t, in.sender.sent, 1)
+	assert.Equal(t, []string{"r-1"}, in.garam.taken)
+}
+
+func TestWebhook_ARequestThatCouldNotBeTakenIsTakenAgainAndNotSentAgain(t *testing.T) {
 	in := newInbound(t)
 	a := in.hooked()
 	in.request(a)
 	in.garam.taking = errors.New("no network")
 	_, err := in.Fetch(context.Background())
 	require.Error(t, err)
-	assert.Empty(t, in.sender.sent)
 
 	in.garam.taking = nil
 	in.fetch()
 
 	assert.Len(t, in.sender.sent, 1)
+	assert.Equal(t, []string{"r-1"}, in.garam.taken)
+}
+
+func TestWebhook_ARequestThatCouldNotBeSentStaysAtGaramAndIsSentLater(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	in.request(a)
+	in.sender.err = errors.New("the database is busy")
+	_, err := in.Fetch(context.Background())
+	require.Error(t, err)
+	assert.Empty(t, in.garam.taken)
+
+	in.sender.err, in.sender.sent = nil, nil
+	in.fetch()
+
+	assert.Len(t, in.sender.sent, 1)
+}
+
+func TestWebhook_ARequestTooLongForAMessageIsTakenAndSaidInTheStatus(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	in.request(a)
+	in.sender.err = message.ErrBody
+
+	in.fetch()
+
+	assert.Equal(t, []string{"r-1"}, in.garam.taken)
+	assert.Equal(t, message.ErrBody.Error(), in.status(a.ID).Error)
+	assert.Nil(t, in.status(a.ID).LastFiredAt)
+}
+
+func TestWebhook_ARequestThatCameWhileItWasOffIsNotRun(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	d := webhookDraft()
+	d.Spec.On = false
+	_, err := in.Change(context.Background(), a.ID, d)
+	require.NoError(t, err)
+	in.request(a)
+	in.clock.now = in.clock.now.Add(time.Hour)
+	_, err = in.Change(context.Background(), a.ID, webhookDraft())
+	require.NoError(t, err)
+
+	in.fetch()
+
+	assert.Equal(t, []string{"r-1"}, in.garam.taken)
+	assert.Empty(t, in.sender.sent)
 }
 
 func TestWebhook_ATurnedOffAutomationTakesItsRequestAndSendsNothing(t *testing.T) {
@@ -339,6 +393,36 @@ func TestWebhook_ABotNowInAnOrganizationLosesItsWebhookAndItsRequestIsNotTaken(t
 	assert.Equal(t, automation.ReasonOrganization, in.status(a.ID).Waiting)
 }
 
+func TestWebhook_WhyItWaitsIsSaidAnewAtEachLook(t *testing.T) {
+	t.Run("out of the organization", func(t *testing.T) {
+		in := newInbound(t)
+		a := in.hooked()
+		in.request(a)
+		in.registered = map[string]bool{"mira": true}
+		in.fetch()
+		in.garam.requests, in.registered = nil, nil
+
+		in.fetch()
+
+		assert.Empty(t, in.status(a.ID).Waiting)
+	})
+	t.Run("another bot", func(t *testing.T) {
+		in := newInbound(t)
+		require.NoError(t, in.addBot("noor"))
+		a := in.hooked()
+		in.request(a)
+		in.bot.reason = "paused"
+		in.fetch()
+		d := webhookDraft()
+		d.Spec.Bot = "noor"
+
+		changed, err := in.Change(context.Background(), a.ID, d)
+
+		require.NoError(t, err)
+		assert.Empty(t, changed.Status.Waiting)
+	})
+}
+
 func TestWebhook_AnUnreadRegistrationNeitherTakesNorDeletes(t *testing.T) {
 	in := newInbound(t)
 	a := in.hooked()
@@ -373,6 +457,18 @@ func TestWebhook_StartingAndSigningInDeleteTheWebhooksOfOrganizationsBotsThoughG
 	assert.Len(t, in.garam.deleted, 2)
 }
 
+func TestWebhook_ACopyOfAnotherPCsFolderDeletesNoneOfThatPCsWebhooks(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	in.registered = map[string]bool{"mira": true}
+
+	in.Connect(automation.Outside{PC: "pc-2", Webhooks: in.garam, Owners: in.bot, Tasks: in.bot})
+	in.fetch()
+
+	assert.Empty(t, in.garam.deleted)
+	assert.Equal(t, automation.ReasonOrganization, in.status(a.ID).Waiting)
+}
+
 func TestWebhook_ADeletionThatFailedIsDoneAtTheNextLook(t *testing.T) {
 	in := newInbound(t)
 	a := in.hooked()
@@ -394,6 +490,8 @@ func TestWebhook_OnlyAFileThatIsGoneDeletesTheWebhook(t *testing.T) {
 		a := in.hooked()
 		require.NoError(t, os.Remove(filepath.Join(in.dir, a.ID+".md")))
 		in.request(a)
+		assert.True(t, in.fetch())
+		assert.Empty(t, in.garam.deleted, "a file is gone at one look as an editor saves it")
 		in.fetch()
 		assert.Equal(t, []string{a.ID}, in.garam.deleted)
 		assert.Empty(t, in.sender.sent)
@@ -489,6 +587,22 @@ func TestWebhook_ChangingAndRemovingGoToGaramFirst(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, map[string]string{a.ID: "grn:/iam/bot/noor"}, maps.Clone(in.garam.hooks))
 	})
+	t.Run("another bot, saved again after garam could not be told", func(t *testing.T) {
+		in := newInbound(t)
+		require.NoError(t, in.addBot("noor"))
+		a := in.hooked()
+		d := webhookDraft()
+		d.Spec.Bot = "noor"
+		in.garam.listing = errors.New("no network")
+		_, err := in.Change(ctx, a.ID, d)
+		require.Error(t, err)
+
+		in.garam.listing = nil
+		_, err = in.Change(ctx, a.ID, d)
+
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{a.ID: "grn:/iam/bot/noor"}, maps.Clone(in.garam.hooks))
+	})
 	t.Run("another bot with no address yet", func(t *testing.T) {
 		in := newInbound(t)
 		require.NoError(t, in.addBot("noor"))
@@ -500,6 +614,20 @@ func TestWebhook_ChangingAndRemovingGoToGaramFirst(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, in.garam.hooks, "a webhook made here would drop its secret")
 	})
+}
+
+func TestWebhook_AFileTheOwnerNamedHasNone(t *testing.T) {
+	in := newInbound(t)
+	ctx := context.Background()
+	a, err := in.Create(ctx, webhookDraft())
+	require.NoError(t, err)
+	require.NoError(t, os.Rename(filepath.Join(in.dir, a.ID+".md"), filepath.Join(in.dir, "sort.md")))
+
+	_, err = in.Hook(ctx, "sort")
+	assert.ErrorIs(t, err, automation.ErrWebhookID)
+	_, err = in.Change(ctx, "sort", webhookDraft())
+	assert.ErrorIs(t, err, automation.ErrWebhookID)
+	assert.Empty(t, in.garam.hooks)
 }
 
 func TestUnusable_AnswersTheFirstThingInTheWay(t *testing.T) {

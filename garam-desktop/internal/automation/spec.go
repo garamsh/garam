@@ -68,6 +68,9 @@ type Resource struct {
 	// Requests are the IDs of the last requests from outside taken for
 	// it.
 	Requests []string `json:"-"`
+	// HookedBy is the ID of the PC that made its webhook, empty for
+	// none.
+	HookedBy string `json:"-"`
 	// Created orders the automations as they were made.
 	Created time.Time `json:"-"`
 }

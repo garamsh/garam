@@ -37,12 +37,16 @@ func webhookRefusal(resp *http.Response, body []byte) error {
 
 // SignedIn implements automation.Webhooks.
 func (w Webhooks) SignedIn(ctx context.Context) error {
+	ctx, cancel := w.bots.Client.bounded(ctx)
+	defer cancel()
 	_, err := w.bots.Client.session.SignedIn(ctx)
 	return err
 }
 
-// Addresses implements automation.Webhooks.
-func (w Webhooks) Addresses(ctx context.Context) (map[string]string, error) {
+// Hooks implements automation.Webhooks.
+func (w Webhooks) Hooks(ctx context.Context) (map[string]automation.Hook, error) {
+	ctx, cancel := w.bots.Client.bounded(ctx)
+	defer cancel()
 	api, err := w.bots.Client.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err
@@ -54,15 +58,17 @@ func (w Webhooks) Addresses(ctx context.Context) (map[string]string, error) {
 	if resp.JSON200 == nil {
 		return nil, webhookRefusal(resp.HTTPResponse, resp.Body)
 	}
-	out := make(map[string]string, len(resp.JSON200.Items))
+	out := make(map[string]automation.Hook, len(resp.JSON200.Items))
 	for _, hook := range resp.JSON200.Items {
-		out[hook.Automation] = hook.Address
+		out[hook.Automation] = automation.Hook{Address: hook.Address, Bot: hook.Bot}
 	}
 	return out, nil
 }
 
 // Put implements automation.Webhooks.
 func (w Webhooks) Put(ctx context.Context, id, bot string) (string, string, error) {
+	ctx, cancel := w.bots.Client.bounded(ctx)
+	defer cancel()
 	api, err := w.bots.Client.session.SignedIn(ctx)
 	if err != nil {
 		return "", "", err
@@ -82,6 +88,8 @@ func (w Webhooks) Put(ctx context.Context, id, bot string) (string, string, erro
 
 // ReplaceSecret implements automation.Webhooks.
 func (w Webhooks) ReplaceSecret(ctx context.Context, id string) (string, error) {
+	ctx, cancel := w.bots.Client.bounded(ctx)
+	defer cancel()
 	api, err := w.bots.Client.session.SignedIn(ctx)
 	if err != nil {
 		return "", err
@@ -98,6 +106,8 @@ func (w Webhooks) ReplaceSecret(ctx context.Context, id string) (string, error) 
 
 // Delete implements automation.Webhooks.
 func (w Webhooks) Delete(ctx context.Context, id string) error {
+	ctx, cancel := w.bots.Client.bounded(ctx)
+	defer cancel()
 	api, err := w.bots.Client.session.SignedIn(ctx)
 	if err != nil {
 		return err
@@ -114,6 +124,8 @@ func (w Webhooks) Delete(ctx context.Context, id string) error {
 
 // Requests implements automation.Webhooks.
 func (w Webhooks) Requests(ctx context.Context) ([]automation.Request, error) {
+	ctx, cancel := w.bots.Client.bounded(ctx)
+	defer cancel()
 	api, err := w.bots.Client.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err
@@ -144,6 +156,8 @@ func (w Webhooks) Take(ctx context.Context, id string) error {
 	if err != nil {
 		return errorx.Wrap(err, "read the request's id", errorx.KindInvalidArgument)
 	}
+	ctx, cancel := w.bots.Client.bounded(ctx)
+	defer cancel()
 	api, err := w.bots.Client.session.SignedIn(ctx)
 	if err != nil {
 		return err

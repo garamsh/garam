@@ -10,19 +10,19 @@ import (
 )
 
 // records finds or makes a personal bot's record at garam.
-// PersonalBotService is it.
+// PersonalRecords is it.
 type records interface {
 	Record(ctx context.Context, name string) (string, error)
 }
 
 // ConnectRequests has hub's automations started by requests from
 // outside, taken from garam. A hub with no account takes none.
-func ConnectRequests(hub Hub, garam automation.Webhooks, bots records) {
+func ConnectRequests(hub Hub, pc string, garam automation.Webhooks, bots records) {
 	if hub.Errands == nil {
 		return
 	}
 	hub.Automations.Connect(automation.Outside{
-		Webhooks: garam, Owners: webhookOwners{records: bots, errands: hub.Errands.Unable}, Tasks: hub.requested,
+		PC: pc, Webhooks: garam, Owners: webhookOwners{records: bots, errands: hub.Errands.Unable}, Tasks: hub.requested,
 	})
 }
 

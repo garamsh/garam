@@ -1,6 +1,7 @@
 package account_test
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -77,9 +78,9 @@ func TestWebhooks_AreMadeReadAndRemovedAsThePerson(t *testing.T) {
 	address, secret, err := hooks.Put(ctx, hookedAutomation, "grn:/iam/bot/b1")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"https://garam.test/v1/webhooks/0f", "s-1"}, []string{address, secret})
-	addresses, err := hooks.Addresses(ctx)
+	held, err := hooks.Hooks(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{hookedAutomation: address}, addresses)
+	assert.Equal(t, map[string]automation.Hook{hookedAutomation: {Address: address, Bot: "grn:/iam/bot/b1"}}, held)
 	secret, err = hooks.ReplaceSecret(ctx, hookedAutomation)
 	require.NoError(t, err)
 	assert.Equal(t, "s-2", secret)
@@ -115,7 +116,33 @@ func TestWebhooks_AGaramWithoutThemIsUnserved(t *testing.T) {
 	assert.ErrorIs(t, err, automation.ErrUnserved)
 	_, err = hooks.Requests(ctx)
 	assert.ErrorIs(t, err, automation.ErrUnserved)
-	_, err = hooks.Addresses(ctx)
+	_, err = hooks.Hooks(ctx)
 	assert.ErrorIs(t, err, automation.ErrUnserved)
 	assert.ErrorIs(t, hooks.Delete(ctx, hookedAutomation), automation.ErrUnserved)
+}
+
+// A garam that does not answer holds no look for good.
+func TestWebhooks_ACallGivesUpByItsOwnLimit(t *testing.T) {
+	garam := newFake()
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if strings.HasPrefix(req.URL.Path, "/api/v1/me/webhook") {
+			<-release
+			return
+		}
+		garam.ServeHTTP(w, req)
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+	getenv, _ := sessionEnvironment(t, srv.URL)
+	client := fromEnvironment(t, getenv, newRing(true))
+	signIn(t, client, srv)
+	account.SetCallLimit(client, 200*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	_, err := account.RegisteredBots{Client: client, PC: "pc-1"}.Webhooks().Requests(ctx)
+
+	require.Error(t, err)
+	assert.NoError(t, ctx.Err(), "the call gave up by its own limit")
 }

@@ -290,9 +290,17 @@ func (s *PersonalBotService) declare(ctx context.Context, name string) {
 	}
 }
 
+// PersonalRecords is garam's records of the personal bots as the core
+// reads them, bound to no page.
+type PersonalRecords struct{ service *PersonalBotService }
+
+// RecordsOf is the records s keeps.
+func RecordsOf(s *PersonalBotService) PersonalRecords { return PersonalRecords{service: s} }
+
 // Record answers the GRN of the personal bot name's record at garam,
 // declaring one where this PC has none.
-func (s *PersonalBotService) Record(ctx context.Context, name string) (string, error) {
+func (p PersonalRecords) Record(ctx context.Context, name string) (string, error) {
+	s := p.service
 	bots, err := s.personal.account.PersonalBots(ctx)
 	if err != nil {
 		return "", err

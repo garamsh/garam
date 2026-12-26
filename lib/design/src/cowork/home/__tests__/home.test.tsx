@@ -164,6 +164,18 @@ describe("CoworkHome", () => {
     expect(screen.getByText("just now").classList).toContain("w-24");
   });
 
+  it("offers to make a page under the line of an empty list", async () => {
+    const run = vi.fn();
+    draw({ create: { label: "New page", run } });
+
+    const button = screen.getByRole("button", { name: "New page" });
+    expect(button.parentElement).toContainElement(
+      screen.getByText(words.empty),
+    );
+    await userEvent.click(button);
+    expect(run).toHaveBeenCalledOnce();
+  });
+
   it("waits for nothing once the read failed", () => {
     draw({ rows: undefined, failed: true });
 
@@ -174,7 +186,11 @@ describe("CoworkHome", () => {
   it("reads again as the reader returns, and makes a page from the bar", async () => {
     const again = vi.fn();
     const run = vi.fn();
-    draw({ again, create: { label: "New page", run } });
+    draw({
+      rows: [{ id: "a", icon: FileTextIcon, title: "Seen", at: now.getTime() }],
+      again,
+      create: { label: "New page", run },
+    });
 
     act(() => void window.dispatchEvent(new Event("focus")));
     await userEvent.click(screen.getByRole("button", { name: "New page" }));

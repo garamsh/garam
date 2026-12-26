@@ -109,6 +109,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
   // The update itself, which goes on or begins again on its own.
   checkUpdate: true,
   prepareUpdate: true,
+  installUpdate: true,
   wentBackFrom: true,
   daemonWentBackFrom: true,
   prepareChange: true,

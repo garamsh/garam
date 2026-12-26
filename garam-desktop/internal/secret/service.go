@@ -114,6 +114,9 @@ type service struct {
 	// given are the uses whose copy the gateway may hold: those of the
 	// last table it was given, less those it dropped since. step guards it.
 	given map[use]bool
+	// asked says that every use was asked about once since the start. step
+	// guards it.
+	asked bool
 	// askLimit is askLimit.
 	askLimit time.Duration
 	// listed says that the last sync listed every bot's model keys, and

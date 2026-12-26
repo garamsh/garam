@@ -62,7 +62,7 @@ func SystemPlaces(data, state string) Places {
 	return Places{
 		Package: "/usr/lib/garam", Previous: "/usr/lib/garam-previous",
 		Passed: "/var/lib/garam/passed",
-		Keys:   versions.KeysPath, Conf: "/etc/garam/update.conf",
+		Keys:   versions.KeysPath, Conf: versions.ConfPath,
 		Versions: filepath.Join(data, "garam", "versions"), State: filepath.Join(data, "garam", "launcher"),
 		AppData: filepath.Join(data, "garam", "desktop"), DaemonData: filepath.Join(state, "garam-bot"),
 	}
@@ -146,7 +146,7 @@ func (l *Launcher) look() (*disk, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the package's version: %w", err)
 	}
-	return &disk{places: l.places, pkg: pkg, previous: l.previous(), own: allowed(l.places.Conf), checked: map[string]error{}, found: map[string]installed{}}, nil
+	return &disk{places: l.places, pkg: pkg, previous: l.previous(), own: versions.Allowed(l.places.Conf), checked: map[string]error{}, found: map[string]installed{}}, nil
 }
 
 // owned answers a version of the person's, held to its signature, its
@@ -212,22 +212,30 @@ func (l *Launcher) PackageProgram(name string) Program {
 
 // Runner answers the program of a workspace's runner: the daemon's
 // version named, if it was turned on once.
-func (l *Launcher) Runner(version string) (Program, error) {
+func (l *Launcher) Runner(version string) (Program, error) { return l.beside(Daemon, version) }
+
+// Keeper answers the program of the egress gateway's keeper: the app's
+// version named, as Runner does.
+func (l *Launcher) Keeper(version string) (Program, error) { return l.beside(App, version) }
+
+// beside answers the program of what goes on while its part is
+// replaced: the part's version that started it.
+func (l *Launcher) beside(part Part, version string) (Program, error) {
 	if version == "" {
-		return l.PackageProgram(versions.Daemon), nil
+		return l.PackageProgram(string(part)), nil
 	}
 	d, err := l.look()
 	if err != nil {
 		return Program{}, err
 	}
-	found, err := d.find(version, l.read().Daemon.EverOn)
+	found, err := d.find(version, l.read().part(part).EverOn)
 	if err != nil {
 		return Program{}, err
 	}
-	program := found.program(versions.Daemon)
+	program := found.program(string(part))
 	if err := l.runs("", program); err != nil {
-		// The bot starts all the same.
-		fmt.Fprintf(os.Stderr, "garam-launch: that a runner of %s runs is not written down: %v\n", version, err)
+		// The bot is served all the same.
+		fmt.Fprintf(os.Stderr, "garam-launch: that %s of %s runs beside its part is not written down: %v\n", part, version, err)
 	}
 	return program, nil
 }

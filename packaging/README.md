@@ -19,7 +19,9 @@ connector's `garam-connector`, which no release builds any more
   `garam-<ver>-linux-amd64.tar.gz`, the version's five programs, and
   `update.json`, which names each with its size and SHA-256. The same
   commit makes the same bytes. `tooling/update-bundle.sh` makes, signs
-  and checks them, and `update.json` is unsigned until a release.
+  and checks them, and `update.json` is unsigned until a release. The
+  release also writes and signs `packages.json`, which lists the three
+  packages for `garam-install`.
 - On Arch, `make package-arch` builds
   `packaging/out/dist/garam-<ver>-x86_64.pkg.tar.zst` alone and reads it
   back with `bsdtar`. `make package` also reads back the `.deb` and the
@@ -47,6 +49,12 @@ connector's `garam-connector`, which no release builds any more
   (`garam-launch/`), which starts one of the versions on the PC
   (ADR-0395). `/usr/lib/garam/garam-launch` is a link to the second, for
   the launcher's own verbs.
+- `/usr/lib/garam/garam-install` is what root runs, through `pkexec` and
+  the polkit action `sh.garam.update`, where a version needs a newer
+  package than the one installed (desktop-update.md §Packages and the
+  system part).
+- `/usr/lib/systemd/user/garam-egress@.service` holds the app's egress
+  gateway while the app is replaced.
 - `/usr/lib/garam-previous/<version>/` holds a version an upgrade
   replaced, as hard links that `preinstall.sh` makes before the new
   files are written. The launcher goes back to one where the new version

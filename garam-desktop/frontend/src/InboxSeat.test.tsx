@@ -265,6 +265,7 @@ test("accepts the version the window was opened on, not a later one", async () =
       seat={one}
       organization="Acme"
       bots={[]}
+      addAccount={() => {}}
       done={() => {}}
     />
   );
@@ -285,4 +286,42 @@ test("accepts the version the window was opened on, not a later one", async () =
   await waitFor(() =>
     expect(acceptSeat).toHaveBeenCalledWith("o1", "r1", 2, expect.anything()),
   );
+});
+
+test("leads to the AI accounts from a request on a PC with none", async () => {
+  const openAccounts = vi.fn();
+  const core = stubCore({
+    seats: async () => [seat({})],
+    listAccounts: (async () => ({
+      state: "read",
+      accounts: [],
+      detail: "",
+    })) as Core["listAccounts"],
+  });
+  render(<Inbox core={core} seats={core} openAccounts={openAccounts} />);
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Support/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add an AI account" }),
+  );
+
+  expect(openAccounts).toHaveBeenCalled();
+});
+
+test("does not say a daemon too old to list accounts has none", async () => {
+  await open(seat({}), {
+    listAccounts: (async () => ({
+      state: "daemonOlder",
+      accounts: [],
+      detail: "the daemon is older",
+    })) as Core["listAccounts"],
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "the daemon is older",
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

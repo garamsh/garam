@@ -64,6 +64,7 @@ export function SettingsSection({
   title,
   count,
   action,
+  menu,
   children,
 }: {
   // The name looking through the settings leads here by.
@@ -72,6 +73,8 @@ export function SettingsSection({
   // How many the section holds, said faintly after its name.
   count?: number;
   action?: ReactNode;
+  // A ⋯ of the section's own, in the column of its rows'.
+  menu?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -81,7 +84,7 @@ export function SettingsSection({
       tabIndex={id ? -1 : undefined}
       className={cn("flex flex-col gap-3 rounded-xl", SHOWN)}
     >
-      {(title || action) && (
+      {(title || action || menu) && (
         <div className="flex min-h-8 items-center justify-between gap-3">
           <h2 className="text-name font-semibold">
             {title}
@@ -91,7 +94,15 @@ export function SettingsSection({
               </span>
             )}
           </h2>
-          {action}
+          {menu ? (
+            // A row ends 1px of border and its padding in from the box.
+            <div className="mr-[calc(--spacing(4.5)+1px)] flex items-center gap-3.5">
+              {action}
+              {menu}
+            </div>
+          ) : (
+            action
+          )}
         </div>
       )}
       {children}
@@ -156,6 +167,7 @@ export function SettingsRow({
   title,
   detail,
   wrap = false,
+  menu,
   children,
 }: {
   // The name looking through the settings leads here by.
@@ -167,19 +179,15 @@ export function SettingsRow({
   wrap?: boolean;
   // What stands at the row's end: its control or its value.
   children?: ReactNode;
+  // The row's ⋯, or the place held for one. It stays at the end of the
+  // name's line however narrow the row is: the name shrinks, and then
+  // what stands before it takes a line under the name.
+  menu?: ReactNode;
 }) {
-  return (
-    <div
-      data-slot="settings-row"
-      data-setting={id}
-      tabIndex={id ? -1 : undefined}
-      className={cn(
-        "relative flex min-h-16 flex-wrap items-center gap-x-3.5 gap-y-2 px-4.5 py-2.5",
-        SHOWN,
-      )}
-    >
+  const name = (
+    <>
       {leading}
-      <div className="min-w-0 flex-1 basis-40">
+      <div className={cn("min-w-0 flex-1", menu === undefined && "basis-40")}>
         <div className="flex items-center gap-2 text-sm font-semibold break-words">
           {title}
         </div>
@@ -194,7 +202,36 @@ export function SettingsRow({
           </div>
         )}
       </div>
-      {children}
+    </>
+  );
+  return (
+    <div
+      data-slot="settings-row"
+      data-setting={id}
+      tabIndex={id ? -1 : undefined}
+      className={cn(
+        "relative flex min-h-16 items-center gap-x-3.5 gap-y-2 px-4.5 py-2.5",
+        menu === undefined && "flex-wrap",
+        SHOWN,
+      )}
+    >
+      {menu === undefined ? (
+        <>
+          {name}
+          {children}
+        </>
+      ) : (
+        <>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-2">
+            {/* The tile stays with the name it stands for. */}
+            <div className="flex min-w-0 flex-1 basis-32 items-center gap-x-3.5">
+              {name}
+            </div>
+            {children}
+          </div>
+          {menu}
+        </>
+      )}
     </div>
   );
 }

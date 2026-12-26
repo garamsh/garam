@@ -8,6 +8,7 @@ export type {
     Member,
     Overview,
     Presence,
+    Profile,
     Seat,
     SeatBot,
     SeatDraft,

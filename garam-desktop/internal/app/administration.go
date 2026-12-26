@@ -104,7 +104,7 @@ func (a AccountAdministration) Policies(ctx context.Context, org string) ([]admi
 	}
 	out := make([]administration.Policy, 0, len(policies))
 	for _, p := range policies {
-		out = append(out, administration.Policy{ID: p.ID, Name: p.Name, Kind: p.Kind, Status: p.Status, Version: p.Version})
+		out = append(out, administration.Policy{ID: p.ID, Name: p.Name, Kind: p.Kind, Status: p.Status, Version: p.Version, ManagedBy: p.ManagedBy})
 	}
 	return out, nil
 }

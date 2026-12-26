@@ -11,13 +11,6 @@ import type { Say } from "../chat/words";
 import { useLongPress } from "../hooks/use-long-press";
 import { useMedia } from "../hooks/use-media";
 import { Button } from "../ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
 import { useEnv } from "./env";
 
 // One bot as the Bots screen lists it.
@@ -36,7 +29,7 @@ export type Row = {
   // where a row names one.
   ai?: string;
   place?: ReactNode;
-  // The same place in words, which the list is filtered and sorted by.
+  // The same place in words, which the list is sorted by.
   where?: string;
   pickable?: boolean;
   // The row's own menu, at its end. Its trigger is marked `data-more`,
@@ -295,10 +288,6 @@ const WIDTHS: Record<Column, string> = {
   "bots.where": "xl:min-w-59.5",
 };
 
-// Which place's bots are listed; no value of a select may be empty, so
-// every place has one of its own that no place is named.
-const EVERYWHERE = "\u0000";
-
 // The box a row is picked by: an empty one is an outline alone, and the
 // browser draws the mark in a ticked one.
 const BOX =
@@ -329,18 +318,11 @@ export function BotsTable({
 }) {
   const { t } = useEnv();
   const listed = groups.flatMap((group) => group.rows);
-  const places = [
-    ...new Set(listed.flatMap((row) => (row.where ? [row.where] : []))),
-  ].sort((a, b) => a.localeCompare(b));
-  const [chosenPlace, setPlace] = useState(EVERYWHERE);
-  // A place with no bot left is no longer one to list by.
-  const place = places.includes(chosenPlace) ? chosenPlace : EVERYWHERE;
   const [sort, setSort] = useState<Sort>();
-  const within = (row: Row) => place === EVERYWHERE || row.where === place;
   const shown = groups
     .map((group) => ({
       label: group.label,
-      rows: sorted(group.rows.filter(within), sort),
+      rows: sorted(group.rows, sort),
     }))
     .filter((group) => group.rows.length > 0);
   const rows = shown.flatMap((group) => group.rows);
@@ -375,16 +357,6 @@ export function BotsTable({
     else next.delete(id);
     selection!.pick(next);
   };
-  // A bot filtered out of sight is no longer picked, so nothing is done
-  // with a bot that is not seen.
-  const listAt = (next: string) => {
-    setPlace(next);
-    if (!selection || next === EVERYWHERE) return;
-    const kept = listed.filter(
-      (row) => row.where === next && selection.picked.has(row.id),
-    );
-    selection.pick(new Set(kept.map((row) => row.id)));
-  };
   return (
     <>
       {selection && count > 0 && (
@@ -408,28 +380,6 @@ export function BotsTable({
         </div>
       )}
       {status}
-      {places.length > 0 && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span aria-hidden>{t("bots.where")}</span>
-          <Select value={place} onValueChange={listAt}>
-            <SelectTrigger
-              size="sm"
-              aria-label={t("bots.where")}
-              className="w-36 text-foreground"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={EVERYWHERE}>{t("bots.everywhere")}</SelectItem>
-              {places.map((name) => (
-                <SelectItem key={name} value={name}>
-                  {name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
       {/* A narrow screen stacks each bot: its name, and under it how it
           is and where it runs. */}
       <table className="w-full border-collapse text-sm max-md:block">

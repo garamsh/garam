@@ -6,7 +6,6 @@ import {
   SettingsPage,
   useShownRow,
 } from "@garam/design/settings/frame";
-import { GeneralSettings } from "@garam/design/settings/general";
 import { SettingsEntries, SettingsFind } from "@garam/design/settings/menu";
 import { findRows } from "@garam/design/settings/rows";
 import {
@@ -36,7 +35,7 @@ import { Members } from "./Members";
 import { Notifications } from "./Notifications";
 import { OProducts } from "./OProducts";
 import { OrgAccess } from "./OrgAccess";
-import { OrgHere } from "./OrgHere";
+import { OrgGeneral } from "./OrgGeneral";
 import { InviteMember, OrgInvitations } from "./OrgInvitations";
 import { administers, type Joined, type Overview } from "./organization";
 import { Permissions } from "./Permissions";
@@ -346,11 +345,7 @@ function OrganizationPage({
 }) {
   switch (section) {
     case "general":
-      return (
-        <GeneralSettings name={org.name} address={org.id} copy={core.copy}>
-          <OrgHere core={core} org={org} changed={changed} inSettings />
-        </GeneralSettings>
-      );
+      return <OrgGeneral core={core} org={org} changed={changed} />;
     case "products":
       return <OProducts core={core} org={org.id} />;
     case "members":

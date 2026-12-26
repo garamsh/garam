@@ -167,7 +167,6 @@ export function SpaceMenu({
   orgs,
   join,
   search,
-  shortcut,
   mine,
   organization,
   organizationHeld = false,
@@ -182,8 +181,6 @@ export function SpaceMenu({
   // The way into another organization.
   join: MenuPlace;
   search: () => void;
-  // The key that opens the search, where the app has one.
-  shortcut?: string;
   mine: readonly MenuRow[];
   // The chosen organization's rows: the ones the app has.
   organization: readonly MenuRow[];
@@ -400,11 +397,6 @@ export function SpaceMenu({
             <span className="flex-1 truncate text-left">
               {inside?.find ? inside.find.label : t("shell.search")}
             </span>
-            {!inside && shortcut && (
-              <kbd className="rounded border bg-muted px-1 font-sans text-xs leading-4">
-                {shortcut}
-              </kbd>
-            )}
           </button>
         </div>
       )}
@@ -470,8 +462,8 @@ function Row({ row }: { row: MenuRow }) {
   const press = action?.quiet ? hold : { onContextMenu: openMore };
   const here = !!(row.here ?? row.current);
   // The open list of chats marks the chat chosen, so its row's own mark
-  // gives way to that one, and what folds it or starts a chat shows on
-  // approach where there is a pointer to approach with.
+  // gives way to that one, and what folds it shows on approach where
+  // there is a pointer to approach with. What starts a chat stays.
   const quiet = out && row.key === "chat";
   // The arrow lies over the row's end. A folded row with nothing beside
   // it gives it no room, so its count and unread mark, which give way to
@@ -559,8 +551,6 @@ function Row({ row }: { row: MenuRow }) {
             className={cn(
               "absolute top-1/2 flex -translate-y-1/2 items-center gap-1",
               row.nests ? "right-7" : "right-1",
-              quiet &&
-                "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 max-md:opacity-100 touch:opacity-100",
               // Under a finger it opens by holding the row instead.
               action.quiet &&
                 "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100 touch:pointer-events-none touch:opacity-0!",

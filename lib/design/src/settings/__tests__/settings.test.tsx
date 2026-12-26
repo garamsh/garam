@@ -6,13 +6,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { handsFull } from "../../hooks/use-handed";
 import { MenuProvider } from "../../menu/env";
-import { OrganizationConnectors } from "../clusters";
+import { ClusterSection, OrganizationConnectors } from "../clusters";
 import { SettingsProvider } from "../env";
 import { SettingsRow, useShownRow } from "../frame";
 import { GeneralSettings } from "../general";
 import { ANY, MembersSettings, PendingInvitations } from "../members";
 import { SettingsEntries, SettingsFind } from "../menu";
 import { NotificationSettings } from "../notifications";
+import { PermissionSettings } from "../permissions";
 import { ProfileSettings } from "../profile";
 
 const t = (word: string, values?: Record<string, string>) =>
@@ -223,4 +224,103 @@ it("has a name being changed in hand until it is saved or left", async () => {
   expect(handsFull()).toBe(true);
   await userEvent.click(screen.getByRole("button", { name: "prefs.save" }));
   expect(handsFull()).toBe(false);
+});
+
+describe("a row with a menu", () => {
+  it("keeps the menu at its end, outside what wraps", () => {
+    show(
+      <SettingsRow title="Kim" menu={<button type="button">more</button>}>
+        <span>Admin</span>
+      </SettingsRow>,
+    );
+    const menu = screen.getByRole("button", { name: "more" });
+    const row = menu.closest("[data-slot=settings-row]") as HTMLElement;
+    expect(row.lastElementChild).toBe(menu);
+    expect(row.classList.contains("flex-wrap")).toBe(false);
+    expect(menu.previousElementSibling?.textContent).toBe("KimAdmin");
+  });
+
+  it("holds every member's end in the menu's place", () => {
+    show(<Members />);
+    for (const row of document.querySelectorAll("[data-slot=settings-row]")) {
+      expect(row.classList.contains("flex-wrap")).toBe(false);
+    }
+  });
+});
+
+describe("permission rules", () => {
+  const rule = (id: string, managed?: boolean) => ({
+    id,
+    name: `rule ${id}`,
+    value: "active",
+    managed,
+  });
+  const rules = (rows: ReturnType<typeof rule>[]) =>
+    show(<PermissionSettings may={[]} rules={rows} reload={() => {}} />);
+
+  it("folds the ones the platform wrote into one row that opens", async () => {
+    rules([rule("a"), rule("b", true), rule("c", true)]);
+    expect(screen.getByText("rule a")).toBeDefined();
+    expect(screen.queryByText("rule b")).toBeNull();
+    const fold = screen.getByRole("button", { name: /prefs.managedRules/ });
+    expect(fold.textContent).toContain("2");
+    expect(fold.getAttribute("aria-expanded")).toBe("false");
+
+    await userEvent.click(fold);
+
+    expect(screen.getByText("rule b")).toBeDefined();
+    expect(screen.getByText("rule c")).toBeDefined();
+  });
+
+  it("draws no fold where a person wrote every rule", () => {
+    rules([rule("a")]);
+    expect(
+      screen.queryByRole("button", { name: /prefs.managedRules/ }),
+    ).toBeNull();
+  });
+});
+
+describe("the clusters", () => {
+  const button = (name: string) => <button type="button">{name}</button>;
+
+  it("puts a row's state by its name and its menu at the end", () => {
+    show(
+      <ClusterSection
+        count={1}
+        clusters={[
+          {
+            id: "1",
+            name: "office",
+            state: <span>connected</span>,
+            menu: button("row more"),
+          },
+        ]}
+      />,
+    );
+    const menu = screen.getByRole("button", { name: "row more" });
+    const row = menu.closest("[data-slot=settings-row]") as HTMLElement;
+    expect(row.lastElementChild).toBe(menu);
+    expect(row.textContent).toContain("officeconnected");
+  });
+
+  it("holds the heading's menu in the column of the rows'", () => {
+    show(
+      <ClusterSection
+        clusters={[]}
+        action={button("register")}
+        menu={button("more")}
+      />,
+    );
+    const end = screen.getByRole("button", { name: "more" })
+      .parentElement as HTMLElement;
+    expect(end.className).toContain("mr-[calc(--spacing(4.5)+1px)]");
+    expect(end.textContent).toBe("registermore");
+  });
+
+  it("draws nothing where there is none and a notice says so", () => {
+    show(<ClusterSection clusters={[]} notice={<p>no place</p>} />);
+    expect(screen.getByText("no place")).toBeDefined();
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByText("prefs.reading")).toBeNull();
+  });
 });

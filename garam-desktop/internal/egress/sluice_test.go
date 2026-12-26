@@ -287,18 +287,6 @@ func TestSluice_CarriesACloudsKeyToTheCloudAloneForABotAndItsErrands(t *testing.
 	hosts, err := egresssocket.ReadHosts(dir, "errand-1")
 	require.NoError(t, err)
 	assert.Equal(t, []string{modelSite}, hosts)
-
-	// A bot with a key of its own runs on that, and so do its errands.
-	own := modelKey("ann")
-	left, err = egress.New(dir).Set(t.Context(), []secret.Copy{own, func() secret.Copy {
-		c := key
-		c.Binding.Gateway, c.Binding.Placeholder = secret.GatewayName("cloud", "ann"), secret.StandIn("cloud", "ann")
-		return c
-	}()}, map[string][]string{"ann": {"errand-1"}})
-	require.NoError(t, err)
-	require.Empty(t, left)
-	status, said := ask(t, dir, "errand-1", own.Binding.Gateway, own.Binding.Placeholder)
-	assert.Equal(t, http.StatusBadGateway, status, said)
 }
 
 // A gateway that starts again makes its sockets anew, and an errand

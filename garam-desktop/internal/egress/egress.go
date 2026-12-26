@@ -408,17 +408,11 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 
 // withErrands is copies with one of each cloud's key for the errand bots of
 // a bot that runs on it. A key the LLM listener puts in is reached by the
-// bot's own socket instead.
+// bot's own socket instead, and a bot has the one or the other.
 func withErrands(copies []secret.Copy, errands map[string][]string) []secret.Copy {
-	listener := map[string]bool{}
-	for _, c := range copies {
-		if c.Binding.Model != "" && (c.LLM == nil || c.LLM.Direct == nil) {
-			listener[c.Bot] = true
-		}
-	}
 	all := slices.Clone(copies)
 	for _, c := range copies {
-		if c.LLM == nil || c.LLM.Direct == nil || listener[c.Bot] {
+		if c.LLM == nil || c.LLM.Direct == nil {
 			continue
 		}
 		for _, errand := range errands[c.Bot] {

@@ -128,6 +128,16 @@ func TestStartCloud_GoesThroughTheEnvironmentsProxyAndTrustsItsRoots(t *testing.
 	require.NotNil(t, got)
 	assert.Equal(t, "/v1/projects/p/models/m@1:streamRawPredict", got.RequestURI)
 	assert.Equal(t, "Bearer garam-secret-placeholder", got.Header.Get("Authorization"))
+
+	// A workspace that names no roots of its own goes the same way.
+	t.Setenv("SSL_CERT_FILE", "")
+	asked = ""
+	p, err = StartCloud("https://example.com/v1", key, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	t.Cleanup(p.Close)
+	code, _ = ask()
+	assert.Equal(t, http.StatusBadGateway, code, "the system's roots do not vouch for it")
+	assert.Equal(t, "CONNECT example.com:443", asked)
 }
 
 // unrelatedRoot is the certificate of a CA of no server here.

@@ -85,7 +85,7 @@ func TestRead_AnswersNoneWhereItIsNotWhole(t *testing.T) {
 		"no region of Vertex AI":        strings.Replace(vertex, "global", "evil.example/", 1),
 		"no project":                    strings.Replace(vertex, "our-project", "../other", 1),
 		"no model of a path":            strings.Replace(vertex, "claude-haiku-4-5@", "a/b", 1),
-		"two clouds":                    strings.Replace(vertex, `"env": {`, `"env": {"CLAUDE_CODE_USE_BEDROCK": "1",`, 1),
+		"two clouds":                    strings.Replace(vertex, `"env": {`, `"env": {"CLAUDE_CODE_USE_BEDROCK": "1", "AWS_REGION": "eu-west-1",`, 1),
 		"an address and not a resource": strings.Replace(whole, "ANTHROPIC_FOUNDRY_RESOURCE", "OTHER_NAME", 1),
 	} {
 		t.Run(name, func(t *testing.T) {

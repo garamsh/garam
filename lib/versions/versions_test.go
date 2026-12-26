@@ -20,7 +20,7 @@ import (
 var made = time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
 
 func TestCompare_OrdersACandidateBeforeItsRelease(t *testing.T) {
-	order := []string{"0.0.0-0", "0.0.0-dev", "0.1.0-rc.2", "0.1.0-rc.10", "0.1.0", "0.2.0", "0.10.0"}
+	order := []string{"0.0.0-0", "0.0.0-dev", "0.1.0-rc.2", "0.1.0-rc.10", "0.1.0", "0.1.6", "0.2.0-dev.1", "0.2.0-rc.1", "0.2.0", "0.10.0"}
 	for i, a := range order {
 		assert.True(t, versions.Valid(a), a)
 		for j, b := range order {

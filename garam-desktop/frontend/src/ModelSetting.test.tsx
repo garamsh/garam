@@ -149,7 +149,7 @@ test("offers an opencode bot the models of each provider's key it was given, and
     kind: SecretKind.KindModel,
     provider,
     allowedModels: [model],
-    limits: { requestsPerMinute: 0, tokensPerDay: 0 },
+    limits: { tokensPerDay: 0 },
     sites: [],
     uses: [{ bot, usage: [], spent: false }],
     unread: false,

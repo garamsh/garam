@@ -44,11 +44,11 @@ export function AccountMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={t("account.account")}
-        className="flex h-9 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left transition-colors hover:bg-sidebar-accent"
+        className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left transition-colors hover:bg-sidebar-accent"
       >
         <span
           aria-hidden
-          className="flex size-6 shrink-0 items-center justify-center rounded-full border bg-background text-caption font-normal uppercase"
+          className="flex aspect-square min-w-6 shrink-0 items-center justify-center rounded-full border bg-background px-1 text-caption leading-none font-normal uppercase"
         >
           {[...(person?.name ?? "")][0]}
         </span>

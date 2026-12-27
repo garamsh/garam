@@ -443,7 +443,7 @@ func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, fmt.Errorf("%w: %v", ErrInvalidRequest, err))
 		return
 	}
-	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment, given.Files, given.Suggest)
+	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -532,18 +532,18 @@ func (h *handler) forgetMessages(w http.ResponseWriter, r *http.Request) {
 	// began after the Bot was seen idle.
 	release := h.svc.HoldTasks(name)
 	defer release()
-	runs, mayRun, err := h.svc.EndForgottenMessages(name, request.IDs)
+	forgotten, err := h.svc.EndForgottenMessages(name, request.IDs)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
 	kept := ""
-	if len(runs) > 0 {
+	if len(forgotten.Runs) > 0 {
 		if h.records == nil {
 			h.fail(w, r, fmt.Errorf("%w: this place removes no task's records", ErrNotKept))
 			return
 		}
-		if kept, err = h.records.Forget(r.Context(), name, runs, mayRun); err != nil {
+		if kept, err = h.records.Forget(r.Context(), name, forgotten); err != nil {
 			h.fail(w, r, err)
 			return
 		}

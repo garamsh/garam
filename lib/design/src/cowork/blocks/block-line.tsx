@@ -244,7 +244,7 @@ export function BlockLine({
               onChange={toggle}
               disabled={readOnly}
               aria-label={plain(b.text) || t("block.todo")}
-              className="size-4 accent-primary"
+              className="size-4 accent-brand"
             />
           </label>
           {text}

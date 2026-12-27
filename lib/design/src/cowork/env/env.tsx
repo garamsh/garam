@@ -61,6 +61,11 @@ interface ScreenEnv {
   // `people` holds every member of the organization, so a person not
   // among them has left it.
   everyMember?: boolean;
+  // Who a page may name and is never offered.
+  others?: Person[];
+  // What a bot among neither is called, given where every bot of the
+  // organization was read.
+  formerBot?: string;
   teams: Team[];
   design?: Design;
   // The app's port, for what @ and # offer; without it they are letters.
@@ -136,20 +141,26 @@ export const useDesign = () => useEnv().design ?? DEFAULT_DESIGN;
 
 // An account's GRN, which a page keeps after the person left.
 const PERSON = /^grn:[^/]+\/iam\/user\//;
+const BOT = /^grn:[^/]+\/iam\/bot\//;
 
-// The name of a person, a bot or a team. A person who left is said as
-// that; any other ID nobody knows shows as it is.
+// The name of a person, a bot or a team. A person who left and a bot
+// that was removed are said as that; any other ID nobody knows shows as
+// it is.
 export function useName() {
-  const { people, teams, everyMember, t } = useEnv();
+  const { teams, everyMember, formerBot, t } = useEnv();
+  const person = usePerson();
   return (id: string) =>
-    people.find((p) => p.id === id)?.name ??
+    person(id)?.name ??
     teams.find((x) => x.id === id)?.name ??
-    (everyMember && PERSON.test(id) ? t("formerMember") : id);
+    (everyMember && PERSON.test(id)
+      ? t("formerMember")
+      : ((BOT.test(id) ? formerBot : undefined) ?? id));
 }
 
 export function usePerson() {
-  const { people } = useEnv();
-  return (id: string) => people.find((p) => p.id === id);
+  const { people, others } = useEnv();
+  return (id: string) =>
+    people.find((p) => p.id === id) ?? others?.find((p) => p.id === id);
 }
 
 // A person's colour, so a person reads as a colleague beside a bot's
@@ -196,9 +207,9 @@ export function Face({
   return (
     <span
       aria-hidden
-      style={{ width: size, height: size, fontSize: size * 0.55 }}
+      style={{ minWidth: size, fontSize: size * 0.55 }}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
+        "inline-flex aspect-square shrink-0 items-center justify-center rounded-full px-0.5 leading-none font-semibold",
         tint(id),
       )}
     >

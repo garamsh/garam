@@ -286,7 +286,7 @@ test-acp-engines:
 # in the host sandbox: it renews, signs in and says whose a login is against a stand-in of its provider,
 # so the run needs no login and sends nothing off the machine. It needs bubblewrap, and is not part of
 # `make ci`: it pulls the package. The lock and the exit it tests are Claude Code's own, so a new version
-# is taken here first. Codex's cases skip.
+# is taken here first. Codex's cases skip. A chat that goes on from turn to turn (ADR 0141) is run here too.
 LOGIN_ENGINE = $(CURDIR)/.cache/login-engine
 LOGIN_ENGINE_VERSION = 2.1.354
 # The package of the program itself for this machine, and the SHA-512 of its archive, which npm names as

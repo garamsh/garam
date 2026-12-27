@@ -160,6 +160,8 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0134` — What of garam's own skill a bot must act on stands in its instructions, and asking in the chat is a tool always sent
 - `0137` — Claude Code signs in to a Claude Console account without an API key, by the request its own SDK sends, and runs on the Microsoft Foundry resource the person's own settings name, as on a model key (adds to 0109, 0096)
 - `0138` — A bot is given no engine folder of the person's, and opencode runs on a model key alone (changes 0109 decisions 9, 13 and 21, and 0099's profile of opencode)
+- `0140` — A workspace the cluster cannot serve as declared reads AdapterUnavailable, and not waiting
+- `0141` — A chat on a PC is one conversation its client names, and one that cannot go on begins from what the client remembers
 
 ### Modules
 

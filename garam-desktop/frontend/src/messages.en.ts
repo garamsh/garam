@@ -134,6 +134,8 @@ export const en = {
     "Waiting: this bot runs on a model key alone. Choose its model and give it that model’s key",
   "transcript.engineUnanswered": "The AI is not answering. Checking again",
   "transcript.restarted": "Started again",
+  "transcript.forgot":
+    "The bot no longer remembers the older part of this chat",
   "transcript.movedTo": "Switched to {account}",
   "transcript.usageLimit": "Usage limit reached. Waiting for it to end",
   "transcript.usageLimitUntil": "Usage limit reached. Goes on: {time}",

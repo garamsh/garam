@@ -49,6 +49,7 @@ import {
 } from "@garam/design/hooks/use-handed";
 import { forgetHeld, useHeldScroll } from "@garam/design/hooks/use-held";
 import { cn } from "@garam/design/lib/utils";
+import { MenuEntry } from "@garam/design/menu/entry";
 import { MenuProvider } from "@garam/design/menu/env";
 import { Button } from "@garam/design/ui/button";
 import { FolderIcon } from "lucide-react";
@@ -916,30 +917,27 @@ function SpaceCowork({
             )}
           >
             {space === "" && pinned.length > 0 && (
-              <section aria-label={t("cowork.pinned")}>
-                <h2 className="px-2 text-xs text-muted-foreground">
-                  {t("cowork.pinned")}
-                </h2>
-                <ul>
-                  {pinned.map((p) => {
-                    const Icon = kindIcon(port.stored(p.id)?.kind);
-                    return (
-                      <li key={p.id}>
-                        <button
-                          type="button"
-                          onClick={() => go(p.id)}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted"
-                        >
-                          <Icon aria-hidden className="size-4 shrink-0" />
-                          <span className="truncate">
-                            {p.title || t("cowork.untitled")}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
+              <MenuProvider env={menuEnv}>
+                <section aria-label={t("cowork.pinned")}>
+                  <p
+                    aria-hidden
+                    className="mt-3 flex min-h-8 items-center px-3 text-xs font-[550] text-muted-foreground select-none"
+                  >
+                    {t("cowork.pinned")}
+                  </p>
+                  <ul className="flex flex-col">
+                    {pinned.map((p) => (
+                      <MenuEntry
+                        key={p.id}
+                        icon={kindIcon(port.stored(p.id)?.kind)}
+                        label={p.title || t("cowork.untitled")}
+                        onSelect={() => go(p.id)}
+                        page
+                      />
+                    ))}
+                  </ul>
+                </section>
+              </MenuProvider>
             )}
             {listed(
               <PageTree

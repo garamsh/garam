@@ -29,7 +29,7 @@ const chip =
 export const OrgMark = ({ org }: { org: { id: string; name: string } }) => (
   <span
     aria-hidden
-    className={`flex size-3.5 shrink-0 items-center justify-center rounded-sm text-badge font-semibold uppercase ${orgColor(org.id)}`}
+    className={`flex aspect-square min-w-3.5 shrink-0 items-center justify-center rounded-sm px-0.5 text-badge font-semibold uppercase ${orgColor(org.id)}`}
   >
     {[...org.name][0]}
   </span>

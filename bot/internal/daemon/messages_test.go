@@ -24,7 +24,7 @@ func TestAGivenMessageReachesTheInboxAndTakingItLeavesNothingToRunAndItsIdentifi
 	putBot(t, svc, "mira", "", "Game Lead")
 	inbox := filepath.Join(daemon.InboxDir(f.opts.StateDir), "mira", "task-1")
 
-	_, err := svc.GiveMessage("mira", "task-1", "hello", nil, nil, false)
+	_, err := svc.GiveMessage("mira", "task-1", v1alpha1.NewMessage{Content: "hello"})
 	require.NoError(t, err)
 	content, err := os.ReadFile(inbox)
 	require.NoError(t, err)
@@ -40,7 +40,7 @@ func TestAGivenMessageReachesTheInboxAndTakingItLeavesNothingToRunAndItsIdentifi
 	svc = f.start(t)
 	_, err = svc.Message("mira", "task-1")
 	assert.ErrorIs(t, err, daemon.ErrNotFound)
-	_, err = svc.GiveMessage("mira", "task-1", "again", nil, nil, false)
+	_, err = svc.GiveMessage("mira", "task-1", v1alpha1.NewMessage{Content: "again"})
 	assert.ErrorIs(t, err, daemon.ErrMessageHeld)
 	assert.NoFileExists(t, inbox)
 }
@@ -49,7 +49,7 @@ func TestAStartDropsARecordWhoseMessageNeverReachedTheInbox(t *testing.T) {
 	f := newFixture(t)
 	svc := f.start(t)
 	putBot(t, svc, "mira", "", "Game Lead")
-	_, err := svc.GiveMessage("mira", "kept", "hello", nil, nil, false)
+	_, err := svc.GiveMessage("mira", "kept", v1alpha1.NewMessage{Content: "hello"})
 	require.NoError(t, err)
 	records := botpkg.NewMessageRecords(filepath.Join(daemon.MessagesDir(f.opts.StateDir), "mira"))
 	require.NoError(t, records.Create("lost", time.Now()))
@@ -72,11 +72,11 @@ func TestMessageEnvironment_IsTheGivenMessagesAloneAndForgottenWhenItsTaskIsDone
 	putBot(t, svc, "mira", "", "Game Lead")
 	putBot(t, svc, "noa", "", "Game Lead")
 
-	_, err := svc.GiveMessage("mira", "task-1", "hello", map[string]string{"API_KEY": envValue}, nil, false)
+	_, err := svc.GiveMessage("mira", "task-1", v1alpha1.NewMessage{Content: "hello", Environment: map[string]string{"API_KEY": envValue}})
 	require.NoError(t, err)
-	_, err = svc.GiveMessage("mira", "task-2", "hello", nil, nil, false)
+	_, err = svc.GiveMessage("mira", "task-2", v1alpha1.NewMessage{Content: "hello"})
 	require.NoError(t, err)
-	_, err = svc.GiveMessage("noa", "task-1", "hello", nil, nil, false)
+	_, err = svc.GiveMessage("noa", "task-1", v1alpha1.NewMessage{Content: "hello"})
 	require.NoError(t, err)
 
 	assert.Equal(t, map[string]string{"API_KEY": envValue}, environment(t, svc, "mira", "task-1"))
@@ -98,17 +98,17 @@ func TestMessageEnvironment_IsForgottenWhenTheMessageIsTakenOrTheBotDeleted(t *t
 	putBot(t, svc, "mira", "", "Game Lead")
 	env := map[string]string{"API_KEY": envValue}
 
-	_, err := svc.GiveMessage("mira", "task-1", "hello", env, nil, false)
+	_, err := svc.GiveMessage("mira", "task-1", v1alpha1.NewMessage{Content: "hello", Environment: env})
 	require.NoError(t, err)
 	records := botpkg.NewMessageRecords(filepath.Join(daemon.MessagesDir(f.opts.StateDir), "mira"))
 	require.NoError(t, records.Finish("task-1", agent.OutcomeCompleted, "hi", time.Now()))
 	require.NoError(t, svc.TakeMessage("mira", "task-1"))
-	_, err = svc.GiveMessage("mira", "task-1", "again", nil, nil, false)
+	_, err = svc.GiveMessage("mira", "task-1", v1alpha1.NewMessage{Content: "again"})
 	require.ErrorIs(t, err, daemon.ErrMessageHeld)
 	_, err = svc.MessageEnvironment("mira", "task-1")
 	assert.ErrorIs(t, err, daemon.ErrMessageDone, "a taken message runs no more")
 
-	_, err = svc.GiveMessage("mira", "task-2", "hello", env, nil, false)
+	_, err = svc.GiveMessage("mira", "task-2", v1alpha1.NewMessage{Content: "hello", Environment: env})
 	require.NoError(t, err)
 	require.NoError(t, svc.DeleteObject(v1alpha1.KindBot, "mira", "", daemon.Precondition{}))
 	putBot(t, svc, "mira", "", "Game Lead")
@@ -120,7 +120,7 @@ func TestMessageEnvironment_IsHeldInMemoryAloneAndARestartLosesIt(t *testing.T) 
 	svc := f.start(t)
 	putBot(t, svc, "mira", "", "Game Lead")
 
-	_, err := svc.GiveMessage("mira", "task-1", "hello", map[string]string{"API_KEY": envValue}, nil, false)
+	_, err := svc.GiveMessage("mira", "task-1", v1alpha1.NewMessage{Content: "hello", Environment: map[string]string{"API_KEY": envValue}})
 	require.NoError(t, err)
 	_, err = svc.Message("mira", "task-1")
 	require.NoError(t, err)
@@ -155,7 +155,7 @@ func TestGiveMessage_RefusesAnEnvironmentBreakingItsRulesNamingNoValue(t *testin
 		"a value holding a NUL":  {"API_KEY": envValue + "\x00"},
 		"a value past the bound": {"API_KEY": envValue + strings.Repeat("x", agent.MaxEnvironmentBytes)},
 	} {
-		_, err := svc.GiveMessage("mira", "task-1", "hello", env, nil, false)
+		_, err := svc.GiveMessage("mira", "task-1", v1alpha1.NewMessage{Content: "hello", Environment: env})
 		require.ErrorIs(t, err, daemon.ErrInvalidRequest, label)
 		assert.NotContains(t, err.Error(), envValue, label)
 		_, err = svc.Message("mira", "task-1")
@@ -173,7 +173,7 @@ func TestMessageFiles_AreKeptInTheStateDirectoryAcrossARestartAndDroppedWithTheM
 		{Name: "data.bin", Data: []byte{0, 1, 2}},
 	}
 
-	_, err := svc.GiveMessage("mira", "task-1", "hello", nil, files, false)
+	_, err := svc.GiveMessage("mira", "task-1", v1alpha1.NewMessage{Content: "hello", Files: files})
 	require.NoError(t, err)
 	dir := filepath.Join(daemon.AttachmentsDir(f.opts.StateDir), "mira", "task-1")
 	info, err := os.Stat(filepath.Join(dir, "0"))
@@ -210,7 +210,7 @@ func TestMessageFiles_TakingTheMessageOrDeletingTheBotDropsThem(t *testing.T) {
 	putBot(t, svc, "mira", "", "Game Lead")
 	files := []v1alpha1.MessageFile{{Name: "a.txt", Data: []byte("a")}}
 	for _, id := range []string{"task-1", "task-2"} {
-		_, err := svc.GiveMessage("mira", id, "hello", nil, files, false)
+		_, err := svc.GiveMessage("mira", id, v1alpha1.NewMessage{Content: "hello", Files: files})
 		require.NoError(t, err)
 	}
 	records := botpkg.NewMessageRecords(filepath.Join(daemon.MessagesDir(f.opts.StateDir), "mira"))
@@ -227,7 +227,7 @@ func TestMessageFiles_AStartDropsFilesNoMessageHolds(t *testing.T) {
 	f := newFixture(t)
 	svc := f.start(t)
 	putBot(t, svc, "mira", "", "Game Lead")
-	_, err := svc.GiveMessage("mira", "task-1", "hello", nil, []v1alpha1.MessageFile{{Name: "a.txt", Data: []byte("a")}}, false)
+	_, err := svc.GiveMessage("mira", "task-1", v1alpha1.NewMessage{Content: "hello", Files: []v1alpha1.MessageFile{{Name: "a.txt", Data: []byte("a")}}})
 	require.NoError(t, err)
 	orphan := filepath.Join(daemon.AttachmentsDir(f.opts.StateDir), "mira", "task-9")
 	require.NoError(t, os.MkdirAll(orphan, 0o700))
@@ -255,7 +255,7 @@ func TestGiveMessage_RefusesFilesBreakingMSG10NamingNoNameOrContent(t *testing.T
 		"a repeated name": {{Name: marker, Data: []byte("a")}, {Name: marker, Data: []byte("b")}},
 		"a file too big":  {{Name: marker, Data: make([]byte, v1alpha1.MaxFileBytes+1)}},
 	} {
-		_, err := svc.GiveMessage("mira", "task-1", "hello", nil, files, false)
+		_, err := svc.GiveMessage("mira", "task-1", v1alpha1.NewMessage{Content: "hello", Files: files})
 		require.ErrorIs(t, err, daemon.ErrInvalidRequest, label)
 		assert.NotContains(t, err.Error(), marker, "%s: the refusal names neither name nor content", label)
 	}
@@ -268,20 +268,20 @@ func TestEndForgottenMessages_EndsAWaitingMessageAndAnswersItsRuns(t *testing.T)
 	f := newFixture(t)
 	svc := f.start(t)
 	putBot(t, svc, "mira", "", "Game Lead")
-	_, err := svc.GiveMessage("mira", "task-1", "hello", nil, nil, false)
+	_, err := svc.GiveMessage("mira", "task-1", v1alpha1.NewMessage{Content: "hello"})
 	require.NoError(t, err)
 
-	runs, mayRun, err := svc.EndForgottenMessages("mira", []string{"task-1"})
+	forgotten, err := svc.EndForgottenMessages("mira", []string{"task-1"})
 
 	require.NoError(t, err)
-	assert.False(t, mayRun, "a task never given runs nowhere")
-	assert.Contains(t, runs, "task-1")
+	assert.False(t, forgotten.MayRun, "a task never given runs nowhere")
+	assert.Contains(t, forgotten.Runs, "task-1")
 	ended, err := svc.Message("mira", "task-1")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.MessageDone, ended.State, "no task of it begins while its records go")
-	never, _, err := svc.EndForgottenMessages("mira", []string{"task-2"})
+	never, err := svc.EndForgottenMessages("mira", []string{"task-2"})
 	require.NoError(t, err)
-	assert.Empty(t, never)
+	assert.Empty(t, never.Runs)
 }
 
 func environment(t *testing.T, svc daemon.Service, bot, id string) map[string]string {
@@ -297,28 +297,28 @@ func TestEndForgottenMessages_AStoppedTaskMayRunUntilALaterOneHasRunToItsEnd(t *
 	putBot(t, svc, "mira", "", "Game Lead")
 	records := botpkg.NewMessageRecords(filepath.Join(daemon.MessagesDir(f.opts.StateDir), "mira"))
 	for _, id := range []string{"stopped", "later"} {
-		_, err := svc.GiveMessage("mira", id, "hello", nil, nil, false)
+		_, err := svc.GiveMessage("mira", id, v1alpha1.NewMessage{Content: "hello"})
 		require.NoError(t, err)
 	}
 	environment(t, svc, "mira", "stopped")
 	require.NoError(t, records.Finish("stopped", agent.OutcomeStopped, "", time.Unix(0, 0)))
 
-	_, mayRun, err := svc.EndForgottenMessages("mira", []string{"stopped"})
+	forgotten, err := svc.EndForgottenMessages("mira", []string{"stopped"})
 	require.NoError(t, err)
-	assert.True(t, mayRun, "a stop is no proof that the run returned")
+	assert.True(t, forgotten.MayRun, "a stop is no proof that the run returned")
 
 	environment(t, svc, "mira", "later")
 	require.NoError(t, records.Finish("later", agent.OutcomeCompleted, "hi", time.Now()))
 
-	_, mayRun, err = svc.EndForgottenMessages("mira", []string{"stopped"})
+	forgotten, err = svc.EndForgottenMessages("mira", []string{"stopped"})
 	require.NoError(t, err)
-	assert.False(t, mayRun)
+	assert.False(t, forgotten.MayRun)
 }
 
 func TestEndForgottenMessages_EndsATaskInHandAndAPendingStopThenCompletes(t *testing.T) {
 	svc := newFixture(t).start(t)
 	putBot(t, svc, "mira", "", "Game Lead")
-	_, err := svc.GiveMessage("mira", "task-1", "hello", nil, nil, false)
+	_, err := svc.GiveMessage("mira", "task-1", v1alpha1.NewMessage{Content: "hello"})
 	require.NoError(t, err)
 	svc.SetHost(v1alpha1.HostRunning, "child-1", "")
 	environment(t, svc, "mira", "task-1")
@@ -327,10 +327,10 @@ func TestEndForgottenMessages_EndsATaskInHandAndAPendingStopThenCompletes(t *tes
 	require.NoError(t, err)
 	require.True(t, stopping.Stopping)
 
-	_, mayRun, err := svc.EndForgottenMessages("mira", []string{"task-1"})
+	forgotten, err := svc.EndForgottenMessages("mira", []string{"task-1"})
 
 	require.NoError(t, err)
-	assert.True(t, mayRun, "the adapter may run it still")
+	assert.True(t, forgotten.MayRun, "the adapter may run it still")
 	ended, err := svc.Message("mira", "task-1")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.MessageDone, ended.State)
@@ -344,7 +344,7 @@ func TestHoldTasks_NoMessageOfTheBotBeginsATaskWhileHeld(t *testing.T) {
 	svc := newFixture(t).start(t)
 	for _, name := range []string{"mira", "noor"} {
 		putBot(t, svc, name, "", "Game Lead")
-		_, err := svc.GiveMessage(name, "task-1", "hello", nil, nil, false)
+		_, err := svc.GiveMessage(name, "task-1", v1alpha1.NewMessage{Content: "hello"})
 		require.NoError(t, err)
 	}
 
@@ -366,9 +366,9 @@ func TestTakeSuggestion_AnswersItWithTheDoneMessageThatAskedAndKeepsItInMemoryAl
 	putBot(t, svc, "mira", "", "Game Lead")
 	svc.SetHost(v1alpha1.HostRunning, "instance-1", "")
 	instance := "instance-1"
-	_, err := svc.GiveMessage("mira", "asked", "hello", nil, nil, true)
+	_, err := svc.GiveMessage("mira", "asked", v1alpha1.NewMessage{Content: "hello", Suggest: true})
 	require.NoError(t, err)
-	_, err = svc.GiveMessage("mira", "unasked", "hello", nil, nil, false)
+	_, err = svc.GiveMessage("mira", "unasked", v1alpha1.NewMessage{Content: "hello"})
 	require.NoError(t, err)
 
 	for _, id := range []string{"asked", "unasked", "never-given"} {
@@ -416,22 +416,121 @@ func TestTakeSuggestion_IsDroppedWithItsMessageAndItsBot(t *testing.T) {
 	}
 	give := func(id string) {
 		t.Helper()
-		_, err := svc.GiveMessage("mira", id, "hello", nil, nil, true)
+		_, err := svc.GiveMessage("mira", id, v1alpha1.NewMessage{Content: "hello", Suggest: true})
 		require.NoError(t, err)
 		require.NoError(t, svc.TakeSuggestion("instance-1", "mira", id, hosting.Suggestion{Text: said}))
 	}
 
 	give("forgotten")
-	_, _, err := svc.EndForgottenMessages("mira", []string{"forgotten"})
+	_, err := svc.EndForgottenMessages("mira", []string{"forgotten"})
 	require.NoError(t, err)
 	assert.Empty(t, daemon.HeldSuggestion(svc, "mira", "forgotten"), "an ended message keeps it")
 
 	give("deleted")
 	require.NoError(t, svc.DeleteObject(v1alpha1.KindBot, "mira", "", daemon.Precondition{}))
 	putBot(t, svc, "mira", "", "Game Lead")
-	_, err = svc.GiveMessage("mira", "deleted", "hello", nil, nil, true)
+	_, err = svc.GiveMessage("mira", "deleted", v1alpha1.NewMessage{Content: "hello", Suggest: true})
 	require.NoError(t, err)
 	records := botpkg.NewMessageRecords(filepath.Join(daemon.MessagesDir(f.opts.StateDir), "mira"))
 	require.NoError(t, records.Finish("deleted", agent.OutcomeCompleted, "hi", time.Now()))
 	assert.Empty(t, held("deleted"), "a deleted Bot's is kept")
+}
+
+// conversation is a chat's name as a client makes one.
+const conversation = "KRUGKIDROVUWG2ZAMJZG653OEB"
+
+func TestGiveMessage_AMessagesConversationIsKeptAndWhatWasSaidEarlierGoesWithItsEnd_MSG16(t *testing.T) {
+	f := newFixture(t)
+	svc := f.start(t)
+	putBot(t, svc, "mira", "", "Game Lead")
+	records := botpkg.NewMessageRecords(filepath.Join(daemon.MessagesDir(f.opts.StateDir), "mira"))
+	_, err := svc.GiveMessage("mira", "one", v1alpha1.NewMessage{Content: "hello", Conversation: conversation, Earlier: "the word is plum"})
+	require.NoError(t, err)
+
+	record, err := records.Get("one")
+	require.NoError(t, err)
+	assert.Equal(t, conversation, record.Conversation)
+	assert.Equal(t, "the word is plum", record.Earlier)
+	require.NoError(t, records.StartedConversation("one"))
+	waiting, err := svc.Message("mira", "one")
+	require.NoError(t, err)
+	assert.True(t, waiting.ConversationStarted)
+
+	require.NoError(t, records.Finish("one", agent.OutcomeCompleted, "hi", time.Now()))
+	require.NoError(t, svc.TakeMessage("mira", "one"))
+
+	record, err = records.Get("one")
+	require.NoError(t, err)
+	assert.Empty(t, record.Earlier, "the words go once nothing needs them")
+	assert.Equal(t, conversation, record.Conversation, "forgetting the message must still find it")
+}
+
+func TestGiveMessage_RefusesAConversationThatIsNone_MSG16(t *testing.T) {
+	svc := newFixture(t).start(t)
+	putBot(t, svc, "mira", "", "Game Lead")
+	for label, given := range map[string]v1alpha1.NewMessage{
+		"a short name":                 {Content: "a", Conversation: "short"},
+		"a path":                       {Content: "a", Conversation: "../../../../../etc/passwd"},
+		"earlier and no conversation":  {Content: "a", Earlier: "the word is plum"},
+		"more than may be said before": {Content: "a", Conversation: conversation, Earlier: strings.Repeat("a", agent.MaxEarlierBytes+1)},
+	} {
+		_, err := svc.GiveMessage("mira", "one", given)
+		assert.ErrorIs(t, err, daemon.ErrInvalidRequest, label)
+	}
+	_, err := svc.Message("mira", "one")
+	assert.ErrorIs(t, err, daemon.ErrNotFound)
+}
+
+func TestEndForgottenMessages_AMessagesConversationGoesWhole_MSG16(t *testing.T) {
+	f := newFixture(t)
+	svc := f.start(t)
+	putBot(t, svc, "mira", "", "Game Lead")
+	records := botpkg.NewMessageRecords(filepath.Join(daemon.MessagesDir(f.opts.StateDir), "mira"))
+	give := func(id, conversation, earlier string) {
+		_, err := svc.GiveMessage("mira", id, v1alpha1.NewMessage{Content: "hello", Conversation: conversation, Earlier: earlier})
+		require.NoError(t, err)
+	}
+	give("taken", conversation, "")
+	require.NoError(t, records.Finish("taken", agent.OutcomeCompleted, "hi", time.Now()))
+	require.NoError(t, svc.TakeMessage("mira", "taken"))
+	give("waits", conversation, "the word is plum")
+	give("another", "another-"+conversation, "the word is pear")
+	give("alone", "", "")
+
+	forgotten, err := svc.EndForgottenMessages("mira", []string{"taken", "alone"})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{conversation}, forgotten.Conversations, "a message taken before still names it")
+	assert.False(t, forgotten.MayRun)
+	waits, err := records.Get("waits")
+	require.NoError(t, err)
+	assert.Empty(t, waits.Outcome, "the turn itself is not forgotten")
+	assert.Empty(t, waits.Earlier, "what it carries may be the words that go")
+	other, err := records.Get("another")
+	require.NoError(t, err)
+	assert.Equal(t, "the word is pear", other.Earlier)
+}
+
+func TestEndForgottenMessages_AnotherTurnThatMayRunIsSeenToEndFirst_MSG16(t *testing.T) {
+	f := newFixture(t)
+	svc := f.start(t)
+	putBot(t, svc, "mira", "", "Game Lead")
+	records := botpkg.NewMessageRecords(filepath.Join(daemon.MessagesDir(f.opts.StateDir), "mira"))
+	for _, id := range []string{"done", "running"} {
+		_, err := svc.GiveMessage("mira", id, v1alpha1.NewMessage{Content: "hello", Conversation: conversation})
+		require.NoError(t, err)
+		environment(t, svc, "mira", id)
+		if id == "done" {
+			require.NoError(t, records.Finish("done", agent.OutcomeCompleted, "hi", time.Now()))
+		}
+	}
+
+	forgotten, err := svc.EndForgottenMessages("mira", []string{"done"})
+	require.NoError(t, err)
+	assert.True(t, forgotten.MayRun, "a turn that writes the record is stopped before the record goes")
+
+	svc.SetHost(v1alpha1.HostRunning, "child-1", "")
+	require.NoError(t, svc.ReportTask("child-1", "mira", "t-1", hosting.Task{Summary: "hello", Message: "running"}))
+	_, err = svc.EndForgottenMessages("mira", []string{"done"})
+	assert.ErrorIs(t, err, daemon.ErrNotKept, "one in hand is not cut")
 }

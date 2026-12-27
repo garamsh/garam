@@ -3,7 +3,7 @@
 // written.
 
 export const chatHead =
-  "flex h-18 shrink-0 items-center gap-3 border-b px-8 max-md:h-15 max-md:gap-2 max-md:pr-1.5 max-md:pl-0";
+  "flex min-h-18 shrink-0 items-center gap-3 border-b px-8 max-md:min-h-15 max-md:gap-2 max-md:pr-1.5 max-md:pl-0";
 
 // The face of whom the chat is with, in its head.
 export const CHAT_FACE = 38;

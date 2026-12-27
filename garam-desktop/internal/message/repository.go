@@ -58,9 +58,26 @@ type Repository interface {
 	// DeleteMessages deletes the messages ids with their files, tasks and
 	// tool uses, in one step.
 	DeleteMessages(ctx context.Context, ids []string) error
-	// ForgetChat drops the settings of the chat with, where nothing is
-	// left of it.
+	// ForgetChat drops the conversation of the chat with, so that the
+	// next message begins another, and its settings where nothing is left
+	// of it.
 	ForgetChat(ctx context.Context, with string) error
+	// ChatConversation answers the name of the conversation the owner's
+	// chat with bot is, which is fresh where it has none yet and where no
+	// message of the chat was given under the one it has.
+	ChatConversation(ctx context.Context, bot, fresh string) (string, error)
+	// Turns answers the latest messages of the owner's chat with bot
+	// before the message before, at most limit, the latest first: what
+	// the owner wrote there themselves and what the bot said in the tasks
+	// of it, and nothing an automation or a request from outside brought.
+	Turns(ctx context.Context, bot, before string, limit int) ([]Message, error)
+	// TurnOf keeps that the task id is a turn of conversation, and that
+	// the bot forgets some of the chat if the conversation begins anew
+	// with it: cut says that not all is given again, and it held more
+	// where the last turn done went on with one before it.
+	TurnOf(ctx context.Context, id, conversation string, cut bool) error
+	// Began keeps that the conversation of the task id began with it.
+	Began(ctx context.Context, id string) error
 	// Held answers the held messages, in order.
 	Held(ctx context.Context) ([]Message, error)
 	// Release sends the held message id, which wakes nobody. It reports

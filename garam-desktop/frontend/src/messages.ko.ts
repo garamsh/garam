@@ -135,6 +135,7 @@ export const ko: Record<Word, string> = {
     "모델 키로만 일하는 봇이라 기다리고 있습니다. 모델을 고르고 그 모델의 키를 주세요",
   "transcript.engineUnanswered": "AI가 답하지 않아 다시 확인하고 있습니다",
   "transcript.restarted": "다시 시작함",
+  "transcript.forgot": "이 채팅의 오래된 부분은 봇이 더는 기억하지 못합니다",
   "transcript.movedTo": "{account} 계정으로 전환했습니다",
   "transcript.usageLimit": "사용 한도를 다 써서 기다리고 있습니다",
   "transcript.usageLimitUntil":

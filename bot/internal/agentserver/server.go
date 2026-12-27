@@ -265,9 +265,10 @@ func (a *Server) postTask(w http.ResponseWriter, r *http.Request, id string) {
 		refuse(w, http.StatusConflict, v1alpha1.CodeBusy, "task "+s.running+" runs")
 		return
 	}
-	// The environment is the running task's alone, never kept with the session's tasks (ENV-2).
+	// The environment and what was said earlier are the running task's alone, never kept with the
+	// session's tasks (ENV-2, CONV-4).
 	kept := task
-	kept.Environment = nil
+	kept.Environment, kept.Earlier = nil, ""
 	s.tasks[task.ID] = kept
 	s.running, s.settled = task.ID, false
 	ctx, stop := context.WithCancel(context.Background())

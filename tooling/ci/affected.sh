@@ -61,7 +61,7 @@ test -f "$table" || { echo "affected: $table not found — run from the reposito
 WORKSPACE_EXCLUDE='bot bot/api bot/operator'
 BOT_API=github.com/garamsh/garam/bot/api
 
-own_job=${AFFECTED_OWN_JOB:-garam-desktop garam-mobile}
+own_job=${AFFECTED_OWN_JOB:-garam-desktop garam-mobile garam-mobile/remote}
 
 fail() { echo "affected: $*" >&2; exit 1; }
 
@@ -180,6 +180,9 @@ sensitive() {
 	*draftkey* | *appkey* | *orgkey* | *runtimekey* | *apikey* | *privatekey* | *signingkey* | *servicekey* | *operatorkey* | \
 	 *crypt* | *seal* | *cert* | *redact*) return 0 ;;
 	*permission* | *access* | *approv* | *grant* | *policy* | *rbac*) return 0 ;;
+	# What the phone app signs and seals, and the hash of the library that
+	# does it.
+	garam-mobile/remote/lib/* | garam-mobile/remote/device/* | garam-mobile/remote/pubspec.yaml | garam-mobile/pubspec.lock) return 0 ;;
 	# Isolation.
 	*sandbox* | *isolat* | *egress* | *sluice* | *apparmor* | *capab* | *dockerfile*) return 0 ;;
 	*workspace* | *hostnet* | *harnessproxy* | *adapter* | bot/operator/*) return 0 ;;

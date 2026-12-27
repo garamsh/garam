@@ -4752,6 +4752,9 @@ type ChatBot struct {
 	// InstanceName What the organization calls the instance.
 	InstanceName string `json:"instanceName"`
 
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
+
 	// Name The name its declaration gives it.
 	Name string `json:"name"`
 
@@ -5365,6 +5368,9 @@ type Contact struct {
 
 	// Kind What an entry is. A member's bot is `bot`, though its address is its seat's.
 	Kind ContactKind `json:"kind"`
+
+	// Look How a bot is drawn, of a declared bot and of the bot in a seat. Absent where none was chosen, and where there is no bot.
+	Look *BotLook `json:"look,omitempty"`
 
 	// Match How it fits `q`, in a search with one. `close` holds half of what was asked or more in `about` and `teams`, as they are answered to this caller. `name` is called what was asked, which does not say that it does it: a name alone is never `close`. `loose` holds some of it.
 	Match *ContactMatch `json:"match,omitempty"`
@@ -12452,6 +12458,9 @@ type RenameBotJSONRequestBody = BotPatch
 // SetBotContactJSONRequestBody defines body for SetBotContact for application/json ContentType.
 type SetBotContactJSONRequestBody = BotContact
 
+// SetDeclaredBotLookJSONRequestBody defines body for SetDeclaredBotLook for application/json ContentType.
+type SetDeclaredBotLookJSONRequestBody = BotLook
+
 // CheckBotPermissionsJSONRequestBody defines body for CheckBotPermissions for application/json ContentType.
 type CheckBotPermissionsJSONRequestBody = BotPermissionCheckRequest
 
@@ -14441,6 +14450,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/events (the `ListBotEvents` operationId).
 	ListBotEvents(ctx context.Context, org Org, botSlug BotSlug, params *ListBotEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetDeclaredBotLookWithBody Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+	//
+	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+	SetDeclaredBotLookWithBody(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetDeclaredBotLook Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+	//
+	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+	SetDeclaredBotLook(ctx context.Context, org Org, botSlug BotSlug, body SetDeclaredBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CheckBotPermissionsWithBody Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 	//
@@ -21567,6 +21594,44 @@ func (c *Client) SetBotContact(ctx context.Context, org Org, botSlug BotSlug, bo
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/events (the `ListBotEvents` operationId).
 func (c *Client) ListBotEvents(ctx context.Context, org Org, botSlug BotSlug, params *ListBotEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotEventsRequest(c.Server, org, botSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetDeclaredBotLookWithBody Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+//
+// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+func (c *Client) SetDeclaredBotLookWithBody(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetDeclaredBotLookRequestWithBody(c.Server, org, botSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetDeclaredBotLook Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+//
+// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+func (c *Client) SetDeclaredBotLook(ctx context.Context, org Org, botSlug BotSlug, body SetDeclaredBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetDeclaredBotLookRequest(c.Server, org, botSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -36085,6 +36150,60 @@ func NewListBotEventsRequest(server string, org Org, botSlug BotSlug, params *Li
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewSetDeclaredBotLookRequest calls the generic SetDeclaredBotLook builder with application/json body
+func NewSetDeclaredBotLookRequest(server string, org Org, botSlug BotSlug, body SetDeclaredBotLookJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetDeclaredBotLookRequestWithBody(server, org, botSlug, "application/json", bodyReader)
+}
+
+// NewSetDeclaredBotLookRequestWithBody constructs an http.Request for the SetDeclaredBotLook method, with any body, and a specified content type
+func NewSetDeclaredBotLookRequestWithBody(server string, org Org, botSlug BotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/look"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -56092,6 +56211,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/events (the `ListBotEvents` operationId).
 	ListBotEventsWithResponse(ctx context.Context, org Org, botSlug BotSlug, params *ListBotEventsParams, reqEditors ...RequestEditorFn) (*ListBotEventsResponse, error)
 
+	// SetDeclaredBotLookWithBodyWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+	//
+	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+	SetDeclaredBotLookWithBodyWithResponse(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetDeclaredBotLookResponse, error)
+
+	// SetDeclaredBotLookWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+	//
+	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+	SetDeclaredBotLookWithResponse(ctx context.Context, org Org, botSlug BotSlug, body SetDeclaredBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDeclaredBotLookResponse, error)
+
 	// CheckBotPermissionsWithBodyWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 	//
 	// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
@@ -68169,6 +68306,82 @@ func (r ListBotEventsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListBotEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetDeclaredBotLookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotLook
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetDeclaredBotLookResponse) GetJSON200() *BotLook {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetDeclaredBotLookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetDeclaredBotLookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetDeclaredBotLookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetDeclaredBotLookResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -96744,6 +96957,36 @@ func (c *ClientWithResponses) ListBotEventsWithResponse(ctx context.Context, org
 	return ParseListBotEventsResponse(rsp)
 }
 
+// SetDeclaredBotLookWithBodyWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+//
+// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+func (c *ClientWithResponses) SetDeclaredBotLookWithBodyWithResponse(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetDeclaredBotLookResponse, error) {
+	rsp, err := c.SetDeclaredBotLookWithBody(ctx, org, botSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetDeclaredBotLookResponse(rsp)
+}
+
+// SetDeclaredBotLookWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+//
+// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+func (c *ClientWithResponses) SetDeclaredBotLookWithResponse(ctx context.Context, org Org, botSlug BotSlug, body SetDeclaredBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDeclaredBotLookResponse, error) {
+	rsp, err := c.SetDeclaredBotLook(ctx, org, botSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetDeclaredBotLookResponse(rsp)
+}
+
 // CheckBotPermissionsWithBodyWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 //
 // Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
@@ -110239,6 +110482,67 @@ func ParseListBotEventsResponse(rsp *http.Response) (*ListBotEventsResponse, err
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetDeclaredBotLookResponse parses an HTTP response from a SetDeclaredBotLookWithResponse call
+func ParseSetDeclaredBotLookResponse(rsp *http.Response) (*SetDeclaredBotLookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetDeclaredBotLookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotLook
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 

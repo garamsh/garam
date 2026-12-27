@@ -4742,6 +4742,51 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/look:
+    put:
+      operationId: setDeclaredBotLook
+      tags: [bot]
+      summary: >-
+        Set how a declared bot is drawn. Requires `iam:bot.read` in the
+        organization and `iam:bot.place` on the instance.
+      description: >-
+        Keeps the look a person chose for a bot the organization declares
+        on a cluster, so that every answer that shows the bot
+        (`listChatBots`, `listContacts`, `searchContacts`) draws the
+        same face. It is kept by garam and is no part of the
+        declaration, so setting it writes no generation and the bot is
+        not started again. It replaces the one kept, and nothing is
+        decided by it. It asks `iam:bot.read` in the organization and
+        `iam:bot.place` on the instance the bot is declared on. Unlike
+        writing the declaration, it does not ask whether the
+        installation may run a bot. A registered bot's look is its
+        owner's (`setBotLook`). A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotLook'
+      responses:
+        '200':
+          description: The look as kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotLook'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bots/{bot}/watch:
     get:
       operationId: watchBot
@@ -18925,6 +18970,11 @@ components:
         vacant:
           type: boolean
           description: True for a seat with no bot in it.
+        look:
+          $ref: '#/components/schemas/BotLook'
+          description: >-
+            How a bot is drawn, of a declared bot and of the bot in a seat.
+            Absent where none was chosen, and where there is no bot.
         accepts:
           type: array
           description: >-
@@ -25281,6 +25331,8 @@ components:
           description: What the organization calls the instance.
         ai:
           $ref: '#/components/schemas/BotAI'
+        look:
+          $ref: '#/components/schemas/BotLook'
         availability:
           $ref: '#/components/schemas/ChatBotAvailability'
     ChatBotAvailability:

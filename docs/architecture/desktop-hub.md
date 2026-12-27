@@ -1748,6 +1748,10 @@ signs.
 
 - The interface 12 releases that carry decision 8, which `bot/`'s ADRs
   decide.
+- How a bot uses the owner's cluster, containers and home services with
+  the sandbox kept. Nothing of it is built.
+  [ADR-0448](./adr/0448-a-bot-reaches-the-owners-cluster-containers-and-home-services-through-openings-the-owner-turns-on-and-garam-connects-outside-the-sandbox.md)
+  proposes openings the owner turns on for each bot.
 
 ## Decisions this rests on
 

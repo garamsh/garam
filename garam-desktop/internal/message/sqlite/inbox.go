@@ -154,7 +154,8 @@ func (r *Repository) RefusedMail(ctx context.Context, sender, recipient string) 
 
 // BegunOutside implements message.Repository.
 func (r *Repository) BegunOutside(ctx context.Context, chain string) (bool, error) {
-	n, err := r.count(ctx, "SELECT COUNT(*) FROM messages WHERE chain = ? AND marks & ? <> 0",
+	n, err := r.count(ctx, "SELECT COUNT(*) FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
+		"WHERE m.chain = ? AND (m.marks | COALESCE(t.marks, 0)) & ? <> 0",
 		chain, message.MarkOutside)
 	if err != nil {
 		return false, errorx.Wrap(err, "read where the chain began")

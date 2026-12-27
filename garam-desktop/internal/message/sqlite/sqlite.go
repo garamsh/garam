@@ -199,7 +199,7 @@ func (r *Repository) Untaken(ctx context.Context) ([]message.Task, error) {
 // tasks answers the tasks where holds, oldest first.
 func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all []message.Task, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL, t.reason, t.moved_to, t.restarted, t.began, t.stop, COALESCE(t.news_at, 0) FROM tasks t JOIN messages m ON m.id = t.message "+
+		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL, t.reason, t.moved_to, t.restarted, t.began, t.stop, COALESCE(t.news_at, 0), t.marks FROM tasks t JOIN messages m ON m.id = t.message "+
 			"WHERE "+where+" ORDER BY m.seq", args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the tasks: %w", err)
@@ -208,7 +208,7 @@ func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all 
 	for rows.Next() {
 		var t message.Task
 		var news int64
-		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started, &t.Reason, &t.MovedTo, &t.Restarted, &t.Began, &t.StopAsked, &news); err != nil {
+		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started, &t.Reason, &t.MovedTo, &t.Restarted, &t.Began, &t.StopAsked, &news, &t.Marks); err != nil {
 			return nil, fmt.Errorf("list the tasks: %w", err)
 		}
 		if news != 0 {

@@ -299,7 +299,13 @@ type Task struct {
 	StopAsked bool
 	// NewsAt is the Result's, as the hub last kept it.
 	NewsAt time.Time
+	// Marks are what the turn took from what hub tools gave it
+	// (ADR-0450 decision 13), beside those its message came with.
+	Marks Marks
 }
+
+// Sends are the marks of all the turn writes.
+func (t Task) Sends() Marks { return t.Message.Marks | t.Marks }
 
 // Entry is one message of a conversation.
 type Entry struct {

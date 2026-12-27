@@ -235,17 +235,18 @@ func (k keptTask) again(all []keptTask) (waits bool, err error) {
 	return false, err
 }
 
-// hold keeps k for the owner, once where it waits already.
-func (h *HeldTasks) hold(ctx context.Context, k keptTask) error {
+// hold keeps k for the owner, once where it waits already, and answers
+// the ID it is kept under.
+func (h *HeldTasks) hold(ctx context.Context, k keptTask) (string, error) {
 	// The ID names the page a new task of the personal Cowork takes.
 	k.ID, k.State, k.HeldAt = uuid.NewString(), TaskHeld, h.now().UTC()
 	// An approval that was cut short is settled before k is held to it.
 	all, err := h.waiting(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if waits, err := k.again(all); waits || err != nil {
-		return err
+		return "", err
 	}
 	added := false
 	err = h.change(ctx, func(all []keptTask) ([]keptTask, error) {
@@ -259,7 +260,7 @@ func (h *HeldTasks) hold(ctx context.Context, k keptTask) error {
 	if err == nil && added && h.notice != nil {
 		h.notice(ctx, k.Bot, k.ID, k.Comment != nil)
 	}
-	return err
+	return k.ID, err
 }
 
 func (h *HeldTasks) drop(ctx context.Context, id string) error {

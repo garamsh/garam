@@ -147,6 +147,12 @@ type post struct {
 	reached, allowed []string
 }
 
+// post keeps no marks, which bottool holds in its own tests.
+func (*post) MarkTurn(context.Context, string, string) error           { return nil }
+func (*post) TurnMarked(context.Context, string, string) (bool, error) { return false, nil }
+func (*post) MarkItems(context.Context, []string) error                { return nil }
+func (*post) ItemsMarked(context.Context, []string) (bool, error)      { return false, nil }
+
 func (*post) OwnersChat(context.Context, string, string) (bool, error) { return false, nil }
 
 func (p *post) ReachInTask(_ context.Context, _, to string) (bool, error) {

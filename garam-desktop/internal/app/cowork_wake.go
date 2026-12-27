@@ -34,6 +34,8 @@ type Chatter interface {
 	Send(ctx context.Context, d message.Draft) (message.Message, error)
 	// StopSwitch answers the owner's switch over what starts by itself.
 	StopSwitch(ctx context.Context) (message.StopSwitch, error)
+	// ItemsMarked answers whether a meeting's page is marked.
+	ItemsMarked(ctx context.Context, items []string) (bool, error)
 }
 
 // MeetingWakes wakes, while the app runs, each bot of this PC that a
@@ -144,10 +146,20 @@ func (m *MeetingWakes) wake(ctx context.Context, mt disk.Meeting, bot string) er
 	if !runs {
 		return nil
 	}
+	// A meeting a marked turn made starts with that turn's mark.
+	marks := message.Marks(0)
+	marked, err := m.chats.ItemsMarked(ctx, []string{mt.ID})
+	if err != nil {
+		return fmt.Errorf("read the marks of a meeting: %w", err)
+	}
+	if marked {
+		marks = message.MarkOutside
+	}
 	_, err = m.chats.Send(ctx, message.Draft{
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot,
 		Body:     fmt.Sprintf("The meeting %q (%s), Cowork node %s, starts now.", mt.Title, mt.Path, mt.ID),
 		ByItself: true,
+		Marks:    marks,
 	})
 	// The switch was turned on since the sweep read it.
 	if errors.Is(err, message.ErrStopped) {

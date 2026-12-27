@@ -29,7 +29,17 @@ func (s *service) Deciding(f func() error) error {
 
 // Turn implements Service.
 func (s *service) Turn(ctx context.Context, id string) (Message, error) {
-	return s.repository.Message(ctx, id)
+	m, err := s.repository.Message(ctx, id)
+	if err != nil {
+		return Message{}, err
+	}
+	// What follows from a turn is held as that turn was.
+	task, err := s.repository.Task(ctx, id)
+	if errors.Is(err, ErrUnknown) {
+		return m, nil
+	}
+	m.Marks |= task.Marks
+	return m, err
 }
 
 // Following implements Service. What the turn asked was bound to, the

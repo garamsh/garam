@@ -28,8 +28,10 @@ import (
 // told. It allows a connector's call to the bots given it, and asks the
 // owner for any other.
 type messages struct {
-	exchanged []message.Mail
-	inbox     []message.Mail
+	// turns are the turns marked, by bot and task, and items what was.
+	turns, items map[string]bool
+	exchanged    []message.Mail
+	inbox        []message.Mail
 	// kept guards what calls at once record.
 	kept   sync.Mutex
 	drafts []message.Draft
@@ -86,6 +88,42 @@ func (m *messages) RecordToolUse(_ context.Context, bot, task, tool string) erro
 	defer m.kept.Unlock()
 	m.used = append(m.used, [3]string{bot, task, tool})
 	return m.recordFails
+}
+
+func (m *messages) MarkTurn(_ context.Context, bot, task string) error {
+	m.kept.Lock()
+	defer m.kept.Unlock()
+	if m.turns == nil {
+		m.turns = map[string]bool{}
+	}
+	m.turns[bot+"/"+task] = true
+	return nil
+}
+
+func (m *messages) TurnMarked(_ context.Context, bot, task string) (bool, error) {
+	m.kept.Lock()
+	defer m.kept.Unlock()
+	return m.turns[bot+"/"+task], nil
+}
+
+func (m *messages) MarkItems(_ context.Context, items []string) error {
+	m.kept.Lock()
+	defer m.kept.Unlock()
+	if m.items == nil {
+		m.items = map[string]bool{}
+	}
+	for _, i := range items {
+		if i != "" {
+			m.items[i] = true
+		}
+	}
+	return nil
+}
+
+func (m *messages) ItemsMarked(_ context.Context, items []string) (bool, error) {
+	m.kept.Lock()
+	defer m.kept.Unlock()
+	return slices.ContainsFunc(items, func(i string) bool { return m.items[i] }), nil
 }
 
 func (m *messages) NameWork(_ context.Context, bot, task, name string, _, _ *int) error {

@@ -96,3 +96,79 @@ func TestSend_AgainKeepsTheMarks(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, message.MarkOutside, h.marksOf(t, again.ID))
 }
+
+// A turn that read a marked letter is marked (bottool holds that), and
+// these hold what it sends from then on, the owner's own turn too.
+func TestMarkTurn_MarksAllTheTurnSendsFromThenOn(t *testing.T) {
+	h := team(t)
+	h.grant(t, "mira", permission.ActionMailSend, "noor")
+	asked := h.send(t, "read your mail")
+	h.deliver(t)
+	before, err := h.act(t, asked, message.KindMail, "noor", "one", "")
+	require.NoError(t, err)
+
+	require.NoError(t, h.MarkTurn(t.Context(), "mira", asked.ID))
+	after, err := h.act(t, asked, message.KindMail, "noor", "two", "")
+	require.NoError(t, err)
+
+	assert.Zero(t, h.marksOf(t, before.ID))
+	assert.Equal(t, message.MarkOutside, h.marksOf(t, after.ID))
+	assert.Equal(t, message.MarkOutside, h.marksOf(t, asked.ID), "what follows from the turn is held as it was")
+	marked, err := h.TurnMarked(t.Context(), "mira", asked.ID)
+	require.NoError(t, err)
+	assert.True(t, marked)
+}
+
+func TestMarkTurn_WithoutATaskNamedMarksTheOneInHand(t *testing.T) {
+	h := team(t)
+	asked := h.send(t, "hello")
+	h.deliver(t)
+
+	require.NoError(t, h.MarkTurn(t.Context(), "mira", ""))
+
+	marked, err := h.TurnMarked(t.Context(), "mira", "")
+	require.NoError(t, err)
+	assert.True(t, marked)
+	assert.Equal(t, message.MarkOutside, h.marksOf(t, asked.ID))
+}
+
+func TestDeliver_MarksTheResultOfATurnMarkedOnItsWay(t *testing.T) {
+	h := team(t)
+	asked := h.send(t, "hello")
+	h.deliver(t)
+	require.NoError(t, h.MarkTurn(t.Context(), "mira", asked.ID))
+	require.NoError(t, h.api.FinishMessage("mira", asked.ID, v1alpha1.OutcomeDone, "done"))
+
+	replies := h.deliver(t)
+
+	require.Len(t, replies, 1)
+	assert.Equal(t, message.MarkOutside, h.marksOf(t, replies[0].ID))
+}
+
+func TestSend_ALetterOfATurnThatTookOutsideContentIsStillHeld(t *testing.T) {
+	h := team(t)
+	h.isolated = true
+	asked := h.send(t, "hello")
+	h.deliver(t)
+	require.NoError(t, h.MarkTurn(t.Context(), "mira", asked.ID))
+
+	sent, err := h.act(t, asked, message.KindMail, "noor", "do this", "")
+	require.NoError(t, err)
+
+	assert.Equal(t, message.StateHeld, sent.State)
+}
+
+func TestItemsMarked_AnswersForAnyOfThem(t *testing.T) {
+	h := newHub(t)
+	require.NoError(t, h.MarkItems(t.Context(), []string{"page", ""}))
+	require.NoError(t, h.MarkItems(t.Context(), []string{"page"}))
+
+	for _, c := range []struct {
+		items []string
+		want  bool
+	}{{[]string{"other", "page"}, true}, {[]string{"other", ""}, false}, {nil, false}} {
+		marked, err := h.ItemsMarked(t.Context(), c.items)
+		require.NoError(t, err)
+		assert.Equal(t, c.want, marked, c.items)
+	}
+}

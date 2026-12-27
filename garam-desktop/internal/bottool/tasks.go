@@ -152,7 +152,8 @@ func (s *service) tasksFor(ctx context.Context, c Call, limited bool) (checkedTa
 	if owners {
 		chat = c.Task
 	}
-	return checkedTasks{Tasks: all.As(c.Bot, chat), all: all, service: s, bot: c.Bot, limited: limited, owners: owners}, nil
+	marked := markedTasks{Tasks: all.As(c.Bot, chat), service: s, call: c, limited: limited}
+	return checkedTasks{Tasks: marked, all: all, service: s, bot: c.Bot, limited: limited, owners: owners, call: c}, nil
 }
 
 // errHeld is a write that waits for the owner in place of being done.
@@ -174,6 +175,7 @@ type checkedTasks struct {
 	bot     string
 	limited bool
 	owners  bool
+	call    Call
 }
 
 // Give implements tasktool.Tasks.
@@ -237,7 +239,13 @@ func (t checkedTasks) hold(ctx context.Context, k keptTask) (tasktool.Task, erro
 	if t.limited {
 		k.Scope = ScopeOrganization
 	}
-	if err := t.service.held.hold(ctx, k); err != nil {
+	id, err := t.service.held.hold(ctx, k)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	// The approval comes outside the turn, so what it is to write is
+	// marked now: the page moved, or the one a new task takes.
+	if err := t.service.left(ctx, t.call, id, k.Page); err != nil {
 		return tasktool.Task{}, err
 	}
 	return tasktool.Task{}, errHeld

@@ -949,6 +949,16 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     what the message server carried and on all a marked task sends; a
     card's press and sending again keep it. Only whether a wake chain
     began outside reads it yet.
+  - A hub tool that gives a turn outside content marks the turn, in
+    `tasks.marks`, before it answers: a marked letter in the Inbox or a
+    marked page or document, what garam-server or an organization's
+    Cowork answers, and a comment on a page's shared copy. All the turn
+    then sends and its result carry the mark. A page or document it
+    writes, a held one too, is marked by its ID in `marked_items`,
+    which also marks the turn that reads it and a meeting's start. A
+    connector's or a web answer is no hub tool's and marks nothing, and
+    what a shell writes is not marked. No read tool withholds outside
+    content yet.
 - **One switch stops all that starts by itself** (ADR-0450 decision
   23): an automation's due time, a request from outside and a meeting's
   start. The core has it and no screen turns it yet.

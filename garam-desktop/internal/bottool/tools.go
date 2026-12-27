@@ -268,6 +268,12 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	case ReadCanvas:
 		value, err = s.readCanvas(ctx, c)
 	case ExportCanvasPage:
+		var a idArguments
+		if json.Unmarshal(c.Arguments, &a) == nil {
+			if err := s.took(ctx, c, false, a.ID); err != nil {
+				return failed(err.Error())
+			}
+		}
 		return s.exportCanvasPage(ctx, c)
 	case ListProducts:
 		value, err = s.listProducts(ctx, c)
@@ -300,6 +306,9 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		return failed(fmt.Sprintf("the hub serves no tool %q", c.Name))
 	}
 	if err != nil {
+		return failed(err.Error())
+	}
+	if err := s.answeredBy(ctx, c, value); err != nil {
 		return failed(err.Error())
 	}
 	if c.Name == ReadDocument || c.Name == ReadDraft || c.Name == ReadItem || c.Name == ReadOrder || c.Name == SendWithSecret {

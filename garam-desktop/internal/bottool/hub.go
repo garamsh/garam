@@ -2,6 +2,7 @@ package bottool
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -43,7 +44,7 @@ func (s *service) callHub(ctx context.Context, c Call, limited bool, standing er
 		place.Skills = skillsAs{skills: kept, bot: c.Bot}
 	}
 	if w, err := s.coworkOf(limited); err == nil {
-		place.Cowork = coworkAs{cowork: w, tasks: s.coworks.tasks(limited), call: c}
+		place.Cowork = coworkAs{service: s, cowork: w, tasks: s.coworks.tasks(limited), call: c, limited: limited}
 	}
 	if all := s.coworks.comments(limited); all != nil {
 		place.Comments = commentsAs{service: s, comments: all, call: c, limited: limited}
@@ -200,21 +201,49 @@ func (m messagesAs) TeamMail(ctx context.Context) ([]hubtool.Mail, bool, error) 
 	if !m.limited || m.service.contacts == nil {
 		return nil, false, nil
 	}
-	return m.service.contacts.TeamMail(ctx, m.call.Bot)
+	mail, more, err := m.service.contacts.TeamMail(ctx, m.call.Bot)
+	if err != nil {
+		return nil, false, err
+	}
+	return mail, more, m.service.took(ctx, m.call, len(mail) > 0)
 }
 
 // Inbox implements hubtool.Messages.
 func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 	all, err := m.service.messages.Inbox(ctx, m.call.Bot)
 	out := make([]hubtool.Mail, 0, len(all))
+	given, outside := m.gives(), false
 	for _, one := range all {
+		// The mail of a registered bot is all garam-server's.
+		outside = outside || (m.limited || one.Marks != 0) && given(one)
 		out = append(out, hubtool.Mail{
 			ID: one.ID, From: one.Sender, Group: one.Group, ReplyTo: one.RepliedTo, Standing: string(one.Standing),
 			SentAt: one.SentAt, Read: one.Read, Body: one.Body, Owner: one.Sender == participant.OwnerID,
 			Team: m.teamOf(one),
 		})
 	}
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	return out, m.service.took(ctx, m.call, outside)
+}
+
+// gives says of each mail of the inbox whether the call answers with
+// it: read_mail with the one it names, and list_inbox with all it
+// lists.
+func (m messagesAs) gives() func(message.Mail) bool {
+	var a struct {
+		ID         string `json:"id"`
+		UnreadOnly bool   `json:"unreadOnly"`
+	}
+	// hubtool refused arguments it cannot read before it asked.
+	_ = json.Unmarshal(m.call.Arguments, &a)
+	return func(one message.Mail) bool {
+		if m.call.Name == hubtool.ReadMail {
+			return one.ID == a.ID
+		}
+		return !a.UnreadOnly || !one.Read
+	}
 }
 
 // teamOf is the team whose answer one is, nil where it is none's. Only
@@ -241,9 +270,12 @@ func (m messagesAs) MarkRead(ctx context.Context, id string) error {
 // coworkAs is a Cowork as the bot of one call. tasks is nil where the
 // hub reaches none.
 type coworkAs struct {
-	cowork Cowork
-	tasks  Tasks
-	call   Call
+	service *service
+	cowork  Cowork
+	tasks   Tasks
+	call    Call
+	// limited says the Cowork is the organization's, on garam-server.
+	limited bool
 }
 
 var _ hubtool.Cowork = coworkAs{}
@@ -290,37 +322,74 @@ func (a coworkAs) Self(ctx context.Context) (string, error) { return a.cowork.Se
 // Name implements hubtool.Cowork.
 func (a coworkAs) Name() string { return a.call.Bot }
 
+// gave marks the turn by the nodes it was answered with, which are
+// outside where outside is set.
+func (a coworkAs) gave(
+	ctx context.Context, outside bool, all []document.Node, err error,
+) ([]hubtool.Node, error) {
+	out, err := hubNodes(all, err)
+	if err != nil {
+		return out, err
+	}
+	ids := make([]string, 0, len(all))
+	for _, n := range all {
+		ids = append(ids, n.ID)
+	}
+	return out, a.service.took(ctx, a.call, outside, ids...)
+}
+
+// gaveNode is gave for one node.
+func (a coworkAs) gaveNode(ctx context.Context, outside bool, n document.Node, err error) (hubtool.Node, error) {
+	if err != nil {
+		return hubNode(n), err
+	}
+	return hubNode(n), a.service.took(ctx, a.call, outside, n.ID)
+}
+
+// wrote marks by the node a write answered, which the turn reads, and
+// marks the node where the turn is marked.
+func (a coworkAs) wrote(ctx context.Context, outside bool, n document.Node, err error) (hubtool.Node, error) {
+	out, err := a.gaveNode(ctx, outside, n, err)
+	if err != nil {
+		return out, err
+	}
+	return out, a.service.left(ctx, a.call, n.ID)
+}
+
 // Children implements hubtool.Cowork.
 func (a coworkAs) Children(ctx context.Context, parent string) ([]hubtool.Node, error) {
-	return hubNodes(a.cowork.Children(ctx, a.call.Bot, parent))
+	all, err := a.cowork.Children(ctx, a.call.Bot, parent)
+	return a.gave(ctx, a.limited, all, err)
 }
 
 // Node implements hubtool.Cowork.
 func (a coworkAs) Node(ctx context.Context, id string) (hubtool.Node, error) {
 	n, err := a.cowork.Node(ctx, a.call.Bot, id)
-	return hubNode(n), err
+	return a.gaveNode(ctx, a.limited, n, err)
 }
 
 // Search implements hubtool.Cowork.
 func (a coworkAs) Search(ctx context.Context, under, query string) ([]hubtool.Node, error) {
-	return hubNodes(a.cowork.Search(ctx, a.call.Bot, under, query))
+	all, err := a.cowork.Search(ctx, a.call.Bot, under, query)
+	return a.gave(ctx, a.limited, all, err)
 }
 
 // Backlinks implements hubtool.Cowork.
 func (a coworkAs) Backlinks(ctx context.Context, id string) ([]hubtool.Node, error) {
-	return hubNodes(a.cowork.Backlinks(ctx, a.call.Bot, id))
+	all, err := a.cowork.Backlinks(ctx, a.call.Bot, id)
+	return a.gave(ctx, a.limited, all, err)
 }
 
 // Create implements hubtool.Cowork.
 func (a coworkAs) Create(ctx context.Context, d hubtool.NodeDraft) (hubtool.Node, error) {
 	n, err := a.cowork.Create(ctx, a.call.Bot, nodeDraft(d))
-	return hubNode(n), err
+	return a.wrote(ctx, a.limited, n, err)
 }
 
 // Change implements hubtool.Cowork.
 func (a coworkAs) Change(ctx context.Context, id string, c hubtool.NodeChange) (hubtool.Node, error) {
 	n, err := a.cowork.Change(ctx, a.call.Bot, id, nodeChange(c))
-	return hubNode(n), err
+	return a.wrote(ctx, a.limited, n, err)
 }
 
 // Questions implements hubtool.Cowork.
@@ -336,27 +405,29 @@ func (a coworkAs) Questions(ctx context.Context, id string) ([]tasktool.Question
 	return questions, nil
 }
 
-// Memory implements hubtool.Cowork.
+// Memory implements hubtool.Cowork. A bot's memory is kept on this PC,
+// a registered bot's too.
 func (a coworkAs) Memory(ctx context.Context, parent, query string) ([]hubtool.Node, error) {
-	return hubNodes(a.cowork.Memory(ctx, a.call.Bot, parent, query))
+	all, err := a.cowork.Memory(ctx, a.call.Bot, parent, query)
+	return a.gave(ctx, false, all, err)
 }
 
 // MemoryNode implements hubtool.Cowork.
 func (a coworkAs) MemoryNode(ctx context.Context, id string) (hubtool.Node, error) {
 	n, err := a.cowork.MemoryNode(ctx, a.call.Bot, id)
-	return hubNode(n), err
+	return a.gaveNode(ctx, false, n, err)
 }
 
 // Remember implements hubtool.Cowork.
 func (a coworkAs) Remember(ctx context.Context, d hubtool.NodeDraft) (hubtool.Node, error) {
 	n, err := a.cowork.Remember(ctx, a.call.Bot, nodeDraft(d))
-	return hubNode(n), err
+	return a.wrote(ctx, false, n, err)
 }
 
 // ChangeMemory implements hubtool.Cowork.
 func (a coworkAs) ChangeMemory(ctx context.Context, id string, c hubtool.NodeChange) (hubtool.Node, error) {
 	n, err := a.cowork.ChangeMemory(ctx, a.call.Bot, id, nodeChange(c))
-	return hubNode(n), err
+	return a.wrote(ctx, false, n, err)
 }
 
 // Forget implements hubtool.Cowork.

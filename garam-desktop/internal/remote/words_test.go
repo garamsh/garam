@@ -1150,5 +1150,6 @@ func TestHub_IsReachedThroughWhatIsShownAlone(t *testing.T) {
 	}
 	assert.Equal(t, map[string]int{
 		"serve": 2, "conversations": 1, "changes": 1, "messages": 1, "write": 1, "markRead": 1, "forgetSaid": 1,
+		"entries": 1,
 	}, in)
 }

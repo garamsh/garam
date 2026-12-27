@@ -166,6 +166,30 @@ func unansweredWords(t Tongue, closed bool) string {
 	return "Not now"
 }
 
+// sendWords words an owner's answer to a held send.
+func sendWords(t Tongue, allowed bool) string {
+	switch {
+	case t == Korean && allowed:
+		return "보내기"
+	case t == Korean:
+		return "보내지 않기"
+	case allowed:
+		return "Send"
+	}
+	return "Don’t send"
+}
+
+// browserSendWords words a send of bot's to recipient that a browser of
+// the owner's let go.
+func browserSendWords(t Tongue, browser, bot, recipient string) (title, body string) {
+	if t == Korean {
+		return "브라우저에서 보내기를 승인했습니다",
+			bot + " → " + recipient + ". 직접 하지 않았다면 설정의 기기에서 이 브라우저를 제거하세요: " + browser
+	}
+	return "A send was approved in a browser",
+		bot + " → " + recipient + ". If this was not you, remove this browser under Devices in Settings: " + browser
+}
+
 // failingWords words the wakes of bot that keep failing.
 func failingWords(t Tongue, bot string) (title, body string) {
 	if t == Korean {

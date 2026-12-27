@@ -59,6 +59,9 @@ type Store struct {
 	// said is what was read of the pages' comments, by page ID, nil for
 	// a page with none.
 	said map[string]*conversations
+	// writes are who wrote each page's versions, by page ID, read again
+	// once the page has another version.
+	writes map[string]versionWrites
 	// purging is told of the pages a delete for good is about to take.
 	purging func(ctx context.Context, ids []string) error
 	// free answers the bytes the disk holding a folder has room for.
@@ -97,7 +100,7 @@ func open(ctx context.Context, root string, ring secret.Keyring, now func() time
 	}
 	s := &Store{
 		root: root, now: now, vault: vault, unlink: os.Remove,
-		pages: map[string]page.Page{}, said: map[string]*conversations{},
+		writes: map[string]versionWrites{}, pages: map[string]page.Page{}, said: map[string]*conversations{},
 		free: freeBytes, uploads: map[string]*upload{},
 	}
 	if before != nil {
@@ -580,6 +583,7 @@ func (s *Store) purge(ctx context.Context, ids []string) error {
 	for _, id := range ids {
 		delete(s.pages, id)
 		delete(s.said, id)
+		delete(s.writes, id)
 	}
 	s.kids = nil
 	return nil

@@ -6,7 +6,6 @@ library;
 
 import 'dart:io';
 
-import 'package:garam_remote/src/boringssl.dart';
 import 'package:garam_remote/src/hpke.dart';
 import 'package:garam_remote/src/keys.dart';
 
@@ -36,12 +35,10 @@ Future<void> main() async {
 }
 
 Future<void> _check(Rfc9180 one) async {
-  final aead = Aead.values.singleWhere((aead) => aead.id == one.aead);
   final recipient = fromHex(one.recipient);
   final info = fromHex(one.info), aad = fromHex(one.aad);
   final sealed = sealHpkeWith(
     fromHex(one.oncePrivate),
-    aead,
     recipient: recipient,
     info: info,
     aad: aad,
@@ -56,7 +53,6 @@ Future<void> _check(Rfc9180 one) async {
     (
       keyOf(pair.publicKey, pair.privateKey),
       sealHpke(
-        aead,
         recipient: pair.publicKey,
         info: info,
         aad: aad,
@@ -66,7 +62,6 @@ Future<void> _check(Rfc9180 one) async {
   ]) {
     Future<String> open(Sealed message) async => toHex(
       await openHpke(
-            aead,
             recipient: key,
             enc: message.enc,
             info: info,

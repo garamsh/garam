@@ -215,7 +215,7 @@ func (r *Repository) Held(ctx context.Context) (all []message.Message, err error
 func (r *Repository) Release(ctx context.Context, id string) (bool, error) {
 	released := false
 	err := r.write(ctx, func(tx *sql.Tx) (err error) {
-		released, err = ReleaseIn(ctx, tx, id)
+		released, err = ReleaseIn(ctx, tx, id, 0)
 		return err
 	})
 	if err != nil {
@@ -224,11 +224,12 @@ func (r *Repository) Release(ctx context.Context, id string) (bool, error) {
 	return released, nil
 }
 
-// ReleaseIn sends the held message id in tx, noting that it may wake its
-// recipient, and reports false where it is not held. An answer to a card
-// sends it in one transaction with the answer.
-func ReleaseIn(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
-	result, err := tx.ExecContext(ctx, "UPDATE messages SET state = 'sent' WHERE id = ? AND state = 'held'", id)
+// ReleaseIn sends the held message id in tx, with marks besides its own,
+// noting that it may wake its recipient, and reports false where it is
+// not held. An answer to a card sends it in one transaction with the
+// answer.
+func ReleaseIn(ctx context.Context, tx *sql.Tx, id string, marks message.Marks) (bool, error) {
+	result, err := tx.ExecContext(ctx, "UPDATE messages SET state = 'sent', marks = marks | ? WHERE id = ? AND state = 'held'", marks, id)
 	if err != nil {
 		return false, err
 	}

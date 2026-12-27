@@ -29,83 +29,50 @@ function show(
   return core;
 }
 
-test("Permissions lists the rules and what the person may do, asked of the organization", async () => {
-  const checkPermissions = vi.fn(async (_org: string, checks) =>
-    checks.map((check: { action: string }) => ({
-      ...check,
-      resourceType: "",
-      resource: "",
-      decision: check.action === "iam:org.invite" ? "allow" : "deny",
-    })),
-  );
+const listed = (id: string, name: string, over: object = {}) => ({
+  id,
+  name,
+  kind: "permit",
+  status: "active",
+  version: 1,
+  managedBy: "",
+  ...over,
+});
+
+test("Permissions lists each rule with its effect and state", async () => {
   show("permissions", "admin", {
     policies: async () => [
-      {
-        id: "p1",
-        name: "Admins",
-        kind: "permit",
-        status: "active",
-        version: 3,
-        managedBy: "",
-      },
-      {
-        id: "p2",
-        name: "Freeze",
-        kind: "guardrail",
-        status: "draft",
-        version: 1,
-        managedBy: "",
-      },
+      listed("p1", "Admins"),
+      listed("p2", "Freeze", { kind: "guardrail", status: "draft" }),
     ],
-    checkPermissions,
   });
 
-  const rules = await screen.findByRole("region", { name: "Permission rules" });
-  expect(await within(rules).findByText("Admins")).toBeDefined();
-  expect(within(rules).getByText("Permit, version 3")).toBeDefined();
-  expect(within(rules).getByText("In force")).toBeDefined();
-  expect(within(rules).getByText("Guardrail, version 1")).toBeDefined();
-  expect(within(rules).getByText("Draft")).toBeDefined();
-  const may = await screen.findByRole("region", {
-    name: "What you may do here",
+  const admins = (await screen.findByText("Admins")).closest("tr");
+  const freeze = screen.getByText("Freeze").closest("tr");
+  expect(within(admins!).getByText("Allow")).toBeDefined();
+  expect(within(admins!).queryByText("Draft")).toBeNull();
+  expect(within(freeze!).getByText("Block")).toBeDefined();
+  expect(within(freeze!).getByText("Draft")).toBeDefined();
+});
+
+test("Permissions says what could not be read and reads again when asked", async () => {
+  const policies = vi.fn(async (): Promise<never> => {
+    throw new Error("not yours to read");
   });
-  const row = (name: string) =>
-    within(may)
-      .getByText(name)
-      .closest("[data-slot=settings-row]") as HTMLElement;
-  expect(within(row("Invite people")).getByText("Allowed")).toBeDefined();
-  expect(within(row("Create bots")).getByText("Not allowed")).toBeDefined();
-  expect(checkPermissions).toHaveBeenCalledWith("o1", expect.any(Array));
-});
+  show("permissions", "owner", { policies });
 
-test("Permissions says what could not be read and says so of a rule-less organization", async () => {
-  show("permissions", "owner", {
-    policies: async () => {
-      throw new Error("not yours to read");
-    },
-  });
-
-  expect(
-    (await screen.findAllByRole("alert")).map((one) => one.textContent),
-  ).toEqual(["Couldn’t read the permission rules: not yours to read"]);
-});
-
-test("Permissions without a rule says the organization has none", async () => {
-  show("permissions", "admin");
-
-  expect(
-    await screen.findByText("The organization has no permission rules."),
-  ).toBeDefined();
-});
-
-test("Permissions reads again when asked", async () => {
-  const policies = vi.fn(async () => []);
-  show("permissions", "admin", { policies });
-  await screen.findByText("The organization has no permission rules.");
-
-  fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Could not load. not yours to read",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
   await vi.waitFor(() => expect(policies).toHaveBeenCalledTimes(2));
+});
+
+test("Permissions without a rule says there are none", async () => {
+  show("permissions", "admin");
+
+  expect(await screen.findByText("No rules")).toBeDefined();
 });
 
 test("Computers lists the clusters with how they stand, and no bot", async () => {

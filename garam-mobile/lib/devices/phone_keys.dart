@@ -147,8 +147,10 @@ class PhoneKeys {
 /// A secret the system answers, as bytes that can be wiped. What a
 /// channel hands over cannot be written, so the message's own are left
 /// to be collected.
-Future<Uint8List> _secret(String method, Map<String, Object?> arguments) async =>
-    Uint8List.fromList((await _call<Uint8List>(method, arguments))!);
+Future<Uint8List> _secret(
+  String method,
+  Map<String, Object?> arguments,
+) async => Uint8List.fromList((await _call<Uint8List>(method, arguments))!);
 
 Future<T?> _call<T>(String method, [Map<String, Object?>? arguments]) async {
   try {

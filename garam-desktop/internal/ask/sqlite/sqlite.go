@@ -243,7 +243,7 @@ func apply(ctx context.Context, tx *sql.Tx, w ask.Writes) error {
 		}
 	}
 	if w.Release != "" {
-		if _, err := messagesqlite.ReleaseIn(ctx, tx, w.Release); err != nil {
+		if _, err := messagesqlite.ReleaseIn(ctx, tx, w.Release, w.Marks()); err != nil {
 			return err
 		}
 	}

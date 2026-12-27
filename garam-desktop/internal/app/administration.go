@@ -80,6 +80,51 @@ func (s *AdministrationService) Revoke(ctx context.Context, id, invitation strin
 	return s.administration.Revoke(ctx, id, invitation)
 }
 
+// Rule is administration.Service's Rule.
+func (s *AdministrationService) Rule(ctx context.Context, id string, rule string) (administration.Rule, error) {
+	return s.administration.Rule(ctx, id, rule)
+}
+
+// RuleNames is administration.Service's RuleNames.
+func (s *AdministrationService) RuleNames(ctx context.Context, id string) (administration.Names, error) {
+	return s.administration.RuleNames(ctx, id)
+}
+
+// CheckRule is administration.Service's CheckRule.
+func (s *AdministrationService) CheckRule(ctx context.Context, id string, draft administration.Draft) (administration.Checked, error) {
+	return s.administration.CheckRule(ctx, id, draft)
+}
+
+// TryRule is administration.Service's TryRule.
+func (s *AdministrationService) TryRule(ctx context.Context, id string, trial administration.Trial) (administration.Tried, error) {
+	return s.administration.TryRule(ctx, id, trial)
+}
+
+// CreateRule is administration.Service's CreateRule.
+func (s *AdministrationService) CreateRule(ctx context.Context, id string, name, kind, text string) (string, error) {
+	return s.administration.CreateRule(ctx, id, name, kind, text)
+}
+
+// SaveRuleVersion is administration.Service's SaveRuleVersion.
+func (s *AdministrationService) SaveRuleVersion(ctx context.Context, id string, rule, kind, text string) error {
+	return s.administration.SaveRuleVersion(ctx, id, rule, kind, text)
+}
+
+// ActivateRule is administration.Service's ActivateRule.
+func (s *AdministrationService) ActivateRule(ctx context.Context, id string, rule string) error {
+	return s.administration.ActivateRule(ctx, id, rule)
+}
+
+// UseRuleVersion is administration.Service's UseRuleVersion.
+func (s *AdministrationService) UseRuleVersion(ctx context.Context, id string, rule string, version int) error {
+	return s.administration.UseRuleVersion(ctx, id, rule, version)
+}
+
+// DeleteRule is administration.Service's DeleteRule.
+func (s *AdministrationService) DeleteRule(ctx context.Context, id string, rule string) error {
+	return s.administration.DeleteRule(ctx, id, rule)
+}
+
 // AccountAdministration is the signed-in account as the administration
 // reads it. A nil client is an account never signed in.
 type AccountAdministration struct {
@@ -236,4 +281,76 @@ func (a AccountAdministration) Revoke(ctx context.Context, org, id string) error
 		return administration.ErrSignedOut
 	}
 	return a.Client.Revoke(ctx, org, id)
+}
+
+// Rule implements administration.Account.
+func (a AccountAdministration) Rule(ctx context.Context, org string, rule string) (administration.Rule, error) {
+	if a.Client == nil {
+		return administration.Rule{}, administration.ErrSignedOut
+	}
+	return a.Client.Rule(ctx, org, rule)
+}
+
+// RuleNames implements administration.Account.
+func (a AccountAdministration) RuleNames(ctx context.Context, org string) (administration.Names, error) {
+	if a.Client == nil {
+		return administration.Names{}, administration.ErrSignedOut
+	}
+	return a.Client.RuleNames(ctx, org)
+}
+
+// CheckRule implements administration.Account.
+func (a AccountAdministration) CheckRule(ctx context.Context, org string, draft administration.Draft) (administration.Checked, error) {
+	if a.Client == nil {
+		return administration.Checked{}, administration.ErrSignedOut
+	}
+	return a.Client.CheckRule(ctx, org, draft)
+}
+
+// TryRule implements administration.Account.
+func (a AccountAdministration) TryRule(ctx context.Context, org string, trial administration.Trial) (administration.Tried, error) {
+	if a.Client == nil {
+		return administration.Tried{}, administration.ErrSignedOut
+	}
+	return a.Client.TryRule(ctx, org, trial)
+}
+
+// CreateRule implements administration.Account.
+func (a AccountAdministration) CreateRule(ctx context.Context, org string, name, kind, text string) (string, error) {
+	if a.Client == nil {
+		return "", administration.ErrSignedOut
+	}
+	return a.Client.CreateRule(ctx, org, name, kind, text)
+}
+
+// SaveRuleVersion implements administration.Account.
+func (a AccountAdministration) SaveRuleVersion(ctx context.Context, org string, rule, kind, text string) error {
+	if a.Client == nil {
+		return administration.ErrSignedOut
+	}
+	return a.Client.SaveRuleVersion(ctx, org, rule, kind, text)
+}
+
+// ActivateRule implements administration.Account.
+func (a AccountAdministration) ActivateRule(ctx context.Context, org string, rule string) error {
+	if a.Client == nil {
+		return administration.ErrSignedOut
+	}
+	return a.Client.ActivateRule(ctx, org, rule)
+}
+
+// UseRuleVersion implements administration.Account.
+func (a AccountAdministration) UseRuleVersion(ctx context.Context, org string, rule string, version int) error {
+	if a.Client == nil {
+		return administration.ErrSignedOut
+	}
+	return a.Client.UseRuleVersion(ctx, org, rule, version)
+}
+
+// DeleteRule implements administration.Account.
+func (a AccountAdministration) DeleteRule(ctx context.Context, org string, rule string) error {
+	if a.Client == nil {
+		return administration.ErrSignedOut
+	}
+	return a.Client.DeleteRule(ctx, org, rule)
 }

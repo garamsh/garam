@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'boringssl.dart' show Aead, x25519Bytes;
+import 'boringssl.dart' show isP256Point, x25519Bytes;
 import 'codec.dart';
 import 'device.dart';
 import 'document.dart';
@@ -12,13 +12,9 @@ import 'refusal.dart';
 const keyLasts = Duration(days: 7);
 const keyKept = Duration(days: 8);
 
-/// HPKE's AEAD in the suite of a number, in which alone the suites
-/// differ, or null for one that is not known.
-Aead? aeadOf(int suite) => switch (suite) {
-  1 => Aead.chaCha20Poly1305,
-  2 => Aead.aes256Gcm,
-  _ => null,
-};
+/// Whether this package seals and opens by the suite of a number. It
+/// has suite 1 alone: suite 2 is a browser's (ADR-0468).
+bool opensSuite(int suite) => suite == 1;
 
 /// One public key others seal to. Its [number] names it for good.
 final class ReceivingKey {
@@ -125,7 +121,7 @@ final class KeyDocument {
   /// device wants that is known here.
   ({int suite, ReceivingKey key}) choose(Device device) {
     for (final suite in device.suites) {
-      if (aeadOf(suite) == null) continue;
+      if (!opensSuite(suite)) continue;
       if (keyFor(suite) case final key?) return (suite: suite, key: key);
     }
     throw Refusal.suite;
@@ -146,9 +142,12 @@ final class KeyDocument {
 }
 
 extension on ReceivingKey {
-  bool get _holds =>
-      number >= 1 &&
-      suites.isNotEmpty &&
-      (!suites.any((suite) => aeadOf(suite) != null) ||
-          key.length == x25519Bytes);
+  bool get _holds => number >= 1 && suites.isNotEmpty && suites.every(_isKeyOf);
+
+  /// A key of a suite that is not known may be anything.
+  bool _isKeyOf(int suite) => switch (suite) {
+    1 => key.length == x25519Bytes,
+    2 => isP256Point(key),
+    _ => true,
+  };
 }

@@ -31,6 +31,7 @@ import { Input } from "../ui/input";
 import { CodePanel } from "./code-panel";
 import { EffectMark } from "./effect";
 import { useEnv } from "./env";
+import { Unread } from "./unread";
 import { targetLabel } from "./labels";
 import {
   ACTION_GROUPS,
@@ -576,6 +577,7 @@ export function RuleView({
           {t("rules.view.failed", { reason: failure })}
         </p>
       )}
+      <Unread names={detail.names} />
       <Summary
         body={body}
         names={detail.names}

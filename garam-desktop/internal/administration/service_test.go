@@ -12,6 +12,7 @@ import (
 )
 
 type account struct {
+	administration.Rules
 	oversight
 	signedIn bool
 	policies []administration.Policy

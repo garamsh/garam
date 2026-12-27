@@ -49,6 +49,17 @@ func (v served) entries(ctx context.Context) ([]entry, error) {
 	return v.told(ctx, all)
 }
 
+// waits are the Keys of all that waits for the owner on this PC, also of
+// what no device may be told of.
+func (v served) waits(ctx context.Context) (map[string]bool, error) {
+	all, err := v.hub.Waiting(ctx)
+	keys := make(map[string]bool, len(all))
+	for _, one := range all {
+		keys[one.Key] = true
+	}
+	return keys, err
+}
+
 // told are the entries of those of all that a device may be told of.
 func (v served) told(ctx context.Context, all []Waiting) ([]entry, error) {
 	turns := map[string][]string{}
@@ -61,26 +72,34 @@ func (v served) told(ctx context.Context, all []Waiting) ([]entry, error) {
 		}
 		return false
 	})
-	places := map[string]int64{}
+	shown := map[string]bool{}
 	for bot, ids := range turns {
 		found, err := v.messages(ctx, bot, ids)
 		if err != nil {
 			return nil, err
 		}
 		for id, m := range found {
-			if is, _ := stands(v.names.Spans[bot], m.Place, m.At, v.at); is == standsShown {
-				places[id] = m.Place
-			}
+			is, _ := stands(v.names.Spans[bot], m.Place, m.At, v.at)
+			shown[id] = is == standsShown
 		}
 	}
 	var told []entry
 	for _, one := range all {
-		place, shown := places[one.Turn]
-		if one.Turn == "" || shown && madeShown(v.names.Spans[one.Bot], place, one.At, v.at) {
+		if (one.Turn == "" || shown[one.Turn]) && v.madeShown(one) {
 			told = append(told, v.entry(one))
 		}
 	}
 	return told, nil
+}
+
+// madeShown says whether each bot whose words one has was shown as it
+// made them.
+func (v served) madeShown(one Waiting) bool {
+	made := one.Made
+	if made == nil {
+		made = []Made{{Bot: one.Bot, At: one.At}}
+	}
+	return !slices.ContainsFunc(made, func(m Made) bool { return !madeShown(v.names.Spans[m.Bot], m.At, v.at) })
 }
 
 // card is the entry that a device knows by an ID, also one that waits no
@@ -114,6 +133,17 @@ func (v served) card(ctx context.Context, id string) (entry, error) {
 // its own (Section 10.5).
 var answered = []string{"choose", "contact"}
 
+// kindSend is a held send, which a device approves (Section 10.6).
+const kindSend = "send"
+
+// given is the entry as that device is given it: one without an approval
+// key approves no send.
+func (one entry) given(to format.Device) format.WaitingEntry {
+	data := one.data
+	data.Here = data.Here && (one.of.Kind != kindSend || to.ApprovalKey != nil)
+	return data
+}
+
 // entry is one as a device is given it. The device answers it where it
 // was given the whole, with nothing of it cut or concealed.
 func (v served) entry(one Waiting) entry {
@@ -144,23 +174,37 @@ func (v served) entry(one Waiting) entry {
 	for _, f := range one.Facts[:min(len(one.Facts), entryFacts)] {
 		data.Facts = append(data.Facts, format.Fact{Name: f.Name, Value: short(f.Value, entryFactBytes), Of: f.Of})
 	}
+	if whole := data; one.Kind == kindSend && data.TextBytes > 0 {
+		// One that is cut is not approved on a device.
+		if whole.Text, whole.TextBytes = text, 0; fits(whole) {
+			data = whole
+		}
+	}
 	if !fits(data) {
 		data.Buttons, data.Facts, all = nil, nil, false
 	}
-	if slices.Contains(answered, one.Kind) {
+	made := entry{kind: "card", of: one}
+	switch {
+	case one.Digest == "":
+	case one.Kind == kindSend:
+		data.Digest = v.sendDigest(one)
+		made.data = data
+		_, all = v.shown(made)
+		data.Here = all && data.TextBytes == 0 && data.State == EntryOpen
+	case slices.Contains(answered, one.Kind):
 		data.Digest = one.Digest
-		data.Here = all && data.Digest != "" && data.State == EntryOpen
+		data.Here = all && data.State == EntryOpen
 	}
 	if one.Answer != nil {
 		given := *one.Answer
 		given.Words, given.Device = conceal(given.Words), conceal(given.Device)
 		data.Answer = &given
 	}
-	kind := "card"
 	if one.Kind == "task" {
-		kind = "task"
+		made.kind = "task"
 	}
-	return entry{kind: kind, data: data, of: one}
+	made.data = data
+	return made
 }
 
 // entryID is the ID a device knows a waiting thing by. It is drawn from

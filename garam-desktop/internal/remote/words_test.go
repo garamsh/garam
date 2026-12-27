@@ -3,7 +3,6 @@ package remote_test
 import (
 	"cmp"
 	"context"
-	"crypto/ecdh"
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
@@ -48,6 +47,8 @@ type hub struct {
 	pressed []remote.Press
 	// onAnswer is what Answer answers, before it looks at the card.
 	onAnswer func(remote.Press) error
+	// refuseWaiting is what Waiting answers.
+	refuseWaiting error
 	// onWrite is what Write answers for certain words.
 	onWrite func(remote.Words) error
 }
@@ -134,7 +135,7 @@ func (h *hub) Waiting(context.Context) ([]remote.Waiting, error) {
 			all = append(all, one)
 		}
 	}
-	return all, nil
+	return all, h.refuseWaiting
 }
 
 func (h *hub) Cards(_ context.Context, bot string) ([]remote.Waiting, error) {
@@ -143,13 +144,16 @@ func (h *hub) Cards(_ context.Context, bot string) ([]remote.Waiting, error) {
 	return slices.DeleteFunc(slices.Clone(h.cards), func(c remote.Waiting) bool { return c.Bot != bot }), h.refuse
 }
 
-func (h *hub) Answer(_ context.Context, press remote.Press) error {
+func (h *hub) Answer(ctx context.Context, press remote.Press) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.onAnswer != nil {
 		if err := h.onAnswer(press); err != nil {
 			return err
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	at := slices.IndexFunc(h.cards, func(c remote.Waiting) bool { return c.Key == press.Card && c.Bot == press.Bot })
 	if h.cards[at].State != "" || h.cards[at].Digest != press.Digest {
@@ -273,7 +277,12 @@ func view(t *testing.T, g *garam, a *pc, kind format.Kind) *viewer {
 
 func viewAs(t *testing.T, g *garam, a *pc, kind format.Kind, role format.Role) *viewer {
 	t.Helper()
-	v := &viewer{other: newOtherAs(t, kind, "My "+string(kind), role), t: t, g: g, host: a, numbers: map[format.Class]int64{}, marks: &format.Numbers{}}
+	return viewOf(t, g, a, newOtherAs(t, kind, "My "+string(kind), role))
+}
+
+func viewOf(t *testing.T, g *garam, a *pc, o other) *viewer {
+	t.Helper()
+	v := &viewer{other: o, t: t, g: g, host: a, numbers: map[format.Class]int64{}, marks: &format.Numbers{}}
 	v.add(t, a)
 	return v
 }
@@ -306,7 +315,9 @@ func (v *viewer) seal(class format.Class, number int64, word format.Word) format
 	if v.list != nil {
 		head.List = *v.list
 	}
-	sealed, err := format.Seal(head, raw, key.Key, v.identity)
+	aes, ok := document.KeyFor(format.SuiteAES)
+	require.True(v.t, ok)
+	sealed, err := format.Seal(head, raw, aes.Key, v.identity)
 	require.NoError(v.t, err)
 	return sealed
 }
@@ -384,7 +395,7 @@ func (v *viewer) hears() []format.Word {
 	defer v.g.mu.Unlock()
 	recipient := format.Recipient{
 		Account: account, Self: v.ID(), List: v.g.list,
-		Key:     func(int64, int64) *ecdh.PrivateKey { return v.receiving },
+		Key:     v.private,
 		Numbers: func(format.Hash) *format.Numbers { return v.marks },
 	}
 	var words []format.Word
@@ -709,7 +720,7 @@ func (v *viewer) opened(from int) []string {
 		}
 		taken, err := format.Recipient{
 			Account: account, Self: v.ID(), List: v.g.list,
-			Key:     func(int64, int64) *ecdh.PrivateKey { return v.receiving },
+			Key:     v.private,
 			Numbers: func(format.Hash) *format.Numbers { return nil },
 		}.Open(e, time.Now().UnixMilli())
 		require.NoError(v.t, err)
@@ -842,11 +853,11 @@ func TestReceive_AKeyThatIsGoneIsToldAndSealedAnew(t *testing.T) {
 		fresh := v.seal(format.ClassKept, 2, v.word(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "to the old key", WrittenAt: 1}))
 		_ = fresh
 		v.at = time.Now().UnixMilli()
-		late := v.sealTo(1, 1, word)
+		late := v.sealTo(2, 1, word)
 		later(9 * 24 * time.Hour)
 		v.at = 0
 		_, _ = old, late
-		gone := v.sealTo(1, 1, word)
+		gone := v.sealTo(2, 1, word)
 		v.give(gone)
 		heard := v.hears()
 		at := slices.IndexFunc(heard, func(w format.Word) bool {
@@ -854,7 +865,7 @@ func TestReceive_AKeyThatIsGoneIsToldAndSealedAnew(t *testing.T) {
 		})
 		require.GreaterOrEqual(t, at, 0)
 		told := read[format.ResendData](t, heard[at])
-		assert.EqualValues(t, 1, told.OldKey)
+		assert.EqualValues(t, 2, told.OldKey)
 		assert.Equal(t, g.documents[a.self(t)], *told.KeyDocument)
 		assert.Empty(t, a.hub.wrote())
 		v.give(v.seal(format.ClassKept, 1, word))
@@ -877,7 +888,9 @@ func (v *viewer) sealTo(key, number int64, word format.Word) format.Envelope {
 		Suite: format.SuiteAES, Until: at + time.Hour.Milliseconds(),
 	}
 	head.List, _ = v.g.list.Newest()
-	sealed, err := format.Seal(head, raw, document.Keys[0].Key, v.identity)
+	aes, ok := document.KeyFor(format.SuiteAES)
+	require.True(v.t, ok)
+	sealed, err := format.Seal(head, raw, aes.Key, v.identity)
 	require.NoError(v.t, err)
 	return sealed
 }
@@ -1187,6 +1200,6 @@ func TestHub_IsReachedThroughWhatIsShownAlone(t *testing.T) {
 	}
 	assert.Equal(t, map[string]int{
 		"serve": 2, "conversations": 1, "changes": 1, "messages": 1, "write": 1, "markRead": 1, "forgetSaid": 1,
-		"entries": 1, "card": 1, "answer": 1,
+		"entries": 1, "waits": 1, "card": 1, "answer": 1,
 	}, in)
 }

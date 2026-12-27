@@ -1,6 +1,7 @@
 import { concat, fromBase64, same, toBase64, utf8, type Bytes } from "./bytes";
 import { refuse } from "./refusal";
 import { bytes, members, obj, wellFormed, type Shape } from "./shape";
+import { isP256Point } from "./p256";
 
 /** The version of the format, the member v of a document. */
 export const VERSION = 1;
@@ -144,7 +145,7 @@ export async function sign(
 export async function readPoint(key: string): Promise<CryptoKey | null> {
   try {
     const point = fromBase64(key);
-    if (point.length !== 65 || point[0] !== 4) return null;
+    if (!isP256Point(point)) return null;
     return await crypto.subtle.importKey(
       "raw",
       point,

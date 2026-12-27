@@ -11,7 +11,10 @@
 > [ADR-0398](./0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
 > (decisions 6 and 8 for a bot without isolation); superseded in part
 > by [ADR-0459](./0459-what-an-owners-devices-exchange-is-fixed-in-a-public-spec-as-one-form-of-json-that-gives-the-same-bytes-in-every-language.md)
-> (decision 19 on the kind of the word to delete)
+> (decision 19 on the kind of the word to delete); superseded in part
+> by [ADR-0468](./0468-a-browsers-receiving-key-is-p-256-since-webkit-does-not-keep-an-x25519-key-that-cannot-be-exported.md)
+> (decision 9 on suite 2's KEM, its one receiving key for both suites
+> and the versions X25519 set)
 > Date: 2026-12-27
 
 Facts about this repository were read at

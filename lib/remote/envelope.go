@@ -73,22 +73,22 @@ const tagSize = 16
 // MaxWord is the most bytes of a word.
 const MaxWord = 64<<10 - 4
 
-// aead is the cipher of a suite, in which alone the suites differ.
-func aead(suite int64) (hpke.AEAD, bool) {
+// suiteOf is the curve of a suite's receiving keys and its cipher.
+func suiteOf(suite int64) (ecdh.Curve, hpke.AEAD, bool) {
 	switch suite {
 	case SuiteChaCha:
-		return hpke.ChaCha20Poly1305(), true
+		return ecdh.X25519(), hpke.ChaCha20Poly1305(), true
 	case SuiteAES:
-		return hpke.AES256GCM(), true
+		return ecdh.P256(), hpke.AES256GCM(), true
 	}
-	return nil, false
+	return nil, nil, false
 }
 
 // ChooseKey is the suite and the key to seal to device with: the first
 // one the device wants that this package has.
 func ChooseKey(device Device, newest KeyDocument) (int64, ReceivingKey, error) {
 	for _, suite := range device.Suites {
-		if _, known := aead(suite); !known {
+		if _, _, known := suiteOf(suite); !known {
 			continue
 		}
 		if key, ok := newest.KeyFor(suite); ok {
@@ -105,11 +105,11 @@ func Seal(head Head, word, key []byte, identity crypto.Signer) (Envelope, error)
 	if err != nil {
 		return Envelope{}, err
 	}
-	cipher, known := aead(head.Suite)
+	curve, cipher, known := suiteOf(head.Suite)
 	if !known {
 		return Envelope{}, ErrSuite
 	}
-	to, err := hpke.DHKEM(ecdh.X25519()).NewPublicKey(key)
+	to, err := hpke.DHKEM(curve).NewPublicKey(key)
 	if err != nil {
 		return Envelope{}, errorx.Wrap(err, "read the recipient's key", errorx.KindInvalidArgument)
 	}
@@ -286,7 +286,7 @@ func (r Recipient) Open(e Envelope, now int64) (Taken, error) {
 		change.Marks.Latest = head.Number
 	}
 	private := r.Key(head.Key, head.Suite)
-	if private == nil {
+	if curve, _, _ := suiteOf(head.Suite); private == nil || private.Curve() != curve {
 		return Taken{}, ErrKey
 	}
 	body, err := open(head, private, e.Ciphertext)
@@ -374,7 +374,7 @@ func (r Recipient) check(e Envelope) (head Head, from, self Device, err error) {
 	if !r.List.Has(head.List) {
 		return refuse(ErrListUnknown)
 	}
-	if _, known := aead(head.Suite); !known || !slices.Contains(self.Suites, head.Suite) {
+	if _, _, known := suiteOf(head.Suite); !known || !slices.Contains(self.Suites, head.Suite) {
 		return refuse(ErrSuite)
 	}
 	return head, from, self, nil
@@ -387,7 +387,7 @@ func open(head Head, private *ecdh.PrivateKey, ciphertext []byte) ([]byte, error
 	if err != nil {
 		return nil, err
 	}
-	cipher, _ := aead(head.Suite)
+	_, cipher, _ := suiteOf(head.Suite)
 	key, err := hpke.NewDHKEMPrivateKey(private)
 	if err != nil {
 		return nil, errorx.Wrap(err, "read the receiving key", errorx.KindInternal)

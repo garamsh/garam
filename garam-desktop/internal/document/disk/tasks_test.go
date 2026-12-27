@@ -506,6 +506,57 @@ func TestAPageKeepsItsLatestMoves(t *testing.T) {
 	assert.Equal(t, task.Last.ID, history[len(history)-1].ID)
 }
 
+// A page can have the words of whoever wrote it at any time, and names
+// those its task does.
+func TestBots_AreAllWhoWroteThePageOrHaveATaskOfIt(t *testing.T) {
+	s := newTasks(t)
+	ctx := t.Context()
+	began := s.now
+	task, err := s.Give(ctx, "maker", document.TaskDraft{Title: "ship", Assignee: "bot"})
+	require.NoError(t, err)
+	change := func(who string, status cowork.Status) {
+		_, err := s.store.SetPageValues(ctx, who, task.Page, map[string]json.RawMessage{
+			string(cowork.PropertyStatus): json.RawMessage(`"` + status + `"`),
+		})
+		require.NoError(t, err)
+	}
+	change("writer", cowork.StatusDone)
+	change("owner", cowork.StatusPlanned)
+
+	bots, err := s.Bots(ctx, task.Page)
+
+	require.NoError(t, err)
+	assert.Contains(t, bots.Named, "bot")
+	assert.Contains(t, bots.Named, "maker")
+	assert.NotContains(t, bots.Named, "")
+	at := map[string]time.Time{}
+	for _, one := range bots.Writes {
+		at[one.By] = one.At
+	}
+	assert.Len(t, at, 2, "no person is a bot, and the last to write hides none before")
+	assert.True(t, at["maker"].After(began))
+	assert.True(t, at["writer"].After(at["maker"]))
+
+	// The versions are opened once, and again after the next change.
+	kept, err := filepath.Glob(filepath.Join(s.dir, task.Page+".v*"))
+	require.NoError(t, err)
+	require.NotEmpty(t, kept)
+	for _, name := range kept {
+		require.NoError(t, os.Remove(name))
+	}
+	again, err := s.Bots(ctx, task.Page)
+	require.NoError(t, err)
+	assert.Equal(t, bots, again)
+	change("later", cowork.StatusDone)
+	change("owner", cowork.StatusPlanned)
+	after, err := s.Bots(ctx, task.Page)
+	require.NoError(t, err)
+	assert.True(t, slices.ContainsFunc(after.Writes, func(w document.PageWrite) bool { return w.By == "later" }))
+
+	_, err = s.Bots(ctx, "none")
+	assert.ErrorIs(t, err, document.ErrUnknownNode)
+}
+
 func TestAKeyGivesOneTaskAndNamesItsMove(t *testing.T) {
 	s := newTasks(t)
 	ctx := t.Context()

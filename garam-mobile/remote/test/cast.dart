@@ -75,6 +75,18 @@ final class Actor {
     final identity = SoftwareKey();
     final approval = SoftwareKey();
     final pair = newAgreementKey();
+    // A host has a key of suite 2 too, which nothing here opens by, so
+    // any point of P-256 is one.
+    final keys = [
+      if (suites.contains(1))
+        ReceivingKey(key: pair.publicKey, number: 1, suites: const [1]),
+      if (suites.contains(2))
+        ReceivingKey(
+          key: SoftwareKey().publicKey,
+          number: 2,
+          suites: const [2],
+        ),
+    ];
     Device device(Signed keys) => Device(
       approvalKey: kind == Kind.browser
           ? null
@@ -87,11 +99,11 @@ final class Actor {
       suites: suites,
     );
     final unsigned = device(Signed(fromHex(''), fromHex('')));
-    final keys = await KeyDocument(
+    final signed = await KeyDocument(
       account: account,
       at: now,
       device: unsigned.id,
-      keys: [ReceivingKey(key: pair.publicKey, number: 1, suites: suites)],
+      keys: keys,
       sequence: 1,
     ).sign(identity);
     return Actor._(
@@ -99,7 +111,7 @@ final class Actor {
       approval,
       keyOf(pair.publicKey, pair.privateKey),
       pair.privateKey,
-      device(keys),
+      device(signed),
     );
   }
 
@@ -117,7 +129,9 @@ Future<Cast> newCast() async => (
   pc: await Actor.of(Kind.pc, Role.both, 'Studio PC', [1, 2]),
   laptop: await Actor.of(Kind.pc, Role.host, '노트북', [1, 2]),
   phone: await Actor.of(Kind.phone, Role.viewer, 'Phone 📱', [1]),
-  browser: await Actor.of(Kind.browser, Role.viewer, 'Browser', [2]),
+  // A browser takes suite 2, which nothing here seals by. It takes suite
+  // 1 here, so that what it is told can be tried.
+  browser: await Actor.of(Kind.browser, Role.viewer, 'Browser', [1]),
 );
 
 /// A list of devices, the first of which signed for all.

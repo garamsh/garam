@@ -13,7 +13,6 @@ import { GeneralSettings } from "../general";
 import { ANY, MembersSettings, PendingInvitations } from "../members";
 import { SettingsEntries, SettingsFind } from "../menu";
 import { NotificationSettings } from "../notifications";
-import { PermissionSettings } from "../permissions";
 import { ProfileSettings } from "../profile";
 
 const t = (word: string, values?: Record<string, string>) =>
@@ -240,7 +239,7 @@ it("has a name being changed in hand until it is saved or left", async () => {
       }}
     />,
   );
-  await userEvent.click(screen.getByRole("button", { name: "prefs.change" }));
+  await userEvent.click(screen.getByRole("button", { name: "prefs.rename" }));
   expect(handsFull()).toBe(false);
   await userEvent.type(screen.getByRole("textbox"), "my");
   expect(handsFull()).toBe(true);
@@ -267,38 +266,6 @@ describe("a row with a menu", () => {
     for (const row of document.querySelectorAll("[data-slot=settings-row]")) {
       expect(row.classList.contains("flex-wrap")).toBe(false);
     }
-  });
-});
-
-describe("permission rules", () => {
-  const rule = (id: string, managed?: boolean) => ({
-    id,
-    name: `rule ${id}`,
-    value: "active",
-    managed,
-  });
-  const rules = (rows: ReturnType<typeof rule>[]) =>
-    show(<PermissionSettings may={[]} rules={rows} reload={() => {}} />);
-
-  it("folds the ones the platform wrote into one row that opens", async () => {
-    rules([rule("a"), rule("b", true), rule("c", true)]);
-    expect(screen.getByText("rule a")).toBeDefined();
-    expect(screen.queryByText("rule b")).toBeNull();
-    const fold = screen.getByRole("button", { name: /prefs.managedRules/ });
-    expect(fold.textContent).toContain("2");
-    expect(fold.getAttribute("aria-expanded")).toBe("false");
-
-    await userEvent.click(fold);
-
-    expect(screen.getByText("rule b")).toBeDefined();
-    expect(screen.getByText("rule c")).toBeDefined();
-  });
-
-  it("draws no fold where a person wrote every rule", () => {
-    rules([rule("a")]);
-    expect(
-      screen.queryByRole("button", { name: /prefs.managedRules/ }),
-    ).toBeNull();
   });
 });
 

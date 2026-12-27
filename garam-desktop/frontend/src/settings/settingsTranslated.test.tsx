@@ -36,8 +36,8 @@ test("Profile is in Korean", () => {
   );
 
   expect(screen.getByRole("heading", { name: "프로필" })).toBeTruthy();
-  expect(screen.getByText("이름")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "바꾸기" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Ada" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "이름 변경" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "로그아웃" })).toBeTruthy();
 });
 

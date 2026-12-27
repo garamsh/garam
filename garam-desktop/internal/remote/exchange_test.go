@@ -258,7 +258,7 @@ func TestReceive_AKeyIsOverBeforeItIsDeleted(t *testing.T) {
 		later(time.Until(time.UnixMilli(int64(turned))) + 8*day + 5*time.Minute)
 		require.Equal(t, 1, count(t, a, "SELECT count(*) FROM remote_receiving_keys WHERE number = 1"), "it is still here")
 		v.hears()
-		v.give(v.sealTo(1, 1, v.word(format.SayChatWrite, write(bot, "late"))))
+		v.give(v.sealTo(2, 1, v.word(format.SayChatWrite, write(bot, "late"))))
 		assert.Contains(t, v.names(), format.SayResend)
 		assert.Empty(t, a.hub.wrote())
 	})
@@ -478,14 +478,14 @@ func TestConfirmed_IsARemovalByAHost(t *testing.T) {
 // renew has the viewer take a new receiving key.
 func (v *viewer) renew(sequence int64) format.Signed {
 	v.t.Helper()
-	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	key, err := ecdh.P256().GenerateKey(rand.Reader)
 	require.NoError(v.t, err)
 	signed, err := format.KeyDocument{
 		Account: account, At: time.Now().UnixMilli(), Device: v.ID(), Sequence: sequence,
 		Keys: []format.ReceivingKey{{Key: key.PublicKey().Bytes(), Number: sequence, Suites: []int64{format.SuiteAES}}},
 	}.Sign(v.identity)
 	require.NoError(v.t, err)
-	v.receiving = key
+	v.receiving, v.first = key, nil
 	return signed
 }
 

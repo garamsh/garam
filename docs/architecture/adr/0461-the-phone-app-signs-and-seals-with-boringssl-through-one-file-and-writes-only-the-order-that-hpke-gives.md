@@ -1,6 +1,9 @@
 # ADR 0461: The phone app signs and seals with BoringSSL through one file, and writes only the order that HPKE gives
 
-> Status: accepted; decision 7 is changed in part by [ADR-0470](./0470-a-phones-receiving-key-is-kept-where-it-was-put-and-the-app-looks-for-the-lock-below-android-15.md)
+> Status: accepted; superseded in part by
+> [ADR-0468](./0468-a-browsers-receiving-key-is-p-256-since-webkit-does-not-keep-an-x25519-key-that-cannot-be-exported.md)
+> (decision 2: a phone has the AEAD of suite 1 alone), and decision 7 is
+> changed in part by [ADR-0470](./0470-a-phones-receiving-key-is-kept-where-it-was-put-and-the-app-looks-for-the-lock-below-android-15.md)
 > Date: 2026-12-27
 
 ## Context

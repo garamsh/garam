@@ -164,7 +164,7 @@ sensitive() {
 	# Where the phone's device keys are kept, and the check of it.
 	*/phonekeys.* | */phone_keys.dart | garam-mobile/device/*) return 0 ;;
 	# What the owner's devices say to each other, and the keys they say it by.
-	lib/remote/* | lib/remote-ts/src/* | */internal/remote/* | */internal/app/remote*) return 0 ;;
+	lib/remote/* | lib/remote-ts/* | */internal/remote/* | */internal/app/remote*) return 0 ;;
 	# Isolation.
 	*sandbox* | *isolat* | *egress* | *sluice* | *apparmor* | *capab* | *dockerfile*) return 0 ;;
 	*workspace* | *hostnet* | *harnessproxy* | *adapter* | bot/operator/*) return 0 ;;

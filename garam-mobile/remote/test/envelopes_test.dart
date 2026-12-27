@@ -17,13 +17,33 @@ void main() {
     [Signed.of(file['leaving'])],
   );
   // The public half stands in the device's own key document.
-  AgreementKey keyOfDevice(DeviceList list, Hash id) {
+  AgreementKey? keyOfDevice(DeviceList list, Hash id, int number) {
     final device = list.device(id)!;
     final document = KeyDocument.read(device.keyDocument, account, device);
-    return keyOf(
-      document.keys.single.key,
-      fromBase64((file['keys']! as Json)[id.text]),
-    );
+    final key = document.keys
+        .where((key) => key.number == number && key.suites.contains(1))
+        .firstOrNull;
+    if (key == null) return null;
+    final secrets = (file['keys']! as Json)[id.text]! as Json;
+    return keyOf(key.key, fromBase64(secrets['$number']));
+  }
+
+  // A phone has no suite 2: an envelope by it is refused as such, where
+  // nothing that is looked at before refuses it.
+  Object? expectedOf(Json one) {
+    const before = [
+      'size',
+      'form',
+      'recipient',
+      'sender',
+      'role',
+      'signature',
+      'list_unknown',
+    ];
+    final envelope = Envelope.of(one['envelope']);
+    final head = jsonDecode(utf8.decode(envelope.head)) as Json;
+    final reason = one['refused'];
+    return head['suite'] == 2 && !before.contains(reason) ? 'suite' : reason;
   }
 
   group('an envelope', () {
@@ -39,12 +59,12 @@ void main() {
           list: devices,
           key: (number, _) {
             asked = true;
-            return number == 1 ? keyOfDevice(devices, self) : null;
+            return keyOfDevice(devices, self, number);
           },
           numbers: (_) =>
               Numbers(Marks(through: highest, live: highest, latest: highest)),
         );
-        final reason = one['refused'];
+        final reason = expectedOf(one);
         Taken? taken;
         final ofWord = reason == 'word' || reason == 'unknown_word';
         await expectRefused(
@@ -93,7 +113,8 @@ void main() {
           key: (_, _) => throw StateError('a head alone needs no key'),
           numbers: (_) => numbers,
         );
-        await expectRefused(one['refused'], () async {
+        final reason = expectedOf(one);
+        await expectRefused(reason, () async {
           final head = await recipient.ended(
             Envelope.of(one['envelope']),
             one['now']! as int,
@@ -104,7 +125,7 @@ void main() {
           );
           expect(head.number, 1);
         });
-        expect(numbers.marks.through, one['refused'] == null ? 1 : 0);
+        expect(numbers.marks.through, reason == null ? 1 : 0);
       });
     }
   });
@@ -112,44 +133,36 @@ void main() {
   test('what is changed of an envelope is refused', () async {
     final c = await newCast();
     final devices = await listed(c.pc, [c.phone]);
-    for (final suite in c.pc.device.suites) {
-      final head = headOf(
-        c.phone,
-        c.pc,
-        devices,
-        EnvelopeClass.live,
-        suite: suite,
-      );
-      final sealed = await sealTo(head, c.phone, c.pc, _ask);
-      final Envelope(head: document, :signature, :ciphertext!) = sealed;
-      final pc = recipientOf(c.pc, devices);
-      expect((await pc.open(sealed, now, stored)).word.name, 'view.get');
-      Future<void> refused(Refusal why, Envelope envelope) =>
-          expectThrows(why, () => pc.open(envelope, now, stored));
-      await refused(
-        Refusal.signature,
-        Envelope(
-          head: document,
-          signature: turned(signature, 3),
-          ciphertext: ciphertext,
-        ),
-      );
-      await refused(
-        Refusal.ciphertext,
-        Envelope(
-          head: document,
-          signature: signature,
-          ciphertext: turned(ciphertext, ciphertext.length - 1),
-        ),
-      );
-      final toPhone = await seal(
-        head,
-        utf8.encode(_ask),
-        c.phone.receiving.publicKey,
-        c.phone.identity,
-      );
-      await refused(Refusal.open, toPhone);
-    }
+    final head = headOf(c.phone, c.pc, devices, EnvelopeClass.live);
+    final sealed = await sealTo(head, c.phone, c.pc, _ask);
+    final Envelope(head: document, :signature, :ciphertext!) = sealed;
+    final pc = recipientOf(c.pc, devices);
+    expect((await pc.open(sealed, now, stored)).word.name, 'view.get');
+    Future<void> refused(Refusal why, Envelope envelope) =>
+        expectThrows(why, () => pc.open(envelope, now, stored));
+    await refused(
+      Refusal.signature,
+      Envelope(
+        head: document,
+        signature: turned(signature, 3),
+        ciphertext: ciphertext,
+      ),
+    );
+    await refused(
+      Refusal.ciphertext,
+      Envelope(
+        head: document,
+        signature: signature,
+        ciphertext: turned(ciphertext, ciphertext.length - 1),
+      ),
+    );
+    final toPhone = await seal(
+      head,
+      utf8.encode(_ask),
+      c.phone.receiving.publicKey,
+      c.phone.identity,
+    );
+    await refused(Refusal.open, toPhone);
   });
 
   test('a device that is not listed opens nothing', () async {
@@ -176,14 +189,16 @@ void main() {
     await expectThrows(Refusal.size, () => sealed(Uint8List(maxWord + 1)));
     await expectThrows(Refusal.key, () => sealed(word, to: Uint8List(32)));
     await expectThrows(Refusal.key, () => sealed(word, to: key.sublist(0, 31)));
-    final unknown = headOf(
-      c.phone,
-      c.pc,
-      devices,
-      EnvelopeClass.kept,
-      suite: 3,
-    );
-    await expectThrows(Refusal.suite, () => sealed(word, under: unknown));
+    for (final suite in [2, 3]) {
+      final other = headOf(
+        c.phone,
+        c.pc,
+        devices,
+        EnvelopeClass.kept,
+        suite: suite,
+      );
+      await expectThrows(Refusal.suite, () => sealed(word, under: other));
+    }
   });
 
   test("the recipient's first suite is taken", () async {
@@ -206,15 +221,22 @@ void main() {
     );
     for (final (wants, has, suite) in [
       ([1, 2], [1, 2], 1),
-      ([2, 1], [1, 2], 2),
-      ([9, 2], [9, 2], 2),
-      ([1, 2], [2], 2),
+      ([2, 1], [1, 2], 1),
+      ([9, 1], [9, 1], 1),
     ]) {
       final chosen = keys(has).choose(wanting(wants));
       expect(chosen.suite, suite);
       expect(chosen.key.number, 4);
     }
-    await expectThrows(Refusal.suite, () => keys([9]).choose(wanting([9])));
+    for (final suites in [
+      [2],
+      [9],
+    ]) {
+      await expectThrows(
+        Refusal.suite,
+        () => keys(suites).choose(wanting(suites)),
+      );
+    }
   });
 
   test('the time of the next envelope', () {

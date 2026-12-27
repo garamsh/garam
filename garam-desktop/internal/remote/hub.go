@@ -20,6 +20,8 @@ var (
 	ErrCardChanged = errorx.New(errorx.KindAborted, "the card changed or was answered")
 	// ErrAnswerHere is a card that this PC's own screen alone answers.
 	ErrAnswerHere = errorx.New(errorx.KindPermissionDenied, "the card is answered on this PC alone")
+	// ErrMayHaveGone is a send of which nobody can say whether it went.
+	ErrMayHaveGone = errorx.New(errorx.KindUnknown, "the send may have gone or not")
 )
 
 // Bot is a bot of this PC, as the devices are told of it.
@@ -107,6 +109,10 @@ type Waiting struct {
 	Buttons     []format.Button
 	Facts       []format.Fact
 	At          time.Time
+	// Made says which bots' words Title and Text are and when each made
+	// them, nil where they are Bot's of At. It is told of only where each of
+	// them was shown then.
+	Made []Made
 	// Digest is of all that an answer would do and that is shown of it,
 	// empty for what no device answers.
 	Digest string
@@ -116,6 +122,12 @@ type Waiting struct {
 	State  string
 	Answer *format.EntryAnswer
 	Press  string
+}
+
+// Made is when a bot made something.
+type Made struct {
+	Bot string
+	At  time.Time
 }
 
 // Press is the owner's answer to a card on another device.

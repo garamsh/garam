@@ -193,17 +193,29 @@ func (w cardWorld) scope(ctx context.Context, bot string, s bottool.TaskScope) (
 }
 
 // Decide implements cardask.World.
-func (w cardWorld) Decide(ctx context.Context, ref cardask.Ref, id string, allow, forGood bool) error {
+func (w cardWorld) Decide(ctx context.Context, ref cardask.Ref, id string, d cardask.Decision) error {
+	if w.held == nil {
+		return bottool.ErrNotHeld
+	}
+	if d.Allow && d.Away {
+		// What it is written to is marked before it is written, as a tool
+		// marks it.
+		page, err := w.held.BeganAway(ctx, id)
+		if err == nil {
+			err = w.messages.MarkItems(ctx, []string{page}, message.MarkAway)
+		}
+		if err != nil {
+			return err
+		}
+	}
 	var err error
 	switch {
-	case w.held == nil:
-		return bottool.ErrNotHeld
-	case ref == cardask.RefHeldTask && allow:
-		err = w.held.Approve(ctx, id, forGood)
+	case ref == cardask.RefHeldTask && d.Allow:
+		err = w.held.Approve(ctx, id, d.ForGood)
 	case ref == cardask.RefHeldTask:
 		return w.held.Refuse(ctx, id)
-	case allow:
-		err = w.held.ApproveComment(ctx, id, forGood)
+	case d.Allow:
+		err = w.held.ApproveComment(ctx, id, d.ForGood)
 	default:
 		return w.held.RefuseComment(ctx, id)
 	}

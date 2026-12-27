@@ -229,7 +229,7 @@ export function Settings({
       >
         <div
           ref={page}
-          className="mx-auto flex w-full max-w-220 flex-col gap-4"
+          className="mx-auto flex w-full max-w-220 flex-col gap-4 has-[[data-wide]]:max-w-none"
         >
           {shown === "join" ? (
             // Joining is a page of its own, opened by the menu's +.

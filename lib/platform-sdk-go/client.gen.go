@@ -4127,6 +4127,12 @@ type AuditRecord struct {
 	// LastAt When a denial last occurred; a write's `firstAt`.
 	LastAt time.Time `json:"lastAt"`
 
+	// NameFrom The name a `renamed` record moved from, cut at 100 characters; absent on other records and on one that holds no names.
+	NameFrom *string `json:"nameFrom,omitempty"`
+
+	// NameTo The name a `renamed` record moved to; absent where `nameFrom` is.
+	NameTo *string `json:"nameTo,omitempty"`
+
 	// Outcome `deny`, or `created`, `version-added`, `activated`, `deactivated`, `renamed`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing.
 	Outcome string `json:"outcome"`
 
@@ -8611,13 +8617,13 @@ type IamPermissionTestResult struct {
 
 // IamPolicy defines model for IamPolicy.
 type IamPolicy struct {
-	// Body What the default version says. `listIamPolicies` answers it.
+	// Body What the default version says. `listIamPolicies` answers it, except for a document's or a folder's access policy and past the 3 MiB a list holds; `getIamPolicy` answers one left out.
 	Body           *IamPolicyBody `json:"body,omitempty"`
 	DefaultVersion int32          `json:"defaultVersion"`
 	Id             string         `json:"id"`
 	Kind           IamPolicyKind  `json:"kind"`
 
-	// ManagedBy What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. It changes nothing about what the policy decides. A policy that carries it is refused a rename and a deactivation.
+	// ManagedBy What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. It changes nothing about what the policy decides. A policy that carries it is refused every change a person asks for: a new version, an activation, a deactivation, a rollback, a rename and a deletion.
 	ManagedBy *string `json:"managedBy,omitempty"`
 	Name      string  `json:"name"`
 
@@ -8679,7 +8685,9 @@ type IamPolicyCondition struct {
 type IamPolicyCreate struct {
 	// Body What one version says: `text` for a guardrail (one Cedar `forbid`) or a permit (one Cedar `permit`), `roleLink` for a role link. The service validates the Cedar text; the platform refuses only the role links it derives from a membership.
 	Body IamPolicyBody `json:"body"`
-	Name string        `json:"name"`
+
+	// Name 1 to 100 characters once trimmed, none of them a control character.
+	Name string `json:"name"`
 }
 
 // IamPolicyDetail defines model for IamPolicyDetail.
@@ -8714,6 +8722,7 @@ type IamPolicyProblem struct {
 
 // IamPolicyRename defines model for IamPolicyRename.
 type IamPolicyRename struct {
+	// Name 1 to 100 characters once trimmed, none of them a control character.
 	Name string `json:"name"`
 }
 
@@ -11841,6 +11850,9 @@ type User struct {
 	//
 	// Example: /v1/photos/3q2-7wEXAMPLE
 	Photo *string `json:"photo,omitempty"`
+
+	// PhotoUploads Whether this deployment takes a new photo (`setMyPhoto`). A screen offers no upload where it is false or absent. Answered by `GET /v1/me` alone.
+	PhotoUploads *bool `json:"photoUploads,omitempty"`
 
 	// SignInChanges Every way to sign in added to the account or taken off it within the last thirty days, the newest first, on whichever sign-in it was done, this one too. A screen shows each until the person closes it there. Answered by `GET /v1/me` alone, and absent where there is none.
 	SignInChanges *[]SignInChange `json:"signInChanges,omitempty"`
@@ -15036,7 +15048,7 @@ type ClientInterface interface {
 
 	// SetMyPhotoWithBody Set the signed-in user's photo.
 	//
-	// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+	// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address. A deployment that takes no photo (`User.photoUploads`) answers 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -17700,7 +17712,7 @@ type ClientInterface interface {
 
 	// DeleteIamPolicy Delete a role link, guardrail or permit.
 	//
-	// Relayed to the policy service as the caller. The service refuses a writer who may not delete this kind of policy.
+	// Relayed to the policy service as the caller. The service refuses a writer who may not delete this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/iam-policies/{iamPolicy} (the `DeleteIamPolicy` operationId).
 	DeleteIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17730,7 +17742,7 @@ type ClientInterface interface {
 
 	// ActivateIamPolicy Activate a role link, guardrail or permit.
 	//
-	// An active policy contributes its default version to decisions.
+	// An active policy contributes its default version to decisions. A policy the platform wrote (`managedBy`) is refused with 409.
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/activate (the `ActivateIamPolicy` operationId).
 	ActivateIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17744,12 +17756,16 @@ type ClientInterface interface {
 
 	// RollbackIamPolicyWithBody Point a role link, guardrail or permit at a stored version.
 	//
+	// A policy the platform wrote (`managedBy`) is refused with 409.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/rollback (the `RollbackIamPolicy` operationId).
 	RollbackIamPolicyWithBody(ctx context.Context, org Org, iamPolicyId IamPolicyId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RollbackIamPolicy Point a role link, guardrail or permit at a stored version.
+	//
+	// A policy the platform wrote (`managedBy`) is refused with 409.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -17758,7 +17774,7 @@ type ClientInterface interface {
 
 	// CreateIamPolicyVersionWithBody Append a version to a role link, guardrail or permit.
 	//
-	// The body must be of the kind the policy's first version was. A new version is stored and not yet the default.
+	// The body must be of the kind the policy's first version was. A new version is stored and not yet the default. A policy the platform wrote (`managedBy`) is refused with 409.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -17767,7 +17783,7 @@ type ClientInterface interface {
 
 	// CreateIamPolicyVersion Append a version to a role link, guardrail or permit.
 	//
-	// The body must be of the kind the policy's first version was. A new version is stored and not yet the default.
+	// The body must be of the kind the policy's first version was. A new version is stored and not yet the default. A policy the platform wrote (`managedBy`) is refused with 409.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -22274,7 +22290,7 @@ func (c *Client) DeleteMyPhoto(ctx context.Context, reqEditors ...RequestEditorF
 
 // SetMyPhotoWithBody Set the signed-in user's photo.
 //
-// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address. A deployment that takes no photo (`User.photoUploads`) answers 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -27906,7 +27922,7 @@ func (c *Client) TryIamPolicy(ctx context.Context, org Org, body TryIamPolicyJSO
 
 // DeleteIamPolicy Delete a role link, guardrail or permit.
 //
-// Relayed to the policy service as the caller. The service refuses a writer who may not delete this kind of policy.
+// Relayed to the policy service as the caller. The service refuses a writer who may not delete this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409.
 //
 // Corresponds with DELETE /v1/orgs/{org}/iam-policies/{iamPolicy} (the `DeleteIamPolicy` operationId).
 func (c *Client) DeleteIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -27976,7 +27992,7 @@ func (c *Client) RenameIamPolicy(ctx context.Context, org Org, iamPolicyId IamPo
 
 // ActivateIamPolicy Activate a role link, guardrail or permit.
 //
-// An active policy contributes its default version to decisions.
+// An active policy contributes its default version to decisions. A policy the platform wrote (`managedBy`) is refused with 409.
 //
 // Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/activate (the `ActivateIamPolicy` operationId).
 func (c *Client) ActivateIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -28010,6 +28026,8 @@ func (c *Client) DeactivateIamPolicy(ctx context.Context, org Org, iamPolicyId I
 
 // RollbackIamPolicyWithBody Point a role link, guardrail or permit at a stored version.
 //
+// A policy the platform wrote (`managedBy`) is refused with 409.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/rollback (the `RollbackIamPolicy` operationId).
@@ -28026,6 +28044,8 @@ func (c *Client) RollbackIamPolicyWithBody(ctx context.Context, org Org, iamPoli
 }
 
 // RollbackIamPolicy Point a role link, guardrail or permit at a stored version.
+//
+// A policy the platform wrote (`managedBy`) is refused with 409.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -28044,7 +28064,7 @@ func (c *Client) RollbackIamPolicy(ctx context.Context, org Org, iamPolicyId Iam
 
 // CreateIamPolicyVersionWithBody Append a version to a role link, guardrail or permit.
 //
-// The body must be of the kind the policy's first version was. A new version is stored and not yet the default.
+// The body must be of the kind the policy's first version was. A new version is stored and not yet the default. A policy the platform wrote (`managedBy`) is refused with 409.
 //
 // Takes any type of body and a specified content type.
 //
@@ -28063,7 +28083,7 @@ func (c *Client) CreateIamPolicyVersionWithBody(ctx context.Context, org Org, ia
 
 // CreateIamPolicyVersion Append a version to a role link, guardrail or permit.
 //
-// The body must be of the kind the policy's first version was. A new version is stored and not yet the default.
+// The body must be of the kind the policy's first version was. A new version is stored and not yet the default. A policy the platform wrote (`managedBy`) is refused with 409.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -59762,7 +59782,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetMyPhotoWithBodyWithResponse Set the signed-in user's photo.
 	//
-	// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+	// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address. A deployment that takes no photo (`User.photoUploads`) answers 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -62698,7 +62718,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteIamPolicyWithResponse Delete a role link, guardrail or permit.
 	//
-	// Relayed to the policy service as the caller. The service refuses a writer who may not delete this kind of policy.
+	// Relayed to the policy service as the caller. The service refuses a writer who may not delete this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -62732,7 +62752,7 @@ type ClientWithResponsesInterface interface {
 
 	// ActivateIamPolicyWithResponse Activate a role link, guardrail or permit.
 	//
-	// An active policy contributes its default version to decisions.
+	// An active policy contributes its default version to decisions. A policy the platform wrote (`managedBy`) is refused with 409.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -62750,12 +62770,16 @@ type ClientWithResponsesInterface interface {
 
 	// RollbackIamPolicyWithBodyWithResponse Point a role link, guardrail or permit at a stored version.
 	//
+	// A policy the platform wrote (`managedBy`) is refused with 409.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/rollback (the `RollbackIamPolicy` operationId).
 	RollbackIamPolicyWithBodyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RollbackIamPolicyResponse, error)
 
 	// RollbackIamPolicyWithResponse Point a role link, guardrail or permit at a stored version.
+	//
+	// A policy the platform wrote (`managedBy`) is refused with 409.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -62764,7 +62788,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateIamPolicyVersionWithBodyWithResponse Append a version to a role link, guardrail or permit.
 	//
-	// The body must be of the kind the policy's first version was. A new version is stored and not yet the default.
+	// The body must be of the kind the policy's first version was. A new version is stored and not yet the default. A policy the platform wrote (`managedBy`) is refused with 409.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -62773,7 +62797,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateIamPolicyVersionWithResponse Append a version to a role link, guardrail or permit.
 	//
-	// The body must be of the kind the policy's first version was. A new version is stored and not yet the default.
+	// The body must be of the kind the policy's first version was. A new version is stored and not yet the default. A policy the platform wrote (`managedBy`) is refused with 409.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -70527,6 +70551,8 @@ type SetMyPhotoResponse struct {
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
 	ApplicationproblemJSON413 *Error
 	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
@@ -70548,6 +70574,11 @@ func (r SetMyPhotoResponse) GetApplicationproblemJSON400() *Error {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r SetMyPhotoResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetMyPhotoResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
 }
 
 // GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
@@ -103271,7 +103302,7 @@ func (c *ClientWithResponses) DeleteMyPhotoWithResponse(ctx context.Context, req
 
 // SetMyPhotoWithBodyWithResponse Set the signed-in user's photo.
 //
-// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address. A deployment that takes no photo (`User.photoUploads`) answers 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -107999,7 +108030,7 @@ func (c *ClientWithResponses) TryIamPolicyWithResponse(ctx context.Context, org 
 
 // DeleteIamPolicyWithResponse Delete a role link, guardrail or permit.
 //
-// Relayed to the policy service as the caller. The service refuses a writer who may not delete this kind of policy.
+// Relayed to the policy service as the caller. The service refuses a writer who may not delete this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -108057,7 +108088,7 @@ func (c *ClientWithResponses) RenameIamPolicyWithResponse(ctx context.Context, o
 
 // ActivateIamPolicyWithResponse Activate a role link, guardrail or permit.
 //
-// An active policy contributes its default version to decisions.
+// An active policy contributes its default version to decisions. A policy the platform wrote (`managedBy`) is refused with 409.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -108087,6 +108118,8 @@ func (c *ClientWithResponses) DeactivateIamPolicyWithResponse(ctx context.Contex
 
 // RollbackIamPolicyWithBodyWithResponse Point a role link, guardrail or permit at a stored version.
 //
+// A policy the platform wrote (`managedBy`) is refused with 409.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/rollback (the `RollbackIamPolicy` operationId).
@@ -108099,6 +108132,8 @@ func (c *ClientWithResponses) RollbackIamPolicyWithBodyWithResponse(ctx context.
 }
 
 // RollbackIamPolicyWithResponse Point a role link, guardrail or permit at a stored version.
+//
+// A policy the platform wrote (`managedBy`) is refused with 409.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -108113,7 +108148,7 @@ func (c *ClientWithResponses) RollbackIamPolicyWithResponse(ctx context.Context,
 
 // CreateIamPolicyVersionWithBodyWithResponse Append a version to a role link, guardrail or permit.
 //
-// The body must be of the kind the policy's first version was. A new version is stored and not yet the default.
+// The body must be of the kind the policy's first version was. A new version is stored and not yet the default. A policy the platform wrote (`managedBy`) is refused with 409.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -108128,7 +108163,7 @@ func (c *ClientWithResponses) CreateIamPolicyVersionWithBodyWithResponse(ctx con
 
 // CreateIamPolicyVersionWithResponse Append a version to a role link, guardrail or permit.
 //
-// The body must be of the kind the policy's first version was. A new version is stored and not yet the default.
+// The body must be of the kind the policy's first version was. A new version is stored and not yet the default. A policy the platform wrote (`managedBy`) is refused with 409.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -116583,6 +116618,13 @@ func ParseSetMyPhotoResponse(rsp *http.Response) (*SetMyPhotoResponse, error) {
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
 		var dest Error

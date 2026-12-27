@@ -1,7 +1,8 @@
 import { createCipheriv, createDecipheriv } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-import { concat, fromBase64, type Bytes } from "./bytes";
+import { concat, fromBase64, toBase64, type Bytes } from "./bytes";
+import { deviceId } from "./device";
 import { DeviceList } from "./device-list";
 import type { Signed } from "./document";
 import {
@@ -10,7 +11,8 @@ import {
   type Envelope,
   type Recipient,
 } from "./envelope";
-import { aes256gcm, type Aead } from "./hpke";
+import { p256, suite2, x25519, type Aead } from "./hpke";
+import type { KeyDocument } from "./key-document";
 import { Numbers } from "./numbers";
 import { reasonOf, vectors } from "./testing";
 
@@ -38,32 +40,72 @@ const chacha: Aead = {
   },
 };
 
-// X25519 keys from raw private bytes, as a test alone reads them: a
-// private key's public half is what it gives with the base point.
-async function keyPair(secret: Bytes): Promise<CryptoKeyPair> {
+const b64 = (text: string): Bytes => fromBase64(text);
+
+// A key pair from raw private bytes, as a test alone reads them. The
+// public half is that of the key document that names the number.
+async function keyPair(
+  secret: string,
+  key: string,
+  suite: number,
+): Promise<CryptoKeyPair> {
+  const bytes = b64(key);
+  const [algorithm, jwk] =
+    suite === 2
+      ? [
+          p256.algorithm,
+          {
+            kty: "EC",
+            crv: "P-256",
+            x: toBase64(bytes.slice(1, 33)),
+            y: toBase64(bytes.slice(33)),
+          },
+        ]
+      : [x25519.algorithm, { kty: "OKP", crv: "X25519", x: key }];
   const privateKey = await crypto.subtle.importKey(
-    "pkcs8",
-    concat(Buffer.from("302e020100300506032b656e04220420", "hex"), secret),
-    "X25519",
+    "jwk",
+    { ...jwk, d: secret },
+    algorithm,
     false,
     ["deriveBits"],
   );
-  const base = new Uint8Array(32);
-  base[0] = 9;
-  const point = await crypto.subtle.importKey("raw", base, "X25519", true, []);
-  const own = await crypto.subtle.deriveBits(
-    { name: "X25519", public: point },
-    privateKey,
-    256,
-  );
   const publicKey = await crypto.subtle.importKey(
     "raw",
-    own,
-    "X25519",
+    bytes,
+    algorithm,
     true,
     [],
   );
   return { privateKey, publicKey };
+}
+
+// The private keys of a device, by the number its newest key document
+// in the entries gives each.
+async function keysOf(
+  entries: Signed[],
+  of: string,
+  secrets: Record<string, string> = {},
+): Promise<Map<number, CryptoKeyPair>> {
+  const pairs = new Map<number, CryptoKeyPair>();
+  for (const entry of entries) {
+    const { device } = read(entry.document) as {
+      device: string | { identityKey: string; keyDocument: Signed };
+    };
+    if (typeof device !== "object") continue;
+    if ((await deviceId(device.identityKey)) !== of) continue;
+    const { keys } = read(device.keyDocument.document) as KeyDocument;
+    for (const { key, number, suites } of keys) {
+      const secret = secrets[number];
+      if (secret) {
+        pairs.set(number, await keyPair(secret, key, suites[0]));
+      }
+    }
+  }
+  return pairs;
+}
+
+function read(document: string): unknown {
+  return JSON.parse(new TextDecoder().decode(b64(document)));
 }
 
 type Case = {
@@ -78,7 +120,7 @@ type Case = {
 
 type Vectors = {
   account: string;
-  keys: Record<string, string>;
+  keys: Record<string, Record<string, string>>;
   entries: Signed[];
   leaving: Signed;
   cases: Case[];
@@ -91,19 +133,18 @@ async function recipient(c: Case, asked: () => void): Promise<Recipient> {
   const list = await DeviceList.read(file.account, file.entries, [
     file.leaving,
   ]);
-  const secret = file.keys[c.to];
-  const pair = secret ? await keyPair(fromBase64(secret)) : undefined;
+  const pairs = await keysOf(file.entries, c.to, file.keys[c.to]);
   return {
     account: file.account,
     self: c.to,
     list,
-    ciphers: new Map([
-      [1, chacha],
-      [2, aes256gcm],
+    suites: new Map([
+      [1, { kem: x25519, aead: chacha }],
+      [2, suite2],
     ]),
     key(number) {
       asked();
-      return number === 1 ? pair : undefined;
+      return pairs.get(number);
     },
     numbers: () => {
       const high = c.highest ?? 0;

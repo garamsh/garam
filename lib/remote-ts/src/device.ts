@@ -19,6 +19,7 @@ import {
   type Of,
   type Shape,
 } from "./shape";
+import { isP256Point } from "./p256";
 
 const approvalKey = obj({
   alg: str,
@@ -167,7 +168,10 @@ async function passkey(key: ApprovalKey): Promise<boolean> {
     // Two writings of one key would be two documents.
     const again = await crypto.subtle.exportKey("spki", public_);
     if (!same(new Uint8Array(again), given)) return false;
-    if (key.alg === "webauthn-es256") return true;
+    // The point is the last 65 of the 91 bytes of such a key.
+    if (key.alg === "webauthn-es256") {
+      return given.length === 91 && isP256Point(given.subarray(26));
+    }
     const rsa = public_.algorithm as RsaHashedKeyAlgorithm;
     return (
       rsa.modulusLength >= 2048 &&

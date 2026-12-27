@@ -22,6 +22,7 @@ import { DeviceList } from "./device-list";
 import { hashOf, sign, verify, VERSION, type Signed } from "./document";
 import { signKeyDocument } from "./key-document";
 import { generateDeviceKeys, publicKey } from "./keys";
+import { hostKeys } from "./testing";
 import { reasonOf, vectors } from "./testing";
 
 type ApprovalVectors = {
@@ -167,13 +168,7 @@ async function actor(kind: string, role: string) {
         account,
         at: now,
         device: deviceID,
-        keys: [
-          {
-            key: await publicKey(identity.receiving[0].pair),
-            number: 1,
-            suites: [1, 2],
-          },
-        ],
+        keys: await hostKeys(identity.receiving[0].pair),
         sequence: 1,
       },
       identity.identity.privateKey,

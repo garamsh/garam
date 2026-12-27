@@ -6,6 +6,15 @@ export const stubAdministration: Pick<
   Core,
   | "policies"
   | "checkPermissions"
+  | "rule"
+  | "ruleNames"
+  | "checkRule"
+  | "tryRule"
+  | "createRule"
+  | "saveRuleVersion"
+  | "activateRule"
+  | "useRuleVersion"
+  | "deleteRule"
   | "computers"
   | "orgRegistration"
   | "approveBot"
@@ -19,6 +28,54 @@ export const stubAdministration: Pick<
   policies: async () => [],
   checkPermissions: async (_org, checks) =>
     checks.map((check) => ({ ...check, decision: "deny" })),
+  rule: async (_org, id) => ({
+    policy: {
+      id,
+      name: id,
+      kind: "permit",
+      status: "draft",
+      version: 1,
+      managedBy: "",
+    },
+    versions: [
+      {
+        version: 1,
+        createdBy: "grn:root/iam/user/u1",
+        body: { kind: "permit", text: "permit;", roleLink: null },
+      },
+    ],
+  }),
+  ruleNames: async (org) => ({
+    org: { grn: `grn:${org}/iam/org/${org}`, name: org },
+    members: [],
+    teams: [],
+    bots: [],
+    projects: [],
+    installations: [],
+    operators: [],
+    clusters: [],
+    catalogue: [],
+    unread: [],
+  }),
+  checkRule: async () => ({
+    status: "ok",
+    problems: [],
+    choices: null,
+    text: null,
+  }),
+  tryRule: async () => ({
+    status: "ok",
+    problems: [],
+    needs: [],
+    now: "",
+    applied: "",
+    forOwner: null,
+  }),
+  createRule: async () => "new",
+  saveRuleVersion: async () => {},
+  activateRule: async () => {},
+  useRuleVersion: async () => {},
+  deleteRule: async () => {},
   computers: async () => ({ clusters: [], bots: [] }),
   orgRegistration: async (_org, slug) => registration(slug, "requested"),
   approveBot: async (_org, slug) => registration(slug, "active"),

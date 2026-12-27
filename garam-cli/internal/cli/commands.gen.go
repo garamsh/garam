@@ -2380,7 +2380,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 			{Name: "policy", In: "query", Kind: "string", Required: false, Help: "The identifier of the policy whose writes to read."},
 		},
-		Columns: []string{"id", "kind", "firstAt", "lastAt", "count", "service", "subject", "action", "resource", "outcome", "versionFrom", "versionTo", "day", "trial.by", "trial.now", "trial.applied"},
+		Columns: []string{"id", "kind", "firstAt", "lastAt", "count", "service", "subject", "action", "resource", "outcome", "versionFrom", "versionTo", "nameFrom", "nameTo", "day", "trial.by", "trial.now", "trial.applied"},
 		Rows:    "records",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListAuditRecordsRequest(server, path[0], nil)

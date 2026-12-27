@@ -180,7 +180,7 @@ func TestOpen_WhatIsStoredWithAWord(t *testing.T) {
 	seal := func(class remote.Class, number int64, text string) remote.Envelope {
 		h := head(c.phone, c.pc, l, class)
 		h.Number = number
-		e, err := remote.Seal(h, []byte(text), c.pc.receiving.PublicKey().Bytes(), c.phone.identity)
+		e, err := remote.Seal(h, []byte(text), c.pc.x25519.PublicKey().Bytes(), c.phone.identity)
 		require.NoError(t, err)
 		return e
 	}

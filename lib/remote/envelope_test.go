@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,16 +35,41 @@ type envelopeCase struct {
 
 type envelopeVectors struct {
 	Account string `json:"account"`
-	// Keys are the private receiving keys, each number 1, by device.
-	Keys    map[string]remote.Bytes `json:"keys"`
-	Entries []remote.Signed         `json:"entries"`
-	Leaving remote.Signed           `json:"leaving"`
-	Cases   []envelopeCase          `json:"cases"`
+	// Keys are the private receiving keys, by device and number.
+	Keys    map[string]map[int64]remote.Bytes `json:"keys"`
+	Entries []remote.Signed                   `json:"entries"`
+	Leaving remote.Signed                     `json:"leaving"`
+	Cases   []envelopeCase                    `json:"cases"`
 	// Ended are heads whose ciphertext garam deleted.
 	Ended []envelopeCase `json:"ended"`
 }
 
 const day = 24 * 60 * minute
+
+// private is the receiving key of that number, nil where the key
+// document in the device's entry has none under it for suite.
+func (f envelopeVectors) private(t *testing.T, of remote.Hash, number, suite int64) *ecdh.PrivateKey {
+	t.Helper()
+	l, err := remote.ReadList(f.Account, f.Entries, nil)
+	require.NoError(t, err)
+	device, ok := l.Device(of)
+	require.True(t, ok)
+	document, err := remote.NextKeyDocument(device.KeyDocument, device.KeyDocument, f.Account, device)
+	require.NoError(t, err)
+	for _, key := range document.Keys {
+		if key.Number != number || !slices.Contains(key.Suites, suite) {
+			continue
+		}
+		curve := ecdh.X25519()
+		if suite == remote.SuiteAES {
+			curve = ecdh.P256()
+		}
+		private, err := curve.NewPrivateKey(f.Keys[of.String()][number])
+		require.NoError(t, err)
+		return private
+	}
+	return nil
+}
 
 // head is a head from one actor to another that nothing is wrong with.
 func head(from, to actor, list *remote.List, class remote.Class) remote.Head {
@@ -71,7 +97,7 @@ func sealBody(t *testing.T, h remote.Head, body []byte, from, to actor) remote.E
 	h.Enc, h.CiphertextHash = nil, nil
 	document, err := remote.Encode(h)
 	require.NoError(t, err)
-	key, err := hpke.NewDHKEMPublicKey(to.receiving.PublicKey())
+	key, err := hpke.NewDHKEMPublicKey(to.receiving(h.Suite).PublicKey())
 	require.NoError(t, err)
 	cipher := hpke.ChaCha20Poly1305()
 	if h.Suite == 2 {
@@ -114,9 +140,13 @@ func TestOpen_Vectors(t *testing.T) {
 	leaving, err := remote.Leaving{Account: account, Device: left.id(), Entry: entry}.Sign(left.identity)
 	require.NoError(t, err)
 
-	made := envelopeVectors{Account: account, Entries: l.Entries(), Leaving: leaving, Keys: map[string]remote.Bytes{}}
+	made := envelopeVectors{Account: account, Entries: l.Entries(), Leaving: leaving, Keys: map[string]map[int64]remote.Bytes{}}
 	for _, one := range []actor{c.pc, c.laptop, c.phone, c.browser, otherPhone, future} {
-		made.Keys[one.id().String()] = one.receiving.Bytes()
+		own := map[int64]remote.Bytes{}
+		for _, key := range one.device.Suites {
+			own[one.number(key)] = one.private(one.number(key)).Bytes()
+		}
+		made.Keys[one.id().String()] = own
 	}
 	add := func(name string, to actor, e remote.Envelope, word, refused string, change ...func(*envelopeCase)) {
 		one := envelopeCase{Name: name, To: to.id(), Now: now, Envelope: e, Word: word, Refused: refused}
@@ -126,7 +156,7 @@ func TestOpen_Vectors(t *testing.T) {
 		made.Cases = append(made.Cases, one)
 	}
 	seal := func(h remote.Head, word string, from, to actor) remote.Envelope {
-		e, err := remote.Seal(h, []byte(word), to.receiving.PublicKey().Bytes(), from.identity)
+		e, err := remote.Seal(h, []byte(word), to.receiving(h.Suite).PublicKey().Bytes(), from.identity)
 		require.NoError(t, err)
 		return e
 	}
@@ -140,7 +170,7 @@ func TestOpen_Vectors(t *testing.T) {
 	add("a phone asks", c.pc, good, ask, "")
 	add("a phone writes", c.pc, seal(kept, write, c.phone, c.pc), write, "")
 	byBrowser := head(c.browser, c.pc, l, remote.ClassLive)
-	byBrowser.Suite = 2
+	byBrowser.Suite, byBrowser.Key = 2, c.pc.number(2)
 	add("a browser asks, by suite 2", c.pc, seal(byBrowser, ask, c.browser, c.pc), ask, "")
 	asked := remote.NewRandomID()
 	no, err := remote.NewWord(remote.SayRefused, &asked, remote.RefusedData{Reason: remote.ReasonUnknown})
@@ -150,6 +180,17 @@ func TestOpen_Vectors(t *testing.T) {
 	refusal := string(noBytes)
 	add("a host answers a phone", c.phone, seal(head(c.pc, c.phone, l, remote.ClassLive), refusal, c.pc, c.phone), refusal, "")
 	add("a host answers a browser, by suite 2", c.browser, seal(head(c.pc, c.browser, l, remote.ClassLive), refusal, c.pc, c.browser), refusal, "")
+	otherCurve := byBrowser
+	otherCurve.Key = c.pc.number(1)
+	add("by suite 2 to the key number of suite 1", c.pc, seal(otherCurve, ask, c.browser, c.pc), ask, "key")
+	offCurve := seal(byBrowser, ask, c.browser, c.pc)
+	sent, err := remote.ReadHead(offCurve)
+	require.NoError(t, err)
+	was, err := remote.Bytes(sent.Enc).MarshalText()
+	require.NoError(t, err)
+	wrong, err := remote.Bytes(append([]byte{4}, make([]byte, 64)...)).MarshalText()
+	require.NoError(t, err)
+	add("by suite 2 with an enc that is not on the curve", c.pc, rehead(t, offCurve, c.browser, string(was), string(wrong)), ask, "open")
 	letter := say(t, remote.SayLetter, remote.LetterData{Bot: "b1", Name: "Ada", To: "b2", Text: "Hello"})
 	add("a letter between two computers", c.laptop, seal(head(c.pc, c.laptop, l, remote.ClassKept), letter, c.pc, c.laptop), letter, "")
 	erase := say(t, remote.SayErase, remote.EraseData{Items: []remote.ItemRef{{Kind: "chat", ID: "c1"}}})
@@ -386,14 +427,9 @@ func TestOpen_Vectors(t *testing.T) {
 			opened := false
 			r := remote.Recipient{
 				Account: file.Account, Self: tc.To, List: l,
-				Key: func(number, _ int64) *ecdh.PrivateKey {
+				Key: func(number, suite int64) *ecdh.PrivateKey {
 					opened = true
-					if number != 1 {
-						return nil
-					}
-					key, err := ecdh.X25519().NewPrivateKey(file.Keys[tc.To.String()])
-					require.NoError(t, err)
-					return key
+					return file.private(t, tc.To, number, suite)
 				},
 				Numbers: func(remote.Hash) *remote.Numbers {
 					return remote.ReadNumbers(remote.Marks{Live: tc.Highest, Latest: tc.Highest, Through: tc.Highest}, nil)
@@ -445,7 +481,7 @@ func encOf(t *testing.T, e remote.Envelope) remote.Bytes {
 func TestRecipient_ThatIsNotListed(t *testing.T) {
 	c := newCast(t, 9)
 	l := listed(t, c.pc, c.phone)
-	e, err := remote.Seal(head(c.pc, c.laptop, l, remote.ClassKept), []byte("{}"), c.laptop.receiving.PublicKey().Bytes(), c.pc.identity)
+	e, err := remote.Seal(head(c.pc, c.laptop, l, remote.ClassKept), []byte("{}"), c.laptop.x25519.PublicKey().Bytes(), c.pc.identity)
 	require.NoError(t, err)
 	_, err = remote.Recipient{Account: account, Self: c.laptop.id(), List: l}.Open(e, now)
 	requireRefused(t, "recipient", err)
@@ -455,7 +491,7 @@ func TestSeal_Refuses(t *testing.T) {
 	c := newCast(t, 10)
 	l := listed(t, c.pc, c.phone)
 	h := head(c.phone, c.pc, l, remote.ClassKept)
-	key := c.pc.receiving.PublicKey().Bytes()
+	key := c.pc.x25519.PublicKey().Bytes()
 	_, err := remote.Seal(h, make([]byte, remote.MaxWord), key, c.phone.identity)
 	require.NoError(t, err)
 	_, err = remote.Seal(h, make([]byte, remote.MaxWord+1), key, c.phone.identity)
@@ -581,7 +617,8 @@ func TestBrowserVoid(t *testing.T) {
 // other reads.
 func sayTo(t *testing.T, l *remote.List, from, to actor, class remote.Class, text string) (remote.Word, error) {
 	t.Helper()
-	e, err := remote.Seal(head(from, to, l, class), []byte(text), to.receiving.PublicKey().Bytes(), from.identity)
+	h := head(from, to, l, class)
+	e, err := remote.Seal(h, []byte(text), to.receiving(h.Suite).PublicKey().Bytes(), from.identity)
 	require.NoError(t, err)
 	taken, err := remote.Recipient{
 		Account: account, Self: to.id(), List: l,
@@ -593,7 +630,7 @@ func sayTo(t *testing.T, l *remote.List, from, to actor, class remote.Class, tex
 }
 
 func keyOf(a actor) func(int64, int64) *ecdh.PrivateKey {
-	return func(int64, int64) *ecdh.PrivateKey { return a.receiving }
+	return func(number, _ int64) *ecdh.PrivateKey { return a.private(number) }
 }
 
 // rehead changes the text of an envelope's head and signs it again.
@@ -602,4 +639,21 @@ func rehead(t *testing.T, e remote.Envelope, by actor, oldNew ...string) remote.
 	s := resign(t, "envelope", remote.Signed{Document: e.Head}, by.identity, oldNew...)
 	e.Head, e.Signature = s.Document, s.Signature
 	return e
+}
+
+// A device that hands out a key of another curve than the suite's has
+// no key for it.
+func TestOpen_AKeyOfAnotherCurveIsNone(t *testing.T) {
+	c := newCast(t, 8)
+	l := listed(t, c.pc, c.browser)
+	h := head(c.browser, c.pc, l, remote.ClassLive)
+	h.Suite, h.Key = remote.SuiteAES, c.pc.number(remote.SuiteAES)
+	e, err := remote.Seal(h, []byte("{}"), c.pc.p256.PublicKey().Bytes(), c.browser.identity)
+	require.NoError(t, err)
+	_, err = remote.Recipient{
+		Account: account, Self: c.pc.id(), List: l,
+		Key:     func(int64, int64) *ecdh.PrivateKey { return c.pc.x25519 },
+		Numbers: func(remote.Hash) *remote.Numbers { return nil },
+	}.Open(e, now)
+	requireRefused(t, "key", err)
 }

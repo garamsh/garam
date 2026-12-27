@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"cmp"
 	"fmt"
 	"time"
 )
@@ -14,6 +15,9 @@ type Span struct {
 	// Till times in milliseconds. A message is of the span by both: a place
 	// may be given again, and a clock may be set.
 	After, Through, Began, Till int64
+	// Looked is the time of the look that the span was first seen at, 0 for
+	// not known. Began is 0 where it is not known when it began.
+	Looked int64
 	// Run is the Bot's.
 	Run string
 }
@@ -32,9 +36,9 @@ type Look struct {
 func (now Look) Sees(b Bot, last *Span, before *Look) Span {
 	switch {
 	case last == nil && before != nil && b.Run != "" && b.Run == before.Run:
-		return Span{After: before.Place, Through: now.Place, Began: before.At, Till: now.At, Run: b.Run}
+		return Span{After: before.Place, Through: now.Place, Began: before.At, Till: now.At, Looked: now.At, Run: b.Run}
 	case last == nil:
-		return Span{After: now.Place, Through: now.Place, Till: now.At, Run: b.Run}
+		return Span{After: now.Place, Through: now.Place, Till: now.At, Looked: now.At, Run: b.Run}
 	case b.Run != "" && b.Run == last.Run:
 		same := *last
 		same.Through, same.Till = max(last.Through, now.Place), max(last.Till, now.At)
@@ -43,23 +47,24 @@ func (now Look) Sees(b Bot, last *Span, before *Look) Span {
 	// A time out of order is of a clock that was set.
 	since := b.Since.UnixMilli()
 	if b.Run == "" || b.Since.IsZero() || since <= last.Till || since > now.At {
-		return Span{After: max(last.Through, now.Place), Through: max(last.Through, now.Place), Till: now.At, Run: b.Run}
+		return Span{After: max(last.Through, now.Place), Through: max(last.Through, now.Place), Till: now.At, Looked: now.At, Run: b.Run}
 	}
-	return Span{After: last.Through, Through: max(last.Through, now.Place), Began: since, Till: now.At, Run: b.Run}
+	return Span{After: last.Through, Through: max(last.Through, now.Place), Began: since, Till: now.At, Looked: now.At, Run: b.Run}
 }
 
-// madeShown says whether a device may be told of what was made at a time by
-// the turn at a place, where it may be of that turn: a turn can go on
-// after its bot runs isolated no more.
-func madeShown(spans []Span, place int64, at time.Time, now int64) bool {
-	said := at.UnixMilli()
+// madeShown says whether a device may be told of what a bot made at a
+// time, by the bot's spans. What was asked in a turn that is told of may
+// still have been made after its bot ran isolated no more.
+func madeShown(spans []Span, at time.Time, now int64) bool {
+	made := at.UnixMilli()
 	for i, one := range spans {
+		from := cmp.Or(one.Began, one.Looked)
 		switch {
-		case said < one.Began:
+		case from == 0:
+			// Nothing says what is of it.
+		case made < from:
 			return false
-		case one.Began == 0 && place <= one.After:
-			// It is not known when this one began.
-		case said <= one.Till || i == len(spans)-1 && said > now:
+		case made <= one.Till || i == len(spans)-1 && made > now:
 			return true
 		}
 	}

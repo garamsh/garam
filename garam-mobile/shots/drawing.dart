@@ -42,3 +42,38 @@ final texts = <(String, double, int, int)>[
   ('chat label', 11.5, 650, _foreground),
   ('home label', 11.5, 500, _muted),
 ];
+
+// The chat with a PC that is off (b-chat-off), from the earlier words
+// down to the composer. The drawing's work line, panel, plus and model
+// name are not built.
+const chatIos = <Drawn>[
+  ('header', 0, 47, 500, 64),
+  ('back', 4, 56.5, 44, 44),
+  ('face', 48, 56.5, 44, 44),
+  ('name', 104, 57, null, 23),
+  ('earlier bubble', 361.4, 539.7, 122.6, 46.8),
+  ('time', 16, 638.8, null, 20.9),
+  ('copy', 56.6, 627.3, 44, 44),
+  ('last bubble', 252.1, 679.3, 231.9, 46.8),
+  ('status', null, 733.1, null, 20.9),
+  ('composer', 12, 770, 476, 92),
+  ('send', 435, 809, 44, 44),
+];
+
+const chatAndroid = <Drawn>[
+  ('header', 0, 40, 500, 64),
+  ('back', 4, 49.5, 44, 44),
+  ('face', 48, 49.5, 44, 44),
+  ('earlier bubble', 361.4, 549.7, 122.6, 46.8),
+  ('copy', 56.6, 637.3, 44, 44),
+  ('last bubble', 252.1, 689.3, 231.9, 46.8),
+  ('composer', 12, 780, 476, 92),
+  ('send', 435, 819, 44, 44),
+];
+
+final chatTexts = <(String, double, int, int)>[
+  ('name', 17, 650, _foreground),
+  ('second line', 14, 400, _muted),
+  ('time', 13.5, 400, _muted),
+  ('status', 13.5, 400, _muted),
+];

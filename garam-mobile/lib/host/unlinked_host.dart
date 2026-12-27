@@ -7,4 +7,18 @@ class UnlinkedHost implements HostPort {
 
   @override
   Stream<ChatList> watchChats() => Stream.value(const NoHost());
+
+  @override
+  Stream<Chat> watchChat(String chatId) => const Stream.empty();
+
+  @override
+  Future<void> send(String chatId, String text) => _noPc();
+
+  @override
+  Future<void> takeBack(String chatId, String wordsId) => _noPc();
+
+  @override
+  Future<void> sendAgain(String chatId, String wordsId) => _noPc();
+
+  Future<void> _noPc() => Future.error(StateError('no PC is linked'));
 }

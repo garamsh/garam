@@ -60,7 +60,6 @@ lint: check-case-names
 # tooling/registry-config-test.sh (ADR-0232),
 # tooling/ci/affected-test.sh (#1661),
 # tooling/ci/apt-install-test.sh,
-# tooling/ci/bot-boundary-test.sh (ADR-0218),
 # tooling/ci/case-names-test.sh and
 # tooling/check-compose-ports-test.sh.
 test:
@@ -76,7 +75,6 @@ test:
 	@cd $(REPO_ROOT) && tooling/registry-config-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/affected-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/apt-install-test.sh
-	@cd $(REPO_ROOT) && tooling/ci/bot-boundary-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/case-names-test.sh
 	@cd $(REPO_ROOT) && tooling/check-compose-ports-test.sh
 
@@ -87,9 +85,9 @@ check-compose-ports:
 
 # The module boundary under bot/ (ADR-0218): code under bot/ imports
 # nothing of garam outside bot/, and garam outside bot/ imports only
-# bot/api from it. tooling/ci/bot-boundary.sh states how it reads.
+# bot/api from it. ci/botboundary/main.go states how it reads.
 check-bot-boundary:
-	@cd $(REPO_ROOT) && tooling/ci/bot-boundary.sh
+	@go run ./ci/botboundary
 
 # No two tracked paths differ in letter case alone, extensions aside:
 # macOS and Windows read them as one. ci.yml runs it on every pull

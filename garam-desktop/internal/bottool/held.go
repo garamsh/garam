@@ -1,6 +1,7 @@
 package bottool
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -239,7 +240,7 @@ func (k keptTask) again(all []keptTask) (waits bool, err error) {
 // the ID it is kept under.
 func (h *HeldTasks) hold(ctx context.Context, k keptTask) (string, error) {
 	// The ID names the page a new task of the personal Cowork takes.
-	k.ID, k.State, k.HeldAt = uuid.NewString(), TaskHeld, h.now().UTC()
+	k.ID, k.State, k.HeldAt = cmp.Or(k.ID, uuid.NewString()), TaskHeld, h.now().UTC()
 	// An approval that was cut short is settled before k is held to it.
 	all, err := h.waiting(ctx)
 	if err != nil {

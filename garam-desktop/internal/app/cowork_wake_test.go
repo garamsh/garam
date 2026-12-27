@@ -28,8 +28,11 @@ type chats struct {
 	marked []string
 }
 
-func (c *chats) ItemsMarked(_ context.Context, items []string) (bool, error) {
-	return slices.ContainsFunc(items, func(i string) bool { return slices.Contains(c.marked, i) }), nil
+func (c *chats) ItemsMarked(_ context.Context, items []string) (message.Marks, error) {
+	if slices.ContainsFunc(items, func(i string) bool { return slices.Contains(c.marked, i) }) {
+		return message.MarkOutside, nil
+	}
+	return 0, nil
 }
 
 func (c *chats) StopSwitch(context.Context) (message.StopSwitch, error) { return c.held, nil }

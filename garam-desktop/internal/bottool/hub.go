@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/ask"
@@ -28,20 +30,20 @@ func (s *service) callHub(ctx context.Context, c Call, limited bool, standing er
 		place.Asks = asksAs{service: s, call: c, limited: limited}
 	}
 	if !limited && s.finder != nil {
-		place.Finder = findAs{finder: s.finder, bot: c.Bot}
+		place.Finder = findAs{service: s, finder: s.finder, call: c}
 	}
 	switch {
 	case !limited:
 		place.Contacts = personalContacts{service: s, bot: c.Bot}
 	case s.contacts != nil:
-		place.Contacts = contactsAs{contacts: s.contacts, bot: c.Bot}
+		place.Contacts = contactsAs{service: s, contacts: s.contacts, call: c}
 	}
 	kept := s.ownSkills
 	if limited {
 		kept = s.skills
 	}
 	if kept != nil {
-		place.Skills = skillsAs{skills: kept, bot: c.Bot}
+		place.Skills = skillsAs{service: s, skills: kept, call: c, limited: limited}
 	}
 	if w, err := s.coworkOf(limited); err == nil {
 		place.Cowork = coworkAs{service: s, cowork: w, tasks: s.coworks.tasks(limited), call: c, limited: limited}
@@ -214,11 +216,17 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 	out := make([]hubtool.Mail, 0, len(all))
 	given, outside := m.gives(), false
 	for _, one := range all {
-		// The mail of a registered bot is all garam-server's.
-		outside = outside || (m.limited || one.Marks != 0) && given(one)
+		// A registered bot's mail is all garam-server's. The list of
+		// another's inbox withholds what is marked, and read_mail gives it.
+		body := one.Body
+		if !m.limited && one.Marks.Outside() && m.call.Name != hubtool.ReadMail {
+			body = hidden
+		} else {
+			outside = outside || (m.limited || one.Marks.Outside()) && given(one)
+		}
 		out = append(out, hubtool.Mail{
 			ID: one.ID, From: one.Sender, Group: one.Group, ReplyTo: one.RepliedTo, Standing: string(one.Standing),
-			SentAt: one.SentAt, Read: one.Read, Body: one.Body, Owner: one.Sender == participant.OwnerID,
+			SentAt: one.SentAt, Read: one.Read, Body: body, Owner: one.Sender == participant.OwnerID,
 			Team: m.teamOf(one),
 		})
 	}
@@ -322,23 +330,39 @@ func (a coworkAs) Self(ctx context.Context) (string, error) { return a.cowork.Se
 // Name implements hubtool.Cowork.
 func (a coworkAs) Name() string { return a.call.Bot }
 
-// gave marks the turn by the nodes it was answered with, which are
-// outside where outside is set.
-func (a coworkAs) gave(
+// listed answers the nodes of a list. An organization's are all
+// outside and mark the turn; of this PC's, a marked one is answered
+// with what was written withheld, and marks nothing.
+func (a coworkAs) listed(
 	ctx context.Context, outside bool, all []document.Node, err error,
 ) ([]hubtool.Node, error) {
 	out, err := hubNodes(all, err)
 	if err != nil {
 		return out, err
 	}
-	ids := make([]string, 0, len(all))
-	for _, n := range all {
-		ids = append(ids, n.ID)
+	if outside {
+		return out, a.service.took(ctx, a.call, true)
 	}
-	return out, a.service.took(ctx, a.call, outside, ids...)
+	for i, n := range out {
+		if out[i], err = a.withheld(ctx, n); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
-// gaveNode is gave for one node.
+// withheld is n as a list answers it: without its words where it is
+// marked.
+func (a coworkAs) withheld(ctx context.Context, n hubtool.Node) (hubtool.Node, error) {
+	marked, err := a.service.withheld(ctx, n.ID)
+	if err != nil || !marked {
+		return n, err
+	}
+	return hubtool.Node{ID: n.ID, Type: n.Type, Name: hidden, Version: n.Version, ChangedAt: n.ChangedAt}, nil
+}
+
+// gaveNode marks the turn by the node it was answered with, which is
+// outside where outside is set.
 func (a coworkAs) gaveNode(ctx context.Context, outside bool, n document.Node, err error) (hubtool.Node, error) {
 	if err != nil {
 		return hubNode(n), err
@@ -356,38 +380,66 @@ func (a coworkAs) wrote(ctx context.Context, outside bool, n document.Node, err 
 	return out, a.service.left(ctx, a.call, n.ID)
 }
 
+// linked says whether the call asks for a node other than id, so that
+// id is one read_node lists beside the one asked for.
+func (a coworkAs) linked(id string) bool {
+	var args struct {
+		ID string `json:"id"`
+	}
+	// hubtool refused arguments it cannot read before it asked.
+	_ = json.Unmarshal(a.call.Arguments, &args)
+	return a.call.Name == hubtool.ReadNode && args.ID != id
+}
+
+// keyed is d under the ID its node is to take.
+func (a coworkAs) keyed(ctx context.Context, d document.NodeDraft) (document.NodeDraft, error) {
+	id, err := a.service.keyed(ctx, a.call, uuid.NewString)
+	d.Key = id
+	return d, err
+}
+
 // Children implements hubtool.Cowork.
 func (a coworkAs) Children(ctx context.Context, parent string) ([]hubtool.Node, error) {
 	all, err := a.cowork.Children(ctx, a.call.Bot, parent)
-	return a.gave(ctx, a.limited, all, err)
+	return a.listed(ctx, a.limited, all, err)
 }
 
 // Node implements hubtool.Cowork.
 func (a coworkAs) Node(ctx context.Context, id string) (hubtool.Node, error) {
 	n, err := a.cowork.Node(ctx, a.call.Bot, id)
+	if err == nil && !a.limited && a.linked(id) {
+		return a.withheld(ctx, hubNode(n))
+	}
 	return a.gaveNode(ctx, a.limited, n, err)
 }
 
 // Search implements hubtool.Cowork.
 func (a coworkAs) Search(ctx context.Context, under, query string) ([]hubtool.Node, error) {
 	all, err := a.cowork.Search(ctx, a.call.Bot, under, query)
-	return a.gave(ctx, a.limited, all, err)
+	return a.listed(ctx, a.limited, all, err)
 }
 
 // Backlinks implements hubtool.Cowork.
 func (a coworkAs) Backlinks(ctx context.Context, id string) ([]hubtool.Node, error) {
 	all, err := a.cowork.Backlinks(ctx, a.call.Bot, id)
-	return a.gave(ctx, a.limited, all, err)
+	return a.listed(ctx, a.limited, all, err)
 }
 
 // Create implements hubtool.Cowork.
 func (a coworkAs) Create(ctx context.Context, d hubtool.NodeDraft) (hubtool.Node, error) {
-	n, err := a.cowork.Create(ctx, a.call.Bot, nodeDraft(d))
+	draft, err := a.keyed(ctx, nodeDraft(d))
+	if err != nil {
+		return hubtool.Node{}, err
+	}
+	n, err := a.cowork.Create(ctx, a.call.Bot, draft)
 	return a.wrote(ctx, a.limited, n, err)
 }
 
 // Change implements hubtool.Cowork.
 func (a coworkAs) Change(ctx context.Context, id string, c hubtool.NodeChange) (hubtool.Node, error) {
+	if err := a.service.left(ctx, a.call, id); err != nil {
+		return hubtool.Node{}, err
+	}
 	n, err := a.cowork.Change(ctx, a.call.Bot, id, nodeChange(c))
 	return a.wrote(ctx, a.limited, n, err)
 }
@@ -409,7 +461,7 @@ func (a coworkAs) Questions(ctx context.Context, id string) ([]tasktool.Question
 // a registered bot's too.
 func (a coworkAs) Memory(ctx context.Context, parent, query string) ([]hubtool.Node, error) {
 	all, err := a.cowork.Memory(ctx, a.call.Bot, parent, query)
-	return a.gave(ctx, false, all, err)
+	return a.listed(ctx, false, all, err)
 }
 
 // MemoryNode implements hubtool.Cowork.
@@ -420,12 +472,19 @@ func (a coworkAs) MemoryNode(ctx context.Context, id string) (hubtool.Node, erro
 
 // Remember implements hubtool.Cowork.
 func (a coworkAs) Remember(ctx context.Context, d hubtool.NodeDraft) (hubtool.Node, error) {
-	n, err := a.cowork.Remember(ctx, a.call.Bot, nodeDraft(d))
+	draft, err := a.keyed(ctx, nodeDraft(d))
+	if err != nil {
+		return hubtool.Node{}, err
+	}
+	n, err := a.cowork.Remember(ctx, a.call.Bot, draft)
 	return a.wrote(ctx, false, n, err)
 }
 
 // ChangeMemory implements hubtool.Cowork.
 func (a coworkAs) ChangeMemory(ctx context.Context, id string, c hubtool.NodeChange) (hubtool.Node, error) {
+	if err := a.service.left(ctx, a.call, id); err != nil {
+		return hubtool.Node{}, err
+	}
 	n, err := a.cowork.ChangeMemory(ctx, a.call.Bot, id, nodeChange(c))
 	return a.wrote(ctx, false, n, err)
 }

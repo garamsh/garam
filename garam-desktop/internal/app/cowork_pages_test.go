@@ -14,6 +14,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
 func TestCoworkPageService_TellsThePageOfEveryWriteOfThePersonsOwnSpace(t *testing.T) {
@@ -24,7 +25,7 @@ func TestCoworkPageService_TellsThePageOfEveryWriteOfThePersonsOwnSpace(t *testi
 	nodes := app.NewCoworkService(store, disk.OpenPins(disk.PinsPath(dir)), func(event string, data any) {
 		told = append(told, event)
 	})
-	s := app.NewCoworkPageService(store, nil, nodes, nil)
+	s := app.NewCoworkPageService(store, nil, nodes, nil, &marks{})
 
 	p, err := s.Create(t.Context(), "", "", "")
 	require.NoError(t, err)
@@ -55,7 +56,7 @@ func TestCoworkPageService_ALockedCoworkSaysSoAndUnlockOpensWhatTheDiskHeld(t *t
 		told = append(told, event)
 	})
 	moved := 0
-	s := app.WithUnlocked(app.NewCoworkPageService(store, nil, nodes, nil), func(context.Context) error {
+	s := app.WithUnlocked(app.NewCoworkPageService(store, nil, nodes, nil, &marks{}), func(context.Context) error {
 		moved++
 		return nil
 	})
@@ -79,4 +80,28 @@ func TestCoworkPageService_ALockedCoworkSaysSoAndUnlockOpensWhatTheDiskHeld(t *t
 	assert.True(t, pages.Folders, "this PC's pages keep folders")
 	assert.Equal(t, []string{app.CoworkChanged}, told)
 	assert.Equal(t, 1, moved)
+}
+
+func TestCoworkPageService_ATemplateCarriesThePagesMark(t *testing.T) {
+	ctx := t.Context()
+	dir := filepath.Join(t.TempDir(), "cowork")
+	store, err := disk.Open(ctx, dir, &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	nodes := app.NewCoworkService(store, disk.OpenPins(disk.PinsPath(dir)), func(string, any) {})
+	kept := marks{}
+	s := app.NewCoworkPageService(store, nil, nodes, nil, kept)
+	p, err := s.Create(ctx, "", "", "")
+	require.NoError(t, err)
+
+	plain, err := s.SaveTemplate(ctx, "", p.ID)
+	require.NoError(t, err)
+	assert.Zero(t, kept[plain.ID])
+
+	kept[p.ID] = message.MarkOutside
+	template, err := s.SaveTemplate(ctx, "", p.ID)
+	require.NoError(t, err)
+	assert.Equal(t, message.MarkOutside, kept[template.ID])
+	made, err := s.StartTemplate(ctx, "", template.ID, "", "")
+	require.NoError(t, err)
+	assert.Equal(t, message.MarkOutside, kept[made.ID])
 }

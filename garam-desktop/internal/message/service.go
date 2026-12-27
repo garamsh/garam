@@ -31,16 +31,16 @@ type Service interface {
 	// Following is the owner's next message after the turn asked, made and
 	// not kept: it answers the card named, with note for the bot.
 	Following(asked Message, body, card, note string) (Message, error)
-	// MarkTurn marks the turn of bot that is task, or the one it has in
-	// hand where task is empty, as one a hub tool gave outside content
-	// (ADR-0450 decision 13), and TurnMarked answers whether it is
-	// marked.
-	MarkTurn(ctx context.Context, bot, task string) error
-	TurnMarked(ctx context.Context, bot, task string) (bool, error)
-	// MarkItems marks what a marked turn wrote that is no message, by
-	// its ID, and ItemsMarked answers whether any of items is marked.
-	MarkItems(ctx context.Context, items []string) error
-	ItemsMarked(ctx context.Context, items []string) (bool, error)
+	// MarkTurn adds marks to the turn of bot that is task, as where a
+	// hub tool gave it outside content (ADR-0450 decision 13), and
+	// TurnMarked answers its marks. Both are ErrNoTask where bot has no
+	// such task.
+	MarkTurn(ctx context.Context, bot, task string, marks Marks) error
+	TurnMarked(ctx context.Context, bot, task string) (Marks, error)
+	// MarkItems adds marks to what a turn wrote that is no message, by
+	// its ID, and ItemsMarked answers the marks of items together.
+	MarkItems(ctx context.Context, items []string, marks Marks) error
+	ItemsMarked(ctx context.Context, items []string) (Marks, error)
 	// Send keeps d if the hub allows it, holding one that needs the
 	// owner's grant, and answers ErrDenied for one it refuses. A chat to
 	// a bot becomes its task. It is the one way a task starts by itself,

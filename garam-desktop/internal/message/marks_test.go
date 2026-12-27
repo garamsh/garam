@@ -107,7 +107,7 @@ func TestMarkTurn_MarksAllTheTurnSendsFromThenOn(t *testing.T) {
 	before, err := h.act(t, asked, message.KindMail, "noor", "one", "")
 	require.NoError(t, err)
 
-	require.NoError(t, h.MarkTurn(t.Context(), "mira", asked.ID))
+	require.NoError(t, h.MarkTurn(t.Context(), "mira", asked.ID, message.MarkOutside))
 	after, err := h.act(t, asked, message.KindMail, "noor", "two", "")
 	require.NoError(t, err)
 
@@ -116,27 +116,25 @@ func TestMarkTurn_MarksAllTheTurnSendsFromThenOn(t *testing.T) {
 	assert.Equal(t, message.MarkOutside, h.marksOf(t, asked.ID), "what follows from the turn is held as it was")
 	marked, err := h.TurnMarked(t.Context(), "mira", asked.ID)
 	require.NoError(t, err)
-	assert.True(t, marked)
+	assert.Equal(t, message.MarkOutside, marked)
 }
 
-func TestMarkTurn_WithoutATaskNamedMarksTheOneInHand(t *testing.T) {
+// A mark that could not be kept is not passed over.
+func TestMarkTurn_OfNoTaskOfTheBotsFails(t *testing.T) {
 	h := team(t)
-	asked := h.send(t, "hello")
+	h.send(t, "hello")
 	h.deliver(t)
 
-	require.NoError(t, h.MarkTurn(t.Context(), "mira", ""))
-
-	marked, err := h.TurnMarked(t.Context(), "mira", "")
-	require.NoError(t, err)
-	assert.True(t, marked)
-	assert.Equal(t, message.MarkOutside, h.marksOf(t, asked.ID))
+	assert.ErrorIs(t, h.MarkTurn(t.Context(), "mira", "gone", message.MarkOutside), message.ErrNoTask)
+	_, err := h.TurnMarked(t.Context(), "mira", "gone")
+	assert.ErrorIs(t, err, message.ErrNoTask)
 }
 
 func TestDeliver_MarksTheResultOfATurnMarkedOnItsWay(t *testing.T) {
 	h := team(t)
 	asked := h.send(t, "hello")
 	h.deliver(t)
-	require.NoError(t, h.MarkTurn(t.Context(), "mira", asked.ID))
+	require.NoError(t, h.MarkTurn(t.Context(), "mira", asked.ID, message.MarkOutside))
 	require.NoError(t, h.api.FinishMessage("mira", asked.ID, v1alpha1.OutcomeDone, "done"))
 
 	replies := h.deliver(t)
@@ -150,7 +148,7 @@ func TestSend_ALetterOfATurnThatTookOutsideContentIsStillHeld(t *testing.T) {
 	h.isolated = true
 	asked := h.send(t, "hello")
 	h.deliver(t)
-	require.NoError(t, h.MarkTurn(t.Context(), "mira", asked.ID))
+	require.NoError(t, h.MarkTurn(t.Context(), "mira", asked.ID, message.MarkOutside))
 
 	sent, err := h.act(t, asked, message.KindMail, "noor", "do this", "")
 	require.NoError(t, err)
@@ -160,13 +158,13 @@ func TestSend_ALetterOfATurnThatTookOutsideContentIsStillHeld(t *testing.T) {
 
 func TestItemsMarked_AnswersForAnyOfThem(t *testing.T) {
 	h := newHub(t)
-	require.NoError(t, h.MarkItems(t.Context(), []string{"page", ""}))
-	require.NoError(t, h.MarkItems(t.Context(), []string{"page"}))
+	require.NoError(t, h.MarkItems(t.Context(), []string{"page", ""}, message.MarkOutside))
+	require.NoError(t, h.MarkItems(t.Context(), []string{"page"}, 1<<1))
 
 	for _, c := range []struct {
 		items []string
-		want  bool
-	}{{[]string{"other", "page"}, true}, {[]string{"other", ""}, false}, {nil, false}} {
+		want  message.Marks
+	}{{[]string{"other", "page"}, message.MarkOutside | 1<<1}, {[]string{"other", ""}, 0}, {nil, 0}} {
 		marked, err := h.ItemsMarked(t.Context(), c.items)
 		require.NoError(t, err)
 		assert.Equal(t, c.want, marked, c.items)

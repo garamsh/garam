@@ -92,15 +92,15 @@ type Repository interface {
 	Running(ctx context.Context, bot string) (Task, bool, error)
 	// Wakes counts the wakes of chain.
 	Wakes(ctx context.Context, chain string) (int, error)
-	// MarkTurn adds marks to the turn of bot that is task, or, where
-	// task is empty, the one it has in hand. TurnMarks answers its
-	// marks, the ones its message came with among them.
+	// MarkTurn adds marks to the turn of bot that is task. TurnMarks
+	// answers its marks, those of its message among them. Both are
+	// ErrNoTask where bot has no such task.
 	MarkTurn(ctx context.Context, bot, task string, marks Marks) error
 	TurnMarks(ctx context.Context, bot, task string) (Marks, error)
-	// MarkItems adds marks to each item, and ItemsMarked answers
-	// whether any of them has one. An empty item is none.
+	// MarkItems adds marks to each item, and ItemsMarked answers the
+	// marks of them together. An empty item is none.
 	MarkItems(ctx context.Context, items []string, marks Marks) error
-	ItemsMarked(ctx context.Context, items []string) (bool, error)
+	ItemsMarked(ctx context.Context, items []string) (Marks, error)
 	// BegunOutside answers whether chain holds a request that came from
 	// outside.
 	BegunOutside(ctx context.Context, chain string) (bool, error)

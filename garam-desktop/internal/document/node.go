@@ -240,6 +240,8 @@ const (
 
 // NodeDraft is a node to be made in the drawer at Parent.
 type NodeDraft struct {
+	// Key is the ID a new node takes, empty for one made for it.
+	Key    string `json:"-"`
 	Parent string `json:"parent"`
 	Name   string `json:"name"`
 	// Type is the drawer's default type where empty.

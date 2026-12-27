@@ -186,6 +186,10 @@ func (a commentsAs) Add(ctx context.Context, p hubtool.CommentedPage, d hubtool.
 	if err != nil {
 		return hubtool.Comment{}, err
 	}
+	// A comment marks its page, one that waits for the owner too.
+	if err := a.service.left(ctx, a.call, on.Page); err != nil {
+		return hubtool.Comment{}, err
+	}
 	var c document.Comment
 	if r.held {
 		err = a.hold(ctx, on, draft, r)
@@ -194,12 +198,6 @@ func (a commentsAs) Add(ctx context.Context, p hubtool.CommentedPage, d hubtool.
 	}
 	if errors.Is(err, cowork.ErrPlaceRepeated) {
 		err = hubtool.ErrRepeated
-	}
-	// A comment marks its page, one that waits for the owner too.
-	if err == nil || errors.Is(err, errHeld) {
-		if marking := a.service.left(ctx, a.call, on.Page); marking != nil {
-			err = marking
-		}
 	}
 	return a.comment(c, c.Unshared), err
 }
@@ -221,6 +219,15 @@ func (a commentsAs) Notices(ctx context.Context, unread bool) ([]hubtool.Notice,
 			ID: n.ID, Kind: n.Kind, Title: n.Title, Page: n.Page, Comment: n.Comment, Thread: n.Thread, Share: n.Share,
 			By: a.person(document.CommentPerson{ID: n.By.ID, Name: n.By.Name, Bot: n.By.Bot}, !a.limited), At: n.At, Read: n.Read,
 		}
+		if !a.limited && n.Page != "" {
+			withheld, err := a.service.withheld(ctx, n.Page)
+			if err != nil {
+				return nil, false, err
+			}
+			if withheld {
+				one.Title, one.By.Name = hidden, ""
+			}
+		}
 		if !a.limited && n.Comment != "" {
 			// This PC tells its bots of the comments it holds alone.
 			here := true
@@ -228,11 +235,10 @@ func (a commentsAs) Notices(ctx context.Context, unread bool) ([]hubtool.Notice,
 		}
 		out = append(out, one)
 	}
-	pages := make([]string, 0, len(all))
-	for _, n := range all {
-		pages = append(pages, n.Page)
+	if a.limited && len(all) > 0 {
+		return out, more, a.service.took(ctx, a.call, true)
 	}
-	return out, more, a.service.took(ctx, a.call, a.limited && len(all) > 0, pages...)
+	return out, more, nil
 }
 
 // ReadNotices implements hubtool.Comments.

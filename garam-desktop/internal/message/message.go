@@ -33,6 +33,11 @@ type Marks uint32
 // server carried it, or what sent it was marked.
 const MarkOutside Marks = 1 << 0
 
+// Outside says whether MarkOutside is among m. What holds a message
+// back or asks the owner is asked of that reason, never of m being
+// empty: a set may hold reasons that hold back nothing.
+func (m Marks) Outside() bool { return m&MarkOutside != 0 }
+
 // Standing is the mark the message server puts on a message it hands
 // out: where its sender stands to the recipient's organization
 // (ADR-0321). It says nothing of what the message asks: a bot reads a

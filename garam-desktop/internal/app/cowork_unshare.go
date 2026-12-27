@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -85,6 +86,10 @@ func (s *CoworkShareService) bringHome(ctx context.Context, id string, state doc
 			continue
 		}
 		if err != nil {
+			return err
+		}
+		// Others' words come home with the page and its conversations.
+		if err := s.marks.MarkItems(ctx, []string{id}, message.MarkOutside); err != nil {
 			return err
 		}
 		if err := s.own.BringHome(ctx, id, inward(c.Body), threads); err != nil {

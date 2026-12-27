@@ -5,36 +5,72 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/google/uuid"
+
 	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
 // A turn that a hub tool gave outside content marks all it writes from
 // then on (ADR-0450 decision 13). What a tool gives is outside where it
 // comes from garam-server, or bears the mark. A tool marks the turn
-// before it answers with such content, and what the turn wrote before
-// it answers for the write; it fails where the mark cannot be kept.
+// before it answers with such content, and what a marked turn writes
+// before it is written, so that nothing is read unmarked or left so by
+// a call that was cut short; it fails where the mark cannot be kept.
+//
+// A list or a search of what is on this PC does not give a marked item:
+// it answers its ID with what was written withheld, and marks nothing.
+// Reading the one item gives it, and marks.
 
-// took marks c's turn where outside is set, or one of items is marked.
-func (s *service) took(ctx context.Context, c Call, outside bool, items ...string) error {
-	if !outside {
-		marked, err := s.messages.ItemsMarked(ctx, items)
-		if err != nil || !marked {
-			return err
-		}
+// hidden stands where a list withholds a marked item's words.
+const hidden = "[Hidden: it came from outside. Open it by its ID to read it.]"
+
+// withheld says whether a list withholds what item says.
+func (s *service) withheld(ctx context.Context, item string) (bool, error) {
+	marks, err := s.messages.ItemsMarked(ctx, []string{item})
+	return marks.Outside(), err
+}
+
+// keyed answers the ID to make a new item under, one newID made and
+// marked as c's turn is, and empty where the turn bears no mark.
+func (s *service) keyed(ctx context.Context, c Call, newID func() string) (string, error) {
+	marks, err := s.messages.TurnMarked(ctx, c.Bot, c.Task)
+	if err != nil || marks == 0 {
+		return "", err
 	}
-	if err := s.messages.MarkTurn(ctx, c.Bot, c.Task); err != nil {
+	id := newID()
+	if err := s.messages.MarkItems(ctx, []string{id}, marks); err != nil {
+		return "", fmt.Errorf("mark what is to be written: %w", err)
+	}
+	return id, nil
+}
+
+// took gives c's turn the marks of items, and MarkOutside where outside
+// is set.
+func (s *service) took(ctx context.Context, c Call, outside bool, items ...string) error {
+	marks, err := s.messages.ItemsMarked(ctx, items)
+	if err != nil {
+		return err
+	}
+	if outside {
+		marks |= message.MarkOutside
+	}
+	if marks == 0 {
+		return nil
+	}
+	if err := s.messages.MarkTurn(ctx, c.Bot, c.Task, marks); err != nil {
 		return fmt.Errorf("mark the turn: %w", err)
 	}
 	return nil
 }
 
-// left marks items, which c's turn wrote, where the turn is marked.
+// left gives items, which c's turn writes, the turn's marks.
 func (s *service) left(ctx context.Context, c Call, items ...string) error {
-	marked, err := s.messages.TurnMarked(ctx, c.Bot, c.Task)
-	if err != nil || !marked {
+	marks, err := s.messages.TurnMarked(ctx, c.Bot, c.Task)
+	if err != nil || marks == 0 {
 		return err
 	}
-	if err := s.messages.MarkItems(ctx, items); err != nil {
+	if err := s.messages.MarkItems(ctx, items, marks); err != nil {
 		return fmt.Errorf("mark what was written: %w", err)
 	}
 	return nil
@@ -45,7 +81,13 @@ func (s *service) left(ctx context.Context, c Call, items ...string) error {
 func (s *service) answeredBy(ctx context.Context, c Call, value any) error {
 	var write bool
 	switch c.Name {
-	case ListDocuments, ReadDocument, ListSuggestions, ReadDraft, ListVersions, ReadCanvas:
+	// The list withholds what is marked.
+	case ListDocuments:
+		return nil
+	// A skill's words and what a site answered are another's.
+	case SendWithSecret:
+		return s.took(ctx, c, true)
+	case ReadDocument, ListSuggestions, ReadDraft, ListVersions, ReadCanvas:
 	case CreateDocument, ChangeDocument, SuggestChange, DecideSuggestion, WriteDraft, DecideDraft, UndoVersion:
 		write = true
 	default:
@@ -83,13 +125,11 @@ func documentsOf(arguments json.RawMessage, value any) ([]string, error) {
 		return nil, fmt.Errorf("read the answer: %w", err)
 	}
 	var asked, got named
-	var listed struct {
-		Documents []named `json:"documents"`
-	}
+
 	for _, read := range []struct {
 		data []byte
 		into any
-	}{{arguments, &asked}, {data, &got}, {data, &listed}} {
+	}{{arguments, &asked}, {data, &got}} {
 		if len(read.data) == 0 {
 			continue
 		}
@@ -98,8 +138,21 @@ func documentsOf(arguments json.RawMessage, value any) ([]string, error) {
 		}
 	}
 	add(asked, got)
-	add(listed.Documents...)
 	return ids, nil
+}
+
+// writesDocument says whether the call name writes a document.
+func writesDocument(name string) bool {
+	switch name {
+	case ChangeDocument, SuggestChange, DecideSuggestion, WriteDraft, DecideDraft, UndoVersion:
+		return true
+	}
+	return false
+}
+
+// keyedTasks is Tasks that make a new one under an ID they are given.
+type keyedTasks interface {
+	Keyed(id string) tasktool.Tasks
 }
 
 // markedTasks marks by what the task tools of one call read and write.
@@ -118,11 +171,20 @@ func (t markedTasks) List(ctx context.Context, done bool) (tasktool.List, error)
 	if err != nil {
 		return l, err
 	}
-	ids := make([]string, 0, len(l.Tasks))
-	for _, one := range l.Tasks {
-		ids = append(ids, one.ID)
+	// An organization's tasks are all outside, and given as they are.
+	if t.limited {
+		return l, t.service.took(ctx, t.call, true)
 	}
-	return l, t.service.took(ctx, t.call, t.limited, ids...)
+	for i, one := range l.Tasks {
+		withheld, err := t.service.withheld(ctx, one.ID)
+		if err != nil {
+			return tasktool.List{}, err
+		}
+		if withheld {
+			l.Tasks[i].Title, l.Tasks[i].Last.Note = hidden, ""
+		}
+	}
+	return l, nil
 }
 
 // Read implements tasktool.Tasks.
@@ -136,12 +198,25 @@ func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Page, error)
 
 // Give implements tasktool.Tasks.
 func (t markedTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error) {
-	made, err := t.Tasks.Give(ctx, d)
+	tasks := t.Tasks
+	if own, ok := tasks.(keyedTasks); ok {
+		id, err := t.service.keyed(ctx, t.call, uuid.NewString)
+		if err != nil {
+			return tasktool.Task{}, err
+		}
+		if id != "" {
+			tasks = own.Keyed(id)
+		}
+	}
+	made, err := tasks.Give(ctx, d)
 	return t.wrote(ctx, made, err)
 }
 
 // Move implements tasktool.Tasks.
 func (t markedTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (tasktool.Task, error) {
+	if err := t.service.left(ctx, t.call, id); err != nil {
+		return tasktool.Task{}, err
+	}
 	moved, err := t.Tasks.Move(ctx, id, d)
 	return t.wrote(ctx, moved, err)
 }
@@ -150,6 +225,9 @@ func (t markedTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) 
 func (t markedTasks) Answer(
 	ctx context.Context, id, question string, d tasktool.AnswerDraft,
 ) (tasktool.Task, error) {
+	if err := t.service.left(ctx, t.call, id); err != nil {
+		return tasktool.Task{}, err
+	}
 	answered, err := t.Tasks.Answer(ctx, id, question, d)
 	return t.wrote(ctx, answered, err)
 }

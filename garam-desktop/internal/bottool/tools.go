@@ -221,6 +221,16 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	case !limited && isBoardTool(c.Name):
 		return failed(fmt.Sprintf("the hub serves %q only to a bot registered with an organization", c.Name))
 	}
+	// A document is marked before it is written.
+	if writesDocument(c.Name) {
+		ids, err := documentsOf(c.Arguments, nil)
+		if err == nil {
+			err = s.left(ctx, c, ids...)
+		}
+		if err != nil {
+			return failed(err.Error())
+		}
+	}
 	var value any
 	switch c.Name {
 	case ListConnectors:

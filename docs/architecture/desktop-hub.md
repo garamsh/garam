@@ -950,15 +950,30 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     card's press and sending again keep it. Only whether a wake chain
     began outside reads it yet.
   - A hub tool that gives a turn outside content marks the turn, in
-    `tasks.marks`, before it answers: a marked letter in the Inbox or a
-    marked page or document, what garam-server or an organization's
-    Cowork answers, and a comment on a page's shared copy. All the turn
-    then sends and its result carry the mark. A page or document it
-    writes, a held one too, is marked by its ID in `marked_items`,
-    which also marks the turn that reads it and a meeting's start. A
-    connector's or a web answer is no hub tool's and marks nothing, and
-    what a shell writes is not marked. No read tool withholds outside
-    content yet.
+    `tasks.marks`, before it answers: a marked item read by its ID,
+    what garam-server or an organization's Cowork answers, a comment on
+    a page's shared copy, an organization's skill, a registered bot's
+    contacts and what a site answered a request with a secret. All the
+    turn then sends and its result carry the mark.
+  - A list or a search of what is on this PC (the Inbox, tasks,
+    documents, the Cowork's pages, memory and notices) does not give a
+    marked item's words: it answers the item's ID, says that it is
+    hidden for having come from outside, and marks nothing.
+  - What a marked turn writes that is no message is marked by its ID
+    in `marked_items` before it is written, a held one too, so that a
+    write cut short leaves a mark and nothing written rather than the
+    reverse. A new item's ID is chosen first for that. A meeting
+    starts with its page's mark, and a template and a page made from
+    one carry the mark of what they were made from.
+  - What others wrote into the owner's shared personal pages marks the
+    page as it comes in, and the pages already shared are marked once,
+    at a start of the app.
+  - A message kept with outside text or a standing and no mark, as an
+    earlier release keeps it, reads as marked. What a turn wrote before
+    marks were kept (migration 0093) has none, though the turn read
+    outside content.
+  - A connector's or a web answer is no hub tool's and marks nothing,
+    and what a shell writes is not marked.
 - **One switch stops all that starts by itself** (ADR-0450 decision
   23): an automation's due time, a request from outside and a meeting's
   start. The core has it and no screen turns it yet.

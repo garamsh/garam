@@ -29,9 +29,11 @@ import (
 // owner for any other.
 type messages struct {
 	// turns are the turns marked, by bot and task, and items what was.
-	turns, items map[string]bool
-	exchanged    []message.Mail
-	inbox        []message.Mail
+	turns, items map[string]message.Marks
+	// markFails is what keeping an item's mark answers.
+	markFails error
+	exchanged []message.Mail
+	inbox     []message.Mail
 	// kept guards what calls at once record.
 	kept   sync.Mutex
 	drafts []message.Draft
@@ -90,40 +92,47 @@ func (m *messages) RecordToolUse(_ context.Context, bot, task, tool string) erro
 	return m.recordFails
 }
 
-func (m *messages) MarkTurn(_ context.Context, bot, task string) error {
+func (m *messages) MarkTurn(_ context.Context, bot, task string, marks message.Marks) error {
 	m.kept.Lock()
 	defer m.kept.Unlock()
 	if m.turns == nil {
-		m.turns = map[string]bool{}
+		m.turns = map[string]message.Marks{}
 	}
-	m.turns[bot+"/"+task] = true
+	m.turns[bot+"/"+task] |= marks
 	return nil
 }
 
-func (m *messages) TurnMarked(_ context.Context, bot, task string) (bool, error) {
+func (m *messages) TurnMarked(_ context.Context, bot, task string) (message.Marks, error) {
 	m.kept.Lock()
 	defer m.kept.Unlock()
 	return m.turns[bot+"/"+task], nil
 }
 
-func (m *messages) MarkItems(_ context.Context, items []string) error {
+func (m *messages) MarkItems(_ context.Context, items []string, marks message.Marks) error {
 	m.kept.Lock()
 	defer m.kept.Unlock()
+	if m.markFails != nil {
+		return m.markFails
+	}
 	if m.items == nil {
-		m.items = map[string]bool{}
+		m.items = map[string]message.Marks{}
 	}
 	for _, i := range items {
 		if i != "" {
-			m.items[i] = true
+			m.items[i] |= marks
 		}
 	}
 	return nil
 }
 
-func (m *messages) ItemsMarked(_ context.Context, items []string) (bool, error) {
+func (m *messages) ItemsMarked(_ context.Context, items []string) (message.Marks, error) {
 	m.kept.Lock()
 	defer m.kept.Unlock()
-	return slices.ContainsFunc(items, func(i string) bool { return m.items[i] }), nil
+	var all message.Marks
+	for _, i := range items {
+		all |= m.items[i]
+	}
+	return all, nil
 }
 
 func (m *messages) NameWork(_ context.Context, bot, task, name string, _, _ *int) error {
@@ -275,6 +284,16 @@ func (d *documents) List(context.Context) ([]document.Summary, error) {
 
 func (d *documents) Images(context.Context, string) ([]document.Image, error) {
 	return d.images, nil
+}
+
+func (d *documents) Suggestions(context.Context, string) ([]document.Suggestion, error) {
+	return nil, nil
+}
+
+func (d *documents) Copies(context.Context, string) ([]document.Copy, error) { return nil, nil }
+
+func (d *documents) History(context.Context, string) ([]document.Version, error) {
+	return nil, nil
 }
 
 func (d *documents) Get(_ context.Context, id string) (document.Document, error) {

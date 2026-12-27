@@ -148,10 +148,10 @@ type post struct {
 }
 
 // post keeps no marks, which bottool holds in its own tests.
-func (*post) MarkTurn(context.Context, string, string) error           { return nil }
-func (*post) TurnMarked(context.Context, string, string) (bool, error) { return false, nil }
-func (*post) MarkItems(context.Context, []string) error                { return nil }
-func (*post) ItemsMarked(context.Context, []string) (bool, error)      { return false, nil }
+func (*post) MarkTurn(context.Context, string, string, message.Marks) error     { return nil }
+func (*post) TurnMarked(context.Context, string, string) (message.Marks, error) { return 0, nil }
+func (*post) MarkItems(context.Context, []string, message.Marks) error          { return nil }
+func (*post) ItemsMarked(context.Context, []string) (message.Marks, error)      { return 0, nil }
 
 func (*post) OwnersChat(context.Context, string, string) (bool, error) { return false, nil }
 

@@ -49,6 +49,7 @@ func (f *failingHome) BringHome(ctx context.Context, page, body string, threads 
 // desk is one PC with a personal page, as it is after any number of
 // starts of the app.
 type desk struct {
+	marks    marks
 	root     string
 	ring     *pagetest.Keyring
 	platform *platformCopies
@@ -60,7 +61,10 @@ type desk struct {
 
 func newDesk(t *testing.T, body string) *desk {
 	t.Helper()
-	d := &desk{root: filepath.Join(t.TempDir(), "cowork"), ring: &pagetest.Keyring{}, platform: newPlatformCopies()}
+	d := &desk{
+		root: filepath.Join(t.TempDir(), "cowork"), ring: &pagetest.Keyring{},
+		platform: newPlatformCopies(), marks: marks{},
+	}
 	d.start(t)
 	p, err := d.home.CreatePage(t.Context(), participant.OwnerID, "", "")
 	require.NoError(t, err)
@@ -77,7 +81,7 @@ func (d *desk) start(t *testing.T) {
 	store, err := disk.Open(t.Context(), d.root, d.ring, time.Now)
 	require.NoError(t, err)
 	d.home = &failingHome{Store: store}
-	d.shares = app.NewCoworkShareService(store, d.platform, store.Shares(), d.home, func(string, any) {})
+	d.shares = app.NewCoworkShareService(store, d.platform, store.Shares(), d.home, d.marks, func(string, any) {})
 	d.comments = app.NewCoworkCommentService(d.shares)
 }
 
@@ -170,8 +174,11 @@ var everything = []string{"one", "three", "two"}
 func TestEndingAShareBringsEveryConversationHome(t *testing.T) {
 	d := talk(t)
 
+	delete(d.marks, d.page.ID)
+
 	require.NoError(t, d.unshare(t))
 
+	assert.True(t, d.marks[d.page.ID].Outside(), "what others wrote comes home marked")
 	assert.Empty(t, d.platform.copies)
 	assert.Equal(t, everything, d.kept(t))
 	list, err := d.home.Conversations(t.Context(), d.page.ID, document.CommentQuery{})

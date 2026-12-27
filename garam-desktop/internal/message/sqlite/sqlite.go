@@ -32,9 +32,15 @@ const insert = "INSERT INTO messages " +
 	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut, card, card_note, by_itself, marks) " +
 	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 
+// messageMarks is the marks of the message m: the ones kept with it,
+// and the outside mark, bit 1, for a request from outside or what the
+// message server carried, which a release before the marks were kept
+// kept with none.
+const messageMarks = "m.marks | (m.outside <> '' OR m.standing <> '')"
+
 const columns = "m.id, m.kind, m.sender, m.recipient, m.group_id, m.body, COALESCE(m.replied_to, ''), " +
 	"m.sent_at, m.state, m.chain, m.depth, m.result, m.automation, m.standing, m.own, m.for_organization, " +
-	"m.outside, m.outside_cut, m.card, m.card_note, m.by_itself, m.marks"
+	"m.outside, m.outside_cut, m.card, m.card_note, m.by_itself, " + messageMarks
 
 // entryColumns are what an entry says of its message's task.
 const entryColumns = "COALESCE(t.state, ''), COALESCE(t.reason, ''), COALESCE(t.moved_to, ''), " +
@@ -274,7 +280,13 @@ func (r *Repository) Finish(ctx context.Context, id string, state message.TaskSt
 		if err := closeSteps(ctx, tx, id); err != nil || reply == nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, insert, values(*reply)...)
+		if _, err = tx.ExecContext(ctx, insert, values(*reply)...); err != nil {
+			return err
+		}
+		// The turn may have been marked since the task was read.
+		_, err = tx.ExecContext(ctx,
+			"UPDATE messages SET marks = marks | (SELECT marks FROM tasks WHERE message = ?) WHERE id = ?",
+			id, reply.ID)
 		return err
 	})
 	if err != nil {

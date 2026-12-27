@@ -9,15 +9,14 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// turnOf is the task of the bot ?1 that is the message ?2, or, where ?2
-// is empty, the one it has in hand.
-const turnOf = "bot = ?1 AND (message = ?2 OR ?2 = '' AND state = 'given')"
-
 // MarkTurn implements message.Repository.
 func (r *Repository) MarkTurn(ctx context.Context, bot, task string, marks message.Marks) error {
-	if _, err := r.db.ExecContext(ctx,
-		"UPDATE tasks SET marks = marks | ?3 WHERE "+turnOf, bot, task, marks); err != nil {
+	marked, err := r.changed(ctx, "UPDATE tasks SET marks = marks | ?3 WHERE bot = ?1 AND message = ?2", bot, task, marks)
+	if err != nil {
 		return errorx.Wrap(err, "mark the turn")
+	}
+	if !marked {
+		return message.ErrNoTask
 	}
 	return nil
 }
@@ -26,9 +25,12 @@ func (r *Repository) MarkTurn(ctx context.Context, bot, task string, marks messa
 func (r *Repository) TurnMarks(ctx context.Context, bot, task string) (message.Marks, error) {
 	var marks message.Marks
 	err := r.db.QueryRowContext(ctx,
-		"SELECT t.marks | m.marks FROM tasks t JOIN messages m ON m.id = t.message WHERE t.bot = ?1 AND "+
-			"(t.message = ?2 OR ?2 = '' AND t.state = 'given')", bot, task).Scan(&marks)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		"SELECT t.marks | "+messageMarks+" FROM tasks t JOIN messages m ON m.id = t.message "+
+			"WHERE t.bot = ?1 AND t.message = ?2", bot, task).Scan(&marks)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, message.ErrNoTask
+	}
+	if err != nil {
 		return 0, errorx.Wrap(err, "read the turn's marks")
 	}
 	return marks, nil
@@ -45,10 +47,20 @@ func (r *Repository) MarkItems(ctx context.Context, items []string, marks messag
 }
 
 // ItemsMarked implements message.Repository.
-func (r *Repository) ItemsMarked(ctx context.Context, items []string) (bool, error) {
-	n, err := r.count(ctx, "SELECT COUNT(*) FROM marked_items WHERE item IN (SELECT value FROM json_each(?))", list(items))
+func (r *Repository) ItemsMarked(ctx context.Context, items []string) (message.Marks, error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT marks FROM marked_items WHERE item IN (SELECT value FROM json_each(?))", list(items))
 	if err != nil {
-		return false, errorx.Wrap(err, "read the marks")
+		return 0, errorx.Wrap(err, "read the marks of items")
 	}
-	return n > 0, nil
+	defer func() { _ = rows.Close() }()
+	var all message.Marks
+	for rows.Next() {
+		var one message.Marks
+		if err := rows.Scan(&one); err != nil {
+			return 0, errorx.Wrap(err, "read the marks of items")
+		}
+		all |= one
+	}
+	return all, errorx.Wrap(rows.Err(), "read the marks of items")
 }

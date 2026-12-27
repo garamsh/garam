@@ -130,6 +130,14 @@ func (p PersonalTasks) MoveApproved(
 type personalTasks struct {
 	PersonalTasks
 	bot, chat string
+	// key is the ID a new task's page takes, empty for one made for it.
+	key string
+}
+
+// Keyed implements keyedTasks.
+func (p personalTasks) Keyed(id string) tasktool.Tasks {
+	p.key = id
+	return p
 }
 
 // maxListed is how many tasks list_tasks answers, as many as a page of
@@ -284,6 +292,7 @@ func (p personalTasks) Read(ctx context.Context, id string) (tasktool.Page, erro
 // asked for by the owner, and made from the message that asked.
 func (p personalTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error) {
 	draft := personalDraft(d)
+	draft.Key = p.key
 	if p.chat != "" {
 		draft.ForOwner = participant.OwnerID
 		draft.Origin = cowork.Origin{Kind: cowork.OriginChat, ID: p.chat}.String()

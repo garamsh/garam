@@ -37,6 +37,18 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `user_version`, refusing a database a newer app wrote. That version
   counts the migrations applied, so a new one takes the number after
   dev's last, which the package's test holds.
+- Each change of a chat has a rising number
+  ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
+  section 4.4). `changes` holds one row for each message of a chat,
+  the settings of a chat, each work and each card, with the number of
+  its latest change and the IDs of the chat's two sides; one that left
+  the chat stays as gone. Triggers write it, so what a version before
+  them writes is numbered too, and a migration that rebuilds one of
+  their tables makes them again. `message/sqlite` reads the changes
+  after a number a page at a time, of every chat (`Changes`) or of one
+  (`ChatChanges`), and a chat back from its latest, 50 messages at a
+  time (`History`). No screen reads any of them yet. A work's steps are
+  not numbered; they have their own revision.
 - `internal/participant/` holds the participant and creating a bot,
   with its SQLite code in `sqlite/` and its daemon code in `daemon/`.
   The app keeps the owner at start, and `internal/app/` binds creating

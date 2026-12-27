@@ -42,6 +42,7 @@ class Account extends ChangeNotifier implements SessionPort {
     HttpClient? http,
     this.now = DateTime.now,
     this.deviceName = 'iPhone',
+    this.patience = const Duration(seconds: 10),
   }) : endpoint = _origin(endpoint),
        _http = http ?? HttpClient();
 
@@ -54,6 +55,9 @@ class Account extends ChangeNotifier implements SessionPort {
 
   /// The name the session is listed under at garam.
   final String deviceName;
+
+  /// How long garam is waited for to refresh or to end a session.
+  final Duration patience;
   final HttpClient _http;
 
   final _random = Random.secure();
@@ -61,6 +65,17 @@ class Account extends ChangeNotifier implements SessionPort {
   Tokens? _tokens;
   var _opened = false;
   Future<String?>? _refreshing;
+  Future<void>? _signingOut;
+
+  /// Counts the sessions opened and ended, so that what was asked for one
+  /// changes nothing of a later one.
+  var _session = 0;
+
+  /// The last change asked of the vault: they are made one at a time.
+  Future<void> _vaultTurn = Future.value();
+
+  /// How far garam's clock is ahead of the phone's.
+  var _skew = Duration.zero;
 
   @override
   bool? get signedIn => _opened ? _tokens != null : null;
@@ -86,15 +101,27 @@ class Account extends ChangeNotifier implements SessionPort {
   /// iPhone keeps it past the app.
   Future<void> open({required bool firstRun}) async {
     if (firstRun) await _forget();
-    try {
-      _tokens = await vault.read();
-    } catch (error) {
-      // What cannot be read is no session.
-      debugPrint('session unreadable: ${error.runtimeType}');
-      await _forget();
-    }
+    _tokens = await _read();
     _opened = true;
     notifyListeners();
+  }
+
+  Future<Tokens?> _read() async {
+    for (var tried = 1; ; tried++) {
+      try {
+        return await vault.read();
+      } on FormatException catch (error) {
+        // Read, and not a session: nothing will make it one.
+        debugPrint('session unreadable: ${error.runtimeType}');
+        await _forget();
+        return null;
+      } catch (error) {
+        debugPrint('session not read: ${error.runtimeType}');
+        // It stays for a later launch: the fault may pass.
+        if (tried == 3) return null;
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+    }
   }
 
   @override
@@ -175,9 +202,10 @@ class Account extends ChangeNotifier implements SessionPort {
       (status, body) = await _appSession(credential)
           .timeout(const Duration(seconds: 30));
       if (status == HttpStatus.ok) {
-        await _keep(body);
-        final known = body['known'];
-        if (known is String) await vault.writeKnown(known);
+        _session++;
+        _refreshing = null;
+        await _keep(body, _session);
+        await _keepKnown(body['known']);
       }
     } on Exception catch (error) {
       // Only the kind of failure: a message could quote the request.
@@ -194,6 +222,8 @@ class Account extends ChangeNotifier implements SessionPort {
         HttpStatus.unauthorized when reason == 'id_token_rejected' =>
           SignInRefusal.expired,
         HttpStatus.unauthorized => SignInRefusal.wrong,
+        HttpStatus.badRequest when reason == 'invalid_dpop_proof' =>
+          SignInRefusal.clock,
         HttpStatus.tooManyRequests => SignInRefusal.tooMany,
         HttpStatus.conflict when reason == 'account_erasing' =>
           SignInRefusal.erasing,
@@ -223,20 +253,25 @@ class Account extends ChangeNotifier implements SessionPort {
       return Future.value(tokens.access);
     }
     // One refresh at a time: a refresh token is spent once.
-    return _refreshing ??= _refresh(tokens).whenComplete(() {
-      _refreshing = null;
+    if (_refreshing case final running?) return running;
+    late final Future<String?> started;
+    started = _refresh(tokens, _session).whenComplete(() {
+      if (identical(_refreshing, started)) _refreshing = null;
     });
+    return _refreshing = started;
   }
 
-  Future<String?> _refresh(Tokens tokens) async {
+  Future<String?> _refresh(Tokens tokens, int session) async {
     final (status, body) = await _token({
       'grant_type': 'refresh_token',
       'client_id': clientId,
       'refresh_token': tokens.refresh,
-    });
+    }).timeout(patience);
+    // Signed out, or in again, while garam was asked.
+    if (session != _session) return null;
     if (status == HttpStatus.ok) {
-      await _keep(body);
-      return _tokens!.access;
+      await _keep(body, session);
+      return session == _session ? _tokens!.access : null;
     }
     if (body['error'] == 'invalid_grant') {
       // The session is over: revoked, or unused for too long.
@@ -253,7 +288,12 @@ class Account extends ChangeNotifier implements SessionPort {
   Future<(int, Map<String, Object?>)> _appSession(
     Map<String, Object?> credential,
   ) async {
-    final known = await vault.readKnown();
+    String? known;
+    try {
+      known = await vault.readKnown();
+    } on Exception catch (error) {
+      debugPrint('known mark not read: ${error.runtimeType}');
+    }
     final body = utf8.encode(
       jsonEncode({
         'client': clientId,
@@ -273,32 +313,49 @@ class Account extends ChangeNotifier implements SessionPort {
   /// Ends the session at garam and deletes what this phone keeps of it.
   /// The phone forgets it even where garam is not reached.
   @override
-  Future<void> signOut() async {
+  Future<void> signOut() =>
+      _signingOut ??= _signOut().whenComplete(() => _signingOut = null);
+
+  Future<void> _signOut() async {
+    final session = _session;
     try {
-      final access = await accessToken();
-      if (access != null) {
-        final request = await _http.postUrl(
-          Uri.parse('$_issuer/v1/auth/logout'),
-        );
-        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $access');
-        await (await request.close()).drain<void>();
-      }
+      await _endAtGaram().timeout(patience);
     } on Exception catch (error) {
       // The session lapses at garam by itself.
       debugPrint('sign-out did not reach garam: ${error.runtimeType}');
     } finally {
-      await _forget();
-      notifyListeners();
+      if (session == _session) {
+        await _forget();
+        notifyListeners();
+      }
     }
   }
 
-  Future<void> _forget() async {
-    _tokens = null;
-    await vault.clear();
-    await key.delete();
+  Future<void> _endAtGaram() async {
+    final access = await accessToken();
+    if (access == null) return;
+    final request = await _http.postUrl(Uri.parse('$_issuer/v1/auth/logout'));
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $access');
+    await (await request.close()).drain<void>();
   }
 
-  Future<void> _keep(Map<String, Object?> body) async {
+  Future<void> _inTurn(Future<void> Function() change) {
+    final done = _vaultTurn.then((_) => change());
+    _vaultTurn = done.catchError((Object _) {});
+    return done;
+  }
+
+  Future<void> _forget() {
+    _session++;
+    _refreshing = null;
+    _tokens = null;
+    return _inTurn(() async {
+      await vault.clear();
+      await key.delete();
+    });
+  }
+
+  Future<void> _keep(Map<String, Object?> body, int session) async {
     final access = body['access_token'];
     final refresh = body['refresh_token'];
     final lasts = body['expires_in'];
@@ -310,8 +367,28 @@ class Account extends ChangeNotifier implements SessionPort {
       accessEnds: now().add(Duration(seconds: lasts)),
       refresh: refresh,
     );
-    await vault.write(tokens);
-    _tokens = tokens;
+    await _inTurn(() async {
+      if (session != _session) return;
+      try {
+        await vault.write(tokens);
+      } on Exception catch (error) {
+        // Storage that takes no write holds nothing worth keeping.
+        debugPrint('session not written: ${error.runtimeType}');
+        await vault.reset();
+        await vault.write(tokens);
+      }
+      _tokens = tokens;
+    });
+  }
+
+  /// The mark is a convenience: signing in does not rest on it.
+  Future<void> _keepKnown(Object? known) async {
+    if (known is! String) return;
+    try {
+      await vault.writeKnown(known);
+    } on Exception catch (error) {
+      debugPrint('known mark not written: ${error.runtimeType}');
+    }
   }
 
   Future<(int, Map<String, Object?>)> _token(Map<String, String> form) =>
@@ -339,7 +416,7 @@ class Account extends ChangeNotifier implements SessionPort {
         key,
         target: target,
         id: _secret(),
-        now: now(),
+        now: now().add(_skew),
         nonce: _nonce,
       );
       final request = await _http.postUrl(target);
@@ -366,6 +443,10 @@ class Account extends ChangeNotifier implements SessionPort {
         nonced = true;
       } else if (refused == 'invalid_dpop_proof' && !reproved) {
         reproved = true;
+        // A phone's clock may be off by more than a proof is taken for.
+        if (response.headers.date case final theirs?) {
+          _skew = theirs.difference(now());
+        }
       } else {
         return (response.statusCode, json);
       }

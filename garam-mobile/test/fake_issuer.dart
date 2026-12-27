@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -45,11 +46,29 @@ class FakeIdentity implements IdentityProviders {
 class MemoryVault implements TokenVault {
   Tokens? kept;
 
-  @override
-  Future<Tokens?> read() async => kept;
+  /// How many reads and writes fail before one works.
+  int unread = 0;
+  int unwritten = 0;
+  Object readFault = Exception('locked');
+  bool knownFails = false;
 
   @override
-  Future<void> write(Tokens tokens) async => kept = tokens;
+  Future<Tokens?> read() async {
+    if (unread-- > 0) throw readFault;
+    return kept;
+  }
+
+  @override
+  Future<void> write(Tokens tokens) async {
+    if (unwritten-- > 0) throw Exception('broken');
+    kept = tokens;
+  }
+
+  @override
+  Future<void> reset() async {
+    kept = null;
+    known = null;
+  }
 
   @override
   Future<void> clear() async => kept = null;
@@ -60,7 +79,10 @@ class MemoryVault implements TokenVault {
   Future<String?> readKnown() async => known;
 
   @override
-  Future<void> writeKnown(String known) async => this.known = known;
+  Future<void> writeKnown(String known) async {
+    if (knownFails) throw Exception('broken');
+    this.known = known;
+  }
 }
 
 /// What one request to the fake issuer said.
@@ -96,6 +118,14 @@ class FakeIssuer {
   String? refusal;
   int _issued = 0;
 
+  /// The paths that get no answer until [release] is completed.
+  final held = <String>{};
+  final release = Completer<void>();
+
+  /// Set, a proof made more than a minute from it is refused, and every
+  /// answer is dated by it.
+  DateTime? clock;
+
   String get origin => 'http://127.0.0.1:${_server.port}';
 
   static Future<FakeIssuer> start() async {
@@ -113,6 +143,25 @@ class FakeIssuer {
     final got = Received(request.uri.path, request.headers, body);
     received.add(got);
     final response = request.response;
+    if (held.contains(got.path)) await release.future;
+    if (clock case final time?) {
+      response.headers.date = time;
+      final made = got.headers.value('DPoP') == null
+          ? null
+          : got.proof['iat']! as int;
+      final at = time.millisecondsSinceEpoch ~/ 1000;
+      if (made != null && (made - at).abs() > 60) {
+        response.statusCode = HttpStatus.badRequest;
+        response.write(
+          jsonEncode({
+            'reason': 'invalid_dpop_proof',
+            'error': 'invalid_dpop_proof',
+          }),
+        );
+        await response.close();
+        return;
+      }
+    }
     if (got.path == '/api/v1/auth/logout') {
       response.statusCode = HttpStatus.noContent;
     } else if (got.path == '/api/v1/auth/providers') {

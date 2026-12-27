@@ -30,6 +30,14 @@ password. It links to no PC, and says so on each screen.
   the Keychain or sealed under a Keystore key, and move to no other
   phone. The first run after an install forgets what an earlier one left.
   A build names one deployment (`GARAM_ENDPOINT`), over https.
+- **The session is given up only on an answer.** Storage that cannot be
+  read is read again and otherwise left for a later launch; only what is
+  read and is no session is deleted. Signing out waits ten seconds for
+  garam and forgets the session whatever came of it, and what answers
+  late changes nothing of a later session. A proof refused for its time
+  is made again by the answer's `Date`, and a clock that cannot be set
+  right that way is named to the person. A password shown is hidden once
+  the app is not in front.
 - **The first screen offers what the deployment turned on**, read from
   it each time (`listProviders`). Google is asked through the phone's own
   sign-in and Apple, on iPhone alone, with Apple's own button. Each is
@@ -63,7 +71,7 @@ password. It links to no PC, and says so on each screen.
   button is offered, and nothing of it is held for a PC that is off.
 - **A release holds nothing of `demo/`.** `test/` walks what
   `lib/main.dart` reaches, and `make check-android` searches the built
-  app.
+  app, as `make build-android` searches the bundle to be handed out.
 - **What it signs and seals is a package of its own,**
   `garam-mobile/remote/`, which draws, stores and connects nothing
   ([ADR-0461](./adr/0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)).
@@ -84,7 +92,9 @@ password. It links to no PC, and says so on each screen.
   The font is Pretendard.
 - **An Android release is signed with the store's upload key**, taken
   from the environment at build time, and is not built without it. CI
-  reads a profile build, which is handed to nobody.
+  reads a profile build, which is handed to nobody. The versions of the
+  iPhone's Swift packages are committed, and `make build-ios` fails on
+  others.
 - **A saved password of garam.sh fills the app's screen**: the app and
   `garam.sh` name each other, through asset links on Android and
   associated domains on iPhone.

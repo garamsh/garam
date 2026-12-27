@@ -22,6 +22,9 @@ class PasswordScreen extends StatefulWidget {
 }
 
 class _PasswordScreenState extends State<PasswordScreen> {
+  /// A password shown is hidden again once the app is not in front, and
+  /// so is not in the picture the system keeps of it.
+  late final AppLifecycleListener _life;
   final _name = TextEditingController();
   final _password = TextEditingController();
   var _shown = false;
@@ -29,7 +32,16 @@ class _PasswordScreenState extends State<PasswordScreen> {
   SignInRefusal? _refused;
 
   @override
+  void initState() {
+    super.initState();
+    _life = AppLifecycleListener(
+      onInactive: () => setState(() => _shown = false),
+    );
+  }
+
+  @override
   void dispose() {
+    _life.dispose();
     _name.dispose();
     _password.dispose();
     super.dispose();

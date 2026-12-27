@@ -23,6 +23,9 @@ abstract interface class TokenVault {
   Future<void> write(Tokens tokens);
   Future<void> clear();
 
+  /// Deletes all the app keeps here, for storage that takes no write.
+  Future<void> reset();
+
   /// The mark garam knows this phone's earlier sign-in by. It is no
   /// credential, and signing out keeps it as a browser keeps the cookie.
   Future<String?> readKnown();
@@ -33,6 +36,9 @@ abstract interface class TokenVault {
 /// moves to another phone.
 class SecureVault implements TokenVault {
   static const _storage = FlutterSecureStorage(
+    // By default a failed read deletes everything. A passing fault would
+    // sign the person out, so [Account] decides what is beyond reading.
+    aOptions: AndroidOptions(resetOnError: false),
     iOptions: IOSOptions(
       accessibility: KeychainAccessibility.first_unlock_this_device,
     ),
@@ -63,6 +69,9 @@ class SecureVault implements TokenVault {
 
   @override
   Future<void> clear() => _storage.delete(key: _key);
+
+  @override
+  Future<void> reset() => _storage.deleteAll();
 
   @override
   Future<String?> readKnown() => _storage.read(key: 'known');

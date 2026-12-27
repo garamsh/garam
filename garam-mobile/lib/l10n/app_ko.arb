@@ -90,5 +90,6 @@
   "consentAfter": "도 확인해 주세요.",
   "haveAccount": "이미 계정이 있나요?",
   "privacyShort": "개인정보",
-  "termsShort": "약관"
+  "termsShort": "약관",
+  "clockWrong": "휴대폰 시계가 맞지 않습니다. 시간을 확인해 주세요."
 }

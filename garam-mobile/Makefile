@@ -10,6 +10,7 @@ DART_SELECT = git ls-files --cached --others --exclude-standard -z -- '*.dart'
 APK := build/app/outputs/flutter-apk/app-profile.apk
 NO_UPLOAD_KEY := env -u GARAM_UPLOAD_KEYSTORE -u GARAM_UPLOAD_KEYSTORE_PASSWORD
 DEMO_MARKER := garam-demo-data
+AAB := build/app/outputs/bundle/release/app-release.aab
 
 .PHONY: ci assets install format lint test build gen check-gen
 .PHONY: build-android check-android build-ios build-ios-demo shots shots-ios
@@ -56,7 +57,11 @@ build: install
 # (android/app/build.gradle.kts); it fails without one.
 build-android: install
 	flutter build appbundle --release
-	@ls -l build/app/outputs/bundle/release/app-release.aab
+	@ls -l $(AAB)
+	@test -n "$$(unzip -Z1 $(AAB) 'base/lib/*/libapp.so')" \
+		|| { echo 'build-android: the bundle holds no libapp.so' >&2; exit 1; }
+	@! unzip -p $(AAB) 'base/lib/*/libapp.so' | grep -aqF $(DEMO_MARKER) \
+		|| { echo 'build-android: the bundle holds the demo data' >&2; exit 1; }
 
 # A release holds nothing of demo/. A build of the demo entry is read
 # first, so that a search finding nothing is known to be able to find.
@@ -80,6 +85,10 @@ check-android: install
 # Unsigned: it shows the app compiles for a phone, and installs on none.
 build-ios: install
 	flutter build ios --release --no-codesign
+	@test -z "$$(git status --porcelain -- '*Package.resolved')" \
+		&& test -n "$$(git ls-files -- '*Package.resolved')" \
+		|| { find ios -name Package.resolved -print -exec cat {} \; ; \
+			echo 'build-ios: the Swift packages are not the ones committed' >&2; exit 1; }
 
 build-ios-demo: install
 	flutter build ios --simulator --debug -t demo/main.dart

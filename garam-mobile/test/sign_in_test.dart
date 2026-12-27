@@ -57,4 +57,20 @@ void main() {
     expect(password.controller!.text, isEmpty);
     expect(password.obscureText, isTrue);
   });
+
+  testWidgets('a password shown is hidden once the app is not in front', (
+    tester,
+  ) async {
+    await openPassword(tester, FakeSession(signedIn: false));
+    await tester.tap(find.bySemanticsLabel('비밀번호 보기'));
+    await tester.pump();
+    TextField field() => tester.widget<TextField>(find.byType(TextField).last);
+    expect(field().obscureText, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+
+    expect(field().obscureText, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/auth/account.dart';
 import 'package:garam_mobile/auth/dpop.dart';
@@ -19,6 +21,7 @@ void main() {
     key: key,
     identity: identity,
     now: () => now,
+    patience: const Duration(milliseconds: 300),
   );
 
   /// A phone already signed in, its access token good for an hour.
@@ -104,6 +107,147 @@ void main() {
     expect(phone.signedIn, isFalse);
     expect(vault.kept, isNull);
     expect(key.deleted, isTrue);
+  });
+
+  for (final path in ['/api/v1/auth/logout', '/api/oauth/token']) {
+    test('signing out does not wait on an unanswered $path', () async {
+      final phone = await signedIn();
+      if (path.endsWith('token')) now = now.add(const Duration(hours: 2));
+      issuer.held.add(path);
+
+      await phone.signOut().timeout(const Duration(seconds: 5));
+
+      expect(vault.kept, isNull);
+      expect(phone.signedIn, isFalse);
+    });
+  }
+
+  test('a refresh that answers late leaves a later session', () async {
+    final phone = await signedIn();
+    now = now.add(const Duration(minutes: 59, seconds: 30));
+    issuer.held.add('/api/oauth/token');
+    final refreshed = phone.accessToken();
+
+    await phone.signIn('sam', 'a long password');
+    issuer.release.complete();
+
+    expect(await refreshed, isNull);
+    expect(vault.kept!.access, 'access-app');
+  });
+
+  test('a refresh is not waited on for ever', () async {
+    final phone = await signedIn();
+    now = now.add(const Duration(hours: 2));
+    issuer.held.add('/api/oauth/token');
+
+    await expectLater(
+      phone.accessToken().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {
+          fail('the refresh was waited on');
+        },
+      ),
+      throwsA(isA<TimeoutException>()),
+    );
+    expect(vault.kept, isNotNull);
+  });
+
+  test('a refusal that answers late ends no later session', () async {
+    final phone = await signedIn();
+    now = now.add(const Duration(minutes: 59, seconds: 30));
+    issuer.refusal = 'invalid_grant';
+    issuer.held.add('/api/oauth/token');
+    final refreshed = phone.accessToken();
+
+    await phone.signIn('sam', 'a long password');
+    issuer.release.complete();
+
+    expect(await refreshed, isNull);
+    expect(vault.kept!.access, 'access-app');
+    expect(phone.signedIn, isTrue);
+  });
+
+  test('a sign-out that ends late leaves a later session', () async {
+    final phone = await signedIn();
+    issuer.held.add('/api/v1/auth/logout');
+
+    final left = Future.wait([phone.signOut(), phone.signOut()]);
+    await phone.signIn('sam', 'a long password');
+    await left;
+
+    expect(vault.kept!.access, 'access-app');
+    expect(phone.signedIn, isTrue);
+    expect(
+      issuer.received.where((one) => one.path == '/api/v1/auth/logout'),
+      hasLength(1),
+    );
+  });
+
+  test('a clock an hour off is set right by the answer', () async {
+    issuer.clock = now.add(const Duration(hours: 1));
+    final phone = account();
+
+    await phone.signIn('sam', 'a long password');
+
+    expect(vault.kept, isNotNull);
+  });
+
+  test('a clock no answer can set right is named', () async {
+    issuer.refused = (400, 'invalid_dpop_proof');
+    final phone = account();
+
+    await expectLater(
+      phone.signIn('sam', 'a long password'),
+      throwsA(
+        isA<SignInRefused>().having((e) => e.why, 'why', SignInRefusal.clock),
+      ),
+    );
+  });
+
+  test('storage that fails to read once keeps the session', () async {
+    vault.unread = 1;
+
+    final phone = await signedIn();
+
+    expect(phone.signedIn, isTrue);
+  });
+
+  test('storage that cannot be read now is left as it is', () async {
+    vault.unread = 3;
+
+    final phone = await signedIn();
+
+    expect(phone.signedIn, isFalse);
+    expect(vault.kept, isNotNull);
+    expect(key.deleted, isFalse);
+  });
+
+  test('what is kept and is no session is deleted', () async {
+    vault.unread = 1;
+    vault.readFault = const FormatException('not JSON');
+
+    final phone = await signedIn();
+
+    expect(phone.signedIn, isFalse);
+    expect(vault.kept, isNull);
+  });
+
+  test('storage that takes no write is emptied and written', () async {
+    vault.unwritten = 1;
+    final phone = account();
+
+    await phone.signIn('sam', 'a long password');
+
+    expect(vault.kept!.access, 'access-app');
+  });
+
+  test('a mark that cannot be kept does not undo a sign-in', () async {
+    vault.knownFails = true;
+    final phone = account();
+
+    await phone.signIn('sam', 'a long password');
+
+    expect(vault.kept, isNotNull);
   });
 
   test('a new install deletes what an earlier one left', () async {

@@ -57,7 +57,8 @@ check-android:
 	mkdir -p $(dir $(KEY))
 	keytool -genkeypair -keystore $(KEY) -storetype PKCS12 -storepass throwaway \
 		-alias upload -keyalg RSA -keysize 2048 -validity 1 -dname CN=check
-	cd $(APP) && $(SIGNING) flutter build apk --release --target-platform android-x64 -t $(CHECK)
+	cd $(APP) && $(SIGNING) flutter build apk --release --target-platform android-x64 -t $(CHECK); \
+		built=$$?; rm -f $(KEY); exit $$built
 	device/android.sh $(APK)
 
 # The simulator runs no release build, so a release for a phone is read

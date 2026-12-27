@@ -16,6 +16,9 @@ enum SignInRefusal {
 
   /// garam was not reached, or answered something else.
   unreachable,
+
+  /// The phone's clock is too far off for a proof of its key to be taken.
+  clock,
 }
 
 class SignInRefused implements Exception {

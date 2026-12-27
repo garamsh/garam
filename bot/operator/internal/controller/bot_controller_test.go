@@ -428,7 +428,9 @@ var _ = Describe("Bot Controller", func() {
 			"--hosting-credential-file", "/var/run/secrets/garam-connector/hosting-token",
 			"--inbox-dir", "/run/garam-bot/inbox",
 		)))
-		Expect(projectedTokens(spec)).To(HaveLen(1), "no token of interface 6's audience is projected")
+		Expect(projectedTokens(spec)).To(HaveExactElements(
+			HaveField("Audience", botWorkspaceAud), HaveField("Audience", "garam-hosting"),
+		), "no token of interface 6's audience is projected")
 		Expect(runningOf(namespace, "mira").Reason).To(Equal(reasonStarting))
 	})
 

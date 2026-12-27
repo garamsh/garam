@@ -9867,6 +9867,11 @@ export interface components {
             version: number;
             body: components["schemas"]["IamPolicyBody"];
             createdBy: string;
+            /**
+             * Format: date-time
+             * @description When the version was stored. Absent where the policy service answers none.
+             */
+            createdAt?: string;
         };
         IamPolicyDetail: {
             policy: components["schemas"]["IamPolicy"];

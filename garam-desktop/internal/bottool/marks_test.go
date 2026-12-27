@@ -603,6 +603,7 @@ var markings = map[string]marking{
 	bottool.ListConnectors: marksNone, hubtool.AskInChat: marksNone,
 	bottool.ApplyForSeat: marksNone,
 	bottool.ListSecrets:  marksNone, bottool.SendWithSecret: marksAlways,
+	bottool.MakeWait: marksNone, bottool.ListWaits: marksNone, bottool.CancelWait: marksNone,
 	bottool.ListDocuments: withholds, bottool.ReadDocument: marksRead,
 	bottool.CreateDocument: marksWritten, bottool.ChangeDocument: marksWritten,
 	bottool.SuggestChange: marksWritten, bottool.ListSuggestions: marksRead,

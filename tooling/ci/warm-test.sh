@@ -36,6 +36,6 @@ test "$got" = 'make ci MODULES=gomod web' ||
 	fail "wanted the modules with a go.mod or a package.json, got: $got"
 
 if FAIL=package warm; then fail 'a command failed and the warm succeeded, which would save its cache'; fi
-test "$(grep -c '' "$repo/log")" -eq 3 || fail 'the warm stopped at a failed command'
+test "$(grep -c '' "$repo/log")" -eq 2 || fail 'the warm stopped at a failed command'
 
 echo 'warm-test: 2 cases passed'

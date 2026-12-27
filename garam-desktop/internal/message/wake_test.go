@@ -690,3 +690,65 @@ func TestDeliver_WhatHappenedTooDeepOrMarkedWakesNobody(t *testing.T) {
 		})
 	}
 }
+
+// meet sends noor the wake a meeting's start makes.
+func (h *hub) meet(t *testing.T) message.Message {
+	t.Helper()
+	sent, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "noor", Body: "it starts",
+		ByItself: true, Wake: true, Woke: &message.Woke{Meeting: "Standup", Page: "page"},
+	})
+	require.NoError(t, err)
+	return sent
+}
+
+func TestDeliver_AMeetingsWakeIsJudgedAgainAsItIsGiven(t *testing.T) {
+	cases := []struct {
+		name  string
+		since func(t *testing.T, h *hub)
+		given bool
+	}{
+		{name: "nothing changed", since: func(*testing.T, *hub) {}, given: true},
+		{name: "the bot was registered", since: func(_ *testing.T, h *hub) {
+			h.unwakeable = map[string]bool{"noor": true}
+		}},
+		{name: "the meeting's page was marked", since: func(t *testing.T, h *hub) {
+			require.NoError(t, h.MarkItems(t.Context(), []string{"page"}, message.MarkOutside))
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := team(t)
+			h.isolated = true
+			wake := h.meet(t)
+			tc.since(t, h)
+
+			h.deliver(t)
+
+			_, given := h.inputs.Load(wake.ID)
+			assert.Equal(t, tc.given, given)
+		})
+	}
+}
+
+func TestUnended_IsTrueUntilAnAutomationsTaskEnds(t *testing.T) {
+	h := team(t)
+	sent, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "noor", Body: "go", Automation: "a1",
+	})
+	require.NoError(t, err)
+	queued := func(id string) bool {
+		t.Helper()
+		got, err := h.Unended(t.Context(), id)
+		require.NoError(t, err)
+		return got
+	}
+	assert.True(t, queued("a1"), "pending")
+	assert.False(t, queued("a2"), "another's")
+	h.deliver(t)
+	assert.True(t, queued("a1"), "given")
+
+	h.end(t, "noor", sent.ID, v1alpha1.OutcomeDone)
+
+	assert.False(t, queued("a1"))
+}

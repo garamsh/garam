@@ -1,49 +1,42 @@
 #!/bin/sh
-# affected prints the modules a change can affect, each with the reason
-# it was chosen (ci.md §One entry point per task, #1661): the modules
-# whose files the change touches, every module depending on one of
-# those, and every module when the change touches a file the root
-# owns. The modules and the edges no workspace file declares are
-# tooling/ci/modules; the rest are read from go.work's go.mod files and
-# from pnpm `workspace:` dependencies.
+# affected prints what CI runs for a change (ci.md §One entry point per
+# task): the fast gate of every module, in the jobs below, and the slow
+# jobs the changed paths reach. The modules are tooling/ci/modules'.
 #
 # Usage: tooling/ci/affected.sh <base>, from the repository root. The
 # change is everything between the merge base of <base> and HEAD and the
 # working tree, so a local run counts what is not committed yet.
 #
-# AFFECTED_EVERY, when set, selects every module with it as the reason:
-# a push to dev, a run by hand and a promotion into the branch releases
-# are cut from check everything.
+# Every module's fast gate runs whatever changed, so no list of which
+# module depends on which is kept. A change to documents or to bot/
+# alone reaches no module and runs none.
 #
-# AFFECTED_FULL, when set, keeps the selection to what the change reaches
-# and has its slow checks run with it: the `full-ci` label. A changed
-# file that `sensitive` names does the same: it reaches a login, a
-# permission, a secret, the removal or move of data, something hard to
-# take back once shipped, an isolation boundary or the pipeline itself,
-# and such a change passes every check it reaches, the slow ones
-# included, before it merges (ci.md §What runs before and after a merge).
-# AFFECTED_OUTPUT, when set, names a file the selection is appended to
-# as a `ci=` line, a JSON list of the jobs that run the selected modules'
-# gates, each the modules of one job apart by a space, and a `package=`
-# line, true or false, in the form GitHub Actions reads from
-# $GITHUB_OUTPUT.
+# AFFECTED_EVERY, when set, runs every job with it as the reason: a push
+# to dev, a run by hand and a promotion into the branch releases are cut
+# from check everything.
 #
-# A module AFFECTED_OWN_JOB names has a job of its own, and the others
-# share one: setting a runner up takes longer than most of their gates,
-# and each job waits for a runner of its own.
+# `full` is true where the slow checks run: for AFFECTED_EVERY, for
+# AFFECTED_FULL (the `full-ci` label), and for a changed file that
+# `sensitive` names. Such a file reaches a login, a permission, a secret,
+# the removal or move of data, something hard to take back once shipped,
+# an isolation boundary or the pipeline itself, and the change passes
+# the slow checks it reaches before it merges (ci.md §What runs before
+# and after a merge). `package` and `mobile` say which of them it
+# reaches.
 #
-# `full` is true for any of the three, and ci.yml and bot-ci.yml then run
-# the slow jobs of what the change reaches.
+# AFFECTED_JOBS names the modules with a job of their own, a job's apart
+# by a comma and its modules by a space; the others share one, setting a
+# runner up taking longer than most of their gates.
 #
-# `package` says whether the package jobs have to run (ADR-0392). They
-# run unless every changed file is one known to reach no package:
-# documents, tests, test data and the phone app, which no package holds.
-# A file not known to be one of those counts as an input. AFFECTED_EVERY packages whatever changed.
+# AFFECTED_OUTPUT, when set, names a file the answer is appended to in
+# the form GitHub Actions reads from $GITHUB_OUTPUT: `ci=`, a JSON list
+# of jobs, each the modules of one job apart by a space, and `package=`,
+# `mobile=` and `full=`, each true or false.
 
 set -eu
 
 # What the repository root owns: a change to any of them can reach every
-# module. A path ending in / is a folder.
+# slow job. A path ending in / is a folder.
 ROOT_FILES='go.work go.work.sum package.json pnpm-lock.yaml pnpm-workspace.yaml Makefile .gitignore .github/ tooling/ packaging/'
 
 base=${1:-}
@@ -51,38 +44,23 @@ test -n "$base" || { echo 'affected: no base — usage: tooling/ci/affected.sh <
 table=tooling/ci/modules
 test -f "$table" || { echo "affected: $table not found — run from the repository root" >&2; exit 2; }
 
-# Workspace modules this selection does not cover, each with why. bot/
-# is a tree of its own with its own workflows (.github/workflows/bot-*),
-# so a change under it selects no module here: the two are kept apart on
-# purpose (ADR-0218). The one edge across is bot/api, the module garam
-# reaches a bot through: a change under bot/api selects every module
-# here whose go.mod requires it, so a breaking change to it is tested
-# where it breaks (BOT_API below).
+# Workspace modules the table does not list. bot/ is a tree of its own
+# with its own workflows (.github/workflows/bot-*, ADR-0218).
 WORKSPACE_EXCLUDE='bot bot/api bot/operator'
-BOT_API=github.com/garamsh/garam/bot/api
 
-own_job=${AFFECTED_OWN_JOB:-garam-desktop garam-mobile garam-mobile/remote}
+own_jobs=${AFFECTED_JOBS-garam-desktop,lib/design garam-desktop/frontend}
 
 fail() { echo "affected: $*" >&2; exit 1; }
 
-# The table, comments dropped: one "module dep dep" line each.
-rows="$(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$table" | grep -v '^$' || true)"
-test -n "$rows" || fail "$table lists no module"
-modules="$(printf '%s\n' "$rows" | awk '{print $1}')"
-count="$(printf '%s\n' "$modules" | wc -l | tr -d ' ')"
+# The table, comments dropped: one module per line.
+modules="$(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$table" | grep -v '^$' || true)"
+test -n "$modules" || fail "$table lists no module"
 
 listed() { printf '%s\n' "$modules" | grep -qxF "$1"; }
 
 for m in $modules; do
 	test -f "$m/Makefile" || fail "$table lists $m, and $m/Makefile does not exist"
 done
-for m in $own_job; do
-	listed "$m" || fail "AFFECTED_OWN_JOB names $m, and $table lists no such module"
-done
-for dep in $(printf '%s\n' "$rows" | awk '{for (i = 2; i <= NF; i++) print $i}'); do
-	listed "$dep" || fail "$table names $dep as a dependency, and lists no such module"
-done
-
 # Every module a workspace file names is in the table.
 workspace="$(sed -n 's|^[[:space:]]*\./\([^[:space:])]*\).*|\1|p' go.work 2>/dev/null || true)
 $(sed -n 's|^[[:space:]]*-[[:space:]]*\([^[:space:]#]*\).*|\1|p' pnpm-workspace.yaml 2>/dev/null || true)"
@@ -91,41 +69,9 @@ for w in $workspace; do
 	listed "$w" || fail "$w is a workspace module and $table does not list it"
 done
 
-# The edges: the table's, then go.mod requires between Go modules, then
-# pnpm workspace: dependencies between packages. One "module dep" line
-# each.
-edges="$(printf '%s\n' "$rows" | awk '{for (i = 2; i <= NF; i++) print $1, $i}')"
-for m in $modules; do
-	if test -f "$m/go.mod"; then
-		path="$(sed -n 's/^module[[:space:]]*//p' "$m/go.mod")"
-		for n in $modules; do
-			test "$n" != "$m" && test -f "$n/go.mod" || continue
-			if grep -Eq "^([[:space:]]|require[[:space:]]+)$path[[:space:]]+v" "$n/go.mod"; then
-				edges="$edges
-$n $m"
-			fi
-		done
-	fi
-	if test -f "$m/package.json"; then
-		name="$(sed -n 's/^  "name": "\(.*\)",$/\1/p' "$m/package.json")"
-		for n in $modules; do
-			test "$n" != "$m" && test -f "$n/package.json" || continue
-			if grep -Fq "\"$name\": \"workspace:" "$n/package.json"; then
-				edges="$edges
-$n $m"
-			fi
-		done
-	fi
+for m in $(printf '%s' "$own_jobs" | tr ',' ' '); do
+	listed "$m" || fail "AFFECTED_JOBS names $m, and $table lists no such module"
 done
-
-# The module a path falls in: the longest module folder holding it.
-module_of() {
-	best=''
-	for m in $modules; do
-		case $1 in "$m"/*) test "${#m}" -gt "${#best}" && best=$m ;; esac
-	done
-	printf '%s' "$best"
-}
 
 root_file() {
 	for r in $ROOT_FILES; do
@@ -135,6 +81,38 @@ root_file() {
 		esac
 	done
 	return 1
+}
+
+in_module() {
+	for m in $modules; do
+		case $1 in "$m"/*) return 0 ;; esac
+	done
+	return 1
+}
+
+# A document outside every module, or a file of bot/ that garam does not
+# take: no module's gate reads it.
+reaches_no_module() {
+	root_file "$1" && return 1
+	in_module "$1" && return 1
+	case $1 in
+	bot/api/*) return 1 ;;
+	docs/* | bot/* | *.md) case $1 in skills/*) return 1 ;; esac ;;
+	*) return 1 ;;
+	esac
+}
+
+# What the phone app is built from. A file nothing here classifies counts,
+# as does a root file.
+reaches_mobile() {
+	root_file "$1" && return 0
+	case $1 in
+	garam-mobile/* | lib/remote/* | lib/errorx/* | specs/remote-devices/*) return 0 ;;
+	lib/design/src/styles/globals.css | lib/design/src/assets/bot-characters/* | garam-desktop/frontend/src/primary.css) return 0 ;;
+	docs/* | bot/* | skills/* | *.md) return 1 ;;
+	esac
+	in_module "$1" && return 1
+	return 0
 }
 
 # What no package is built from or checked by. A `*` of `case` matches
@@ -184,7 +162,7 @@ sensitive() {
 	# does it.
 	garam-mobile/remote/lib/* | garam-mobile/remote/device/* | garam-mobile/remote/pubspec.yaml | garam-mobile/pubspec.lock) return 0 ;;
 	# What the owner's devices say to each other, and the keys they say it by.
-	lib/remote/* | */internal/remote/* | */internal/app/remote*) return 0 ;;
+	lib/remote/* | lib/remote-ts/src/* | */internal/remote/* | */internal/app/remote*) return 0 ;;
 	# Isolation.
 	*sandbox* | *isolat* | *egress* | *sluice* | *apparmor* | *capab* | *dockerfile*) return 0 ;;
 	*workspace* | *hostnet* | *harnessproxy* | *adapter* | bot/operator/*) return 0 ;;
@@ -192,114 +170,69 @@ sensitive() {
 	return 1
 }
 
-# selected holds "module<TAB>reason" lines, in the order chosen.
-selected=''
-package=''
-tab="$(printf '\t')"
-is_selected() { printf '%s\n' "$selected" | cut -f1 | grep -qxF "$1"; }
-select_module() { is_selected "$1" || selected="$selected$1$tab$2
-"; }
-
-every=${AFFECTED_EVERY:-}
-full=${every:-${AFFECTED_FULL:-}}
-if test -z "$every"; then
+full=${AFFECTED_EVERY:-${AFFECTED_FULL:-}}
+run='' package='' mobile=''
+if test -n "${AFFECTED_EVERY:-}"; then
+	run=$AFFECTED_EVERY package=$AFFECTED_EVERY mobile=$AFFECTED_EVERY
+else
 	mergebase="$(git merge-base "$base" HEAD)" || fail "git found no merge base of $base and HEAD"
 	files="$(git diff --name-only --no-renames "$mergebase" --)"
 	nfiles="$(printf '%s' "$files" | grep -c '' || true)"
 	echo "affected: $nfiles files changed since $base (merge base $(printf '%.12s' "$mergebase")), read by git diff against the working tree"
-	outside=''
 	for f in $files; do
 		if test -z "$full" && sensitive "$f"; then full="sensitive path ($f)"; fi
+		if test -z "$run" && ! reaches_no_module "$f"; then run="changed ($f)"; fi
 		if test -z "$package" && ! reaches_no_package "$f"; then package="changed ($f)"; fi
-		if root_file "$f"; then
-			for m in $modules; do select_module "$m" "root file $f"; done
-			continue
-		fi
-		case $f in
-		bot/api/*)
-			for n in $modules; do
-				test -f "$n/go.mod" || continue
-				grep -Eq "^([[:space:]]|require[[:space:]]+)$BOT_API[[:space:]]+v" "$n/go.mod" \
-					&& select_module "$n" "requires bot/api, changed ($f)"
-			done
-			;;
-		esac
-		# The files of other modules the phone app is built from.
-		case $f in
-		lib/design/src/styles/globals.css | lib/design/src/assets/bot-characters/* | garam-desktop/frontend/src/primary.css)
-			listed garam-mobile && select_module garam-mobile "reads $f"
-			;;
-		esac
-		# The public skills are no module; tooling builds and checks
-		# them.
-		case $f in
-		skills/*)
-			select_module tooling "the public skills, changed ($f)"
-			continue
-			;;
-		esac
-		m="$(module_of "$f")"
-		if test -n "$m"; then
-			select_module "$m" "changed ($f)"
-			continue
-		fi
-		# Outside every module, only documents and bot/, which has its
-		# own workflows, are known to need none here. Any other file
-		# selects them all.
-		case $f in
-		docs/* | *.md | bot/*) outside="$outside $f" ;;
-		*) for n in $modules; do select_module "$n" "unknown file $f"; done ;;
-		esac
-	done
-	test -z "$outside" || echo "affected: in no module, so selecting none:$outside"
-
-	# Every module depending on a selected one, until none is added.
-	while :; do
-		added=''
-		for m in $(printf '%s' "$selected" | cut -f1); do
-			for n in $(printf '%s\n' "$edges" | awk -v m="$m" '$2 == m {print $1}'); do
-				is_selected "$n" && continue
-				select_module "$n" "depends on $m"
-				added=1
-			done
-		done
-		test -n "$added" || break
+		if test -z "$mobile" && reaches_mobile "$f"; then mobile="changed ($f)"; fi
 	done
 fi
 
-if test -n "$every"; then
-	for m in $modules; do select_module "$m" "$every"; done
-	echo "affected: every module — $every"
-	package=$every
-fi
-test -z "$full" || echo "affected: the slow checks run — $full"
-
-n="$(printf '%s' "$selected" | grep -c '' || true)"
-echo "affected: $n of $count modules"
 ci='' shared=''
-for m in $modules; do
-	is_selected "$m" || continue
-	reason="$(printf '%s' "$selected" | awk -F "$tab" -v m="$m" '$1 == m {print $2}')"
-	echo "  $m: $reason"
-	grep -q '^ci:' "$m/Makefile" || continue
-	case " $own_job " in
-	*" $m "*) ci="$ci,\"$m\"" ;;
-	*) shared="$shared $m" ;;
-	esac
-done
-test -z "$shared" || ci="$ci,\"${shared# }\""
-
-whole=false
-test -z "$full" || whole=true
-packaged=false
-if test -n "$package"; then
-	packaged=true
-	echo "affected: package — $package"
+if test -n "$run"; then
+	echo "affected: every module's fast gate — $run"
+	gated=''
+	for m in $modules; do
+		grep -q '^ci:' "$m/Makefile" || continue
+		gated="$gated $m"
+	done
+	alone=" $(printf '%s' "$own_jobs" | tr ',' ' ') "
+	for m in $gated; do
+		case $alone in *" $m "*) ;; *) shared="$shared $m" ;; esac
+	done
+	IFS=,
+	for job in $own_jobs; do ci="$ci,\"$job\""; done
+	unset IFS
+	test -z "$shared" || ci="$ci,\"${shared# }\""
+	for job in $(printf '%s' "${ci#,}" | tr ' ' '+' | tr ',' ' '); do
+		echo "  job: $(printf '%s' "$job" | tr -d '"' | tr '+' ' ')"
+	done
 else
-	echo 'affected: no package — only documents, tests or test data changed'
+	echo 'affected: no module — only documents or bot/ changed'
 fi
+
+# flag <name> <reason>: prints the answer and why, and sets $said.
+flag() {
+	said=false
+	if test -n "$2"; then
+		said=true
+		echo "affected: $1 — $2"
+	else
+		echo "affected: no $1"
+	fi
+}
+whole=false
+if test -n "$full"; then
+	whole=true
+	echo "affected: the slow checks run — $full"
+else
+	echo 'affected: no slow checks'
+fi
+flag package "$package"
+packaged=$said
+flag mobile "$mobile"
+phone=$said
 
 if test -n "${AFFECTED_OUTPUT:-}"; then
-	printf 'ci=[%s]\npackage=%s\nfull=%s\n' "${ci#,}" "$packaged" "$whole" >> "$AFFECTED_OUTPUT"
+	printf 'ci=[%s]\npackage=%s\nmobile=%s\nfull=%s\n' "${ci#,}" "$packaged" "$phone" "$whole" >> "$AFFECTED_OUTPUT"
 	echo "affected: ci=[${ci#,}] written to $AFFECTED_OUTPUT"
 fi

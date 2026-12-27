@@ -28,6 +28,11 @@ func (s *service) StopSwitch(ctx context.Context) (StopSwitch, error) {
 	return s.repository.StopSwitch(ctx)
 }
 
+// Unended implements Service.
+func (s *service) Unended(ctx context.Context, automation string) (bool, error) {
+	return s.repository.Unended(ctx, automation)
+}
+
 // SetStopSwitch implements Service. The stops are kept with the switch,
 // so one the daemon cannot hear now is sent by a later Deliver.
 func (s *service) SetStopSwitch(ctx context.Context, on bool) error {

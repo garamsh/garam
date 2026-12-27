@@ -52,9 +52,10 @@ function port(seats: Seat[], mayKeep = true): SeatsPort {
 
 // Every seat as the app draws it, with the window of a step.
 function Listed({ port, write }: { port: SeatsPort; write?: string }) {
-  const { list, dialog } = useTeamSeats(env, port, "acme", write);
+  const { list, more: menu, dialog } = useTeamSeats(env, port, "acme", write);
   return (
     <>
+      {menu}
       {list}
       {dialog}
     </>
@@ -66,10 +67,30 @@ const show = (given: SeatsPort) => render(<Listed port={given} />);
 
 const more = () => screen.findByRole("button", { name: "seat.more Support" });
 
+// The list's own ⋯, which adds a seat or applies for one.
+const listMenu = () =>
+  screen.findByRole("button", { name: "seat.more seat.title" });
+
+const add = async (
+  user: ReturnType<typeof userEvent.setup>,
+  name = "seat.add",
+) => {
+  await user.click(await listMenu());
+  await user.click(await screen.findByRole("menuitem", { name }));
+};
+
 const items = () =>
   screen.getAllByRole("menuitem").map((one) => one.textContent);
 
 describe("the seats", () => {
+  it("draws no list where there is no seat, and still adds one", async () => {
+    show(port([]));
+
+    await listMenu();
+    expect(screen.queryByRole("region", { name: "seat.title" })).toBeNull();
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
   it("says each seat's job under its name and where it stands apart", async () => {
     show(port([SEAT]));
 
@@ -91,7 +112,7 @@ describe("the seats", () => {
       },
     ]);
     show(given);
-    await screen.findByRole("button", { name: "seat.add" });
+    await listMenu();
 
     const rows = screen.getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Desk");
@@ -162,17 +183,17 @@ describe("the seats", () => {
     await userEvent.setup().click(await more());
 
     expect(items()).toEqual(["seat.view", "seat.apply"]);
-    expect(
-      screen.queryByRole("button", { name: "seat.add" }),
-    ).not.toBeInTheDocument();
+    await userEvent.setup().keyboard("{Escape}");
+    await userEvent.setup().click(await listMenu());
+    expect(items()).toEqual(["seat.apply.seat"]);
   });
 
   it("takes a question that failed for no refusal", async () => {
     show({ ...port([SEAT]), mayKeep: () => Promise.reject(new Error("no")) });
 
-    expect(
-      await screen.findByRole("button", { name: "seat.add" }),
-    ).toBeInTheDocument();
+    await userEvent.setup().click(await listMenu());
+    expect(items()).toEqual(["seat.add"]);
+    await userEvent.setup().keyboard("{Escape}");
     await userEvent.setup().click(await more());
     expect(items()).toContain("seat.ask");
     expect(items()).not.toContain("seat.apply");
@@ -281,9 +302,7 @@ describe("a member's application", () => {
     show(given);
     const user = userEvent.setup();
 
-    await user.click(
-      await screen.findByRole("button", { name: "seat.apply.seat" }),
-    );
+    await add(user, "seat.apply.seat");
     await user.type(
       screen.getByRole("textbox", { name: "seat.draft.name" }),
       "Desk",
@@ -346,7 +365,7 @@ describe("a seat's teams and its bot's owner", () => {
     show(given);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "seat.add" }));
+    await add(user);
     await user.type(
       await screen.findByRole("textbox", { name: "seat.draft.name" }),
       "Desk",
@@ -479,7 +498,7 @@ describe("a seat made short of its teams' rights", () => {
     });
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "seat.add" }));
+    await add(user);
     await user.type(
       await screen.findByRole("textbox", { name: "seat.draft.name" }),
       "Desk",

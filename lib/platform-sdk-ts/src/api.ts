@@ -96,6 +96,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/chat-sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for the way a sign-out reaches the chat's origin.
+         * @description For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+         */
+        post: operations["beginChatSignOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/chat-sign-out/spend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Spend the value of a sign-out for one session of the chat.
+         * @description For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+         */
+        post: operations["spendChatSignOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/providers": {
         parameters: {
             query?: never;
@@ -556,13 +596,13 @@ export interface paths {
         };
         /**
          * Read what deleting the signed-in user's account would do, and whether it is due.
-         * @description Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+         * @description Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). A browser session calls it, and the session garam's phone app signed in itself (garam-server ADR-0461): a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
          */
         get: operations["getMyDeletion"];
         /**
          * Ask for the signed-in user's account to be deleted.
          * @description Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
-         *     Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+         *     Only a session `getMyDeletion` takes, whose person signed in within the last ten minutes, may ask, by whichever way they sign in; refreshing its tokens does not count. An older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
          *     Where the person signed in with Apple to ask, Apple is asked to revoke garam's access; what it answers changes nothing here (ADR-0462).
          */
         put: operations["requestMyDeletion"];
@@ -8497,7 +8537,7 @@ export interface components {
             expires_in: number;
             /** @description The RS256 JWT, answered to an authorization code and not to a refresh. */
             id_token?: string;
-            /** @description A native client's alone. Spent once for the next pair; garam stores only its hash. */
+            /** @description A native client's alone, spent for the next pair; garam stores only its hash. The one the last refresh spent is taken once more within a minute, by the same key and while the next one is unspent, for a client whose answer was lost. */
             refresh_token?: string;
             /** @description The scope granted, space-separated. */
             scope?: string;
@@ -8766,6 +8806,8 @@ export interface components {
         EmailCodeRequest: {
             /** @example alice@example.com */
             email: string;
+            /** @description For the app, which keeps no cookie: the `known` an earlier sign-in answered, counted as the `garam_known` cookie is. */
+            known?: string;
         };
         EmailCodeSent: {
             /** @description What `verifyEmailCode` takes with the code. A client keeps it in memory alone: not in a URL, a cookie or a store. */
@@ -8938,7 +8980,7 @@ export interface components {
         AppSession: {
             /** @description The session's access token, a bearer token. */
             access_token: string;
-            /** @description Spent once for the next pair at `/oauth/token`, with a proof by the same key. It lapses 90 days after the session's last use. */
+            /** @description Spent for the next pair at `/oauth/token`, with a proof by the same key, and taken once more within a minute where that answer was lost. It lapses 90 days after the session's last use. */
             refresh_token: string;
             /** @description Always `Bearer`. */
             token_type: string;
@@ -8948,6 +8990,8 @@ export interface components {
             known?: string;
         };
         AccountDeletion: {
+            /** @description Whether this deployment takes a request for deletion. Where it does not, `requestMyDeletion` is refused; a deletion already asked for is still read and taken back. A client reads an absent value as false. */
+            offered: boolean;
             /**
              * @description The name of the account, by which its person sees which of their accounts this is.
              * @example Ada
@@ -11981,6 +12025,18 @@ export interface components {
             /** @description The GRNs of those to be shown no longer: who left, and whom the caller may no longer read, which nothing tells apart. */
             gone: string[];
         };
+        ChatSignOut: {
+            /**
+             * Format: uri
+             * @description Where the browser goes once it signed out: the sign-out of the chat's origin, with the value in it.
+             */
+            address: string;
+        };
+        ChatSignOutSpend: {
+            /** @description The token of the chat's session, as its cookie holds it. */
+            token: string;
+            value: string;
+        };
         /** @description A document of `specs/remote-devices/spec.md` with its signature, both as base64url without padding. Which document it is follows from the route or the member. */
         RemoteSignedDocument: {
             /** @description The document's bytes, as they were signed. */
@@ -14845,6 +14901,59 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Error"];
+        };
+    };
+    beginChatSignOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sign-in has a session of the chat's origin. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSignOut"];
+                };
+            };
+            /** @description It has none; nothing was made. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    spendChatSignOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatSignOutSpend"];
+            };
+        };
+        responses: {
+            /** @description Spent. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listProviders: {

@@ -23,7 +23,7 @@ VERBS := ci install format lint test build gen check-gen
 
 .PHONY: $(VERBS) affected
 .PHONY: package-files update-files package-arch package test-package-arch separate-packages test-packages test-repositories
-.PHONY: test-package-deb test-package-rpm packages-check desktop-packages desktop-appimage desktop-install-rpm desktop-install-arch repositories-check
+.PHONY: test-package-deb test-package-rpm packages-check repositories-check
 
 $(VERBS):
 	@test -z '$(filter-out $(MODULE_TABLE),$(MODULES))' || { echo '$@: tooling/ci/modules lists no $(filter-out $(MODULE_TABLE),$(MODULES))' >&2; exit 1; }
@@ -33,14 +33,18 @@ $(VERBS):
 		echo "$@: $$m"; $(MAKE) --no-print-directory -C $$m $@ || failed="$$failed $$m"; \
 	done; test -z "$$failed" || { echo "$@: failed in$$failed" >&2; exit 1; }
 
-# lint-changed lints the Go packages a change since origin/dev reaches,
-# in every module of go.work, for a quick look; `lint` covers them all.
+# lint-changed lints the Go packages changed since origin/dev, in every
+# module of go.work, for a quick look; `lint` covers them all. A module
+# with no Makefile is linted by the one above it.
 .PHONY: lint-changed
 lint-changed:
-	@tooling/ci/lint-changed.sh
+	@failed=; for dir in $$(go list -m -f '{{.Dir}}'); do \
+		test -f "$$dir/Makefile" || continue; \
+		$(MAKE) --no-print-directory -C "$$dir" lint-changed || failed="$$failed $${dir#$(CURDIR)/}"; \
+	done; test -z "$$failed" || { echo "lint-changed: failed in$$failed" >&2; exit 1; }
 
-# affected prints the modules a change since BASE can affect, each with
-# its reason; tooling/ci/affected.sh states how it chooses. CI runs the
+# affected prints what CI runs for a change since BASE, with the
+# reasons; tooling/ci/affected.sh states how it chooses. CI runs the
 # same script to pick its jobs.
 affected:
 	@test -n '$(BASE)' || { echo 'affected: name the base, as make affected BASE=origin/dev' >&2; exit 1; }
@@ -65,7 +69,7 @@ affected:
 # there and its packaging/ is staged beside the binaries.
 #
 # No bot proposes a bump of nfpm and no scheduled review is named, so it
-# is the PM's to move (garam-desktop/Makefile). The Arch, Debian and
+# is the PM's to move. The Arch, Debian and
 # Fedora test images are in tooling/make/test-images.mk, which records
 # the same for them.
 VERSION ?= 0.0.0-dev
@@ -217,28 +221,12 @@ test-repositories:
 			$${pair#* } /test/install-$${pair%% *}.sh "$$(cat $(REPOS_OUT)/made/key.fpr)"; \
 	done
 
-# Every check of the packages, garam-desktop's own beside the bundle's,
-# over one build: `make -j4 -O packages-check` builds, then installs and
-# packs side by side. The packages job of .github/workflows/ci.yml runs
-# it. The repositories wait for
-# the build although they need none of it, since it empties their folder.
-packages-check: test-package-arch test-packages repositories-check desktop-appimage desktop-install-rpm desktop-install-arch
-	@echo 'packages-check: $(VERSION)' && ls -l $(BUNDLE_DIST) $(DESKTOP_OUT)/dist
+# Every check of the packages over one build: `make -j4 -O packages-check`
+# builds, then installs side by side. The packages job of
+# .github/workflows/ci.yml runs it. The repositories wait for the build
+# although they need none of it, since it empties their folder.
+packages-check: test-package-arch test-packages repositories-check
+	@echo 'packages-check: $(VERSION)' && ls -l $(BUNDLE_DIST)
 
 repositories-check: package
 	@$(MAKE) --no-print-directory test-repositories
-
-# The desktop app's own packages take package-build's binaries from
-# package-files and nothing from the bundle's packages, so they do not
-# wait for them.
-desktop-packages: package-files
-	@$(MAKE) --no-print-directory -C garam-desktop package-linux
-
-desktop-appimage: desktop-packages
-	@$(MAKE) --no-print-directory -C garam-desktop package-appimage
-
-desktop-install-rpm: desktop-packages
-	@$(MAKE) --no-print-directory -C garam-desktop install-rpm
-
-desktop-install-arch: desktop-packages
-	@$(MAKE) --no-print-directory -C garam-desktop install-arch

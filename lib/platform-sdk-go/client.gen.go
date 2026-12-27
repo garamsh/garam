@@ -3909,6 +3909,9 @@ type AccountDeletion struct {
 	//
 	// Example: Ada
 	Nickname string `json:"nickname"`
+
+	// Offered Whether this deployment takes a request for deletion. Where it does not, `requestMyDeletion` is refused; a deletion already asked for is still read and taken back. A client reads an absent value as false.
+	Offered bool `json:"offered"`
 }
 
 // AccountDeletionDue defines model for AccountDeletionDue.
@@ -4030,7 +4033,7 @@ type AppSession struct {
 	// Known Where garam remembers the sign-in's place, what to send as `known` next time.
 	Known *string `json:"known,omitempty"`
 
-	// RefreshToken Spent once for the next pair at `/oauth/token`, with a proof by the same key. It lapses 90 days after the session's last use.
+	// RefreshToken Spent for the next pair at `/oauth/token`, with a proof by the same key, and taken once more within a minute where that answer was lost. It lapses 90 days after the session's last use.
 	RefreshToken string `json:"refresh_token"`
 
 	// TokenType Always `Bearer`.
@@ -5416,6 +5419,19 @@ type ChatSettings struct {
 	Suggest *bool `json:"suggest,omitempty"`
 }
 
+// ChatSignOut defines model for ChatSignOut.
+type ChatSignOut struct {
+	// Address Where the browser goes once it signed out: the sign-out of the chat's origin, with the value in it.
+	Address string `json:"address"`
+}
+
+// ChatSignOutSpend defines model for ChatSignOutSpend.
+type ChatSignOutSpend struct {
+	// Token The token of the chat's session, as its cookie holds it.
+	Token string `json:"token"`
+	Value string `json:"value"`
+}
+
 // ChatStep One tool call of a work.
 type ChatStep struct {
 	// Command A command's own words, in `subject`'s place.
@@ -5553,7 +5569,7 @@ type ClientTokenResponse struct {
 	// IdToken The RS256 JWT, answered to an authorization code and not to a refresh.
 	IdToken *string `json:"id_token,omitempty"`
 
-	// RefreshToken A native client's alone. Spent once for the next pair; garam stores only its hash.
+	// RefreshToken A native client's alone, spent for the next pair; garam stores only its hash. The one the last refresh spent is taken once more within a minute, by the same key and while the next one is unspent, for a client whose answer was lost.
 	RefreshToken *string `json:"refresh_token,omitempty"`
 
 	// Scope The scope granted, space-separated.
@@ -8108,6 +8124,9 @@ type EmailAddition struct {
 type EmailCodeRequest struct {
 	// Email Example: alice@example.com
 	Email string `json:"email"`
+
+	// Known For the app, which keeps no cookie: the `known` an earlier sign-in answered, counted as the `garam_known` cookie is.
+	Known *string `json:"known,omitempty"`
 }
 
 // EmailCodeSent defines model for EmailCodeSent.
@@ -13220,6 +13239,9 @@ type ReceiveAppleNotificationJSONRequestBody = AppleNotification
 // OauthFormCallbackFormdataRequestBody defines body for OauthFormCallback for application/x-www-form-urlencoded ContentType.
 type OauthFormCallbackFormdataRequestBody = OAuthFormCallback
 
+// SpendChatSignOutJSONRequestBody defines body for SpendChatSignOut for application/json ContentType.
+type SpendChatSignOutJSONRequestBody = ChatSignOutSpend
+
 // RequestDeviceCodeFormdataRequestBody defines body for RequestDeviceCode for application/x-www-form-urlencoded ContentType.
 type RequestDeviceCodeFormdataRequestBody = DeviceCodeRequest
 
@@ -14186,6 +14208,31 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/auth/callback/{provider} (the `OauthFormCallback` operationId).
 	OauthFormCallbackWithFormdataBody(ctx context.Context, provider Provider, body OauthFormCallbackFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// BeginChatSignOut Ask for the way a sign-out reaches the chat's origin.
+	//
+	// For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out (the `BeginChatSignOut` operationId).
+	BeginChatSignOut(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SpendChatSignOutWithBody Spend the value of a sign-out for one session of the chat.
+	//
+	// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+	SpendChatSignOutWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SpendChatSignOut Spend the value of a sign-out for one session of the chat.
+	//
+	// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+	SpendChatSignOut(ctx context.Context, body SpendChatSignOutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RequestDeviceCodeWithBody Start a device sign-in for the CLI.
 	//
 	// The device authorization request of RFC 8628 §3.1, which `garam login` makes (ADR-0120). It carries no credential. `client_id` is `garam-cli`, the one client garam knows; `client_name`, where given, is what the CLI runs on, shown on the session it opens.
@@ -14795,7 +14842,7 @@ type ClientInterface interface {
 
 	// GetMyDeletion Read what deleting the signed-in user's account would do, and whether it is due.
 	//
-	// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+	// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). A browser session calls it, and the session garam's phone app signed in itself (garam-server ADR-0461): a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
 	//
 	// Corresponds with GET /v1/me/deletion (the `GetMyDeletion` operationId).
 	GetMyDeletion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14803,7 +14850,7 @@ type ClientInterface interface {
 	// RequestMyDeletion Ask for the signed-in user's account to be deleted.
 	//
 	// Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
-	// Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+	// Only a session `getMyDeletion` takes, whose person signed in within the last ten minutes, may ask, by whichever way they sign in; refreshing its tokens does not count. An older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
 	// Where the person signed in with Apple to ask, Apple is asked to revoke garam's access; what it answers changes nothing here (ADR-0462).
 	//
 	// Corresponds with PUT /v1/me/deletion (the `RequestMyDeletion` operationId).
@@ -20449,6 +20496,61 @@ func (c *Client) OauthFormCallbackWithFormdataBody(ctx context.Context, provider
 	return c.Client.Do(req)
 }
 
+// BeginChatSignOut Ask for the way a sign-out reaches the chat's origin.
+//
+// For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+//
+// Corresponds with POST /v1/auth/chat-sign-out (the `BeginChatSignOut` operationId).
+func (c *Client) BeginChatSignOut(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginChatSignOutRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SpendChatSignOutWithBody Spend the value of a sign-out for one session of the chat.
+//
+// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+func (c *Client) SpendChatSignOutWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSpendChatSignOutRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SpendChatSignOut Spend the value of a sign-out for one session of the chat.
+//
+// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+func (c *Client) SpendChatSignOut(ctx context.Context, body SpendChatSignOutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSpendChatSignOutRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // RequestDeviceCodeWithBody Start a device sign-in for the CLI.
 //
 // The device authorization request of RFC 8628 §3.1, which `garam login` makes (ADR-0120). It carries no credential. `client_id` is `garam-cli`, the one client garam knows; `client_name`, where given, is what the CLI runs on, shown on the session it opens.
@@ -21768,7 +21870,7 @@ func (c *Client) CancelMyDeletion(ctx context.Context, reqEditors ...RequestEdit
 
 // GetMyDeletion Read what deleting the signed-in user's account would do, and whether it is due.
 //
-// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). A browser session calls it, and the session garam's phone app signed in itself (garam-server ADR-0461): a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
 //
 // Corresponds with GET /v1/me/deletion (the `GetMyDeletion` operationId).
 func (c *Client) GetMyDeletion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21786,7 +21888,7 @@ func (c *Client) GetMyDeletion(ctx context.Context, reqEditors ...RequestEditorF
 // RequestMyDeletion Ask for the signed-in user's account to be deleted.
 //
 // Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
-// Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+// Only a session `getMyDeletion` takes, whose person signed in within the last ten minutes, may ask, by whichever way they sign in; refreshing its tokens does not count. An older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
 // Where the person signed in with Apple to ask, Apple is asked to revoke garam's access; what it answers changes nothing here (ADR-0462).
 //
 // Corresponds with PUT /v1/me/deletion (the `RequestMyDeletion` operationId).
@@ -33662,6 +33764,73 @@ func NewOauthFormCallbackRequestWithBody(server string, provider Provider, conte
 	}
 
 	operationPath := "/v1/auth/callback/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBeginChatSignOutRequest constructs an http.Request for the BeginChatSignOut method
+func NewBeginChatSignOutRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/auth/chat-sign-out"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSpendChatSignOutRequest calls the generic SpendChatSignOut builder with application/json body
+func NewSpendChatSignOutRequest(server string, body SpendChatSignOutJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSpendChatSignOutRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSpendChatSignOutRequestWithBody constructs an http.Request for the SpendChatSignOut method, with any body, and a specified content type
+func NewSpendChatSignOutRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/auth/chat-sign-out/spend"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -58683,6 +58852,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/auth/callback/{provider} (the `OauthFormCallback` operationId).
 	OauthFormCallbackWithFormdataBodyWithResponse(ctx context.Context, provider Provider, body OauthFormCallbackFormdataRequestBody, reqEditors ...RequestEditorFn) (*OauthFormCallbackResponse, error)
 
+	// BeginChatSignOutWithResponse Ask for the way a sign-out reaches the chat's origin.
+	//
+	// For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out (the `BeginChatSignOut` operationId).
+	BeginChatSignOutWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*BeginChatSignOutResponse, error)
+
+	// SpendChatSignOutWithBodyWithResponse Spend the value of a sign-out for one session of the chat.
+	//
+	// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+	SpendChatSignOutWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SpendChatSignOutResponse, error)
+
+	// SpendChatSignOutWithResponse Spend the value of a sign-out for one session of the chat.
+	//
+	// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+	SpendChatSignOutWithResponse(ctx context.Context, body SpendChatSignOutJSONRequestBody, reqEditors ...RequestEditorFn) (*SpendChatSignOutResponse, error)
+
 	// RequestDeviceCodeWithBodyWithResponse Start a device sign-in for the CLI.
 	//
 	// The device authorization request of RFC 8628 §3.1, which `garam login` makes (ADR-0120). It carries no credential. `client_id` is `garam-cli`, the one client garam knows; `client_name`, where given, is what the CLI runs on, shown on the session it opens.
@@ -59358,7 +59554,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetMyDeletionWithResponse Read what deleting the signed-in user's account would do, and whether it is due.
 	//
-	// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+	// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). A browser session calls it, and the session garam's phone app signed in itself (garam-server ADR-0461): a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -59368,7 +59564,7 @@ type ClientWithResponsesInterface interface {
 	// RequestMyDeletionWithResponse Ask for the signed-in user's account to be deleted.
 	//
 	// Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
-	// Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+	// Only a session `getMyDeletion` takes, whose person signed in within the last ten minutes, may ask, by whichever way they sign in; refreshing its tokens does not count. An older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
 	// Where the person signed in with Apple to ask, Apple is asked to revoke garam's access; what it answers changes nothing here (ADR-0462).
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -65813,6 +66009,109 @@ func (r OauthFormCallbackResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r OauthFormCallbackResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type BeginChatSignOutResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatSignOut
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginChatSignOutResponse) GetJSON200() *ChatSignOut {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r BeginChatSignOutResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r BeginChatSignOutResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginChatSignOutResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginChatSignOutResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginChatSignOutResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginChatSignOutResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SpendChatSignOutResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SpendChatSignOutResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SpendChatSignOutResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r SpendChatSignOutResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SpendChatSignOutResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SpendChatSignOutResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SpendChatSignOutResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -101492,6 +101791,51 @@ func (c *ClientWithResponses) OauthFormCallbackWithFormdataBodyWithResponse(ctx 
 	return ParseOauthFormCallbackResponse(rsp)
 }
 
+// BeginChatSignOutWithResponse Ask for the way a sign-out reaches the chat's origin.
+//
+// For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/chat-sign-out (the `BeginChatSignOut` operationId).
+func (c *ClientWithResponses) BeginChatSignOutWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*BeginChatSignOutResponse, error) {
+	rsp, err := c.BeginChatSignOut(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginChatSignOutResponse(rsp)
+}
+
+// SpendChatSignOutWithBodyWithResponse Spend the value of a sign-out for one session of the chat.
+//
+// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+func (c *ClientWithResponses) SpendChatSignOutWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SpendChatSignOutResponse, error) {
+	rsp, err := c.SpendChatSignOutWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSpendChatSignOutResponse(rsp)
+}
+
+// SpendChatSignOutWithResponse Spend the value of a sign-out for one session of the chat.
+//
+// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+func (c *ClientWithResponses) SpendChatSignOutWithResponse(ctx context.Context, body SpendChatSignOutJSONRequestBody, reqEditors ...RequestEditorFn) (*SpendChatSignOutResponse, error) {
+	rsp, err := c.SpendChatSignOut(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSpendChatSignOutResponse(rsp)
+}
+
 // RequestDeviceCodeWithBodyWithResponse Start a device sign-in for the CLI.
 //
 // The device authorization request of RFC 8628 §3.1, which `garam login` makes (ADR-0120). It carries no credential. `client_id` is `garam-cli`, the one client garam knows; `client_name`, where given, is what the CLI runs on, shown on the session it opens.
@@ -102593,7 +102937,7 @@ func (c *ClientWithResponses) CancelMyDeletionWithResponse(ctx context.Context, 
 
 // GetMyDeletionWithResponse Read what deleting the signed-in user's account would do, and whether it is due.
 //
-// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). A browser session calls it, and the session garam's phone app signed in itself (garam-server ADR-0461): a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -102609,7 +102953,7 @@ func (c *ClientWithResponses) GetMyDeletionWithResponse(ctx context.Context, req
 // RequestMyDeletionWithResponse Ask for the signed-in user's account to be deleted.
 //
 // Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
-// Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+// Only a session `getMyDeletion` takes, whose person signed in within the last ten minutes, may ask, by whichever way they sign in; refreshing its tokens does not count. An older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
 // Where the person signed in with Apple to ask, Apple is asked to revoke garam's access; what it answers changes nothing here (ADR-0462).
 //
 // Returns a wrapper object for the known response body format(s).
@@ -112618,6 +112962,85 @@ func ParseOauthFormCallbackResponse(rsp *http.Response) (*OauthFormCallbackRespo
 			headers.Location = &value
 		}
 		response.Headers303 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseBeginChatSignOutResponse parses an HTTP response from a BeginChatSignOutWithResponse call
+func ParseBeginChatSignOutResponse(rsp *http.Response) (*BeginChatSignOutResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginChatSignOutResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatSignOut
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSpendChatSignOutResponse parses an HTTP response from a SpendChatSignOutWithResponse call
+func ParseSpendChatSignOutResponse(rsp *http.Response) (*SpendChatSignOutResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SpendChatSignOutResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
 	}
 
 	return response, nil

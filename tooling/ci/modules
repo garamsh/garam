@@ -1,72 +1,30 @@
-# The modules `make affected` selects among (#1661), one per line, each
-# followed by the modules it depends on that no workspace file declares.
-# go.work and its go.mod files declare the Go edges, and package.json
-# `workspace:` dependencies the pnpm ones; this table holds what neither
-# can say: a module reading another's files or building another's
-# binary. Every module go.work or pnpm-workspace.yaml names is listed
-# here, and `make affected` fails on one that is not.
-#
-# `make ci` runs each module's gate in this order, the cheaper Go gates
-# before the web ones. A change to a file the root owns selects every
-# module; those files are named in ROOT_FILES in tooling/ci/affected.sh.
-
-# The API specifications and the return-path vectors (ADR-0334), a Go
-# module so garam-server takes them by version.
+# The modules whose gates CI runs (ci.md §One entry point per task), one
+# per line, in the order `make ci` runs them: the cheaper Go gates before
+# the web ones. Every module go.work or pnpm-workspace.yaml names is
+# listed here, and `make affected` fails on one that is not.
 api
-# The repository's Go tools, which go.work makes every module's.
 tooling
-# Measures a screen against its design; it reads bot/browser's pin.
 tooling/screen-compare
-# The rules of the card a bot asks with, for the platform and the
-# desktop (ADR-0432).
 lib/card
-# How a contact is found, for the platform and the desktop (ADR-0396).
 lib/contacts
-# The rules of a Cowork page the platform and the desktop share
-# (ADR-0363).
 lib/cowork
 lib/errorx
 lib/grn
-# A workspace plugin's versions read from its OCI registry (#3055).
 lib/pluginregistry
-# The test vectors of what an owner's devices exchange, a Go module so
-# garam-server's tests take them by version (ADR-0459).
 specs/remote-devices
-# The Go client generates from api/openapi.yaml and api/machine.yaml.
-lib/platform-sdk-go api
-# What an owner's devices sign and seal, held to the vectors of its
-# specification (ADR-0459).
-lib/remote specs/remote-devices
-# The sign-in the CLI and the desktop app share (ADR-0202).
+lib/platform-sdk-go
+lib/remote
 lib/session
-# The rules of a skill's text (ADR-0431).
 lib/skilltext
-# The trace setup of garam-server (#2961).
 lib/tracing
-# The versions of garam on a PC and their signature (ADR-0395).
 lib/versions
-# What picks the version a start runs (ADR-0395).
 garam-launch
-# The client CLI derives its commands from api/openapi.yaml, and its
-# coverage test reads it.
-garam-cli api
+garam-cli
 lib/design
-# The client generates its API types from api/openapi.yaml, and its
-# tests read the return-path vectors in api/.
-lib/platform-sdk-ts api
-# The desktop app's page builds into the dist/ its core embeds (ADR-0202).
+lib/platform-sdk-ts
+lib/remote-ts
 garam-desktop/frontend
 garam-desktop/engine
-# The app's core embeds the page's build, links WebKitGTK, and its
-# client of interface 12 runs garam-bot's suite against its reference
-# daemon, which the Go module cache supplies. Its gen builds
-# garam-desktop/engine's bundle into internal/ (ADR-0228).
-garam-desktop garam-desktop/frontend garam-desktop/engine
-# What an owner's devices sign and seal, in Dart (ADR-0461), held to the
-# vectors and to lib/remote.
-garam-mobile/remote specs/remote-devices lib/remote
-# The phone app (ADR-0458). It reads lib/design's stylesheet and bot
-# characters and the desktop page's primary colour; affected.sh selects
-# it for a change to those files alone, as an edge to their modules
-# would run its builds for every change to them.
-garam-mobile garam-mobile/remote
+garam-desktop
+garam-mobile/remote
+garam-mobile

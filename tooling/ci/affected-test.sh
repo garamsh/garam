@@ -1,14 +1,9 @@
 #!/bin/sh
-# Checks the modules tooling/ci/affected.sh selects, and the reason it
-# prints for each (#1661). Each case commits a change to a scratch
-# repository laid out as this one is — two Go modules in go.work, one
-# requiring the other; a pnpm package depending on the first through
-# the table; a folder no module owns — and runs this tree's copy of the
-# script against the commit before it, so the tree is clean whatever
-# state this one is in.
-#
-# Every case reads both what is selected and what is not, so a script
-# selecting everything fails here as surely as one selecting nothing.
+# Checks what tooling/ci/affected.sh tells CI to run. Each case commits a
+# change to a scratch repository laid out as this one is — Go modules in
+# go.work, a pnpm package, folders no module owns — and runs this tree's
+# copy of the script against the commit before it, so the tree is clean
+# whatever state this one is in.
 set -eu
 
 root=$(pwd)
@@ -16,7 +11,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT INT TERM
 
 repo=$scratch/repo
-export AFFECTED_OWN_JOB=web
+export AFFECTED_JOBS=app,web
 mkdir -p "$repo/tooling/ci" "$repo/lib" "$repo/app" "$repo/web" "$repo/docs" "$repo/bot/api"
 cp tooling/ci/affected.sh "$repo/tooling/ci/"
 cat >"$repo/tooling/ci/modules" <<'TABLE'
@@ -24,7 +19,7 @@ cat >"$repo/tooling/ci/modules" <<'TABLE'
 
 lib
 app
-web lib
+web
 tooling
 TABLE
 printf 'go 1.27\n\nuse (\n\t./app\n\t./lib\n\t./bot\n)\n' >"$repo/go.work"
@@ -73,81 +68,68 @@ has() {
 	grep -qxF -- "$1" "$out" || fail "expected the line '$1', got: $(cat "$out")"
 }
 
+# answer <ci> <package> <mobile> <full>: the output file holds these.
+answer() {
+	printf 'ci=%s\npackage=%s\nmobile=%s\nfull=%s\n' "$@" | cmp -s - "$scratch/github-output" \
+		|| fail "wanted ci=$1 package=$2 mobile=$3 full=$4, got: $(cat "$scratch/github-output")"
+}
+
+every='["app","web","lib tooling"]'
+
+# A change to one module runs every module's gate.
 cases=$((cases + 1))
 rm -f "$scratch/github-output"
 change app/main.go
-has '  app: changed (app/main.go)'
-has 'affected: 1 of 4 modules'
-has 'affected: ci=["app"] written to '"$scratch/github-output"
+has "affected: every module's fast gate — changed (app/main.go)"
+has '  job: lib tooling'
+has 'affected: no slow checks'
 has 'affected: package — changed (app/main.go)'
-printf 'ci=["app"]\npackage=true\nfull=false\n' | cmp -s - "$scratch/github-output" \
-	|| fail "the output file holds other lines than ci=[\"app\"], package=true and full=false: $(cat "$scratch/github-output")"
+answer "$every" true false false
 
-cases=$((cases + 1))
-change lib/lib.go
-has '  lib: changed (lib/lib.go)'
-has '  app: depends on lib'
-has '  web: depends on lib'
-has 'affected: 3 of 4 modules'
-has 'affected: ci=["web","lib app"] written to '"$scratch/github-output"
-grep -q '^  tooling:' "$out" && fail "tooling was selected by a change to lib: $(cat "$out")"
+# Documents, and bot/, which has its own workflows (ADR-0218), reach no
+# module.
+for path in docs/README.md bot/bot.go; do
+	cases=$((cases + 1))
+	rm -f "$scratch/github-output"
+	change "$path"
+	has 'affected: no module — only documents or bot/ changed'
+	test "$path" = bot/bot.go || answer '[]' false false false
+done
 
+# bot/api is the one edge across, and a shipped shape.
 cases=$((cases + 1))
-change go.work
-has '  lib: root file go.work'
-has '  app: root file go.work'
-has '  web: root file go.work'
-has '  tooling: root file go.work'
-has 'affected: 4 of 4 modules'
-
-cases=$((cases + 1))
-change docs/README.md
-has 'affected: in no module, so selecting none: docs/README.md'
-has 'affected: 0 of 4 modules'
-
-# A workspace module WORKSPACE_EXCLUDE names is not served by this
-# selection: it is absent from the table and its change selects none,
-# which is how bot/ is kept to its own workflows (ADR-0218).
-cases=$((cases + 1))
-change bot/bot.go
-has 'affected: in no module, so selecting none: bot/bot.go'
-has 'affected: 0 of 4 modules'
-grep -q '^  ' "$out" && fail "an excluded workspace module selected something: $(cat "$out")"
-
-# bot/api is the one edge across: a change under it selects the garam
-# modules requiring it. It is also a shipped shape, so the slow checks
-# run.
-cases=$((cases + 1))
+rm -f "$scratch/github-output"
 change bot/api/api.go
-has '  app: requires bot/api, changed (bot/api/api.go)'
 has 'affected: the slow checks run — sensitive path (bot/api/api.go)'
-has 'affected: 1 of 4 modules'
+answer "$every" true false true
 
-# The promotion into the branch releases are cut from: every module,
+# The promotion into the branch releases are cut from: every job,
 # whatever changed.
 cases=$((cases + 1))
 change docs/README.md
-(cd "$repo" && AFFECTED_EVERY='a promotion into main' tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 \
-	|| fail "the script failed on AFFECTED_EVERY: $(cat "$out")"
-has '  app: a promotion into main'
-has 'affected: every module — a promotion into main'
-has 'affected: 4 of 4 modules'
-has 'affected: package — a promotion into main'
-grep -qxF 'full=true' "$scratch/github-output" \
-	|| fail "the output file does not say full=true: $(cat "$scratch/github-output")"
+rm -f "$scratch/github-output"
+(cd "$repo" && AFFECTED_OUTPUT="$scratch/github-output" AFFECTED_EVERY='a promotion into main' \
+	tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 || fail "the script failed on AFFECTED_EVERY: $(cat "$out")"
+has "affected: every module's fast gate — a promotion into main"
+answer "$every" true true true
+
+# The label runs the slow checks of what the change reaches.
+cases=$((cases + 1))
+change app/main.go
+rm -f "$scratch/github-output"
+(cd "$repo" && AFFECTED_OUTPUT="$scratch/github-output" AFFECTED_FULL='the full-ci label' \
+	tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 || fail "the script failed on AFFECTED_FULL: $(cat "$out")"
+has 'affected: the slow checks run — the full-ci label'
+answer "$every" true false true
 
 # Only documents, tests and test data skip the package jobs
-# (ADR-0392). The output file says so, which is what the workflow reads.
+# (ADR-0392).
 cases=$((cases + 1))
 mkdir -p "$repo/app/testdata" "$repo/web/src"
-rm -f "$scratch/github-output"
 change docs/README.md app/main_test.go app/testdata/case.json web/src/App.test.tsx web/index.test.ts web/README.md
-has 'affected: no package — only documents, tests or test data changed'
-grep -qxF 'package=false' "$scratch/github-output" \
-	|| fail "the output file does not say package=false: $(cat "$scratch/github-output")"
+has 'affected: no package'
 
-# Any other file packages, one no list names included; those under bot/
-# select no module and package all the same.
+# Any other file packages, one no list names included.
 mkdir -p "$repo/web/frontend" "$repo/bot/cmd/garam-bot" "$repo/bot/packaging"
 for input in web/frontend/Makefile web/frontend/index.html bot/cmd/garam-bot/main.go \
 	app/assets_production.go bot/packaging/unit.service lib/go.mod an-unknown-file; do
@@ -155,6 +137,19 @@ for input in web/frontend/Makefile web/frontend/index.html bot/cmd/garam-bot/mai
 	change "$input"
 	has "affected: package — changed ($input)"
 done
+
+# What the phone app is built from reaches its builds, as does a root
+# file or one nothing classifies; another module's file does not.
+mkdir -p "$repo/lib/remote" "$repo/lib/design/src/styles" "$repo/garam-mobile"
+for path in garam-mobile/main.dart lib/remote/a.go lib/design/src/styles/globals.css go.work an-unknown-file; do
+	cases=$((cases + 1))
+	change "$path"
+	has "affected: mobile — changed ($path)"
+done
+cases=$((cases + 1))
+mkdir -p "$repo/skills/catalog"
+change lib/lib.go skills/catalog/entry.yaml
+has 'affected: no mobile'
 
 # The paths whose change runs the slow checks before the merge, one for each
 # pattern line of `sensitive` at least.
@@ -199,41 +194,13 @@ for path in garam-desktop/frontend/src/components/Markdown.tsx garam-desktop/fro
 		|| fail "$path: the output file does not say full=true: $(cat "$scratch/github-output")"
 done
 
-# A sensitive file and the label run the slow checks of what the change
-# reaches, and select no other module.
+# A document or a test on such a path runs no slow check.
 cases=$((cases + 1))
+mkdir -p "$repo/app/internal/token/testdata" "$repo/docs/login"
 rm -f "$scratch/github-output"
-change app/token.go
-has 'affected: 1 of 4 modules'
-cases=$((cases + 1))
-rm -f "$scratch/github-output"
-change app/main.go
-(cd "$repo" && AFFECTED_OUTPUT="$scratch/github-output" AFFECTED_FULL='the full-ci label' tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 \
-	|| fail "the script failed on AFFECTED_FULL: $(cat "$out")"
-has 'affected: the slow checks run — the full-ci label'
-has 'affected: 1 of 4 modules'
-grep -qxF 'full=true' "$scratch/github-output" \
-	|| fail "the label did not say full=true: $(cat "$scratch/github-output")"
-
-# A document on such a path is a document, and an ordinary file runs
-# only what it reaches.
-cases=$((cases + 1))
-mkdir -p "$repo/app/internal/token" "$repo/docs/login"
-rm -f "$scratch/github-output"
-mkdir -p "$repo/app/internal/token/testdata"
 change app/internal/token/README.md app/internal/token/a_test.go \
 	app/internal/token/testdata/a.json web/src/session.test.ts docs/login/flow.txt app/main.go
-grep -q 'the slow checks run' "$out" && fail "an ordinary change ran the slow checks: $(cat "$out")"
-grep -qxF 'full=false' "$scratch/github-output" \
-	|| fail "the output file does not say full=false: $(cat "$scratch/github-output")"
-
-# Outside every module, a file that is no document and not under bot/
-# runs every module's check too.
-cases=$((cases + 1))
-change an-unknown-file
-has '  lib: unknown file an-unknown-file'
-has '  tooling: unknown file an-unknown-file'
-has 'affected: 4 of 4 modules'
+has 'affected: no slow checks'
 
 # A file moved out of a packaging folder is still a change to it.
 cases=$((cases + 1))
@@ -242,40 +209,13 @@ git commit -qm move
 (cd "$repo" && tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 || fail "the script failed on a move: $(cat "$out")"
 has 'affected: package — changed (bot/packaging/unit.service)'
 
-# The public skills are no module: tooling checks them, and no package
-# holds them.
-cases=$((cases + 1))
-mkdir -p "$repo/skills/catalog/one"
-change skills/catalog/one/entry.yaml
-has '  tooling: the public skills, changed (skills/catalog/one/entry.yaml)'
-has 'affected: 1 of 4 modules'
-has 'affected: no package — only documents, tests or test data changed'
-
-# The phone app reads files of other modules that no edge names: such a
-# file selects it, another file of the same module does not, and no
-# package is built for the app itself.
-cases=$((cases + 1))
-mkdir -p "$repo/garam-mobile" "$repo/lib/design/src/styles"
-printf 'ci:\n' >"$repo/garam-mobile/Makefile"
-echo garam-mobile >>"$repo/tooling/ci/modules"
-git add -A
-git commit -qm mobile
-change lib/design/src/styles/globals.css
-has '  garam-mobile: reads lib/design/src/styles/globals.css'
-change lib/lib.go
-grep -q '^  garam-mobile:' "$out" && fail "a file the phone app does not read selected it: $(cat "$out")"
-change garam-mobile/main.dart
-has '  garam-mobile: changed (garam-mobile/main.dart)'
-has 'affected: 1 of 5 modules'
-has 'affected: no package — only documents, tests or test data changed'
-
 # A module given a job of its own that the table does not list is
 # refused, so one renamed there does not join the others unseen.
 cases=$((cases + 1))
-if (cd "$repo" && AFFECTED_OWN_JOB=gone tooling/ci/affected.sh HEAD) >"$out" 2>&1; then
+if (cd "$repo" && AFFECTED_JOBS=gone tooling/ci/affected.sh HEAD) >"$out" 2>&1; then
 	fail "an unlisted module was given a job of its own: $(cat "$out")"
 else
-	has 'affected: AFFECTED_OWN_JOB names gone, and tooling/ci/modules lists no such module'
+	has 'affected: AFFECTED_JOBS names gone, and tooling/ci/modules lists no such module'
 fi
 
 # A workspace module the table leaves out fails rather than going

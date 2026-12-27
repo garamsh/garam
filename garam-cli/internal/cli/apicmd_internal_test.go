@@ -36,7 +36,7 @@ func TestAPIOperations_PlaceEveryOperationOfTheSpecification(t *testing.T) {
 	}{
 		// The counts docs/architecture/cli.md §Coverage states; an
 		// operation added or removed changes both.
-		{"../../../api/openapi.yaml", "commands.yaml", apiOperations, 498},
+		{"../../../api/openapi.yaml", "commands.yaml", apiOperations, 500},
 	} {
 		t.Run(tc.config, func(t *testing.T) {
 			raw, err := os.ReadFile(tc.spec)
@@ -524,4 +524,13 @@ func TestCoworkNodesFileGet_SendsTheRangeAsHeaders(t *testing.T) {
 	assert.Equal(t, "bytes=0-1", got.Header.Get("Range"))
 	assert.Equal(t, `"tag"`, got.Header.Get("If-Range"))
 	assert.Equal(t, "2", got.URL.Query().Get("version"))
+}
+
+// A photo is the address of a picture, so no table has a column of it.
+func TestAPIOperations_ShowNoPhotoColumn(t *testing.T) {
+	for _, op := range apiOperations {
+		for _, column := range op.Columns {
+			assert.NotEqual(t, "photo", column, op.ID)
+		}
+	}
 }

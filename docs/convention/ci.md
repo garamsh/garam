@@ -166,9 +166,10 @@ something else" nor the obligation that a pinned dependency names how
 it gets moved reaches it. What it owes instead: the version it holds,
 named in the reference itself where the platform offers versioned
 forms; a mover, as a pin owes one; and a record, on each run, of what
-the reference actually resolved to. Fixing what a reference means in
-advance and knowing what it meant afterwards are the only two ways to
-read a failure that no change explains, and where the first is
+the reference actually resolved to, which the platform's own log of
+the run satisfies where it names the version. Fixing what a reference
+means in advance and knowing what it meant afterwards are the only two
+ways to read a failure that no change explains, and where the first is
 unavailable the second is not optional.
 
 For every third-party dependency, also check the ecosystem's advisory
@@ -215,8 +216,6 @@ is the whole set over both toolchains. The rest:
 - `package` builds the `garam` package, and `test-package-arch` and
   `test-packages` install the built packages in unprivileged
   containers (ADR-0217, `packaging/README.md`).
-- `template-diff` compares this repository with the conventions
-  template.
 
 `bot/` keeps its own `Makefile` and its own workflows (ADR-0218). Before
 a merge, CI runs `make -C <module> ci` for each module `make affected`

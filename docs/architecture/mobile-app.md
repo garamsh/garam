@@ -125,6 +125,12 @@ so on each screen.
   keys. A sign-out the person asked for, the account's deletion and a new
   install delete keys and list; a session that ran out does not. No build
   runs this yet.
+- **A phone joins the list by the code a listed PC shows**
+  (`lib/devices/joining.dart`, `specs/remote-devices` §6.3). It makes new
+  keys, gives garam nothing before the person says to connect, and keeps
+  the list only once it adds this phone, by the PC that took part. An
+  approval that fails ends and takes the keys with it. No screen reaches
+  it yet.
 - **Home is drawn from each PC's latest view** and its waiting entries
   (`specs/remote-devices`). A card offers its buttons only where this
   phone may answer it. A `send` is read whole from the PC before a

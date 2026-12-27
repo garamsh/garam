@@ -107,6 +107,36 @@ class Relay {
     _expect(status, HttpStatus.noContent, body);
   }
 
+  /// The approval that is open now with the parts given so far, or null.
+  Future<Map<String, Object?>?> approval() async {
+    final (status, body) = await _call('GET', '$_root/approvals');
+    if (status == HttpStatus.notFound) return null;
+    _expect(status, HttpStatus.ok, body);
+    return body;
+  }
+
+  /// Gives the part [part] of an approval. It is given once.
+  Future<void> give(
+    String approval,
+    String part,
+    Map<String, Object?> value,
+  ) async {
+    final (status, body) = await _call(
+      'PUT',
+      '$_root/approvals/${Uri.encodeComponent(approval)}/parts/$part',
+      value,
+    );
+    _expect(status, HttpStatus.ok, body);
+  }
+
+  Future<void> endApproval(String approval) async {
+    final (status, body) = await _call(
+      'DELETE',
+      '$_root/approvals/${Uri.encodeComponent(approval)}',
+    );
+    _expect(status, HttpStatus.noContent, body);
+  }
+
   Future<List<T>> _pages<T>(
     String path,
     String member,

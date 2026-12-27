@@ -305,8 +305,9 @@ func WithKeySpent(spent func(ctx context.Context, bot string) (bool, error)) Opt
 }
 
 // WithKeptHere has a bot that kept says so of given no task that began on
-// another of the owner's devices. Such a task ends without having begun.
-// Where kept cannot tell, the task waits.
+// another of the owner's devices, and none of those words as what was
+// said before. Such a task ends without having begun. Where kept cannot
+// tell, the task waits.
 func WithKeptHere(kept func(ctx context.Context, bot string) (bool, error)) Option {
 	return func(s *service) { s.keptHere = kept }
 }

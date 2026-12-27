@@ -56,6 +56,22 @@ func TestDeliver_ABotKeptHereIsGivenNoTaskThatBeganAway(t *testing.T) {
 	assert.False(t, got.SandboxOnly)
 }
 
+func TestDeliver_ABotKeptHereIsNotGivenAgainWhatBeganAway(t *testing.T) {
+	h := team(t)
+	h.turn(t, "mira", "said here", "answered here")
+	h.answer(t, h.away(t, "said on the phone"), "answered to the phone")
+
+	alone := h.turn(t, "mira", "and isolated", "yes")
+	h.keptHere = "mira"
+	kept := h.turn(t, "mira", "and not", "yes")
+
+	assert.Contains(t, alone.Earlier, "said on the phone", "as long as the bot is isolated")
+	assert.Contains(t, alone.Earlier, "answered to the phone")
+	assert.Contains(t, kept.Earlier, "said here")
+	assert.NotContains(t, kept.Earlier, "said on the phone")
+	assert.NotContains(t, kept.Earlier, "answered to the phone")
+}
+
 // What a turn that began away sends begins away too, by a letter's wake,
 // a result and the owner's saying it again.
 func TestDeliver_WhatBeganAwayIsForASandboxAloneAsIsAllThatComesOfIt(t *testing.T) {

@@ -57,6 +57,9 @@ func (s *service) converse(ctx context.Context, task Task, given *Given) error {
 	if err != nil {
 		return err
 	}
+	if said, err = s.hereOf(ctx, task.Bot, said); err != nil {
+		return err
+	}
 	now := "What the owner says now"
 	if task.Message.Woke != nil {
 		now = "What garam says now"
@@ -68,6 +71,20 @@ func (s *service) converse(ctx context.Context, task Task, given *Given) error {
 	}
 	given.Conversation, given.Earlier = name, earlier
 	return nil
+}
+
+// hereOf is said without what began away from this PC, where bot is
+// kept here: it is given none of that again either.
+func (s *service) hereOf(ctx context.Context, bot string, said []Message) ([]Message, error) {
+	away := func(m Message) bool { return m.Marks.Away() }
+	if s.keptHere == nil || !slices.ContainsFunc(said, away) {
+		return said, nil
+	}
+	kept, err := s.keptHere(ctx, bot)
+	if err != nil || !kept {
+		return said, err
+	}
+	return slices.DeleteFunc(said, away), nil
 }
 
 // earlier is the messages said, the latest first, as a bot is given them

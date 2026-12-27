@@ -5571,6 +5571,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/cowork/draft-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer the key that seals the caller's unsaved writing in a browser.
+         * @description 32 random bytes that garam holds for each person in each organization, made at first asking and the same ever after (garam-server ADR-0440). A browser seals with it the writing on a page that the server has not taken. It is answered to the signed-in browser session of the member alone, who holds `iam:document.read`: no bot, no API key, no CLI session and no suspended member.
+         */
+        post: operations["makeCoworkDraftKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/cowork/templates": {
         parameters: {
             query?: never;
@@ -7726,6 +7746,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CoworkDraftKey: {
+            /**
+             * Format: byte
+             * @description The 32 bytes, in base64.
+             */
+            key: string;
+        };
         /** @description RFC 8628's device authorization request (ADR-0120). */
         DeviceCodeRequest: {
             /** @enum {string} */
@@ -24074,6 +24101,34 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    makeCoworkDraftKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkDraftKey"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

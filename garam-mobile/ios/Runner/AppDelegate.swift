@@ -15,5 +15,22 @@ import UIKit
     DeviceKey.register(with: engineBridge.applicationRegistrar.messenger())
     PhoneKeys.register(with: engineBridge.applicationRegistrar.messenger())
     AppleSignIn.register(with: engineBridge.applicationRegistrar)
+    engineBridge.applicationRegistrar.register(
+      QrScanner(messenger: engineBridge.applicationRegistrar.messenger()),
+      withId: "sh.garam.mobile/qr")
+    FlutterMethodChannel(
+      name: "sh.garam.mobile/clock",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      guard call.method == "running" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      // Counts the time asleep, and nobody can set it.
+      var base = mach_timebase_info_data_t()
+      mach_timebase_info(&base)
+      let nanos = mach_continuous_time() / UInt64(base.denom) * UInt64(base.numer)
+      result(Int64(nanos / 1_000_000))
+    }
   }
 }

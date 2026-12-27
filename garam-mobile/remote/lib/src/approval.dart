@@ -109,6 +109,16 @@ final class Sponsor {
   return (approval: code.approval, device: offer.device, list: offer.list!);
 }
 
+/// Whether [text] has the form of a code that a listed device shows.
+bool isListedCode(String text) {
+  try {
+    QrCode.read(text, byNew: false);
+    return true;
+  } on Refusal {
+    return false;
+  }
+}
+
 /// A device that is to be approved.
 final class AsNew {
   AsNew({required this.account, required this.device, required this.identity});

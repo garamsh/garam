@@ -108,6 +108,16 @@ void main() {
     );
   });
 
+  test('a listed device\'s code is told from other texts', () {
+    for (final one in casesOf(file['qr'])) {
+      if (one['refused'] != null) continue;
+      expect(isListedCode(one['text']! as String), one['byNew'] != true);
+    }
+    for (final text in ['', 'RD1.', 'RD1.abc', 'https://example.com']) {
+      expect(isListedCode(text), isFalse);
+    }
+  });
+
   group('a number that is typed', () {
     for (final one in casesOf(file['typed'])) {
       test(one['name'], () async {

@@ -10,6 +10,13 @@ DART_SELECT = git ls-files --cached --others --exclude-standard -z -- '*.dart'
 APK := build/app/outputs/flutter-apk/app-profile.apk
 NO_UPLOAD_KEY := env -u GARAM_UPLOAD_KEYSTORE -u GARAM_UPLOAD_KEYSTORE_PASSWORD
 DEMO_MARKER := garam-demo-data
+# A string only remote use holds (lib/devices/remote_build.dart).
+REMOTE_MARKER := sh.garam.mobile/device-keys
+REMOTE := --dart-define=GARAM_REMOTE=true
+SCANNER_MARKER := com/google/zxing/
+# A manifest in an APK keeps its names as UTF-16 or UTF-8.
+MANIFEST := unzip -p $(APK) AndroidManifest.xml | tr -d '\000'
+CAMERA_MARKER := android.permission.CAMERA
 AAB := build/app/outputs/bundle/release/app-release.aab
 
 # Every build starts without what Flutter kept of the one before. A
@@ -69,6 +76,8 @@ build-android: install
 		|| { echo 'build-android: the bundle holds no libapp.so' >&2; exit 1; }
 	@! unzip -p $(AAB) 'base/lib/*/libapp.so' | grep -aqF $(DEMO_MARKER) \
 		|| { echo 'build-android: the bundle holds the demo data' >&2; exit 1; }
+	@! unzip -p $(AAB) 'base/lib/*/libapp.so' | grep -aqF $(REMOTE_MARKER) \
+		|| { echo 'build-android: the bundle holds remote use' >&2; exit 1; }
 
 # A release holds nothing of demo/. A build of the demo entry is read
 # first, so that a search finding nothing is known to be able to find.
@@ -83,6 +92,21 @@ check-android: install
 	@! grep -aqF $(DEMO_MARKER) build/libapp.so \
 		|| { echo 'check-android: the app holds the demo data' >&2; exit 1; }
 	@echo "check-android: $$(wc -c <build/libapp.so) bytes of app code, none of them $(DEMO_MARKER)"
+	@! grep -aqF $(REMOTE_MARKER) build/libapp.so \
+		|| { echo 'check-android: the app holds remote use without the switch' >&2; exit 1; }
+	$(FLUTTER_BUILD) apk --profile --target-platform android-arm64 $(REMOTE)
+	@unzip -p $(APK) lib/arm64-v8a/libapp.so | grep -aqF $(REMOTE_MARKER) \
+		|| { echo 'check-android: a build with the switch holds no $(REMOTE_MARKER), so this check proves nothing' >&2; exit 1; }
+	@unzip -p $(APK) 'classes*.dex' | grep -aqF $(SCANNER_MARKER) \
+		|| { echo 'check-android: a build with the switch holds no $(SCANNER_MARKER), so this check proves nothing' >&2; exit 1; }
+	@$(MANIFEST) | grep -aqF $(CAMERA_MARKER) \
+		|| { echo 'check-android: a build with the switch asks no $(CAMERA_MARKER), so this check proves nothing' >&2; exit 1; }
+	$(FLUTTER_BUILD) apk --profile --target-platform android-arm64
+	@! unzip -p $(APK) 'classes*.dex' | grep -aqF $(SCANNER_MARKER) \
+		|| { echo 'check-android: the app holds the code reader without the switch' >&2; exit 1; }
+	@! $(MANIFEST) | grep -aqF $(CAMERA_MARKER) \
+		|| { echo 'check-android: the app asks for the camera without the switch' >&2; exit 1; }
+	@echo 'check-android: no remote use without the switch'
 	@if $(NO_UPLOAD_KEY) sh -c '$(FLUTTER_BUILD) apk --release --target-platform android-arm64' >build/unsigned.log 2>&1; \
 		then echo 'check-android: a release was built without the upload key' >&2; exit 1; fi
 	@grep -qF 'signed with the upload key' build/unsigned.log \

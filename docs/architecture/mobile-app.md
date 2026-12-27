@@ -108,8 +108,19 @@ so on each screen.
 - **A phone that no PC has approved is led to linking once**
   (`lib/devices/`): the camera reads the PC's code, the person confirms
   the PC it names, and the PC allows it too. Linking goes through one
-  port, `LinkPort`, which a release has no implementation of, so a
-  release shows none of these screens.
+  port, `LinkPort`, which only a build with remote use has an
+  implementation of (`PhoneLink`), so a release shows none of these
+  screens.
+- **The camera is read by the system's own parts**: AVFoundation on an
+  iPhone, CameraX and ZXing core on Android, where neither sends anything
+  out. Native code hands Dart the text of a QR code alone and keeps no
+  frame; Dart says whether it has the form of a listed device's code. The
+  camera stops at the first such code, on leaving the screen and as the
+  app goes behind. An Android build without remote use holds neither the
+  reader nor the camera permission. An iPhone's holds the reader, which
+  nothing opens.
+- **Android libraries are pinned by version**, with no file of their
+  hashes.
 - **The settings list the account's devices and allow a new PC**: each
   device but this phone can be taken away once the person says so, and
   stays listed until the PC with the bots has said it knows. Allowing a
@@ -135,7 +146,14 @@ so on each screen.
   that took part, and beside the keys it names. An error that passes is
   asked again, and the phone gives up only after an answer. An approval
   that fails or that the person leaves ends and takes the new keys with
-  it. No screen reaches it yet.
+  it. Its keys are the system's, and the approval is timed by the
+  phone's clock that counts its sleep (`lib/devices/phone_joining.dart`).
+  No screen reaches it yet.
+- **Remote use is in a build only by its switch**
+  (`lib/devices/remote_build.dart`, `--dart-define=GARAM_REMOTE=true`),
+  which no release has: the built release is searched for what only
+  remote use holds. With it, a sign-out, a deleted account and a first
+  run destroy the phone's device keys and its list.
 - **Home is drawn from each PC's latest view** and its waiting entries
   (`specs/remote-devices`). A card offers its buttons only where this
   phone may answer it. A `send` is read whole from the PC before a

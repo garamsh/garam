@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/devices/joining.dart';
 import 'package:garam_mobile/devices/kept_list.dart';
+import 'package:garam_mobile/devices/phone_keys.dart';
 import 'package:garam_mobile/devices/relay.dart';
 import 'package:garam_remote/garam_remote.dart';
 
@@ -270,8 +271,17 @@ class _Keys implements JoiningKeys {
     );
   }
 
+  /// The reads of the identity key that a locked phone refuses first.
+  var locked = 0;
+
   @override
-  Future<Uint8List?> identity(String account) async => identityKey?.publicKey;
+  Future<Uint8List?> identity(String account) async {
+    if (locked > 0) {
+      locked--;
+      throw const KeyRefused(KeyRefusal.locked);
+    }
+    return identityKey?.publicKey;
+  }
 
   @override
   Future<void> destroy(String account) async {
@@ -654,6 +664,56 @@ void main() {
     await expectLater(ask.connect(), throwsA(isA<JoinRefused>()));
 
     expect(garam.parts, isEmpty);
+  });
+
+  test('a phone that locks while waiting joins once unlocked', () async {
+    final ask = await joining().read(pc.showing.next.code);
+    keys.locked = 2;
+
+    await ask.connect();
+
+    expect(keys.locked, 0);
+    expect(store.kept, isNotNull);
+  });
+
+  test('with no answer it asks less and less often', () async {
+    final waits = <Duration>[];
+    final ask = await Joining(
+      relay: Relay(garam.call),
+      store: store,
+      keys: keys,
+      name: '휴대폰',
+      now: () async => _moment(running),
+      timer: (length, over) {
+        waits.add(length);
+        return Timer(Duration.zero, over);
+      },
+    ).read(pc.showing.next.code);
+    garam.drops = 7;
+
+    await ask.connect();
+
+    expect(waits.map((wait) => wait.inSeconds), [1, 2, 4, 8, 16, 30, 30]);
+  });
+
+  test('turning back does not wait for the pause to end', () async {
+    garam.allows = false;
+    final ask = await Joining(
+      relay: Relay(garam.call),
+      store: store,
+      keys: keys,
+      name: '휴대폰',
+      now: () async => _moment(running),
+      pause: const Duration(hours: 1),
+    ).read(pc.showing.next.code);
+    final refused = expectLater(ask.connect(), throwsA(isA<JoinRefused>()));
+    await given();
+    await pumpEventQueue();
+
+    await ask.cancel();
+    await refused;
+
+    expect(keys.identityKey, isNull);
   });
 
   test('no list is kept once its keys are gone', () async {

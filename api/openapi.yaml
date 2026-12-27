@@ -160,6 +160,13 @@ tags:
 
 
       A garam of before answers 404 to every route here.
+  - name: remote
+    description: >-
+      The person's own devices, which use the bots of their computer
+      from elsewhere (ADR-0447, ADR-0457, ADR-0459). garam keeps the
+      list the devices sign, carries what they seal for each other and
+      can read none of it. `specs/remote-devices/` says what the
+      documents and envelopes hold.
 paths:
   /v1/auth/login/{provider}:
     get:
@@ -6346,6 +6353,514 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote:
+    get:
+      operationId: getMyRemote
+      tags: [remote]
+      summary: Read which list the caller's devices follow.
+      description: >-
+        What a device needs before it signs anything: the `account` and the
+        `session` it writes into its documents, and the last entry of the
+        account's list. `list` is absent where none was begun (ADR-0447,
+        ADR-0459). What the documents and envelopes of these routes hold is
+        `specs/remote-devices/spec.md`.
+
+
+        Every route of this tag is for the session of a person. A bot's token,
+        a delegated one and a CLI's session are refused 403. A garam of
+        before, and one where this is not turned on, answers 404 at each of
+        them.
+      responses:
+        '200':
+          description: Where the caller's list stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteState'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/lists:
+    post:
+      operationId: beginMyRemoteList
+      tags: [remote]
+      summary: Begin a list of devices with its first entry.
+      description: >-
+        The first entry adds the device that signs it. The caller's session
+        becomes that device's. Where the account has a list already,
+        `replaces` names its last entry and the sign-in is at most 10 minutes
+        old, else 403 `sign_in_again`: the new list stands in its place, the
+        devices of the old one are no longer served and what waited for them
+        is deleted. A `replaces` that is not the last entry, or absent where
+        there is a list, is 409 `remote.list_moved`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteListBegin'
+      responses:
+        '201':
+          description: The list as it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/lists/{list}/entries:
+    get:
+      operationId: listMyRemoteEntries
+      tags: [remote]
+      summary: Read the entries of the list, the first one first.
+      description: >-
+        At most 100 a page. `after` leaves out every entry up to that
+        `sequence`, so a device asks only for what it has not taken. A list
+        that is not the account's present one is 404 `remote.other_list`.
+      parameters:
+        - $ref: '#/components/parameters/remoteList'
+        - $ref: '#/components/parameters/remoteAfter'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteEntryPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: appendMyRemoteEntry
+      tags: [remote]
+      summary: Add a signed entry to the list.
+      description: >-
+        Kept only where it names the last entry garam has and keeps the rules
+        of the list, both of which garam checks. Otherwise nothing changes:
+        409 `remote.list_moved` where another came first, 400 `remote.entry`
+        where a rule is broken. Sent again as the last entry, it answers as
+        before.
+
+
+        An entry that removes a device ends its session, stream and other
+        tokens in the same transaction and deletes what waits for it. Every
+        connected device is told by a `list` event.
+      parameters:
+        - $ref: '#/components/parameters/remoteList'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteSignedDocument'
+      responses:
+        '201':
+          description: The list as it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/devices:
+    get:
+      operationId: listMyRemoteDevices
+      tags: [remote]
+      summary: List what garam knows of each listed device.
+      description: >-
+        Beside the signed list and never in its place: whether the device is
+        connected and since when it is not, its newest key document, and a
+        browser's leaving once it signed out. A screen reads names, kinds and
+        roles from the entries.
+      parameters:
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The devices, in the order they were added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteDevicePage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/devices/{device}/key-document:
+    put:
+      operationId: putMyRemoteKeyDocument
+      tags: [remote]
+      summary: Publish a device's newest key document.
+      description: >-
+        From the session that claimed the device alone, else 403
+        `remote.other_device`. garam checks the signature. A `sequence` that
+        is not higher than the last is 409 `remote.sequence`, and the same
+        bytes sent again are kept as they are. Every connected device is told
+        by a `keys` event.
+      parameters:
+        - $ref: '#/components/parameters/remoteDevice'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteSignedDocument'
+      responses:
+        '204':
+          description: Published.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/devices/{device}/session:
+    put:
+      operationId: claimMyRemoteDevice
+      tags: [remote]
+      summary: Say with a signature that the caller's session is this device.
+      description: >-
+        Sent after each sign-in. The claim names the `session` that
+        `getMyRemote` answers, and the device's identity key signs it. garam
+        then takes and gives the device's envelopes at this session alone, and
+        a session the device had before is no longer it. A claim that names
+        another session, or whose signature does not hold, is 400
+        `remote.claim`.
+      parameters:
+        - $ref: '#/components/parameters/remoteDevice'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteSignedDocument'
+      responses:
+        '204':
+          description: Claimed.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/devices/{device}/leaving:
+    put:
+      operationId: putMyRemoteLeaving
+      tags: [remote]
+      summary: Leave a browser's leaving with garam.
+      description: >-
+        Signed as the browser is approved, and kept until its session signs
+        out, here or from another screen. garam then gives it to every device
+        by a `leaving` event and in `listMyRemoteDevices`. A device that is
+        not a browser is refused 400 `remote.leaving`.
+      parameters:
+        - $ref: '#/components/parameters/remoteDevice'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteSignedDocument'
+      responses:
+        '204':
+          description: Kept.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/remote/leavings:
+    post:
+      operationId: leaveRemote
+      tags: [remote]
+      security: []
+      summary: Take a browser out by its signed leaving alone.
+      description: >-
+        For a page whose sign-in ended or is another person's. The signature
+        is all it takes, and no session is read. garam treats the browser as
+        signed out and gives the leaving to every device. A leaving that does
+        not hold and one of a browser that is not listed are both 204, so the
+        answer tells nothing. At most 10 a minute from one address, then 429.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteSignedDocument'
+      responses:
+        '204':
+          description: Taken, or passed over.
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/devices/{device}/stream:
+    get:
+      operationId: streamMyRemoteDevice
+      tags: [remote]
+      summary: Follow what is sent to a device.
+      description: >-
+        A `text/event-stream` for the session that claimed the device, else
+        403 `remote.other_device`. It begins with one `list` event, a
+        `RemoteList`, then has one `envelope` or `ended` event for each that
+        waits, and then one `ready` event, a `RemoteReady`. A device takes the
+        entries and key documents it lacks before it opens an envelope, and
+        does what waited only after `ready`.
+
+
+        From then on `envelope` is a `RemoteEnvelope` and `ended` a
+        `RemoteEndedEnvelope`, as they come; `list` a `RemoteList` that moved;
+        `keys` a `RemoteDeviceId` with a newer key document; `device` a
+        `RemoteDevicePresence` that changed; and `leaving` a
+        `RemoteSignedDocument`. An envelope of the class `live` is sent once.
+        The others are sent again on each stream until `tookMyRemoteEnvelopes`
+        names them.
+
+
+        garam writes a comment line every 30 seconds. A caller that hears
+        nothing for 90 opens the stream anew, after one second at first and
+        doubling to 30, with a random part. A device has one stream: a new one
+        ends the one before. The stream ends where the device is removed.
+      parameters:
+        - $ref: '#/components/parameters/remoteDevice'
+      responses:
+        '200':
+          description: The stream, for as long as the caller holds it.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/devices/{device}/taken:
+    post:
+      operationId: tookMyRemoteEnvelopes
+      tags: [remote]
+      summary: Say which envelopes a device took, so that garam deletes them.
+      description: >-
+        Sent once what an envelope did is committed. An envelope that was
+        replaced meanwhile has another `ciphertextHash` and stays, and one
+        garam does not hold is passed over. From the session that claimed the
+        device alone, else 403 `remote.other_device`.
+      parameters:
+        - $ref: '#/components/parameters/remoteDevice'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteTaken'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/envelopes:
+    post:
+      operationId: sendMyRemoteEnvelope
+      tags: [remote]
+      summary: Send an envelope to another device.
+      description: >-
+        garam reads the head, checks its form, its size, that both devices are
+        listed, its times and its signature, and takes it only from the
+        session that claimed the sender. It keeps no part of a refused one and
+        logs none of either.
+
+
+        One with the sender, recipient, class and number of one that waits
+        takes its place. Of the class `latest` a higher number takes the place
+        of any lower. A full box is 409 `remote.box_full`: 200 of the class
+        `kept` for a host, and 32 MiB for an account.
+
+
+        The answer says that garam has it, and never that the recipient does.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteEnvelopeSend'
+      responses:
+        '201':
+          description: garam took it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteEnvelopeState'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/approvals:
+    post:
+      operationId: beginMyRemoteApproval
+      tags: [remote]
+      summary: Begin the approval of a new device.
+      description: >-
+        From the session of a listed device that is not a browser, with the ID
+        it drew. It ends after 2 minutes and is then deleted with its parts.
+        An account has one at a time: a new one ends the one before. garam
+        only carries the parts, and what makes an approval hold is checked by
+        the two devices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteApprovalBegin'
+      responses:
+        '201':
+          description: The approval.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteApproval'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: getMyOpenRemoteApproval
+      tags: [remote]
+      summary: Read the approval that is open now.
+      description: >-
+        What a new device finds the approval by. Both sides ask each second
+        while it is open. With none open it is 404 `remote.no_approval`.
+      responses:
+        '200':
+          description: The approval, with the parts given so far.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteApproval'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/approvals/{approval}:
+    delete:
+      operationId: endMyRemoteApproval
+      tags: [remote]
+      summary: End an approval.
+      description: >-
+        Either side ends it, where the person says no, a check fails or it is
+        done. One that is over is 204 too.
+      parameters:
+        - $ref: '#/components/parameters/remoteApproval'
+      responses:
+        '204':
+          description: Ended.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/approvals/{approval}/parts/{part}:
+    put:
+      operationId: putMyRemoteApprovalPart
+      tags: [remote]
+      summary: Give one part of an approval.
+      description: >-
+        A part is given once and never changed: the same bytes again are 200,
+        and others 409 `remote.part_given`. The `commitment` and the `proof`
+        have a `value` and the two offers a `document`. By numbers,
+        `listed-offer` is taken only after the `commitment`, and `new-offer`
+        only after `listed-offer`, else 409 `remote.part_order`. An approval
+        that is over is 409 `remote.approval_over`.
+      parameters:
+        - $ref: '#/components/parameters/remoteApproval'
+        - $ref: '#/components/parameters/remoteApprovalPart'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteApprovalPart'
+      responses:
+        '200':
+          description: The approval, with the parts given so far.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteApproval'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
   /v1/me/chats:
     get:
@@ -17893,6 +18408,50 @@ components:
         `resourceType`.
       schema:
         type: string
+    remoteList:
+      name: list
+      in: path
+      required: true
+      description: The list's ID, the hash of its first entry.
+      x-go-name: RemoteListId
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{43}$'
+    remoteDevice:
+      name: device
+      in: path
+      required: true
+      description: The device's ID, the hash of its identity key.
+      x-go-name: RemoteDeviceIdPath
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{43}$'
+    remoteApproval:
+      name: approval
+      in: path
+      required: true
+      description: The approval's ID, which the listed device drew.
+      x-go-name: RemoteApprovalId
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{22}$'
+    remoteApprovalPart:
+      name: part
+      in: path
+      required: true
+      description: Which part this is.
+      x-go-name: RemoteApprovalPartName
+      schema:
+        type: string
+        enum: [commitment, listed-offer, new-offer, proof]
+    remoteAfter:
+      name: after
+      in: query
+      description: The `sequence` of the last entry the caller took.
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
     pageSize:
       name: pageSize
       in: query
@@ -24403,7 +24962,8 @@ components:
             whatever is wrong with it; `account_exists` and
             `account_absent`, on the 409s that say an address has an
             account already or has none, to who gave its code;
-            `sign_in_again`, on the 403 that refuses deleting an account
+            `sign_in_again`, on the 403 that refuses deleting an account,
+            or beginning a new list of remote devices in place of one,
             to a sign-in older than ten minutes; `account_closing`, on
             the 403 that refuses everything but `/v1/me/deletion` and
             signing out to an account whose deletion was asked for;
@@ -24492,6 +25052,20 @@ components:
             repeat the request and do not poll; an operator reads the
             set-aside link. It names the organization in `resource`
             as the answer above does.
+            Remote devices (ADR-0459): `remote.list_moved`, on the 409
+            that refuses an entry that does not name the last one;
+            `remote.other_list`, on the 404 of a list that is not the
+            account's present one; `remote.entry`, `remote.claim` and
+            `remote.leaving`, on the 400s of a document that breaks a
+            rule or whose signature does not hold; `remote.envelope`,
+            on the 400 of an envelope garam does not take;
+            `remote.unlisted`, on the 404 of a device that is not
+            listed; `remote.other_device`, on the 403 of a session that
+            is not that device; `remote.sequence`, on the 409 of an
+            older key document; `remote.box_full`, on the 409 that says
+            no more can wait; `remote.no_approval`, on the 404 where
+            none is open; `remote.approval_over`, `remote.part_given`
+            and `remote.part_order`, on the 409s of an approval's part.
             Writes: `other_site`, on the 403 that refuses a write
             authenticated by the session cookie and made from another
             origin.
@@ -24674,6 +25248,354 @@ components:
             the caller may no longer read, which nothing tells apart.
           items:
             type: string
+    RemoteSignedDocument:
+      type: object
+      description: >-
+        A document of `specs/remote-devices/spec.md` with its signature, both
+        as base64url without padding. Which document it is follows from the
+        route or the member.
+      required: [document, signature]
+      properties:
+        document:
+          type: string
+          maxLength: 21846
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: >-
+            The document's bytes, as they were signed.
+        signature:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{86}$'
+          description: >-
+            r and s, 32 bytes each.
+    RemoteList:
+      type: object
+      description: >-
+        Where the account's list of devices stands.
+      required: [id, hash, sequence]
+      properties:
+        id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >-
+            The hash of the first entry.
+        hash:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >-
+            The hash of the last entry.
+        sequence:
+          type: integer
+          format: int64
+          minimum: 1
+          description: >-
+            The `sequence` of the last entry.
+    RemoteState:
+      type: object
+      description: >-
+        What a device needs before it signs anything.
+      required: [account, session, now]
+      properties:
+        account:
+          type: string
+          description: >-
+            What the documents name the account by. It is the same for every
+            device of the person.
+        session:
+          type: string
+          description: >-
+            What a session claim names the caller's session by.
+        now:
+          type: string
+          format: date-time
+          description: >-
+            garam's time.
+        list:
+          $ref: '#/components/schemas/RemoteList'
+    RemoteListBegin:
+      type: object
+      description: >-
+        The first entry of a new list.
+      required: [entry]
+      properties:
+        entry:
+          $ref: '#/components/schemas/RemoteSignedDocument'
+        replaces:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >-
+            The hash of the last entry of the list it takes the place of.
+            Absent where the account has none.
+    RemoteEntryPage:
+      type: object
+      description: >-
+        Entries of a list, the first one first.
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/RemoteSignedDocument'
+        nextPageToken:
+          type: string
+          description: >-
+            Reads the next page; absent at the end.
+    RemoteDevicePresence:
+      type: object
+      description: >-
+        Whether a device is connected. garam calls one gone after 90 seconds
+        without its stream.
+      required: [device, connected]
+      properties:
+        device:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >-
+            The device's ID.
+        connected:
+          type: boolean
+        lastConnectedAt:
+          type: string
+          format: date-time
+          description: >-
+            When it was last connected. Absent for one that is, and for one
+            that never was.
+    RemoteDeviceId:
+      type: object
+      description: >-
+        Names a device.
+      required: [device]
+      properties:
+        device:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >-
+            The device's ID.
+    RemoteDeviceState:
+      type: object
+      description: >-
+        What garam knows of a listed device.
+      required: [device, connected, keyDocument]
+      properties:
+        device:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >-
+            The device's ID.
+        connected:
+          type: boolean
+        lastConnectedAt:
+          type: string
+          format: date-time
+          description: >-
+            When it was last connected. Absent for one that is, and for one
+            that never was.
+        keyDocument:
+          $ref: '#/components/schemas/RemoteSignedDocument'
+        leaving:
+          $ref: '#/components/schemas/RemoteSignedDocument'
+    RemoteDevicePage:
+      type: object
+      description: >-
+        The listed devices, in the order they were added.
+      required: [devices]
+      properties:
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/RemoteDeviceState'
+        nextPageToken:
+          type: string
+          description: >-
+            Reads the next page; absent at the end.
+    RemoteEnvelope:
+      type: object
+      description: >-
+        One sealed envelope. garam reads its head and cannot open it.
+      required: [head, signature, ciphertext]
+      properties:
+        head:
+          type: string
+          maxLength: 21846
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: >-
+            The head's bytes, as they were signed.
+        signature:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{86}$'
+          description: >-
+            The sender's identity key over the head.
+        ciphertext:
+          type: string
+          maxLength: 87403
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: >-
+            1,040, 4,112, 16,400 or 65,552 bytes, as base64url without
+            padding.
+    RemoteEnvelopeSend:
+      type: object
+      description: >-
+        An envelope to send.
+      required: [envelope]
+      properties:
+        envelope:
+          $ref: '#/components/schemas/RemoteEnvelope'
+        wake:
+          type: boolean
+          description: >-
+            Asks for a push to the recipient. Read from a host for a phone,
+            and passed over otherwise. The push says one fixed sentence.
+    RemoteEnvelopeState:
+      type: object
+      description: >-
+        What garam did with an envelope.
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [sent, waiting]
+          description: >-
+            `sent` where the recipient's stream was open as garam took it, and
+            `waiting` where not. Neither says that the recipient has it.
+    RemoteEndedEnvelope:
+      type: object
+      description: >-
+        The head of a `kept` envelope whose time ended. garam deleted the
+        rest, and keeps this for 30 days.
+      required: [head, signature]
+      properties:
+        head:
+          type: string
+          maxLength: 21846
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: >-
+            The head's bytes, as they were signed.
+        signature:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{86}$'
+          description: >-
+            The sender's identity key over the head.
+    RemoteKept:
+      type: object
+      description: >-
+        The last `kept` number garam was given by a sender.
+      required: [from, number]
+      properties:
+        from:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >-
+            The sender's ID.
+        number:
+          type: integer
+          format: int64
+          minimum: 1
+    RemoteReady:
+      type: object
+      description: >-
+        All that waited was sent.
+      required: [now, kept]
+      properties:
+        now:
+          type: string
+          format: date-time
+          description: >-
+            garam's time, which a device compares with its own.
+        kept:
+          type: array
+          description: >-
+            For each sender, its last `kept` number to this device.
+          items:
+            $ref: '#/components/schemas/RemoteKept'
+    RemoteEnvelopeName:
+      type: object
+      description: >-
+        Names one envelope to the device of the path.
+      required: [from, class, number, ciphertextHash]
+      properties:
+        from:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >-
+            The sender's ID.
+        class:
+          type: string
+          enum: [kept, live, latest]
+        number:
+          type: integer
+          format: int64
+          minimum: 1
+        ciphertextHash:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >-
+            As the head has it.
+    RemoteTaken:
+      type: object
+      description: >-
+        The envelopes a device took.
+      required: [envelopes]
+      properties:
+        envelopes:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/RemoteEnvelopeName'
+    RemoteApprovalBegin:
+      type: object
+      description: >-
+        A new approval.
+      required: [approval, way]
+      properties:
+        approval:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{22}$'
+          description: >-
+            16 random bytes, drawn by the listed device.
+        way:
+          type: string
+          enum: [qr, numbers]
+    RemoteApprovalPart:
+      type: object
+      description: >-
+        One part. An offer has `document` and nothing else, and the other two
+        `value`.
+      properties:
+        document:
+          $ref: '#/components/schemas/RemoteSignedDocument'
+        value:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >-
+            The commitment or the proof.
+    RemoteApproval:
+      type: object
+      description: >-
+        An approval and the parts given so far.
+      required: [approval, way, endsAt]
+      properties:
+        approval:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{22}$'
+        way:
+          type: string
+          enum: [qr, numbers]
+        endsAt:
+          type: string
+          format: date-time
+        commitment:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >-
+            By numbers: the hash of the new device's offer, given first.
+        listedOffer:
+          $ref: '#/components/schemas/RemoteSignedDocument'
+        newOffer:
+          $ref: '#/components/schemas/RemoteSignedDocument'
+        proof:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: >-
+            By QR code: the scanning device's proof.
     RunnerBot:
       type: object
       description: What a bot of the PC is doing.

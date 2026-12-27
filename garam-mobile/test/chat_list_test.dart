@@ -8,7 +8,7 @@ import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
 import '../demo/fake_host.dart';
-import 'app_under_test.dart';
+import 'pumped_app.dart';
 
 class _Many extends UnlinkedHost {
   const _Many();

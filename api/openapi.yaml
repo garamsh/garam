@@ -22036,9 +22036,22 @@ components:
             `listIamPolicies` and `getIamPolicy` answer it: a guardrail
             or a permit answered with its text, `body` in a list and the
             default one of `versions` from a get, and no `choices` is
-            written as code. A list answers none for a policy it answers
-            no `body` for, and a role link has none.
+            written as code. A list answers a document's or a folder's
+            access policy its `choices` and no `body`, and counts both
+            against the 3 MiB it holds: a policy past it has neither.
+            With neither, what it says is not known from the list. A
+            role link has none.
           $ref: '#/components/schemas/IamPolicyChoices'
+        resource:
+          type: string
+          description: >-
+            The GRN of the one resource the default version's text names
+            in its head, by `resource ==` or `resource in`. Absent where
+            the head names none or the whole organization, and for a
+            role link. It says nothing of what the conditions narrow or
+            except. `listIamPolicies` and `getIamPolicy` answer it,
+            whether or not `body` and `choices` are answered. It is no
+            right to read the resource.
         updatedAt:
           type: string
           format: date-time

@@ -167,7 +167,10 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "the body is not a session start")
 		return
 	}
-	if body.Method != "" && (body.Method != v1alpha1.MethodConsole || body.Bot != "" || l.Harness != LoginHarness) {
+	// The stand-in's codex answers MethodBrowser with its usual sign-in, as where nothing can listen (LOGIN-14).
+	served := body.Method == "" || body.Bot == "" &&
+		(body.Method == v1alpha1.MethodConsole && l.Harness == LoginHarness || body.Method == v1alpha1.MethodBrowser && l.Harness == "codex")
+	if !served {
 		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "this sign-in has no such method")
 		return
 	}

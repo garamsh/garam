@@ -210,14 +210,19 @@ type LoginSessionStart struct {
 	// inside a Bot's workspace (LOGIN-11), and empty otherwise. Account and Bot are not both given.
 	// Since 0.15.0.
 	Bot string `json:"bot,omitempty"`
-	// Method is MethodConsole for a sign-in of a claude-code account to a Claude Console account, and empty
-	// for the engine's usual sign-in. It is given with no Bot. Since 0.45.0.
+	// Method is MethodConsole for a sign-in of a claude-code account to a Claude Console account, or
+	// MethodBrowser for a sign-in of codex that the person's browser comes back from, and empty for the
+	// engine's usual sign-in. It is given with no Bot. Since 0.45.0.
 	Method string `json:"method,omitempty"`
 }
 
 // MethodConsole signs claude-code in to a Claude Console account, whose use is billed as the API's, and
 // makes no API key (LOGIN-13). Since 0.45.0.
 const MethodConsole = "console"
+
+// MethodBrowser signs codex in with the person's browser, which is on the daemon's computer, sent
+// straight back to the sign-in (LOGIN-14). Since 0.47.0.
+const MethodBrowser = "browser"
 
 // Account is one account of an engine at the place: a login the engine runs on, a subscription or a
 // paid API key (ACCT-1). No member carries a credential (LOGIN-7). Since 0.10.0.

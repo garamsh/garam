@@ -3,6 +3,8 @@ package hostworkspace_test
 import (
 	"fmt"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	daemonv1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
@@ -425,6 +428,33 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 		require.True(t, ok)
 		assert.Equal(t, "ABCD-1234", device.UserCode())
 		assert.Regexp(t, "^https://auth.openai.com/", device.URL())
+		require.NoError(t, device.Wait(func() {}))
+		_, err = engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
+		assert.NoError(t, err)
+	})
+	t.Run("codex in the person's browser", func(t *testing.T) {
+		t.Parallel()
+		p := hostworkspace.NewEnginePlace(t, "codex")
+		l, err := net.Listen("tcp4", "127.0.0.1:0")
+		require.NoError(t, err)
+		require.NoError(t, l.Close())
+		address := l.Addr().String()
+		engines := &loginrun.Engines{Provider: p.Provider, Callback: address}
+		with := hooks
+		run, err := engines.SignIn(asTheUser(t), "codex", hostworkspace.DefaultAccount, daemonv1.MethodBrowser, with)
+		require.NoError(t, err)
+		device := signsIn(t, run)
+		require.Empty(t, device.UserCode(), "the engine names the address the daemon listens at")
+		state := signInState.FindStringSubmatch(run.URL())
+		require.NotNil(t, state, run.URL())
+
+		status, _ := back(t, address, "another")
+		assert.NotEqual(t, http.StatusOK, status, "the engine checks the state")
+		status, body := back(t, address, state[1])
+		assert.Equal(t, http.StatusOK, status)
+		assert.Contains(t, body, "<html")
+		// Every token of the stand-in's starts as this JWT header does.
+		assert.NotContains(t, body, "eyJhbGciOi")
 		require.NoError(t, device.Wait(func() {}))
 		_, err = engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
 		assert.NoError(t, err)

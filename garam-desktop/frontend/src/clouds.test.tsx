@@ -24,6 +24,9 @@ import { stubCore } from "./stubCore";
 
 afterEach(cleanup);
 
+const REGISTERED =
+  "Switching also moves bots registered to organization seats to this resource.";
+
 const NAME = "Microsoft Foundry · team-east";
 const cloud = (over: Partial<CloudAccount> = {}): CloudAccount => ({
   id: "foundry",
@@ -111,8 +114,10 @@ it("puts the bots on the cloud and back on a login as the person says", async ()
   expect(within(row()).queryByText("In use")).toBeNull();
   expect(clouds.use).not.toHaveBeenCalled();
 
+  expect(within(row()).getByText(REGISTERED)).toBeTruthy();
   await press(row(), "Switch");
   expect(clouds.use).toHaveBeenCalledOnce();
+  expect(within(row()).queryByText(REGISTERED)).toBeNull();
   expect(within(row()).getByText("In use")).toBeTruthy();
   expect(within(account()).queryByText("In use")).toBeNull();
 

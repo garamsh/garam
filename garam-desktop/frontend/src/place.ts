@@ -101,6 +101,7 @@ const OPEN_CHAT = "open-chat";
 // The event the core emits when a garam:// address is opened;
 // internal/app/link.go spells it too.
 const LINK_OPENED = "link:opened";
+const WALK = "history:walk";
 
 // The chat a clicked notification names: the participant whose chat
 // with the owner it is, and the message in it told of.
@@ -211,6 +212,11 @@ const calls = {
   // Calls opened when a garam:// address is opened while the page is
   // up, and answers what ends that.
   onLinkOpened: (opened: () => void) => Events.On(LINK_OPENED, () => opened()),
+  // Calls walk with -1 for Back and 1 for Forward where a side button
+  // of the mouse asked and the web view tells the page no press of it,
+  // and answers what ends that.
+  onWalk: (walk: (by: -1 | 1) => void) =>
+    Events.On(WALK, (event) => walk(event.data === 1 ? 1 : -1)),
   // The seat request an address named and the page has not taken, or
   // null. Any web page can have made it: the Inbox only matches it
   // against what it read, and sends neither value anywhere.
@@ -347,7 +353,7 @@ const calls = {
   // an account signed in again (its id), over the harness's one session.
   accountLogin: async (harness: string) =>
     await LoginService.AccountLogin(harness),
-  // The method is CONSOLE, or none for the engine's usual sign-in.
+  // The method is CONSOLE, CODE, or none for the engine's usual sign-in.
   startAccountLogin: async (harness: string, account: string, method = "") =>
     await LoginService.StartAccountLogin(harness, account, method),
   answerAccountLogin: async (harness: string, id: string, code: string) =>

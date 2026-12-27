@@ -44,6 +44,9 @@ type Service interface {
 	Granting(ctx context.Context, id string, grant func(context.Context) error) error
 	// TakeBack takes the secret id back from a bot.
 	TakeBack(ctx context.Context, id, bot string) error
+	// TakeAllBack takes back every secret a bot was given, as TakeBack
+	// does one.
+	TakeAllBack(ctx context.Context, bot string) error
 	// Bindings answers, by bot, what each bot's workspace binds where
 	// the gateway puts its secrets in: a binding of every HTTP secret it
 	// is granted and allowed, whose copy the gateway keeps (ADR-0296).

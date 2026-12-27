@@ -71,6 +71,7 @@ export const ko: Record<Word, string> = {
     "이 PC의 garam-bot을 업데이트하면 Console 계정으로 로그인할 수 있습니다.",
   "aiAccounts.subscription": "Claude 구독으로 로그인",
   "aiAccounts.openAgain": "브라우저 다시 열기",
+  "aiAccounts.useCode": "안 되면 코드로 로그인",
   "aiAccounts.codeNotSent": "코드를 보내지 못했습니다. 다시 보내 주세요.",
   "aiAccounts.wrongCode": "코드가 맞지 않습니다",
   "aiAccounts.signInFailed": "로그인하지 못했습니다",
@@ -106,6 +107,9 @@ export const ko: Record<Word, string> = {
   "aiAccounts.removeTitle": "{account} 연결을 끊을까요?",
   "aiAccounts.removeWarning": "이 계정의 로그인이 이 PC에서 지워집니다.",
   "aiAccounts.cancel": "취소",
+  "aiAccounts.autoRegistered": "조직 자리에 등록한 봇에도 적용됩니다.",
+  "aiAccounts.cloudRegistered":
+    "전환하면 조직 자리에 등록한 봇도 이 리소스를 씁니다.",
   "aiAccounts.auto": "한도에 닿으면 다음 계정으로 전환",
   "aiAccounts.autoAsk": "켜면 한도에 닿았을 때 다음 계정으로 이어서 일합니다.",
   "aiAccounts.openaiTerms":

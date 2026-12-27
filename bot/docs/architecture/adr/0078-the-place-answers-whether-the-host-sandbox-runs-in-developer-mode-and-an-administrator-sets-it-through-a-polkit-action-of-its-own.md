@@ -1,6 +1,6 @@
 # ADR 0078: The place answers whether the host sandbox runs in developer mode, and an administrator sets it through a polkit action of its own
 
-> Status: accepted
+> Status: accepted; [garam ADR-0451](../../../../docs/architecture/adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md), not built, replaces developer mode with a setting of one Bot
 > Date: 2026-12-12
 
 ## Context

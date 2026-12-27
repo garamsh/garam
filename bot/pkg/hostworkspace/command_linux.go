@@ -43,6 +43,7 @@ func (b bubblewrap) once(ctx context.Context, spec sandboxSpec, std streams) (in
 	cmd := exec.Command(args[0], args[1:]...) //nolint:gosec // the sandbox builds every argument
 	cmd.Env = []string{"PATH=" + workspacePath}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = std.in, std.out, std.err
+	cmd.ExtraFiles = spec.inherit
 	cmd.WaitDelay = onceWaitDelay
 	// The sandbox dies with the thread that started it, which waits for it, so with the caller.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}

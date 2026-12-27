@@ -139,6 +139,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
     detail: "",
   }),
   onOpenBot: () => () => {},
+  onWalk: () => () => {},
   onAccessNotice: () => () => {},
   onRegistrationEnded: () => () => {},
   accessTrouble: async () => [],
@@ -873,4 +874,19 @@ test("starts a chat from the chats' row on another screen", async () => {
   fireEvent.click(screen.getByRole("button", { name: "New chat" }));
 
   expect(await screen.findByRole("dialog", { name: "New chat" })).toBeDefined();
+});
+
+test("goes back and forward between the screens of the menu", async () => {
+  await show([bot("reviewer"), bot("helper")]);
+  const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
+  const bots = heading();
+  fireEvent.pointerDown(pick(/^reviewer/));
+  fireEvent.click(pick(/^reviewer/));
+  await waitFor(() => expect(heading()).toBe("reviewer"));
+
+  fireEvent.keyDown(document.body, { key: "ArrowLeft", altKey: true });
+  await waitFor(() => expect(heading()).toBe(bots));
+
+  fireEvent.keyDown(document.body, { key: "ArrowRight", altKey: true });
+  await waitFor(() => expect(heading()).toBe("reviewer"));
 });

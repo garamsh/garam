@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,6 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
+	siteaddresssqlite "github.com/garamsh/garam/garam-desktop/internal/siteaddress/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
@@ -863,4 +866,53 @@ func TestOpen_EmptiesTheLogAnAppLeftWithoutClosing(t *testing.T) {
 	log, err = os.Stat(path + "-wal")
 	require.NoError(t, err)
 	assert.Zero(t, log.Size())
+}
+
+// A secret of the version before keeps its sites, and the first look at
+// them takes the addresses they answer (ADR-0449).
+func TestOpen_BeginsTheSitesAddressesWithTheSecretsThereWere(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0086_site_addresses.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO secrets (id, name, kind) VALUES ('nas', 'NAS', 'http')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO secret_sites (secret, site) VALUES ('nas', 'nas.example:8443')`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	repository := siteaddresssqlite.New(db)
+	names, err := repository.List(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, names)
+	begun, err := repository.Begun(t.Context())
+	require.NoError(t, err)
+	assert.False(t, begun)
+
+	address := netip.MustParseAddr("10.1.0.5")
+	addresses := siteaddress.NewService(repository, func(ctx context.Context) ([]string, error) {
+		var site string
+		err := db.QueryRowContext(ctx, "SELECT site FROM secret_sites WHERE secret = 'nas'").Scan(&site)
+		return []string{site}, err
+	}, siteaddress.WithNetwork(), siteaddress.WithResolver(func(context.Context, string, string) ([]netip.Addr, error) {
+		return []netip.Addr{address}, nil
+	}))
+	require.NoError(t, addresses.Look(t.Context()))
+	names, err = addresses.List(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []siteaddress.Name{{Host: "nas.example", Confirmed: []netip.Addr{address}, Taken: true}}, names)
 }

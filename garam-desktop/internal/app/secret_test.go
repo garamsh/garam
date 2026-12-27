@@ -40,7 +40,7 @@ func (s secretsFailing) Give(context.Context, string, string) error { return s.e
 // Taking a secret back needs no value, so it waits for no prompt.
 func TestSecretService_TakeBackAsksForNoUnlockedKeyring(t *testing.T) {
 	asked := 0
-	s := app.WithKeyringAsk(app.NewSecretService(secretsFailing{}), func(context.Context) error { asked++; return nil })
+	s := app.WithKeyringAsk(app.NewSecretService(secretsFailing{}, nil), func(context.Context) error { asked++; return nil })
 
 	require.NoError(t, s.TakeBack(t.Context(), "key", "ann"))
 	assert.Zero(t, asked)
@@ -61,7 +61,7 @@ func TestSecretService_AnswersAKeyringsFailureTheOwnerActsOn(t *testing.T) {
 		{nil, app.SecretDone},
 	} {
 		t.Run(string(tc.state), func(t *testing.T) {
-			s := app.NewSecretService(secretsFailing{err: errorx.Wrap(tc.err, "keep the value of secret/key")})
+			s := app.NewSecretService(secretsFailing{err: errorx.Wrap(tc.err, "keep the value of secret/key")}, nil)
 
 			added, err := s.Add(t.Context(), secret.NewSecret{Name: "key", Value: "v"})
 			require.NoError(t, err)
@@ -82,7 +82,7 @@ func TestSecretService_AnswersAKeyringsFailureTheOwnerActsOn(t *testing.T) {
 }
 
 func TestSecretService_AnswersAnyOtherFailureAsAnError(t *testing.T) {
-	s := app.NewSecretService(secretsFailing{err: secret.ErrSite})
+	s := app.NewSecretService(secretsFailing{err: secret.ErrSite}, nil)
 
 	_, err := s.Add(t.Context(), secret.NewSecret{Name: "key", Value: "v", Sites: []string{"a/b"}})
 	require.ErrorIs(t, err, secret.ErrSite)
@@ -107,7 +107,7 @@ func (secretsKeptAlone) Remove(context.Context, string) error {
 }
 
 func TestSecretService_AnswersTheSecretTheKeyringKeptWhereTheGatewayRefusedIt(t *testing.T) {
-	s := app.NewSecretService(secretsKeptAlone{})
+	s := app.NewSecretService(secretsKeptAlone{}, nil)
 
 	added, err := s.Add(t.Context(), secret.NewSecret{Name: "key", Value: "v", Sites: []string{"api.example.com"}})
 	require.NoError(t, err)

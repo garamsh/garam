@@ -104,6 +104,12 @@ func ConnContext(ctx context.Context, conn net.Conn) context.Context {
 	return context.WithValue(ctx, peerKey{}, peer{uid: uid, err: err})
 }
 
+// Peer is the uid of the request's connection, as ConnContext read it (T-4).
+func Peer(ctx context.Context) (int, bool) {
+	p, ok := ctx.Value(peerKey{}).(peer)
+	return p.uid, ok && p.err == nil
+}
+
 // Admitted reports whether the request's connection, read by ConnContext, is of one of uids (T-4).
 func Admitted(ctx context.Context, uids []int) bool {
 	p, ok := ctx.Value(peerKey{}).(peer)

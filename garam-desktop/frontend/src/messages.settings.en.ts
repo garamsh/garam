@@ -12,6 +12,26 @@ export const settingsEn = {
   "secrets.refused": "The keyring refused: {detail}",
   "secrets.gatewayRefused":
     "Kept in the keyring, but the egress gateway did not take the change: {detail}. garam tries again when it next starts.",
+  "address.new": "Confirm the address of {host}",
+  "address.changed": "The address of {host} changed",
+  "address.barred": "Nothing can be sent to {host}",
+  "address.taken": "The address for {host} is set",
+  "address.confirmed": "Confirmed address",
+  "address.now": "Address now",
+  "address.foundAbout":
+    "Bots send nothing to the new address until you confirm it.",
+  "address.barredAbout":
+    "This is an address of this computer or of a cloud service, and can’t be confirmed. Change the site.",
+  "address.takenAbout":
+    "Bots send to this address alone. You are asked again if it changes.",
+  "address.confirm": "Confirm this address",
+  "address.ok": "OK",
+  "address.failed": "Couldn’t confirm the address: {reason}",
+  "address.ask":
+    "This site is inside a network. Bots send to this address alone.",
+  "address.confirmAdd": "Confirm the address and add",
+  "address.confirmSave": "Confirm the address and save",
+  "address.confirmGrant": "Confirm the address and grant",
   "secrets.sites": "Allowed sites",
   "secrets.addFailed": "Couldn’t add the secret: {reason}",
   "secrets.name": "Name",

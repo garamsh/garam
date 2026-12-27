@@ -146,17 +146,26 @@ func TestFolderLogin_ABotWaitsForTheSignInAndRunsAfterIt(t *testing.T) {
 	assert.ErrorIs(t, err, ErrAuthExhausted, "nor does her workspace start on it")
 }
 
-func TestFolderLogin_AMethodIsClaudeCodesConsoleSignInAlone_LOGIN13(t *testing.T) {
+func TestFolderLogin_AMethodIsServedForItsOwnEngineAlone_LOGIN13_LOGIN14(t *testing.T) {
 	e := &loginEngine{}
 	s, _ := guardedPlace(t, e)
 	for why, start := range map[string]struct{ harness, method string }{
 		"a method nobody defined":        {hostworkspace.ClaudeHarness, "no-such-method"},
 		"the method of another engine's": {"codex", v1alpha1.MethodConsole},
+		"Codex's method of Claude Code":  {hostworkspace.ClaudeHarness, v1alpha1.MethodBrowser},
 	} {
 		_, err := s.StartLogin(t.Context(), start.harness, v1alpha1.NewAccount, start.method)
 		assert.ErrorIs(t, err, ErrInvalidRequest, why)
 	}
 	assert.Empty(t, e.signIns)
+
+	_, err := s.StartLogin(t.Context(), hostworkspace.CodexHarness, "", v1alpha1.MethodBrowser)
+	require.NoError(t, err)
+	require.Len(t, e.signIns, 1)
+	assert.Equal(t, v1alpha1.MethodBrowser, e.signIns[0].method)
+	_, err = s.CancelLogin(hostworkspace.CodexHarness, "")
+	require.NoError(t, err)
+	e.signIns = nil
 
 	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "", v1alpha1.MethodConsole)
 	require.NoError(t, err)

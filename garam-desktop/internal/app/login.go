@@ -128,8 +128,9 @@ func (s *LoginService) AccountLogin(ctx context.Context, harness string) (LoginA
 
 // StartAccountLogin starts a sign-in of harness that adds a further
 // account (account is "new") or signs the account of that id in again.
-// method is "console" for a Claude Console account (LOGIN-13), and empty
-// for the engine's usual sign-in.
+// method is "console" for a Claude Console account (LOGIN-13), "code" for
+// Codex's sign-in by a code, and empty for the engine's usual sign-in,
+// which for Codex comes back from the browser (LOGIN-14).
 func (s *LoginService) StartAccountLogin(ctx context.Context, harness, account, method string) (LoginAnswer, error) {
 	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
 		return s.client.StartAccountLogin(ctx, harness, account, method)

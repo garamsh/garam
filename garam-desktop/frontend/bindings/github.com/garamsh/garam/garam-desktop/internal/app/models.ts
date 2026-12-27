@@ -1201,6 +1201,37 @@ export interface Sender {
 }
 
 /**
+ * SiteAddress is a name the bots' secrets or services go to, with its
+ * addresses inside a network.
+ */
+export interface SiteAddress {
+    "host": string;
+
+    /**
+     * Confirmed are the addresses the owner confirmed.
+     */
+    "confirmed": string[] | null;
+
+    /**
+     * Found are the addresses the name answers now, where the owner has
+     * yet to confirm one: nothing is sent to one that is not confirmed.
+     */
+    "found": string[] | null;
+
+    /**
+     * Barred are the addresses the name answers now, where nothing may be
+     * sent to any of them and none can be confirmed.
+     */
+    "barred": string[] | null;
+
+    /**
+     * Taken says that Confirmed is what the name answered when garam first
+     * kept addresses, and that the owner has yet to be told.
+     */
+    "taken": boolean;
+}
+
+/**
  * SkillImport answers a Preview: the text, or the paths of the skills
  * to choose one of, and neither where no file was picked.
  */

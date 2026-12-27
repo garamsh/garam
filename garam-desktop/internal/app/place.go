@@ -34,7 +34,8 @@ type PlaceService struct {
 	pauses Pauses
 	spent  func(ctx context.Context) (map[string]bool, error)
 	// seats is nil where no bot fills a seat.
-	seats SeatBots
+	seats   SeatBots
+	secrets botSecrets
 }
 
 // Pauses is what goes on for a bot beside its own work. errand.Service
@@ -66,6 +67,16 @@ type chatEnder interface {
 
 // WithChats has a delete end the Bot's chat with chats.
 func WithChats(chats chatEnder) PlaceOption { return func(s *PlaceService) { s.chats = chats } }
+
+// botSecrets are the grants of secrets to bots.
+type botSecrets interface {
+	TakeAllBack(ctx context.Context, bot string) error
+}
+
+// WithSecrets has a delete take back the secrets the Bot was given.
+func WithSecrets(secrets botSecrets) PlaceOption {
+	return func(s *PlaceService) { s.secrets = secrets }
+}
 
 // NewPlaceService returns the service over client. reveal opens a folder
 // in the system's file manager. A bot it makes is
@@ -381,23 +392,35 @@ func (s *PlaceService) CheckDelete(ctx context.Context, name string, permanent b
 // and returns then. Start undoes it until it has been deleted. Once it
 // has stopped, its folders go, as removal says, then its chat, deleted
 // where removal takes the conversations and archived, to be read only,
-// where it does not (ADR-0413), then the Bot.
+// where it does not (ADR-0413), then every secret given to it is taken
+// back, then the Bot. One whose secrets stayed given is not deleted: a
+// grant goes by the Bot's name, which a later Bot may take.
 func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string,
 	removal place.FolderRemoval) (DeleteAnswer, error) {
 	// Which bots are personal is read while the bot still exists.
 	personal := s.personal != nil && s.personal.isPersonal(ctx, name)
 	var kept message.Deletion
-	var chat func(context.Context) error
-	if s.chats != nil {
-		chat = func(ctx context.Context) error {
-			if !removal.Conversations {
-				archived := true
-				return s.chats.SetChat(ctx, name, message.ChatChange{Archived: &archived})
-			}
-			var err error
-			kept, err = s.chats.DeleteChat(ctx, name)
+	endChat := func(ctx context.Context) error {
+		if s.chats == nil {
+			return nil
+		}
+		if !removal.Conversations {
+			archived := true
+			return s.chats.SetChat(ctx, name, message.ChatChange{Archived: &archived})
+		}
+		var err error
+		kept, err = s.chats.DeleteChat(ctx, name)
+		return err
+	}
+	// What runs once the folders are gone, right before the Bot goes.
+	chat := func(ctx context.Context) error {
+		if err := endChat(ctx); err != nil || s.secrets == nil {
 			return err
 		}
+		if err := s.secrets.TakeAllBack(ctx, name); err != nil {
+			return &place.StepError{Step: place.StepSecrets, Err: err}
+		}
+		return nil
 	}
 	outcome, err := s.client.DeleteAfterTask(ctx, name, removal, chat)
 	var step *place.StepError

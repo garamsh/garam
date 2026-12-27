@@ -267,7 +267,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   on its schedule alone: no message starts one. Signals are CloudEvents
   envelopes, and a file may hold the condition that says which messages
   would wake its automation, which is read and kept for a later release
-  (ADR-0320 §Errata).
+  (ADR-0320 §Errata). The subscription hold, and that no message
+  wakes a bot, are what is built; [ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
+  replaces both, webhooks apart, and is not built.
 - `internal/document/` holds the documents, with its SQLite code in
   `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
   the folder it is in, the participant that created it and the one
@@ -426,6 +428,30 @@ The app around them is [desktop-app.md](./desktop-app.md).
   a minute at most, and answers the status, the headers and at most
   128 KiB of the body with the value cut out, raw or URL-escaped,
   wherever the site echoed it.
+- `internal/siteaddress/` holds, for each name the owner's HTTP secrets
+  and the services of this PC's settings go to, the addresses inside a
+  network that the owner confirmed
+  ([ADR-0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)).
+  `hub.db` keeps them by host in `site_addresses` (migration 0086), with
+  those the name answers now that wait, and those no one can confirm.
+  `Look` looks every name up, takes what they answer as confirmed the
+  first time of all, and forgets a name in use no more; the app calls it
+  before it first brings the gateway in step, then as long as it runs.
+  A look-up that began before what is kept, by the owner's confirmation
+  or a newer look-up, changes nothing. Under one site `*.` at most eight
+  names wait for the owner; a request to another is refused and the name
+  is not kept.
+  `DialContext` looks a name up and connects to an address it checked,
+  and carries what `secret.Send` sends over a transport that asks no
+  proxy and keeps no connection. It tries the allowed addresses 300 ms
+  apart, side by side. `app.SiteAddresses` has the gateway's table set
+  again after each change, and at the next look-up where the gateway did
+  not take it or a site's addresses could not be read.
+  `app.SecretService` binds listing,
+  checking and confirming to the page, which asks where a secret is
+  added, its sites are changed and its use is granted, and shows what
+  waits in the Inbox and on the secrets' screen. A name that answers
+  none but addresses no one can confirm shows on that screen alone.
 - The app runs no mvmd setup at its start: no `mvmctl`, no `pkexec`
   for mvmd and no record of one in `hub.db`
   ([ADR-0349](./adr/0349-the-desktop-runs-no-mvmd-setup-at-its-start-and-asks-the-owner-for-no-admin-rights-there.md),
@@ -470,13 +496,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   settings changed. Settings that name another resource or none leave the
   bots' copy out as a value that is gone.
   A workspace's `internal` list holds each site of the owner's HTTP
-  secrets and of the services this PC's settings name, `<host>:<port>`,
-  443 where the site has none. The gateway reaches those on the owner's
-  own network too, and every other destination at a public address
-  alone, whatever the table says. A site written `*.` is not listed,
-  nor is a host an organization's app connection or a model key names,
-  and loopback and the PC's own addresses stay closed to a listed one
-  too
+  secrets and of the services this PC's settings name whose addresses
+  inside a network the owner confirmed, and none of which waits
+  (ADR-0449), as `<host>:<port>`, 443 where the site has none. The
+  gateway reaches those on the owner's own network too, and every other
+  destination at a public address alone, whatever the table says. A site
+  written `*.` is not listed, nor is a host an organization's app
+  connection or a model key names, and loopback and the PC's own
+  addresses stay closed to a listed one too
   ([ADR-0442](./adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)
   decision 13).
   The app starts the gateway with `--fake-ip-range 198.18.0.0/15`, since
@@ -829,6 +856,35 @@ The organization's list of registered bots shows it
 once the registered bot's record carries the value (#2779;
 [ADR-0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)).
 
+**Decided, not built: one bot runs without isolation, and developer mode
+goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)).
+
+- Each personal bot has the setting "Isolation", on at first. The owner
+  alone turns it off, in the app's window at that PC and with the
+  system's password. Root keeps the entry; no declaration, call, row of
+  `hub.db`, server or other device of the owner sets it.
+- Such a bot runs as a program of the person's, with the PC's sign-ins,
+  files and network. It reaches the other bots' folders, `hub.db`, the
+  daemon's socket and the keyring, and garam cannot prevent it.
+- The owner's words, its own waits and due times wake it, and those of
+  the owner's bots chosen for it, each request started by the owner
+  until they say otherwise. A chosen bot's request that began outside
+  waits for the owner's press each time. Other outside content and
+  webhooks never wake it. Its Inbox, task and search tools give it
+  nothing of what may not wake it; shared pages, comments and meetings
+  are not held.
+- It has an engine sign-in of its own, since the isolated bots can write
+  in the one they share.
+- A bot registered with an organization, an errand's and a confined Bot
+  never run so. A PC with one such bot runs no seat's bot, unless the
+  seat's organization allowed that PC, named by its sign-in's key; with
+  no word from garam for 15 minutes they stop. No switch and no update
+  deletes a work folder.
+- It carries "Not isolated" wherever it is shown, and the PC's other
+  bots show that it can reach their files.
+- A PC in developer mode comes up with every bot isolated, and the app
+  asks once which should not be.
+
 ## Chat, mail and permission
 
 - Chat is between a person and a bot, and only the owner's chat wakes a
@@ -836,6 +892,34 @@ once the registered bot's record carries the value (#2779;
   chat notifies the owner. A bot reaches another bot by a message,
   which piles up in its Inbox and wakes nothing (decisions 10 and 11,
   [ADR-0321](./adr/0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)).
+- **Decided, not built: a change in a bot's Inbox or the end of a wait
+  wakes it** ([ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)). The wake is one
+  line, how many messages and from whom, or what a wait ended on.
+  - The owner's other bots on the PC wake it from the start, in its
+    chat and with its tools. Another person and their bots wake nothing
+    until the bot's owner turns it on, a setting of the owner's PC
+    alone. A bot without isolation is woken by no outside content.
+  - Outside content is another's words, a webhook's, what garam-server
+    sends until it keeps the mark, and what carries the mark. It starts
+    a restricted task, with no shell, file, connector, web, memory or
+    document, run by a confined Bot. garam marks what that task sends,
+    and all a turn writes by a hub tool once one gave it outside
+    content, comments and meetings among them. Only the owner's own
+    written words lift it.
+  - A bot registered with an organization is not woken in the first
+    build. A message between the owner's bots is held until allowed, and
+    the owner can allow them all to each other in one act.
+  - A wait is one wake for a time, a pull request or a CI run: 7 days,
+    30 at most, 30 a bot. The PC asks GitHub's REST API with the
+    connector's sign-in, and no comment is in the wake.
+  - Depth 20 and 60 wakes an hour among the owner's bots, 20 for each
+    receiver between the same two, 120 sends an hour a bot; depth 3 for
+    marked content, and 3 and 6 with another person. Past a limit
+    messages pile up. One switch stops all that starts by itself.
+  - A subscription bot is woken as a key bot is, by a due time and a
+    meeting too; a webhook still starts none.
+  - The owner's bots and waits are built first; outside content wakes
+    nobody until the restricted task is.
 - Every message, wake, connector call and secret use passes
   `Check(principal, action, resource, about)`, answering `allow`,
   `deny` or `needs-grant`. A message or wake needing a grant is held; a
@@ -1111,7 +1195,8 @@ hub decides is how a bot reaches them:
 - Automations are chat from the owner on a schedule, kept as markdown
   files whose head is the spec, held to an allow list (ADR-0320, which
   supersedes decision 17). No message starts one in the first release
-  (ADR-0320 §Errata).
+  (ADR-0320 §Errata). A wake by a change in the Inbox or the end of a
+  wait is decided and not built (§Chat, mail and permission).
 - **A request from outside is read by a confined Bot**
   ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)).
   It is an automation's firing that
@@ -1751,9 +1836,26 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)
+  — accepted, not built: a personal bot in the sandbox reaches one
+  address and port at a time of a private network by a passage garam
+  holds outside it, open only in turns that may use it, and has logins
+  of its own. Its first step, a cluster by a tunnel the PC has, waits
+  for the marks of ADR-0450
+- [ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
+  — accepted, not built: one bot without isolation, who may turn it on
+  and ask it, and the end of developer mode
+- [ADR-0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
+  — a name a bot's secret or service goes to is reached inside a network
+  only at the addresses the owner confirmed
+- [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
+  — accepted, not built: what the hub
+  gives the owner's other devices, and a rising number for its changes
+  ([remote-devices.md](./remote-devices.md))
 - [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
   — built: a work's name, steps, output and stop. Not built: garam being
-  sent a work's name, for the bot's owner
+  sent a work's name, for the bot's owner; a PC with remote use on is to
+  send none (ADR-0447)
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
   — not built: a personal bot does its owner's task in an organization,
   apart from the person's things

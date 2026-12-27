@@ -20,14 +20,18 @@ var bounds = [][]string{
 }
 
 // missingBounds answers what of bounds argv lacks, beside the outer stage's network namespace, the
-// helper bound read-only, the host's system paths bound read-only, and Landlock left on.
+// helper bound read-only, the host's system paths bound read-only, Landlock left on, and key calls refused.
 func missingBounds(argv []string, box bubblewrap) []string {
 	at := slices.Index(argv, "net")
+	var missing []string
+	if at >= 0 && at+1 < len(argv) && argv[at+1] == "--key-calls" {
+		missing = append(missing, "the refusal of key calls")
+		argv = slices.Delete(slices.Clone(argv), at+1, at+2)
+	}
 	if at < 0 || at+2 >= len(argv) || argv[at+1] != "--" || argv[at+2] != box.path {
 		return []string{"the helper's net stage running bubblewrap again"}
 	}
 	outer, inner := argv[:at], argv[at+3:]
-	var missing []string
 	for _, run := range [][]string{{"--unshare-user"}, {"--unshare-net"}, {"--die-with-parent"}} {
 		if !containsRun(outer, run) {
 			missing = append(missing, "outer "+strings.Join(run, " "))
@@ -114,8 +118,8 @@ func TestBubblewrap_BoundsAWorkspaceAndTheCheckAlike(t *testing.T) {
 	// sandboxes above pass for carrying them and not for a check that sees nothing.
 	p.cfg.Unsandboxed = true
 	dev := p.bubblewrap.args(p.sandbox("ws", v1alpha1.Spec{}, p.layout("ws", true), p.release()))
-	if missing := missingBounds(dev, box); !slices.Contains(missing, "--cap-drop ALL") || !slices.Contains(missing, "Landlock") {
-		t.Errorf("developer mode's sandbox lacks %v, want the capabilities and Landlock among them", missing)
+	if missing := missingBounds(dev, box); !slices.Contains(missing, "--cap-drop ALL") || !slices.Contains(missing, "Landlock") || !slices.Contains(missing, "the refusal of key calls") {
+		t.Errorf("developer mode's sandbox lacks %v, want the capabilities, Landlock and the refusal of key calls among them", missing)
 	}
 }
 
@@ -135,5 +139,25 @@ func TestCheck_RefusesABubblewrapThatIsNotThere(t *testing.T) {
 	}
 	if err := Check(sh); err != nil {
 		t.Errorf("Check(%s) = %v, want nil", sh, err)
+	}
+}
+
+// TestBubblewrap_GivesAHelperOfBeforeNoFlagItMayNotKnow holds developer mode's sandbox of a version before, which
+// runs while an update is on trial, to the net stage's flags that version has.
+func TestBubblewrap_GivesAHelperOfBeforeNoFlagItMayNotKnow(t *testing.T) {
+	box := bubblewrap{path: "/usr/bin/bwrap", helper: "/usr/lib/garam-bot/garam-bot", helperArgs: []string{"sandbox-guest"}}
+	before := release{version: "v1", own: "/usr/lib/garam-bot", dir: "/versions/v1"}
+	spec := sandboxSpec{keyCalls: true, unsandboxed: true, argv: []string{"true"}}
+
+	argv := box.of(before).args(spec)
+	if !slices.Contains(argv, "/versions/v1/garam-bot") {
+		t.Fatalf("the sandbox is not of the version before: %q", argv)
+	}
+	if slices.Contains(argv, "--key-calls") {
+		t.Errorf("a helper of the version before is given --key-calls: %q", argv)
+	}
+	// The control: this version's own helper is given it.
+	if argv := box.of(release{version: "v2"}).args(spec); !slices.Contains(argv, "--key-calls") {
+		t.Errorf("this version's helper is not given --key-calls: %q", argv)
 	}
 }

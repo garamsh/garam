@@ -271,7 +271,7 @@ func main() {
 		Services: []application.Service{
 			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
-			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent))),
+			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets))),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
@@ -300,8 +300,8 @@ func main() {
 				},
 			})),
 			parts.of(&skillList{publicSkills}),
-			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
-			parts.of(&gatewayStart{secrets: hub.Secrets, gateway: gateway, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
+			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets, hub.Addresses), ask)),
+			parts.of(&gatewayStart{secrets: hub.Secrets, addresses: hub.Addresses, gateway: gateway, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases),
 				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)), app.WithDaemon(daemon),
@@ -376,6 +376,7 @@ func main() {
 	moveTo(window, handed)
 	handKey(window)
 	webkitgtk.ForgetPresses(window)
+	webkitgtk.SideButtons(window, func(by int) { wails.Event.Emit(app.Walk, by) })
 	links.Attach(func() {
 		window.Show()
 		window.UnMinimise()

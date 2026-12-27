@@ -9,6 +9,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // CloudFoundry is the CloudAccount.ID of a Microsoft Foundry resource.
@@ -157,6 +158,18 @@ func (l *lateCloud) take(ctx context.Context, p participant.Participant) {
 type cloudParticipants struct {
 	participant.Service
 	cloud *lateCloud
+}
+
+// Retire implements participant.Service. Every secret given to the bot
+// is taken back first, and one whose secrets stayed given is not
+// retired: a grant goes by its name, which a later bot may take.
+func (p cloudParticipants) Retire(ctx context.Context, id string) error {
+	if p.cloud.secrets != nil {
+		if err := p.cloud.secrets.TakeAllBack(ctx, id); err != nil {
+			return errorx.Wrap(err, "take back the bot's secrets")
+		}
+	}
+	return p.Service.Retire(ctx, id)
 }
 
 // CreateBot implements participant.Service.

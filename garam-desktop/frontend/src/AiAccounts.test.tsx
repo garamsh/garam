@@ -273,6 +273,9 @@ test.each([
   expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe(
     String(on),
   );
+  expect(
+    screen.getByText("Also applies to bots registered to organization seats."),
+  ).toBeTruthy();
 });
 
 test("settles a PC whose marks cannot be read to off", async () => {
@@ -1345,4 +1348,48 @@ test("a Console account left alone waits for the person to choose it", async () 
   });
   await click("Switch");
   expect(use).toHaveBeenCalledWith("claude-code", "default");
+});
+
+test("a sign-in in the browser offers the code where the browser does not do it", async () => {
+  const browser = session("waitingForCode", { url: "https://auth.example/c" });
+  // The daemon runs one sign-in of an engine at a time.
+  const startAccountLogin = vi
+    .fn<() => Promise<LoginAnswer>>()
+    .mockResolvedValueOnce(browser)
+    .mockResolvedValueOnce({ ...browser, state: LoginState.LoginBusy })
+    .mockResolvedValue(browser);
+  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
+  await show(
+    stubCore({
+      listAccounts: async (harness: string) =>
+        harness === "codex" ? read([account({ state: "missing" })]) : none,
+      startAccountLogin,
+      cancelAccountLogin,
+    }),
+  );
+
+  await click("Sign in");
+  await click("Use a code instead");
+
+  expect(cancelAccountLogin).toHaveBeenCalledWith("codex");
+  expect(startAccountLogin).toHaveBeenCalledTimes(3);
+  expect(startAccountLogin).toHaveBeenLastCalledWith(
+    "codex",
+    "default",
+    "code",
+  );
+});
+
+test("Claude's sign-in offers no code in its place", async () => {
+  await show(
+    core([account({ state: "missing" })], {
+      startAccountLogin: async () => pasting,
+    }),
+  );
+
+  await click("Sign in");
+
+  expect(
+    screen.queryByRole("button", { name: "Use a code instead" }),
+  ).toBeNull();
 });

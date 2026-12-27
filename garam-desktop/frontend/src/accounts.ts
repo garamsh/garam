@@ -31,6 +31,9 @@ export const DEFAULT_ACCOUNT = "default";
 
 // The method of a sign-in to a Claude Console account (LOGIN-13).
 export const CONSOLE = "console";
+// The method of Codex's sign-in by a code, asked for where the one that
+// comes back from the browser does not (LOGIN-14).
+export const CODE = "code";
 
 // The engine's usual sign-in, asked for whatever the account had before.
 export const USUAL = "";
@@ -161,7 +164,7 @@ export interface EngineAccounts {
 // A sign-in under way for one of an engine's accounts.
 export interface SigningIn {
   account: string;
-  // CONSOLE, or none for the engine's usual sign-in.
+  // CONSOLE, CODE, or none for the engine's usual sign-in.
   method?: string;
   // The daemon is too old for the method asked for last.
   older?: boolean;

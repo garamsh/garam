@@ -35,6 +35,7 @@ type DeleteStep string
 const (
 	StepFolders DeleteStep = "folders"
 	StepChat    DeleteStep = "chat"
+	StepSecrets DeleteStep = "secrets"
 	StepBot     DeleteStep = "bot"
 )
 

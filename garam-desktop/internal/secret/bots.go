@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 )
@@ -76,6 +77,23 @@ func joined(a, b error) error {
 		return cmp.Or(a, b)
 	}
 	return errors.Join(a, b)
+}
+
+// TakeAllBack goes on past a secret it could not take back.
+func (s *service) TakeAllBack(ctx context.Context, bot string) error {
+	kept, err := s.repository.List(ctx)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, k := range kept {
+		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
+		if err == nil && slices.Contains(bots, bot) {
+			err = s.TakeBack(ctx, k.ID, bot)
+		}
+		failed = append(failed, err)
+	}
+	return errors.Join(failed...)
 }
 
 // TakeBack waits for no permission check. The bot's copy goes from the

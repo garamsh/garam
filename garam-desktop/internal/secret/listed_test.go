@@ -39,6 +39,9 @@ type place struct {
 	table atomic.Pointer[egressapi.Table]
 }
 
+// confirmed is an owner who confirmed the addresses of every name.
+func confirmed(context.Context, string) (bool, error) { return true, nil }
+
 // holds are the bots whose secrets the gateway puts in.
 func (p *place) holds() []string {
 	bots := []string{}
@@ -58,7 +61,7 @@ func placeOf(t *testing.T) *place {
 	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	require.NoError(t, err)
-	p := &place{dir: dir, gateway: egress.New(dir)}
+	p := &place{dir: dir, gateway: egress.New(dir, confirmed)}
 	l, err := net.Listen("unix", egresssocket.Control(dir))
 	require.NoError(t, err)
 	mux := http.NewServeMux()
@@ -470,7 +473,7 @@ func TestSyncGateway_TheFirstOfARunTakesTheMarkOfAnEarlierOneBack(t *testing.T) 
 	require.True(t, p.listed(t))
 
 	asked := false
-	next := open(egress.New(p.dir), secret.WithCheck(func(context.Context, string, string) (bool, time.Time, error) {
+	next := open(egress.New(p.dir, confirmed), secret.WithCheck(func(context.Context, string, string) (bool, time.Time, error) {
 		asked = true
 		assert.False(t, p.listed(t))
 		return true, time.Time{}, nil

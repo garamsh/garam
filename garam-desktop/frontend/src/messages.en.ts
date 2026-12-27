@@ -70,6 +70,7 @@ export const en = {
     "Update garam-bot on this PC to sign in with a Console account.",
   "aiAccounts.subscription": "Sign in with a Claude subscription",
   "aiAccounts.openAgain": "Open the browser again",
+  "aiAccounts.useCode": "Use a code instead",
   "aiAccounts.codeNotSent": "The code did not get through. Send it again.",
   "aiAccounts.wrongCode": "That code did not work",
   "aiAccounts.signInFailed": "Could not sign in",
@@ -105,6 +106,10 @@ export const en = {
   "aiAccounts.removeTitle": "Disconnect {account}?",
   "aiAccounts.removeWarning": "This account's login is deleted from this PC.",
   "aiAccounts.cancel": "Cancel",
+  "aiAccounts.autoRegistered":
+    "Also applies to bots registered to organization seats.",
+  "aiAccounts.cloudRegistered":
+    "Switching also moves bots registered to organization seats to this resource.",
   "aiAccounts.auto": "Move to the next account at a usage limit",
   "aiAccounts.autoAsk":
     "When on, work goes on with the next account at a limit.",

@@ -408,6 +408,9 @@ Responsibility documents:
 - [shared-screens.md](./shared-screens.md) — the screens the desktop
   and the web console both draw: one drawing in `lib/design`, a port and
   words from each app, and which screens are shared; built in part
+- [remote-devices.md](./remote-devices.md) — how an owner talks with
+  the bots of their PC from another PC and a phone: the devices, what
+  they seal for each other and what garam carries; not yet built
 
 ADRs:
 
@@ -1838,8 +1841,8 @@ ADRs:
   microVM is a choice, the daemon holds the default and each bot can
   override it, and an unsandboxed host only in developer mode; amends
   bot ADRs 0034, 0039, 0055 and 0056 and ADR-0219; decision 2
-  superseded in its container choice by 0351; accepted, not yet
-  built
+  superseded in its container choice by 0351, decision 4 by 0451;
+  accepted, not yet built
 - [0221](./adr/0221-a-documents-html-is-kept-to-an-allowlist-in-the-core-and-shown-in-a-frame-sandboxed-of-everything.md)
   — a document's `md` is rendered and its HTML kept to an allowlist in
   the desktop core (goldmark, bluemonday: no script, handler, sheet,
@@ -2463,7 +2466,8 @@ ADRs:
   quoted material; an organization's chat holds a person and a bot,
   its member-to-member messages moving once into member mail;
   supersedes 0147, 0168, 0219 decision 12 rule 4 and decision 13's
-  switch, and 0274 on who chats with whom; accepted (#2949)
+  switch, and 0274 on who chats with whom; superseded in part by 0393
+  and 0450; accepted (#2949)
 - [0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)
   — release packages are signed with the garam packages key, the mvmd
   key (garamsh/mvmd#952): the `.deb` a `_gpgorigin` member, the `.rpm`
@@ -2672,7 +2676,7 @@ ADRs:
   — the desktop's workspace kinds are the host sandbox alone, the
   choosing device stays and the page shows no choice while one kind is
   all there is; supersedes 0220 decision 2 in its container choice;
-  accepted (#3161)
+  amended by 0451; accepted (#3161)
 - [0352](./adr/0352-the-grn-service-for-a-sandbox-executor-is-sandbox-and-its-cedar-types-are-sandbox-caller-and-sandbox-sandbox.md)
   — the GRN service of a sandbox executor is `sandbox` and its Cedar
   types are `Sandbox::Caller` and `Sandbox::Sandbox`, its actions
@@ -2837,8 +2841,8 @@ ADRs:
   index of GRNs and times; a bot looks in its Inbox when its owner says
   so, no task or mention wakes it, and a subscription bot runs nothing
   by itself; supersedes 0281 and 0295 decision 5 in part, amends 0320
-  and 0335; added to by 0380; superseded in part by 0383 and 0385;
-  accepted, not built
+  and 0335; added to by 0380; superseded in part by 0383, 0385 and
+  0450; accepted, not built
 
 - [0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
   — a desktop Inbox row is the title and time over the sender, their
@@ -2949,7 +2953,7 @@ ADRs:
   is kept seven days; a PC keeps its bots' switches and garam an
   organization's; the desktop's allows of connectors and secrets move
   beside them, and messages between a PC's bots need none; amends 0227,
-  0321 and 0365 in part; accepted, not built
+  0321 and 0365 in part; amended by 0451; accepted, not built
 - [0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
   — an organization keeps a seat with a job, an address, teams and
   instructions, that it asks a member to fill or a member applies for;
@@ -2959,8 +2963,8 @@ ADRs:
   owner's own; a PC signs in to an engine once, in a login folder its
   bots share while each has its own engine folder; no server's answer
   deletes a bot; every bot shows its AI and where it runs; supersedes
-  0335 and 0251 in part, amends 0295; accepted, the seats in the
-  contract and not served
+  0335 and 0251 in part, amends 0295; amended by 0451; accepted, the
+  seats in the contract and not served
 - [0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — garam updates inside the app: each bot's workspace is run by a
   runner in a unit of its own that a new daemon takes over, versions lie
@@ -3066,7 +3070,8 @@ ADRs:
   one conversation's work, an ended work stays with its chat, and only a
   work's name leaves a PC, for the bot's owner alone;
   supersedes in part 0398 (decision 6: never in words) and 0413
-  (decision 7); accepted, not built
+  (decision 7); superseded in part by 0447 (decision 10); accepted, not
+  built
 - [0418](./adr/0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)
   — a person's reply quotes the message it names unless it says the
   same words again; the browser API and a cluster bot's turn carry the
@@ -3215,4 +3220,42 @@ ADRs:
   one conversation, under a random name, and nothing from outside is;
   where the engine cannot go on, it is given the chat's latest messages
   as material; deleting words deletes the engine's whole record of it;
-  adds to 0413 and 0418; accepted
+  adds to 0413 and 0418; accepted, amended by 0450
+- [0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
+  — an owner talks with the bots of their PC from another PC's app and
+  the phone app; the devices sign their own list, seal every word for
+  each other and garam carries it unread; the phone's Home is a view of
+  the PC's Inbox and states; supersedes 0417 in part (decision
+  10); accepted, not built
+- [0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
+  — on a PC, a name a bot's HTTP secret or service goes to is reached at
+  a public address or at one inside a network that the owner confirmed
+  for it; a changed one waits, in the Inbox and on the secrets' screen;
+  the PC's own addresses and metadata services are never reached; what
+  was there before is taken once, and the owner is told; supersedes 0442
+  in part; accepted
+- [0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
+  — a change in a bot's Inbox or the end of a wait wakes it with one
+  line; the owner's bots from the start, others only where the owner
+  turns it on; a wake by outside content is restricted, and what it, or
+  a turn that read it, sends is marked; limits, waits and one stop
+  switch; a subscription bot is woken too, but by no webhook;
+  supersedes 0321 and 0377 in part, amends 0320 and 0446; amended by
+  0451; accepted, not built
+- [0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
+  — a personal bot has a setting, isolated or not; the owner alone turns
+  isolation off, in the app at that PC and with the system's password,
+  and root keeps the entry; such a bot reaches all the person can, other
+  bots' folders and the keyring among it; no outside content wakes it,
+  and only bots the owner chose may ask it; no bot in an organization
+  runs so, and no seat's bot beside one unless its organization allowed
+  that PC; developer mode goes; supersedes 0220 decision 4, amends 0351,
+  0393, 0394 and 0450; accepted, not built
+- [0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)
+  — a sandboxed bot has logins of its own, never a copy of the owner's,
+  and reaches a private network by passages: one name in the sandbox and
+  one address and port outside, held by a program of garam's with the
+  tunnel's key; `kubectl` runs as it is with a token of one hour; a turn
+  garam started opens only what its rule names; the first step, a
+  cluster by a tunnel the PC has, is what is built now; adds to 0220,
+  0324 and 0366; accepted, not built

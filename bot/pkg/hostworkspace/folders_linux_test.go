@@ -141,6 +141,7 @@ func TestKeep_TellsASecretByWhatItHolds(t *testing.T) {
 		"home/.cargo/credentials.toml": "x", "home/.cargo/credentials": "x", "data/server.pem": key, "home/keys/id_work": key,
 		"data/.npmrc": "registry=https://r\n//r/:_authToken=abc\n", "data/old/.npmrc": "_password = abc\n",
 		"engine/opencode.db": "x", "home/.local/share/opencode/opencode-dev.db-wal": "x",
+		"home/.config/git/credentials": "x",
 	}
 	kept := map[string]string{
 		"data/cert.pem": "-----BEGIN CERTIFICATE-----\n", "home/keys/id_work.pub": "ssh-ed25519 x",
@@ -162,6 +163,50 @@ func TestKeep_TellsASecretByWhatItHolds(t *testing.T) {
 	for at := range kept {
 		assert.FileExists(t, filepath.Join(trashed, at), at)
 	}
+}
+
+func TestKeep_TakesWhatSignsInOutOfARepositorysAddresses(t *testing.T) {
+	dir, trashed, write := aFolder(t)
+	const config = "[core]\n\tbare = false\n" +
+		"[remote \"origin\"]\n\turl = https://ann:tok1@example.com/a.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n" +
+		"\tpushurl = \"HTTPS://tok2@example.com/a.git\"\n" +
+		"[url \"https://tok3@example.com/\"]\n\tinsteadOf = https://example.com/\n" +
+		"[remote \"mirror\"]\r\n\turl = ssh://git:tok4@example.com/a.git\r\n" +
+		"[remote \"plain\"]\n\turl = ssh://git@example.com/a.git\n\tpushurl = git@example.com:a.git\n" +
+		"[user]\n\temail = ann@example.com\n"
+	const signedOut = "[core]\n\tbare = false\n" +
+		"[remote \"origin\"]\n\turl = https://example.com/a.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n" +
+		"\tpushurl = \"HTTPS://example.com/a.git\"\n" +
+		"[url \"https://example.com/\"]\n\tinsteadOf = https://example.com/\n" +
+		"[remote \"mirror\"]\r\n\turl = ssh://example.com/a.git\r\n" +
+		"[remote \"plain\"]\n\turl = ssh://git@example.com/a.git\n\tpushurl = git@example.com:a.git\n" +
+		"[user]\n\temail = ann@example.com\n"
+	write("data/repo/.git/config", config)
+	write("home/closed/.git/config", config)
+	require.NoError(t, os.Chmod(filepath.Join(dir, "home/closed/.git/config"), 0))
+	// Neither another name of the file nor what a link names is the workspace's to change.
+	outside := filepath.Join(t.TempDir(), "config")
+	require.NoError(t, os.WriteFile(outside, []byte(config), 0o600))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "data/linked/.git"), 0o700))
+	require.NoError(t, os.Symlink(outside, filepath.Join(dir, "data/linked/.git/config")))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "data/named/.git"), 0o700))
+	require.NoError(t, os.Link(outside, filepath.Join(dir, "data/named/.git/config")))
+
+	require.NoError(t, keep(dir, "helper", false))
+
+	for _, at := range []string{"data/repo/.git/config", "data/named/.git/config"} {
+		got, err := os.ReadFile(filepath.Join(trashed, at))
+		require.NoError(t, err)
+		assert.Equal(t, signedOut, string(got), at)
+	}
+	closed := filepath.Join(trashed, "home/closed/.git/config")
+	require.NoError(t, os.Chmod(closed, 0o600))
+	got, err := os.ReadFile(closed)
+	require.NoError(t, err)
+	assert.Equal(t, signedOut, string(got))
+	left, err := os.ReadFile(outside)
+	require.NoError(t, err)
+	assert.Equal(t, config, string(left))
 }
 
 func TestKeep_RemovesEveryRecordWithTheChat(t *testing.T) {

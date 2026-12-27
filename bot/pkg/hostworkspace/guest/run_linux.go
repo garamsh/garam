@@ -1,13 +1,16 @@
 package guest
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"net"
 	"os"
 	"os/exec"
 	"strconv"
+	"sync"
 	"syscall"
+	"time"
 )
 
 // firstInherited is the first descriptor the run stage's command can inherit; 0 to 2 are the
@@ -49,6 +52,11 @@ func run(args []string) error {
 		}
 		go (&helper{cfg: cfg}).forward(forward)
 	}
+	calls, err := callbacks(cfg)
+	if err != nil {
+		return err
+	}
+	defer calls.finish()
 	cmd := exec.Command(cfg.entrypoint[0], cfg.entrypoint[1:]...) //nolint:gosec // the sandbox's caller names the command
 	cmd.Dir = cfg.workdir
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
@@ -61,4 +69,76 @@ func run(args []string) error {
 	}
 
 	return entrypointEnded(cmd.Wait())
+}
+
+// drainCallbacks is how long the connections being joined may still take once the command has ended:
+// what it answered with last is still on its way out.
+const drainCallbacks = 5 * time.Second
+
+// joined are the connections of the inherited listener being joined to the command's port.
+type joined struct {
+	mu     sync.Mutex
+	ending bool
+	active sync.WaitGroup
+}
+
+// callbacks joins each connection to the inherited listener to the command's loopback port, where the
+// flags ask for it. The listener is a copy, so the command inherits none.
+func callbacks(cfg serveConfig) (*joined, error) {
+	j := &joined{}
+	if cfg.callback == 0 {
+		return j, nil
+	}
+	if cfg.inherit != 0 {
+		return nil, errors.New("run: a callback port and inherited descriptors cannot both be asked for")
+	}
+	inherited := os.NewFile(ListenFD, "callback")
+	listener, err := net.FileListener(inherited)
+	if err := errors.Join(err, inherited.Close()); err != nil {
+		return nil, fmt.Errorf("run: the inherited listener: %w", err)
+	}
+	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(cfg.callback))
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			j.mu.Lock()
+			if j.ending {
+				j.mu.Unlock()
+				conn.Close()
+				continue
+			}
+			j.active.Add(1)
+			j.mu.Unlock()
+			go func() {
+				defer j.active.Done()
+				to, err := net.Dial("tcp", address)
+				if err != nil {
+					conn.Close()
+					return
+				}
+				join(to, conn, bufio.NewReader(conn))
+			}()
+		}
+	}()
+
+	return j, nil
+}
+
+// finish waits, for drainCallbacks at most, for the connections being joined.
+func (j *joined) finish() {
+	j.mu.Lock()
+	j.ending = true
+	j.mu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		j.active.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(drainCallbacks):
+	}
 }

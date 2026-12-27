@@ -55,6 +55,7 @@ import { Button } from "@garam/design/ui/button";
 import { FolderIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useReturnable } from "./places";
 import type { CanvasImages } from "./canvasImages";
 import {
   type CoworkCore,
@@ -536,6 +537,8 @@ function SpaceCowork({
     if (leaving.current) void leaving.current(set);
     else set();
   };
+  // Back and Forward leave the page as a click would, keeping its edit.
+  useReturnable("cowork.place", place, move);
   const show = (id: string | null) => {
     setStarting(false);
     setPlace(id ? { at: "page", id } : { at: "home" });

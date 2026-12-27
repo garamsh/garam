@@ -6,10 +6,14 @@ import { useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import type { Names } from "./names";
+import { SiteAsk, useSiteAsk } from "./SiteAddress";
 
 // The action of a bot's call of a connector's tool, whose resource is the
 // connector.
 const TOOL_CALL = "tool.call";
+
+// The action of a bot's use of a secret, whose resource is the secret.
+const SECRET_USE = "secret.use";
 
 // What a request for a grant says, in words: who asks for what.
 export function grantAsk(
@@ -32,7 +36,8 @@ export function grantAsk(
 }
 
 // A bot's request for a grant, and the owner's two answers to it. done is
-// told when it is answered.
+// told when it is answered. A secret whose site is at an address inside
+// a network is granted once the owner confirmed the address.
 export function GrantAsk({
   core,
   request,
@@ -50,11 +55,26 @@ export function GrantAsk({
   // Kept here, as what failed may be gone from the next read.
   const [failure, setFailure] = useState<string>();
 
-  const answer = (what: Word, call: () => Promise<void>) => {
+  const ask = useSiteAsk(core);
+  const grant = async () => {
+    if (request.action === SECRET_USE) {
+      if (ask.asked) await ask.confirm();
+      else {
+        const kept = (await core.secrets()).find(
+          (one) => one.id === request.resource,
+        );
+        if (await ask.check(kept?.sites ?? [])) return false;
+      }
+    }
+    await core.approveGrantRequest(request.id);
+    return true;
+  };
+
+  const answer = (what: Word, call: () => Promise<boolean>) => {
     setBusy(true);
     setFailure(undefined);
     call()
-      .then(done)
+      .then((answered) => answered && done())
       .catch((error) => setFailure(t(what, { reason: message(error, t) })))
       .finally(() => setBusy(false));
   };
@@ -62,6 +82,7 @@ export function GrantAsk({
   return (
     <div className="flex flex-col items-start gap-4">
       <h1 className="screen-title wrap-anywhere">{title}</h1>
+      {ask.asked && <SiteAsk asked={ask.asked} />}
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {failure}
@@ -70,21 +91,18 @@ export function GrantAsk({
       <div className="flex flex-wrap gap-2">
         <Button
           disabled={busy}
-          onClick={() =>
-            answer("waiting.grantFailed", () =>
-              core.approveGrantRequest(request.id),
-            )
-          }
+          onClick={() => answer("waiting.grantFailed", grant)}
         >
-          {t("waiting.grant")}
+          {t(ask.asked ? "address.confirmGrant" : "waiting.grant")}
         </Button>
         <Button
           variant="outline"
           disabled={busy}
           onClick={() =>
-            answer("waiting.refuseFailed", () =>
-              core.refuseGrantRequest(request.id),
-            )
+            answer("waiting.refuseFailed", async () => {
+              await core.refuseGrantRequest(request.id);
+              return true;
+            })
           }
         >
           {t("waiting.refuse")}

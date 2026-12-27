@@ -1,7 +1,7 @@
 import { useBusyHands, useHanded } from "@garam/design/hooks/use-handed";
 import { Toaster } from "@garam/design/ui/toast";
-import { KeptNotices } from "./KeptNotices";
-import { orgMailCore } from "./orgMail";
+import { KeptNotices } from "./chat/KeptNotices";
+import { orgMailCore } from "./core/orgMail";
 import { MENU_ICONS } from "@garam/design/menu/space-menu";
 import { Button } from "@garam/design/ui/button";
 import {
@@ -41,10 +41,10 @@ import {
   useState,
 } from "react";
 
-import { DELETE_ACCOUNT, type Person } from "./account";
-import { AccountMenu } from "./AccountMenu";
-import { type AccountFailure, AppNotices } from "./AppNotices";
-import { KeyringNotice } from "./KeyringNotice";
+import { DELETE_ACCOUNT, type Person } from "./core/account";
+import { AccountMenu } from "./auth/AccountMenu";
+import { type AccountFailure, AppNotices } from "./menu/AppNotices";
+import { KeyringNotice } from "./computer/KeyringNotice";
 import {
   Cowork,
   type CoworkOpening,
@@ -52,55 +52,59 @@ import {
   keepCowork,
   strandedCowork,
   type Written,
-} from "./Cowork";
+} from "./cowork/Cowork";
 import { VIEW_KEYS, VIEWS } from "@garam/design/cowork/editor/keys";
 import type { ViewType } from "@garam/design/cowork/port/model";
-import { Chat } from "./Chat";
-import type { OfferViews } from "./CoworkPageScreen";
-import { BotList } from "./BotList";
-import { BotProfile, ClusterProfile } from "./BotProfile";
-import { Skills } from "./Skills";
-import { type BotSkillsSource, SkillsLine } from "./botSkills";
-import { Inbox } from "./Inbox";
-import { OrgBots } from "./OrgBots";
-import { OrgHome } from "./OrgHome";
-import { OrgPeople } from "./OrgPeople";
-import { Teams, type TeamsPart } from "./Teams";
+import { Chat } from "./chat/Chat";
+import type { OfferViews } from "./cowork/CoworkPageScreen";
+import { BotList } from "./bots/BotList";
+import { BotProfile, ClusterProfile } from "./bots/BotProfile";
+import { Skills } from "./skills/Skills";
+import { type BotSkillsSource, SkillsLine } from "./skills/botSkills";
+import { Inbox } from "./inbox/Inbox";
+import { OrgBots } from "./bots/OrgBots";
+import { OrgHome } from "./orgs/OrgHome";
+import { OrgPeople } from "./orgs/OrgPeople";
+import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
-import { InSettings } from "./InSettings";
-import { message } from "./message";
-import { useNames } from "./names";
-import { type Participant, Kind } from "./hub";
-import { HubAvatar, LooksContext } from "./HubAvatar";
-import { type CoworkNode, MEMORY, NodeType, TRASH } from "./coworkCore";
-import { useDue } from "./CoworkItem";
-import { administers, type Overview } from "./organization";
-import { FirstBot } from "./FirstBot";
-import { NewBotCard } from "./NewBotCard";
+import { InSettings } from "./settings/InSettings";
+import { message } from "./lib/message";
+import { useNames } from "./lib/names";
+import { type Participant, Kind } from "./core/hub";
+import { HubAvatar, LooksContext } from "./components/HubAvatar";
+import { type CoworkNode, MEMORY, NodeType, TRASH } from "./core/coworkCore";
+import { useDue } from "./cowork/CoworkItem";
+import { administers, type Overview } from "./core/organization";
+import { FirstBot } from "./bots/FirstBot";
+import { NewBotCard } from "./bots/NewBotCard";
 import {
   type Bot,
   type Core,
   type Listing,
   ListingState,
   type OpenedChat,
-} from "./place";
+} from "./core/place";
 import {
   NotAdmitted,
   PlaceStateContext,
   ServiceDown,
   Unsupported,
-} from "./PlaceState";
+} from "./computer/PlaceState";
 import {
   useHeldCount,
   useSeatCount,
   useUnreadChats,
   useWaitingCount,
   useYoursCount,
-} from "./waiting";
+} from "./inbox/waiting";
 import { SECTION_WORDS } from "@garam/design/settings/sections";
-import { Settings, settingsScreens, type SettingsSection } from "./Settings";
-import { ScreenIndicator } from "./ScreenIndicator";
-import { Shell } from "./Shell";
+import {
+  Settings,
+  settingsScreens,
+  type SettingsSection,
+} from "./settings/Settings";
+import { ScreenIndicator } from "./bots/ScreenIndicator";
+import { Shell } from "./menu/Shell";
 import {
   MENU_WORDS,
   type MenuKey,
@@ -108,31 +112,31 @@ import {
   LOWER,
   NESTS,
   YOU,
-} from "./shellMenu";
-import { canvasImagesOf } from "./canvasImages";
-import { SpaceMenu } from "./SpaceMenu";
+} from "./menu/shellMenu";
+import { canvasImagesOf } from "./cowork/canvasImages";
+import { SpaceMenu } from "./menu/SpaceMenu";
 import type { PaletteCommand } from "@garam/design/cowork/palette/palette";
-import { type Command, Commands } from "./Commands";
-import { useShortcuts } from "./shortcuts";
-import { SignIn } from "./SignIn";
-import { AccountsProvider } from "./SignIns";
-import { Store } from "./Store";
-import { StarsContext, useStoredStars } from "./stars";
-import { useStored } from "./stored";
-import { usePlaces } from "./places";
+import { type Command, Commands } from "./menu/Commands";
+import { useShortcuts } from "./menu/shortcuts";
+import { SignIn } from "./auth/SignIn";
+import { AccountsProvider } from "./auth/SignIns";
+import { Store } from "./store/Store";
+import { StarsContext, useStoredStars } from "./components/stars";
+import { useStored } from "./lib/stored";
+import { usePlaces } from "./menu/places";
 
 import { useFormat, useLanguage, useT } from "./i18n";
-import { LinkOpener } from "./linkOpener";
-import { moveStored } from "./stored";
-import { Toast, type Undoable } from "./Toast";
-import { MessageToasts } from "./MessageToasts";
-import { UpdateNotice } from "./UpdateNotice";
-import { UnsavedDialog } from "./UnsavedDialog";
+import { LinkOpener } from "./lib/linkOpener";
+import { moveStored } from "./lib/stored";
+import { Toast, type Undoable } from "./components/Toast";
+import { MessageToasts } from "./chat/MessageToasts";
+import { UpdateNotice } from "./computer/UpdateNotice";
+import { UnsavedDialog } from "./computer/UnsavedDialog";
 import type { SeatLink } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
-import { useLinkOpening } from "./useLinkOpening";
-import { UpdatesProvider } from "./updates";
-import { answeredInTime } from "./tasks";
-import { forgetReads } from "./useRead";
+import { useLinkOpening } from "./menu/useLinkOpening";
+import { UpdatesProvider } from "./computer/updates";
+import { answeredInTime } from "./core/tasks";
+import { forgetReads } from "./lib/useRead";
 
 // How long after one answer the list is asked for again.
 const REFRESH_MS = 5_000;

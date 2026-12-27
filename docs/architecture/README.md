@@ -3268,3 +3268,6 @@ ADRs:
   — The desktop app keeps unsaved writing on a Cowork page in its core,
   sealed with the Cowork's other files, and closes on what it has kept;
   accepted
+- [0456](./adr/0456-the-desktop-pages-files-are-in-folders-by-subject-one-level-deep.md)
+  — the desktop page's files are in folders by subject, one level
+  deep; accepted

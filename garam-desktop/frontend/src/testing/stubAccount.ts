@@ -1,0 +1,41 @@
+import type { Core } from "../core/place";
+
+// A signed-in account, for a test to override.
+export const stubAccount: Pick<
+  Core,
+  | "signedIn"
+  | "keyringLocked"
+  | "unlockKeyring"
+  | "startSignIn"
+  | "finishSignIn"
+  | "signOut"
+  | "disconnectDevice"
+  | "me"
+  | "rename"
+  | "language"
+  | "setLanguage"
+  | "notifications"
+  | "setNotification"
+  | "web"
+  | "startWorkspace"
+> = {
+  signedIn: async () => true,
+  keyringLocked: async () => false,
+  unlockKeyring: async () => {},
+  startSignIn: async () => ({ url: "" }),
+  finishSignIn: async () => {},
+  signOut: async () => {},
+  disconnectDevice: async () => ({ revoked: true }),
+  me: async () => ({ id: "grn:user:sam", name: "sam", orgs: [] }),
+  rename: async (name) => name.trim(),
+  language: async () => "system",
+  setLanguage: async (language) => language,
+  notifications: async () => ({ chats: true, faults: true }),
+  setNotification: async (kind, on) => ({
+    chats: true,
+    faults: true,
+    [kind]: on,
+  }),
+  web: async () => "https://garam.example",
+  startWorkspace: async () => {},
+};

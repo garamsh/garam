@@ -15,7 +15,8 @@ import (
 )
 
 // The page reads what the services answer by key, and its tests stand a
-// stub in for the core, so the keys are checked here (frontend/src/hub.ts).
+// stub in for the core, so the keys are checked here
+// (frontend/src/core/hub.ts).
 func TestAnswers_CarryTheKeysThePageReads(t *testing.T) {
 	sent := []string{"id", "sender", "recipient", "body", "sentAt"}
 	tests := []struct {

@@ -144,7 +144,7 @@ class _DeleteLoginScreenState extends State<DeleteLoginScreen> {
     final edge = ProviderColours.edgeBeside(Theme.of(context).brightness);
     return DeletionPage(
       title: words.deleteAccount,
-      gap: DeletionMeasures.providerGap,
+      gap: apple ? DeletionMeasures.providerGap : DeletionMeasures.buttonGap,
       actions: [
         if (_refused case final why?) FormRefusal(refusalWords(words, why)),
         if (_off) FormRefusal(words.deletionOff),

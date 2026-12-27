@@ -23,6 +23,7 @@ import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/deletion/deletion_port.dart';
 import 'package:garam_mobile/design/wide_button.dart';
 import 'package:garam_mobile/design/back_arrow.dart';
+import 'package:garam_mobile/design/measures.dart';
 import 'package:garam_mobile/settings/settings_screen.dart';
 import 'package:garam_mobile/chat/chat_header.dart';
 import 'package:garam_mobile/chat/composer.dart';
@@ -538,6 +539,116 @@ Map<String, Finder> _codeParts() {
 
 /// The first screen: Apple and Google on an iPhone, and on Android a
 /// sign-in that did not finish.
+const _asked = AccountDeletion(nickname: '샘', offered: true, connections: 2);
+
+const _miru = (slug: 'miru', name: '미루 스튜디오');
+
+FakeSession _deletionSession(Phone phone, AccountDeletion account) =>
+    FakeSession(
+      account: account,
+      ways: phone.platform == TargetPlatform.iOS
+          ? {...SignInWith.values}
+          : {SignInWith.google},
+    )..member = true;
+
+/// Settings, then each screen on the way to asking for the deletion.
+Future<void> _showDeletion(
+  WidgetTester tester,
+  Phone phone, {
+  required bool signedIn,
+  AccountDeletion account = _asked,
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    session: _deletionSession(phone, account),
+  );
+  Future<void> press(Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  await tester.tap(find.byTooltip('설정'));
+  await tester.pumpAndSettle();
+  await press(find.text('계정 삭제'));
+  if (signedIn) {
+    await press(find.text('비밀번호로 로그인'));
+    await tester.enterText(find.byType(TextField).first, 'sam');
+    await tester.enterText(find.byType(TextField).last, 'a password');
+    await press(find.text('로그인'));
+  }
+}
+
+Future<void> _showClosing(
+  WidgetTester tester,
+  Phone phone, {
+  bool held = false,
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    session: _deletionSession(
+      phone,
+      AccountDeletion(
+        nickname: '샘',
+        offered: true,
+        // As the drawing dates it.
+        dueAt: held ? DateTime(2027, 1, 1) : DateTime(2027, 1, 4, 12),
+        handOver: held ? const [_miru] : const [],
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Map<String, Finder> _deletionParts() {
+  Finder button(String label) =>
+      find.widgetWithText(WideButton, label, skipOffstage: true).last;
+  Finder starting(String words) => find.textContaining(words).first;
+  return {
+    'back': find.byType(BackArrow).last,
+    'title': find.byWidgetPredicate(
+      (w) => w is Text && w.style?.fontSize == FormMeasures.title.size,
+    ),
+    'subtitle': starting('다시 로그인하면'),
+    'google': button('Google 계정으로 로그인'),
+    'password': button('비밀번호로 로그인'),
+    'account': starting('계정: '),
+    'line': find.byWidgetPredicate(
+      (w) =>
+          w is Text &&
+          (w.data!.startsWith('지금 모든') || w.data!.startsWith('먼저')),
+    ),
+    'keep': starting('7일 안에'),
+    'services': starting('연결한 서비스'),
+    'stays': starting('조직에 쓴'),
+    'pages': starting('조직에서 나만'),
+    'pc': starting('PC에 있는'),
+    'cancel': button('취소'),
+    'delete': button('삭제'),
+    'hand over': button('소유권 넘기기'),
+    'mark': find.byType(SpaceMark),
+    'org': find.text(_miru.name),
+    'ask': starting('계정을 유지하고'),
+    'sign out': button('로그아웃'),
+  };
+}
+
 Future<void> _showStart(
   WidgetTester tester,
   Phone phone, {
@@ -848,6 +959,77 @@ void main() {
     });
   }
 
+  for (final phone in [_iphone, _android]) {
+    testWidgets('deletion screens: ${phone.name}', (tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform_views,
+        (_) async => null,
+      );
+      debugDefaultTargetPlatformOverride = phone.platform;
+      const sole = AccountDeletion(
+        nickname: '샘',
+        offered: true,
+        handOver: [_miru],
+      );
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final (state, show) in [
+            (
+              'delete-login',
+              () => _showDeletion(
+                tester,
+                phone,
+                signedIn: false,
+                theme: theme,
+                textScale: scale,
+              ),
+            ),
+            (
+              'delete-confirm',
+              () => _showDeletion(
+                tester,
+                phone,
+                signedIn: true,
+                theme: theme,
+                textScale: scale,
+              ),
+            ),
+            (
+              'delete-org',
+              () => _showDeletion(
+                tester,
+                phone,
+                signedIn: true,
+                account: sole,
+                theme: theme,
+                textScale: scale,
+              ),
+            ),
+            (
+              'closing',
+              () => _showClosing(tester, phone, theme: theme, textScale: scale),
+            ),
+            (
+              'closing-held',
+              () => _showClosing(
+                tester,
+                phone,
+                held: true,
+                theme: theme,
+                textScale: scale,
+              ),
+            ),
+          ]) {
+            await show();
+            expect(tester.takeException(), isNull, reason: '$state $size');
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
   testWidgets('the screens measure as drawn', (tester) async {
     // Apple's button is the system's own view and is not drawn here.
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -1062,6 +1244,67 @@ void main() {
       (phone) => _showSend(tester, phone, size: framed),
       _sendParts,
     );
+    for (final (name, ios, android, show) in [
+      (
+        'delete login',
+        drawing.deleteLoginIos,
+        drawing.deleteLoginAndroid,
+        (Phone phone) =>
+            _showDeletion(tester, phone, signedIn: false, size: framed),
+      ),
+      (
+        'delete confirm',
+        drawing.deleteConfirmIos,
+        drawing.deleteConfirmAndroid,
+        (Phone phone) =>
+            _showDeletion(tester, phone, signedIn: true, size: framed),
+      ),
+      (
+        'delete org',
+        drawing.deleteOrgIos,
+        drawing.deleteOrgAndroid,
+        (Phone phone) => _showDeletion(
+          tester,
+          phone,
+          signedIn: true,
+          size: framed,
+          account: const AccountDeletion(
+            nickname: '샘',
+            offered: true,
+            handOver: [_miru],
+          ),
+        ),
+      ),
+    ]) {
+      await measure(
+        name,
+        [(_iphone, ios), (_android, android)],
+        name == 'delete login' ? const [] : drawing.deleteTexts,
+        show,
+        () {
+          final parts = _deletionParts();
+          // The confirming button is named as the row that led here.
+          if (name == 'delete confirm') {
+            parts['delete'] = find.widgetWithText(WideButton, '계정 삭제');
+          }
+          return parts;
+        },
+      );
+    }
+    for (final held in [false, true]) {
+      await measure(
+        held ? 'closing held' : 'closing',
+        [
+          (_iphone, held ? drawing.heldIos : drawing.closingIos),
+          (_android, held ? drawing.heldAndroid : drawing.closingAndroid),
+        ],
+        drawing.closingTexts,
+        (phone) => _showClosing(tester, phone, held: held, size: framed),
+        () =>
+            _deletionParts()
+              ..['keep'] = find.widgetWithText(WideButton, '계정 유지'),
+      );
+    }
     await measure(
       'settings',
       [(_iphone, drawing.settingsIos), (_android, drawing.settingsAndroid)],

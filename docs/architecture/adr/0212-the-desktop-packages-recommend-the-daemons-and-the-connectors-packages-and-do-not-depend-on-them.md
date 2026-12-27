@@ -1,7 +1,7 @@
 # ADR 0212: The desktop packages recommend the daemon's and the connector's packages and do not depend on them
 
-> Status: accepted; decision 1's `garam-connector` and decision 2
-> superseded by [ADR-0331](./0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md)
+> Status: superseded by
+> [ADR-0465](./0465-the-garam-package-is-the-only-linux-package.md)
 > Date: 2026-12-06
 
 Supersedes one sentence of

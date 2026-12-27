@@ -3,10 +3,9 @@
 The one install for a PC that runs bots (ADR-0217): `make package` at
 the repository root builds a `.deb`, an `.rpm` and an Arch package
 named `garam` that carry the desktop app and garam-bot's daemon
-together. The separate packages `garam-desktop` and `garam-bot-daemon`
-stay for headless installs, and the bundle replaces them and the host
-connector's `garam-connector`, which no release builds any more
-(ADR-0331).
+together. It is the only Linux package (ADR-0465). It replaces
+`garam-desktop`, `garam-bot-daemon` and the host connector's
+`garam-connector`, which earlier commits built and none builds now.
 
 ## Build
 

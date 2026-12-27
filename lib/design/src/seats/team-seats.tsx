@@ -1,9 +1,15 @@
+import { EllipsisIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 
-import { Rows } from "../components/rows-loading";
 import type { TeamSeat, TeamsEnv } from "../teams/env";
 import { TeamSeatRow } from "../teams/seat-row";
 import { Button } from "../ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
 import { type SeatsEnv, SeatsProvider } from "./env";
 import type { Seat, SeatsPort } from "./port";
 import { LABEL, notesOf, stateOf, stepsOf } from "./stands";
@@ -11,8 +17,10 @@ import { SeatStep, type SeatStepOf, TeamsFailed } from "./steps";
 
 // The organization's seats on the Teams screen: `seats` is what
 // `TeamsEnv.seats` holds, the seats no bot is in; `list` is every seat,
-// which the app draws with its list of bots; `dialog` is the window of
-// the step pressed in either, which the app draws beside them. `write`
+// which the app draws with its list of bots where there is one; `more`
+// is the menu that adds one, which the app draws in that list's title
+// row; `dialog` is the window of the step pressed in either, which the
+// app draws beside them. `write`
 // names a seat to open a message to once it is listed. A read that fails
 // says so, and keeps what was last read. `env`, `port` and `org` stay
 // the same across draws.
@@ -24,6 +32,7 @@ export function useTeamSeats(
 ): {
   seats: NonNullable<TeamsEnv["seats"]>;
   list: ReactNode;
+  more: ReactNode;
   dialog: ReactNode;
 } {
   const [seats, setSeats] = useState<Seat[]>();
@@ -117,32 +126,18 @@ export function useTeamSeats(
             ),
         };
 
-  const list = (
+  // An organization with no seat has no list of them, and none shows
+  // while they are unread.
+  const list = (ordered.length > 0 || failed) && (
     <section aria-label={env.t("seat.title")} className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <h2 className="flex-1 text-sm font-semibold">
-          {env.t("seat.title")}
-          {seats && ` ${seats.length}`}
-        </h2>
-        {add && (
-          <Button
-            variant="outline"
-            size="lg"
-            className="px-3 max-md:h-9"
-            onClick={() => add.run()}
-          >
-            {add.label}
-          </Button>
-        )}
-      </div>
+      <h2 className="text-sm font-semibold">
+        {env.t("seat.title")}
+        {seats && ` ${seats.length}`}
+      </h2>
       {failed && (
         <p role="alert" className="text-xs text-danger">
           {failed}
         </p>
-      )}
-      {!seats && !failed && <Rows label={env.t("seat.title")} avatar={false} />}
-      {seats?.length === 0 && (
-        <p className="text-sm text-muted-foreground">{env.t("seat.none")}</p>
       )}
       <ul>
         {ordered.map((seat) => (
@@ -150,6 +145,25 @@ export function useTeamSeats(
         ))}
       </ul>
     </section>
+  );
+  const more = add && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          className="max-md:size-11"
+          aria-label={env.t("seat.more", { name: env.t("seat.title") })}
+        >
+          <EllipsisIcon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-44">
+        <DropdownMenuItem onSelect={() => add.run()}>
+          {add.label}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
   const dialog = (step || short !== undefined) && (
     <SeatsProvider env={env}>
@@ -183,6 +197,7 @@ export function useTeamSeats(
       add,
     },
     list,
+    more,
     dialog,
   };
 }

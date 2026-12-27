@@ -50,6 +50,8 @@ exclude:
   listRemoteWaiting: a phone's notification extension reads with a token of its own (ADR-0447)
   putMyRemoteLeaving: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
   leaveRemote: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  beginChatSignOut: a browser's sign-out on its way to the chat's origin, which the CLI has no part in (ADR-0457)
+  spendChatSignOut: the chat's own server calls it, with a token no CLI holds (ADR-0457)
   streamMyRemoteDevice: a server-sent event stream of sealed envelopes, which only the device opens (ADR-0459)
   tookMyRemoteEnvelopes: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
   sendMyRemoteEnvelope: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)

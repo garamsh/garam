@@ -4,6 +4,9 @@
 
 include ../../tooling/make/go.mk
 
+# The tests read specs/remote-devices, outside the module (go.mk).
+GO_TEST_COUNT := -count=1
+
 .PHONY: ci format lint test build
 
 ci: format lint test build

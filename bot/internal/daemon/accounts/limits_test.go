@@ -32,6 +32,9 @@ func TestClassify_ReadsEachEnginesUsageLimitAndItsReset(t *testing.T) {
 		"claude none":        {"claude-code", "You've hit your usage limit", time.Time{}},
 		"codex duration":     {"codex", "You've hit your usage limit. Upgrade to Pro or try again in 4 days 5 hours 3 minutes.", noon.Add(4*24*time.Hour + 5*time.Hour + 3*time.Minute)},
 		"codex date":         {"codex", "You've hit your usage limit. Try again at Dec 14th, 2026 3:45 PM.", time.Date(2026, 12, 14, 15, 45, 0, 0, time.UTC)},
+		"claude past a week": {"claude-code", "You've hit your usage limit. Try again in 20 days.", noon.Add(7 * 24 * time.Hour)},
+		"codex past a week":  {"codex", "You've hit your usage limit. Try again at Dec 31st, 2026 3:45 PM.", time.Date(2026, 12, 31, 15, 45, 0, 0, time.UTC)},
+		"codex past a month": {"codex", "You've hit your usage limit. Try again in 45 days.", noon.Add(30 * 24 * time.Hour)},
 		"codex code":         {"codex", `{"error":{"type":"usage_limit_reached","resets_in_seconds":100}}`, time.Time{}},
 		"opencode":           {"opencode", "Error: usage limit reached, try again in 2 hours", noon.Add(2 * time.Hour)},
 	} {

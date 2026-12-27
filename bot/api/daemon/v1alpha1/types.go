@@ -258,7 +258,7 @@ type Account struct {
 
 // AccountUsage is one of an account's usage limits (ACCT-9). Since 0.31.0.
 type AccountUsage struct {
-	// Window is UsageFiveHour or UsageWeek.
+	// Window is UsageFiveHour, UsageWeek or UsageMonth.
 	Window string `json:"window"`
 	// Percent is how much of it was used, 0 to 100, absent where the engine named none.
 	Percent *float64 `json:"percent,omitempty"`

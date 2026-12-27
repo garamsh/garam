@@ -52,7 +52,7 @@ export const ACCOUNTS_EVERY = 10_000;
 
 // One usage limit of an account, as the engine last reported it.
 export interface UsageLimit {
-  window: "fiveHour" | "week";
+  window: "fiveHour" | "week" | "month";
   // The share used, 0 to 100, absent where the engine named none.
   percent?: number;
   // The engine refused a request on this limit.
@@ -87,7 +87,7 @@ export const accountLabel = (label: string, t: (word: Word) => string) =>
 export const shownAccount = (account: EngineAccount): ShownAccount => ({
   ...account,
   usage: account.usage?.flatMap(({ window, percent, resetsAt, ...rest }) =>
-    window === "fiveHour" || window === "week"
+    window === "fiveHour" || window === "week" || window === "month"
       ? [
           {
             ...rest,

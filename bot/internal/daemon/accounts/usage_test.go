@@ -43,7 +43,7 @@ func TestUsed_KeepsEachWindowAsItWasLastSaidUntilItBeginsAnew(t *testing.T) {
 	assert.NotContains(t, windows(), WindowWeek)
 
 	assert.False(t, said(Usage{Window: WindowWeek, Percent: percent(90), ResetsAt: at(-time.Minute)}), "a window that ended")
-	assert.False(t, said(Usage{Window: "month", Percent: percent(90)}), "a window that is not known")
+	assert.False(t, said(Usage{Window: "year", Percent: percent(90)}), "a window that is not known")
 	assert.True(t, said(Usage{Window: WindowWeek, Percent: percent(20)}))
 	*now = now.Add(5 * time.Hour)
 	assert.Equal(t, 20.0, *windows()[WindowWeek].Percent)
@@ -62,12 +62,13 @@ func TestUsed_HoldsNoLimitPastItsWindow(t *testing.T) {
 	_, err := s.Used("claude-code", DefaultID, []Usage{
 		{Window: WindowFiveHour, Limited: true, ResetsAt: &never, AsOf: *now},
 		{Window: WindowWeek, Limited: true, ResetsAt: &never, AsOf: *now},
+		{Window: WindowMonth, Limited: true, ResetsAt: &never, AsOf: *now},
 	})
 	require.NoError(t, err)
 	for _, want := range []struct {
 		after time.Duration
 		held  int
-	}{{5*time.Hour - time.Second, 2}, {5 * time.Hour, 1}, {LongestWindow, 0}} {
+	}{{5*time.Hour - time.Second, 3}, {5 * time.Hour, 2}, {UnnamedWindow, 1}, {30 * 24 * time.Hour, 0}} {
 		later := now.Add(want.after)
 		s.now = func() time.Time { return later }
 		list, err := s.List("claude-code")

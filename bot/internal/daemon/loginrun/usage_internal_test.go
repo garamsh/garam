@@ -9,7 +9,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 )
 
-func TestCodexUsage_KeepsTheTwoKnownWindowsOfTheLoginsOwnWorkspace(t *testing.T) {
+func TestCodexUsage_KeepsTheKnownWindowsOfTheLoginsOwnWorkspace(t *testing.T) {
 	percent := func(v float64) *float64 { return &v }
 	at := time.Unix(1798000000, 0).UTC()
 	week := accounts.Usage{Window: accounts.WindowWeek, Percent: percent(17), ResetsAt: &at}
@@ -22,8 +22,12 @@ func TestCodexUsage_KeepsTheTwoKnownWindowsOfTheLoginsOwnWorkspace(t *testing.T)
 			[]accounts.Usage{week, {Window: accounts.WindowFiveHour, Percent: percent(100), Limited: true}},
 		},
 		"one, and one of another length": {
-			`{"accountId":null,"rateLimits":{"primary":{"usedPercent":17,"windowDurationMins":10080,"resetsAt":1798000000},"secondary":{"usedPercent":5,"windowDurationMins":43200,"resetsAt":1}}}`,
+			`{"accountId":null,"rateLimits":{"primary":{"usedPercent":17,"windowDurationMins":10080,"resetsAt":1798000000},"secondary":{"usedPercent":5,"windowDurationMins":1440,"resetsAt":1}}}`,
 			[]accounts.Usage{week},
+		},
+		"a free account's thirty days": {
+			`{"rateLimits":{"primary":{"usedPercent":17,"windowDurationMins":43200,"resetsAt":1798000000},"secondary":null}}`,
+			[]accounts.Usage{{Window: accounts.WindowMonth, Percent: percent(17), ResetsAt: &at}},
 		},
 		"one of no length":     {`{"rateLimits":{"primary":{"usedPercent":17,"windowDurationMins":null,"resetsAt":1798000000},"secondary":null}}`, nil},
 		"another workspace's":  {`{"accountId":"v","rateLimits":{"primary":{"usedPercent":17,"windowDurationMins":10080,"resetsAt":1798000000}}}`, nil},

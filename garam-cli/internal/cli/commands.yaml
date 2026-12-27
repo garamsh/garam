@@ -21,6 +21,7 @@ exclude:
   getMyDeletion: only a browser session may call it (ADR-0420)
   requestMyDeletion: only a browser session may call it (ADR-0420)
   cancelMyDeletion: only a browser session may call it (ADR-0420)
+  makeCoworkDraftKey: only a browser session may call it (garam-server ADR-0440)
   checkIamPolicy: an editor asks it as a person types a policy, and a save answers the same refusals (ADR-0438)
   tryIamPolicy: an editor asks it about a policy being typed, which no command holds (ADR-0441)
   watchBot: a server-sent event stream the console renders, not an answer a command prints

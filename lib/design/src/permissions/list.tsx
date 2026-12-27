@@ -455,7 +455,7 @@ export function RuleList({
                   <tr
                     key={rule.id}
                     className={cn(
-                      "relative h-10 border-b last:border-b-0 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:py-2",
+                      "relative h-10 border-b last:border-b-0 max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:py-2",
                       chosen.has(rule.id) && "bg-primary/5",
                     )}
                   >

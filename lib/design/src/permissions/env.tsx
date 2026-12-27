@@ -11,6 +11,8 @@ export interface PermissionsEnv {
   label: (what: "action" | "key" | "kind", id: string) => string;
   // A failed call in the app's words.
   why: (error: unknown) => string;
+  // The reader's language, for dates; the browser's where absent.
+  locale?: string;
 }
 
 const EnvContext = createContext<PermissionsEnv | null>(null);

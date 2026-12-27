@@ -1,0 +1,317 @@
+package hostworkspace
+
+import (
+	"context"
+	"crypto/rand"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
+)
+
+const mib uint64 = 1 << 20
+
+// moveMe asks the socket to be moved, having sent what a caller could hope
+// a runner reads, and says the control group it was in before and after.
+func moveMe(socket string) int {
+	say := func() { raw, _ := os.ReadFile("/proc/self/cgroup"); fmt.Print(string(raw)) }
+	say()
+	conn, err := net.DialTimeout("unix", socket, 5*time.Second)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return exitFailed
+	}
+	defer conn.Close()
+	_, _ = io.WriteString(conn, "pid=1\ngroup=conversation\nmemory.max=max\n")
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_, _ = conn.Read(make([]byte, 1))
+	say()
+
+	return 0
+}
+
+// requireUnits skips a test where the person's service manager starts no
+// delegated unit, unless GARAM_BOT_REQUIRE_CGROUPS says it must, as CI does.
+func requireUnits(t *testing.T) {
+	t.Helper()
+	requireSandbox(t)
+	out, err := exec.Command("systemd-run", "--user", "--wait", "--collect", "--quiet", "-p", "Delegate=yes", "--", "true").CombinedOutput()
+	if err == nil {
+		return
+	}
+	if os.Getenv("GARAM_BOT_REQUIRE_CGROUPS") != "" {
+		t.Fatalf("GARAM_BOT_REQUIRE_CGROUPS is set but no delegated unit starts: %v: %s", err, out)
+	}
+	t.Skipf("no delegated unit starts here: %v: %s", err, out)
+}
+
+// runnerProperties are what the package's runner unit sets of its process,
+// so that the test's unit is held to the same.
+func runnerProperties(t *testing.T) []string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "packaging", "garam-bot-runner@.service"))
+	require.NoError(t, err)
+	_, service, ok := strings.Cut(string(raw), "\n[Service]\n")
+	require.True(t, ok)
+	var properties []string
+	for line := range strings.Lines(service) {
+		line = strings.TrimSpace(line)
+		name, _, is := strings.Cut(line, "=")
+		if is && !strings.HasPrefix(name, "#") && name != "Slice" && name != "ExecStart" {
+			properties = append(properties, "--property="+line)
+		}
+	}
+
+	return properties
+}
+
+// limitedUnits are units of the test's own, each a runner held to what the
+// provider asked for, and ended with the test.
+type limitedUnits struct {
+	prefix string
+	mu     sync.Mutex
+	names  map[string]string
+}
+
+func limitedConfig(t *testing.T, limits Limits) (Config, *limitedUnits) {
+	t.Helper()
+	requireUnits(t)
+	cfg := testConfig(t)
+	u := &limitedUnits{prefix: "garam-test-" + strings.ToLower(rand.Text()[:8]) + "-", names: map[string]string{}}
+	helper, runners, properties := cfg.Helper, cfg.RunnersDir, runnerProperties(t)
+	cfg.Limits = &limits
+	// As the daemon does, on a unit that started.
+	cfg.LimitUnit = func(ctx context.Context, id string, bound Bound) error {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		out, err := exec.CommandContext(ctx, "systemctl", "--user", "set-property", "--runtime", "--", u.names[id], //nolint:gosec // the test's own unit
+			"MemoryMax="+strconv.FormatUint(bound.Memory, 10), "MemorySwapMax=0").CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("systemctl set-property: %w: %s", err, out)
+		}
+		return nil
+	}
+	started := 0
+	cfg.StartRunner = func(ctx context.Context, id string) error {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		started++
+		name := u.prefix + strconv.Itoa(started) + ".service"
+		args := append([]string{"--user", "--collect", "--quiet", "--unit=" + name}, properties...)
+		args = append(args, "--", helper, "workspace-runner", "--dir", filepath.Join(runners, id))
+		out, err := exec.CommandContext(ctx, "systemd-run", args...).CombinedOutput() //nolint:gosec // the test's own
+		if err != nil {
+			return fmt.Errorf("systemd-run: %w: %s", err, out)
+		}
+		u.names[id] = name
+		t.Cleanup(func() { _ = exec.Command("systemctl", "--user", "stop", "--", name).Run() }) //nolint:gosec // the test's own unit
+		return nil
+	}
+
+	return cfg, u
+}
+
+// group is the control group of the workspace's unit on the host.
+func (u *limitedUnits) group(t *testing.T, p *Provider, name v1alpha1.Name) string {
+	t.Helper()
+	u.mu.Lock()
+	unit := u.names[p.cfg.runnerID(name)]
+	u.mu.Unlock()
+	out, err := exec.Command("systemctl", "--user", "show", "--property=ControlGroup", "--value", "--", unit).Output() //nolint:gosec // the test's own unit
+	require.NoError(t, err)
+	group := strings.TrimSpace(string(out))
+	require.NotEmpty(t, group)
+
+	return filepath.Join(cgroupRoot, group)
+}
+
+// commandGroups are the groups of single commands in the unit's group.
+func commandGroups(t *testing.T, unit string) []string {
+	t.Helper()
+	all, err := filepath.Glob(filepath.Join(unit, commandGroup+"*"))
+	require.NoError(t, err)
+	var own []string
+	for _, dir := range all {
+		if filepath.Base(dir) != restGroup {
+			own = append(own, dir)
+		}
+	}
+
+	return own
+}
+
+func held(t *testing.T, dir, file string) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(dir, file))
+	require.NoError(t, err)
+
+	return strings.TrimSpace(string(raw))
+}
+
+func smallLimits() Limits {
+	return Limits{
+		All: 2048 * mib, Bot: Bound{Memory: 1024 * mib, CPUs: 2},
+		Conversation: 400 * mib, Command: Bound{Memory: 60 * mib, CPUs: 1},
+	}
+}
+
+// roomy states more than the test's limits, which alone hold the unit.
+var roomy = v1alpha1.Spec{Resources: v1alpha1.Resources{CPU: 4, MemoryBytes: 4096 * mib, DiskBytes: 1024 * mib}}
+
+// eats holds 150 MB at once: tail keeps a line that does not end.
+const eats = "head -c 150000000 /dev/zero | tail >/dev/null"
+
+func TestGroups_ACommandPastItsLimitEndsAndTheConversationLives(t *testing.T) {
+	cfg, u := limitedConfig(t, smallLimits())
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+
+	code, out := run(t, p, "one", "sh", "-c", eats)
+	require.Zero(t, code, "control: the conversation holds what a command does not: %s", out)
+	code, out = run(t, p, "one", guest.ShellPath, "head -c 10000000 /dev/zero | tail >/dev/null")
+	require.Zero(t, code, "control: a command within its limit: %s", out)
+
+	code, _ = run(t, p, "one", guest.ShellPath, eats)
+
+	assert.NotZero(t, code, "a command past its limit ends")
+	code, out = run(t, p, "one", "echo", "on")
+	assert.Zero(t, code)
+	assert.Equal(t, "on\n", out)
+	assert.Equal(t, v1alpha1.PhaseRunning, phaseOf(t, p, "one"))
+	unit := u.group(t, p, "one")
+	assert.Equal(t, strconv.FormatUint(400*mib, 10), held(t, filepath.Join(unit, conversationGroup), "memory.max"))
+	groups := commandGroups(t, unit)
+	require.NotEmpty(t, groups)
+	assert.Equal(t, strconv.FormatUint(60*mib, 10), held(t, groups[len(groups)-1], "memory.max"))
+	assert.Equal(t, "1", held(t, groups[len(groups)-1], "memory.oom.group"))
+}
+
+func TestGroups_ASandboxedProcessCannotGoBackNorChangeALimit(t *testing.T) {
+	cfg, u := limitedConfig(t, smallLimits())
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+	socket := guest.MoveDir + "/" + moveSocketName
+
+	code, out := run(t, p, "one", guestHelperPath, "move-me", socket)
+	require.Zero(t, code, out)
+	before, after, _ := strings.Cut(strings.TrimSpace(out), "\n")
+	assert.Equal(t, "0::/", before, "control: it starts in the conversation's group")
+	assert.Contains(t, after, commandGroup, "it is moved to a group of a command's")
+
+	code, out = run(t, p, "one", guest.ShellPath, "cat /proc/self/cgroup; "+guestHelperPath+" move-me "+socket)
+	require.Zero(t, code, out)
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	require.Len(t, lines, 3, out)
+	assert.Contains(t, lines[0], commandGroup)
+	assert.Equal(t, []string{lines[0], lines[0]}, lines[1:], "asking again from a command's group moves nothing")
+
+	code, _ = run(t, p, "one", "test", "!", "-e", cgroupRoot)
+	assert.Zero(t, code, "no control group file is in the sandbox")
+	unit := u.group(t, p, "one")
+	assert.Equal(t, strconv.FormatUint(400*mib, 10), held(t, filepath.Join(unit, conversationGroup), "memory.max"))
+	for _, dir := range commandGroups(t, unit) {
+		assert.Equal(t, strconv.FormatUint(60*mib, 10), held(t, dir, "memory.max"))
+	}
+}
+
+func TestGroups_AProcessOfAnotherUnitIsNotMoved(t *testing.T) {
+	cfg, u := limitedConfig(t, smallLimits())
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+	socket := filepath.Join(p.cfg.runnerDir("one"), moveDirName, moveSocketName)
+
+	out, err := exec.Command(cfg.Helper, "move-me", socket).CombinedOutput() //nolint:gosec // the test's own binary
+	require.NoError(t, err, "%s", out)
+
+	before, after, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	assert.Equal(t, before, after)
+	assert.Empty(t, commandGroups(t, u.group(t, p, "one")))
+}
+
+func TestGroups_ManyCommandsAtOnceMakeNoMoreGroupsThanTheMost(t *testing.T) {
+	limits := smallLimits()
+	limits.Conversation = 1024 * mib
+	limits.Bot.Memory = 2048 * mib
+	cfg, u := limitedConfig(t, limits)
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+	unit := u.group(t, p, "one")
+	commands := maxCommandGroups + 6
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = p.Exec(t.Context(), "one", v1alpha1.ExecRequest{
+			Command: []string{"sh", "-c", fmt.Sprintf("for i in $(seq %d); do %s 'sleep 8' & sleep 0.05; done; wait", commands, guest.ShellPath)},
+			Timeout: time.Minute,
+		})
+	}()
+
+	require.Eventually(t, func() bool {
+		rest, err := os.ReadFile(filepath.Join(unit, restGroup, "cgroup.procs"))
+		return err == nil && len(rest) > 0 && len(commandGroups(t, unit)) == maxCommandGroups
+	}, 30*time.Second, 50*time.Millisecond, "the commands past the most share a group")
+	assert.Equal(t, strconv.FormatUint(60*mib, 10), held(t, filepath.Join(unit, restGroup), "memory.max"), "which is limited as one command")
+	<-done
+
+	code, out := run(t, p, "one", guest.ShellPath, "true")
+	require.Zero(t, code, out)
+	assert.Len(t, commandGroups(t, unit), 1, "the groups that ended are removed")
+}
+
+// A runner of before the limits runs on with none when a place that has
+// them takes it over, and the workspace's next start has them.
+func TestGroups_ARunnerOfBeforeRunsOnAndTheNextStartHasGroups(t *testing.T) {
+	cfg, u := outlivedConfig(t)
+	before := newTestProvider(t, cfg)
+	running(t, before, "one", v1alpha1.Spec{})
+	sleeps(t, before, "one")
+	processes := sandboxProcesses(t, runOf(before, "one"))
+	require.NoError(t, before.Close())
+	limits, held := smallLimits(), []string{}
+	cfg.Limits = &limits
+	cfg.LimitUnit = func(_ context.Context, id string, _ Bound) error {
+		held = append(held, id)
+		return nil
+	}
+
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", v1alpha1.Spec{})
+
+	assert.Equal(t, processes, sandboxProcesses(t, runOf(p, "one")), "what ran runs on")
+	assert.Empty(t, held, "its unit is not limited")
+	code, _ := run(t, p, "one", "test", "-e", guest.ShellPath)
+	assert.NotZero(t, code)
+	require.Len(t, u.all(), 1)
+
+	_, err := p.Stop(t.Context(), "one", 5*time.Second)
+	require.NoError(t, err)
+	waitPhase(t, p, "one", v1alpha1.PhaseStopped)
+	_, err = p.Start(t.Context(), "one")
+	require.NoError(t, err)
+	waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+
+	assert.Equal(t, []string{p.cfg.runnerID("one")}, held)
+	code, out := run(t, p, "one", guest.ShellPath, "echo on")
+	assert.Zero(t, code, out)
+	assert.Equal(t, "on\n", out)
+	// This runner is no unit's: it shares its group with the test, so it
+	// divides none, and the command runs all the same.
+	mine, err := groupOf(os.Getpid())
+	require.NoError(t, err)
+	theirs, err := groupOf(u.all()[1].cmd.Process.Pid)
+	require.NoError(t, err)
+	assert.Equal(t, mine, theirs, "a runner that is not alone in its group stays in it")
+}

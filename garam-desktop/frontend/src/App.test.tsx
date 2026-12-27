@@ -909,3 +909,19 @@ test("keeps the screens shown before the account was read", async () => {
   fireEvent.keyDown(document.body, { key: "ArrowLeft", altKey: true });
   await waitFor(() => expect(heading()).toBe(bots));
 });
+
+// An update starts the daemon anew under a window already reading it.
+test("reads the engines again after the daemon's next answer", async () => {
+  vi.useFakeTimers();
+  const engines = vi
+    .fn<Core["engines"]>()
+    .mockRejectedValue(new Error("daemon down"));
+  render(<App core={{ ...coreOf(async () => [bot("helper")]), engines }} />);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getByRole("alert").textContent).toContain("daemon down");
+
+  engines.mockResolvedValue([]);
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+  expect(screen.queryByRole("alert")).toBeNull();
+});

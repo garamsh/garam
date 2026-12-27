@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { sizeOf } from "@garam/design/cowork/files/size";
 import {
@@ -17,6 +17,7 @@ import {
 } from "@garam/design/ui/alert-dialog";
 import { Button } from "@garam/design/ui/button";
 
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
 import type { Core, LeftFolder } from "../core/place";
@@ -51,11 +52,14 @@ export function LeftFolders({
               () => undefined,
             );
         },
-        () => setUnread(true),
+        () => {
+          setUnread(true);
+          return false;
+        },
       ),
     [core],
   );
-  useEffect(() => void read(), [read]);
+  useDaemonRead(read);
   const remove = (folder: LeftFolder, permanent: boolean) => {
     const { uid } = folder;
     setWorking(uid);

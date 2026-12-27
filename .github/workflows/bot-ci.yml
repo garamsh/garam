@@ -164,6 +164,14 @@ jobs:
           fi
           unzip -q "$zip" -d "$RUNNER_TEMP/browser"
           echo "GARAM_BOT_BROWSER=$RUNNER_TEMP/browser/chrome-headless-shell-linux64/chrome-headless-shell" >>"$GITHUB_ENV"
+      # The limits of a bot on the PC (garam ADR-0469) are held by control
+      # groups of the person's user manager, which this account has only
+      # once it lingers. GARAM_BOT_REQUIRE_CGROUPS below has the tests of
+      # pkg/hostworkspace fail rather than skip where no unit can be had.
+      - run: |
+          sudo loginctl enable-linger "$USER"
+          sudo systemctl start "user@$(id -u).service"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >>"$GITHUB_ENV"
       # The runner is not root, so the user-namespace cases in `make ci`
       # take the unprivileged NoNetwork path (ADR 0010), and on a contributor's
       # host that refuses the clone they skip. Here a refusal would leave the
@@ -172,6 +180,7 @@ jobs:
       - run: make ci
         env:
           GARAM_BOT_REQUIRE_USERNS: "1"
+          GARAM_BOT_REQUIRE_CGROUPS: "1"
       # The real Claude Code, at the version the Makefile pins, on a login folder
       # in the host sandbox this job set up, against a stand-in of its provider:
       # no login or key is needed (bot ADR 0109).

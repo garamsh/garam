@@ -31,6 +31,8 @@ export const rulesKo: Record<keyof typeof rulesEn, string> = {
   "permissions.rules.col.name": "이름",
   "permissions.rules.col.effect": "효과",
   "permissions.rules.col.origin": "출처",
+  "permissions.rules.col.changed": "수정일",
+  "permissions.rules.changed.now": "방금",
   "permissions.rules.allow": "허용",
   "permissions.rules.block": "차단",
   "permissions.rules.draft": "초안",

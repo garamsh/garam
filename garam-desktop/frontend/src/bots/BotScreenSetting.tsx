@@ -1,8 +1,9 @@
 import { useHanded } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
-import { useEffect, useId, useState } from "react";
+import { useId, useState, useCallback } from "react";
 
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
 import type { BotSettings, Core } from "../core/place";
@@ -38,15 +39,25 @@ export function BotScreenSetting({
   const switchId = useId();
   const hostsId = useId();
 
-  useEffect(() => {
-    core
-      .readBot(bot)
-      .then(setDeclared, (error: unknown) =>
-        setFailure(
-          t("screen.settingReadFailed", { reason: message(error, t) }),
-        ),
-      );
-  }, [core, bot]);
+  const read = useCallback(
+    (current: () => boolean) =>
+      core.readBot(bot).then(
+        (found) => {
+          if (!current()) return;
+          setDeclared(found);
+          setFailure(undefined);
+        },
+        (error: unknown) => {
+          if (current())
+            setFailure(
+              t("screen.settingReadFailed", { reason: message(error, t) }),
+            );
+          return false;
+        },
+      ),
+    [core, bot],
+  );
+  useDaemonRead(read);
 
   const save = () => {
     if (!declared) return;

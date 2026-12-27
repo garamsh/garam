@@ -1,5 +1,6 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState, useCallback } from "react";
 
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { AskDialog } from "./AskDialog";
 import { useT } from "../i18n";
@@ -57,18 +58,49 @@ export function EngineSetting({
   const id = useId();
   const hint = useId();
 
-  useEffect(() => {
-    core.readBot(name).then(setDeclared, (error: unknown) => {
-      setUnread(message(error));
-    });
-    // Without the catalog the bot's own engine still shows.
-    core.engines().then(setCatalog, () => setCatalog([]));
-    core.login().then(
-      (answer) => setLoginEngine(answer.login?.harness),
-      // The bot's own engine still shows; there is none to add to it.
-      () => setLoginEngine(undefined),
-    );
-  }, [core, name]);
+  const read = useCallback(
+    async (current: () => boolean) => {
+      const answered = await Promise.all([
+        core.readBot(name).then(
+          (bot) => {
+            if (!current()) return true;
+            setDeclared(bot);
+            setUnread(undefined);
+            return true;
+          },
+          (error: unknown) => {
+            if (current()) setUnread(message(error));
+            return false;
+          },
+        ),
+        // Without the catalog the bot's own engine still shows.
+        core.engines().then(
+          (list) => {
+            if (current()) setCatalog(list);
+            return true;
+          },
+          () => {
+            if (current()) setCatalog([]);
+            return false;
+          },
+        ),
+        // The bot's own engine still shows; there is none to add to it.
+        core.login().then(
+          (answer) => {
+            if (current()) setLoginEngine(answer.login?.harness);
+            return true;
+          },
+          () => {
+            if (current()) setLoginEngine(undefined);
+            return false;
+          },
+        ),
+      ]);
+      return answered.every(Boolean);
+    },
+    [core, name],
+  );
+  useDaemonRead(read);
 
   const save = async (harness: string) => {
     setSaving(true);

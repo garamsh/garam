@@ -795,3 +795,38 @@ func TestBefore_ARunIsOfTheVersionBeforeWhileTheProgramIsOnTrial(t *testing.T) {
 	assert.False(t, runs(before))
 	assert.Equal(t, "1.0", runOf(p, "one").made.Version)
 }
+
+// The restart of a runner's unit ends the runner of before, which the limit
+// of the next one must not reach, and what a Bot is held to is what somebody
+// chose.
+func TestStart_LimitsTheUnitOnceItsRunnerStarted(t *testing.T) {
+	cfg, _ := outlivedConfig(t)
+	limits := PCLimits(32<<30, 12)
+	cfg.Limits = &limits
+	cfg.Chosen = func(v1alpha1.Spec) v1alpha1.Resources { return v1alpha1.Resources{CPU: 1} }
+	var mu sync.Mutex
+	var did []string
+	var held Bound
+	start := cfg.StartRunner
+	cfg.StartRunner = func(ctx context.Context, id string) error {
+		mu.Lock()
+		did = append(did, "start")
+		mu.Unlock()
+
+		return start(ctx, id)
+	}
+	cfg.LimitUnit = func(_ context.Context, _ string, bound Bound) error {
+		mu.Lock()
+		defer mu.Unlock()
+		did, held = append(did, "limit"), bound
+
+		return nil
+	}
+
+	running(t, newTestProvider(t, cfg), "one", v1alpha1.Spec{})
+
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Equal(t, []string{"start", "limit"}, did)
+	assert.Equal(t, Bound{Memory: 8 << 30, CPUs: 1}, held)
+}

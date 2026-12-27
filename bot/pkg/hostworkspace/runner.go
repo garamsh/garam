@@ -93,7 +93,25 @@ type runnerLaunch struct {
 	TaskEnd hostText `json:"taskEnd,omitempty"`
 	// Egress is nil for a sandbox that sends nothing out.
 	Egress *runnerEgress `json:"egress,omitempty"`
+	// Groups is nil for a sandbox whose processes are all one group. A
+	// runner of a program before it makes none.
+	Groups *runnerGroups `json:"groups,omitempty"`
 }
+
+// runnerGroups is what a runner holds its conversation and each command to
+// (garam ADR-0469 decision 6), in bytes and CPUs.
+type runnerGroups struct {
+	Conversation uint64 `json:"conversation"`
+	Command      uint64 `json:"command"`
+	CommandCPUs  int    `json:"commandCPUs"`
+}
+
+// The folder of the socket commands are moved through, in the runner's
+// folder, and the socket's name.
+const (
+	moveDirName    = "move"
+	moveSocketName = "move.sock"
+)
 
 // runnerMade is what a run was made from, which its runner keeps for a provider that takes it over.
 type runnerMade struct {

@@ -305,7 +305,7 @@ void main() {
 
   // Whether the entry in another's place comes among those that are asked
   // for, or only as the whole list is read.
-  for (final among in [true, false])
+  for (final among in [true, false]) {
     test('a list that parted is never claimed (among new: $among)', () async {
       final forks = (_vectors['cases']! as List<Object?>)
           .cast<Map<String, Object?>>()
@@ -335,6 +335,7 @@ void main() {
       expect((await follower().follow())!.standing, Standing.forked);
       expect(garam.asked, isEmpty);
     });
+  }
 
   test('a claim is signed by the identity key of the phone', () async {
     keep(_entries.length);

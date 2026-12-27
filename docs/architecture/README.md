@@ -3360,4 +3360,4 @@ ADRs:
   — on a PC, a bot's conversation and each command of its engine have
   limits of their own on memory and CPU, held by the user manager; a new
   command waits for room, and short of memory a command is ended first;
-  accepted, not built
+  accepted, built in part

@@ -10,6 +10,7 @@ import {
   usableWith,
   useModelWords,
 } from "../bots/botModels";
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
 import { usePolled } from "../lib/usePolled";
@@ -56,9 +57,15 @@ export function ModelSetting({
   const [failure, setFailure] = useState<string>();
   const hint = useId();
 
-  useEffect(() => {
-    core.engines().then(setCatalog, () => setCatalog([]));
-  }, [core]);
+  const readCatalog = useCallback(
+    () =>
+      core.engines().then(setCatalog, () => {
+        setCatalog([]);
+        return false;
+      }),
+    [core],
+  );
+  useDaemonRead(readCatalog);
   // Read again and again: a key given beside the chat changes both.
   const read = useCallback(
     () =>

@@ -148,3 +148,25 @@ describe("the permission rules", () => {
     expect(screen.getByRole("button", { name: "r50" })).toBeTruthy();
   });
 });
+
+describe("when a rule was changed", () => {
+  test("stands newest first, saying who changed it", async () => {
+    open([
+      rule("older", { changed: { at: "2026-01-05T00:00:00Z" } }),
+      rule("newer", {
+        changed: { at: "2026-03-05T00:00:00Z", by: "Sam" },
+      }),
+    ]);
+
+    expect(await screen.findByText(/, Sam$/)).toBeTruthy();
+    expect(names()).toEqual(["newer", "older"]);
+  });
+
+  test("is no column where the app is not told", async () => {
+    open([rule("b"), rule("a")]);
+
+    expect(await screen.findByRole("button", { name: "a" })).toBeTruthy();
+    expect(screen.queryByText("rules.col.changed")).toBeNull();
+    expect(names()).toEqual(["a", "b"]);
+  });
+});

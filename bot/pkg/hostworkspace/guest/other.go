@@ -4,6 +4,7 @@ package guest
 
 import (
 	"errors"
+	"fmt"
 	"io"
 )
 
@@ -18,3 +19,11 @@ func serve([]string) error { return errLinuxOnly }
 func run([]string) error { return errLinuxOnly }
 
 func folders(string, io.Reader, io.Writer) error { return errLinuxOnly }
+
+// Shell is what a sandbox on Linux puts before a command; elsewhere it
+// runs none.
+func Shell(_ []string, stderr io.Writer) int {
+	fmt.Fprintln(stderr, errLinuxOnly)
+
+	return 1
+}

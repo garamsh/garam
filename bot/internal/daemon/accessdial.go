@@ -292,6 +292,9 @@ func (s *accessServer) report(ctx context.Context) {
 	for _, name := range slices.Sorted(maps.Keys(s.providers)) {
 		call, cancel := context.WithTimeout(ctx, s.providerTimeout)
 		provider := v1alpha1.Provider{Name: name, Ready: true}
+		if unlimited := s.providers[name].Unlimited; unlimited != nil {
+			provider.Unlimited = unlimited()
+		}
 		if _, err := s.providers[name].Provider.List(call); err != nil {
 			s.log.Warn("the workspace provider does not answer", "provider", name, "error", err)
 			provider.Ready, provider.Message = false, "the provider does not answer"

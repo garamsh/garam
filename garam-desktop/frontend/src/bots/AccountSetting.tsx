@@ -1,6 +1,7 @@
 import { Button } from "@garam/design/ui/button";
-import { useEffect, useState } from "react";
+import { useState, useCallback } from "react";
 
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { accountName, useAccounts } from "../auth/accounts";
 import { useT } from "../i18n";
@@ -19,10 +20,12 @@ export function AccountSetting({ core, bot }: { core: Core; bot: Bot }) {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    // The model's row says why a bot could not be read.
-    core.readBot(name).then(setDeclared, () => {});
-  }, [core, name]);
+  // The model's row says why a bot could not be read.
+  const read = useCallback(
+    () => core.readBot(name).then(setDeclared, () => false),
+    [core, name],
+  );
+  useDaemonRead(read);
 
   const harness = declared?.settings.definition.harness ?? "";
   const answer = engines[harness]?.answer;

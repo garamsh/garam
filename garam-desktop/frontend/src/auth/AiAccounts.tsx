@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@garam/design/ui/alert-dialog";
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { dayClock } from "../lib/dayClock";
 import { Badge } from "@garam/design/ui/badge";
 import { SettingsSwitch } from "@garam/design/settings/frame";
@@ -108,9 +109,12 @@ export function AiAccounts({ core }: { core: Core }) {
       ),
     [core],
   );
-  useEffect(() => {
-    void readCatalog();
-  }, [readCatalog]);
+  // Nothing comes back where the catalog was not read.
+  const readShown = useCallback(
+    async () => (await readCatalog()) !== undefined,
+    [readCatalog],
+  );
+  useDaemonRead(readShown);
   // An engine installed since is signed in afresh: what a sign-in said
   // before is dropped.
   const check = async (harness: string) => {

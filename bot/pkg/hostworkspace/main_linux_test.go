@@ -27,6 +27,9 @@ import (
 // TestMain lets the test binary be the sandbox's guest helper, as garam-bot is in a place, and a
 // workspace's client of the egress proxy.
 func TestMain(m *testing.M) {
+	if os.Args[0] == guest.ShellPath {
+		os.Exit(guest.Shell(os.Args[1:], os.Stderr))
+	}
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "sandbox-guest":
@@ -43,6 +46,8 @@ func TestMain(m *testing.M) {
 			os.Exit(egressConnect(os.Args[2]))
 		case "egress-get":
 			os.Exit(egressGet(os.Args[2]))
+		case "move-me":
+			os.Exit(moveMe(os.Args[2]))
 		case "unix-connect":
 			os.Exit(unixConnect(os.Args[2]))
 		case "key-calls":

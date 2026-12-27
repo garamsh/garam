@@ -274,7 +274,7 @@ export const toMarkdown = (
 // order. Past a size where that costs too much, the first match after
 // the last one is taken instead.
 const LARGE = 4_000_000;
-function commonLines(a: string[], b: string[]): Map<number, number> {
+export function commonLines(a: string[], b: string[]): Map<number, number> {
   const pairs = new Map<number, number>();
   let start = 0;
   let endA = a.length;

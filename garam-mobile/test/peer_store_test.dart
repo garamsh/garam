@@ -1,0 +1,132 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/host/link/peer_state.dart';
+import 'package:garam_remote/garam_remote.dart';
+
+final _peer = Hash.read('B' * 42 + 'A');
+final _other = Hash.read('C' * 42 + 'A');
+
+void main() {
+  late Directory directory;
+  late FilePeerStore store;
+
+  setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({'other': 'kept'});
+    directory = await Directory.systemTemp.createTemp('peers');
+    addTearDown(() => directory.delete(recursive: true));
+    store = FilePeerStore(() async => directory);
+  });
+
+  PeerState state() => PeerState(
+    own: _other,
+    marks: const Marks(through: 1, known: 2),
+    rows: [Row(2, until: 1, id: RandomId.random())],
+    next: const {EnvelopeClass.kept: 3},
+    lastAt: 4,
+    waiting: [
+      Waiting(
+        number: 2,
+        id: RandomId.random(),
+        name: 'chat.write',
+        data: {'text': '안녕하세요'},
+        tried: true,
+      ),
+    ],
+    inbox: [
+      Received(
+        number: 1,
+        at: 2,
+        id: RandomId.random(),
+        name: 'receipt',
+        answers: RandomId.random(),
+        data: {'outcome': 'received'},
+      ),
+    ],
+    confirmed: [_peer],
+    keyDocument: Signed(utf8.encode('document'), utf8.encode('signature')),
+  );
+
+  Future<void> write(Hash peer, PeerState state) =>
+      store.write(peer, state, since: store.cleared);
+
+  File file(Hash peer) => File('${directory.path}/${peer.text}');
+
+  test('what was written is what is read', () async {
+    final written = state();
+
+    await write(_peer, written);
+
+    expect((await store.read(_peer))!.json, written.json);
+    expect(await store.read(_other), isNull);
+  });
+
+  test('a file holds none of its words', () async {
+    await write(_peer, state());
+
+    final bytes = await file(_peer).readAsBytes();
+    expect(latin1.decode(bytes), isNot(contains('chat.write')));
+    expect(directory.listSync(), hasLength(1));
+  });
+
+  test('a file that was changed is not read as new', () async {
+    await write(_peer, state());
+    final bytes = await file(_peer).readAsBytes();
+    bytes.last ^= 1;
+    await file(_peer).writeAsBytes(bytes);
+
+    await expectLater(store.read(_peer), throwsA(isA<StateLost>()));
+  });
+
+  test('a file put in another PC\'s place is not read', () async {
+    await write(_peer, state());
+    await file(_peer).copy(file(_other).path);
+
+    await expectLater(store.read(_other), throwsA(isA<StateLost>()));
+  });
+
+  test('a file whose key is gone is not read as new', () async {
+    await write(_peer, state());
+    await const FlutterSecureStorage().delete(key: 'peer-key');
+
+    await expectLater(store.read(_peer), throwsA(isA<StateLost>()));
+  });
+
+  test('a write that cannot be stored throws and keeps the last', () async {
+    final first = state();
+    await write(_peer, first);
+    // Where the new file would be written is taken.
+    await Directory('${file(_peer).path}.half').create();
+
+    await expectLater(
+      write(_peer, state()),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect((await store.read(_peer))!.json, first.json);
+  });
+
+  test('clearing forgets every PC and the key', () async {
+    await write(_peer, state());
+    await write(_other, state());
+
+    await store.clear();
+
+    expect(directory.listSync(), isEmpty);
+    expect(await const FlutterSecureStorage().readAll(), {'other': 'kept'});
+  });
+
+  test('nothing begun before a clear is written after it', () async {
+    final since = store.cleared;
+    final written = state();
+    final clearing = FilePeerStore(() async => directory).clear();
+
+    await expectLater(
+      store.write(_peer, written, since: since),
+      throwsA(isA<StateForgotten>()),
+    );
+    await clearing;
+    expect(directory.listSync(), isEmpty);
+  });
+}

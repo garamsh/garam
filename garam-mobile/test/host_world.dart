@@ -19,14 +19,25 @@ class MemoryPeerStore implements PeerStore {
   /// Set, the next write stores nothing.
   var fails = false;
 
+  /// Set, the next read of that PC fails.
+  Hash? unreadable;
+
+  @override
+  var cleared = 0;
+
   @override
   Future<PeerState?> read(Hash peer) async {
+    if (unreadable == peer) {
+      unreadable = null;
+      throw const StateLost();
+    }
     final json = kept[peer];
     return json == null ? null : PeerState.read(json);
   }
 
   @override
-  Future<void> write(Hash peer, PeerState state) async {
+  Future<void> write(Hash peer, PeerState state, {required int since}) async {
+    if (since != cleared) throw const StateForgotten();
     if (fails) {
       fails = false;
       throw StateError('not stored');
@@ -35,7 +46,10 @@ class MemoryPeerStore implements PeerStore {
   }
 
   @override
-  Future<void> clear() async => kept.clear();
+  Future<void> clear() async {
+    cleared++;
+    kept.clear();
+  }
 }
 
 /// A key that the lock can hold back.
@@ -51,11 +65,19 @@ class LockableKey implements AgreementKey {
   late final ReadAgreementKey _key;
   var locked = false;
 
+  /// Run as the key is used.
+  void Function()? opening;
+
+  Uint8List get privateKey => _made.privateKey;
+
   @override
   Uint8List get publicKey => _key.publicKey;
 
   @override
-  Future<Uint8List?> agree(Uint8List peer) => _key.agree(peer);
+  Future<Uint8List?> agree(Uint8List peer) {
+    opening?.call();
+    return _key.agree(peer);
+  }
 }
 
 class _Own {
@@ -118,6 +140,18 @@ class HostWorld {
   /// Set, garam takes nothing.
   var down = false;
 
+  /// Set, garam's answer to an envelope is lost.
+  var unanswered = false;
+
+  /// Each takes so long to be given to garam, the first given first.
+  final delays = <Duration>[];
+
+  /// How often the list was asked to be followed.
+  var follows = 0;
+
+  /// The words that ended, and whether the PC may have them.
+  final arrived = <bool>[];
+
   /// Run as an envelope is given to garam.
   void Function()? posting;
 
@@ -129,21 +163,34 @@ class HostWorld {
     await phone.make();
     await pc.make();
     list = await DeviceList.begin(account, wall, pc.device, pc.approval);
+    await _add(phone);
+  }
+
+  /// The PC allows [device].
+  Future<void> _add(_Own device) async {
     final scan = AsListed(
       list: list,
       device: pc.device,
       identity: pc.identity,
-      adds: Kind.phone,
+      adds: device.kind,
     ).beginScan(_moment);
     final shown = await AsNew(
       account: account,
-      device: phone.device,
-      identity: phone.identity,
+      device: device.device,
+      identity: device.identity,
     ).showCode(scan.approvalId, _moment);
     final answer = await scan
         .scan(shown.next.code, _moment)
         .offer(shown.own, _moment);
     list.take(await list.signAdd(answer.newcomer, _moment, pc.approval));
+  }
+
+  /// Another PC that has bots, now listed.
+  Future<Hash> addPc() async {
+    final other = _Own(Kind.pc, '다른 PC');
+    await other.make();
+    await _add(other);
+    return other.device.id;
   }
 
   Hash get host => pc.device.id;
@@ -159,10 +206,16 @@ class HostWorld {
     now: () => now,
     post: (envelope) async {
       posting?.call();
-      if (down) throw const FormatException('not reached');
+      if (delays.isNotEmpty) await Future<void>.delayed(delays.removeAt(0));
+      if (down) throw const NotTaken();
       posted.add(envelope);
+      if (unanswered) throw const FormatException('no answer');
     },
-    onEnded: (to, word) => ended.add(word.name),
+    follow: () async => follows++,
+    onEnded: (to, word, {required mayHaveArrived}) {
+      ended.add(word.name);
+      arrived.add(mayHaveArrived);
+    },
   );
 
   /// The receiving key of the PC that opens what was given to it, by the
@@ -177,6 +230,17 @@ class HostWorld {
     list: list,
     key: (number, suite) => number == 1 ? pc.receiving : keys[number],
     numbers: (from) => _numbers,
+  ).open(envelope, now, (taken) async {});
+
+  Uint8List get hostKey => pc.receiving.privateKey;
+
+  /// Opens [envelope] as a PC that keeps nothing does.
+  Future<Taken> reread(Envelope envelope) => Recipient(
+    account: account,
+    self: host,
+    list: list,
+    key: (number, suite) => pc.receiving,
+    numbers: (from) => Numbers(),
   ).open(envelope, now, (taken) async {});
 
   /// The words the PC reads of what was given to it since it last looked.
@@ -197,6 +261,7 @@ class HostWorld {
     int? number,
     RandomId? answers,
     int received = 0,
+    Hash? listed,
   }) async {
     final given = number ?? (_next[envelopeClass] ?? 0) + 1;
     _next[envelopeClass] = given;
@@ -208,7 +273,7 @@ class HostWorld {
         envelopeClass: envelopeClass,
         from: host,
         key: 1,
-        list: list.newest,
+        list: listed ?? list.newest,
         number: given,
         suite: 1,
         to: phone.device.id,

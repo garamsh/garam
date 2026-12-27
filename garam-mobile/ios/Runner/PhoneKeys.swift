@@ -37,10 +37,27 @@ enum PhoneKeys {
       }
   }
 
+  // For what the app keeps of each PC (lib/host/link/peer_state.dart),
+  // left out of every backup.
+  private static func stateDirectory() throws -> String {
+    var directory = try FileManager.default.url(
+      for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+    ).appendingPathComponent("peers", isDirectory: true)
+    try FileManager.default.createDirectory(
+      at: directory, withIntermediateDirectories: true,
+      attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try directory.setResourceValues(values)
+    return directory.path
+  }
+
   private static func handle(_ method: String, _ arguments: [String: Any]) throws -> Any? {
     func bytes(_ name: String) -> Data { (arguments[name] as! FlutterStandardTypedData).data }
     func number() -> String { String(arguments["number"] as! Int) }
     switch method {
+    case "stateDirectory":
+      return try stateDirectory()
     case "begin":
       try begin()
     case "own":

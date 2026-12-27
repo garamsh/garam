@@ -1,4 +1,3 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/host/link/exchange.dart';
 import 'package:garam_mobile/host/link/peer_state.dart';
@@ -86,14 +85,9 @@ void main() {
     'a word garam did not take is given later, and none before it',
     () async {
       world.down = true;
-      await expectLater(
-        exchange.write(world.host, 'chat.write', data: _write('하나')),
-        throwsA(anything),
-      );
-      await expectLater(
-        exchange.write(world.host, 'chat.write', data: _write('둘')),
-        throwsA(anything),
-      );
+      await exchange.write(world.host, 'chat.write', data: _write('하나'));
+      await exchange.write(world.host, 'chat.write', data: _write('둘'));
+      expect(world.posted, isEmpty);
       world.down = false;
 
       await exchange.flush(world.host);
@@ -210,10 +204,7 @@ void main() {
 
   test('a word that ended is told and not given', () async {
     world.down = true;
-    await expectLater(
-      exchange.write(world.host, 'chat.write', data: _write()),
-      throwsA(anything),
-    );
+    await exchange.write(world.host, 'chat.write', data: _write());
     world.down = false;
     world.now += EnvelopeClass.kept.lasts.inMilliseconds;
 
@@ -227,10 +218,7 @@ void main() {
   test('a clock that had been wrong gives waiting words a new end', () async {
     world.now = wall + const Duration(days: 30).inMilliseconds;
     world.down = true;
-    await expectLater(
-      exchange.write(world.host, 'chat.write', data: _write()),
-      throwsA(anything),
-    );
+    await exchange.write(world.host, 'chat.write', data: _write());
     world
       ..down = false
       ..now = wall;
@@ -273,24 +261,239 @@ void main() {
     );
   });
 
-  test('what is kept of a PC is written whole and can be forgotten', () async {
-    FlutterSecureStorage.setMockInitialValues({'other': 'kept'});
-    final store = SecurePeerStore();
-    final state = PeerState(
-      marks: const Marks(through: 1, known: 2),
-      rows: [Row(2, until: wall, id: RandomId.random())],
-      next: const {EnvelopeClass.kept: 3},
-      lastAt: wall,
-      waiting: [Waiting(number: 2, id: RandomId.random(), name: 'chat.write')],
-      confirmed: [world.list.newest],
-      keyDocument: world.pc.device.keyDocument,
+  test('a word a PC left stays until it is said to be done', () async {
+    final sent = await exchange.write(world.host, 'chat.write', data: _write());
+    final envelope = await world.from(
+      'receipt',
+      data: {'outcome': 'refused', 'reason': 'too_late'},
+      answers: sent,
+    );
+    final heard = (await exchange.take(envelope))!;
+    expect((heard.number, heard.envelopeClass), (1, EnvelopeClass.kept));
+
+    // The app ended before acting on it, and the PC sends it again.
+    final again = world.exchange();
+    expect(await again.take(envelope), isNull);
+    final left = (await again.unhandled(world.host)).single;
+    expect(left.word.id, heard.word.id);
+    expect(left.word.answers, sent);
+    expect(left.word.data, {'outcome': 'refused', 'reason': 'too_late'});
+    expect(left.at, heard.at);
+
+    await again.done(world.host, left.word.id);
+    expect(await world.exchange().unhandled(world.host), isEmpty);
+  });
+
+  test('a word is stored before the PC is told it came', () async {
+    var stored = -1;
+    world.posting = () => stored =
+        (world.store.kept[world.host]!['inbox']! as List<Object?>).length;
+
+    await exchange.take(
+      await world.from(
+        'receipt',
+        data: {'outcome': 'received'},
+        answers: RandomId.random(),
+      ),
     );
 
-    await store.write(world.host, state);
-    expect((await store.read(world.host))!.json, state.json);
-    await store.clear();
+    expect(stored, 1);
+  });
 
-    expect(await store.read(world.host), isNull);
-    expect(await const FlutterSecureStorage().read(key: 'other'), 'kept');
+  test('what another ID of the phone kept is not taken up', () async {
+    world.down = true;
+    await exchange.write(world.host, 'chat.write', data: _write());
+    world.down = false;
+    // As a phone approved anew would find what the old one left.
+    world.store.kept[world.host]!['own'] = world.host.text;
+
+    final again = world.exchange();
+    await again.flush(world.host);
+
+    expect(world.posted, isEmpty);
+    expect(await again.waiting(world.host), isEmpty);
+  });
+
+  test('nothing is written once the phone was forgotten', () async {
+    await exchange.write(world.host, 'chat.write', data: _write());
+    world.posted.clear();
+
+    await world.store.clear();
+
+    await expectLater(
+      exchange.say(world.host, 'view.open', data: {}),
+      throwsA(isA<StateForgotten>()),
+    );
+    await expectLater(
+      exchange.take(await world.from('list.confirmed', data: _entry(world))),
+      throwsA(isA<StateForgotten>()),
+    );
+    expect(world.store.kept, isEmpty);
+    expect(world.posted, isEmpty);
+  });
+
+  test('a read that failed is tried again', () async {
+    world.store.unreadable = world.host;
+
+    await expectLater(exchange.waiting(world.host), throwsA(isA<StateLost>()));
+
+    expect(await exchange.waiting(world.host), isEmpty);
+  });
+
+  test(
+    'words said at once reach garam in the order of their numbers',
+    () async {
+      world.delays.addAll(const [Duration(milliseconds: 40), Duration.zero]);
+
+      await Future.wait([
+        exchange.say(world.host, 'view.open', data: {}),
+        exchange.say(world.host, 'view.open', data: {}),
+      ]);
+
+      expect(
+        [for (final one in world.posted) (await world.open(one)).head.number],
+        [1, 2],
+      );
+    },
+  );
+
+  test('what only a PC says is not said by the phone', () async {
+    await expectLater(
+      exchange.say(world.host, 'list.confirmed', data: _entry(world)),
+      throwsA(isA<Refusal>()),
+    );
+    await expectLater(
+      exchange.write(world.host, 'list.confirmed', data: _entry(world)),
+      throwsA(isA<Refusal>()),
+    );
+
+    expect(world.posted, isEmpty);
+    expect(await exchange.waiting(world.host), isEmpty);
+  });
+
+  test('a PC whose state cannot be read stops no other PC', () async {
+    world.store.unreadable = await world.addPc();
+
+    final heard = await exchange.take(
+      await world.from('list.confirmed', data: _entry(world)),
+    );
+
+    expect(heard!.word.name, 'list.confirmed');
+  });
+
+  test('a word that could never be sent is not kept', () async {
+    await expectLater(
+      exchange.write(
+        world.host,
+        'chat.write',
+        // Fits with the smallest of the numbers beside it alone.
+        data: _write('a' * (64 * 1024 - 4 - 150)),
+      ),
+      throwsA(Refusal.size),
+    );
+    await expectLater(
+      exchange.write(world.host, 'receipt', data: {'outcome': 'received'}),
+      throwsA(Refusal.word),
+    );
+
+    expect(await exchange.waiting(world.host), isEmpty);
+  });
+
+  test('a word garam never had is said not to have arrived', () async {
+    world.down = true;
+    await exchange.write(world.host, 'chat.write', data: _write());
+    world.now += EnvelopeClass.kept.lasts.inMilliseconds;
+
+    await exchange.flush(world.host);
+
+    expect(world.arrived, [false]);
+  });
+
+  test('a word whose answer was lost may have arrived', () async {
+    world.unanswered = true;
+    await exchange.write(world.host, 'chat.write', data: _write());
+    // Refused at the next try, which says nothing of the first.
+    world
+      ..unanswered = false
+      ..down = true;
+    await expectLater(exchange.flush(world.host), throwsA(isA<NotTaken>()));
+    world.now += EnvelopeClass.kept.lasts.inMilliseconds;
+
+    await exchange.flush(world.host);
+
+    expect(world.arrived, [true]);
+  });
+
+  test('nothing is sealed again for the key the PC says it lacks', () async {
+    await exchange.write(world.host, 'chat.write', data: _write());
+    world.posted.clear();
+    final held = world.pc.device.keyDocument;
+
+    await exchange.take(
+      await world.from(
+        'resend',
+        data: {
+          'numbers': [1],
+          'oldKey': 1,
+          'keyDocument': held.json,
+        },
+        envelopeClass: EnvelopeClass.live,
+      ),
+    );
+
+    expect(world.posted, isEmpty);
+  });
+
+  test('a key document that did not change gives nothing again', () async {
+    await exchange.write(world.host, 'chat.write', data: _write());
+    world.posted.clear();
+
+    await exchange.take(
+      await world.from(
+        'resend',
+        data: {'oldKey': 9, 'keyDocument': world.pc.device.keyDocument.json},
+        envelopeClass: EnvelopeClass.live,
+      ),
+    );
+
+    expect(world.posted, isEmpty);
+  });
+
+  test('an entry that is not here is followed to, and looked for', () async {
+    final envelope = await world.from(
+      'list.confirmed',
+      data: _entry(world),
+      listed: Hash.read('A' * 43),
+    );
+
+    await expectLater(exchange.take(envelope), throwsA(Refusal.listUnknown));
+
+    expect(world.follows, 1);
+  });
+
+  test('a refused envelope is left where it may yet be taken', () {
+    expect(mayPass(Refusal.clock), isTrue);
+    expect(mayPass(Refusal.listUnknown), isTrue);
+    expect(mayPass(Refusal.key), isTrue);
+    expect(mayPass(Refusal.seen), isFalse);
+    expect(mayPass(Refusal.sender), isFalse);
+  });
+
+  test('a PC removed as its envelope is opened is not heard', () async {
+    final envelope = await world.from('list.confirmed', data: _entry(world));
+    final remove = await world.list.signRemove(
+      world.host,
+      wall,
+      world.host,
+      world.pc.approval,
+    );
+    // Removed after the take began, and before it commits.
+    // As a list that was taken again is another object.
+    final next = DeviceList.read(account, world.list.entries)..take(remove);
+    world.phone.receiving.opening = () => world.list = next;
+
+    await expectLater(exchange.take(envelope), throwsA(Refusal.sender));
+
+    expect(world.store.kept, isEmpty);
   });
 }

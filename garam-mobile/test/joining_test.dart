@@ -326,11 +326,15 @@ void main() {
   late _Keys keys;
   late _Store store;
   late Duration running;
+  // How many keys had been made each time what was kept of the PCs was
+  // deleted.
+  final forgotten = <int>[];
 
   Joining joining() => Joining(
     relay: Relay(garam.call),
     store: store,
     keys: keys,
+    forgetPeers: () async => forgotten.add(keys.made.length),
     name: '휴대폰',
     now: () async => _moment(running),
     pause: Duration.zero,
@@ -369,6 +373,17 @@ void main() {
     expect(ask.pcName, '작업실 노트북');
     expect(garam.parts, isEmpty);
     expect(store.kept, isNull);
+  });
+
+  test('new keys are made only once the old PCs are forgotten', () async {
+    forgotten.clear();
+    final ask = await joining().read(pc.showing.next.code);
+    expect(forgotten, isEmpty);
+
+    await ask.connect();
+
+    expect(forgotten, [0]);
+    expect(keys.made, hasLength(1));
   });
 
   test('connecting joins the list and keeps it', () async {
@@ -690,6 +705,7 @@ void main() {
       relay: Relay(garam.call),
       store: store,
       keys: keys,
+      forgetPeers: () async {},
       name: '휴대폰',
       now: () async => _moment(running),
       timer: (length, over) {
@@ -710,6 +726,7 @@ void main() {
       relay: Relay(garam.call),
       store: store,
       keys: keys,
+      forgetPeers: () async {},
       name: '휴대폰',
       now: () async => _moment(running),
       pause: const Duration(hours: 1),

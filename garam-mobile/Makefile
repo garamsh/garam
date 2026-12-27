@@ -53,9 +53,18 @@ lint:
 	test "$$n" -gt 0 || { echo 'lint: nothing to lint' >&2; exit 1; }
 	flutter analyze
 
+# What the app gives garam, which test/exchange_go_test.dart writes.
+SEALED := $(CURDIR)/build/sealed.json
+
 # `flutter test` prints its count and fails where test/ holds no test.
+# lib/remote then opens what the app sealed. `go test` passes where -run
+# names no test, so its own line is looked for.
 test:
+	rm -f $(SEALED)
 	flutter test
+	cd ../lib/remote && go test -count=1 -v . \
+		-run '^TestOpen_WhatAnotherImplementationSealed$$' -sealed=$(SEALED) \
+		| tee /dev/stderr | grep '^--- PASS: ' >/dev/null
 
 # The colour tokens, from lib/design's stylesheet and the desktop's.
 gen:

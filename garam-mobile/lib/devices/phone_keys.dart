@@ -3,6 +3,8 @@
 /// decision 7, ADR-0470): PhoneKeys.swift and PhoneKeys.kt.
 library;
 
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:garam_remote/garam_remote.dart';
 
@@ -111,6 +113,10 @@ class PhoneKeys {
   });
 
   Future<void> destroy() => _inTurn(() => _call<void>('destroy'));
+
+  /// The directory of the app for what no backup takes, beside the keys.
+  static Future<Directory> stateDirectory() async =>
+      Directory((await _call<String>('stateDirectory'))!);
 
   /// The system makes the key and keeps it where it can agree with it,
   /// and otherwise it is made here and handed over to be stored.

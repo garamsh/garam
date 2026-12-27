@@ -17,6 +17,7 @@ import 'phone_joining.dart';
 import 'phone_keys.dart';
 import 'phone_scanner.dart';
 import 'relay.dart';
+import 'remote_build.dart';
 
 class PhoneLink implements LinkPort {
   PhoneLink({required ApiCall call, required String name})
@@ -24,6 +25,7 @@ class PhoneLink implements LinkPort {
         relay: Relay(call),
         store: SecureListStore(),
         keys: const PhoneJoiningKeys(),
+        forgetPeers: phonePeers().clear,
         name: name,
         now: phoneMoment,
       );

@@ -12,13 +12,16 @@ import 'phone_keys.dart';
 
 const remoteBuilt = bool.fromEnvironment('GARAM_REMOTE');
 
+/// What the phone keeps of each PC.
+PeerStore phonePeers() => FilePeerStore(PhoneKeys.stateDirectory);
+
 /// Forgets what this phone keeps as one of an account's devices: its keys,
 /// whoever's they are, the list, and what it marked and kept for each PC.
 Future<void> forgetPhone() async {
   try {
     await forgetList(SecureListStore(), const PhoneKeys('').destroy);
   } finally {
-    await SecurePeerStore().clear();
+    await phonePeers().clear();
   }
 }
 

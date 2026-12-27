@@ -73,6 +73,7 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
 
     private fun handle(call: MethodCall, answer: Answer) {
         when (call.method) {
+            "stateDirectory" -> answer.success(stateDirectory())
             "begin" -> answer.success(begin())
             "own" -> answer.success(own(call.argument<String>("account")!!))
             "owner" -> answer.success(owner.takeIf { it.exists() }?.readText())
@@ -127,6 +128,15 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
             setUnlockedDeviceRequired(true)
         }
         return this
+    }
+
+    // For what the app keeps of each PC (lib/host/link/peer_state.dart).
+    private fun stateDirectory(): String {
+        val directory = File(activity.noBackupFilesDir, "peers")
+        if (!directory.isDirectory && !directory.mkdirs()) {
+            throw Refused("key", "the state directory was not made")
+        }
+        return directory.path
     }
 
     private fun begin(): Nothing? {

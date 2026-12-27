@@ -303,8 +303,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		}
 		return "", nil
 	}
+	hereAlone := KeptHere(registrations.Standing, parts.Seats)
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
-		message.WithRegistrar(applications), message.WithEngines(runs),
+		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone),
 		// Only a bot of this PC that no organization registered and that
 		// runs isolated wakes and is woken (ADR-0450 decisions 6 and 8).
 		message.WithWaking(func(ctx context.Context, bot string) (bool, error) {
@@ -443,6 +444,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		bottool.WithSkillFinder(offers),
 		bottool.WithRemotes(registered.Remote),
 		bottool.WithLeftMemory(registered.LeftAtGaram),
+		bottool.WithKeptHere(hereAlone),
 	}
 	if apps != nil {
 		toolOptions = append(toolOptions, bottool.WithAppConnections(appConnections{binder: apps}))

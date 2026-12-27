@@ -72,11 +72,11 @@ function port(
   return fake satisfies SkillsPort;
 }
 
-function show(of: SkillsPort, open?: string) {
+function show(of: SkillsPort, open?: string, browse?: () => void) {
   const to = { show: vi.fn(), openPage: vi.fn() };
   render(
     <SkillsProvider env={env}>
-      <SkillsSettings port={of} org="o1" open={open} {...to} />
+      <SkillsSettings port={of} org="o1" open={open} browse={browse} {...to} />
     </SkillsProvider>,
   );
   return to;
@@ -94,12 +94,24 @@ describe("the list", () => {
   test("says that there is none, and makes one and opens its page", async () => {
     const of = port([]);
     const to = show(of);
-    await screen.findByText("skills.none");
+    await screen.findByText("skills.none.title");
     await press("skills.new");
     await userEvent.type(screen.getByRole("textbox"), " refunds ");
     await press("skills.create");
     expect(of.create).toHaveBeenCalledWith("o1", "refunds");
     await waitFor(() => expect(to.openPage).toHaveBeenCalledWith("new"));
+  });
+
+  test("offers browsing beside making where there is none", async () => {
+    const browse = vi.fn();
+    show(port([]), undefined, browse);
+    await press("library.browse");
+    expect(browse).toHaveBeenCalled();
+    // One button makes a skill: the head's gives way to the box's.
+    expect(screen.getAllByRole("button", { name: "skills.new" })).toHaveLength(
+      1,
+    );
+    expect(screen.getByText("skills.none.how")).toBeTruthy();
   });
 
   test("says who gets each, and switches only applied ones", async () => {
@@ -155,7 +167,7 @@ describe("the list", () => {
       }),
     );
     await screen.findByText("skills.failed offline");
-    expect(screen.queryByText("skills.none")).toBeNull();
+    expect(screen.queryByText("skills.none.title")).toBeNull();
     await button("skills.retry");
   });
 });

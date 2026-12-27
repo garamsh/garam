@@ -115,3 +115,18 @@ func TestDeliver_AWaitOfABotNoLongerWokenWakesNobody(t *testing.T) {
 
 	assert.Empty(t, h.wakes(t, "mira"))
 }
+
+func TestAddWait_CarriesWhereTheTurnBeganToItsWake(t *testing.T) {
+	h, start := working(t)
+	require.NoError(t, h.MarkTurn(t.Context(), "mira", start.ID, message.MarkAway))
+	_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+	h.later = time.Hour + time.Minute
+	h.deliver(t)
+
+	wakes := h.wakes(t, "mira")
+	require.Len(t, wakes, 1)
+	assert.Equal(t, message.MarkAway, h.marksOf(t, wakes[0].ID))
+}

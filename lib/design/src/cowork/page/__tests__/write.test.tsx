@@ -741,6 +741,7 @@ describe("a page brought to another state while a write is out", () => {
     );
     const { result } = await open(port);
     act(() => result.current.setTitle("T"));
+    act(() => void result.current.saved());
     act(() =>
       result.current.setBlocks([line("a", "one, by me"), line("b", "two")]),
     );

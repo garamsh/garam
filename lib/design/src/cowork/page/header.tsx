@@ -15,7 +15,9 @@ import type { Keeping, Refusal } from "../port/port";
 import { MenuEntries } from "./menu-entries";
 import { keyLabel, type MoreItem, trashEntry } from "./more";
 
-export type SaveState = "saved" | "saving" | "conflict" | Refusal;
+// "waiting" is written and not kept yet, of which nothing is said:
+// "saving" is that going on for long.
+export type SaveState = "saved" | "waiting" | "saving" | "conflict" | Refusal;
 
 // The top of a page keeps the few things that have no place in the
 // text, always in sight: where the page is, who else is here, whether it
@@ -75,13 +77,14 @@ export function PageHeader({
   const { t } = useT();
   const name = useName();
   const design = useDesign();
-  const unkept = save !== "saved" && save !== "saving";
-  const draft = save !== "saved" && kept ? ` · ${t(`draft.${kept}`)}` : "";
-  const said = `${t(`save.${save}`)}${draft}`;
+  const quiet = save === "waiting" ? "saved" : save;
+  const unkept = quiet !== "saved" && quiet !== "saving";
+  const draft = quiet !== "saved" && kept ? ` · ${t(`draft.${kept}`)}` : "";
+  const said = `${t(`save.${quiet}`)}${draft}`;
   // Where the words are on this computer, that says more than why the
   // server did not take them; the whole of it stays in the title.
   const short =
-    kept === "kept" && (save === "offline" || save === "failed")
+    kept === "kept" && (quiet === "offline" || quiet === "failed")
       ? `${t("save.failed")}${draft}`
       : said;
   // One line, the title giving way, except in a column as narrow as a

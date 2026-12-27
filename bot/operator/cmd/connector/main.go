@@ -292,7 +292,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	announced := &announcedCapabilities{}
 	gate := capgate.New(announced.read, log)
 	bots := workspacekube.Bots{
-		Reader: objects.Reader(), Claims: objects, Release: o.releaseNamespace + "/" + o.releaseName,
+		Reader: objects.Reader(), Claims: objects.CachedClaims(), Release: o.releaseNamespace + "/" + o.releaseName,
 	}
 	if garamOn {
 		bots.Record = func() string { return principals.record }

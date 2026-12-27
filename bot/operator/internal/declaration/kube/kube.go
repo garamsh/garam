@@ -1,5 +1,5 @@
 // Package kube is the declaration domain's Objects over a Kubernetes API server: reads from a cache of
-// the watched namespaces alone, and writes under one field manager.
+// the watched namespaces alone, a pass's claims read live, and writes under one field manager.
 package kube
 
 import (
@@ -40,8 +40,9 @@ const FieldManager = "garam-connector"
 type Objects struct {
 	cache  cache.Cache
 	client client.Client
-	// direct reads the declared kinds' definitions from the API server, by name and metadata alone: they
-	// are cluster-scoped, and the cache holds the watched namespaces alone.
+	// direct reads from the API server: the claims a pass decides from, and the declared kinds'
+	// definitions, by name and metadata alone, which are cluster-scoped and so in no cache of the watched
+	// namespaces.
 	direct  client.Reader
 	changed chan struct{}
 	// namespaces are the watched namespaces, the only ones written to.
@@ -93,7 +94,7 @@ func New(cfg *rest.Config, namespaces []string) (*Objects, error) {
 	}
 	direct, err := client.New(cfg, client.Options{Scheme: scheme})
 	if err != nil {
-		return nil, fmt.Errorf("build the Kubernetes client of the definitions: %w", err)
+		return nil, fmt.Errorf("build the Kubernetes client of the live reads: %w", err)
 	}
 	return &Objects{cache: objects, client: c, direct: direct, changed: make(chan struct{}, 1), namespaces: watched}, nil
 }
@@ -258,9 +259,30 @@ func trustPolicyContent(spec connection.TrustPolicySpec) (map[string]any, error)
 	return content, nil
 }
 
+// Claim reads namespace's claim from the API server. A pass acts on what a declaration names, and a
+// declaration can arrive before the cache has seen its namespace's claim removed (CLAIM-2).
 func (o *Objects) Claim(ctx context.Context, namespace string) (string, bool, error) {
+	if !o.namespaces[namespace] {
+		return "", false, fmt.Errorf("read the claim of %s: %w", namespace, ErrNotWatched)
+	}
+	return claimOf(ctx, o.direct, namespace)
+}
+
+// CachedClaims reads each watched namespace's claim from the cache Start runs, for a caller that reads it
+// on every request.
+func (o *Objects) CachedClaims() CachedClaims { return CachedClaims{reader: o.client} }
+
+// CachedClaims is the claims as the cache holds them, which follows the API server.
+type CachedClaims struct{ reader client.Reader }
+
+// Claim reads namespace's claim from the cache.
+func (c CachedClaims) Claim(ctx context.Context, namespace string) (string, bool, error) {
+	return claimOf(ctx, c.reader, namespace)
+}
+
+func claimOf(ctx context.Context, reader client.Reader, namespace string) (string, bool, error) {
 	var claim coordinationv1.Lease
-	err := o.client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: declaration.ClaimName}, &claim)
+	err := reader.Get(ctx, client.ObjectKey{Namespace: namespace, Name: declaration.ClaimName}, &claim)
 	switch {
 	case apierrors.IsNotFound(err):
 		return "", false, nil

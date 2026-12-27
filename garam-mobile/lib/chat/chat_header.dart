@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../design/back_arrow.dart';
 import '../design/bot_avatar.dart';
 import '../design/icons.dart';
 import '../design/measures.dart';
@@ -17,12 +18,8 @@ class ChatHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final words = Words.of(context);
     final palette = paletteOf(context);
     final chat = this.chat;
-    final back = Theme.of(context).platform == TargetPlatform.iOS
-        ? LineIcon.chevronBack
-        : LineIcon.arrowBack;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: ChatHeaderMeasures.maxTextScale,
       child: Container(
@@ -38,24 +35,7 @@ class ChatHeader extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Semantics(
-              container: true,
-              button: true,
-              label: words.back,
-              child: InkResponse(
-                onTap: () => Navigator.of(context).maybePop(),
-                child: SizedBox.square(
-                  dimension: ChatHeaderMeasures.button,
-                  child: Center(
-                    child: Line(
-                      back,
-                      size: ChatHeaderMeasures.icon,
-                      color: palette.foreground,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            const BackArrow(),
             if (chat != null) ...[
               BotAvatar(
                 look: chat.look,

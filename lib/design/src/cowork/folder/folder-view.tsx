@@ -59,6 +59,7 @@ export function useKind(items: Page[]) {
 
 export function Cards({
   items,
+  counts,
   fresh,
   done,
   actions,
@@ -66,6 +67,8 @@ export function Cards({
   choose,
 }: {
   items: Page[];
+  // How many pages each of them holds, of those the person may read.
+  counts: Record<string, number>;
   fresh?: string;
   done: () => void;
   actions: CollectionActions;
@@ -81,6 +84,7 @@ export function Cards({
         <Card
           key={item.id}
           item={item}
+          holds={counts[item.id]}
           editing={fresh === item.id}
           done={done}
           actions={actions}

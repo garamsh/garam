@@ -109,7 +109,7 @@ func (s *Store) CommentNotices(_ context.Context, who string) ([]document.TaskNo
 	out := []document.TaskNotice{}
 	memory := s.reservedID("memory")
 	for _, p := range s.pages {
-		if p.Reserved != "" || s.within(p, memory) || s.trashed(p) {
+		if p.Reserved != "" || isTemplate(p) || s.within(p, memory) || s.trashed(p) {
 			continue
 		}
 		c, err := s.load(p.ID)

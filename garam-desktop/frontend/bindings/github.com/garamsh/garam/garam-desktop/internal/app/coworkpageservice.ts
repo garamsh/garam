@@ -147,7 +147,7 @@ export function Revert(space: string, id: string, version: number, under: boolea
 }
 
 /**
- * SaveTemplate makes a template of an organization's page.
+ * SaveTemplate makes a template of a page of space.
  */
 export function SaveTemplate(space: string, id: string): $CancellablePromise<document$0.CoworkPage> {
     return $Call.ByID(2826667986, space, id);
@@ -176,8 +176,8 @@ export function SetValues(space: string, id: string, values: { [_ in string]?: j
 }
 
 /**
- * StartTemplate makes a page of an organization from a template, under
- * parent after the sibling after.
+ * StartTemplate makes a page of space from a template, under parent
+ * after the sibling after.
  */
 export function StartTemplate(space: string, template: string, parent: string, after: string): $CancellablePromise<document$0.CoworkPage> {
     return $Call.ByID(2876833181, space, template, parent, after);
@@ -191,8 +191,8 @@ export function TakeBack(space: string, id: string, who: string, since: number):
 }
 
 /**
- * Templates answers the templates of an organization the person may
- * read, without their bodies. The person's own space keeps none yet.
+ * Templates answers the templates of space the person may read, without
+ * their bodies.
  */
 export function Templates(space: string): $CancellablePromise<document$0.CoworkPage[] | null> {
     return $Call.ByID(218796776, space);

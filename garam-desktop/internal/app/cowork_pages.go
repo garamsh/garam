@@ -32,6 +32,9 @@ type PageStore interface {
 	QueryPageView(ctx context.Context, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error)
 	CreateFolder(ctx context.Context, author, parent, after string) (document.CoworkPage, error)
 	SearchPages(ctx context.Context, under, query string) ([]document.CoworkPage, error)
+	Templates(ctx context.Context) ([]document.CoworkPage, error)
+	SaveTemplate(ctx context.Context, author, id string) (document.CoworkPage, error)
+	StartTemplate(ctx context.Context, author, template, parent, after string) (document.CoworkPage, error)
 	// Locked is why the Cowork takes no writing, nil where it is open,
 	// Unlock asks the keychain for its key again, and Damaged names the
 	// files that did not open.
@@ -205,30 +208,34 @@ func (s *CoworkPageService) Create(ctx context.Context, space, parent, after str
 	})
 }
 
-// Templates answers the templates of an organization the person may
-// read, without their bodies. The person's own space keeps none yet.
+// Templates answers the templates of space the person may read, without
+// their bodies.
 func (s *CoworkPageService) Templates(ctx context.Context, space string) ([]document.CoworkPage, error) {
 	if space == "" {
-		return []document.CoworkPage{}, nil
+		return s.own.Templates(ctx)
 	}
 	return s.orgs.OrgTemplates(ctx, space)
 }
 
-// SaveTemplate makes a template of an organization's page.
+// SaveTemplate makes a template of a page of space.
 func (s *CoworkPageService) SaveTemplate(ctx context.Context, space, id string) (document.CoworkPage, error) {
-	if space == "" {
-		return document.CoworkPage{}, cowork.ErrTemplate
+	if space != "" {
+		return s.orgs.OrgSaveTemplate(ctx, space, id)
 	}
-	return s.orgs.OrgSaveTemplate(ctx, space, id)
+	return s.written(func() (document.CoworkPage, error) {
+		return s.own.SaveTemplate(ctx, participant.OwnerID, id)
+	})
 }
 
-// StartTemplate makes a page of an organization from a template, under
-// parent after the sibling after.
+// StartTemplate makes a page of space from a template, under parent
+// after the sibling after.
 func (s *CoworkPageService) StartTemplate(ctx context.Context, space, template, parent, after string) (document.CoworkPage, error) {
-	if space == "" {
-		return document.CoworkPage{}, cowork.ErrTemplate
+	if space != "" {
+		return s.orgs.OrgStartTemplate(ctx, space, template, parent, after)
 	}
-	return s.orgs.OrgStartTemplate(ctx, space, template, parent, after)
+	return s.written(func() (document.CoworkPage, error) {
+		return s.own.StartTemplate(ctx, participant.OwnerID, template, parent, after)
+	})
 }
 
 // CreateFolder makes a blank folder under parent, the top where empty,

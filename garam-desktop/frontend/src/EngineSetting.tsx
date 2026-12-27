@@ -12,13 +12,14 @@ import {
   type Engine,
   SignInKind,
 } from "./place";
-import { SIGNS_IN } from "./accounts";
+import { SIGNS_IN, unready } from "./accounts";
 
 // The owner of the place's own Bot, the one the app may write.
 const OWN = "cluster";
 
 // What an engine of the catalog still lacks before a bot can run on it.
 function lack(engine: Engine, signedIn: boolean): Word | "" {
+  if (unready(engine)) return "engine.preparing";
   if (!engine.installed) {
     return engine.elsewhere ? "engine.unusable" : "engine.notInstalled";
   }
@@ -29,7 +30,7 @@ function lack(engine: Engine, signedIn: boolean): Word | "" {
 }
 
 // The engine a bot runs on, and the choice of another among the core's
-// catalog, those this PC can run. With nothing else to pick, it is only
+// catalog, those this PC can run and a bot can be made on. With nothing else to pick, it is only
 // shown. A change restarts the bot, so it is asked about first.
 export function EngineSetting({
   core,
@@ -158,7 +159,10 @@ export function EngineSetting({
                     <option
                       key={engine.id}
                       value={engine.id}
-                      disabled={!engine.installed && engine.id !== current}
+                      disabled={
+                        (!engine.installed || unready(engine)) &&
+                        engine.id !== current
+                      }
                     >
                       {missing && engine.id !== current
                         ? t("engine.option", {

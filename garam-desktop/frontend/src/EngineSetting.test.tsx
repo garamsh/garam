@@ -119,14 +119,28 @@ test("lists every engine of the catalog and what each lacks", async () => {
     "Claude Code",
     "Codex",
     "opencode (not installed)",
-    "Antigravity (not installed)",
-    "pi (not installed)",
+    "Antigravity (not ready yet)",
+    "pi (not ready yet)",
   ]);
   const disabled = screen
     .getAllByRole<HTMLOptionElement>("option")
     .filter((option) => option.disabled)
     .map((option) => option.value);
   expect(disabled).toEqual(["opencode", "antigravity", "pi"]);
+});
+
+test("offers no engine the catalog names no host for, installed or not", async () => {
+  const engines = async () =>
+    catalog.map((each) => ({ ...each, installed: true }));
+  await open(fake(botSettings(), { engines }).core);
+
+  const off = screen
+    .getAllByRole<HTMLOptionElement>("option")
+    .filter((option) => option.disabled);
+  expect(off.map((option) => option.textContent)).toEqual([
+    "Antigravity (not ready yet)",
+    "pi (not ready yet)",
+  ]);
 });
 
 test("marks Claude Code not signed in where the place has no login", async () => {

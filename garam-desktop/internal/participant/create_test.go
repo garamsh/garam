@@ -282,10 +282,8 @@ func TestCreateBot_RefusesABotOnAnEngineWithNoHostsWhenGivenNone(t *testing.T) {
 // The page sends no hosts where the owner named none, so an engine the
 // catalog gives none cannot make a bot.
 func TestCreateBot_EveryEngineMakesABotWithNoHostsNamed(t *testing.T) {
-	// The engines whose hosts nothing here can name: the daemon runs
-	// no pi, and antigravity's login is in a keyring no workspace sees
-	// (garam#2635).
-	unnamed := map[string]bool{"pi": true, "antigravity": true}
+	// An engine with no hosts is one the app offers no bot on, by the
+	// same fact.
 	for _, one := range engine.NewService(noCommands{}, nil).List(t.Context()) {
 		t.Run(one.ID, func(t *testing.T) {
 			daemon := &bots{held: map[string]bool{}}
@@ -294,7 +292,7 @@ func TestCreateBot_EveryEngineMakesABotWithNoHostsNamed(t *testing.T) {
 			_, err := s.CreateBot(t.Context(),
 				participant.NewBot{Name: "Mira", Harness: one.ID})
 
-			if unnamed[one.ID] {
+			if len(one.Hosts) == 0 {
 				assert.ErrorIs(t, err, participant.ErrNoHosts)
 				return
 			}
@@ -304,9 +302,26 @@ func TestCreateBot_EveryEngineMakesABotWithNoHostsNamed(t *testing.T) {
 	}
 }
 
+// The app offers no bot on an engine with no hosts, so which have none
+// is said here: the daemon runs no pi, and antigravity's login is in a
+// keyring no workspace sees (garam#2635).
+func TestEngines_OnlyPiAndAntigravityNameNoHosts(t *testing.T) {
+	var none []string
+	for _, one := range engine.NewService(noCommands{}, nil).List(t.Context()) {
+		if len(one.Hosts) == 0 {
+			none = append(none, one.ID)
+		}
+	}
+	assert.ElementsMatch(t, []string{"antigravity", "pi"}, none)
+}
+
 type noCommands struct{}
 
 func (noCommands) Find(string) bool { return false }
+
+func (noCommands) Missing(string) ([]string, bool) { return nil, false }
+
+func (noCommands) Elsewhere([]string) bool { return false }
 
 func TestRetire_RemovesTheBotAndKeepsTheParticipant(t *testing.T) {
 	daemon := &bots{held: map[string]bool{}}

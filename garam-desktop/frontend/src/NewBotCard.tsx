@@ -16,7 +16,7 @@ import type { Participant } from "./hub";
 import { message } from "./message";
 import { type Core, type Engine, ListingState, SignInKind } from "./place";
 import { PlaceStateContext } from "./PlaceState";
-import { SIGNS_IN } from "./accounts";
+import { SIGNS_IN, unready } from "./accounts";
 import { WorkspaceKind, worksApart } from "./workspaceKind";
 
 // The most characters of a bot's role (the Bot declaration's limit).
@@ -76,7 +76,7 @@ export function NewBotCard({
   // The fields name their form rather than sit in it: the Claude
   // sign-in between them has a form of its own.
   const form = useId();
-  // Only an engine this PC holds is offered; with one, there is no
+  // Only an engine this PC holds is listed; with one, there is no
   // choice.
   useEffect(() => {
     core.engines().then(
@@ -84,9 +84,11 @@ export function NewBotCard({
       () => setEngines([]),
     );
   }, [core]);
-  // The engine picked, else the first the PC holds, which the catalog
-  // lists the core's default before. With none, the core decides.
-  const engine = engines.find((each) => each.id === picked) ?? engines[0];
+  // The engine picked, else the first a bot can be made on, which the
+  // catalog lists the core's default before. With none, the core
+  // decides.
+  const offered = engines.filter((each) => !unready(each));
+  const engine = offered.find((each) => each.id === picked) ?? offered[0];
   // A bot not yet made holds no model key.
   const { ids: models, named } = botModels(engine);
   const words = useModelWords();
@@ -268,8 +270,17 @@ export function NewBotCard({
                 className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
               >
                 {engines.map((each) => (
-                  <option key={each.id} value={each.id}>
-                    {each.name}
+                  <option
+                    key={each.id}
+                    value={each.id}
+                    disabled={unready(each)}
+                  >
+                    {unready(each)
+                      ? t("engine.option", {
+                          engine: each.name,
+                          lack: t("engine.preparing"),
+                        })
+                      : each.name}
                   </option>
                 ))}
               </select>

@@ -135,7 +135,9 @@ so on each screen.
   that took part, and beside the keys it names. An error that passes is
   asked again, and the phone gives up only after an answer. An approval
   that fails or that the person leaves ends and takes the new keys with
-  it. No screen reaches it yet.
+  it. Its keys are the system's, and the approval is timed by the
+  phone's clock that counts its sleep (`lib/devices/phone_joining.dart`).
+  No screen reaches it yet.
 - **Home is drawn from each PC's latest view** and its waiting entries
   (`specs/remote-devices`). A card offers its buttons only where this
   phone may answer it. A `send` is read whole from the PC before a

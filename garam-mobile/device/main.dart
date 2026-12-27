@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:garam_mobile/devices/phone_joining.dart';
 import 'package:garam_mobile/devices/phone_keys.dart';
 import 'package:garam_remote/garam_remote.dart';
 
@@ -94,6 +95,26 @@ Future<void> _check() async {
   await keys.destroy();
   await _gone(keys.identity);
   await _gone(() => keys.receiving(2));
+
+  // What joining a list is handed (lib/devices/phone_joining.dart).
+  const joining = PhoneJoiningKeys();
+  final made = await joining.make('check');
+  _expect(
+    toBase64((await joining.identity('check'))!) ==
+        toBase64(made.identity.publicKey),
+    'another identity key is kept than the one made',
+  );
+  await joining.destroy('check');
+  _expect(await joining.identity('check') == null, 'the keys are still there');
+
+  final before = await phoneMoment();
+  await Future<void>.delayed(const Duration(seconds: 1));
+  final passed = (await phoneMoment()).running - before.running;
+  _expect(
+    passed >= const Duration(milliseconds: 900) &&
+        passed < const Duration(seconds: 10),
+    'the running clock gave $passed for a second',
+  );
 }
 
 Future<void> _agrees(AgreementKey key) async {

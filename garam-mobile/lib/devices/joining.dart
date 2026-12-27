@@ -10,6 +10,7 @@ import 'package:garam_remote/garam_remote.dart';
 
 import 'kept_list.dart';
 import 'link_port.dart';
+import 'phone_keys.dart';
 import 'relay.dart';
 
 /// The public halves of the keys a phone made to join with, and the key
@@ -45,10 +46,16 @@ class JoinRefused implements Exception {
   String toString() => 'JoinRefused($why)';
 }
 
+/// The longest a join waits before it asks again, however long it has had
+/// no answer.
+const longestPause = Duration(seconds: 30);
+
 /// Whether [error] may be gone by the next try.
 bool _passes(Exception error) =>
     error is IOException ||
     error is TimeoutException ||
+    // The screen may go off while the PC is waited for.
+    error is KeyRefused && error.why == KeyRefusal.locked ||
     error is RelayRefused &&
         (error.status >= HttpStatus.internalServerError ||
             error.status == HttpStatus.tooManyRequests);
@@ -61,6 +68,7 @@ class Joining {
     required this.name,
     required this.now,
     this.pause = const Duration(seconds: 1),
+    this.timer = Timer.new,
   });
 
   final Relay relay;
@@ -73,8 +81,12 @@ class Joining {
   /// The device's clocks, read anew at each step.
   final Future<Moment> Function() now;
 
-  /// Between two looks at whether the PC has allowed the phone.
+  /// Between two looks at whether the PC has allowed the phone. It
+  /// doubles with each error that passes, up to [longestPause].
   final Duration pause;
+
+  /// What a pause is timed by.
+  final Timer Function(Duration, void Function()) timer;
 
   /// Checks what the PC behind [code] offers. It deletes and makes
   /// nothing, and gives garam nothing: that waits until the person has
@@ -193,7 +205,9 @@ class _Ask implements LinkAsk {
   final bool erasesOther;
 
   Future<void>? _connecting;
-  var _cancelled = false;
+
+  /// Completes once the person turned back.
+  final _left = Completer<void>();
 
   /// Makes this phone's keys anew, gives the PC its offer and waits for
   /// the entry that adds it, which the list is checked for before any of
@@ -205,7 +219,7 @@ class _Ask implements LinkAsk {
   /// takes the keys it made with it.
   @override
   Future<void> cancel() async {
-    _cancelled = true;
+    if (!_left.isCompleted) _left.complete();
     if (_connecting == null) await _end();
   }
 
@@ -250,7 +264,7 @@ class _Ask implements LinkAsk {
   }
 
   void _stillWanted() {
-    if (_cancelled) throw const JoinRefused('cancelled');
+    if (_left.isCompleted) throw const JoinRefused('cancelled');
   }
 
   Future<Duration> _passed() async =>
@@ -262,9 +276,21 @@ class _Ask implements LinkAsk {
     if (passed >= approvalLasts) throw const JoinRefused('ended');
   }
 
+  /// Waits, or less where the person turns back meanwhile.
+  Future<void> _pause(Duration length) async {
+    final over = Completer<void>();
+    final timer = _joining.timer(length, over.complete);
+    await Future.any([over.future, _left.future]);
+    timer.cancel();
+  }
+
+  static Duration _longer(Duration pause) =>
+      pause * 2 < longestPause ? pause * 2 : longestPause;
+
   /// Asks again, for as long as the approval lasts, where the answer is an
   /// error that passes.
   Future<T> _asked<T>(Future<T> Function() ask) async {
+    var pause = _joining.pause;
     while (true) {
       await _inTime();
       try {
@@ -273,7 +299,8 @@ class _Ask implements LinkAsk {
         if (!_passes(error)) rethrow;
         debugPrint('not answered: ${error.runtimeType}');
       }
-      await Future<void>.delayed(_joining.pause);
+      await _pause(pause);
+      pause = _longer(pause);
     }
   }
 
@@ -285,6 +312,7 @@ class _Ask implements LinkAsk {
   /// phone that slept or lost its connection does not destroy the keys of
   /// an approval that added it.
   Future<void> _wait(Sponsor sponsor) async {
+    var pause = _joining.pause;
     while (true) {
       _stillWanted();
       final late = await _passed() >= approvalLasts + joinGrace;
@@ -297,11 +325,14 @@ class _Ask implements LinkAsk {
           throw const JoinRefused('ended');
         }
         if (late) throw const JoinRefused('ended');
+        pause = _joining.pause;
+        await _pause(pause);
       } on Exception catch (error) {
         if (!_passes(error)) rethrow;
         debugPrint('not answered: ${error.runtimeType}');
+        await _pause(pause);
+        pause = _longer(pause);
       }
-      await Future<void>.delayed(_joining.pause);
     }
   }
 

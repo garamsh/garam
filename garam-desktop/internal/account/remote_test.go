@@ -1,0 +1,228 @@
+package account_test
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/remote"
+	"github.com/garamsh/garam/lib/errorx"
+	format "github.com/garamsh/garam/lib/remote"
+	"github.com/garamsh/garam/lib/session"
+	"github.com/garamsh/garam/lib/session/issuertest"
+)
+
+// remoteAPI answers the routes of a person's devices: answers by method
+// and path, each with its status, and records what was sent.
+type remoteAPI struct {
+	signIn  shopAPI
+	mu      sync.Mutex
+	answers map[string]remoteAnswer
+	sent    map[string]string
+}
+
+type remoteAnswer struct {
+	status int
+	body   string
+}
+
+func (a *remoteAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/api")
+	if strings.HasPrefix(path, "/v1/auth/") || issuertest.Handles(path) {
+		w.Header().Set("Content-Type", "application/json")
+		a.signIn.ServeHTTP(w, r)
+		return
+	}
+	route := r.Method + " " + path
+	if token := r.URL.Query().Get("pageToken"); token != "" {
+		route += " " + token
+	}
+	body, _ := io.ReadAll(r.Body)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.sent[route] = string(body)
+	if after := r.URL.Query().Get("after"); after != "" {
+		a.sent[route] = "after " + after
+	}
+	answer, ok := a.answers[route]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if !strings.HasPrefix(answer.body, "{") {
+		w.Header().Set("Content-Type", "text/plain")
+	}
+	if strings.HasSuffix(path, "/stream") {
+		w.Header().Set("Content-Type", "text/event-stream")
+	}
+	w.WriteHeader(answer.status)
+	_, _ = io.WriteString(w, answer.body)
+}
+
+func newRemote(t *testing.T, answers map[string]remoteAnswer) (account.Remote, *remoteAPI) {
+	t.Helper()
+	api := &remoteAPI{answers: answers, sent: map[string]string{}}
+	srv := httptest.NewServer(api)
+	t.Cleanup(srv.Close)
+	path, err := account.SessionPath(t.TempDir())
+	require.NoError(t, err)
+	client := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	signIn(t, client, srv)
+	return account.Remote{Client: client}, api
+}
+
+func hashOf(b byte) format.Hash { return format.Hash{b, 1} }
+
+func signedText(document string) (format.Signed, string) {
+	s := format.Signed{Document: []byte(document), Signature: make([]byte, 64)}
+	text, _ := json.Marshal(s)
+	return s, string(text)
+}
+
+func placeText(p remote.Place) string {
+	text, _ := json.Marshal(map[string]any{"id": p.ID, "hash": p.Hash, "sequence": p.Sequence})
+	return string(text)
+}
+
+func TestRemote_CarriesTheListAndTheKeys(t *testing.T) {
+	list, device := hashOf(1), hashOf(2)
+	at := remote.Place{ID: list, Hash: hashOf(3), Sequence: 2}
+	one, oneText := signedText(`{"one":1}`)
+	two, twoText := signedText(`{"two":2}`)
+	entries := "/v1/me/remote/lists/" + list.String() + "/entries"
+	own := "/v1/me/remote/devices/" + device.String()
+	r, api := newRemote(t, map[string]remoteAnswer{
+		"GET /v1/me/remote":            {200, `{"account":"grn:a","session":"s-1","now":"2027-01-15T08:00:00Z","list":` + placeText(at) + `}`},
+		"POST /v1/me/remote/lists":     {201, placeText(at)},
+		"GET " + entries:               {200, `{"entries":[` + oneText + `],"nextPageToken":"more"}`},
+		"GET " + entries + " more":     {200, `{"entries":[` + twoText + `]}`},
+		"POST " + entries:              {201, placeText(at)},
+		"GET /v1/me/remote/devices":    {200, `{"devices":[{"device":"` + device.String() + `","connected":true,"keyDocument":` + oneText + `,"leaving":` + twoText + `}]}`},
+		"PUT " + own + "/key-document": {204, ""},
+		"PUT " + own + "/session":      {204, ""},
+	})
+	ctx := t.Context()
+
+	standing, err := r.Standing(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "grn:a", standing.Account)
+	assert.Equal(t, "s-1", standing.Session)
+	assert.Equal(t, &at, standing.List)
+
+	last := hashOf(9)
+	require.NoError(t, r.Begin(ctx, one, &last))
+	assert.JSONEq(t, `{"entry":`+oneText+`,"replaces":"`+last.String()+`"}`, api.sent["POST /v1/me/remote/lists"])
+	got, err := r.Entries(ctx, list, 7)
+	require.NoError(t, err)
+	assert.Equal(t, []format.Signed{one, two}, got)
+	assert.Equal(t, "after 7", api.sent["GET "+entries])
+	require.NoError(t, r.Append(ctx, list, two))
+	assert.JSONEq(t, twoText, api.sent["POST "+entries])
+	known, err := r.Known(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []remote.Known{{Device: device, Document: one, Leaving: &two}}, known)
+	require.NoError(t, r.Publish(ctx, device, one))
+	assert.JSONEq(t, oneText, api.sent["PUT "+own+"/key-document"])
+	require.NoError(t, r.Claim(ctx, device, two))
+	assert.JSONEq(t, twoText, api.sent["PUT "+own+"/session"])
+}
+
+func TestRemote_CarriesAnApproval(t *testing.T) {
+	id := format.NewRandomID()
+	text, err := id.MarshalText()
+	require.NoError(t, err)
+	offer, offerText := signedText(`{"offer":1}`)
+	hash := hashOf(4)
+	open := `{"approval":"` + string(text) + `","way":"numbers","endsAt":"2027-01-15T08:00:00Z","commitment":"` + hash.String() + `","listedOffer":` + offerText + `}`
+	one := "/v1/me/remote/approvals/" + string(text)
+	r, api := newRemote(t, map[string]remoteAnswer{
+		"POST /v1/me/remote/approvals":     {201, open},
+		"GET /v1/me/remote/approvals":      {200, open},
+		"PUT " + one + "/parts/commitment": {200, open},
+		"PUT " + one + "/parts/new-offer":  {200, open},
+		"DELETE " + one:                    {204, ""},
+	})
+	ctx := t.Context()
+
+	require.NoError(t, r.BeginApproval(ctx, id, format.WayNumbers))
+	assert.JSONEq(t, `{"approval":"`+string(text)+`","way":"numbers"}`, api.sent["POST /v1/me/remote/approvals"])
+	got, err := r.OpenApproval(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, remote.Carried{ID: id, Way: format.WayNumbers, Commitment: &hash, ListedOffer: &offer}, got)
+	require.NoError(t, r.GiveHash(ctx, id, remote.PartCommitment, hash))
+	assert.JSONEq(t, `{"value":"`+hash.String()+`"}`, api.sent["PUT "+one+"/parts/commitment"])
+	require.NoError(t, r.GiveOffer(ctx, id, remote.PartNewOffer, offer))
+	assert.JSONEq(t, `{"document":`+offerText+`}`, api.sent["PUT "+one+"/parts/new-offer"])
+	require.NoError(t, r.EndApproval(ctx, id))
+	assert.Contains(t, api.sent, "DELETE "+one)
+}
+
+func TestRemote_NamesWhatADeviceActsBy(t *testing.T) {
+	problem := func(status int, reason string) remoteAnswer {
+		return remoteAnswer{status, `{"kind":"refused","detail":"no","reason":"` + reason + `"}`}
+	}
+	for _, c := range []struct {
+		answer remoteAnswer
+		want   error
+	}{
+		{problem(409, "remote.list_moved"), remote.ErrListMoved},
+		{problem(404, "remote.other_list"), remote.ErrOtherList},
+		{problem(404, "remote.no_approval"), remote.ErrNoApproval},
+		{problem(409, "remote.sequence"), remote.ErrSequence},
+		{problem(403, "sign_in_again"), remote.ErrSignInAgain},
+		{remoteAnswer{404, "not found"}, remote.ErrUnserved},
+		{remoteAnswer{404, `{"kind":"not_found","detail":"no"}`}, remote.ErrUnserved},
+	} {
+		r, _ := newRemote(t, map[string]remoteAnswer{"GET /v1/me/remote": c.answer})
+		_, err := r.Standing(t.Context())
+		assert.ErrorIs(t, err, c.want)
+	}
+	r, _ := newRemote(t, map[string]remoteAnswer{"GET /v1/me/remote": problem(403, "remote.other_device")})
+	_, err := r.Standing(t.Context())
+	assert.True(t, errorx.IsKind(err, errorx.KindPermissionDenied))
+
+	// An answer that is not in its form is none.
+	r, _ = newRemote(t, map[string]remoteAnswer{"GET /v1/me/remote": {200, `{"account":"a","session":"s","now":"2027-01-15T08:00:00Z","list":{"id":"x","hash":"y","sequence":1}}`}})
+	_, err = r.Standing(t.Context())
+	assert.True(t, errorx.IsKind(err, errorx.KindUnavailable))
+}
+
+func TestRemote_FollowsTheStream(t *testing.T) {
+	device := hashOf(2)
+	at := remote.Place{ID: hashOf(1), Hash: hashOf(3), Sequence: 2}
+	leaving, leavingText := signedText(`{"leaving":1}`)
+	stream := "GET /v1/me/remote/devices/" + device.String() + "/stream"
+	r, _ := newRemote(t, map[string]remoteAnswer{stream: {200, "event: list\ndata: " + placeText(at) + "\n\n: still here\n\n" +
+		"event: later\ndata: a kind of event this app does not know\n\n" +
+		"event: ready\ndata: {\"now\":\"2027-01-15T08:00:00Z\",\"kept\":[]}\n\n" +
+		"event: keys\ndata: {\"device\":\"" + device.String() + "\"}\n\nevent: leaving\ndata: " + leavingText + "\n\n"}})
+	var got []remote.Event
+	require.NoError(t, r.Follow(t.Context(), device, func(e remote.Event) error {
+		got = append(got, e)
+		return nil
+	}))
+	assert.Equal(t, []remote.Event{{Moved: &at}, {Ready: true}, {Keys: true}, {Leaving: &leaving}}, got)
+
+	stop := errorx.New(errorx.KindAborted, "stop")
+	assert.ErrorIs(t, r.Follow(t.Context(), device, func(remote.Event) error { return stop }), stop)
+
+	for name, body := range map[string]string{
+		"not a place":        "event: list\ndata: {\"id\":\"x\"}\n\n",
+		"a line without end": "event: list\ndata: " + strings.Repeat("a", 2<<20),
+		"data without end":   "event: list\n" + strings.Repeat("data: "+strings.Repeat("a", 1000)+"\n", 2000),
+	} {
+		r, _ := newRemote(t, map[string]remoteAnswer{stream: {200, body}})
+		assert.True(t, errorx.IsKind(r.Follow(t.Context(), device, func(remote.Event) error { return nil }), errorx.KindUnavailable), name)
+	}
+	r, _ = newRemote(t, map[string]remoteAnswer{stream: {403, `{"kind":"permission_denied","detail":"no","reason":"remote.other_device"}`}})
+	assert.True(t, errorx.IsKind(r.Follow(t.Context(), device, nil), errorx.KindPermissionDenied))
+}

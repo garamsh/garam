@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,16 +6,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/devices/kept_list.dart';
 import 'package:garam_mobile/devices/relay.dart';
 import 'package:garam_remote/garam_remote.dart';
+// What the specification's own tests sign and hash with.
+// ignore: implementation_imports
+import 'package:garam_remote/src/document.dart' show Purpose;
 
 import '../remote/test/software_key.dart';
 
 /// A case of the specification's vectors: a list that adds devices and
 /// then removes one, each entry kept by the rules.
+final _vectors = jsonDecode(
+  File('../specs/remote-devices/vectors/list.json').readAsStringSync(),
+) as Map<String, Object?>;
+
 final _case = () {
-  final vectors = jsonDecode(
-    File('../specs/remote-devices/vectors/list.json').readAsStringSync(),
-  ) as Map<String, Object?>;
-  return (vectors['cases']! as List<Object?>)
+  return (_vectors['cases']! as List<Object?>)
       .cast<Map<String, Object?>>()
       .firstWhere((one) {
         if (one['refused'] != null) return false;
@@ -57,6 +62,8 @@ class _Store implements ListStore {
   Future<void> clear() async => kept = null;
 }
 
+Hash _hashOf(Signed entry) => Purpose.listEntry.hash([entry.document]);
+
 /// garam with [entries], answering one a page.
 class _Garam {
   _Garam(this.entries);
@@ -67,6 +74,12 @@ class _Garam {
   final asked = <String>[];
   Object? claimed;
 
+  /// The browsers' leavings garam hands out with its devices.
+  List<Signed> leavings = [];
+
+  /// Waited on before an answer of where the list stands.
+  Future<void>? gate;
+
   Future<(int, Map<String, Object?>)> call(
     String method,
     String path, [
@@ -75,6 +88,7 @@ class _Garam {
     asked.add('$method $path');
     final uri = Uri.parse(path);
     if (uri.path == '/v1/me/remote') {
+      await gate;
       return (
         200,
         <String, Object?>{
@@ -82,7 +96,7 @@ class _Garam {
           'session': 'session-1',
           'list': {
             'id': listId ?? _list.id.text,
-            'hash': _list.newest.text,
+            'hash': _hashOf(entries.last).text,
             'sequence': entries.length,
           },
         },
@@ -92,12 +106,22 @@ class _Garam {
       claimed = body;
       return (204, <String, Object?>{});
     }
+    if (uri.path == '/v1/me/remote/devices') {
+      return (
+        200,
+        <String, Object?>{
+          'devices': [
+            for (final leaving in leavings) {'leaving': leaving.json},
+          ],
+        },
+      );
+    }
     final after = int.parse(uri.queryParameters['after']!);
     final at = int.parse(uri.queryParameters['pageToken'] ?? '$after');
     return (
       200,
       <String, Object?>{
-        'entries': [entries[at].json],
+        'entries': [if (at < entries.length) entries[at].json],
         if (at + 1 < entries.length) 'nextPageToken': '${at + 1}',
       },
     );
@@ -127,6 +151,8 @@ void main() {
     account: _account,
     own: own ?? _own,
     entries: _entries.sublist(0, entries),
+    leavings: const [],
+    forked: false,
   );
 
   test('a phone in no list asks garam nothing', () async {
@@ -158,7 +184,8 @@ void main() {
 
   test('an entry that keeps no rule is not taken', () async {
     keep(1);
-    garam.entries = [..._entries.take(2), _entries.first];
+    // One that skips the third.
+    garam.entries = [..._entries.take(2), _entries[3]];
 
     final followed = await follower().follow();
 
@@ -195,5 +222,205 @@ void main() {
     expect(destroyed, [_account]);
     expect(store.kept, isNull);
     expect(garam.claimed, isNull);
+  });
+
+  test('a follow waits for the one before it', () async {
+    keep(1);
+    final open = Completer<void>();
+    garam.gate = open.future;
+
+    final first = follower().follow();
+    final second = follower().follow();
+    await pumpEventQueue();
+    expect(garam.asked, hasLength(1));
+
+    open.complete();
+    await Future.wait([first, second]);
+  });
+
+  test('a follow still out writes nothing over a sign-out', () async {
+    keep(1);
+    final open = Completer<void>();
+    garam.gate = open.future;
+
+    final following = follower().follow();
+    final forgetting = forgetList(store, () async => destroyed.add('all'));
+    await pumpEventQueue();
+    open.complete();
+    await Future.wait([following, forgetting]);
+
+    expect(store.kept, isNull);
+    expect(destroyed, ['all']);
+  });
+
+  test('keys that are not destroyed are tried again unasked', () async {
+    final removed = Hash.read(
+      _document(
+        _entries.firstWhere((entry) => _document(entry)['op'] == 'remove'),
+      )['device'],
+    );
+    keep(2, removed);
+    final failing = ListFollower(
+      relay: Relay(garam.call),
+      store: store,
+      identity: (_) async => identity,
+      destroyKeys: (_) async => throw StateError('no keystore'),
+    );
+
+    await expectLater(failing.follow(), throwsStateError);
+    expect(store.kept!.entries, hasLength(_entries.length));
+    garam.asked.clear();
+
+    expect(await follower().follow(), isNull);
+    expect(garam.asked, isEmpty);
+    expect(destroyed, [_account]);
+    expect(store.kept, isNull);
+  });
+
+  test('a removal that no listed device signed touches no key', () async {
+    keep(_entries.length);
+    final forged = await DeviceList.read(
+      _account,
+      _entries,
+    ).signRemove(_own, 0, _own, SoftwareKey());
+    garam.entries = [..._entries, forged];
+
+    final followed = await follower().follow();
+
+    expect(followed!.standing, Standing.behind);
+    expect(destroyed, isEmpty);
+    expect(store.kept!.entries, hasLength(_entries.length));
+  });
+
+  test('a list that ends earlier than this one is seen', () async {
+    keep(_entries.length);
+    garam.entries = _entries.sublist(0, 2);
+
+    final followed = await follower().follow();
+
+    expect(followed!.standing, Standing.behind);
+    expect(followed.list.sequence, _entries.length);
+    expect(store.written, 0);
+  });
+
+  // Whether the entry in another's place comes among those that are asked
+  // for, or only as the whole list is read.
+  for (final among in [true, false])
+    test('a list that parted is never claimed (among new: $among)', () async {
+      final forks = (_vectors['cases']! as List<Object?>)
+          .cast<Map<String, Object?>>()
+          .firstWhere((one) => one['refused'] == 'fork');
+      final entries = _signed(forks['entries']);
+      final fork = entries.removeLast();
+      final at = (_document(fork)['sequence']! as int) - 1;
+      final account = _document(entries.first)['account']! as String;
+      store.kept = (
+        account: account,
+        own: Hash.read(_document(entries.first)['signer']),
+        entries: entries,
+        leavings: const [],
+        forked: false,
+      );
+      garam
+        ..account = account
+        ..listId = _hashOf(entries.first).text
+        ..entries = [...among ? entries : entries.take(at), fork];
+
+      final followed = await follower().follow();
+
+      expect(followed!.standing, Standing.forked);
+      expect(garam.claimed, isNull);
+      expect(store.kept!.forked, isTrue);
+      garam.asked.clear();
+      expect((await follower().follow())!.standing, Standing.forked);
+      expect(garam.asked, isEmpty);
+    });
+
+  test('a claim is signed by the identity key of the phone', () async {
+    keep(_entries.length);
+
+    final followed = await follower().follow();
+
+    expect(followed!.standing, Standing.latest);
+    expect(
+      Signed.of(garam.claimed).isBy(identity.publicKey, Purpose.session),
+      isTrue,
+    );
+  });
+
+  test('a browser that left is kept as such', () async {
+    final leaving = jsonDecode(
+      File('../specs/remote-devices/vectors/leaving.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    final entries = _signed(leaving['entries']);
+    final one = (leaving['cases']! as List<Object?>)
+        .cast<Map<String, Object?>>()
+        .firstWhere((one) => one['refused'] == null);
+    final account = leaving['account']! as String;
+    store.kept = (
+      account: account,
+      own: Hash.read(_document(entries.first)['signer']),
+      entries: entries,
+      leavings: const [],
+      forked: false,
+    );
+    garam
+      ..account = account
+      ..listId = _hashOf(entries.first).text
+      ..entries = entries
+      ..leavings = [Signed.of(one['leaving'])];
+
+    await follower().follow();
+
+    expect(store.kept!.leavings, hasLength(1));
+    final again = await follower().follow();
+    expect(again!.list.hasLeft(Hash.read(one['device'])), isTrue);
+  });
+
+  test('pages without end stop at a hundred', () async {
+    var asked = 0;
+    final relay = Relay((method, path, [body]) async {
+      asked++;
+      return (
+        200,
+        // The fake ends by itself, so that no stop fails the test.
+        <String, Object?>{
+          'entries': <Object?>[],
+          if (asked < 200) 'nextPageToken': '$asked',
+        },
+      );
+    });
+
+    await expectLater(
+      relay.entries(_list.id, after: 0),
+      throwsA(isA<RelayRefused>()),
+    );
+    expect(asked, 100);
+  });
+
+  test('an answer out of form is a refusal of garam', () async {
+    for (final body in <Map<String, Object?>>[
+      {},
+      {'account': 1, 'session': 's'},
+      {'account': 'a', 'session': 's', 'list': 'x'},
+      {
+        'account': 'a',
+        'session': 's',
+        'list': {'id': 'x', 'hash': 'x', 'sequence': 1},
+      },
+      {'entries': 'x'},
+      {
+        'entries': [1],
+      },
+    ]) {
+      final relay = Relay((method, path, [body_]) async => (200, body));
+      await expectLater(
+        body.containsKey('entries')
+            ? relay.entries(_list.id, after: 0)
+            : relay.state(),
+        throwsA(isA<RelayRefused>()),
+        reason: '$body',
+      );
+    }
   });
 }

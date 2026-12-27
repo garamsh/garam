@@ -18,8 +18,8 @@ typedef ApiCall = Future<(int, Map<String, Object?>)> Function(
 typedef RelayState = ({
   String account,
   String session,
-  String? listId,
-  String? listHash,
+  Hash? listId,
+  Hash? listHash,
   int sequence,
 });
 
@@ -40,26 +40,62 @@ class Relay {
   final ApiCall _call;
 
   static const _root = '/v1/me/remote';
+  static const _maxPages = 100;
+
+  static RelayRefused _form(int status) => RelayRefused(status, 'form');
 
   /// Null where the deployment has not turned remote devices on.
   Future<RelayState?> state() async {
     final (status, body) = await _call('GET', _root);
     if (status == HttpStatus.notFound) return null;
     _expect(status, HttpStatus.ok, body);
+    final account = body['account'];
+    final session = body['session'];
     final list = body['list'];
-    final listed = list is Map<String, Object?> ? list : null;
+    if (account is! String || session is! String) throw _form(status);
+    Hash? id, hash;
+    var sequence = 0;
+    if (list != null) {
+      if (list case {
+        'id': final String listId,
+        'hash': final String listHash,
+        'sequence': final int listSequence,
+      }) {
+        try {
+          (id, hash) = (Hash.read(listId), Hash.read(listHash));
+        } on Refusal {
+          throw _form(status);
+        }
+        sequence = listSequence;
+      } else {
+        throw _form(status);
+      }
+    }
     return (
-      account: body['account']! as String,
-      session: body['session']! as String,
-      listId: listed?['id'] as String?,
-      listHash: listed?['hash'] as String?,
-      sequence: listed?['sequence'] as int? ?? 0,
+      account: account,
+      session: session,
+      listId: id,
+      listHash: hash,
+      sequence: sequence,
     );
   }
 
   /// The entries of [list] after the sequence [after], the first first.
-  Future<List<Signed>> entries(String list, {required int after}) =>
-      _pages('$_root/lists/$list/entries?after=$after', 'entries', Signed.of);
+  Future<List<Signed>> entries(Hash list, {required int after}) => _pages(
+    '$_root/lists/${list.text}/entries?after=$after',
+    'entries',
+    Signed.of,
+  );
+
+  /// The leavings of the browsers that left.
+  Future<List<Signed>> leavings() async {
+    final of = await _pages('$_root/devices', 'devices', (value) {
+      if (value is! Map<String, Object?>) throw Refusal.form;
+      final leaving = value['leaving'];
+      return leaving == null ? null : Signed.of(leaving);
+    });
+    return of.nonNulls.toList();
+  }
 
   /// Says that the caller's session is the device [device].
   Future<void> claim(Hash device, Signed claim) async {
@@ -79,16 +115,26 @@ class Relay {
     final all = <T>[];
     final first = Uri.parse(path);
     String? token;
+    var pages = 0;
     do {
       final (status, body) = await _call(
         'GET',
         '${first.replace(queryParameters: {...first.queryParameters, 'pageToken': ?token})}',
       );
       _expect(status, HttpStatus.ok, body);
-      all.addAll((body[member]! as List<Object?>).map(read));
-      final next = body['nextPageToken'] as String?;
-      // A token given again would be asked for without end.
-      if (next == token && next != null) throw RelayRefused(status, 'page');
+      final page = body[member];
+      final next = body['nextPageToken'];
+      if (page is! List<Object?> || next is! String?) throw _form(status);
+      try {
+        all.addAll(page.map(read));
+      } on Refusal {
+        throw _form(status);
+      }
+      // As many as the desktop app takes, so no answer is asked for
+      // without end.
+      if (++pages == _maxPages && next != null && next.isNotEmpty) {
+        throw RelayRefused(status, 'page');
+      }
       token = next;
     } while (token != null && token.isNotEmpty);
     return all;

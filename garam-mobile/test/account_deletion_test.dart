@@ -20,12 +20,14 @@ void main() {
   late FakeKey key;
   late FakeIdentity identity;
   final now = DateTime.utc(2027);
+  late int forgot;
 
   setUp(() async {
     issuer = await FakeIssuer.start();
     vault = MemoryVault();
     key = FakeKey();
     identity = FakeIdentity();
+    forgot = 0;
   });
   tearDown(() => issuer.stop());
 
@@ -42,6 +44,7 @@ void main() {
       identity: identity,
       now: () => now,
       patience: const Duration(milliseconds: 300),
+      forgetDevice: () async => forgot++,
     );
     await phone.open(firstRun: false);
     return phone;
@@ -72,6 +75,7 @@ void main() {
     expect(phone.signedIn, isFalse);
     expect(vault.kept, isNull);
     expect(key.deleted, isTrue);
+    expect(forgot, 1);
   });
 
   for (final (what, answer) in <(String, (int, Object?)?)>[

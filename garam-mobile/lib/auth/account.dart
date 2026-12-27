@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -22,6 +23,9 @@ const builtEndpoint = String.fromEnvironment(
   'GARAM_ENDPOINT',
   defaultValue: 'https://garam.sh',
 );
+
+/// The longest answer taken, as the desktop app's.
+const _maxAnswer = 5 << 20;
 
 /// garam was not reached, or did not answer as the issuer does.
 class SignInFailed implements Exception {
@@ -45,6 +49,7 @@ class Account extends ChangeNotifier implements DeletionPort {
     this.deviceName = 'iPhone',
     this.patience = const Duration(seconds: 10),
     this.signInPatience = const Duration(seconds: 30),
+    this.forgetDevice,
   }) : endpoint = _origin(endpoint),
        _http = http ?? HttpClient();
 
@@ -63,6 +68,10 @@ class Account extends ChangeNotifier implements DeletionPort {
 
   /// How long a sign-in is waited on before it is cut.
   final Duration signInPatience;
+
+  /// Deletes what makes this phone one of the person's devices, where the
+  /// person signs out or deletes the account and on a new install.
+  final Future<void> Function()? forgetDevice;
 
   /// The sign-ins started. Only the latest one's answer is taken: one
   /// left behind may be for another account.
@@ -119,6 +128,7 @@ class Account extends ChangeNotifier implements DeletionPort {
     if (firstRun) {
       await _forget();
       await _inTurn(vault.forgetKnown);
+      await _forgetDevice();
     }
     _tokens = await _read();
     _opened = true;
@@ -529,6 +539,7 @@ class Account extends ChangeNotifier implements DeletionPort {
     } finally {
       if (session == _session) {
         await _forget();
+        await _forgetDevice();
         notifyListeners();
       }
     }
@@ -556,12 +567,14 @@ class Account extends ChangeNotifier implements DeletionPort {
 
   /// Calls [path] of the API as the person signed in, with [body] as
   /// JSON. The session's token is renewed once where garam answers 401.
-  /// It fails where nobody is signed in or garam is not reached.
+  /// It fails where nobody is signed in, garam is not reached or another
+  /// session takes the place of the one the call began in.
   Future<(int, Map<String, Object?>)> callApi(
     String method,
     String path, [
     Object? body,
   ]) async {
+    final session = _session;
     final access = await accessToken();
     if (access == null) throw const SignInFailed('nobody is signed in');
     final answer = await _call(method, path, access, body);
@@ -570,7 +583,10 @@ class Account extends ChangeNotifier implements DeletionPort {
     final renewed = tokens == null || tokens.access != access
         ? await accessToken()
         : await _refreshOnce(tokens);
-    if (renewed == null) throw const SignInFailed('the session has ended');
+    // What one person was about to say is not sent with another's token.
+    if (renewed == null || session != _session) {
+      throw const SignInFailed('the session has ended');
+    }
     return _call(method, path, renewed, body);
   }
 
@@ -591,7 +607,14 @@ class Account extends ChangeNotifier implements DeletionPort {
         request.add(utf8.encode(jsonEncode(body)));
       }
       final response = await request.close();
-      final text = await utf8.decodeStream(response);
+      final read = BytesBuilder(copy: false);
+      await for (final chunk in response) {
+        read.add(chunk);
+        if (read.length > _maxAnswer) {
+          throw const SignInFailed('the answer is too long');
+        }
+      }
+      final text = utf8.decode(read.takeBytes());
       Object? json;
       try {
         json = text.isEmpty ? null : jsonDecode(text);
@@ -780,6 +803,7 @@ class Account extends ChangeNotifier implements DeletionPort {
       // A session taken since is not the one the request ends.
       if (session != _session) return;
       await _forget();
+      await _forgetDevice();
       notifyListeners();
       return;
     }
@@ -849,6 +873,16 @@ class Account extends ChangeNotifier implements DeletionPort {
       await vault.clear();
       await key.delete();
     });
+  }
+
+  Future<void> _forgetDevice() async {
+    try {
+      await forgetDevice?.call();
+    } on Exception catch (error) {
+      // Neither a sign-out nor a first run waits for it: keys left over
+      // are destroyed before new ones are made.
+      debugPrint('device not forgotten: ${error.runtimeType}');
+    }
   }
 
   Future<void> _keep(Map<String, Object?> body, int session) async {

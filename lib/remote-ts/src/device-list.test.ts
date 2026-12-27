@@ -1,12 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { toBase64 } from "./bytes";
+import { fromBase64, toBase64 } from "./bytes";
 import { checkDevice, deviceId, type Device } from "./device";
 import { DeviceList, signClaim, signLeaving } from "./device-list";
 import { sign, verify, VERSION, type Signed } from "./document";
-import { nextKeyDocument, signKeyDocument } from "./key-document";
+import {
+  nextKeyDocument,
+  readKeyDocument,
+  signKeyDocument,
+} from "./key-document";
 import { generateDeviceKeys, generateReceivingKey, publicKey } from "./keys";
-import { reasonOf, vectors } from "./testing";
+import { hostKeys, reasonOf, vectors } from "./testing";
 
 type ListVectors = {
   account: string;
@@ -198,6 +202,8 @@ describe("what a browser signs", () => {
 });
 
 describe("what no vector holds", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("refuses a list without entries", async () => {
     expect(await reasonOf(() => DeviceList.read("a", []))).toBe("first");
   });
@@ -232,6 +238,132 @@ describe("what no vector holds", () => {
     const off = { ...browser, identityKey: toBase64(new Uint8Array(65)) };
     expect(await reasonOf(() => checkDevice(off, "a"))).toBe("device");
   });
+
+  // As with an engine that reads whatever it is given: it takes the
+  // passkey and writes it again as it was.
+  it("refuses a passkey that is no point, whatever the engine says", async () => {
+    const { identity, receiving } = await generateDeviceKeys(0);
+    const identityKey = await publicKey(identity);
+    const id = await deviceId(identityKey);
+    const passkey = new Uint8Array(
+      await crypto.subtle.exportKey("spki", identity.publicKey),
+    );
+    const off = passkey.slice();
+    off[90] ^= 1;
+    const browser = async (key: Uint8Array): Promise<Device> => ({
+      approvalKey: {
+        alg: "webauthn-es256",
+        key: toBase64(key),
+        credential: "AQ",
+        origin: "https://chat.example",
+        rpId: "chat.example",
+      },
+      identityKey,
+      keyDocument: await signKeyDocument(
+        {
+          account: "a",
+          at: 0,
+          device: id,
+          keys: [
+            { key: await publicKey(receiving[0].pair), number: 1, suites: [2] },
+          ],
+          sequence: 1,
+        },
+        identity.privateKey,
+      ),
+      kind: "browser",
+      name: "Firefox",
+      role: "viewer",
+      suites: [2],
+    });
+    const good = await browser(passkey);
+    await checkDevice(good, "a");
+
+    const real = crypto.subtle.importKey.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, "importKey").mockImplementation(((...args) =>
+      (args[0] as string) === "spki"
+        ? Promise.resolve({} as CryptoKey)
+        : real(...(args as Parameters<typeof real>))) as typeof real);
+    vi.spyOn(crypto.subtle, "exportKey").mockImplementation((async (
+      format: string,
+    ) =>
+      format === "spki" ? off.slice().buffer : new ArrayBuffer(65)) as never);
+    const refused = {
+      ...good,
+      approvalKey: { ...good.approvalKey!, key: toBase64(off) },
+    };
+    expect(await reasonOf(() => checkDevice(refused, "a"))).toBe("device");
+  });
+});
+
+describe("a receiving key that is not of its suite", () => {
+  it("is refused", async () => {
+    const { identity, receiving } = await generateDeviceKeys(0);
+    const identityKey = await publicKey(identity);
+    const id = await deviceId(identityKey);
+    const point = fromBase64(await publicKey(receiving[0].pair));
+    const owner = { id, identityKey, suites: [] };
+    const read = async (key: Uint8Array, suites: number[]) => {
+      const signed = await signKeyDocument(
+        {
+          account: "a",
+          at: 0,
+          device: id,
+          keys: [{ key: toBase64(key), number: 1, suites }],
+          sequence: 1,
+        },
+        identity.privateKey,
+      );
+      return reasonOf(() => readKeyDocument(signed, "a", owner));
+    };
+    expect(await read(point, [2])).toBe("");
+    expect(await read(point.slice(0, 33), [2])).toBe("device");
+    expect(await read(new Uint8Array(32), [2])).toBe("device");
+    expect(await read(new Uint8Array(65), [2])).toBe("device");
+    const off = new Uint8Array(65);
+    off[0] = 4;
+    expect(await read(off, [2])).toBe("device");
+    // The hybrid form is 65 bytes too, and is no form of the documents.
+    const hybrid = point.slice();
+    hybrid[0] = 6 + (point[64] & 1);
+    expect(await read(hybrid, [2])).toBe("device");
+    expect(await read(new Uint8Array(32), [1])).toBe("");
+    expect(await read(point, [1])).toBe("device");
+    expect(await read(point, [1, 2])).toBe("device");
+  });
+});
+
+describe("a browser without X25519", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("reads a host's key document", async () => {
+    const { identity, receiving } = await generateDeviceKeys(0);
+    const identityKey = await publicKey(identity);
+    const id = await deviceId(identityKey);
+    const signed = await signKeyDocument(
+      {
+        account: "a",
+        at: 0,
+        device: id,
+        keys: await hostKeys(receiving[0].pair),
+        sequence: 1,
+      },
+      identity.privateKey,
+    );
+    const real = crypto.subtle.importKey.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, "importKey").mockImplementation(((...args) => {
+      const algorithm = args[2] as string | { name: string };
+      if (
+        algorithm === "X25519" ||
+        JSON.stringify(algorithm).includes("X25519")
+      )
+        throw new DOMException("Unrecognized name.", "NotSupportedError");
+      return real(...(args as Parameters<typeof real>));
+    }) as typeof crypto.subtle.importKey);
+    const owner = { id, identityKey, suites: [1, 2] };
+    const d = await readKeyDocument(signed, "a", owner);
+    expect(d.keys).toHaveLength(2);
+  });
 });
 
 describe("an entry of an unknown op", () => {
@@ -248,13 +380,7 @@ describe("an entry of an unknown op", () => {
           account: "a",
           at: 0,
           device: id,
-          keys: [
-            {
-              key: await publicKey(receiving[0].pair),
-              number: 1,
-              suites: [1, 2],
-            },
-          ],
+          keys: await hostKeys(receiving[0].pair),
           sequence: 1,
         },
         identity.privateKey,

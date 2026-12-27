@@ -1,8 +1,9 @@
 /// HPKE (RFC 9180) as the envelopes use it and no further: the base mode,
-/// DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and the AEADs of the two
-/// suites, one message for each encapsulated key. The curve, the hash and
-/// the AEAD are BoringSSL's; this file holds the order the RFC gives them.
-/// It goes once the binding opens BoringSSL's own HPKE (ADR-0461).
+/// DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and ChaCha20-Poly1305, which
+/// is suite 1, one message for each encapsulated key. A phone has no
+/// other (ADR-0468). The curve, the hash and the AEAD are BoringSSL's;
+/// this file holds the order the RFC gives them. It goes once the binding
+/// opens BoringSSL's own HPKE (ADR-0461).
 library;
 
 import 'dart:convert';
@@ -17,14 +18,14 @@ typedef Sealed = ({Uint8List enc, Uint8List ciphertext});
 
 const _kemX25519 = 0x0020;
 const _kdfSha256 = 0x0001;
+const _chaCha20Poly1305 = 0x0003;
 const _modeBase = 0;
 
 final _none = Uint8List(0);
 
 /// Seals [plaintext] to the X25519 key [recipient], or answers null where
 /// that is no such key.
-Sealed? sealHpke(
-  Aead aead, {
+Sealed? sealHpke({
   required Uint8List recipient,
   required Uint8List info,
   required Uint8List aad,
@@ -34,7 +35,6 @@ Sealed? sealHpke(
   try {
     return sealHpkeWith(
       once.privateKey,
-      aead,
       recipient: recipient,
       info: info,
       aad: aad,
@@ -48,8 +48,7 @@ Sealed? sealHpke(
 /// [sealHpke] with the key that is to be used once, which the test
 /// vectors name. Used twice, it gives away what both messages say.
 Sealed? sealHpkeWith(
-  Uint8List once,
-  Aead aead, {
+  Uint8List once, {
   required Uint8List recipient,
   required Uint8List info,
   required Uint8List aad,
@@ -59,7 +58,6 @@ Sealed? sealHpkeWith(
   final agreed = x25519(once, recipient);
   if (agreed == null) return null;
   final keys = HpkeKeys.of(
-    aead,
     agreed: agreed,
     enc: enc,
     recipient: recipient,
@@ -68,7 +66,7 @@ Sealed? sealHpkeWith(
   try {
     return (
       enc: enc,
-      ciphertext: aeadSeal(aead, keys.key, keys.nonce, aad, plaintext),
+      ciphertext: aeadSeal(keys.key, keys.nonce, aad, plaintext),
     );
   } finally {
     agreed.wipe();
@@ -78,8 +76,7 @@ Sealed? sealHpkeWith(
 
 /// What [ciphertext] says to the holder of [recipient], or null where it
 /// was not sealed so.
-Future<Uint8List?> openHpke(
-  Aead aead, {
+Future<Uint8List?> openHpke({
   required AgreementKey recipient,
   required Uint8List enc,
   required Uint8List info,
@@ -94,14 +91,13 @@ Future<Uint8List?> openHpke(
     return null;
   }
   final keys = HpkeKeys.of(
-    aead,
     agreed: agreed,
     enc: enc,
     recipient: recipient.publicKey,
     info: info,
   );
   try {
-    return aeadOpen(aead, keys.key, keys.nonce, aad, ciphertext);
+    return aeadOpen(keys.key, keys.nonce, aad, ciphertext);
   } finally {
     agreed.wipe();
     keys.wipe();
@@ -114,8 +110,7 @@ final class HpkeKeys {
 
   /// Derives them from what the two keys [agreed] on (RFC 9180, sections
   /// 4.1 and 5.1).
-  factory HpkeKeys.of(
-    Aead aead, {
+  factory HpkeKeys.of({
     required Uint8List agreed,
     required Uint8List enc,
     required Uint8List recipient,
@@ -133,7 +128,7 @@ final class HpkeKeys {
       ...ascii.encode('HPKE'),
       ..._two(_kemX25519),
       ..._two(_kdfSha256),
-      ..._two(aead.id),
+      ..._two(_chaCha20Poly1305),
     ]);
     final context = _joined([
       const [_modeBase],

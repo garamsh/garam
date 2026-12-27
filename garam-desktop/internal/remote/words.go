@@ -260,8 +260,8 @@ func (s *service) open(ctx context.Context, d device, e format.Envelope) (taken 
 func (s *service) recipient(ctx context.Context, d device, failed *error) format.Recipient {
 	return format.Recipient{
 		Account: d.Account, Self: d.Device, List: d.list,
-		Key: func(number, _ int64) *ecdh.PrivateKey {
-			key, err := s.receivingKey(ctx, d, number)
+		Key: func(number, suite int64) *ecdh.PrivateKey {
+			key, err := s.receivingKey(ctx, d, number, suite)
 			if err != nil {
 				*failed = errors.Join(*failed, err)
 			}
@@ -281,14 +281,15 @@ func (s *service) recipient(ctx context.Context, d device, failed *error) format
 	}
 }
 
-// receivingKey is the private half of the key number, nil once its time
-// is over (Section 4.3).
-func (s *service) receivingKey(ctx context.Context, d device, number int64) (*ecdh.PrivateKey, error) {
+// receivingKey is the private half of the key number for suite, nil
+// where that number has none for it or its time is over (Section 4.3).
+func (s *service) receivingKey(ctx context.Context, d device, number, suite int64) (*ecdh.PrivateKey, error) {
 	at := slices.IndexFunc(d.receiving, func(r Receiving) bool { return r.Number == number })
-	if at < 0 || s.keyOver(d.receiving[at]) {
+	kind := slices.IndexFunc(receivingKinds, func(k receivingKind) bool { return k.suite == suite })
+	if at < 0 || kind < 0 || s.keyOver(d.receiving[at]) {
 		return nil, nil
 	}
-	value, err := s.keyring.Get(ctx, receivingRef(d.Folder, number))
+	value, err := s.keyring.Get(ctx, receivingRef(d.Folder, receivingKinds[kind].name, number))
 	if errors.Is(err, ErrKeyGone) {
 		return nil, nil
 	}
@@ -299,7 +300,7 @@ func (s *service) receivingKey(ctx context.Context, d device, number int64) (*ec
 	if err != nil {
 		return nil, nil
 	}
-	key, err := ecdh.X25519().NewPrivateKey(raw)
+	key, err := receivingKinds[kind].curve.NewPrivateKey(raw)
 	if err != nil {
 		return nil, nil
 	}

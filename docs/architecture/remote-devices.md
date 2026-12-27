@@ -30,7 +30,10 @@ phone app itself is built is [mobile-app.md](./mobile-app.md).
   use on a phone. A PC's keyring does not ask by itself, so an approval
   made on a PC proves less.
 - **A receiving key is vouched for by its device's signature** and
-  changes weekly.
+  changes weekly. A phone's is X25519, for suite 1; a browser's is
+  P-256, for suite 2, which every engine keeps where no script can
+  export it; a host has one of each
+  ([ADR-0468](./adr/0468-a-browsers-receiving-key-is-p-256-since-webkit-does-not-keep-an-x25519-key-that-cannot-be-exported.md)).
 - **What passes is sealed from device to device** with HPKE and signed
   by the sender. garam carries it and sees who, when and how much, and
   no word. Every device calls garam, and garam calls none.

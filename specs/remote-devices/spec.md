@@ -97,7 +97,7 @@ A device makes three key pairs itself.
 |---|---|---|
 | Identity | ECDSA P-256 | envelopes, key documents, offers, a session claim, a leaving |
 | Approval | ECDSA P-256, or a passkey for a browser | list entries and send approvals, and nothing else |
-| Receiving | X25519 | what others seal to |
+| Receiving | X25519 for suite 1, ECDH P-256 for suite 2 | what others seal to |
 
 - The private keys MUST NOT leave the device and MUST NOT go into a backup.
 - The approval key SHOULD be held so that the system asks for the person at each use. Where the system cannot do that, the app MUST ask for the person itself.
@@ -149,13 +149,13 @@ A device object that breaks one of these is refused with `device`, whoever signe
 It is signed by the device's identity key.
 
 - `number` names a receiving key for good. It starts at 1 and a new key has a number higher than any before it. Against the last document it took from that device, a reader MUST refuse with `device` one that has another key under the same number, or a new number that is not higher than all of the last one's.
-- `key` is the public key in the form its suites take: for suites 1 and 2 an X25519 public key. One key serves both.
-- A key document with a public key of another length is refused with `device`. X25519 takes any 32 bytes, so a key that gives a shared secret of zeros is found as it is used: HPKE's check ([RFC9180] Section 7.1.4) MUST be made. A sender then seals nothing, as where there is no suite, and a recipient refuses the envelope with `open`.
+- `key` is the public key in the form its suite takes: for suite 1 an X25519 public key, for suite 2 a P-256 one. No key serves both, so a device that opens both has one of each.
+- A key document with a key that is no public key of its suite is refused with `device`: one of another length, and for suite 2 one that is not uncompressed, not on the curve or the point at infinity. X25519 takes any 32 bytes, so a key that gives a shared secret of zeros is found as it is used: HPKE's check ([RFC9180] Section 7.1.4) MUST be made. A sender then seals nothing, as where there is no suite, and a recipient refuses the envelope with `open`.
 - A suite stands in one key of a document at most. Every suite of the device's entry stands in one. A reader passes over a suite it does not know.
 - A device MUST refuse a document whose `sequence` is lower than that of the last it took from that device (`sequence_low`), and one with the same `sequence` and other bytes (`sequence_same`). The first document it holds is the one in the entry.
 - Where the bytes are the same nothing changes.
 
-A device that is on makes a new receiving key each 7 days. It first takes what waits for it, then publishes the new document, and destroys the old private key 8 days after that. A device that was off for longer does so as it next connects, in the same order.
+A device that is on makes new receiving keys each 7 days, one for each suite it opens. It first takes what waits for it, then publishes the new document, and destroys the old private keys 8 days after that. A device that was off for longer does so as it next connects, in the same order.
 
 ## 5. The list of devices
 
@@ -293,7 +293,7 @@ A suite is a set of HPKE [RFC9180] algorithms, in base mode.
 | Suite | KEM | KDF | AEAD |
 |---|---|---|---|
 | 1 | DHKEM(X25519, HKDF-SHA256), 0x0020 | HKDF-SHA256, 0x0001 | ChaCha20-Poly1305, 0x0003 |
-| 2 | DHKEM(X25519, HKDF-SHA256), 0x0020 | HKDF-SHA256, 0x0001 | AES-256-GCM, 0x0002 |
+| 2 | DHKEM(P-256, HKDF-SHA256), 0x0010 | HKDF-SHA256, 0x0001 | AES-256-GCM, 0x0002 |
 
 The sender uses the first suite in `suites` of the recipient's entry that it can seal with and that a key of the recipient's newest key document names. Where there is none it seals nothing and tells the person that an app has to be updated.
 
@@ -307,7 +307,7 @@ The sender uses the first suite in `suites` of the recipient's entry that it can
 | `at` | when it was sealed, by the sender's clock |
 | `ciphertextHash` | SHA-256 of the ciphertext, without a purpose |
 | `class` | `kept`, `live` or `latest` ([Section 9](#9-classes-and-numbers)) |
-| `enc` | HPKE's encapsulated key, 32 bytes for suites 1 and 2 |
+| `enc` | HPKE's encapsulated key: 32 bytes for suite 1, the 65 of an uncompressed point for suite 2. Another is refused as HPKE does not open it. A recipient MUST check that a suite 2 one is on the curve before it computes with it |
 | `from` | the sender's ID |
 | `key` | the `number` of the recipient's receiving key |
 | `list` | the hash of the last list entry the sender took |
@@ -618,7 +618,6 @@ A document over its limit is refused with `size`.
 - **The relay** can delay and drop, and can see who sends to whom, when, in which class and about how much. From a `latest` envelope of a host it can tell that something is to be deleted, and when. It cannot read, change, repeat or invent. A dropped `kept` is seen as a missing number, except the last one with nothing after it. A removal that is hidden together with every later envelope of the devices that know of it is not noticed. What helps is the switch at the host.
 - **A stolen reader token** shows its holder the sealed envelopes that wait for one phone: how many, about how large and when, and in their heads the account and the devices. It opens none of them and changes nothing.
 - **Base mode says nothing of the sender.** The identity signature does. The sender's ID is in HPKE's `info`, so a device cannot sign another's ciphertext as its own and have it open.
-- **One receiving key for two suites** is safe because HPKE puts the suite's identifiers into its key schedule.
 - **Forward secrecy is by weeks.** Whoever takes a device's private receiving keys opens what was sealed to it in about the last two weeks. For a device that was off it is longer: what was sealed to its last key all that time, until it changes the key and 8 days are over.
 - **The numbers of Section 6.4** give something in between one guess in a million on each side, because each side is bound to its offer before it sees the other's.
 - **A passkey proves less than a phone's key.** The system's window names the site and not the message. A page that was hostile as the browser was approved may have given a key of its own.

@@ -1,4 +1,5 @@
 import { toBase64 } from "./bytes";
+import { generatePair, p256 } from "./hpke";
 
 /**
  * One receiving key of this browser. A new one is made each `KEY_LASTS`
@@ -27,8 +28,7 @@ export async function generateReceivingKey(
   number: number,
   now: number,
 ): Promise<ReceivingPair> {
-  const pair = await crypto.subtle.generateKey("X25519", false, ["deriveBits"]);
-  return { number, pair: pair as CryptoKeyPair, madeAt: now };
+  return { number, pair: await generatePair(p256), madeAt: now };
 }
 
 /** A new device's keys; neither private key can be exported. */

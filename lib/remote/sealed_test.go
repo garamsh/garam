@@ -34,11 +34,11 @@ func TestOpen_WhatAnotherImplementationSealed(t *testing.T) {
 	require.NoError(t, err)
 	for _, tc := range file.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
-			key, err := ecdh.X25519().NewPrivateKey(file.Keys[tc.To.String()])
-			require.NoError(t, err)
 			r := remote.Recipient{
 				Account: file.Account, Self: tc.To, List: l,
-				Key:     func(int64, int64) *ecdh.PrivateKey { return key },
+				Key: func(number, suite int64) *ecdh.PrivateKey {
+					return file.private(t, tc.To, number, suite)
+				},
 				Numbers: func(remote.Hash) *remote.Numbers { return nil },
 			}
 			taken, err := r.Open(tc.Envelope, tc.Now)

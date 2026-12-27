@@ -1,11 +1,15 @@
 import { fromBase64 } from "./bytes";
 import { decode, sign, verify, VERSION, type Signed } from "./document";
+import { importPublic, p256, x25519 } from "./hpke";
 import { refuse } from "./refusal";
 import { bytes, hash, int, list, obj, str, type Of } from "./shape";
 
 /** HPKE with X25519, HKDF-SHA256 and ChaCha20-Poly1305. */
 export const SUITE_CHACHA = 1;
-/** The same with AES-256-GCM, which every browser has. */
+/**
+ * HPKE with P-256, HKDF-SHA256 and AES-256-GCM. A browser keeps such a
+ * key where no script can export it (ADR-0468).
+ */
 export const SUITE_AES = 2;
 
 /** How long a receiving key is given out, in milliseconds. */
@@ -67,9 +71,17 @@ export async function readKeyDocument(
   }
   for (const key of d.keys) {
     if (key.number < 1 || key.suites.length < 1) refuse("device");
-    const x25519 =
-      key.suites.includes(SUITE_CHACHA) || key.suites.includes(SUITE_AES);
-    if (x25519 && fromBase64(key.key).length !== 32) refuse("device");
+    // Any 32 bytes are an X25519 key, and a browser may have no X25519,
+    // so suite 1's is held to its length alone. A P-256 point is read.
+    const length = fromBase64(key.key).length;
+    if (key.suites.includes(SUITE_CHACHA) && length !== x25519.publicLength) {
+      refuse("device");
+    }
+    if (key.suites.includes(SUITE_AES)) {
+      await importPublic(p256, fromBase64(key.key)).catch(() =>
+        refuse("device"),
+      );
+    }
   }
   const suites = d.keys.flatMap((key) => key.suites);
   if (repeated(suites) || repeated(d.keys.map((key) => key.number))) {

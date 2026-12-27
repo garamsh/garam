@@ -12,6 +12,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/cryptotest"
@@ -70,8 +71,10 @@ func requireRefused(t *testing.T, reason string, err error) {
 // actor is a device with its private keys.
 type actor struct {
 	identity, approval *ecdsa.PrivateKey
-	receiving          *ecdh.PrivateKey
-	device             remote.Device
+	// x25519 and p256 are a receiving key of each curve; the device's
+	// key document has those its suites take.
+	x25519, p256 *ecdh.PrivateKey
+	device       remote.Device
 }
 
 func (a actor) id() remote.Hash { return a.device.ID() }
@@ -82,7 +85,9 @@ func newActor(t *testing.T, kind remote.Kind, role remote.Role, name string, sui
 	t.Helper()
 	a := actor{identity: newKey(t), approval: newKey(t)}
 	var err error
-	a.receiving, err = ecdh.X25519().GenerateKey(rand.Reader)
+	a.x25519, err = ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	a.p256, err = ecdh.P256().GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	a.device = remote.Device{
 		ApprovalKey: &remote.ApprovalKey{Alg: remote.AlgorithmP256, Key: point(t, a.approval)},
@@ -103,12 +108,67 @@ func newActor(t *testing.T, kind remote.Kind, role remote.Role, name string, sui
 	return a
 }
 
-// keys signs a key document of the receiving key under number.
-func (a actor) keys(t *testing.T, sequence, number int64) remote.Signed {
+// receiving is the private key that takes suite.
+func (a actor) receiving(suite int64) *ecdh.PrivateKey {
+	if suite == remote.SuiteAES {
+		return a.p256
+	}
+	return a.x25519
+}
+
+// receivingKeys are the keys of the rotation n: one for suite 2, and
+// one for every other suite the device names. A device with both has
+// the numbers 2n-1 and 2n, one with one key the number n.
+func (a actor) receivingKeys(n int64) []remote.ReceivingKey {
+	var others, browsers []int64
+	for _, suite := range a.device.Suites {
+		if suite == remote.SuiteAES {
+			browsers = append(browsers, suite)
+		} else {
+			others = append(others, suite)
+		}
+	}
+	if others == nil {
+		return []remote.ReceivingKey{{Key: a.p256.PublicKey().Bytes(), Number: n, Suites: browsers}}
+	}
+	if browsers == nil {
+		return []remote.ReceivingKey{{Key: a.x25519.PublicKey().Bytes(), Number: n, Suites: others}}
+	}
+	return []remote.ReceivingKey{
+		{Key: a.x25519.PublicKey().Bytes(), Number: 2*n - 1, Suites: others},
+		{Key: a.p256.PublicKey().Bytes(), Number: 2 * n, Suites: browsers},
+	}
+}
+
+// number is that of the first rotation's key for suite.
+func (a actor) number(suite int64) int64 {
+	keys := a.receivingKeys(1)
+	if suite == remote.SuiteAES {
+		return keys[len(keys)-1].Number
+	}
+	return keys[0].Number
+}
+
+// private is the first rotation's private key of that number, nil where
+// it has none.
+func (a actor) private(number int64) *ecdh.PrivateKey {
+	for _, key := range a.receivingKeys(1) {
+		if key.Number != number {
+			continue
+		}
+		if slices.Contains(key.Suites, remote.SuiteAES) {
+			return a.p256
+		}
+		return a.x25519
+	}
+	return nil
+}
+
+// keys signs a key document of the receiving keys of the rotation n.
+func (a actor) keys(t *testing.T, sequence, n int64) remote.Signed {
 	t.Helper()
 	signed, err := remote.KeyDocument{
-		Account: account, At: now, Device: a.id(), Sequence: sequence,
-		Keys: []remote.ReceivingKey{{Key: a.receiving.PublicKey().Bytes(), Number: number, Suites: a.device.Suites}},
+		Account: account, At: now, Device: a.id(), Sequence: sequence, Keys: a.receivingKeys(n),
 	}.Sign(a.identity)
 	require.NoError(t, err)
 	return signed

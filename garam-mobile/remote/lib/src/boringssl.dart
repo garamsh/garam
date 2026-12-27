@@ -25,24 +25,9 @@ const p256PointBytes = 65;
 /// other.
 const p256SignatureBytes = 64;
 
-/// Both AEADs have a tag of 16 bytes and a nonce of 12.
+/// ChaCha20-Poly1305 has a tag of 16 bytes and a nonce of 12.
 const aeadTagBytes = 16;
 const aeadNonceBytes = 12;
-
-/// The AEADs of the two suites, by their IDs in RFC 9180.
-enum Aead {
-  aes256Gcm(2),
-  chaCha20Poly1305(3);
-
-  const Aead(this.id);
-
-  final int id;
-
-  Pointer<EVP_AEAD> get _algorithm => switch (this) {
-    aes256Gcm => EVP_aead_aes_256_gcm(),
-    chaCha20Poly1305 => EVP_aead_chacha20_poly1305(),
-  };
-}
 
 /// A call that fails for want of memory alone.
 void _must(bool done, String call) {
@@ -151,7 +136,6 @@ Uint8List? x25519(Uint8List privateKey, Uint8List peer) {
 
 /// The ciphertext with its tag after it.
 Uint8List aeadSeal(
-  Aead aead,
   Uint8List key,
   Uint8List nonce,
   Uint8List aad,
@@ -162,7 +146,7 @@ Uint8List aeadSeal(
   final length = arena<Size>();
   _must(
     EVP_AEAD_CTX_seal(
-          _keyed(arena, aead, key),
+          _keyed(arena, key),
           out,
           length,
           room,
@@ -181,7 +165,6 @@ Uint8List aeadSeal(
 
 /// The plaintext, or null where the tag does not hold.
 Uint8List? aeadOpen(
-  Aead aead,
   Uint8List key,
   Uint8List nonce,
   Uint8List aad,
@@ -190,7 +173,7 @@ Uint8List? aeadOpen(
   final out = arena<Uint8>(sealed.length);
   final length = arena<Size>();
   final opened = EVP_AEAD_CTX_open(
-    _keyed(arena, aead, key),
+    _keyed(arena, key),
     out,
     length,
     sealed.length,
@@ -208,9 +191,9 @@ Uint8List? aeadOpen(
   return _copy(out, length.value);
 });
 
-Pointer<EVP_AEAD_CTX> _keyed(BoringArena arena, Aead aead, Uint8List key) {
+Pointer<EVP_AEAD_CTX> _keyed(BoringArena arena, Uint8List key) {
   final context = EVP_AEAD_CTX_new(
-    aead._algorithm,
+    EVP_aead_chacha20_poly1305(),
     arena.copyBytes(key),
     key.length,
     aeadTagBytes,

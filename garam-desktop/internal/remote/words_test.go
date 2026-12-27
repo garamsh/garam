@@ -3,7 +3,6 @@ package remote_test
 import (
 	"cmp"
 	"context"
-	"crypto/ecdh"
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
@@ -316,7 +315,9 @@ func (v *viewer) seal(class format.Class, number int64, word format.Word) format
 	if v.list != nil {
 		head.List = *v.list
 	}
-	sealed, err := format.Seal(head, raw, key.Key, v.identity)
+	aes, ok := document.KeyFor(format.SuiteAES)
+	require.True(v.t, ok)
+	sealed, err := format.Seal(head, raw, aes.Key, v.identity)
 	require.NoError(v.t, err)
 	return sealed
 }
@@ -394,7 +395,7 @@ func (v *viewer) hears() []format.Word {
 	defer v.g.mu.Unlock()
 	recipient := format.Recipient{
 		Account: account, Self: v.ID(), List: v.g.list,
-		Key:     func(int64, int64) *ecdh.PrivateKey { return v.receiving },
+		Key:     v.private,
 		Numbers: func(format.Hash) *format.Numbers { return v.marks },
 	}
 	var words []format.Word
@@ -719,7 +720,7 @@ func (v *viewer) opened(from int) []string {
 		}
 		taken, err := format.Recipient{
 			Account: account, Self: v.ID(), List: v.g.list,
-			Key:     func(int64, int64) *ecdh.PrivateKey { return v.receiving },
+			Key:     v.private,
 			Numbers: func(format.Hash) *format.Numbers { return nil },
 		}.Open(e, time.Now().UnixMilli())
 		require.NoError(v.t, err)
@@ -852,11 +853,11 @@ func TestReceive_AKeyThatIsGoneIsToldAndSealedAnew(t *testing.T) {
 		fresh := v.seal(format.ClassKept, 2, v.word(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "to the old key", WrittenAt: 1}))
 		_ = fresh
 		v.at = time.Now().UnixMilli()
-		late := v.sealTo(1, 1, word)
+		late := v.sealTo(2, 1, word)
 		later(9 * 24 * time.Hour)
 		v.at = 0
 		_, _ = old, late
-		gone := v.sealTo(1, 1, word)
+		gone := v.sealTo(2, 1, word)
 		v.give(gone)
 		heard := v.hears()
 		at := slices.IndexFunc(heard, func(w format.Word) bool {
@@ -864,7 +865,7 @@ func TestReceive_AKeyThatIsGoneIsToldAndSealedAnew(t *testing.T) {
 		})
 		require.GreaterOrEqual(t, at, 0)
 		told := read[format.ResendData](t, heard[at])
-		assert.EqualValues(t, 1, told.OldKey)
+		assert.EqualValues(t, 2, told.OldKey)
 		assert.Equal(t, g.documents[a.self(t)], *told.KeyDocument)
 		assert.Empty(t, a.hub.wrote())
 		v.give(v.seal(format.ClassKept, 1, word))
@@ -887,7 +888,9 @@ func (v *viewer) sealTo(key, number int64, word format.Word) format.Envelope {
 		Suite: format.SuiteAES, Until: at + time.Hour.Milliseconds(),
 	}
 	head.List, _ = v.g.list.Newest()
-	sealed, err := format.Seal(head, raw, document.Keys[0].Key, v.identity)
+	aes, ok := document.KeyFor(format.SuiteAES)
+	require.True(v.t, ok)
+	sealed, err := format.Seal(head, raw, aes.Key, v.identity)
 	require.NoError(v.t, err)
 	return sealed
 }

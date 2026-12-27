@@ -17,7 +17,7 @@ import {
   until,
   type Unsealed,
 } from "./envelope";
-import { aes256gcm, open } from "./hpke";
+import { open, p256, suite2, x25519 } from "./hpke";
 import { readKeyDocument, signKeyDocument } from "./key-document";
 import { generateDeviceKeys, publicKey } from "./keys";
 import { reasonOf } from "./testing";
@@ -29,12 +29,20 @@ const now = 1_800_000_000_000;
 async function actor(kind: string, role: string, suites: number[]) {
   const identity = await generateDeviceKeys(now);
   const approval = await generateDeviceKeys(now);
-  // lib/remote is handed this private key to open what was sealed to
-  // it.
-  const receiving = (await crypto.subtle.generateKey("X25519", true, [
-    "deriveBits",
-  ])) as CryptoKeyPair;
-  const secret = await crypto.subtle.exportKey("pkcs8", receiving.privateKey);
+  // lib/remote is handed these private keys to open what was sealed to
+  // the device: one of each suite it takes.
+  const keys = [];
+  const secrets: Record<number, string> = {};
+  for (const suite of suites) {
+    const { algorithm } = suite === 2 ? p256 : x25519;
+    const pair = (await crypto.subtle.generateKey(algorithm, true, [
+      "deriveBits",
+    ])) as CryptoKeyPair;
+    const number: number = keys.length + 1;
+    keys.push({ key: await publicKey(pair), number, suites: [suite] });
+    const jwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+    secrets[number] = jwk.d!;
+  }
   const identityKey = await publicKey(identity.identity);
   const id = await deviceId(identityKey);
   const device: Device = {
@@ -50,7 +58,7 @@ async function actor(kind: string, role: string, suites: number[]) {
         account,
         at: now,
         device: id,
-        keys: [{ key: await publicKey(receiving), number: 1, suites }],
+        keys,
         sequence: 1,
       },
       identity.identity.privateKey,
@@ -65,7 +73,7 @@ async function actor(kind: string, role: string, suites: number[]) {
     device,
     identity: identity.identity.privateKey,
     approval: approval.identity.privateKey,
-    secret: toBase64(new Uint8Array(secret).slice(-32)),
+    secrets,
   };
 }
 
@@ -148,7 +156,7 @@ it("writes envelopes for lib/remote to open", async () => {
     JSON.stringify({
       account,
       keys: Object.fromEntries(
-        [pc, laptop, browser].map((one) => [one.id, one.secret]),
+        [pc, laptop, browser].map((one) => [one.id, one.secrets]),
       ),
       entries,
       leaving: await signLeaving(
@@ -165,23 +173,25 @@ it("writes envelopes for lib/remote to open", async () => {
 });
 
 // A head that says one hash for every hash a head has.
-const headOf = (key: string): Unsealed => ({
+const hashed = toBase64(new Uint8Array(32));
+
+const headOf = (): Unsealed => ({
   account,
   at: now,
   class: "live",
-  from: key,
+  from: hashed,
   key: 1,
-  list: key,
+  list: hashed,
   number: 1,
   suite: 2,
-  to: key,
+  to: hashed,
   until: now + 1,
 });
 
 it("refuses a word over the size of a body, and another suite", async () => {
   const { identity, receiving } = await generateDeviceKeys(now);
   const key = await publicKey(receiving[0].pair);
-  const unsealed = headOf(key);
+  const unsealed = headOf();
   const sealing = (head: Unsealed, length: number) => () =>
     sealEnvelope(head, utf8("a".repeat(length)), key, identity.privateKey);
   expect(await reasonOf(sealing(unsealed, MAX_WORD))).toBe("");
@@ -194,13 +204,13 @@ it("seals a head that was read by the members a head has", async () => {
   const key = await publicKey(receiving[0].pair);
   const seal = (head: Unsealed) =>
     sealEnvelope(head, utf8("again"), key, identity.privateKey);
-  const first = readHead((await seal(headOf(key))).head);
+  const first = readHead((await seal(headOf())).head);
   const again = await seal(first);
   const { enc, ciphertextHash, ...bare } = readHead(again.head);
   expect(ciphertextHash).not.toBe(first.ciphertextHash);
   // What a recipient derives from the head has to open it.
   const opened = await open(
-    aes256gcm,
+    suite2,
     receiving[0].pair,
     fromBase64(enc),
     input("seal", encode(bare)),
@@ -210,11 +220,11 @@ it("seals a head that was read by the members a head has", async () => {
 });
 
 it("seals nothing to a key that gives no shared secret", async () => {
-  const { identity, receiving } = await generateDeviceKeys(now);
-  const key = await publicKey(receiving[0].pair);
-  const zeros = toBase64(new Uint8Array(32));
+  const { identity } = await generateDeviceKeys(now);
+  const off = new Uint8Array(65);
+  off[0] = 4;
   const seal = () =>
-    sealEnvelope(headOf(key), utf8("a"), zeros, identity.privateKey);
+    sealEnvelope(headOf(), utf8("a"), toBase64(off), identity.privateKey);
   expect(await reasonOf(seal)).toBe("suite");
 });
 

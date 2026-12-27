@@ -4,7 +4,7 @@ import { fromBase64, same, toBase64, type Bytes } from "./bytes";
 import { hosts, type Device } from "./device";
 import type { DeviceList } from "./device-list";
 import { decode, encode, input, sign, verify, VERSION } from "./document";
-import { aes256gcm, open, seal, type Aead } from "./hpke";
+import { open, seal, suite2, type Suite } from "./hpke";
 import {
   keyFor,
   SUITE_AES,
@@ -145,7 +145,7 @@ export async function sealEnvelope(
     v: VERSION,
   };
   const sealed = await seal(
-    aes256gcm,
+    suite2,
     fromBase64(key),
     input("seal", encode(bare)),
     body,
@@ -199,13 +199,13 @@ export type Recipient = {
   /** What is kept of a sender. */
   numbers(from: string): Numbers | undefined;
   /**
-   * The ciphers of the suites it opens, suite 2 alone where left out.
-   * The tests add suite 1, which no browser has.
+   * The suites it opens, suite 2 alone where left out. The tests add
+   * suite 1, which no browser has.
    */
-  ciphers?: ReadonlyMap<number, Aead>;
+  suites?: ReadonlyMap<number, Suite>;
 };
 
-const browser: ReadonlyMap<number, Aead> = new Map([[SUITE_AES, aes256gcm]]);
+const browser: ReadonlyMap<number, Suite> = new Map([[SUITE_AES, suite2]]);
 
 /**
  * An envelope that was opened. Its number is used, also where the word
@@ -231,9 +231,9 @@ async function check(r: Recipient, e: Envelope) {
     from.identityKey,
   );
   if (!r.list.has(h.list)) refuse("list_unknown");
-  const cipher = (r.ciphers ?? browser).get(h.suite);
-  if (!cipher || !self.suites.includes(h.suite)) return refuse("suite");
-  return { h, from, self, cipher };
+  const suite = (r.suites ?? browser).get(h.suite);
+  if (!suite || !self.suites.includes(h.suite)) return refuse("suite");
+  return { h, from, self, suite };
 }
 
 /**
@@ -253,7 +253,7 @@ export async function openEnvelope(
 ): Promise<Taken> {
   const ciphertext = fromBase64(e.ciphertext ?? "");
   if (!BODY_SIZES.includes(ciphertext.length - TAG)) refuse("size");
-  const { h, from, self, cipher } = await check(r, e);
+  const { h, from, self, suite } = await check(r, e);
   const digest = await crypto.subtle.digest("SHA-256", ciphertext);
   if (toBase64(new Uint8Array(digest)) !== h.ciphertextHash) {
     refuse("ciphertext");
@@ -265,11 +265,15 @@ export async function openEnvelope(
     if (h.number <= numbers.marks[h.class]) refuse("seen");
     change.marks[h.class] = h.number;
   }
-  const pair = r.key(h.key) ?? refuse("key");
+  const pair = r.key(h.key);
+  // A number of the other agreement is no key of this suite.
+  if (!pair || pair.privateKey.algorithm.name !== suite.kem.algorithm.name) {
+    refuse("key");
+  }
   const { enc, ciphertextHash, ...bare } = h;
   void ciphertextHash;
   const body = await open(
-    cipher,
+    suite,
     pair,
     fromBase64(enc),
     input("seal", encode(bare)),

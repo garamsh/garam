@@ -23,7 +23,6 @@ final class _Answers implements AgreementKey {
 
 void main() {
   for (final one in rfc9180) {
-    final aead = Aead.values.singleWhere((aead) => aead.id == one.aead);
     final recipient = fromHex(one.recipient);
     final enc = fromHex(one.enc);
     final info = fromHex(one.info);
@@ -32,12 +31,11 @@ void main() {
     final ciphertext = fromHex(one.ciphertext);
     final key = keyOf(recipient, fromHex(one.recipientPrivate));
 
-    group('RFC 9180, ${aead.name}', () {
+    group('RFC 9180', () {
       test('derives the shared secret, the key and the nonce', () {
         final agreed = x25519(fromHex(one.recipientPrivate), enc)!;
         expect(agreed, x25519(fromHex(one.oncePrivate), recipient));
         final keys = HpkeKeys.of(
-          aead,
           agreed: agreed,
           enc: enc,
           recipient: recipient,
@@ -51,7 +49,6 @@ void main() {
       test('seals and opens the same bytes', () async {
         final sealed = sealHpkeWith(
           fromHex(one.oncePrivate),
-          aead,
           recipient: recipient,
           info: info,
           aad: aad,
@@ -61,7 +58,6 @@ void main() {
         expect(toHex(sealed.ciphertext), one.ciphertext);
         expect(
           await openHpke(
-            aead,
             recipient: key,
             enc: enc,
             info: info,
@@ -74,13 +70,11 @@ void main() {
 
       Future<Uint8List?> open({
         AgreementKey? by,
-        Aead? using,
         Uint8List? from,
         Uint8List? about,
         Uint8List? beside,
         Uint8List? sealed,
       }) => openHpke(
-        using ?? aead,
         recipient: by ?? key,
         enc: from ?? enc,
         info: about ?? info,
@@ -101,8 +95,6 @@ void main() {
         expect(await open(sealed: Uint8List(aeadTagBytes - 1)), isNull);
         expect(await open(sealed: Uint8List(0)), isNull);
         expect(await open(from: turned(enc, 0)), isNull);
-        final other = Aead.values.singleWhere((other) => other != aead);
-        expect(await open(using: other), isNull);
         final stranger = newAgreementKey();
         expect(
           await open(by: keyOf(stranger.publicKey, stranger.privateKey)),
@@ -131,7 +123,6 @@ void main() {
           expect(await open(from: public), isNull, reason: name);
           expect(
             sealHpke(
-              aead,
               recipient: public,
               info: info,
               aad: aad,
@@ -158,13 +149,12 @@ void main() {
         // Sealed by one who chose the public key so that all agree on
         // zeros: without the check it opens.
         final zeros = HpkeKeys.of(
-          aead,
           agreed: Uint8List(32),
           enc: Uint8List(32),
           recipient: recipient,
           info: info,
         );
-        final forged = aeadSeal(aead, zeros.key, zeros.nonce, aad, plaintext);
+        final forged = aeadSeal(zeros.key, zeros.nonce, aad, plaintext);
         expect(
           await open(
             by: _Answers(recipient, Uint8List(32)),
@@ -183,7 +173,6 @@ void main() {
     final info = utf8.encode('info');
     final empty = Uint8List(0);
     Sealed seal(Uint8List plaintext) => sealHpke(
-      Aead.chaCha20Poly1305,
       recipient: pair.publicKey,
       info: info,
       aad: empty,
@@ -195,7 +184,6 @@ void main() {
     for (final one in [first, second]) {
       expect(
         await openHpke(
-          Aead.chaCha20Poly1305,
           recipient: key,
           enc: one.enc,
           info: info,

@@ -284,7 +284,7 @@ func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error 
 				state = "working"
 			}
 		}
-		one := format.Bot{ID: v.names.Bot[bot.ID], Name: conceal(bot.Name), Look: bot.Look, State: state}
+		one := format.Bot{ID: v.names.Bot[bot.ID], Name: conceal(bot.Name), Look: bot.Look, State: state, Space: bot.Space}
 		add(func(p *format.ViewData) { p.Bots = append(p.Bots, one) })
 		have("bot", one.ID)
 	}
@@ -316,6 +316,18 @@ func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error 
 		add(func(p *format.ViewData) { p.Chats = append(p.Chats, one) })
 		have("chat", one.ID)
 	}
+	entries, err := v.entries(ctx)
+	if err != nil {
+		return err
+	}
+	total := int64(len(entries))
+	for i, one := range entries {
+		if i < mostEntries {
+			add(func(p *format.ViewData) { p.Entries = append(p.Entries, one.data) })
+		}
+		// Also one that is not given now may be kept from before.
+		have(one.kind, one.data.ID)
+	}
 	if err := s.gave(ctx, h, given); err != nil {
 		return err
 	}
@@ -326,6 +338,7 @@ func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error 
 	for i, page := range pages {
 		page.Number, page.Whole, page.At = number, true, h.took.Now
 		page.Page, page.Pages = int64(i+1), int64(len(pages))
+		page.EntriesTotal = &total
 		if err := s.say(ctx, h.d, h.from.ID(), format.SayView, &id, page); err != nil {
 			return err
 		}
@@ -381,7 +394,7 @@ func (s *service) viewPages(_ context.Context, h *heard, parts []func(*format.Vi
 		last := &pages[len(pages)-1]
 		grown := *last
 		part(&grown)
-		if !fits(grown) && (len(last.Bots) > 0 || len(last.Chats) > 0 || len(last.Have) > 0) {
+		if !fits(grown) && (len(last.Bots) > 0 || len(last.Chats) > 0 || len(last.Entries) > 0 || len(last.Have) > 0) {
 			var next format.ViewData
 			part(&next)
 			pages = append(pages, next)

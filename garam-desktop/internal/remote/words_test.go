@@ -41,6 +41,8 @@ type hub struct {
 	since time.Time
 	// refuse is what each call answers, and refuseWrite what Write does.
 	refuse, refuseWrite error
+	// waiting is what waits for the owner.
+	waiting []remote.Waiting
 	// onWrite is what Write answers for certain words.
 	onWrite func(remote.Words) error
 }
@@ -116,6 +118,12 @@ func (h *hub) rerun(run string, since time.Time) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.run, h.since = run, since
+}
+
+func (h *hub) Waiting(context.Context) ([]remote.Waiting, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.Clone(h.waiting), nil
 }
 
 func (h *hub) Conversations(context.Context) ([]remote.Conversation, error) {
@@ -366,6 +374,7 @@ func (v *viewer) views() format.ViewData {
 		assert.EqualValues(v.t, i+1, page.Page)
 		assert.EqualValues(v.t, len(answers), page.Pages)
 		all.Bots, all.Chats, all.Have = append(all.Bots, page.Bots...), append(all.Chats, page.Chats...), append(all.Have, page.Have...)
+		all.Entries, all.EntriesTotal = append(all.Entries, page.Entries...), page.EntriesTotal
 	}
 	return all
 }

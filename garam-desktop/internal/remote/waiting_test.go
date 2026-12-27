@@ -1,0 +1,94 @@
+package remote_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/remote"
+	format "github.com/garamsh/garam/lib/remote"
+)
+
+func waits(key, bot, text string, also ...string) remote.Waiting {
+	return remote.Waiting{Key: key, Kind: "held", Bot: bot, Text: text, Also: also, At: time.Now()}
+}
+
+func TestView_GivesWhatWaits(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		a.hub.bots[0].Space = &format.Space{Kind: format.SpacePersonal}
+		one := waits("message:M1", "mira", "the report")
+		one.InChat = true
+		one.Buttons = []format.Button{{Const: "0", Title: "Yes"}}
+		a.hub.waiting = []remote.Waiting{one}
+
+		seen := v.views()
+		bot, chat := v.of("Mira")
+		require.Len(t, seen.Entries, 1)
+		given := seen.Entries[0]
+		assert.Equal(t, format.WaitingEntry{
+			ID: given.ID, Kind: "held", Bot: bot, Chat: chat, Space: &format.Space{Kind: format.SpacePersonal},
+			Text: "the report", Buttons: []format.Button{{Const: "0", Title: "Yes"}}, At: given.At, State: "open",
+		}, given, "no sender, and no device answers it")
+		assert.Equal(t, &format.Space{Kind: format.SpacePersonal}, seen.Bots[0].Space)
+		assert.Nil(t, seen.Bots[1].Space, "one that is not known is not guessed")
+		require.NotNil(t, seen.EntriesTotal)
+		assert.EqualValues(t, 1, *seen.EntriesTotal)
+		assert.Contains(t, seen.Have, format.ItemRef{Kind: "card", ID: given.ID})
+		assert.NotContains(t, given.ID, "M1")
+		assert.Equal(t, given.ID, v.views().Entries[0].ID, "it is the same at each view")
+	})
+}
+
+func TestView_TellsNothingOfABotThatIsNotShown(t *testing.T) {
+	const mark = "HIDDENMARK"
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		a.hub.waiting = []remote.Waiting{
+			waits("of", "noah", mark+" of it"),
+			waits("to", "mira", mark+" to it", "noah"),
+			waits("free", "mira", "free", "someone"),
+		}
+		require.Len(t, v.views().Entries, 3, "control")
+		a.hub.hide("noah", true)
+		from := len(g.sent)
+
+		seen := v.views()
+
+		require.Len(t, seen.Entries, 1)
+		assert.Equal(t, "free", seen.Entries[0].Text)
+		assert.EqualValues(t, 1, *seen.EntriesTotal)
+		for _, raw := range v.opened(from) {
+			assert.NotContains(t, raw, mark)
+		}
+	})
+}
+
+func TestView_BoundsWhatWaits(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		long := strings.Repeat("a", 5000)
+		for i := range 60 {
+			a.hub.waiting = append(a.hub.waiting, waits(fmt.Sprint(i), "mira", long))
+		}
+		a.hub.waiting[59] = waits("key", "mira", "the key is sk-ant-api03-"+strings.Repeat("A1b2", 24))
+		a.hub.waiting[59].At = time.Now().Add(time.Hour)
+
+		seen := v.views()
+
+		require.Len(t, seen.Entries, 50)
+		assert.EqualValues(t, 60, *seen.EntriesTotal)
+		entries := 0
+		for _, one := range seen.Have {
+			if one.Kind == "card" {
+				entries++
+			}
+		}
+		assert.Equal(t, 60, entries, "what is not given now is not deleted")
+		assert.NotContains(t, seen.Entries[0].Text, "sk-ant", "the latest first, and no secret")
+		assert.Len(t, seen.Entries[1].Text, 4096)
+		assert.EqualValues(t, 5000, seen.Entries[1].TextBytes)
+		assert.False(t, seen.Entries[1].Here)
+	})
+}

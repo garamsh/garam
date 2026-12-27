@@ -341,7 +341,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
     list, and judged once garam said that all that waited was given. It
     is given 500 messages in any hour and 2,000 in any 24, and not after
     30 days without its page. Nothing but what it is to delete is sealed
-    to it 5 minutes after it last asked.
+    to it 5 minutes after it last asked. Where it asks past a limit the
+    phones are given `news` of it and woken, once in any hour, and the
+    status of remote use says when a limit was last met and which browser
+    this PC released.
   - **Served so far:** the lists, a chat, one message, the owner's words
     and what they read. A card, a letter, the steps of a work, stopping
     one and approving a send are answered as unavailable.
@@ -1126,7 +1129,7 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     assignee, a question whom it asks, an answer the asker, a return or
     a finish who asked for it. A progress note wakes nobody, and a
     marked page does not. An approved held write wakes as the turn that
-    wrote it would have. Waits wake nobody yet.
+    wrote it would have.
   - A meeting of the owner's wakes the bots it names when it starts, by
     the same line naming the meeting. A registered bot is not woken, and
     isolation is not asked, a meeting of the owner's being no outside
@@ -1134,6 +1137,15 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     registration and the page's mark are judged again as the wake is
     given. One that started over 10 minutes before it is looked at, as
     after the PC slept, wakes nobody.
+  - A bot makes a wait with `make_wait`, for minutes from now or a time,
+    at least 1 minute and at most 30 days ahead, and holds 30 at once;
+    it lists and cancels its own. A wait is an event due later that
+    wakes its bot once, by a line that gives the time and nothing else,
+    one step deeper in the chain of the turn that made it, and it counts
+    in the bot's 60 an hour. A registered bot is not served the tools,
+    a bot that garam does not wake is refused one, as is a turn that
+    read outside content. Waits for a pull request or a CI run are not
+    built.
   - The wake is a chat in the owner's chat with the bot that carries
     how many messages and task changes came and from whom, a turn of
     that conversation and not the owner's word: the turn and a later

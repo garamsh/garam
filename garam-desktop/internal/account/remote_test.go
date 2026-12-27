@@ -279,8 +279,10 @@ func TestRemote_CarriesEnvelopes(t *testing.T) {
 			"event: ended\ndata: " + string(rawHead) + "\n\n"},
 	})
 
-	require.NoError(t, r.Send(t.Context(), envelope))
+	require.NoError(t, r.Send(t.Context(), envelope, false))
 	assert.JSONEq(t, `{"envelope":`+string(raw)+`}`, api.sent["POST /v1/me/remote/envelopes"])
+	require.NoError(t, r.Send(t.Context(), envelope, true))
+	assert.JSONEq(t, `{"envelope":`+string(raw)+`,"wake":true}`, api.sent["POST /v1/me/remote/envelopes"])
 	require.NoError(t, r.Taken(t.Context(), me, []remote.Name{{From: from, Class: format.ClassKept, Number: 7, CiphertextHash: hashOf(6)}}))
 	assert.JSONEq(t, `{"envelopes":[{"from":"`+from.String()+`","class":"kept","number":7,"ciphertextHash":"`+hashOf(6).String()+`"}]}`,
 		api.sent["POST "+own+"/taken"])
@@ -292,7 +294,7 @@ func TestRemote_CarriesEnvelopes(t *testing.T) {
 	assert.Empty(t, got[1].Ended.Ciphertext)
 
 	r, _ = newRemote(t, map[string]remoteAnswer{"POST /v1/me/remote/envelopes": {429, `{"kind":"resource_exhausted","detail":"no","reason":"remote.box_full"}`}})
-	assert.ErrorIs(t, r.Send(t.Context(), envelope), remote.ErrBoxFull)
+	assert.ErrorIs(t, r.Send(t.Context(), envelope, false), remote.ErrBoxFull)
 	for _, data := range []string{"event: envelope\ndata: {\"head\":\"=\"}\n\n", "event: ready\ndata: {\"kept\":[{\"from\":\"x\"}]}\n\n", "event: ended\ndata: x\n\n"} {
 		r, _ := newRemote(t, map[string]remoteAnswer{"GET " + own + "/stream": {200, data}})
 		assert.True(t, errorx.IsKind(r.Follow(t.Context(), me, func(remote.Event) error { return nil }), errorx.KindUnavailable), data)

@@ -38,6 +38,7 @@ const (
 type Woke struct {
 	Messages int      `json:"messages"`
 	Tasks    int      `json:"tasks"`
+	Waits    int      `json:"waits,omitempty"`
 	Names    []string `json:"names"`
 	// Meeting is the title of the meeting that started, where one did.
 	Meeting string `json:"meeting,omitempty"`
@@ -47,13 +48,15 @@ type Woke struct {
 
 // WakeEvent is something that happened to Bot and may wake it: Sender
 // sent it the message Ref, or wrote to it in the task of the page Ref
-// where Task.
+// where Task. One with Due is a wait Bot made itself, whose Ref is the
+// wait and whose Sender is Bot.
 type WakeEvent struct {
 	ID               int64
 	Bot, Sender, Ref string
 	Task             bool
-	// Origin is a task's alone: a message keeps its own.
+	// Origin is a task's and a wait's: a message keeps its own.
 	Origin Origin
+	Due    time.Time
 }
 
 // LimitKind is what holds a bot's wakes back.
@@ -111,7 +114,7 @@ func (s *service) wake(ctx context.Context) error {
 	if err := s.repository.SettleWakes(ctx, s.now()); err != nil {
 		return err
 	}
-	events, err := s.repository.WakeEvents(ctx)
+	events, err := s.repository.WakeEvents(ctx, s.now())
 	if err != nil {
 		return err
 	}
@@ -233,9 +236,12 @@ func (s *service) wakeBot(ctx context.Context, bot string, events []WakeEvent) e
 			dropped, limited = append(dropped, e.ID), true
 			continue
 		}
-		pair, err := s.repository.WakesNaming(ctx, bot, e.Sender, pairSince)
-		if err != nil {
-			return err
+		var pair int
+		// The limit of a pair is of two bots, which a wait is not.
+		if e.Due.IsZero() {
+			if pair, err = s.repository.WakesNaming(ctx, bot, e.Sender, pairSince); err != nil {
+				return err
+			}
 		}
 		if made >= WakesPerHour || pair >= PairWakesPerHour {
 			limited = true
@@ -313,17 +319,26 @@ func (s *service) stillMeets(ctx context.Context, task Task) (bool, error) {
 
 // mayWake is the one rule of who wakes whom (decisions 4 to 8). It
 // answers where the event stands, and false for every case it does not
-// know: a sender or a bot it cannot vouch for, a message or a task with
-// a mark, and a bot that is registered or not isolated.
+// know: a sender or a bot it cannot vouch for, a message, a task or a
+// wait with a mark, and a bot that is registered or not isolated. A wait
+// has no sender but the bot, so who may wake it from others does not
+// hold it back.
 func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, error) {
 	m, known, err := s.happened(ctx, e)
-	if err != nil || !known || e.Sender == e.Bot || m.Marks.Outside() {
+	if err != nil || !known || m.Marks.Outside() {
 		return m, false, err
 	}
-	if off, err := s.repository.WakeOff(ctx, e.Bot); err != nil || off {
-		return m, false, err
+	ids := []string{e.Bot}
+	if e.Due.IsZero() {
+		if e.Sender == e.Bot {
+			return m, false, nil
+		}
+		if off, err := s.repository.WakeOff(ctx, e.Bot); err != nil || off {
+			return m, false, err
+		}
+		ids = []string{e.Sender, e.Bot}
 	}
-	for _, id := range []string{e.Sender, e.Bot} {
+	for _, id := range ids {
 		p, err := s.participants.Resolve(ctx, id)
 		if errorx.IsKind(err, errorx.KindNotFound) {
 			return m, false, nil
@@ -345,6 +360,9 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 // happened answers where e stands: the message it is of, or for a task
 // its origin with what the task's page is marked.
 func (s *service) happened(ctx context.Context, e WakeEvent) (Message, bool, error) {
+	if !e.Due.IsZero() {
+		return Message{Chain: e.Origin.Chain, Depth: e.Origin.Depth, Marks: e.Origin.Marks}, true, nil
+	}
 	if e.Task {
 		marks, err := s.repository.ItemsMarked(ctx, []string{e.Ref})
 		return Message{Chain: e.Origin.Chain, Depth: e.Origin.Depth, Marks: e.Origin.Marks | marks}, true, err
@@ -363,14 +381,18 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	var marks Marks
 	var senders []string
 	var ids []int64
+	var due []time.Time
 	tasks := 0
 	for _, a := range named {
 		marks |= a.message.Marks
 		ids = append(ids, a.event.ID)
-		if a.event.Task {
+		switch {
+		case !a.event.Due.IsZero():
+			due = append(due, a.event.Due)
+		case a.event.Task:
 			tasks++
 		}
-		if !slices.Contains(senders, a.event.Sender) {
+		if a.event.Due.IsZero() && !slices.Contains(senders, a.event.Sender) {
 			senders = append(senders, a.event.Sender)
 		}
 		if a.message.Depth > deepest.Depth {
@@ -385,16 +407,22 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 		}
 		names[i] = OneLine(p.Name)
 	}
-	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(len(named)-tasks, tasks, names), "")
+	messages := len(named) - tasks - len(due)
+	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(messages, tasks, names, due), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
 	m.ByItself, m.Wake, m.Marks = true, true, marks
-	m.Woke = &Woke{Messages: len(named) - tasks, Tasks: tasks, Names: names}
+	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(due), Names: names}
+	// The hour's limit counts the senders a wake names, and a wake of
+	// waits alone names the bot.
+	if len(senders) == 0 {
+		senders = []string{bot}
+	}
 	return s.repository.AddWake(ctx, m, ids, senders)
 }
 
-// wakeLine is all a wake says: how many messages and task changes came,
-// and from whom.
-func wakeLine(messages, tasks int, names []string) string {
+// wakeLine is all a wake says: how many messages and task changes came
+// and from whom, and the times of the bot's own waits that have come.
+func wakeLine(messages, tasks int, names []string, due []time.Time) string {
 	var came []string
 	tools := "inbox"
 	if messages > 0 {
@@ -407,8 +435,19 @@ func wakeLine(messages, tasks int, names []string) string {
 			tools = "inbox and task"
 		}
 	}
-	return fmt.Sprintf("[From garam, not the owner] %s: %s. Read them with your %s tools.",
-		strings.Join(came, ", "), strings.Join(names, ", "), tools)
+	line := "[From garam, not the owner]"
+	if len(came) > 0 {
+		line += fmt.Sprintf(" %s: %s. Read them with your %s tools.",
+			strings.Join(came, ", "), strings.Join(names, ", "), tools)
+	}
+	if len(due) > 0 {
+		times := make([]string, len(due))
+		for i, at := range due {
+			times[i] = at.UTC().Format(time.RFC3339)
+		}
+		line += fmt.Sprintf(" The time you waited for has come: %s.", strings.Join(times, ", "))
+	}
+	return line
 }
 
 func counted(n int, noun string) string {

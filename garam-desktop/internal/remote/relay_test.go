@@ -50,6 +50,10 @@ type garam struct {
 	waiting map[format.Hash][]format.Envelope
 	ended   map[format.Hash][]format.Envelope
 	sent    []format.Envelope
+	// woken is the recipient of each envelope that asked for a push.
+	woken []format.Hash
+	// full is a device whose box takes nothing.
+	full format.Hash
 	// skew is how far garam's clock is from the devices'.
 	skew time.Duration
 }
@@ -453,7 +457,7 @@ func (r sessionOf) EndApproval(_ context.Context, id format.RandomID) error {
 	return nil
 }
 
-func (r sessionOf) Send(_ context.Context, e format.Envelope) error {
+func (r sessionOf) Send(_ context.Context, e format.Envelope, wake bool) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.did("send"); err != nil {
@@ -470,8 +474,14 @@ func (r sessionOf) Send(_ context.Context, e format.Envelope) error {
 	if _, ok := r.list.Reachable(head.To); !ok {
 		return errorx.New(errorx.KindInvalidArgument, "recipient")
 	}
+	if head.To == r.full {
+		return remote.ErrBoxFull
+	}
 	if err := e.CheckSignature(from); err != nil {
 		return err
+	}
+	if wake {
+		r.woken = append(r.woken, head.To)
 	}
 	r.carry(head, e)
 	return r.done("send")
@@ -519,4 +529,10 @@ func (g *garam) ready(id format.Hash) *remote.Ready {
 		}
 	}
 	return ready
+}
+
+func (g *garam) woke() []format.Hash {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return slices.Clone(g.woken)
 }

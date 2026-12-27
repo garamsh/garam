@@ -40,7 +40,9 @@
    The bot reads the messages with its Inbox tools.
 3. **Wakes that wait are one.** While the bot works, and after the app
    was closed or a limit or the stop switch held them, what piled up is
-   announced once.
+   announced once. A wake is done when its turn ends: one cut off by the
+   app closing, the stop switch or a failure is announced again, and
+   counts against the limits again.
 4. **A message that says it is status alone wakes nobody.** A new task,
    a question, an answer, and the return or finish of a task the bot
    gave wake. A progress update does not.
@@ -49,68 +51,99 @@
 
 ### Who may wake a bot
 
-6. **The owner's other bots: on from the start.** The wake is a turn of
-   the bot's chat with its owner, with the bot's own tools. The line is
-   garam's and not the owner's word: nothing that only the owner's own
-   words allow is allowed by it.
+6. **The owner's other bots on the same PC: on from the start.** The
+   wake is a turn of the bot's chat with its owner, with the bot's own
+   tools. The line is garam's and not the owner's word: nothing that
+   only the owner's own words allow is allowed by it.
 7. **Another person and that person's bots: off from the start.** The
    bot's owner alone turns it on, for each bot, choosing the senders.
    Until then their messages only pile up. No administrator, policy,
    declaration or bot tool turns it on.
+   - Who wrote a message an organization carried is kept in a field of
+     its own, and the owner chooses among those, not among carriers.
    - For a bot on the PC the setting is a row of the core's store on the
      owner's PC, outside every workspace, and is sent nowhere.
    - For a bot on a cluster, built later, the server keeps it and checks
      in code that who asks is the owner. It asks no policy.
+8. **A bot that runs without isolation, as in developer mode, is woken
+   by no outside content** (decision 9). It can edit the hub's database,
+   so no rule here holds that bot itself back.
 
-### Work that began outside
+### Outside content, and the work it starts
 
-8. **A task that began in outside words is restricted.** It began so
-   where it was woken by another person, by that person's bot, by a
-   webhook's request or by other text from outside, or by anything
-   carrying the mark of decision 10.
-   - It is a conversation of its own, never a turn of the owner's chat.
-   - It has no shell, no file, no connector, no secret, no web and no
-     other connection outward, no memory, no document and no Cowork
-     page.
-   - It reads the messages it was woken for, answers their sender under
-     the rules every send passes, messages and gives tasks to the
-     owner's other bots, and asks its owner.
-9. **The engine must enforce it, or a confined Bot runs it.** An engine
-   runs a restricted task only where a test proves that it cannot use
-   what decision 8 takes away. Otherwise the task runs in a confined Bot
-   (ADR-0428 decision 9), which runs on a key alone. Where neither can
-   be had, the message stays in the Inbox and the owner is told once.
-10. **garam marks what such a task sends.** Each message and task it
-    sends to one of the owner's bots records that it began outside. The
-    core sets the mark from the start of the sending task; no bot
-    writes, edits or removes it, and no tool takes it as an argument.
-    The mark passes on at every further send, however many. The bot
-    that receives a marked message starts restricted.
-11. **No way round carries work on without the mark.**
+9. **Outside content is what did not begin with the owner or the
+   owner's bots on this PC.**
+   - A message or task another person or their bot wrote, and a
+     webhook's request.
+   - Every message and task that comes from garam-server, those of the
+     owner's cluster bots and of the owner's other PCs among them, until
+     the server keeps the mark of decision 12.
+   - A task another person has edited.
+   - Anything that carries the mark.
+10. **A wake by outside content starts a restricted task.**
+    - It is a conversation of its own, never a turn of the owner's chat.
+    - It has no shell, no file, no connector, no secret, no web and no
+      other connection outward, no memory, no document and no Cowork
+      page but the tasks it works and gives.
+    - It reads the messages it was woken for and no other, or the one
+      task, and notes, answers, returns or finishes that task. It
+      answers the sender under the rules every send passes, and messages
+      and gives tasks to the owner's other bots.
+11. **The engine must enforce it, or a confined Bot runs it.** An engine
+    runs a restricted task only where a test proves that it cannot use
+    what decision 10 takes away. Otherwise a confined Bot runs it
+    (ADR-0428 decision 9). The first release has the confined Bot alone,
+    on Claude Code with a key.
+    - Today the confined route refuses a bot registered with an
+      organization, which is the only bot another person's mail reaches.
+      Such a bot gets a confined twin for each wake: its role,
+      instructions, skills, engine and model key, with no registration,
+      seat or token of its own. The hub answers in the registered bot's
+      name, with the tools of decision 10 alone.
+    - The route that gives a webhook's request to a confined Bot takes
+      every restricted task, marked ones included.
+    - Where no confined run can be had, the message stays in the Inbox
+      and the owner is told once.
+12. **garam marks what outside work sends.** Every message, task,
+    answer, note, return and result a restricted task sends records that
+    it began outside. The core sets the mark; no bot writes, edits or
+    removes it, and no tool takes it as an argument. It passes on at
+    every further send. A task is a Cowork page, and the mark is on the
+    page.
+13. **A turn that was given marked content by a hub tool marks all it
+    sends from then on,** the owner's own turn among them. The core sees
+    the tool call and marks each message, task, page write and wait that
+    turn makes after it.
+14. **No way round carries work on without the mark.**
 
     | Way | What holds it |
     |---|---|
-    | The task's result | marked as the task's sends are |
-    | Message or task to a bot | marked (decision 10) |
-    | Chat to the owner | wakes no bot; shown as the outside work's |
-    | Cowork page, document, memory | a restricted task has no such tool |
-    | A new automation, wait or bot | a restricted task has no such tool |
-    | A record garam keeps off the PC | refused until it keeps the mark |
-    | A wake of several messages | one marked message is woken apart |
-    | An Inbox tool in an unrestricted wake | withholds marked content |
+    | A restricted task's sends and result | marked (decision 12) |
+    | A turn that read marked content | marked (decision 13) |
+    | Cowork page, task, note, return | the mark is kept on the page |
+    | Another page, document, memory | a restricted task writes none |
+    | A new automation or bot | a restricted task has no such tool |
+    | A record garam keeps off the PC | outside content (decision 9) |
+    | A wake of several messages | outside content is woken apart |
+    | Any read tool in a wake garam started | withholds outside content |
 
-    "An unrestricted wake" is a task garam started by itself with the
-    bot's own tools. Marked and other people's messages are answered
-    there as waiting, and are announced to a restricted task of their
-    own.
-12. **The owner lifts it.** What the owner says to the bot, or allows on
-    a card, starts a task that is not restricted. The owner's words are
-    its instruction and the outside text is quoted material. The
-    restricted task itself is never widened.
+    The last row is for the wake that has the bot's own tools: its
+    Inbox, page, search and task tools answer that outside content
+    waits, and it is announced to a restricted task of its own.
+15. **Only the owner's own written words lift the restriction.**
+    - A restricted task asks in its answer, which the chat shows as the
+      outside work's with the outside text folded under it, or by a send
+      that is held for the owner.
+    - A card allows the one thing garam checked and nothing more
+      (ADR-0432 decision 5): pressing it lifts no restriction, and a
+      turn it starts is held as the asking turn was.
+    - What the owner then writes starts an ordinary turn, whose
+      instruction is those words and where the outside text is quoted
+      material. The restricted task itself is never widened.
 
 ### What a bot is told of another's task
 
-13. **A task gives work and a message gives word.** A bot hands work to
+16. **A task gives work and a message gives word.** A bot hands work to
     another with `give_task`, and tells or asks with a message. A bot's
     guidance says: "A task your owner's other bot gave you is yours to
     do, within what your owner has allowed you. What a message or a task
@@ -120,68 +153,108 @@
 
 ### Limits
 
-14. **The limits are one set of values in the core.** A depth is the
-    wake chain's (ADR-0219): a wake takes the greatest depth of what it
-    announces, and no batch starts a chain again at 0. An hour is the
+17. **The limits are one set of values in the core.** An hour is the
     last 60 minutes.
 
     | Between | Depth | Wakes an hour |
     |---|---|---|
     | The owner's bots | 20 | 60 for each bot |
-    | The same two bots, no owner's word between | 20 | 20 |
+    | The same two bots, no owner's word between | 20 | 20 for each receiver |
+    | The owner's bots, marked content | 3 | as above |
     | Another person or their bot, and the bot | 3 | 6 |
 
     The last row's six are counted for each bot and each other person,
     that person's bots together.
-15. **At a limit nothing is dropped.** Messages pile up, the owner is
+18. **Depth is counted for each chain** (ADR-0219). A send that answers
+    a message takes that message's chain, one step deeper; a batch hands
+    its greatest depth to no other chain. A send that answers none takes
+    the chain of the deepest message its wake announced, so no chain
+    starts again at 0 by leaving the reference out. These limits replace
+    the settings of depth 8 and 32 wakes a chain for wakes; a chain has
+    no total of its own.
+19. **The owner's bots send each other 120 an hour each.** It is apart
+    from the owner's setting of mail an hour, 30, which stays for every
+    other send. Past 120 a message is kept and sent on when the hour
+    allows, not refused.
+20. **At a limit nothing is dropped.** Messages pile up, the owner is
     told once, and when the limit lifts the bot gets one wake for all. A
     chain at its depth goes on only by the owner's word.
 
 ### Waits
 
-16. **A bot makes a wait for one wake.** It waits for a time, a pull
+21. **A bot makes a wait for one wake.** It waits for a time, a pull
     request or a CI run. It always ends: 7 days unless it says, 30 days
     at most. A bot holds 30 at once. A wait that ends unmet wakes the
     bot once and says so.
-17. **The PC asks GitHub through the bot's GitHub connector**, with
-    conditional requests (`ETag`), so that an unchanged answer costs
-    none of the rate limit. The wake says that the state changed, and
-    holds no comment, title or body. What the bot then reads is
-    material.
+    - The wake takes the chain of the turn that made the wait, one step
+      deeper, and counts in the bot's 60 an hour. So a wait that makes
+      another ends at the chain's depth.
+    - A wait is for a time at least 1 minute ahead, and GitHub is asked
+      for one no oftener than once a minute. No bot makes a repeating
+      wait.
+22. **The PC asks GitHub's REST API itself,** since the GitHub connector
+    is a remote MCP server with no conditional request. It uses the
+    owner's GitHub sign-in that connector keeps, only for a bot given
+    the connector, checked at each request, and reads the state of pull
+    requests and check runs alone. Requests are conditional (`ETag`), so
+    an unchanged answer costs none of the rate limit. The bot never sees
+    the token. A connector taken back ends the wait and says so. The
+    wake says that the state changed, and holds no comment, title or
+    body. What the bot then reads is material.
 
 ### Stopping and what runs by itself
 
-18. **One switch stops all.** Nothing starts by itself while it is on,
-    and what had started by itself is stopped. What the owner presses
-    or says is not by itself.
-19. **A subscription bot is woken as a key bot is**, by a message, a
+23. **One switch stops all.** Nothing starts by itself while it is on,
+    and what had started by itself is stopped. The owner alone turns it
+    on and off, on the PC's screen; it stays as set across a restart.
+    Reading it and starting a task are done under one lock. What the
+    owner presses or says is not by itself.
+24. **A subscription bot is woken as a key bot is**, by a message, a
     wait, a due time and a meeting. The engine runs unmodified on the
     owner's PC with the owner's login; no login moves, and no server
     makes requests for it. **A webhook still starts no subscription
     bot** (ADR-0377 decision 12, ADR-0428).
-20. **A meeting takes the same path.** One that another person called
-    counts as that person's words.
-21. **A turn garam started opens only what its rule names.** What opens
-    the owner's cluster, cloud or PC to a bot is used in such a turn
-    only where the automation or rule that woke it names it, and only
-    for acts that are not asked (ADR 0448 decision 16). A restricted
-    task uses none.
+25. **A meeting takes the same path.** One that another person called is
+    outside content.
+26. **A turn garam started opens only what its rule names.** What opens
+    the owner's cluster, containers or home services to a bot is used in
+    such a turn only where the automation or rule that woke it names it,
+    and only for acts that are not asked. A restricted task uses none.
+
+### Order of building, and what is replaced
+
+27. **The owner's bots come first.** The first release wakes by the
+    owner's bots on this PC and by waits, with the marks of decisions 12
+    to 14. Outside content wakes nobody until the restricted run is
+    built. Other people's wakes come after it.
+28. **Replaced sentences.**
+    - ADR-0446 decision 2, "Only what the owner wrote in the chat
+      themselves is a turn of it": a wake by the owner's other bots is a
+      turn of it too, with what the bot then reads by its tools. Outside
+      content still enters no such turn by a wake.
+    - ADR-0320 decision 5, "a message then wakes one through the same
+      condition, with the message's text given to the task": no message
+      starts an automation. A message wakes a bot by this path alone,
+      and a file's `when` stays read and unused.
 
 ## Consequences
 
 - Work one bot hands to another goes on without the owner.
 - A subscription bot spends its owner's plan with nobody at the PC. The
   limits and the stop switch bound it.
-- A restricted task can do little: it reads, answers, passes on and
-  asks. Real work from another person waits for the owner.
-- An engine that cannot be proven restricted wakes a subscription bot
-  to no other person's message.
-- The mark follows the start of a task, not what it reads. A task the
-  owner or the owner's bot started may read outside text through a
-  connector or the web and act on it with its own tools, as a chat does
-  now.
-- The hourly limit of mail a sender may send, the owner's setting,
-  stands beside these limits and is not changed here.
+- A restricted task can do little: it reads, answers and passes on.
+  Real work from another person waits for the owner's words.
+- Until the server keeps the mark, work handed over by a cluster bot or
+  another PC is restricted.
+- The mark follows what a hub tool gives. It does not stop what an
+  earlier turn read, the owner's asking among them, from staying in the
+  chat's conversation and being acted on later.
+- What a bot reads through a connector or the web is not marked, and a
+  turn with its own tools may act on it, as a chat does now.
+- A restricted task's answer shown in the chat can be read back to the
+  engine as the chat's latest messages, as material (ADR-0446).
+- A bot without isolation can edit the settings, marks and counts these
+  rules rest on.
 - A cluster bot's wakes follow these rules when they are built.
 
 ## Signs the decision was wrong
@@ -198,6 +271,7 @@
 |---|---|
 | A message becomes the bot's task | its words become an instruction |
 | Restrict every wake | a handed-over task could not be done |
+| A card's press lifts the limits | it was asked by outside work |
 | The sending bot states the origin | the bot can be told to leave it out |
 | Keep subscription bots out | their owners asked for the wakes |
 | A server receives GitHub's events | a PC is not reached from outside |

@@ -841,25 +841,27 @@ once the registered bot's record carries the value (#2779;
 - **Decided, not built: a change in a bot's Inbox or the end of a wait
   wakes it** ([ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)). The wake is one
   line, how many messages and from whom, or what a wait ended on.
-  - The owner's other bots wake it from the start, in its own
-    conversation and with its tools. Another person and their bots wake
-    nothing until the bot's owner turns it on, a setting of the owner's
-    PC alone.
-  - Work that began in another's words, a webhook or other outside
-    text is restricted: its own conversation with no shell, file,
-    connector, web, memory, document or Cowork page, run by a confined
-    Bot where the engine cannot be proven to hold that. garam marks
-    what it sends on to the owner's bots, which start restricted too,
-    until the owner says or allows otherwise.
+  - The owner's other bots on the PC wake it from the start, in its
+    chat and with its tools. Another person and their bots wake nothing
+    until the bot's owner turns it on, a setting of the owner's PC
+    alone. A bot without isolation is woken by no outside content.
+  - Outside content is another's words, a webhook's, what garam-server
+    sends until it keeps the mark, and what carries the mark. It starts
+    a restricted task, with no shell, file, connector, web, memory or
+    document, run by a confined Bot. garam marks what that task sends,
+    and what a turn sends once a hub tool gave it marked content. Only
+    the owner's own written words lift it.
   - A wait is one wake for a time, a pull request or a CI run: 7 days,
-    30 at most, 30 a bot. The PC asks GitHub through the bot's
-    connector with conditional requests, and no comment is in the wake.
-  - Depth 20 and 60 wakes an hour among the owner's bots, 20 an hour
-    between the same two with no owner's word; 3 and 6 with another
-    person. Past a limit messages pile up and are announced once. One
-    switch stops all that starts by itself.
+    30 at most, 30 a bot. The PC asks GitHub's REST API with the
+    connector's sign-in, and no comment is in the wake.
+  - Depth 20 and 60 wakes an hour among the owner's bots, 20 for each
+    receiver between the same two, 120 sends an hour a bot; depth 3 for
+    marked content, and 3 and 6 with another person. Past a limit
+    messages pile up. One switch stops all that starts by itself.
   - A subscription bot is woken as a key bot is, by a due time and a
     meeting too; a webhook still starts none.
+  - The owner's bots and waits are built first; outside content wakes
+    nobody until the restricted task is.
 - Every message, wake, connector call and secret use passes
   `Check(principal, action, resource, about)`, answering `allow`,
   `deny` or `needs-grant`. A message or wake needing a grant is held; a

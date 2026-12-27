@@ -3220,7 +3220,7 @@ ADRs:
 - [0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
   — a change in a bot's Inbox or the end of a wait wakes it with one
   line; the owner's bots from the start, others only where the owner
-  turns it on; work that began in outside words is restricted and marks
-  what it sends on; limits, waits and one stop switch; a subscription
-  bot is woken too, but by no webhook; supersedes 0321 and 0377 in part,
-  amends 0320 and 0446; accepted, not built
+  turns it on; a wake by outside content is restricted, and what it, or
+  a turn that read it, sends is marked; limits, waits and one stop
+  switch; a subscription bot is woken too, but by no webhook;
+  supersedes 0321 and 0377 in part, amends 0320 and 0446; accepted, not built

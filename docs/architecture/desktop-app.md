@@ -44,7 +44,10 @@ subject), `chat/`, `inbox/`, `cowork/`, `bots/`, `teams/`, `orgs/`,
 `settings/`, `skills/`, `store/`, `auth/` (the account and the engines'
 sign-ins), `computer/` (this PC, its daemon and the app's updates),
 `menu/`, `components/`, `lib/` and `testing/`. At the bottom is what
-opens the app
+opens the app. `pnpm boundaries` (dependency-cruiser, in the page's
+`make ci`) fails on a new file at the bottom, on a new folder, on an
+import of a file another folder keeps to itself and on an import from a
+folder named later in `.dependency-cruiser.mjs`
 ([ADR-0456](./adr/0456-the-desktop-pages-files-are-in-folders-by-subject-one-level-deep.md)).
 
 The core is `cmd/garam-desktop/`, which creates one window and binds

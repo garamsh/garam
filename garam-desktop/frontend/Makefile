@@ -23,10 +23,12 @@ format:
 	@test -n '$(FORMAT_FILES)' || { echo 'format: nothing to check — git lists no file prettier reads'; exit 1; }
 	@pnpm exec prettier --check $(FORMAT_FILES)
 
-# tsc is the page's only linter for now: strict, with unused locals and
-# parameters errors. ESLint arrives with the first screen.
+# tsc is the page's linter: strict, with unused locals and parameters
+# errors. ESLint arrives with the first screen. dependency-cruiser keeps
+# the folders of src/ (.dependency-cruiser.mjs).
 lint:
 	pnpm typecheck
+	pnpm boundaries
 
 test:
 	pnpm test

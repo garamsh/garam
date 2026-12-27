@@ -109,10 +109,11 @@ final class Sponsor {
   return (approval: code.approval, device: offer.device, list: offer.list!);
 }
 
-/// Whether [text] has the form of a code that a listed device shows.
-bool isListedCode(String text) {
+/// Whether [text] has the form of a code that the new device shows, with
+/// [byNew], or that the listed one does.
+bool isCode(String text, {required bool byNew}) {
   try {
-    QrCode.read(text, byNew: false);
+    QrCode.read(text, byNew: byNew);
     return true;
   } on Refusal {
     return false;

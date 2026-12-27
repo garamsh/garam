@@ -16,6 +16,7 @@ void main() {
   late DateTime now;
   late FakeIdentity identity;
   late int forgot;
+  late int changed;
 
   Account account() => Account(
     endpoint: issuer.origin,
@@ -25,6 +26,7 @@ void main() {
     now: () => now,
     patience: const Duration(milliseconds: 300),
     forgetDevice: () async => forgot++,
+    sessionChanged: () => changed++,
   );
 
   /// A phone already signed in, its access token good for an hour.
@@ -46,6 +48,7 @@ void main() {
     identity = FakeIdentity();
     now = DateTime.utc(2027);
     forgot = 0;
+    changed = 0;
   });
   tearDown(() => issuer.stop());
 
@@ -145,6 +148,19 @@ void main() {
     expect(key.deleted, isTrue);
     // A session that ran out leaves the device as it is.
     expect(forgot, 0);
+  });
+
+  test('each session that begins or ends is told', () async {
+    final phone = await signedIn();
+    changed = 0;
+    await phone.signIn('sam', 'a long password');
+    expect(changed, 1);
+    now = now.add(const Duration(hours: 2));
+    issuer.refusal = 'invalid_grant';
+
+    await phone.accessToken();
+
+    expect(changed, 2);
   });
 
   test('signing out ends the session at garam and on the phone', () async {

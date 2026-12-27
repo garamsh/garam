@@ -97,6 +97,20 @@ class Relay {
     return of.nonNulls.toList();
   }
 
+  /// The IDs of the devices that are connected now.
+  Future<Set<String>> connected() async {
+    final of = await _pages('$_root/devices', 'devices', (value) {
+      if (value case {
+        'device': final String device,
+        'connected': final bool connected,
+      }) {
+        return connected ? device : null;
+      }
+      throw Refusal.form;
+    });
+    return of.nonNulls.toSet();
+  }
+
   /// Says that the caller's session is the device [device].
   Future<void> claim(Hash device, Signed claim) async {
     final (status, body) = await _call(
@@ -105,6 +119,25 @@ class Relay {
       claim.json,
     );
     _expect(status, HttpStatus.noContent, body);
+  }
+
+  /// Adds [entry] to [list], which has to go on from what garam has.
+  Future<void> append(Hash list, Signed entry) async {
+    final (status, body) = await _call(
+      'POST',
+      '$_root/lists/${list.text}/entries',
+      entry.json,
+    );
+    _expect(status, HttpStatus.created, body);
+  }
+
+  /// Begins an approval by QR code under the ID [approval].
+  Future<void> beginApproval(String approval) async {
+    final (status, body) = await _call('POST', '$_root/approvals', {
+      'approval': approval,
+      'way': 'qr',
+    });
+    _expect(status, HttpStatus.created, body);
   }
 
   /// The approval that is open now with the parts given so far, or null.

@@ -1,0 +1,307 @@
+/// A phone in a list, a new PC and garam between them.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:garam_mobile/devices/adding.dart';
+import 'package:garam_mobile/devices/devices_port.dart' show AddScan;
+import 'package:garam_mobile/devices/kept_list.dart';
+import 'package:garam_mobile/devices/phone_keys.dart';
+import 'package:garam_mobile/devices/relay.dart';
+import 'package:garam_remote/garam_remote.dart';
+
+import '../remote/test/software_key.dart';
+
+const account = 'grn:example/iam/user/1000';
+const wall = 1800000000000;
+
+Device _device(
+  SoftwareKey identity,
+  SoftwareKey approval,
+  Signed keys,
+  Kind kind,
+  String name,
+) => Device(
+  approvalKey: ApprovalKey.p256(approval.publicKey),
+  identityKey: identity.publicKey,
+  keyDocument: keys,
+  kind: kind,
+  name: name,
+  role: kind == Kind.phone ? Role.viewer : Role.both,
+  suites: kind == Kind.pc ? const [1, 2] : const [1],
+);
+
+Future<Device> madeDevice(
+  SoftwareKey identity,
+  SoftwareKey approval,
+  Kind kind,
+  String name,
+) async {
+  final unsigned = _device(
+    identity,
+    approval,
+    Signed(Uint8List(0), Uint8List(0)),
+    kind,
+    name,
+  );
+  return _device(
+    identity,
+    approval,
+    await KeyDocument(
+      account: account,
+      at: wall,
+      device: unsigned.id,
+      keys: [
+        ReceivingKey(
+          key: newAgreementKey().publicKey,
+          number: 1,
+          suites: const [1],
+        ),
+        if (kind == Kind.pc)
+          ReceivingKey(
+            key: SoftwareKey().publicKey,
+            number: 2,
+            suites: const [2],
+          ),
+      ],
+      sequence: 1,
+    ).sign(identity),
+    kind,
+    name,
+  );
+}
+
+/// The approval key as the phone has it, which the person may turn back
+/// from.
+class WorldApproval implements SigningKey {
+  WorldApproval(this.key);
+
+  final SoftwareKey key;
+  var refuses = false;
+
+  /// Run while the prompt is up.
+  void Function()? asking;
+
+  @override
+  Uint8List get publicKey => key.publicKey;
+
+  @override
+  Future<Uint8List> sign(Uint8List message) async {
+    asking?.call();
+    if (refuses) throw const KeyRefused(KeyRefusal.cancelled);
+    return key.sign(message);
+  }
+}
+
+class WorldKeys implements AllowingKeys {
+  final own = SoftwareKey();
+  late final held = WorldApproval(SoftwareKey());
+  String? reason;
+
+  @override
+  Future<SigningKey> identity(String account) async => own;
+
+  /// Run as the key is taken, before the prompt.
+  void Function()? taking;
+
+  @override
+  Future<SigningKey> approval(String account, String shown) async {
+    reason = shown;
+    taking?.call();
+    return held;
+  }
+}
+
+/// What garam does with the entries it is given.
+enum Answers { kept, lost, refused }
+
+class WorldStore implements ListStore {
+  KeptList? kept;
+  String? named;
+
+  @override
+  Future<KeptList?> read() async => kept;
+  @override
+  Future<void> write(KeptList list) async => kept = list;
+  @override
+  Future<void> clear() async => kept = named = null;
+  @override
+  Future<String?> confirmed() async => named;
+  @override
+  Future<void> confirm(String account) async => named = account;
+  @override
+  Future<void> unconfirm() async => named = null;
+}
+
+/// The phone, a list it is in, a new PC and garam between them.
+class World {
+  final store = WorldStore();
+
+  /// Whether the list can be followed.
+  var reached = true;
+
+  /// Run as the list is followed.
+  void Function()? following;
+
+  /// Run as an entry comes to garam, which answers by what [answers] says.
+  void Function()? appending;
+
+  /// What garam does with an entry: keeps it and says so, keeps it and
+  /// says nothing, or neither.
+  var answers = Answers.kept;
+  final keys = WorldKeys();
+  late DeviceList list;
+  late Device self;
+  Standing standing = Standing.latest;
+
+  /// How long the phone has been on.
+  var running = Duration.zero;
+
+  String? open;
+  final parts = <String, Object?>{};
+  final asked = <String>[];
+  Signed? appended;
+  var followed = 0;
+
+  /// The answers the requests starting so get first.
+  final fails = <String, int>{};
+
+  /// The devices garam says are connected.
+  final online = <Hash>{};
+
+  /// Set, the new PC gives its offer only after this many looks.
+  var late = 0;
+  NewShowing? showing;
+  Signed? shown;
+
+  Future<void> start() async {
+    self = await madeDevice(keys.own, keys.held.key, Kind.phone, '휴대폰');
+    list = await DeviceList.begin(account, wall, self, keys.held.key);
+    keep();
+  }
+
+  /// Writes down the list as the phone has it.
+  void keep() {
+    store
+      ..kept = (
+        account: list.account,
+        own: self.id,
+        entries: list.entries,
+        leavings: const [],
+        forked: false,
+      )
+      ..named = list.account;
+  }
+
+  Moment moment() => Moment(wall: wall, running: running);
+
+  /// The PC finds the approval and shows its code.
+  Future<String> show([String name = '새 PC']) async {
+    final identity = SoftwareKey();
+    final device = await madeDevice(identity, SoftwareKey(), Kind.pc, name);
+    final answer = await AsNew(
+      account: account,
+      device: device,
+      identity: identity,
+    ).showCode(RandomId.read(open!), moment());
+    shown = answer.own;
+    showing = answer.next;
+    return answer.next.code;
+  }
+
+  Future<(int, Map<String, Object?>)> call(
+    String method,
+    String path, [
+    Object? body,
+  ]) async {
+    asked.add('$method $path');
+    for (final of in fails.keys) {
+      if ('$method $path'.startsWith(of) && fails[of]! > 0) {
+        fails[of] = fails[of]! - 1;
+        return (503, <String, Object?>{});
+      }
+    }
+    if (method == 'POST' && path == '/v1/me/remote/approvals') {
+      open = (body! as Map<String, Object?>)['approval']! as String;
+      return (201, <String, Object?>{});
+    }
+    if (method == 'GET' && path == '/v1/me/remote/approvals') {
+      return (
+        200,
+        <String, Object?>{
+          'approval': open,
+          if (late-- <= 0) 'newOffer': shown!.json,
+        },
+      );
+    }
+    if (method == 'GET' && path.startsWith('/v1/me/remote/devices')) {
+      return (
+        200,
+        <String, Object?>{
+          'devices': [
+            for (final device in list.devices)
+              {
+                'device': device.id.text,
+                'connected': online.contains(device.id),
+              },
+          ],
+          'nextPageToken': '',
+        },
+      );
+    }
+    if (method == 'PUT') {
+      parts[path.split('/').last] = body;
+      return (200, <String, Object?>{});
+    }
+    if (method == 'DELETE') {
+      open = null;
+      return (204, <String, Object?>{});
+    }
+    if (method == 'POST' && path.endsWith('/entries')) {
+      appending?.call();
+      final entry = Signed.of(body);
+      if (answers != Answers.refused) {
+        // The same bytes sent again are answered as before.
+        if (!list.entries.any((e) => listEquals(e.document, entry.document))) {
+          list.take(entry);
+          keep();
+        }
+        appended = entry;
+      }
+      return answers == Answers.kept
+          ? (201, <String, Object?>{})
+          : (503, <String, Object?>{});
+    }
+    return (404, <String, Object?>{});
+  }
+
+  Future<Followed?> follow() async {
+    followed++;
+    following?.call();
+    if (!reached) throw const RelayRefused(503);
+    return (list: list, own: self.id, standing: standing);
+  }
+
+  /// Allows a new PC and answers it.
+  Future<Device> added([String name = '새 PC']) async {
+    final scan = await begin();
+    final ask = await scan.read(await show(name));
+    await ask.allow();
+    return list.devices.last;
+  }
+
+  Adding adding() => Adding(
+    relay: Relay(call),
+    store: store,
+    follow: follow,
+    keys: keys,
+    now: () async => moment(),
+    reason: '새 PC를 허용합니다',
+    timer: (_, over) => Timer(Duration.zero, over),
+  );
+
+  Future<AddScan> begin() =>
+      adding().begin(scanner: (_) => const SizedBox.shrink());
+}

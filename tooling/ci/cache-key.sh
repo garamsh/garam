@@ -3,11 +3,12 @@
 # is restored and saved under, written to $GITHUB_OUTPUT or printed.
 # The workflows restore and save with these, so the two cannot differ.
 #
-# Usage: tooling/ci/cache-key.sh go-root|go-bot|pnpm
+# Usage: tooling/ci/cache-key.sh go-root|go-bot
 #
-# A Go key holds the module files' digest and the day, so dev saves one
+# A key holds the module files' digest and the day, so dev saves one
 # cache a day and one more when a dependency moves; a restore takes the
-# newest one where the day's is not there.
+# newest one where the day's is not there. go-root's also ends in
+# `-fresh`: cache.yml fills it from an empty runner.
 set -eu
 
 name=${1:-}
@@ -25,16 +26,12 @@ go-root | go-bot)
 	paths="$(go env GOMODCACHE)
 $(go env GOCACHE)"
 	key="$name-$sum-$(date -u +%Y%m%d)"
+	[ "$name" = go-bot ] || key="$key-fresh"
 	prefixes="$name-$sum-
 $name-"
 	;;
-pnpm)
-	paths="$(pnpm store path --silent)"
-	key="pnpm-$(digest pnpm-lock.yaml)"
-	prefixes='pnpm-'
-	;;
 *)
-	echo "cache-key: usage: tooling/ci/cache-key.sh go-root|go-bot|pnpm" >&2
+	echo "cache-key: usage: tooling/ci/cache-key.sh go-root|go-bot" >&2
 	exit 2
 	;;
 esac

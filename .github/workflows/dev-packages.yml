@@ -39,9 +39,6 @@ jobs:
       - uses: ./.github/actions/restore-cache
         with:
           name: go-root
-      - uses: ./.github/actions/restore-cache
-        with:
-          name: pnpm
       - env:
           VERSION: 0.0.0-dev.${{ github.run_number }}
         run: make -j4 -O packages-check VERSION="$VERSION"

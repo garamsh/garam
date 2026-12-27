@@ -118,9 +118,6 @@ jobs:
       - uses: ./.github/actions/restore-cache
         with:
           name: go-root
-      - uses: ./.github/actions/restore-cache
-        with:
-          name: pnpm
       # As in bot-ci.yml: garam-desktop's tests give the egress gateway a
       # network of its own in a user namespace, which Ubuntu 24.04 refuses
       # an unconfined process by default.
@@ -165,9 +162,6 @@ jobs:
       - uses: ./.github/actions/restore-cache
         with:
           name: go-root
-      - uses: ./.github/actions/restore-cache
-        with:
-          name: pnpm
       - env:
           VERSION: 0.0.0-pr.${{ github.event.pull_request.number }}
         run: make -j4 -O packages-check VERSION="$VERSION"

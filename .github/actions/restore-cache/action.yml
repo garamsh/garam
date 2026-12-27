@@ -4,8 +4,12 @@ name: restore cache
 description: Restore one of the pipeline's caches.
 inputs:
   name:
-    description: go-root, go-bot or pnpm.
+    description: go-root or go-bot.
     required: true
+  lookup-only:
+    description: >-
+      'true' asks whether the cache is there and downloads nothing.
+    default: 'false'
 outputs:
   cache-hit:
     description: "'true' when the cache under the exact key was restored."
@@ -31,3 +35,4 @@ runs:
         path: ${{ steps.name.outputs.path }}
         key: ${{ steps.name.outputs.key }}
         restore-keys: ${{ steps.name.outputs.restore-keys }}
+        lookup-only: ${{ inputs.lookup-only }}

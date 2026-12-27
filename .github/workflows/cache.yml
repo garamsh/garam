@@ -50,26 +50,21 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      # go-root is looked up and never downloaded here: warmed over an
+      # earlier cache it would be saved with every earlier entry, and
+      # grow each day.
       - id: go
         uses: ./.github/actions/restore-cache
         with:
           name: go-root
-      - id: pnpm
-        uses: ./.github/actions/restore-cache
-        with:
-          name: pnpm
-      - if: steps.go.outputs.cache-hit != 'true' || steps.pnpm.outputs.cache-hit != 'true'
+          lookup-only: 'true'
+      - if: steps.go.outputs.cache-hit != 'true'
         run: tooling/ci/warm.sh root
       - if: steps.go.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.go.outputs.path }}
           key: ${{ steps.go.outputs.key }}
-      - if: steps.pnpm.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm.outputs.path }}
-          key: ${{ steps.pnpm.outputs.key }}
 
   bot:
     if: ${{ !github.event.pull_request.draft }}

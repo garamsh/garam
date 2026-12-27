@@ -410,7 +410,7 @@ Responsibility documents:
   words from each app, and which screens are shared; built in part
 - [remote-devices.md](./remote-devices.md) — how an owner talks with
   the bots of their PC from another PC and a phone: the devices, what
-  they seal for each other and what garam carries; proposed, not built
+  they seal for each other and what garam carries; not yet built
 
 ADRs:
 
@@ -3069,7 +3069,8 @@ ADRs:
   one conversation's work, an ended work stays with its chat, and only a
   work's name leaves a PC, for the bot's owner alone;
   supersedes in part 0398 (decision 6: never in words) and 0413
-  (decision 7); accepted, not built
+  (decision 7); superseded in part by 0447 (decision 10); accepted, not
+  built
 - [0418](./adr/0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)
   — a person's reply quotes the message it names unless it says the
   same words again; the browser API and a cluster bot's turn carry the
@@ -3223,5 +3224,5 @@ ADRs:
   — an owner talks with the bots of their PC from another PC's app and
   the phone app; the devices sign their own list, seal every word for
   each other and garam carries it unread; the phone's Home is a view of
-  the PC's Inbox and states; supersedes 0417 in part once accepted;
-  proposed, not built
+  the PC's Inbox and states; supersedes 0417 in part (decision
+  10); accepted, not built

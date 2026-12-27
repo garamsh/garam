@@ -3,8 +3,8 @@
 How an owner talks with the bots of their PC from another PC's app and
 from the phone app.
 
-**Nothing here is built, and the decision is proposed.** It is the
-direction [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
+**Nothing here is built.** It is the direction
+[ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
 gives. Today the bots of a PC are talked to in the app on that PC.
 
 ## Current decisions
@@ -39,6 +39,10 @@ gives. Today the bots of a PC are talked to in the app on that PC.
   answer stands. No list of it is kept elsewhere.
 - **A push says nothing of what was said.** The phone opens the words
   itself, once its owner turned that on.
+- **The owner's personal bots are reached first,** and no bot with a
+  seat in an organization.
+- **A PC with remote use on tells garam no names of its bots' works,**
+  so the web shows "Working" alone.
 - **A viewer asks for what a closed table holds** and nothing else. No
   row carries a login, a secret, a file or a setting.
 
@@ -52,5 +56,6 @@ the data missing today and the order of the work are in
 
 ## Open questions
 
-- The fourteen of ADR-0447's own list, which the owner settles before it
-  is accepted.
+- A bot with a seat in an organization is not reached from a viewer yet.
+- An outside review of the format is settled before the first release
+  outside.

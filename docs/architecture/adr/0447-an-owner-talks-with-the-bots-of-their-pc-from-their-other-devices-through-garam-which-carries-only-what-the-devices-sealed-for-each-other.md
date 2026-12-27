@@ -1,15 +1,15 @@
 # ADR 0447: An owner talks with the bots of their PC from their other devices through garam, which carries only what the devices sealed for each other
 
-> Status: proposed, not built; supersedes in part, once accepted,
+> Status: accepted, not built; supersedes in part
 > [ADR-0417](./0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
 > decision 10: a work's name was the one word to leave the PC, and is
 > now sealed for the owner's devices and not told to garam while remote
 > use is on
 > Date: 2026-12-27
 
-A draft for the owner's decision. §Open questions holds what is not
-decided, each with the answer proposed. Facts about this repository were
-read at d3d7c2b309a52114cd0c7d74d9d41fdc22f29373.
+§What was settled with the draft holds the choices the owner made. Facts
+about this repository were read at
+d3d7c2b309a52114cd0c7d74d9d41fdc22f29373.
 
 ## Contents
 - Context
@@ -23,6 +23,7 @@ read at d3d7c2b309a52114cd0c7d74d9d41fdc22f29373.
 - Rejected alternatives
 - Consequences
 - Signs the decision was wrong
+- What was settled with the draft
 - Open questions
 - Sources
 
@@ -242,11 +243,11 @@ the chat, checks each request and does it.
    host and a viewer that are both connected compare their clocks. Where
    they are further apart, both say that a clock is wrong, and what ends
    within minutes is refused. garam's clock is not asked.
-6. **What is ours is small and is reviewed from outside.** The
+6. **What is ours is small.** The
    primitives and HPKE come from the platforms' libraries. The list, the
    key document, the approval and the envelope's head are composed here.
-   An outside cryptographer reviews them before the first release that
-   carries them, and the test vectors every client is held to are
+   An outside review of them is settled by the owner before the first
+   release outside. The test vectors every client is held to are
    published with the format.
 7. **The suite has a number, in the device's entry and its key
    documents.** The hybrid with ML-KEM-768 (X-Wing) becomes a second
@@ -544,7 +545,8 @@ the bots give them, for their owner's other screens
 ([ADR-0417](./0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
 decision 10). garam could read those names. A PC with remote use on
 tells it none and takes back those it told, by the empty report the
-route already has, so the web says "Working" without a name.
+route already has, so the web says "Working" without a name. The screen
+that turns remote use on says that in one line.
 
 garam can delay or drop envelopes. It cannot change, repeat or invent
 one unseen. garam also makes the apps: who does not trust its releases
@@ -651,7 +653,7 @@ gets the same receipt, and another message, which is refused.
 | 5 | garam | the host: on and off, chats and words, receipts, the weekly key, the checks of a login | 1,900 |
 | 6 | garam | Settings, Devices: list, approve, remove and its receipt, join a new list | 1,500 |
 | 7 | garam | the viewer: another PC's bots in the chat list, their chats and writing | 1,400 |
-| | | **Step B, the first release between two PCs, after the outside review** | |
+| | | **Step B, the first release outside, between two PCs** | |
 | 8 | garam and garam-server, one each | words that wait 7 days, taking back, heads kept, limits and sweep | 1,800 |
 | 9 | garam | works and steps as they go, a stop | 1,000 |
 | 10 | garam | the viewer's sealed copy | 800 |
@@ -669,9 +671,8 @@ gets the same receipt, and another message, which is refused.
   approval, the removal with its receipt, the change of a key and words
   while both are on. A word for a PC that is off is not taken. The
   switch is not in a released app.
-- 1 and 4 begin at once, 2 follows 1, and 3 and 5 follow 2. The outside
-  review reads 1 as soon as it is there, and Step B is not released
-  before its findings are settled.
+- 1 and 4 come first, 2 follows 1, and 3 and 5 follow 2. The outside
+  review is settled before Step B is released.
 - 7 is tested with two apps, a garam and a daemon in one run, in which
   the network is cut, a Pod is stopped, an envelope is dropped, repeated
   and changed, a key document is swapped, a removal is hidden and a
@@ -742,29 +743,34 @@ gets the same receipt, and another message, which is refused.
   back.
 - A row is asked for that would carry a login, a file or a setting.
 - People answer a question on Home and find that it was another one.
-- The outside review changes more than the fields of the envelope.
+- A review changes more than the fields of the envelope.
+
+## What was settled with the draft
+
+The owner settled these on 2026-12-27, from the choices the draft gave.
+
+| # | Question | Not taken | Settled |
+|---|---|---|---|
+| 1 | How a new device is approved | a press alone | a QR code with a phone and two numbers of six digits between PCs, since garam could send the question a press answers |
+| 2 | Which bots are reached first | those with a seat in an organization | the owner's personal ones alone |
+| 3 | The outside review | none named | settled by the owner before the first release outside |
+| 4 | Work names told to garam (ADR-0417 decision 10) with remote use on | go on, for the web | stop, and the screen that turns remote use on says in one line that the web then shows "Working" alone |
+| 5 | Words on the lock screen at first | shown | "New message" |
+| 6 | "Allow from now on" and `skill` or `connector` cards from a viewer | after the unlock | at the PC alone |
+| 7 | How long words wait | 1 or 30 days | 7 days |
+| 8 | Pictures from the phone | in its first release | after it, as sealed parts |
+| 9 | An answer's words as they are written | after the phone's release | before it: a phone chat without them feels slow |
+| 10 | X-Wing | from the start | as a second suite, before the phone's release if its library has it |
+| 11 | How long an unused device stays listed | 90 days, as its session | for good, shown as unused, since its session has ended |
+| 12 | The oldest iPhone and Android | newer ones | iOS 17, which CryptoKit's HPKE needs, and Android 11, from which a key asks for the person or the screen lock's code at each use |
+| 13 | A question's title | the first line of its words | a new field the bot gives, with the first line where it is empty |
+| 14 | An answer to a `choose` card for a PC that is off | refused | it waits: the digest keeps it from answering anything else |
 
 ## Open questions
 
-| # | Question | Choices | Proposed |
-|---|---|---|---|
-| 1 | An approval by a press alone, which the owner had named beside the QR code | a press; a QR code or two typed numbers | a QR code or two numbers, since garam could send the question a press answers |
-| 2 | Which bots are reached | the owner's personal ones; also those with a seat in an organization | personal ones first; a seat's bot with a switch of the organization's |
-| 3 | The outside review | before the first release between two PCs; before the phone's | before the first of either; Step A goes on without it |
-| 4 | Work names told to garam (ADR-0417 decision 10) with remote use on | go on, for the web; stop | stop: garam is not to read what a bot does, and the web then says "Working" |
-| 5 | Words on the lock screen at first | shown; "New message" | "New message" |
-| 6 | "Allow from now on" and `skill` or `connector` cards from a viewer | at the PC alone; after the unlock | at the PC alone |
-| 7 | How long words wait | 1, 7 or 30 days | 7 |
-| 8 | Pictures from the phone | in its first release; after | after, as sealed parts |
-| 9 | An answer's words as they are written | before the phone's release; after | before it: a phone chat without them feels slow |
-| 10 | X-Wing | from the start; as a second suite | second suite, before the phone's release if its library has it |
-| 11 | How long an unused device stays listed | for good; 90 days as its session | listed for good and shown as unused, since its session has ended |
-| 12 | The oldest iPhone and Android | iOS 17 and Android 11; newer | iOS 17, which CryptoKit's HPKE needs, and Android 11, from which a key asks for the person or the screen lock's code at each use |
-| 13 | A question's title | a new field the bot gives; the first line of its words | the new field, with the first line where it is empty |
-| 14 | An answer to a `choose` card for a PC that is off | waits as words do; refused | waits: the digest keeps it from answering anything else |
-
-The switch that stops what starts by itself (§5) is the other
-decision's. The phone's framework is being tried apart.
+- A bot with a seat in an organization is not reached from a viewer.
+  That takes a switch of the organization's and a decision of its own.
+- The phone's framework is being tried apart.
 
 ## Sources
 

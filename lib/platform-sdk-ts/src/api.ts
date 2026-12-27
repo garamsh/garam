@@ -2824,7 +2824,7 @@ export interface paths {
         put?: never;
         /**
          * Begin a list of devices with its first entry.
-         * @description The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+         * @description The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the person signed in at most 10 minutes ago, else 403 `sign_in_again`. For an app's session too that is when the person signed in, not when the app got its code, so the app asks for it with `prompt=login`. The new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
          */
         post: operations["beginMyRemoteList"];
         delete?: never;
@@ -14532,7 +14532,7 @@ export interface operations {
                 /** @description BASE64URL(SHA256(code_verifier)), 43 characters. */
                 code_challenge?: string;
                 code_challenge_method?: "S256";
-                /** @description `none` answers `login_required` rather than sending the browser to sign in. */
+                /** @description `none` answers `login_required` rather than sending the browser to sign in. `login` has the person sign in again though the browser is signed in. */
                 prompt?: string;
             };
             header?: never;

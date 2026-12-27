@@ -14,9 +14,9 @@ var (
 	// ErrListMoved is a list that got another entry first. The person is
 	// shown it and asked again.
 	ErrListMoved = errorx.New(errorx.KindAborted, "the list of devices changed: look at it and confirm again")
-	// ErrSignInAgain is a new list from a sign-in that is over 10 minutes
-	// old.
-	ErrSignInAgain = errorx.New(errorx.KindPermissionDenied, "sign in again to begin a new list of devices")
+	// ErrSignInAgain is a new list where the person signed in over 10
+	// minutes ago.
+	ErrSignInAgain = errorx.New(errorx.KindPermissionDenied, "garam asks that you signed in within the last 10 minutes before a new list of devices takes the place of the one you have: sign in and try again")
 	// ErrSequence is a key document that is not newer than garam's.
 	ErrSequence = errorx.New(errorx.KindAborted, "garam has a newer key document")
 	// ErrBoxFull is a device for which too much waits at garam.
@@ -102,8 +102,12 @@ const (
 type Relay interface {
 	// Standing answers ErrUnserved where garam serves no remote use.
 	Standing(ctx context.Context) (Standing, error)
+	// SignInAgain has the person sign in to garam now, whoever they sign
+	// in as.
+	SignInAgain(ctx context.Context) error
 	// Begin begins the account's list with its first entry, in place of
-	// the list whose last entry is replaces.
+	// the list whose last entry is replaces. That one asks for a sign-in
+	// of the last 10 minutes, else it answers ErrSignInAgain.
 	Begin(ctx context.Context, entry format.Signed, replaces *format.Hash) error
 	// Entries are the entries of a list after a sequence.
 	Entries(ctx context.Context, list format.Hash, after int64) ([]format.Signed, error)

@@ -11737,7 +11737,7 @@ type AuthorizeParams struct {
 	CodeChallenge       *string                             `form:"code_challenge,omitempty" json:"code_challenge,omitempty"`
 	CodeChallengeMethod *AuthorizeParamsCodeChallengeMethod `form:"code_challenge_method,omitempty" json:"code_challenge_method,omitempty"`
 
-	// Prompt `none` answers `login_required` rather than sending the browser to sign in.
+	// Prompt `none` answers `login_required` rather than sending the browser to sign in. `login` has the person sign in again though the browser is signed in.
 	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty"`
 }
 
@@ -14596,7 +14596,7 @@ type ClientInterface interface {
 
 	// BeginMyRemoteListWithBody Begin a list of devices with its first entry.
 	//
-	// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+	// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the person signed in at most 10 minutes ago, else 403 `sign_in_again`. For an app's session too that is when the person signed in, not when the app got its code, so the app asks for it with `prompt=login`. The new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14605,7 +14605,7 @@ type ClientInterface interface {
 
 	// BeginMyRemoteList Begin a list of devices with its first entry.
 	//
-	// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+	// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the person signed in at most 10 minutes ago, else 403 `sign_in_again`. For an app's session too that is when the person signed in, not when the app got its code, so the app asks for it with `prompt=login`. The new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21691,7 +21691,7 @@ func (c *Client) SendMyRemoteEnvelope(ctx context.Context, body SendMyRemoteEnve
 
 // BeginMyRemoteListWithBody Begin a list of devices with its first entry.
 //
-// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the person signed in at most 10 minutes ago, else 403 `sign_in_again`. For an app's session too that is when the person signed in, not when the app got its code, so the app asks for it with `prompt=login`. The new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -21710,7 +21710,7 @@ func (c *Client) BeginMyRemoteListWithBody(ctx context.Context, contentType stri
 
 // BeginMyRemoteList Begin a list of devices with its first entry.
 //
-// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the person signed in at most 10 minutes ago, else 403 `sign_in_again`. For an app's session too that is when the person signed in, not when the app got its code, so the app asks for it with `prompt=login`. The new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -57838,7 +57838,7 @@ type ClientWithResponsesInterface interface {
 
 	// BeginMyRemoteListWithBodyWithResponse Begin a list of devices with its first entry.
 	//
-	// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+	// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the person signed in at most 10 minutes ago, else 403 `sign_in_again`. For an app's session too that is when the person signed in, not when the app got its code, so the app asks for it with `prompt=login`. The new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -57847,7 +57847,7 @@ type ClientWithResponsesInterface interface {
 
 	// BeginMyRemoteListWithResponse Begin a list of devices with its first entry.
 	//
-	// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+	// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the person signed in at most 10 minutes ago, else 403 `sign_in_again`. For an app's session too that is when the person signed in, not when the app got its code, so the app asks for it with `prompt=login`. The new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -99808,7 +99808,7 @@ func (c *ClientWithResponses) SendMyRemoteEnvelopeWithResponse(ctx context.Conte
 
 // BeginMyRemoteListWithBodyWithResponse Begin a list of devices with its first entry.
 //
-// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the person signed in at most 10 minutes ago, else 403 `sign_in_again`. For an app's session too that is when the person signed in, not when the app got its code, so the app asks for it with `prompt=login`. The new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -99823,7 +99823,7 @@ func (c *ClientWithResponses) BeginMyRemoteListWithBodyWithResponse(ctx context.
 
 // BeginMyRemoteListWithResponse Begin a list of devices with its first entry.
 //
-// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the person signed in at most 10 minutes ago, else 403 `sign_in_again`. For an app's session too that is when the person signed in, not when the app got its code, so the app asks for it with `prompt=login`. The new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

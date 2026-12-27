@@ -67,6 +67,17 @@ type callback struct {
 // a port of 127.0.0.1 the system picks (RFC 8252 §7.3), and answers the
 // authorization request of App.Client redirecting there.
 func (s *Session) Authorize(ctx context.Context) (*Authorization, error) {
+	return s.authorize(ctx, "")
+}
+
+// AuthorizeAgain is Authorize that has the person sign in at the issuer
+// also where the browser is signed in already (OpenID Connect Core
+// §3.1.2.1, prompt=login), for what asks for a recent sign-in.
+func (s *Session) AuthorizeAgain(ctx context.Context) (*Authorization, error) {
+	return s.authorize(ctx, "login")
+}
+
+func (s *Session) authorize(ctx context.Context, prompt string) (*Authorization, error) {
 	if s.App.Client == "" {
 		return nil, errorx.New(errorx.KindFailedPrecondition, "the app is not a registered client of the issuer")
 	}
@@ -116,6 +127,9 @@ func (s *Session) Authorize(ctx context.Context) (*Authorization, error) {
 		"nonce":                 {nonce},
 		"code_challenge":        {base64.RawURLEncoding.EncodeToString(sum[:])},
 		"code_challenge_method": {"S256"},
+	}
+	if prompt != "" {
+		query.Set("prompt", prompt)
 	}
 	a.URL = issuer.AuthorizationEndpoint + "?" + query.Encode()
 	server := &http.Server{Handler: a, ReadHeaderTimeout: 10 * time.Second}

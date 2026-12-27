@@ -43,11 +43,25 @@ const (
 // (ADR-0447), as the person.
 type Remote struct {
 	Client *Client
+	// Open opens a page in the person's browser.
+	Open func(url string) error
 	// idle is how long the stream may say nothing; zero is liveIdle.
 	idle time.Duration
 }
 
 var _ devices.Relay = Remote{}
+
+// SignInAgain implements remote.Relay.
+func (r Remote) SignInAgain(ctx context.Context) error {
+	shown, err := r.Client.StartSignInAgain(ctx)
+	if err != nil {
+		return err
+	}
+	if err := r.Open(shown.URL); err != nil {
+		return errorx.Wrap(err, "open the sign-in in the browser", errorx.KindUnavailable)
+	}
+	return r.Client.FinishSignIn(ctx)
+}
 
 // remoteRefusal is refusal, as package remote knows it.
 func remoteRefusal(resp *http.Response, body []byte) error {

@@ -1,6 +1,7 @@
 package remote_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -23,7 +24,11 @@ type garam struct {
 	leavings  map[format.Hash]format.Signed
 	claimed   map[string]format.Hash
 	// revoked are the sessions of devices that were removed.
-	revoked  map[string]bool
+	revoked map[string]bool
+	// recent are the sessions of a person who signed in just now.
+	recent map[string]bool
+	// other stands in for the account of whoever is signed in.
+	other    string
 	streams  map[format.Hash]chan remote.Event
 	approval *remote.Carried
 	// calls is the number of the calls of each kind.
@@ -48,7 +53,7 @@ type garam struct {
 func newGaram() *garam {
 	return &garam{
 		documents: map[format.Hash]format.Signed{}, leavings: map[format.Hash]format.Signed{},
-		claimed: map[string]format.Hash{}, revoked: map[string]bool{}, streams: map[format.Hash]chan remote.Event{},
+		claimed: map[string]format.Hash{}, revoked: map[string]bool{}, recent: map[string]bool{}, streams: map[format.Hash]chan remote.Event{},
 		calls: map[string]int{}, answer: map[string]func() error{}, after: map[string]func() error{},
 		waiting: map[format.Hash][]format.Envelope{}, ended: map[format.Hash][]format.Envelope{},
 	}
@@ -194,7 +199,17 @@ func (r sessionOf) Standing(ctx context.Context) (remote.Standing, error) {
 	if err := ctx.Err(); err != nil {
 		return remote.Standing{}, err
 	}
-	return remote.Standing{Account: r.account, Session: r.session, List: r.at()}, nil
+	return remote.Standing{Account: cmp.Or(r.other, r.account), Session: r.session, List: r.at()}, nil
+}
+
+func (r sessionOf) SignInAgain(context.Context) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.did("sign in"); err != nil {
+		return err
+	}
+	r.recent[r.session] = true
+	return nil
 }
 
 func (r sessionOf) Begin(ctx context.Context, entry format.Signed, replaces *format.Hash) error {
@@ -206,6 +221,9 @@ func (r sessionOf) Begin(ctx context.Context, entry format.Signed, replaces *for
 	if r.list != nil {
 		if last, _ := r.list.Newest(); replaces == nil || *replaces != last {
 			return remote.ErrListMoved
+		}
+		if !r.recent[r.session] {
+			return remote.ErrSignInAgain
 		}
 	}
 	list, err := format.ReadList(r.account, []format.Signed{entry}, nil)

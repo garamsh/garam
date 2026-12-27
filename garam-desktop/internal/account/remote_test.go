@@ -3,9 +3,11 @@ package account_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -228,6 +230,34 @@ func TestRemote_FollowsTheStream(t *testing.T) {
 	}
 	r, _ = newRemote(t, map[string]remoteAnswer{stream: {403, `{"kind":"permission_denied","detail":"no","reason":"remote.other_device"}`}})
 	assert.True(t, errorx.IsKind(r.Follow(t.Context(), device, nil), errorx.KindPermissionDenied))
+}
+
+// The browser is asked for a sign-in of now, and a page that cannot be
+// opened is no sign-in.
+func TestRemote_SignsInAgain(t *testing.T) {
+	srv := httptest.NewServer(newFake())
+	t.Cleanup(srv.Close)
+	path, err := account.SessionPath(t.TempDir())
+	require.NoError(t, err)
+	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	var opened []string
+	r := account.Remote{Client: c, Open: func(page string) error {
+		opened = append(opened, page)
+		_, err := issuertest.Approve(srv.Client(), page)
+		return err
+	}}
+	require.NoError(t, r.SignInAgain(t.Context()))
+	require.Len(t, opened, 1)
+	page, err := url.Parse(opened[0])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"login"}, page.Query()["prompt"])
+	assert.True(t, c.SignedIn(t.Context()))
+	shown, err := c.StartSignIn(t.Context())
+	require.NoError(t, err)
+	assert.NotContains(t, shown.URL, "prompt")
+
+	r.Open = func(string) error { return errors.New("no browser") }
+	assert.True(t, errorx.IsKind(r.SignInAgain(t.Context()), errorx.KindUnavailable))
 }
 
 func TestRemote_CarriesEnvelopes(t *testing.T) {

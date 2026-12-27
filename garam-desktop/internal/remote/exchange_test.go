@@ -637,7 +637,6 @@ func TestBrowser_PartsCountToo(t *testing.T) {
 	})
 }
 
-
 // The clock was wrong as a word was sealed, which is noticed as what waits is sent at the next connection.
 func TestFlush_AWordOfAWrongClockEndsByTheRightOne(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
@@ -666,8 +665,9 @@ func TestRefused_IsSaidByAHostToAViewerAlone(t *testing.T) {
 			require.NoError(t, a.TurnOn(t.Context(), remote.Begin{Name: a.name, Role: one.pc}))
 			synctest.Wait()
 			v := viewAs(t, g, a, format.KindPC, one.other)
-			taken := g.counted("taken")
-			assert.Equal(t, one.said, len(v.asks("files.get", nil)) > 0, "%v", one)
+			taken, from := g.counted("taken"), len(g.sent)
+			v.asks("files.get", nil)
+			assert.Equal(t, one.said, len(v.heads(from)) > 0, "%v", one)
 			assert.Greater(t, g.counted("taken"), taken)
 		})
 	}
@@ -683,5 +683,43 @@ func TestStops_StayAsAnotherDeviceIsRemoved(t *testing.T) {
 		require.NoError(t, a.Remove(t.Context(), second.ID()))
 		assert.Equal(t, remote.StoppedEntry, a.status(t).Stopped)
 		assert.Equal(t, v.ID(), a.status(t).By)
+	})
+}
+
+// A list that takes the place of another asks for a sign-in of now, by
+// the person who confirmed it. Without one nothing changed.
+func TestTurnOn_ANewListAsksForASignIn(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		assert.Zero(t, g.counted("sign in"), "the first list asks for none")
+		was, keys := a.self(t), a.ring.refs()
+		begin := remote.Begin{Name: a.name, Role: format.RoleBoth, Anew: true}
+
+		cancelled := errorx.New(errorx.KindCanceled, "the browser was closed")
+		g.set(func() { g.answer["sign in"] = func() error { return cancelled } })
+		assert.ErrorIs(t, a.TurnOn(t.Context(), begin), cancelled)
+		assert.Zero(t, g.counted("begin")-1)
+
+		g.set(func() {
+			g.answer["sign in"] = nil
+			g.answer["begin"] = func() error { return remote.ErrSignInAgain }
+		})
+		assert.ErrorIs(t, a.TurnOn(t.Context(), begin), remote.ErrSignInAgain)
+		g.set(func() { delete(g.answer, "begin") })
+		synctest.Wait()
+		assert.Equal(t, was, a.self(t))
+		assert.ElementsMatch(t, keys, a.ring.refs())
+		assert.True(t, a.status(t).Connected)
+
+		g.set(func() {
+			g.answer["sign in"] = func() error { g.other = "grn:acc-2"; return nil }
+		})
+		assert.ErrorIs(t, a.TurnOn(t.Context(), begin), remote.ErrOtherAccount, "another person signed in")
+		g.set(func() { delete(g.answer, "sign in"); g.other = "" })
+		assert.Equal(t, was, a.self(t))
+
+		require.NoError(t, a.TurnOn(t.Context(), begin))
+		synctest.Wait()
+		assert.NotEqual(t, was, a.self(t))
 	})
 }

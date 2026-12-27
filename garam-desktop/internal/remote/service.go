@@ -37,7 +37,8 @@ type Service interface {
 
 	// TurnOn turns remote use on, once the person confirmed it. The first
 	// time it begins the account's list with this PC, and answers
-	// ErrHasList where there is one: Join is the way into it.
+	// ErrHasList where there is one: Join is the way into it. A new list
+	// in the place of one is begun after the person signed in again.
 	TurnOn(ctx context.Context, b Begin) error
 	// TurnOff ends the connection at once. This PC stays in the list and
 	// keeps its keys.
@@ -275,8 +276,13 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	if err := s.ready(ctx); err != nil {
 		return err
 	}
-	act := Act{Kind: ActTurnOn}
+	act, account := Act{Kind: ActTurnOn}, ""
 	if b.Anew {
+		at, err := s.relay.Standing(ctx)
+		if err != nil {
+			return err
+		}
+		account = at.Account
 		leaves, err := s.leaves(ctx)
 		if err != nil {
 			return err
@@ -286,6 +292,11 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	if err := s.confirmer.Confirm(ctx, act); err != nil {
 		return err
 	}
+	if b.Anew {
+		if err := s.relay.SignInAgain(ctx); err != nil {
+			return err
+		}
+	}
 	s.drop()
 	s.change.Lock()
 	defer s.change.Unlock()
@@ -294,7 +305,7 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 		return err
 	}
 	if len(listed) == 0 || b.Anew {
-		if err := s.begin(ctx, b); err != nil {
+		if err := s.begin(ctx, b, account); err != nil {
 			return err
 		}
 	} else if err := s.repository.TurnOn(ctx); err != nil {
@@ -305,10 +316,13 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 }
 
 // begin begins the account's list with this PC.
-func (s *service) begin(ctx context.Context, b Begin) error {
+func (s *service) begin(ctx context.Context, b Begin, account string) error {
 	at, err := s.relay.Standing(ctx)
 	if err != nil {
 		return err
+	}
+	if b.Anew && at.Account != account {
+		return ErrOtherAccount
 	}
 	if done, err := s.adopt(ctx, at); err != nil || done {
 		return err

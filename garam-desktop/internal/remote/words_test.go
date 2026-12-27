@@ -985,17 +985,22 @@ func TestBrowser_IsGivenSoManyMessages(t *testing.T) {
 			given += len(read[format.ChatPageData](t, answers[0]).Items)
 			return true
 		}
-		for ask() {
+		all := func() {
+			for range 20 {
+				if !ask() {
+					return
+				}
+			}
 		}
-		assert.Equal(t, 500, given)
+		all()
+		require.Equal(t, 500, given)
 		later(59 * time.Minute)
 		a.restart()
 		assert.False(t, ask(), "a restart gives no more")
 		later(time.Minute)
 		for hour := range 3 {
-			for ask() {
-			}
-			assert.Equal(t, 1000+500*hour, given)
+			all()
+			require.Equal(t, 1000+500*hour, given)
 			later(time.Hour + time.Second)
 		}
 		assert.False(t, ask(), "2,000 in 24 hours")

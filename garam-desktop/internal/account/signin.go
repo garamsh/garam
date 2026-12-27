@@ -51,7 +51,17 @@ func (c *Client) ReadSignedIn(ctx context.Context) (bool, error) {
 // (ADR-0340), replacing one not yet finished: it listens on 127.0.0.1
 // for the browser's return and answers the page to open.
 func (c *Client) StartSignIn(ctx context.Context) (SignIn, error) {
-	a, err := c.session.Authorize(ctx)
+	return c.startSignIn(ctx, c.session.Authorize)
+}
+
+// StartSignInAgain is StartSignIn that has the person sign in also where
+// the browser is signed in already.
+func (c *Client) StartSignInAgain(ctx context.Context) (SignIn, error) {
+	return c.startSignIn(ctx, c.session.AuthorizeAgain)
+}
+
+func (c *Client) startSignIn(ctx context.Context, authorize func(context.Context) (*session.Authorization, error)) (SignIn, error) {
+	a, err := authorize(ctx)
 	if err != nil {
 		return SignIn{}, err
 	}

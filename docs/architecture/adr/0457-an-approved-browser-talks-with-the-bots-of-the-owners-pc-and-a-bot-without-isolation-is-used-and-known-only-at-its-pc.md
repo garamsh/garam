@@ -664,13 +664,14 @@ and five for the web, in Step C:
   confirmed, and each answer is that of an unknown bot. The same words
   written at the PC do.
 - **The one way:** the job starts by the confirmation that decision 22's
-  table names for where the turn began, and by nothing else: not with a browser's passkey, another PC's key, another
-  card's or a `send` card's signature, a value used before or older than
-  2 minutes, or bytes that differ in one place. The bytes given are
-  compared with those shown. Refused, run out and over the limit give
-  one answer and no second card. No name is on the card, a text with the
-  name gives none, and a turn with ADR-0450's mark gives none. In the
-  job's turn a wait, a due time and a second job are refused.
+  table names for where the turn began, and by nothing else: not with a
+  browser's passkey, another PC's key, another card's or a `send` card's
+  signature, a value used before or older than 2 minutes, or bytes that
+  differ in one place. The bytes given are compared with those shown.
+  Refused, run out and over the limit give one answer and no second
+  card. No name is on the card, a text with the name gives none, and a
+  turn with ADR-0450's mark gives none. In the job's turn a wait, a due
+  time and a second job are refused.
 - **Turning it off** with a device on, with one off, with words waiting
   at garam, with words that arrived and did not start, with garam
   unreachable, with the password refused, and with the app stopped

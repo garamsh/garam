@@ -1436,7 +1436,8 @@ paths:
         server decodes it and stores a new 512 pixel JPEG made from its
         pixels alone, so no metadata of the upload is kept and the bytes
         sent are not stored. A photo already there is replaced and
-        deleted, and the new one has another address.
+        deleted, and the new one has another address. A deployment that
+        takes no photo (`User.photoUploads`) answers 403.
       requestBody:
         required: true
         content:
@@ -1453,6 +1454,8 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
         '413':
           $ref: '#/components/responses/Error'
@@ -10842,7 +10845,8 @@ paths:
       summary: Delete a role link, guardrail or permit.
       description: >-
         Relayed to the policy service as the caller. The service
-        refuses a writer who may not delete this kind of policy.
+        refuses a writer who may not delete this kind of policy. A policy
+        the platform wrote (`managedBy`) is refused with 409.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/iamPolicy'
@@ -10868,7 +10872,8 @@ paths:
       summary: Append a version to a role link, guardrail or permit.
       description: >-
         The body must be of the kind the policy's first version was.
-        A new version is stored and not yet the default.
+        A new version is stored and not yet the default. A policy the
+        platform wrote (`managedBy`) is refused with 409.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/iamPolicy'
@@ -10906,6 +10911,7 @@ paths:
       summary: Activate a role link, guardrail or permit.
       description: >-
         An active policy contributes its default version to decisions.
+        A policy the platform wrote (`managedBy`) is refused with 409.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/iamPolicy'
@@ -10958,6 +10964,7 @@ paths:
       operationId: rollbackIamPolicy
       tags: [policy]
       summary: Point a role link, guardrail or permit at a stored version.
+      description: A policy the platform wrote (`managedBy`) is refused with 409.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/iamPolicy'
@@ -19698,6 +19705,12 @@ components:
             they have none. Answered by `me`, `updateMe` and
             `setMyPhoto`.
           example: /v1/photos/3q2-7wEXAMPLE
+        photoUploads:
+          type: boolean
+          description: >-
+            Whether this deployment takes a new photo (`setMyPhoto`). A
+            screen offers no upload where it is false or absent.
+            Answered by `GET /v1/me` alone.
         hasPassword:
           type: boolean
           description: >-
@@ -21608,6 +21621,17 @@ components:
           type: integer
           format: int32
           description: The version a write wrote or moved to, or 0.
+        nameFrom:
+          type: string
+          description: >-
+            The name a `renamed` record moved from, cut at 100
+            characters; absent on other records and on one that holds no
+            names.
+        nameTo:
+          type: string
+          description: >-
+            The name a `renamed` record moved to; absent where
+            `nameFrom` is.
         day:
           type: string
           format: date-time
@@ -21797,6 +21821,9 @@ components:
       properties:
         name:
           type: string
+          description: >-
+            1 to 100 characters once trimmed, none of them a control
+            character.
         body:
           $ref: '#/components/schemas/IamPolicyBody'
     IamPolicyVersionCreate:
@@ -21996,7 +22023,10 @@ components:
           type: integer
           format: int32
         body:
-          description: What the default version says. `listIamPolicies` answers it.
+          description: >-
+            What the default version says. `listIamPolicies` answers it,
+            except for a document's or a folder's access policy and past
+            the 3 MiB a list holds; `getIamPolicy` answers one left out.
           $ref: '#/components/schemas/IamPolicyBody'
         updatedAt:
           type: string
@@ -22018,7 +22048,9 @@ components:
             on a policy a person made. A client treats a value it does
             not know as a policy the platform made. It changes nothing
             about what the policy decides. A policy that carries it is
-            refused a rename and a deactivation.
+            refused every change a person asks for: a new version, an
+            activation, a deactivation, a rollback, a rename and a
+            deletion.
     IamPolicyRename:
       type: object
       required: [name]
@@ -22026,6 +22058,9 @@ components:
         name:
           type: string
           minLength: 1
+          description: >-
+            1 to 100 characters once trimmed, none of them a control
+            character.
     IamPermissionTest:
       type: object
       required: [subject, resource, actions]

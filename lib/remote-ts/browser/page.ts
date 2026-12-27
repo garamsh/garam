@@ -3,15 +3,16 @@
 // it reads back.
 import { utf8 } from "../src/bytes";
 import { aes256gcm, open, seal } from "../src/hpke";
-import { generateDeviceKeys, publicKey, type DeviceKeys } from "../src/keys";
+import { generateDeviceKeys, publicKey } from "../src/keys";
 
 const PLAIN = "what was sealed before the browser closed";
 const ECDSA = { name: "ECDSA", hash: "SHA-256" };
 
+// Each key is kept by a name of its own, so that one an engine loses
+// is named. copy is the key of the copy of the chats (ADR-0457 §8).
+const NAMES = ["identity", "receiving", "copy"] as const;
+
 type Kept = {
-  keys: DeviceKeys;
-  /** The key of the copy of the chats (ADR-0457 §8). */
-  copy: CryptoKey;
   publicKeys: string[];
   signature: ArrayBuffer;
   sealed: { enc: Uint8Array; ciphertext: Uint8Array };
@@ -37,20 +38,28 @@ async function store(mode: IDBTransactionMode) {
   return { kept: transaction.objectStore("kept"), finished };
 }
 
-async function publicKeys(keys: DeviceKeys): Promise<string[]> {
-  return Promise.all(
-    [keys.identity, ...keys.receiving.map((one) => one.pair)].map(publicKey),
-  );
+// The names whose key is not read back as it was stored.
+async function lost(): Promise<string[]> {
+  const { kept, finished } = await store("readonly");
+  const read = await Promise.all(NAMES.map((name) => done(kept.get(name))));
+  await finished;
+  return NAMES.filter((_, i) => {
+    const one = read[i] as CryptoKeyPair | CryptoKey | null | undefined;
+    if (!one) return true;
+    return "privateKey" in one ? !one.privateKey || !one.publicKey : !one.type;
+  });
 }
 
-async function make(): Promise<string[]> {
+async function make() {
   const keys = await generateDeviceKeys(Date.now());
   const copy = await crypto.subtle.generateKey(
     { name: "AES-GCM", length: 256 },
     false,
     ["encrypt", "decrypt"],
   );
-  const [identity, receiving] = await publicKeys(keys);
+  const publicKeys = await Promise.all(
+    [keys.identity, keys.receiving[0].pair].map(publicKey),
+  );
   const raw = await crypto.subtle.exportKey(
     "raw",
     keys.receiving[0].pair.publicKey,
@@ -73,17 +82,18 @@ async function make(): Promise<string[]> {
     utf8(PLAIN),
   );
   const one: Kept = {
-    keys,
-    copy,
-    publicKeys: [identity, receiving],
+    publicKeys,
     signature,
     sealed,
     copied: { iv, data },
   };
   const { kept, finished } = await store("readwrite");
-  kept.put(one, "device");
+  kept.put(keys.identity, "identity");
+  kept.put(keys.receiving[0].pair, "receiving");
+  kept.put(copy, "copy");
+  kept.put(one, "rest");
   await finished;
-  return one.publicKeys;
+  return { publicKeys: one.publicKeys, lost: await lost() };
 }
 
 async function refuses(key: CryptoKey, format: "pkcs8" | "jwk" | "raw") {
@@ -96,11 +106,14 @@ async function refuses(key: CryptoKey, format: "pkcs8" | "jwk" | "raw") {
 }
 
 async function use() {
+  const gone = await lost();
+  if (gone.length > 0) return { lost: gone };
   const { kept, finished } = await store("readonly");
-  const one = (await done(kept.get("device"))) as Kept;
+  const [identity, receiving, copy, one] = (await Promise.all(
+    [...NAMES, "rest"].map((name) => done(kept.get(name))),
+  )) as [CryptoKeyPair, CryptoKeyPair, CryptoKey, Kept];
   await finished;
-  const receiving = one.keys.receiving[0].pair;
-  const secret = [one.keys.identity.privateKey, receiving.privateKey];
+  const secret = [identity.privateKey, receiving.privateKey];
   const exportable = [];
   for (const key of secret) {
     for (const format of ["pkcs8", "jwk"] as const) {
@@ -108,7 +121,7 @@ async function use() {
     }
   }
   for (const format of ["raw", "jwk"] as const) {
-    if (!(await refuses(one.copy, format))) exportable.push(format);
+    if (!(await refuses(copy, format))) exportable.push(format);
   }
   const opened = await open(
     aes256gcm,
@@ -119,20 +132,20 @@ async function use() {
   );
   const signature = await crypto.subtle.sign(
     ECDSA,
-    one.keys.identity.privateKey,
+    identity.privateKey,
     utf8(PLAIN),
   );
   const copied = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: one.copied.iv },
-    one.copy,
+    copy,
     one.copied.data,
   );
   const verifies = (of: ArrayBuffer) =>
-    crypto.subtle.verify(ECDSA, one.keys.identity.publicKey, of, utf8(PLAIN));
+    crypto.subtle.verify(ECDSA, identity.publicKey, of, utf8(PLAIN));
   return {
-    publicKeys: await publicKeys(one.keys),
-    was: one.publicKeys,
-    extractable: [...secret, one.copy].filter((key) => key.extractable).length,
+    lost: gone,
+    publicKeys: await Promise.all([identity, receiving].map(publicKey)),
+    extractable: [...secret, copy].filter((key) => key.extractable).length,
     exportable,
     opened: new TextDecoder().decode(opened),
     signedBefore: await verifies(one.signature),

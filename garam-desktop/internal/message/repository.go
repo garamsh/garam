@@ -157,6 +157,9 @@ type Repository interface {
 	// Restarted records that the task of the message ran again from its
 	// start.
 	Restarted(ctx context.Context, id string) error
+	// StoppedForMemory records that a command of the message's task was
+	// stopped for memory.
+	StoppedForMemory(ctx context.Context, id string) error
 	// Finish ends the task id in state for reason and keeps reply, where there is
 	// one, in one step. It reports false, and keeps nothing, for a task
 	// that had ended.

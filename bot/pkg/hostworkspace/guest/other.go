@@ -20,6 +20,9 @@ func run([]string) error { return errLinuxOnly }
 
 func folders(string, io.Reader, io.Writer) error { return errLinuxOnly }
 
+// Moved is Shell's child on Linux; elsewhere it runs none.
+func Moved(args []string, stderr io.Writer) int { return Shell(args, stderr) }
+
 // Shell is what a sandbox on Linux puts before a command; elsewhere it
 // runs none.
 func Shell(_ []string, stderr io.Writer) int {

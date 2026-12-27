@@ -3,15 +3,19 @@ package hostworkspace
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -138,6 +142,30 @@ func (u *limitedUnits) group(t *testing.T, p *Provider, name v1alpha1.Name) stri
 	return filepath.Join(cgroupRoot, group)
 }
 
+// score is the oom_score_adj a process of the workspace reads of itself.
+func score(t *testing.T, p *Provider, argv ...string) int {
+	t.Helper()
+	code, out := run(t, p, "one", argv...)
+	require.Zero(t, code, out)
+	n, err := strconv.Atoi(strings.TrimSpace(out))
+	require.NoError(t, err)
+
+	return n
+}
+
+// kinds are the kinds of what the workspace's runner kept as ended for memory.
+func kinds(t *testing.T, p *Provider) []string {
+	t.Helper()
+	stops, err := p.MemoryStops("one")
+	require.NoError(t, err)
+	var kinds []string
+	for _, stop := range stops {
+		kinds = append(kinds, stop.Kind)
+	}
+
+	return kinds
+}
+
 // commandGroups are the groups of single commands in the unit's group.
 func commandGroups(t *testing.T, unit string) []string {
 	t.Helper()
@@ -197,6 +225,145 @@ func TestGroups_ACommandPastItsLimitEndsAndTheConversationLives(t *testing.T) {
 	require.NotEmpty(t, groups)
 	assert.Equal(t, strconv.FormatUint(60*mib, 10), held(t, groups[len(groups)-1], "memory.max"))
 	assert.Equal(t, "1", held(t, groups[len(groups)-1], "memory.oom.group"))
+}
+
+func TestGroups_WhatEndedForMemoryIsToldAndKept(t *testing.T) {
+	cfg, _ := limitedConfig(t, smallLimits())
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+
+	code, out := run(t, p, "one", guest.ShellPath, "true")
+	require.Zero(t, code, out)
+	code, out = run(t, p, "one", guest.ShellPath, "kill -KILL $$")
+	require.EqualValues(t, 137, code, out)
+	assert.NotContains(t, out, "garam:", "control: a command ended for something else is told of no limit")
+	require.Empty(t, kinds(t, p), "control: nothing was ended for memory")
+
+	code, out = run(t, p, "one", guest.ShellPath, eats)
+
+	assert.EqualValues(t, 137, code)
+	assert.Contains(t, out, "garam: this command was ended, as it reached the memory limit of one command (60 MiB)")
+	assert.Equal(t, []string{MemoryStopCommand}, kinds(t, p))
+
+	// Past what the conversation holds, outside any command's group, by one
+	// process: another that allocates while the first is being freed has
+	// the kernel end more of the sandbox than the one that ate.
+	code, _ = run(t, p, "one", "tail", "/dev/zero")
+
+	assert.NotZero(t, code)
+	assert.Eventually(t, func() bool {
+		return slices.Equal([]string{MemoryStopCommand, MemoryStopTurn}, kinds(t, p))
+	}, 5*time.Second, 50*time.Millisecond, "kept: %v", kinds(t, p))
+	code, out = run(t, p, "one", "echo", "on")
+	assert.Zero(t, code, out)
+	assert.Equal(t, v1alpha1.PhaseRunning, phaseOf(t, p, "one"))
+}
+
+func TestGroups_ACommandIsRankedAboveTheConversationAndKeepsItsTemporaryFilesOnDisk(t *testing.T) {
+	cfg, _ := limitedConfig(t, smallLimits())
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+
+	assert.Equal(t, conversationScore, score(t, p, "cat", "/proc/self/oom_score_adj"))
+	assert.Equal(t, 700, score(t, p, guest.ShellPath, "cat /proc/self/oom_score_adj"))
+	code, out := run(t, p, "one", guest.ShellPath, `echo x >"${TMPDIR:-/tmp}/left"`)
+	require.Zero(t, code, out)
+	// The sandbox's /tmp is a folder of the workspace's on disk.
+	assert.FileExists(t, filepath.Join(cfg.dir("one"), "scratch", "tmp", "left"))
+}
+
+// countSignals says how often this process was sent SIGTERM, having made
+// ready once it hears it.
+func countSignals(ready string) int {
+	signals := make(chan os.Signal, 8)
+	signal.Notify(signals, syscall.SIGTERM)
+	if err := os.WriteFile(ready, nil, 0o600); err != nil {
+		return exitFailed
+	}
+	count := 0
+	for end := time.After(time.Second); ; {
+		select {
+		case <-signals:
+			count++
+		case <-end:
+			fmt.Println(count)
+			return 0
+		}
+	}
+}
+
+// endMe is moved, says its command is over while it keeps the connection,
+// and says whether the runner closed it.
+func endMe(socket string) int {
+	conn, err := net.DialTimeout("unix", socket, 5*time.Second)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return exitFailed
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := conn.Read(make([]byte, 1)); err != nil {
+		return exitFailed
+	}
+	_, _ = io.WriteString(conn, "\nand more\n")
+	_, err = io.Copy(io.Discard, conn)
+	fmt.Println("closed:", !errors.Is(err, os.ErrDeadlineExceeded))
+
+	return 0
+}
+
+func TestGroups_ASignalReachesACommandOnce(t *testing.T) {
+	cfg, _ := limitedConfig(t, smallLimits())
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+
+	for name, to := range map[string]string{"to the engine's process group": "-- -$w", "to the wrapper alone": "$w"} {
+		t.Run(name, func(t *testing.T) {
+			code, out := run(t, p, "one", "bash", "-c", `rm -f /tmp/ready
+setsid `+guest.ShellPath+` 'exec `+guestHelperPath+` count-signals /tmp/ready' >/tmp/n &
+w=$!
+until test -e /tmp/ready; do sleep 0.05; done
+kill -TERM `+to+`
+wait $w
+cat /tmp/n`)
+
+			assert.Zero(t, code, out)
+			assert.Equal(t, "1\n", out)
+		})
+	}
+}
+
+func TestGroups_ACancelledCommandEndsWhole(t *testing.T) {
+	cfg, _ := limitedConfig(t, smallLimits())
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+	// What the line started is gone within 5 s, or runs.
+	const left = `for i in $(seq 50); do kill -0 $(cat /tmp/pid) 2>/dev/null || { echo gone; exit; }; sleep 0.1; done; echo runs`
+
+	code, out := run(t, p, "one", "bash", "-c", `setsid `+guest.ShellPath+` 'sleep 60 >/dev/null 2>&1 & echo $! >/tmp/pid; wait' >/dev/null 2>&1 &
+w=$!
+until test -s /tmp/pid; do sleep 0.05; done
+kill -KILL -- -$w
+wait $w 2>/dev/null
+`+left)
+	require.Zero(t, code, out)
+	assert.Equal(t, "gone\n", out)
+
+	code, out = run(t, p, "one", "bash", "-c", guest.ShellPath+` 'sleep 60 >/dev/null 2>&1 & echo $! >/tmp/pid'
+`+left)
+	require.Zero(t, code, out)
+	assert.Equal(t, "runs\n", out, "a command that ended keeps what it left running")
+}
+
+func TestGroups_TheFirstByteEndsWhatIsFollowed(t *testing.T) {
+	cfg, _ := limitedConfig(t, smallLimits())
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+
+	code, out := run(t, p, "one", guestHelperPath, "end-me", guest.MoveDir+"/"+moveSocketName)
+
+	require.Zero(t, code, out)
+	assert.Equal(t, "closed: true\n", out)
 }
 
 func TestGroups_ASandboxedProcessCannotGoBackNorChangeALimit(t *testing.T) {

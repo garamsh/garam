@@ -173,7 +173,7 @@ func (r *Repository) entries(ctx context.Context, where string, args ...any) (al
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var e message.PlacedEntry
-		if err := scan(rows, &e.Message, &e.Task, &e.Reason, &e.MovedTo, &e.Restarted, &e.Forgot,
+		if err := scan(rows, &e.Message, &e.Task, &e.Reason, &e.MovedTo, &e.Restarted, &e.Forgot, &e.StoppedForMemory,
 			&e.Place, &e.Read); err != nil {
 			return nil, err
 		}

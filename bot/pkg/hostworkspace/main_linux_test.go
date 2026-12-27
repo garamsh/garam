@@ -30,6 +30,9 @@ func TestMain(m *testing.M) {
 	if os.Args[0] == guest.ShellPath {
 		os.Exit(guest.Shell(os.Args[1:], os.Stderr))
 	}
+	if os.Args[0] == guest.MovedName {
+		os.Exit(guest.Moved(os.Args[1:], os.Stderr))
+	}
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "sandbox-guest":
@@ -46,6 +49,10 @@ func TestMain(m *testing.M) {
 			os.Exit(egressConnect(os.Args[2]))
 		case "egress-get":
 			os.Exit(egressGet(os.Args[2]))
+		case "count-signals":
+			os.Exit(countSignals(os.Args[2]))
+		case "end-me":
+			os.Exit(endMe(os.Args[2]))
 		case "move-me":
 			os.Exit(moveMe(os.Args[2]))
 		case "unix-connect":

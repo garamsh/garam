@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -95,10 +96,12 @@ func TestLimitsOf_SaysWhyThisPCDoesNotLetThemBeSet(t *testing.T) {
 		files map[string]string
 		cpu   string
 		why   string
+		// reason is what the API names why by.
+		reason string
 	}{
-		{name: "no delegated unit", files: map[string]string{"delegate": "no\n"}, why: "is not delegated"},
-		{name: "no memory controller", cpu: "cpu pids\n", why: "no memory controller"},
-		{name: "a refusal", files: map[string]string{"refuse": ""}, why: "Refused."},
+		{name: "no delegated unit", files: map[string]string{"delegate": "no\n"}, why: "is not delegated", reason: v1alpha1.UnlimitedNotDelegated},
+		{name: "no memory controller", cpu: "cpu pids\n", why: "no memory controller", reason: v1alpha1.UnlimitedNoMemoryController},
+		{name: "a refusal", files: map[string]string{"refuse": ""}, why: "Refused.", reason: v1alpha1.UnlimitedRefused},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			m := newFakeManager(t)
@@ -111,12 +114,14 @@ func TestLimitsOf_SaysWhyThisPCDoesNotLetThemBeSet(t *testing.T) {
 
 			assert.Nil(t, limits)
 			assert.ErrorContains(t, err, test.why)
+			assert.Equal(t, test.reason, unlimitedReason(err))
 		})
 	}
 	t.Run("no unit for a runner", func(t *testing.T) {
 		_, err := limitsOf(t.Context(), limitsStart, "", t.TempDir(), 32*testGiB, 12, slog.New(slog.DiscardHandler))
 
 		assert.ErrorContains(t, err, "none of its own")
+		assert.Equal(t, v1alpha1.UnlimitedNoRunnerUnit, unlimitedReason(err))
 	})
 }
 
@@ -198,7 +203,9 @@ func TestLimitsOf_SetsNothingOnASliceThatIsNotTheBots(t *testing.T) {
 	require.NoError(t, limits.holdUnit(t.Context(), "0123", hostworkspace.Bound{Memory: 8 * testGiB, CPUs: 4}))
 
 	assert.Equal(t, []string{"garam-bot-runner@0123.service MemoryMax=8589934592 MemorySwapMax=0 CPUQuota=400%"}, m.set(t))
-	assert.Contains(t, limits.why(), `"app.slice"`)
+	why, reason := limits.why()
+	assert.Contains(t, why, `"app.slice"`)
+	assert.Equal(t, v1alpha1.UnlimitedNotInBotsSlice, reason)
 }
 
 func TestHoldUnit_SaysThatABotsUnitHasNoLimit(t *testing.T) {
@@ -209,12 +216,16 @@ func TestHoldUnit_SaysThatABotsUnitHasNoLimit(t *testing.T) {
 
 	require.Error(t, limits.holdUnit(t.Context(), "0123", hostworkspace.Bound{Memory: testGiB, CPUs: 1}))
 	require.Error(t, limits.holdBrowser(t.Context(), "4567"))
-	assert.Contains(t, limits.why(), "2 units of bots have no limit: systemctl")
+	why, reason := limits.why()
+	assert.Contains(t, why, "2 units of bots have no limit: systemctl")
+	assert.Equal(t, v1alpha1.UnlimitedRefused, reason)
 
 	require.NoError(t, os.Remove(filepath.Join(m.dir, "refuse")))
 	require.NoError(t, limits.holdUnit(t.Context(), "0123", hostworkspace.Bound{Memory: testGiB, CPUs: 1}))
 	require.NoError(t, limits.holdBrowser(t.Context(), "4567"))
-	assert.Empty(t, limits.why())
+	why, reason = limits.why()
+	assert.Empty(t, why)
+	assert.Empty(t, reason)
 }
 
 // The daemon's unit has a time to start in, which a manager that does not

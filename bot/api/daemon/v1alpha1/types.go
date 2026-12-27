@@ -61,6 +61,9 @@ type Provider struct {
 	// and CPU, and is empty where they are limited or the provider limits none here (PLACE-3). Since
 	// 0.54.0.
 	Unlimited string `json:"unlimited,omitempty"`
+	// UnlimitedReason is the kind of why Unlimited says, for a client to word by itself, and present
+	// where Unlimited is (PLACE-3). Since 0.55.0.
+	UnlimitedReason string `json:"unlimitedReason,omitempty"`
 }
 
 // Host is the host child as the place answers it.
@@ -471,6 +474,9 @@ type Message struct {
 	// Reason is why the message waits, or why its task failed, where its engine's login is why (MSG-12).
 	// Since 0.28.0.
 	Reason string `json:"reason,omitempty"`
+	// StoppedForMemory says that a command of the message's task was ended for memory, the task going on
+	// (MSG-18). Since 0.55.0.
+	StoppedForMemory bool `json:"stoppedForMemory,omitempty"`
 	// MovedTo is the label of the engine account the Bot had gone on to by itself when the message's task
 	// ran (MSG-13). Since 0.35.0.
 	MovedTo string `json:"movedTo,omitempty"`

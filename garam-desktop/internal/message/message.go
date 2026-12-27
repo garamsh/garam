@@ -334,6 +334,8 @@ type Task struct {
 	// MovedTo and Restarted are the Result's, as the hub last kept them.
 	MovedTo   string
 	Restarted bool
+	// StoppedForMemory is the Result's, as the hub last kept it.
+	StoppedForMemory bool
 	// Began is the Result's, as the hub last kept it.
 	Began bool
 	// StopAsked says the owner asked to stop it.
@@ -369,6 +371,9 @@ type Entry struct {
 	// Restarted says that the task ran again from its start, for what it
 	// was running in is gone.
 	Restarted bool `json:"restarted,omitempty"`
+	// StoppedForMemory says that a command of the task was stopped for
+	// memory.
+	StoppedForMemory bool `json:"stoppedForMemory,omitempty"`
 	// Forgot says that the bot's engine could not go on with the chat's
 	// conversation from this message on, and that older words of the chat
 	// are lost to it.
@@ -427,6 +432,9 @@ const (
 	// ReasonNoSandbox is such a task that the daemon ended, as the bot's
 	// workspace has no sandbox now. It may have begun before.
 	ReasonNoSandbox = "noSandbox"
+	// ReasonOutOfMemory is a task that failed because it was stopped for
+	// memory.
+	ReasonOutOfMemory = "outOfMemory"
 )
 
 // EventKind says what happened in a conversation besides a message.
@@ -511,6 +519,9 @@ type Result struct {
 	// Restarted says that the task ran again from its start, for what it
 	// was running in is gone.
 	Restarted bool
+	// StoppedForMemory says that a command of the task was stopped for
+	// memory.
+	StoppedForMemory bool
 	// Began says that the task's conversation began with it.
 	Began bool
 	// Cancelled says the task ended stopped.

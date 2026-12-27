@@ -44,6 +44,27 @@ const (
 	botsSlice = "garam-bots.slice"
 )
 
+// unheldWhy is why this PC does not let garam limit what Bots use, with
+// the reason the API names it by (PLACE-3).
+type unheldWhy struct {
+	reason string
+	err    error
+}
+
+func (e *unheldWhy) Error() string { return e.err.Error() }
+
+func (e *unheldWhy) Unwrap() error { return e.err }
+
+// unlimitedReason is the reason err names, or that the system refused.
+func unlimitedReason(err error) string {
+	var why *unheldWhy
+	if errors.As(err, &why) {
+		return why.reason
+	}
+
+	return v1alpha1.UnlimitedRefused
+}
+
 // pcLimits holds the Bots of this PC to its limits (garam ADR-0469), with
 // no root: the daemon sets the properties of their units and of the slice
 // those stand under on the person's service manager.
@@ -76,7 +97,7 @@ func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, m
 	ctx, cancel := context.WithTimeout(ctx, within)
 	defer cancel()
 	if unit == "" {
-		return nil, errors.New("a bot's work runs in the daemon's own unit and none of its own")
+		return nil, &unheldWhy{v1alpha1.UnlimitedNoRunnerUnit, errors.New("a bot's work runs in the daemon's own unit and none of its own")}
 	}
 	instance := strings.Replace(unit, "@", "@limits", 1)
 	delegate, err := property(ctx, "Delegate", instance)
@@ -84,7 +105,7 @@ func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, m
 		return nil, err
 	}
 	if delegate != "yes" {
-		return nil, fmt.Errorf("the unit %s is not delegated", unit)
+		return nil, &unheldWhy{v1alpha1.UnlimitedNotDelegated, fmt.Errorf("the unit %s is not delegated", unit)}
 	}
 	slice, err := property(ctx, "Slice", instance)
 	if err != nil {
@@ -99,7 +120,7 @@ func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, m
 		return nil, fmt.Errorf("the service manager's control group: %w", err)
 	}
 	if !slices.Contains(strings.Fields(string(controllers)), "memory") {
-		return nil, errors.New("the service manager is given no memory controller")
+		return nil, &unheldWhy{v1alpha1.UnlimitedNoMemoryController, errors.New("the service manager is given no memory controller")}
 	}
 	l := &pcLimits{
 		limits: hostworkspace.PCLimits(memory, cpus),
@@ -129,7 +150,7 @@ func limitBots(ctx context.Context, cfg daemonConfig) daemonConfig {
 	}
 	if err != nil {
 		cfg.options.Logger.Warn("the bots run with no limit on their memory and CPU", "error", err)
-		cfg.sandbox.unlimited = err.Error()
+		cfg.sandbox.unlimited, cfg.sandbox.unlimitedReason = err.Error(), unlimitedReason(err)
 	}
 
 	return cfg
@@ -168,19 +189,22 @@ func pcSize() (uint64, int, error) {
 	return 0, 0, errors.New("/proc/meminfo names no MemTotal")
 }
 
-// why says what runs with no limit, and is empty where all of it has one.
-func (l *pcLimits) why() string {
+// why says what runs with no limit, and which of the API's reasons that is.
+// Both are empty where all of it has one.
+func (l *pcLimits) why() (string, string) {
 	l.heldMu.Lock()
 	defer l.heldMu.Unlock()
-	whys := []string{}
+	whys, reason := []string{}, ""
 	if l.sliceWhy != "" {
-		whys = append(whys, l.sliceWhy)
+		whys, reason = append(whys, l.sliceWhy), v1alpha1.UnlimitedNotInBotsSlice
 	}
 	if ids := slices.Sorted(maps.Keys(l.unheld)); len(ids) > 0 {
 		whys = append(whys, fmt.Sprintf("%d units of bots have no limit: %v", len(ids), l.unheld[ids[0]]))
+		// A unit with no limit of its own matters more than the slice.
+		reason = v1alpha1.UnlimitedRefused
 	}
 
-	return strings.Join(whys, "; ")
+	return strings.Join(whys, "; "), reason
 }
 
 // held keeps whether the unit of the runner id is held, and answers err.

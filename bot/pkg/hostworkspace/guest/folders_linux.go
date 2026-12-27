@@ -127,6 +127,21 @@ func (f folder) remove(name string, answer *PrepareAnswer) {
 	}
 }
 
+// TakeOut removes path and all below it, whatever access a Bot left on a
+// folder there, and follows no link.
+func TakeOut(path string) error {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+
+	return folder{Root: root, path: filepath.Dir(path)}.takeOut(filepath.Base(path))
+}
+
 // takeOut removes name and all below it, whatever access a Bot left on a folder there.
 func (f folder) takeOut(name string) error {
 	if f.RemoveAll(name) == nil {

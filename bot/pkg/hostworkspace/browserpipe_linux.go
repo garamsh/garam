@@ -79,7 +79,10 @@ func (r *runner) startBrowser(w http.ResponseWriter, req *http.Request) {
 	err := os.Mkdir(string(launch.Egress), 0o700)
 	var browser *Browser
 	if err == nil {
-		browser, err = runBrowser(launch.Argv, string(launch.Egress), BrowserSpec{Hosts: launch.Hosts, Network: r.network})
+		err = withScore(browserScore, r.log, func() (err error) {
+			browser, err = runBrowser(launch.Argv, string(launch.Egress), BrowserSpec{Hosts: launch.Hosts, Network: r.network})
+			return err
+		})
 	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

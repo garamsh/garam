@@ -63,6 +63,8 @@ type hub struct {
 	asked      sync.Map
 	// restarted is what the daemon says of every task.
 	restarted bool
+	// stoppedForMemory is what the daemon says of every task.
+	stoppedForMemory bool
 	// inputs is what each task was given, by its identifier.
 	inputs sync.Map
 	// unforgetting fails every forget, and keptBy is the engine that keeps a record.
@@ -150,6 +152,7 @@ func (h *hub) Read(ctx context.Context, bot, id string) (message.Result, error) 
 	result, err := daemon.New(place.New(nil)).Read(ctx, bot, id)
 	result.Reason, result.MovedTo, result.Suggestion, result.Restarted = h.reason, h.movedTo, h.suggestion, h.restarted
 	_, result.Began = h.began.Load(id)
+	result.StoppedForMemory = h.stoppedForMemory
 	return result, err
 }
 
@@ -435,6 +438,25 @@ func TestDeliver_KeepsThatATaskRanAgainFromItsStart(t *testing.T) {
 	h.close()
 	h.start(t)
 	assert.True(t, restarted(), "and once it has ended")
+}
+
+func TestDeliver_KeepsThatACommandWasStoppedForMemory(t *testing.T) {
+	h := newHub(t)
+	stopped := func() bool {
+		all, err := h.Conversation(t.Context(), participant.OwnerID, "mira")
+		require.NoError(t, err)
+		return all[0].StoppedForMemory
+	}
+	m := h.send(t, "one")
+	h.deliver(t)
+	assert.False(t, stopped())
+
+	h.stoppedForMemory = true
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, "hi"))
+	h.deliver(t)
+	h.close()
+	h.start(t)
+	assert.True(t, stopped())
 }
 
 func TestDeliver_KeepsWhyATaskWaitsAndWhyItFailed(t *testing.T) {

@@ -12,7 +12,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.54.0"
+const SpecRelease = "0.55.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -288,6 +288,25 @@ const (
 	// ReasonNoSandbox is that of a message for a sandbox alone whose Bot's workspace has none (MSG-17).
 	// Since 0.53.0.
 	ReasonNoSandbox = "noSandbox"
+	// ReasonOutOfMemory is that of a task that failed as its conversation was ended for memory (MSG-18).
+	// Since 0.55.0.
+	ReasonOutOfMemory = "outOfMemory"
+)
+
+// The reasons of a provider's workspaces with no limit (PLACE-3). The enumeration is open (VER-5).
+// Since 0.55.0.
+const (
+	// UnlimitedNoRunnerUnit is a Bot's work that runs in no unit of its own.
+	UnlimitedNoRunnerUnit = "noRunnerUnit"
+	// UnlimitedNotDelegated is a unit of a Bot that is given no control group of its own to divide.
+	UnlimitedNotDelegated = "notDelegated"
+	// UnlimitedNoMemoryController is a service manager that is given no memory controller.
+	UnlimitedNoMemoryController = "noMemoryController"
+	// UnlimitedNotInBotsSlice is units of Bots that do not stand under their slice, so that all Bots
+	// together have no limit while each has one.
+	UnlimitedNotInBotsSlice = "notInBotsSlice"
+	// UnlimitedRefused is a limit the system refused, or one that could not be asked for.
+	UnlimitedRefused = "refused"
 )
 
 // The auth kinds of a Bot (OBJ-9). The enumeration is open (VER-5).

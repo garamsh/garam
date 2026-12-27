@@ -263,6 +263,12 @@ export interface Provider {
      * 0.54.0.
      */
     "unlimited"?: string;
+
+    /**
+     * UnlimitedReason is the kind of why Unlimited says, for a client to word by itself, and present
+     * where Unlimited is (PLACE-3). Since 0.55.0.
+     */
+    "unlimitedReason"?: string;
 }
 
 /**

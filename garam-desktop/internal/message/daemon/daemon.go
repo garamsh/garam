@@ -87,6 +87,8 @@ func (b *Bots) Read(ctx context.Context, bot, id string) (message.Result, error)
 		MovedTo:   m.MovedTo,
 		Restarted: m.Restarted,
 		Began:     m.ConversationStarted,
+
+		StoppedForMemory: m.StoppedForMemory,
 	}
 	// Another program answers the socket too, so what may not be shown is
 	// dropped here as the daemon drops it (bot ADR 0118).

@@ -12,6 +12,15 @@ const (
 	MoveDir = "/run/garam-limits"
 )
 
+const (
+	// MovedName is the name the program runs itself by to run one line in a
+	// group of its own, and so to call Moved.
+	MovedName = ShellPath + "-moved"
+	// commandScore is what the kernel adds to a command's chance to be
+	// ended for memory, above the conversation's (decision 15).
+	commandScore = "700"
+)
+
 // moveWait is how long a command waits to be moved before it runs where it
 // is, under the conversation's smaller limit.
 const moveWait = 5 * time.Second

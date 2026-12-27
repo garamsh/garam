@@ -3,6 +3,7 @@ package daemon
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -21,9 +22,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/internal/bot"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // statting is the fake provider with a bounded read that counts the reads that overlap, to show the
@@ -92,6 +96,73 @@ func memoryOf(t *testing.T) (Memory, *statting, workspace.Name, Service) {
 	})
 	require.NoError(t, err)
 	return NewMemory(svc, []WorkspaceProvider{{Name: "container", Provider: provider}}), provider, name, svc
+}
+
+// stopping is a provider that keeps what it ended for memory.
+type stopping struct {
+	workspace.Provider
+	stops map[workspace.Name][]hostworkspace.MemoryStop
+}
+
+func (s *stopping) MemoryStops(name workspace.Name) ([]hostworkspace.MemoryStop, error) {
+	return s.stops[name], nil
+}
+
+// A done message is answered with what was ended for memory while its task ran, wherever among the
+// Bot's workspaces it ran (MSG-18).
+func TestMemoryStops_MSG18_AreAnsweredWithTheMessage(t *testing.T) {
+	_, provider, name, svc := memoryOf(t)
+	held := &stopping{Provider: provider, stops: map[workspace.Name][]hostworkspace.MemoryStop{}}
+	memory := NewMemory(svc, []WorkspaceProvider{{Name: "container", Provider: held}})
+	_, err := svc.GiveMessage("ada", "m1", v1alpha1.NewMessage{Content: "hello"})
+	require.NoError(t, err)
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(svc.(*service).opts.StateDir), "ada"))
+	began := time.Now()
+	require.NoError(t, records.Start("m1", began))
+	require.NoError(t, records.Finish("m1", agent.OutcomeCompleted, "done", began.Add(time.Minute)))
+	held.stops[name] = []hostworkspace.MemoryStop{{At: began.Add(time.Second), Kind: hostworkspace.MemoryStopCommand}}
+
+	answer := memoryRequest(t, memoryHandler(svc, memory, true), http.MethodGet, "/objects/Bot/ada/messages/m1", "")
+
+	require.Equal(t, http.StatusOK, answer.Code, answer.Body.String())
+	var message v1alpha1.Message
+	require.NoError(t, json.Unmarshal(answer.Body.Bytes(), &message))
+	assert.True(t, message.StoppedForMemory)
+}
+
+// late answers what was ended for memory from the second look on, as a
+// runner that had not looked yet.
+type late struct {
+	stopping
+	looks int
+}
+
+func (l *late) MemoryStops(name workspace.Name) ([]hostworkspace.MemoryStop, error) {
+	if l.looks++; l.looks == 1 {
+		return nil, nil
+	}
+	return l.stopping.MemoryStops(name)
+}
+
+// A message that just failed for no known reason is looked at once more.
+func TestMemoryStops_MSG18_AreLookedForAgainAfterAJustFailedTask(t *testing.T) {
+	_, provider, name, svc := memoryOf(t)
+	held := &late{stopping: stopping{Provider: provider, stops: map[workspace.Name][]hostworkspace.MemoryStop{}}}
+	memory := NewMemory(svc, []WorkspaceProvider{{Name: "container", Provider: held}})
+	_, err := svc.GiveMessage("ada", "m1", v1alpha1.NewMessage{Content: "hello"})
+	require.NoError(t, err)
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(svc.(*service).opts.StateDir), "ada"))
+	now := time.Now()
+	require.NoError(t, records.Start("m1", now.Add(-time.Minute)))
+	require.NoError(t, records.Finish("m1", agent.OutcomeFailed, "", now))
+	held.stops[name] = []hostworkspace.MemoryStop{{At: now, Kind: hostworkspace.MemoryStopTurn}}
+
+	answer := memoryRequest(t, memoryHandler(svc, memory, true), http.MethodGet, "/objects/Bot/ada/messages/m1", "")
+
+	require.Equal(t, http.StatusOK, answer.Code, answer.Body.String())
+	var message v1alpha1.Message
+	require.NoError(t, json.Unmarshal(answer.Body.Bytes(), &message))
+	assert.Equal(t, v1alpha1.ReasonOutOfMemory, message.Reason)
 }
 
 func put(t *testing.T, p workspace.Provider, name workspace.Name, path, content string) {

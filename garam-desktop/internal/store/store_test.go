@@ -86,7 +86,7 @@ func TestOpen_OpensADatabaseOfANewerVersionThatThisOneReads(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "hub.db")
 			db, err := store.Open(t.Context(), path)
 			require.NoError(t, err)
-			_, err = db.Exec(c.newer + "; CREATE TABLE added_since (a INTEGER); PRAGMA user_version = 99")
+			_, err = db.Exec(fmt.Sprintf("%s; CREATE TABLE added_since (a INTEGER); PRAGMA user_version = %d", c.newer, writes+1))
 			require.NoError(t, err)
 			require.NoError(t, db.Close())
 
@@ -101,7 +101,7 @@ func TestOpen_OpensADatabaseOfANewerVersionThatThisOneReads(t *testing.T) {
 			var version, oldest int
 			require.NoError(t, db.QueryRow("PRAGMA user_version").Scan(&version))
 			require.NoError(t, db.QueryRow("SELECT form FROM oldest_reader").Scan(&oldest))
-			assert.Equal(t, [2]int{99, writes}, [2]int{version, oldest}, "what the newer version says stays")
+			assert.Equal(t, [2]int{writes + 1, writes}, [2]int{version, oldest}, "what the newer version says stays")
 			require.NoError(t, db.Close())
 		})
 	}
@@ -141,6 +141,8 @@ var mayBeRead = map[string]string{
 	"0088_chat_changes.sql":  "its triggers refuse no write, and add rows to a table that version reads none of",
 	"0089_stop_switch.sql":   "it fills a column and a table that version reads none of",
 	"0090_message_marks.sql": "it sets a column that version neither reads nor writes",
+	"0103_task_stopped_for_memory.sql": "its trigger refuses no write, and adds rows to a table that version " +
+		"reads none of",
 }
 
 // unnoticedNot are the statements that do more than add a table, an

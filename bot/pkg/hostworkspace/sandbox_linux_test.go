@@ -19,6 +19,9 @@ import (
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // running creates a workspace of spec and waits until it runs.
@@ -796,4 +799,52 @@ func TestCreate_RefusesASocketDirectoryOfOtherBotsFolders(t *testing.T) {
 	if _, _, err := p.Create(t.Context(), "alpha", spec); err != nil {
 		t.Fatalf("Create with a socket directory of its own: %v", err)
 	}
+}
+
+// A folder a Bot closed, left in /tmp, is opened and removed as the next run
+// starts, and no link there is followed.
+func TestSandbox_StartsOverAClosedFolderLeftInTmp(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	p := newTestProvider(t, cfg)
+	running(t, p, "confined", v1alpha1.Spec{})
+	code, out := run(t, p, "confined", "sh", "-c", "mkdir -p /tmp/a/b "+v1alpha1.DataPath+"/kept && touch /tmp/a/b/f "+
+		v1alpha1.DataPath+"/kept/f && ln -s ../../../data/kept /tmp/a/link && chmod 500 "+v1alpha1.DataPath+"/kept /tmp/a/b /tmp/a")
+	require.Zero(t, code, out)
+
+	_, err := p.Stop(t.Context(), "confined", 5*time.Second)
+	require.NoError(t, err)
+	waitPhase(t, p, "confined", v1alpha1.PhaseStopped)
+	_, err = p.Start(t.Context(), "confined")
+	require.NoError(t, err)
+	waitPhase(t, p, "confined", v1alpha1.PhaseRunning)
+
+	code, out = run(t, p, "confined", "test", "!", "-e", "/tmp/a")
+	assert.Zero(t, code, out)
+	code, out = run(t, p, "confined", "stat", "-c", "%a", v1alpha1.DataPath+"/kept")
+	assert.Zero(t, code, out)
+	assert.Equal(t, "500\n", out, "what a link names is not opened")
+	code, out = run(t, p, "confined", "chmod", "700", v1alpha1.DataPath+"/kept")
+	assert.Zero(t, code, out)
+}
+
+// What cannot be removed keeps no workspace from starting. A folder of the
+// workspace's that takes no removal stands for it here.
+func TestSandbox_WhatCannotBeRemovedKeepsNoRunFromStarting(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	p := newTestProvider(t, cfg)
+	running(t, p, "confined", v1alpha1.Spec{})
+	_, err := p.Stop(t.Context(), "confined", 5*time.Second)
+	require.NoError(t, err)
+	waitPhase(t, p, "confined", v1alpha1.PhaseStopped)
+	dir := cfg.dir("confined")
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "scratch"), 0o700))
+	require.NoError(t, os.Chmod(dir, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+
+	done, err := p.layOut("confined", v1alpha1.Spec{Resources: resources})
+	done()
+
+	assert.NoError(t, err)
 }

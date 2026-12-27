@@ -3,13 +3,16 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../auth/lock_port.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
 import '../cowork/cowork_screen.dart';
 import '../design/measures.dart';
 import '../home/home_screen.dart';
+import '../home/send_screen.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
+import '../settings/settings_screen.dart';
 import 'bottom_menu.dart';
 
 enum AppTab { home, chat, cowork }
@@ -20,11 +23,13 @@ class TabShell extends StatefulWidget {
   const TabShell({
     super.key,
     required this.host,
+    required this.lock,
     required this.startTab,
     required this.now,
   });
 
   final HostPort host;
+  final LockPort lock;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -39,6 +44,8 @@ class _TabShellState extends State<TabShell> {
       .watchChats()
       .asBroadcastStream();
   ChatList? _latest;
+  late final Stream<Home> _homes = widget.host.watchHome().asBroadcastStream();
+  Home? _home;
 
   @override
   void dispose() {
@@ -65,15 +72,26 @@ class _TabShellState extends State<TabShell> {
     }
   }
 
-  void _open(String chatId) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) =>
-          ChatScreen(host: widget.host, chatId: chatId, now: widget.now),
-    ),
-  );
+  void _open(String chatId) =>
+      _push(ChatScreen(host: widget.host, chatId: chatId, now: widget.now));
+
+  void _openSend(String cardId) =>
+      _push(SendScreen(host: widget.host, cardId: cardId, now: widget.now));
+
+  void _openSettings() => _push(SettingsScreen(lock: widget.lock));
+
+  void _push(Widget screen) =>
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => screen));
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<Home>(
+    stream: _homes,
+    initialData: _home,
+    builder: (context, snapshot) => _screens(context, _home = snapshot.data),
+  );
+
+  Widget _screens(BuildContext context, Home? home) {
     final words = Words.of(context);
     return StreamBuilder<ChatList>(
       stream: _chats,
@@ -96,7 +114,15 @@ class _TabShellState extends State<TabShell> {
                 child: IndexedStack(
                   index: _tab.index,
                   children: [
-                    HomeScreen(chats: chats),
+                    HomeScreen(
+                      home: home,
+                      host: widget.host,
+                      now: widget.now,
+                      scroll: _scrolls[AppTab.home]!,
+                      onOpenChat: _open,
+                      onOpenSend: _openSend,
+                      onOpenSettings: _openSettings,
+                    ),
                     ChatListScreen(
                       chats: chats,
                       now: widget.now,
@@ -116,6 +142,7 @@ class _TabShellState extends State<TabShell> {
                 selected: _tab,
                 onChoose: _choose,
                 inset: _inset(context),
+                waiting: home is HostHome ? home.waiting ?? 0 : 0,
               ),
             ),
           ),

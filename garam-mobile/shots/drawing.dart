@@ -77,3 +77,94 @@ final chatTexts = <(String, double, int, int)>[
   ('time', 13.5, 400, _muted),
   ('status', 13.5, 400, _muted),
 ];
+
+// Home (b-home). The drawing's talk bar and the header's two buttons are
+// not built.
+const homeIos = <Drawn>[
+  ('title', 16, 63.5, null, 27),
+  ('card', 16, 111, 468, 232.1),
+  ('card face', 33, 124, 52, 52),
+  ('card name', 97, 126.5, null, 24),
+  ('card time', 431.8, 128.8, 35.2, 19.5),
+  ('card title', 33, 188, null, 25.6),
+  ('why', 33, 219.6, null, 46.5),
+  ('first choice', 33, 280.1, 212, 48),
+  ('second choice', 255, 280.1, 212, 48),
+  ('row', 0, 349.1, 500, 62),
+  ('row face', 16, 356.1, 48, 48),
+  ('row title', 78, 356.3, null, 24.8),
+  ('section', 16, 485.6, null, 27),
+  ('work', 0, 521.2, 500, 55),
+  ('work face', 20, 528.7, 40, 40),
+  ('work bar', 100.5, 558.7, 120, 4),
+  ('parts', 227.5, 549.8, null, 21.8),
+];
+
+const homeAndroid = <Drawn>[
+  ('title', 16, 56.5, null, 27),
+  ('card', 16, 104, 468, 238.1),
+  ('card face', 33, 119, 52, 52),
+  ('first choice', 33, 277.1, 212, 48),
+  ('row', 0, 348.1, 500, 66),
+  ('row face', 16, 357.1, 48, 48),
+  ('section', 16, 500.6, null, 27),
+  ('work', 0, 536.2, 500, 66),
+  ('work face', 20, 549.2, 40, 40),
+  ('work bar', 100.5, 579.2, 120, 4),
+];
+
+// The message a bot asks leave to send (b-send).
+const sendIos = <Drawn>[
+  ('face', 20, 115, 52, 52),
+  ('title', 20, 185, null, 37.5),
+  ('to face', 76.7, 243.5, 30, 30),
+  ('to name', 114.7, 246.5, 41.5, 24),
+  ('body', 20, 284.5, 460, 160.4),
+  ('refuse', 20, 804, 224, 54),
+  ('send', 256, 804, 224, 54),
+];
+
+const sendAndroid = <Drawn>[
+  ('face', 20, 108, 52, 52),
+  ('title', 20, 178, null, 37.5),
+  ('body', 20, 277.5, 460, 160.4),
+  ('refuse', 20, 814, 224, 54),
+  ('send', 256, 814, 224, 54),
+];
+
+final homeTexts = <(String, double, int, int)>[
+  ('card name', 16, 600, _foreground),
+  ('card title', 19, 650, _foreground),
+  ('why', 15, 400, _muted),
+  ('row title', 16.5, 600, _foreground),
+  ('section', 18, 650, _foreground),
+  ('parts', 14.5, 400, _muted),
+];
+
+final sendTexts = <(String, double, int, int)>[
+  ('title', 25, 700, _foreground),
+  ('to name', 16, 600, _foreground),
+];
+
+// Settings (b-settings), without its device rows, which come with a
+// linked PC: the security section sits where the first section does.
+const settingsIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 48, 64.8, null, 28.5),
+  ('section', 0, 111, null, 41),
+  ('row', 0, 152, 500, 68),
+  ('switch', 434, 171, 50, 30),
+  ('name', 16, 162.8, null, 24.8),
+];
+
+const settingsAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('row', 0, 145, 500, 68),
+  ('switch', 434, 164, 50, 30),
+];
+
+final settingsTexts = <(String, double, int, int)>[
+  ('title', 19, 650, _foreground),
+  ('name', 16.5, 600, _foreground),
+  ('note', 14.5, 400, _muted),
+];

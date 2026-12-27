@@ -154,6 +154,26 @@ test("a key whose limit of the day is used up is said for why a message failed",
   expect(screen.queryByText(/이 메시지에 답하지/)).toBeNull();
 });
 
+test("words from another device that did not begin say so", () => {
+  const { container } = korean(
+    <Transcript
+      entries={[
+        {
+          id: "1",
+          sender: "me",
+          recipient: "b",
+          body: "hi",
+          task: "failed",
+          reason: "notBegun",
+        } as never,
+      ]}
+      left="b"
+      names={(id) => (id === "b" ? "Ada" : "나")}
+    />,
+  );
+  expect(container.textContent).toContain("시작하지 않음");
+});
+
 test("a request for a grant is in Korean", () => {
   korean(
     <GrantAsk

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
@@ -32,6 +33,11 @@ type DaemonStatus struct {
 	// daemon's still runs, in order: each moves once its task has ended
 	// (WS-3).
 	Behind []string `json:"behind,omitempty"`
+	// Run is the running host child, another at each start of the daemon,
+	// empty while none runs. The daemon has run as it does now since
+	// Since at the latest: DeveloperMode is fixed for its run (PLACE-2).
+	Run   string    `json:"-"`
+	Since time.Time `json:"-"`
 }
 
 // workspaceVersionSince is the release whose workspaces say which
@@ -62,7 +68,8 @@ func (c *Client) Daemon(ctx context.Context) (DaemonStatus, error) {
 	if providers == nil {
 		providers = []v1alpha1.Provider{}
 	}
-	status := DaemonStatus{Version: versions.Daemon.Version, Kind: held.Kind, Providers: providers, Behind: []string{}}
+	status := DaemonStatus{Version: versions.Daemon.Version, Kind: held.Kind, Providers: providers, Behind: []string{},
+		Run: held.Host.Instance, Since: held.Host.Since}
 	for _, v := range versions.Versions {
 		if v.Version == v1alpha1.Version && covers(v.SpecRelease, developerModeSince) {
 			status.DeveloperModeKnown, status.DeveloperMode = true, held.DeveloperMode

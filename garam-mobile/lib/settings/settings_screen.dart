@@ -1,0 +1,177 @@
+import 'package:flutter/material.dart';
+
+import '../auth/lock_port.dart';
+import '../design/back_arrow.dart';
+import '../design/measures.dart';
+import '../design/theme.dart';
+import '../l10n/app_localizations.dart';
+
+/// What the person sets on this phone.
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key, required this.lock});
+
+  final LockPort lock;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  /// Null until the phone has told.
+  bool? _on;
+  var _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.lock.isOn().then((on) {
+      if (mounted) setState(() => _on = on);
+    });
+  }
+
+  /// Turning the lock off asks for the person once more.
+  Future<void> _toggle(bool on) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      final words = Words.of(context);
+      if (!on && !await widget.lock.unlock(words.turnOffReason)) return;
+      await widget.lock.setOn(on);
+      if (mounted) setState(() => _on = on);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    final palette = paletteOf(context);
+    final muted = palette.mutedForeground;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              constraints: const BoxConstraints(
+                minHeight: ChatHeaderMeasures.minHeight,
+              ),
+              padding: const EdgeInsets.only(left: ChatHeaderMeasures.start),
+              child: Row(
+                children: [
+                  const BackArrow(),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        words.settings,
+                        style: SettingsMeasures.title.style(palette.foreground),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      SettingsMeasures.side,
+                      SettingsMeasures.sectionTop,
+                      SettingsMeasures.side,
+                      SettingsMeasures.sectionBottom,
+                    ),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        words.security,
+                        style: SettingsMeasures.section.style(muted),
+                      ),
+                    ),
+                  ),
+                  if (_on case final on?)
+                    MergeSemantics(
+                      child: Semantics(
+                        toggled: on,
+                        child: InkWell(
+                          onTap: () => _toggle(!on),
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minHeight: SettingsMeasures.rowMin,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: SettingsMeasures.side,
+                              vertical: SettingsMeasures.rowPad,
+                            ),
+                            child: Row(
+                              spacing: SettingsMeasures.gap,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        words.appLock,
+                                        style: SettingsMeasures.name.style(
+                                          palette.foreground,
+                                        ),
+                                      ),
+                                      Text(
+                                        words.appLockSays,
+                                        style: SettingsMeasures.note.style(
+                                          muted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                _Switch(on: on),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The drawing's switch; the row around it takes the press.
+class _Switch extends StatelessWidget {
+  const _Switch({required this.on});
+
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      width: SettingsMeasures.switchWidth,
+      height: SettingsMeasures.switchHeight,
+      padding: const EdgeInsets.all(SettingsMeasures.switchInset),
+      alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+      decoration: ShapeDecoration(
+        color: on ? palette.primary : palette.input,
+        shape: const StadiumBorder(),
+      ),
+      child: Container(
+        width: SettingsMeasures.knob,
+        height: SettingsMeasures.knob,
+        decoration: BoxDecoration(
+          color: on ? palette.primaryForeground : palette.background,
+          shape: BoxShape.circle,
+        ),
+      ),
+    );
+  }
+}

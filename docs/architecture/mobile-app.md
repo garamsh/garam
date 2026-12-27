@@ -5,9 +5,9 @@ is for and what a viewer may do are in
 [remote-devices.md](./remote-devices.md).
 
 **Built in part, and released to nobody.** The app opens, shows its
-bottom menu of Home, Chat and Cowork, draws the list of chats and one
-chat, and takes words written there. It links to no PC, and says so on
-each screen.
+bottom menu of Home, Chat and Cowork, draws what waits for the owner,
+the list of chats and one chat, takes answers and words written there,
+and has the app lock. It links to no PC, and says so on each screen.
 
 ## Current decisions
 
@@ -15,15 +15,33 @@ each screen.
   supported: iOS 17 and Android 11. Identifier `sh.garam.mobile`, and
   the name a person reads is `garam`.
 - **Folders by subject under `lib/`**: `app`, `home`, `chat`, `cowork`,
-  `host`, `design`, and `l10n` for the Korean and English words.
+  `auth`, `settings`, `host`, `design`, and `l10n` for the Korean and
+  English words.
 - **Every screen reaches a PC's data through one port,**
   `HostPort` (`lib/host/`). `lib/main.dart` is the composition site and
   gives it the implementation of a phone that no PC has approved.
   `demo/main.dart` gives it made-up data, for development and pictures.
+- **The app lock is on from the first start**
+  ([ADR-0457](./adr/0457-garam-is-trusted-for-who-signed-in-and-a-pc-or-a-phone-says-which-browser-reaches-it.md)
+  §24) and reached through one port, `LockPort` (`lib/auth/`). Nothing
+  of the app is shown until the phone has confirmed the person, as the
+  app opens and after a minute or more away. What cannot be read stays
+  locked, and a phone without a screen lock shows nothing, lock on or
+  off. Turning the lock off asks for the person once more. A clock set
+  back counts as long away. Android backs nothing of the app up and
+  moves nothing of it to another phone.
+- **A locked app is not pictured in the system's list of apps.** Where
+  the lock is on, the app covers itself as soon as it stops being the
+  one in use. Android 13 and later is also told to keep no picture of
+  it. Screenshots the person takes are not blocked.
 - **A reply is drawn from its Markdown and fetches nothing.** A picture
   it names shows its description.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
+- **Home is drawn from each PC's latest view** and its waiting entries
+  (`specs/remote-devices`). A card offers its buttons only where this
+  phone may answer it. A `send` is read whole from the PC before a
+  button is offered, and nothing of it is held for a PC that is off.
 - **A release holds nothing of `demo/`.** `test/` walks what
   `lib/main.dart` reaches, and `make check-android` searches the built
   release.
@@ -51,3 +69,5 @@ The list of what a viewer may do and what the phone shows are
 
 - How it is signed and handed to the two stores.
 - Its own app icon.
+- Whether the cover alone is in time for the picture that Android 11 and
+  12 keep of a recent app: not yet seen on a device.

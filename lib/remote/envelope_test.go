@@ -24,9 +24,7 @@ type envelopeCase struct {
 	Now int64 `json:"now"`
 	// Highest is the highest number taken of the sender and class. Of
 	// kept, all up to it are used or have ended, and their rows are gone.
-	Highest int64 `json:"highest,omitempty"`
-	// Void is a browser the recipient voided.
-	Void     *remote.Hash    `json:"void,omitempty"`
+	Highest  int64           `json:"highest,omitempty"`
 	Envelope remote.Envelope `json:"envelope"`
 	// Word is the word as it was sealed. It is there for a word that is
 	// refused once it was opened, too.
@@ -199,8 +197,6 @@ func TestOpen_Vectors(t *testing.T) {
 	byLeft := head(left, c.pc, l, remote.ClassLive)
 	byLeft.Suite = 2
 	add("from a browser that left", c.pc, seal(byLeft, ask, left, c.pc), "", "sender")
-	browser := c.browser.id()
-	add("from a browser this host voided", c.pc, seal(byBrowser, ask, c.browser, c.pc), "", "sender", func(one *envelopeCase) { one.Void = &browser })
 	add("between two phones", otherPhone, seal(head(c.phone, otherPhone, l, remote.ClassLive), ask, c.phone, otherPhone), "", "role")
 	forged := good
 	forged.Signature = signRaw(t, "envelope", good.Head, c.laptop.identity).Signature
@@ -359,9 +355,6 @@ func TestOpen_Vectors(t *testing.T) {
 	ended("a head for another device", "recipient", c.laptop, keptOne, over)
 	ended("a head from a device that is not listed", "sender", c.pc, seal(head(stranger, c.pc, l, remote.ClassKept), write, stranger, c.pc), over)
 	ended("a head from a browser that left", "sender", c.pc, seal(change(byLeft, func(h *remote.Head) { h.Class, h.Until = remote.ClassKept, kept.Until }), write, left, c.pc), over)
-	ended("a head from a browser this host voided", "sender", c.pc,
-		seal(change(byBrowser, func(h *remote.Head) { h.Class, h.Until = remote.ClassKept, kept.Until }), write, c.browser, c.pc), over,
-		func(one *envelopeCase) { one.Void = &browser })
 	ended("a head between two phones", "role", otherPhone, seal(head(c.phone, otherPhone, l, remote.ClassKept), write, c.phone, otherPhone), over)
 	ended("a head that another device signed", "signature", c.pc, signedBy(keptOne, c.laptop), over)
 	ended("a head that names an unknown entry", "list_unknown", c.pc, keptOf(func(h *remote.Head) { h.List = stranger.id() }), over)
@@ -374,7 +367,6 @@ func TestOpen_Vectors(t *testing.T) {
 			numbers := remote.ReadNumbers(remote.Marks{Known: 1}, nil)
 			r := remote.Recipient{
 				Account: file.Account, Self: tc.To, List: l, Numbers: func(remote.Hash) *remote.Numbers { return numbers },
-				Void: func(id remote.Hash) bool { return tc.Void != nil && *tc.Void == id },
 			}
 			h, change, err := r.Ended(tc.Envelope, tc.Now)
 			requireRefused(t, tc.Refused, err)
@@ -406,7 +398,6 @@ func TestOpen_Vectors(t *testing.T) {
 				Numbers: func(remote.Hash) *remote.Numbers {
 					return remote.ReadNumbers(remote.Marks{Live: tc.Highest, Latest: tc.Highest, Through: tc.Highest}, nil)
 				},
-				Void: func(id remote.Hash) bool { return tc.Void != nil && *tc.Void == id },
 			}
 			taken, err := r.Open(tc.Envelope, tc.Now)
 			wordRefused := tc.Refused == "word" || tc.Refused == "unknown_word"

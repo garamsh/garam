@@ -5,9 +5,15 @@ import 'theme.dart';
 
 /// The title row of a screen of the bottom menu.
 class ScreenHeader extends StatelessWidget {
-  const ScreenHeader(this.title, {super.key});
+  const ScreenHeader(this.title, {super.key, this.count, this.action});
 
   final String title;
+
+  /// How many wait, beside the title.
+  final int? count;
+
+  /// A button at the end of the row.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -17,18 +23,44 @@ class ScreenHeader extends StatelessWidget {
         left: HeaderMeasures.start,
         right: HeaderMeasures.end,
       ),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        heightFactor: 1,
-        child: Semantics(
-          header: true,
-          child: Text(
-            title,
-            textScaler: MediaQuery.textScalerOf(context)
-                .clamp(maxScaleFactor: HeaderMeasures.maxTextScale),
-            style: HeaderMeasures.title.style(paletteOf(context).foreground),
+      child: Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              heightFactor: 1,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: HeaderMeasures.maxTextScale,
+                child: Semantics(
+                  header: true,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    spacing: HomeMeasures.countGap,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          style: HeaderMeasures.title.style(
+                            paletteOf(context).foreground,
+                          ),
+                        ),
+                      ),
+                      if (count case final count?)
+                        Text(
+                          '$count',
+                          style: HomeMeasures.count.style(
+                            paletteOf(context).warn,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-        ),
+          ?action,
+        ],
       ),
     ),
   );

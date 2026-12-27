@@ -221,8 +221,6 @@ type Recipient struct {
 	Key func(number, suite int64) *ecdh.PrivateKey
 	// Numbers answers what is kept of a sender, nil where nothing is.
 	Numbers func(from Hash) *Numbers
-	// Void says whether this host voided a browser. Nil voids none.
-	Void func(Hash) bool
 }
 
 // Taken is an envelope that was opened. Its number is used, also where
@@ -361,7 +359,7 @@ func (r Recipient) check(e Envelope) (head Head, from, self Device, err error) {
 		return refuse(ErrRecipient)
 	}
 	from, ok := r.List.Reachable(head.From)
-	if !ok || r.Void != nil && r.Void(head.From) {
+	if !ok {
 		return refuse(ErrSender)
 	}
 	if self, ok = r.List.Device(r.Self); !ok {

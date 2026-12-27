@@ -80,7 +80,7 @@ func Serve(ctx context.Context, opts ServeOptions, logger *slog.Logger) error {
 	}()
 
 	logger.Info("workspace listening",
-		"op", "startup", "addr", opts.Addr, "workspace", workspaceFS.Root(),
+		"op", "startup", "addr", listener.Addr().String(), "workspace", workspaceFS.Root(),
 		"warning", "no authentication: pod-local listener")
 	if err := grpcServer.Serve(listener); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
 		logger.Error("workspace server failed", "op", "serve", "error", err)

@@ -14,6 +14,9 @@ enum LineIcon {
   copy,
   clock,
   computer,
+  check,
+  lock,
+  settings,
 }
 
 class Line extends StatelessWidget {
@@ -97,6 +100,22 @@ class _LinePainter extends CustomPainter {
           Rect.fromCircle(center: const Offset(12, 12), radius: 8.5),
         );
         canvas.drawCircle(const Offset(12, 12), 2.6, Paint()..color = color);
+      case LineIcon.lock:
+        path
+          ..addRRect(RRect.fromRectXY(const Rect.fromLTRB(5, 11, 19, 21), 2, 2))
+          ..moveTo(8, 11)
+          ..lineTo(8, 7.5)
+          ..arcToPoint(const Offset(16, 7.5), radius: const Radius.circular(4))
+          ..lineTo(16, 11);
+      case LineIcon.settings:
+        for (final (y, knob) in const [(7.0, 15.0), (17.0, 9.0)]) {
+          path
+            ..moveTo(4, y)
+            ..lineTo(knob - 2.5, y)
+            ..addOval(Rect.fromCircle(center: Offset(knob, y), radius: 2.5))
+            ..moveTo(knob + 2.5, y)
+            ..lineTo(20, y);
+        }
       case LineIcon.chevronBack:
         path
           ..moveTo(15, 18)
@@ -138,6 +157,11 @@ class _LinePainter extends CustomPainter {
           ..lineTo(16, 21)
           ..moveTo(12, 17)
           ..lineTo(12, 21);
+      case LineIcon.check:
+        path
+          ..moveTo(5, 12.5)
+          ..lineTo(9.5, 17)
+          ..lineTo(19, 7.5);
     }
     canvas.drawPath(path, line);
   }

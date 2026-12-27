@@ -10,6 +10,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
+import 'package:garam_mobile/auth/lock_port.dart';
+import 'package:garam_mobile/design/back_arrow.dart';
+import 'package:garam_mobile/settings/settings_screen.dart';
 import 'package:garam_mobile/chat/chat_header.dart';
 import 'package:garam_mobile/chat/composer.dart';
 import 'package:garam_mobile/chat/reply.dart';
@@ -17,12 +20,18 @@ import 'package:garam_mobile/chat/chat_row.dart';
 import 'package:garam_mobile/chat/space_mark.dart';
 import 'package:garam_mobile/design/bot_avatar.dart';
 import 'package:garam_mobile/design/icons.dart';
+import 'package:garam_mobile/design/initial_avatar.dart';
+import 'package:garam_mobile/home/entry_card.dart';
+import 'package:garam_mobile/home/send_screen.dart';
+import 'package:garam_mobile/home/entry_row.dart';
+import 'package:garam_mobile/home/work_row.dart';
 import 'package:garam_mobile/design/screen_header.dart';
 import 'package:garam_mobile/design/type.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
 import '../demo/fake_host.dart';
+import '../demo/fake_lock.dart';
 import 'drawing.dart' as drawing;
 
 const _screen = Key('screen');
@@ -63,6 +72,7 @@ Future<void> _show(
   ThemeMode theme = ThemeMode.light,
   double textScale = 1,
   HostPort? host,
+  LockPort? lock,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -76,6 +86,7 @@ Future<void> _show(
       key: _screen,
       child: GaramApp(
         host: host ?? FakeHost(),
+        lock: lock ?? FakeLock(on: false),
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -137,6 +148,92 @@ Map<String, Finder> _parts() {
   };
 }
 
+final _sendHome = HostHome(
+  pcs: [
+    PcView(
+      '샘의 PC',
+      at: demoNow,
+      bots: demoHome.pcs.single.bots,
+      entries: [demoSend],
+      entriesTotal: 1,
+    ),
+  ],
+);
+
+Future<void> _showSend(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    host: FakeHost(home: _sendHome),
+  );
+  await tester.tap(find.text('메시지를 보내도 될까요?'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate().toList()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pump();
+}
+
+Map<String, Finder> _homeParts() {
+  final card = find.byType(EntryCard);
+  final row = find.byType(EntryRow).first;
+  final work = find.byType(WorkRow).first;
+  Finder button(String said) =>
+      find.ancestor(of: find.text(said), matching: find.byType(Ink)).first;
+  return {
+    'title': _within(find.byType(ScreenHeader), find.text('내 차례')),
+    'card': _within(card, find.byType(DecoratedBox)),
+    'card face': _within(card, find.byType(BotAvatar)),
+    'card name': _within(card, find.text('진')),
+    'card time': _within(card, find.text('14:31')),
+    'card title': _within(card, find.text('재시도 간격을 정해 주세요')),
+    'why': _within(card, find.textContaining('30초면')),
+    'first choice': button('2분으로'),
+    'second choice': button('30초로'),
+    'row': row,
+    'row face': _within(row, find.byType(BotAvatar)),
+    'row title': _within(row, find.text('온보딩 문구 고르기')),
+    'section': find.text('하는 일'),
+    'work': work,
+    'work face': _within(work, find.byType(BotAvatar)),
+    'work bar': _within(work, find.byType(LinearProgressIndicator)),
+    'parts': _within(work, find.text('48개 중 17개')),
+  };
+}
+
+Map<String, Finder> _sendParts() {
+  final screen = find.byType(SendScreen);
+  Finder button(String said) =>
+      find.ancestor(of: find.text(said), matching: find.byType(Ink)).first;
+  return {
+    'face': _within(screen, find.byType(BotAvatar)),
+    'title': _within(screen, find.text('메시지를 보내도 될까요?')),
+    'to face': _within(screen, find.byType(InitialAvatar)),
+    'to name': _within(screen, find.text('이지민')),
+    'body': find
+        .ancestor(
+          of: find.textContaining('지민 님'),
+          matching: find.byType(Container),
+        )
+        .first,
+    'refuse': button('보내지 않기'),
+    'send': button('보내기'),
+  };
+}
+
 /// The chat of the drawing, its PC off and the last words held.
 Future<void> _showChat(
   WidgetTester tester,
@@ -164,6 +261,47 @@ Future<void> _showChat(
     }
   });
   await tester.pump();
+}
+
+Future<void> _showSettings(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    // The drawing has the lock on; this one lets the person through.
+    lock: FakeLock(),
+  );
+  await tester.tap(find.byTooltip('설정'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Map<String, Finder> _settingsParts() {
+  final screen = find.byType(SettingsScreen);
+  final row = find.ancestor(
+    of: find.text('앱 잠금'),
+    matching: find.byType(InkWell),
+  );
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'title': _within(screen, find.text('설정')),
+    'section': find
+        .ancestor(of: find.text('보안'), matching: find.byType(Padding))
+        .first,
+    'row': row,
+    'switch': _within(row, find.byType(AnimatedContainer)),
+    'name': find.text('앱 잠금'),
+    'note': find.text('앱을 열 때 본인을 확인합니다'),
+  };
 }
 
 /// The rows are found by what they say: above the centre of the scroll
@@ -225,6 +363,52 @@ void main() {
             host: const UnlinkedHost(),
           );
           await _save(tester, '${phone.name}-${tab.name}-${theme.name}-nopc');
+        }
+      }
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (state, host) in [
+          ('home', () => FakeHost()),
+          ('home-off', () => FakeHost(pcOn: false, home: demoOffHome)),
+        ]) {
+          for (final (size, scale) in [
+            ('', 1.0),
+            ('-largest', phone.largest),
+          ]) {
+            await _show(
+              tester,
+              phone,
+              theme: theme,
+              textScale: scale,
+              tab: AppTab.home,
+              host: host(),
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _showSend(tester, phone, theme: theme, textScale: scale);
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-send-${theme.name}$size');
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _showSettings(tester, phone, theme: theme, textScale: scale);
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-settings-${theme.name}$size');
+          for (final (state, lock) in [
+            ('locked', FakeLock(passes: false)),
+            ('no-screen-lock', FakeLock(screenLock: false)),
+          ]) {
+            await _show(
+              tester,
+              phone,
+              theme: theme,
+              textScale: scale,
+              lock: lock,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
         }
       }
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {
@@ -322,6 +506,27 @@ void main() {
       drawing.chatTexts,
       (phone) => _showChat(tester, phone, size: framed),
       _chatParts,
+    );
+    await measure(
+      'home',
+      [(_iphone, drawing.homeIos), (_android, drawing.homeAndroid)],
+      drawing.homeTexts,
+      (phone) => _show(tester, phone, size: framed, tab: AppTab.home),
+      _homeParts,
+    );
+    await measure(
+      'send',
+      [(_iphone, drawing.sendIos), (_android, drawing.sendAndroid)],
+      drawing.sendTexts,
+      (phone) => _showSend(tester, phone, size: framed),
+      _sendParts,
+    );
+    await measure(
+      'settings',
+      [(_iphone, drawing.settingsIos), (_android, drawing.settingsAndroid)],
+      drawing.settingsTexts,
+      (phone) => _showSettings(tester, phone, size: framed),
+      _settingsParts,
     );
     debugDefaultTargetPlatformOverride = null;
     tester.view.reset();

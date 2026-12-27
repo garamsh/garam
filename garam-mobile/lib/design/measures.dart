@@ -13,6 +13,7 @@ abstract final class HeaderMeasures {
   static const double minHeight = 60;
   static const double start = 16;
   static const double end = 8;
+  static const double icon = 23;
 
   /// How far the title grows with the phone's text size.
   static const double maxTextScale = 1.6;
@@ -81,6 +82,12 @@ abstract final class MenuMeasures {
   /// The most an iPhone leaves under the menu, inside the inset the
   /// system reports for its home bar.
   static const double iosBottom = 26;
+  static const double badge = 18;
+  static const double badgeStart = 15;
+  static const double badgeRise = 5;
+  static const double badgeSide = 5;
+  static const double badgeRing = 2;
+  static const badgeText = TextSpec(size: 11.5, weight: 650, tabular: true);
   static const label = TextSpec(size: 11.5, weight: 500, height: 1.2);
   static const selectedLabel = TextSpec(size: 11.5, weight: 650, height: 1.2);
 }
@@ -150,4 +157,161 @@ abstract final class ComposerMeasures {
   static const double sendIcon = 20;
   static const double cursor = 2;
   static const text = TextSpec(size: 16);
+}
+
+abstract final class HomeMeasures {
+  static const double countGap = 9;
+  static const count = TextSpec(
+    size: 20,
+    weight: 600,
+    height: 1,
+    tabular: true,
+  );
+
+  static const double listBottomIos = 4;
+  static const double listBottomAndroid = 12;
+  static const double side = 16;
+
+  static const double cardTop = 4;
+  static const double cardBottom = 6;
+  static const double cardRadius = 18;
+  static const double cardSide = 16;
+  static const double cardPadTopIos = 12;
+  static const double cardPadTopAndroid = 14;
+  static const double cardPadBottomIos = 14;
+  static const double cardPadBottomAndroid = 16;
+  static const double cardFace = 52;
+  static const double cardFaceGap = 12;
+  static const double cardTitleTop = 12;
+  static const double whyTop = 6;
+  static const double choicesTopIos = 14;
+  static const double choicesTopAndroid = 16;
+  static const cardName = TextSpec(size: 16, weight: 600);
+  static const cardTitle = TextSpec(
+    size: 19,
+    weight: 650,
+    height: 1.35,
+    letterSpacing: -0.015,
+  );
+  static const why = TextSpec(size: 15, height: 1.55);
+
+  static const double answerTop = 14;
+  static const double answerHeight = 48;
+  static const double answerRadius = 12;
+  static const double answerGap = 12;
+  static const double answerIcon = 16;
+  static const double answerIconGap = 7;
+  static const double undoTop = 8;
+  static const answered = TextSpec(size: 16, weight: 600);
+  static const answerState = TextSpec(size: 14.5);
+
+  static const double rowMinIos = 62;
+  static const double rowMinAndroid = 66;
+  static const double rowFace = 48;
+  static const double initialText = 0.36;
+
+  static const double offlineHeight = 42;
+  static const double offlineIcon = 18;
+  static const double offlineGap = 8;
+  static const offlinePc = TextSpec(size: 14.5, weight: 600);
+  static const offline = TextSpec(size: 14.5, tabular: true);
+
+  static const double sectionTopIos = 4;
+  static const double sectionTopAndroid = 12;
+  static const double sectionHeight = 44;
+  static const double sectionGap = 9;
+  static const section = TextSpec(size: 18, weight: 650, letterSpacing: -0.01);
+  static const sectionCount = TextSpec(size: 15, tabular: true);
+  static const unknown = TextSpec(size: 15);
+  static const double unknownTop = 2;
+
+  static const double workMinIos = 55;
+  static const double workMinAndroid = 66;
+  static const double workFace = 40;
+  static const double workFaceMargin = 4;
+  static const double barWidth = 120;
+  static const double barHeight = 4;
+  static const double barStart = 3;
+  static const workName = TextSpec(size: 16, weight: 600);
+
+  static const double emptyTop = 4;
+  static const double emptyBottom = 14;
+  static const double emptyHeight = 64;
+  static const double emptySide = 18;
+  static const double emptyIcon = 22;
+  static const double emptyGap = 10;
+  static const empty = TextSpec(size: 16.5, weight: 600);
+}
+
+/// A button as wide as its place.
+abstract final class ButtonMeasures {
+  static const double height = 48;
+  static const double radius = 12;
+  static const double tallHeight = 54;
+  static const double tallRadius = 15;
+  static const double gap = 10;
+
+  /// How much of the foreground an outlined button's edge takes.
+  static const double edge = 0.18;
+
+  /// Buttons stand one over another from this text scale.
+  static const double stackFrom = 1.6;
+  static const label = TextSpec(size: 16, weight: 600);
+}
+
+abstract final class SendMeasures {
+  static const double side = 20;
+  static const double top = 4;
+  static const double titleTop = 18;
+  static const double toTop = 10;
+  static const double toHeight = 52;
+  static const double toLabelGap = 14;
+  static const double toFace = 30;
+  static const double toGap = 8;
+  static const double bodyRadius = 18;
+  static const double bodySide = 18;
+  static const double bodyTop = 16;
+  static const double paragraphGap = 12;
+  static const double factTop = 8;
+  static const double barTop = 10;
+  static const double barBottom = 8;
+  static const double barGap = 12;
+  static const title = TextSpec(size: 25, weight: 700, letterSpacing: -0.02);
+  static const toLabel = TextSpec(size: 15);
+  static const toName = TextSpec(size: 16, weight: 600);
+  static const body = TextSpec(size: 16, height: 1.6);
+}
+
+abstract final class LockMeasures {
+  static const double side = 24;
+  static const double bottom = 14;
+  static const double tile = 88;
+  static const double tileRadius = 26;
+  static const double icon = 40;
+  static const double titleTop = 26;
+  static const double bodyTop = 6;
+  static const title = TextSpec(
+    size: 23,
+    weight: 650,
+    height: 1.35,
+    letterSpacing: -0.02,
+  );
+  static const body = TextSpec(size: 15.5);
+}
+
+abstract final class SettingsMeasures {
+  static const double side = 16;
+  static const double sectionTop = 16;
+  static const double sectionBottom = 4;
+  static const double rowMin = 68;
+  static const double rowPad = 8;
+  static const double gap = 14;
+  static const double switchWidth = 50;
+  static const double switchHeight = 30;
+  static const double switchInset = 3;
+  static const double knob = 24;
+  static const title = TextSpec(size: 19, weight: 650, letterSpacing: -0.01);
+  static const section = TextSpec(size: 14);
+  static const name = TextSpec(size: 16.5, weight: 600);
+  static const note = TextSpec(size: 14.5);
 }

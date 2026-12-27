@@ -39,6 +39,7 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **DEV-33.** The `id` and the receipt of a used number are kept until its envelope ended, and forgotten then. A number that was forgotten is refused with `ended`.
 - **DEV-34.** Where the app stops before what an envelope changed was stored, the same envelope is taken anew, and once.
 - **DEV-35.** Of two checks that both fail, the earlier one of Section 8.4 gives the reason.
+- **DEV-36.** A device that is told that a key is gone sends again its last `latest` word that is not known to be carried out, sealed to the new key and under a new number. It sends nothing where its newest key for the device is the one that is gone.
 
 ## Approval (APP)
 
@@ -76,6 +77,10 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **HST-21.** A thing that is served again is not in the next `erase`.
 - **HST-22.** What has the form of a secret is not in a command or an output that leaves the host.
 - **HST-23.** Client data in another order, with a repeated name or with white space is refused, and so is a signature in the form of the other algorithm.
+- **HST-24.** An envelope of a browser that the host voided is opened and answered `released`, and nothing else is sealed to that browser.
+- **HST-25.** A host that was off for more than 30 days takes an `opened` that waited before it judges the browser, also where another word of that browser came first.
+- **HST-26.** An entry without a known sender has no `sender`, and one with a sender has the name alone.
+- **HST-27.** A `send.value` whose recipient's space the host does not know has no `recipientSpace`. A send approval made before that space changed is refused.
 
 ## Viewer (VWR)
 
@@ -88,10 +93,12 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **VWR-7.** Words that `undelivered` names are set apart before anything is deleted, also with `all`.
 - **VWR-8.** An item of an unknown kind is passed over alone, and the rest of its list is read.
 - **VWR-9.** An entry whose text is cut has no button.
+- **VWR-10.** A `send.value` without `recipientSpace`, and one whose space is of a kind that is not known, is shown as going to a space that is not known, and never as to the owner's own. The name beside an unknown kind is not shown.
+- **VWR-11.** An organization named as the viewer names the owner's own space is told apart from it.
 
 ## Relay (REL)
 
-- **REL-1.** An entry that does not name the last one is refused, and the list stays as it was.
+- **REL-1.** An entry that does not name the last one is refused, but for the last one itself (REL-15), and the list stays as it was.
 - **REL-2.** An envelope of an unknown version, form or size is refused, and nothing of it is logged.
 - **REL-3.** An envelope from a session that did not claim the sending device is refused.
 - **REL-4.** Of `latest` one is held for each sender and recipient.
@@ -102,5 +109,11 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **REL-9.** The first entry of a new list is refused from a session signed in more than 10 minutes ago, and where the last entry of the present list is not named.
 - **REL-10.** Of two entries on top of the same one, the later is refused with `previous`, and no device is given it.
 - **REL-11.** The 201st `kept` envelope that waits for a host, the 1,001st for a viewer and the 257th `live` one of a sender and recipient are each refused, and so is one that takes any of the three past 32 MiB for the account. A full box of one of the three refuses nothing of the other two.
-- **REL-12.** A device whose role is `both` has the limit of a host. A head without its ciphertext counts for no limit.
+- **REL-12.** A device whose role is `both` has the limit of a host. A head without its ciphertext counts for none of the limits of REL-11.
 - **REL-13.** A `kept` envelope that was refused for a full box is taken under the same number once there is room.
+- **REL-14.** Where the heads of the ended `kept` envelopes that a device sent take 32 MiB, a new `kept` one of that device is refused as for a full box, and one of another device is taken. Where those of an account take 128 MiB, one of any device is refused. No head is deleted before its 30 days are over, but for those of a device that was removed or left, which are deleted then.
+- **REL-15.** The last entry sent again byte for byte is answered as at first, and the list and what the devices are told stay as they were. An earlier entry sent again is refused with `previous`.
+- **REL-16.** A session that claimed a device is refused the claim of another. After a sign-out and a new sign-in the claim is taken.
+- **REL-17.** The first entry of a list in the place of another is refused from a session whose person signed in more than 10 minutes ago, also where the session itself is newer, and any first entry from a session that is not bound to a key of an app's.
+- **REL-18.** A push token is taken from the session of that phone alone, and for no other kind of device. After a removal, a leaving, a sign-out, and an answer of the push service that it does not know the token, none is kept.
+- **REL-19.** A phone with an open connection is sent no push. Of those asked close together one is sent.

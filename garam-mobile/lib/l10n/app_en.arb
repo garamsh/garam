@@ -40,5 +40,97 @@
   "takenBack": "Taken back",
   "takeBack": "Cancel",
   "sendAgain": "Send again",
-  "picture": "Picture"
+  "picture": "Picture",
+  "nothingWaits": "Nothing waits for you.",
+  "working": "Working",
+  "answerOnPc": "Answer it on your PC",
+  "answerWhenOn": "You can answer once the PC is on",
+  "answerSending": "Sending",
+  "answeredElsewhere": "Answered elsewhere",
+  "takeBackAnswer": "Take back",
+  "refuseSend": "Don't send",
+  "allowSend": "Send",
+  "sendTo": "To",
+  "asOf": "As of {time}",
+  "@asOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "workUnknown": "Not known while {pc} is off",
+  "@workUnknown": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      }
+    }
+  },
+  "missingSources": "Could not read from {names}",
+  "@missingSources": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "seconds": "{count}s",
+  "@seconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "minutes": "{count}m",
+  "@minutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hours": "{count}h",
+  "@hours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "partsDone": "{done} of {total}",
+  "@partsDone": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "done": {
+        "type": "int"
+      }
+    }
+  },
+  "sendQuestion": "Send this message?",
+  "loading": "Loading",
+  "loadFailed": "Could not load",
+  "reload": "Load again",
+  "answeredOn": "Answered on {device}",
+  "@answeredOn": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "answerFailed": "Your answer did not go through. Press again.",
+  "settings": "Settings",
+  "security": "Security",
+  "appLock": "App lock",
+  "appLockSays": "Checks it is you when the app opens",
+  "locked": "Locked",
+  "unlock": "Unlock",
+  "unlockReason": "Unlock the app",
+  "turnOffReason": "Turn the app lock off",
+  "needScreenLock": "Set a screen lock on this phone",
+  "needScreenLockHow": "Turn on a passcode or fingerprint in the phone's settings, then open the app again."
 }

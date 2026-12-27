@@ -426,7 +426,30 @@ The app around them is [desktop-app.md](./desktop-app.md).
   secret; no value reaches `hub.db`, a log, an error or the page, which
   sets one and never reads it back. A site is a host, or `*.` and a
   domain, with a port where it is not 443. The bots given a secret are
-  its `secret.use` grants. No route gives a bot the value: the hub
+  its `secret.use` grants. The owner gives one from its card under
+  Settings > Connectors, which offers the bots that do not hold it: a
+  model key to one whose engine takes its provider and that works in no
+  workspace of its own, where the daemon puts none, and an HTTP secret
+  to no bot of an organization, which the hub refuses. Before a model
+  key is given the card says that the bot is charged on it, and in
+  whose place. A bot of this PC's own is also set on a model key, or
+  back on the account, in the Engine section of its settings, and the
+  New bot card offers the keys its engine takes, so that someone signed
+  in to no engine can make a bot: the card makes it and then gives it
+  the key. Where that give failed, the card keeps all but the key as
+  made and settles the bot on the choice from what it then holds. A
+  give from the page that the gateway or the keyring refused is taken
+  back where the bot did not hold the secret before (`GiveWhole`), so
+  that no grant said to have failed takes effect later. A new key is
+  given before the one it replaces is taken back, and nothing changes
+  what a bot runs on by itself. A model key
+  given to a bot puts it on the one model the key allows, where it
+  allows one and the bot's engine takes its provider. Where the key
+  allows more and the bot's model is none of them, its chat sends
+  nothing until one is chosen, and no automation runs: the
+  automation's row says why. A task the provider refused the key of
+  ends with the reason `keyRefused` in place of the engine's words,
+  and its chat offers the bot's settings. No route gives a bot the value: the hub
   keeps no environment variable and gives a daemon's message none
   (ADR-0324), so a bot holds the stand-in the egress gateway swaps, or
   sends through the hub. A secret of another kind reaches no bot: `Add`,
@@ -1021,7 +1044,10 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     when the hour allows, checked again then.
 - **One switch stops all that starts by itself** (ADR-0450 decision
   23): an automation's due time, a request from outside and a meeting's
-  start, and a wake. The core has it and no screen turns it yet.
+  start, and a wake.
+  - The app's page alone reads and turns it, through
+    `StopSwitchService`: Settings draws it under This computer, and a
+    bot's automations say that it is on and lead there.
   - `message.Service.Send` is the one way a task starts by itself. It
     reads the switch and keeps the message under one lock, and refuses
     with `ErrStopped`. No wake is made while it is on.

@@ -19,6 +19,9 @@ type Bot struct {
 	// State is offline or online, and Work the message that has it at work
 	// in the owner's chat, empty for none.
 	State, Work string
+	// Space is the space the bot is shown under, nil where that is not
+	// known.
+	Space *format.Space
 	// Run names the run of the daemon and all else that has the bot shown.
 	// Where it is the same at two times nothing hid the bot between them.
 	// Empty is not known. It has had this one since Since, zero for not
@@ -77,6 +80,23 @@ type MessageChange struct {
 	Line bool
 }
 
+// Waiting is one thing that waits for the owner on this PC. It names no
+// person: what waits here was written by a bot.
+type Waiting struct {
+	// Key tells it from everything else that waits, and Bot is whose it
+	// is.
+	Key, Kind, Bot string
+	// Also are the others it is to, so that it is told of only where each
+	// of them may be.
+	Also []string
+	// InChat says that it was asked in the owner's chat with Bot.
+	InChat      bool
+	Title, Text string
+	Buttons     []format.Button
+	Facts       []format.Fact
+	At          time.Time
+}
+
 // Words are the owner's, to be put into their chat with a bot.
 type Words struct {
 	// Message is the ID that the hub's message takes. Written twice, they
@@ -91,6 +111,8 @@ type Hub interface {
 	// no other place decides it. Where that cannot be told, every bot is
 	// unavailable alike.
 	Shown(ctx context.Context) (Shown, error)
+	// Waiting is all that waits for the owner, the oldest first.
+	Waiting(ctx context.Context) ([]Waiting, error)
 	Conversations(ctx context.Context) ([]Conversation, error)
 	// Changes are changes of a chat's messages after a number, lowest
 	// first. They reach through a number, after which there are more.
@@ -114,6 +136,8 @@ type served struct {
 	bots  []Bot
 	names Names
 	at    int64
+	// hidden are the bots of the PC that no device may know of.
+	hidden map[string]bool
 }
 
 // Names are the random IDs the devices know the bots and their chats by,
@@ -140,7 +164,14 @@ func (s *service) serve(ctx context.Context, d device) (served, error) {
 			return served{}, err
 		}
 	}
-	return served{hub: s.hub, bots: shown.Bots, names: names, at: now}, nil
+	hidden := map[string]bool{}
+	for _, bot := range shown.All {
+		hidden[bot] = true
+	}
+	for _, bot := range shown.Bots {
+		delete(hidden, bot.ID)
+	}
+	return served{hub: s.hub, bots: shown.Bots, names: names, at: now, hidden: hidden}, nil
 }
 
 // bot is the bot that a device names by its ID or its chat's.

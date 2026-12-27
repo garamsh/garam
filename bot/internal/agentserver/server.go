@@ -62,6 +62,18 @@ func Settle(ctx context.Context, settled bool) {
 	}
 }
 
+// causeKey keys, in the context a Run is given, what Caused calls.
+type causeKey struct{}
+
+// Caused says, from inside a Run and of ctx, its context, what made the task fail. It is reported
+// only where Run then returns that it failed (EVT-4). A later call takes the place of an earlier one,
+// and the empty cause takes it back.
+func Caused(ctx context.Context, cause v1alpha1.Cause) {
+	if caused, ok := ctx.Value(causeKey{}).(func(v1alpha1.Cause)); ok {
+		caused(cause)
+	}
+}
+
 // ResultSaver is a Session that knows where its harness saves what calls answered.
 type ResultSaver interface {
 	// ResultDirs are those directories, absolute and clean (STEP-2).
@@ -366,7 +378,13 @@ func (a *Server) run(ctx context.Context, s *session, task v1alpha1.TaskRequest,
 			s.settled = settled
 		}
 	}
-	outcome, reason := s.harness.Run(context.WithValue(ctx, settleKey{}, settle), task, emit)
+	// Run calls Caused from its own goroutine, so cause needs no lock.
+	var cause v1alpha1.Cause
+	run := context.WithValue(context.WithValue(ctx, settleKey{}, settle), causeKey{}, func(c v1alpha1.Cause) { cause = c })
+	outcome, reason := s.harness.Run(run, task, emit)
+	if outcome != v1alpha1.OutcomeFailed {
+		cause = ""
+	}
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -374,7 +392,7 @@ func (a *Server) run(ctx context.Context, s *session, task v1alpha1.TaskRequest,
 		return
 	}
 	s.running = ""
-	a.add(s, v1alpha1.Event{Task: task.ID, Type: v1alpha1.EventTaskDone, Outcome: outcome, Reason: reason})
+	a.add(s, v1alpha1.Event{Task: task.ID, Type: v1alpha1.EventTaskDone, Outcome: outcome, Reason: reason, Cause: cause})
 }
 
 func (a *Server) events(w http.ResponseWriter, r *http.Request, id string) {

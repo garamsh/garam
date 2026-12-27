@@ -68,15 +68,21 @@ export function modelsOn(
       named: true,
     };
   }
-  const key = held[0];
-  if (!key || ids.length === 0) return { ids, named: false };
-  const allowed = key.allowedModels ?? [];
-  return {
-    ids: ids.filter((id) => allowed.includes(id)),
-    // A bot runs the resource's first deployment where its own model is
-    // none of them (bot ADR 0137).
-    named: key.provider !== SecretProvider.ProviderFoundry,
-  };
+  // A key of the bot's own comes before a cloud's.
+  const key =
+    held.find((each) => each.provider !== SecretProvider.ProviderFoundry) ??
+    held[0];
+  const allowed = key?.allowedModels ?? [];
+  if (!key || allowed.length === 0) return { ids, named: false };
+  const listed = ids.filter((id) => allowed.includes(id));
+  // A bot runs the resource's first deployment where its own model is
+  // none of them (bot ADR 0137).
+  if (key.provider === SecretProvider.ProviderFoundry) {
+    return { ids: listed, named: false };
+  }
+  // A key may allow a model the catalog does not list.
+  const others = allowed.filter((id) => !ids.includes(id));
+  return { ids: [...listed, ...others], named: true };
 }
 
 // The models of the keys bot holds, as modelsOn answers them.

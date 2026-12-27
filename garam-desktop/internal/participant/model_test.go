@@ -1,6 +1,7 @@
 package participant_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -102,6 +103,22 @@ func TestSetModel_RefusesWhatIsNoBotOrNoModelOfItsEngine(t *testing.T) {
 			assert.Empty(t, daemon.models)
 		})
 	}
+}
+
+// An engine whose catalog lists no model takes the ones a kept key allows.
+func TestSetModel_TakesAModelAKeptKeyAllows(t *testing.T) {
+	daemon := &bots{held: map[string]bool{}}
+	s := serviceOver(t, daemon, participant.WithKeyModels(func(_ context.Context, harness string) ([]string, error) {
+		return map[string][]string{"codex": {"gpt-6"}}[harness], nil
+	}))
+	mira, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira", Harness: "codex", Model: "gpt-6"})
+	require.NoError(t, err)
+
+	_, err = s.SetModel(t.Context(), mira.ID, "gpt-6")
+	require.NoError(t, err)
+	_, err = s.SetModel(t.Context(), mira.ID, "gpt-9")
+
+	assert.ErrorIs(t, err, engine.ErrUnknownModel)
 }
 
 func TestSetModel_KeepsNothingTheDaemonDidNotTake(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"reflect"
 	"strings"
 	"unicode"
@@ -25,8 +26,10 @@ type streamLine struct {
 	Result  string `json:"result"`
 	// Errors are the final `result` line's where the harness ended before a turn, such as for a
 	// conversation it does not find.
-	Errors  []string `json:"errors"`
-	Message struct {
+	Errors []string `json:"errors"`
+	// APIErrorStatus is the status of the model API's refusal that the final `result` line ended on.
+	APIErrorStatus int `json:"api_error_status"`
+	Message        struct {
 		// Model is the model that wrote the line, noticeModel for one the harness wrote itself.
 		Model string `json:"model"`
 		// Content is an array of blocks, or a string for a user line that replays a prompt.
@@ -92,6 +95,7 @@ type outcome struct {
 	Seen    bool
 	Outcome v1alpha1.Outcome
 	Reason  string
+	Cause   v1alpha1.Cause
 	// Notices are the harness's own notices of the run, which readStream keeps here where it is asked
 	// to, not emitted.
 	Notices []v1alpha1.Event
@@ -232,6 +236,9 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 		s.resulted, s.suggestion = true, ""
 		if line.IsError || line.Subtype != "success" {
 			s.end.Outcome, s.end.Reason = v1alpha1.OutcomeFailed, failure(line)
+			if line.APIErrorStatus == http.StatusUnauthorized {
+				s.end.Cause = v1alpha1.CauseCredentialRefused
+			}
 		} else if s.skipped && line.Result != "" && line.Result != s.said {
 			// The line that said the answer may be the one skipped, and the result repeats it.
 			emit(v1alpha1.Event{Type: v1alpha1.EventMessage, Text: line.Result})

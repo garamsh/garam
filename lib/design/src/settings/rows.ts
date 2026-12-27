@@ -20,6 +20,7 @@ const ROWS = {
   daemon: ["computer", "prefs.daemon"],
   developer: ["computer", "prefs.developer"],
   workspace: ["computer", "prefs.workspace"],
+  "stop-switch": ["computer", "prefs.stopSwitch"],
   automations: ["computer", "prefs.automations"],
   limits: ["computer", "prefs.limits"],
   groups: ["computer", "prefs.groups"],

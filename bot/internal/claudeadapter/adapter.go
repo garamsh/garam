@@ -201,6 +201,7 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		}
 		// Each task is a conversation of its own, in the worktree it works in (HOME-2).
 		end := s.runClaude(ctx, task, uuid(), false, emit)
+		agentserver.Caused(ctx, end.Cause)
 
 		return end.Outcome, end.Reason
 	}
@@ -211,6 +212,7 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 	}
 	end := s.runClaude(ctx, task, s.claude, s.resumable, emit)
 	s.resumable = s.resumable || end.Seen
+	agentserver.Caused(ctx, end.Cause)
 
 	return end.Outcome, end.Reason
 }

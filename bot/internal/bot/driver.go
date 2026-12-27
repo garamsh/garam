@@ -155,6 +155,8 @@ type Driver struct {
 	ended   map[string]agent.Outcome
 	said    map[string][]string
 	refused int
+	// causes holds what the session named as the cause of each task's failure, where it named one.
+	causes map[string]agent.Cause
 	// run is the adapter's identifier of the current message's task: the message's, and for a run that
 	// follows a failed one another of its own. acted holds the runs whose events showed a tool call, and
 	// reported whether the failed run's end was told to the Tasks already.
@@ -259,6 +261,7 @@ func NewDriver(cfg DriverConfig) (*Driver, error) {
 		cfg:    cfg,
 		client: newAdapterClient(&redialer{dial: cfg.Place.Dial, sleep: cfg.Sleep}, cfg.Place.AdapterTokens),
 		ended:  map[string]agent.Outcome{},
+		causes: map[string]agent.Cause{},
 		said:   map[string][]string{},
 		acted:  map[string]bool{},
 		anew:   map[string]bool{},
@@ -539,6 +542,7 @@ func (d *Driver) carry() {
 	gone := func(run string) bool { return !d.carried[run] }
 	maps.DeleteFunc(d.ended, func(run string, _ agent.Outcome) bool { return gone(run) })
 	maps.DeleteFunc(d.said, func(run string, _ []string) bool { return gone(run) })
+	maps.DeleteFunc(d.causes, func(run string, _ agent.Cause) bool { return gone(run) })
 	for _, of := range []map[string]bool{d.acted, d.anew, d.told} {
 		maps.DeleteFunc(of, func(run string, _ bool) bool { return gone(run) })
 	}
@@ -779,7 +783,7 @@ func (d *Driver) keepLeft() error {
 	if d.acted[run] {
 		events = append(events, agent.Event{Task: run, Type: agent.EventToolCall})
 	}
-	if _, err := d.cfg.Records.KeepEnd(append(events, agent.Event{Task: run, Type: agent.EventTaskDone, Outcome: d.ended[run]})); err != nil {
+	if _, err := d.cfg.Records.KeepEnd(append(events, agent.Event{Task: run, Type: agent.EventTaskDone, Outcome: d.ended[run], Cause: d.causes[run]})); err != nil {
 		return err
 	}
 	d.left = ""
@@ -837,6 +841,7 @@ func (d *Driver) note(events []agent.Event) {
 		}
 		if event.Type == agent.EventTaskDone {
 			d.ended[event.Task] = event.Outcome
+			d.causes[event.Task] = event.Cause
 			if event.Task != d.run {
 				d.left = event.Task
 			}
@@ -1388,6 +1393,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 		d.cfg.Tasks.TaskEnded(taskOutcome(outcome), nil)
 	}
 	delete(d.said, d.run)
+	delete(d.causes, d.run)
 	delete(d.acted, d.run)
 	delete(d.anew, d.run)
 	d.told[d.run] = true
@@ -1483,6 +1489,11 @@ func (d *Driver) keep(id string, outcome agent.Outcome) error {
 	}
 	if outcome == OutcomeRejected {
 		outcome = agent.OutcomeFailed
+	}
+	if d.causes[d.run] == agent.CauseCredentialRefused {
+		if err := d.cfg.Records.RefusedCredential(id); err != nil {
+			return err
+		}
 	}
 	return d.cfg.Records.Finish(id, outcome, strings.Join(d.said[d.run], "\n\n"), d.cfg.Now().UTC())
 }

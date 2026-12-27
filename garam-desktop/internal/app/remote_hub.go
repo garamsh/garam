@@ -13,6 +13,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
 	"github.com/garamsh/garam/lib/errorx"
+	format "github.com/garamsh/garam/lib/remote"
 )
 
 // errIsolationUnknown is a daemon that does not say how it runs the
@@ -43,6 +44,8 @@ type RemoteHub struct {
 	daemon       daemonStatus
 	messages     message.Service
 	record       chatRecord
+	// waits is what waits for the owner, set by WithWaiting.
+	waits waitingReads
 }
 
 var _ remote.Hub = (*RemoteHub)(nil)
@@ -95,7 +98,9 @@ func (h *RemoteHub) Shown(ctx context.Context) (remote.Shown, error) {
 		}) {
 			continue
 		}
-		bot := remote.Bot{ID: one.ID, Name: one.Name, Look: one.Look, State: "online"}
+		// One that an organization has is not told of, so each that is
+		// is in the owner's own space.
+		bot := remote.Bot{ID: one.ID, Name: one.Name, Look: one.Look, State: "online", Space: &format.Space{Kind: format.SpacePersonal}}
 		bot.Run, bot.Since = runOf(one.ID, daemon, registrations)
 		m, working, err := h.messages.InHandOf(ctx, one.ID)
 		if err != nil {

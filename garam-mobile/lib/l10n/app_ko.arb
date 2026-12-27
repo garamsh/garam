@@ -48,5 +48,16 @@
   "loading": "불러오는 중",
   "loadFailed": "불러오지 못했습니다",
   "reload": "다시 불러오기",
-  "answeredOn": "{device}에서 답했습니다"
+  "answeredOn": "{device}에서 답했습니다",
+  "answerFailed": "답하지 못했습니다. 다시 눌러 주세요.",
+  "settings": "설정",
+  "security": "보안",
+  "appLock": "앱 잠금",
+  "appLockSays": "앱을 열 때 본인을 확인합니다",
+  "locked": "잠겨 있습니다",
+  "unlock": "잠금 해제",
+  "unlockReason": "앱 잠금을 풉니다",
+  "turnOffReason": "앱 잠금을 끕니다",
+  "needScreenLock": "휴대폰에 화면 잠금을 설정해 주세요",
+  "needScreenLockHow": "휴대폰 설정에서 암호나 지문을 켠 뒤 다시 열어 주세요."
 }

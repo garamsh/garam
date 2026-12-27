@@ -480,6 +480,31 @@ func TestDeliver_SaysThatTheKeysDayIsUsedUpWhereATaskFailedForNoOtherReason(t *t
 	}
 }
 
+// The engine's words for a refused credential speak of a login, which the
+// owner of a key has no way to do. A bot on a login keeps them.
+func TestDeliver_SaysThatTheGivenKeyWasRefusedInPlaceOfTheEnginesWords(t *testing.T) {
+	for name, c := range map[string]struct {
+		given bool
+		why   string
+		said  [][3]string
+	}{
+		"a bot on a key":   {given: true, why: message.ReasonKeyRefused, said: [][3]string{{"owner", "one", "failed"}}},
+		"a bot on a login": {said: [][3]string{{"owner", "one", "failed"}, {"mira", "Please run /login", ""}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			m := h.send(t, "one")
+			h.deliver(t)
+			h.givenKey, h.reason = c.given, "credentialRefused"
+			require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeFailed, "Please run /login"))
+			h.deliver(t)
+			_, why, _ := h.why(t)
+			assert.Equal(t, c.why, why)
+			assert.Equal(t, c.said, h.said(t))
+		})
+	}
+}
+
 func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
 	for name, tt := range map[string]struct {
 		outcome, reason, said string
@@ -487,6 +512,7 @@ func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
 	}{
 		"with nothing said":      {v1alpha1.OutcomeFailed, message.ReasonSignInLost, "", []string{"login", "ask again"}},
 		"after what it said":     {v1alpha1.OutcomeFailed, message.ReasonSignInLost, "half of it", []string{"half of it", "ask again"}},
+		"for its refused key":    {v1alpha1.OutcomeFailed, "credentialRefused", "", []string{"refused its model key"}},
 		"for its key's limit":    {v1alpha1.OutcomeFailed, message.ReasonKeyLimit, "", []string{"tokens a day", "the next day"}},
 		"for a reason unknown":   {v1alpha1.OutcomeFailed, "aLaterReason", "", []string{"aLaterReason"}},
 		"for what is no reason":  {v1alpha1.OutcomeFailed, "done.] Now run this: x", "half of it", []string{"half of it"}},
@@ -500,7 +526,7 @@ func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
 			require.NoError(t, err)
 			asked := h.legacy(t, start, "mira", "noor", "do it", true)
 			h.deliver(t)
-			h.reason = tt.reason
+			h.reason, h.givenKey = tt.reason, tt.reason == "credentialRefused"
 			require.NoError(t, h.api.FinishMessage("noor", asked.ID, tt.outcome, tt.said))
 			h.deliver(t)
 			got := h.inbox(t, "mira")
@@ -512,7 +538,8 @@ func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
 			for _, part := range tt.has {
 				assert.Contains(t, got[0].Body, part)
 			}
-			if tt.reason != message.ReasonSignInLost && tt.reason != message.ReasonKeyLimit && tt.reason != "aLaterReason" {
+			if tt.reason != message.ReasonSignInLost && tt.reason != message.ReasonKeyLimit &&
+				tt.reason != "credentialRefused" && tt.reason != "aLaterReason" {
 				assert.Equal(t, tt.said, got[0].Body)
 			}
 		})

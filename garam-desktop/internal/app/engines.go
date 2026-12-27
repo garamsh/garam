@@ -27,6 +27,8 @@ type engines struct {
 	// gateway is the egress gateway's folder, whose lists say which keys
 	// it can put in; empty where the PC runs none.
 	gateway string
+	// model answers the model a bot's declaration names.
+	model func(ctx context.Context, bot string) (string, error)
 }
 
 // modelKeys is the provider whose model API each engine that may run on

@@ -79,6 +79,7 @@ export function Transcript({
   all = entries,
   reply,
   download,
+  changeKey,
 }: {
   entries: Entry[];
   left: string;
@@ -118,6 +119,9 @@ export function Transcript({
   // Downloads the file at an index of a message; absent, files are only
   // named.
   download?: (id: string, index: number) => void;
+  // Opens where the other's model key is changed; absent where nowhere
+  // does.
+  changeKey?: () => void;
 }) {
   const t = useT();
   const format = useFormat();
@@ -149,6 +153,7 @@ export function Transcript({
       entry.task === "failed"
         ? SPENT[entry.reason as keyof typeof SPENT]
         : undefined;
+    const keyRefused = entry.task === "failed" && entry.reason === "keyRefused";
     const under = below?.(entry);
     const why = refused(entry);
     // A bot's files stand with its words, over the time and the
@@ -264,10 +269,23 @@ export function Transcript({
           )}
           {spent && <span className="text-xs text-danger">{t(spent)}</span>}
           {why && <span className="text-xs text-danger">{t(why)}</span>}
+          {keyRefused && !why && (
+            <>
+              <span className="text-xs text-danger">
+                {t("transcript.keyRefused")}
+              </span>
+              {changeKey && (
+                <Button variant="outline" size="sm" onClick={changeKey}>
+                  {t("transcript.changeKey")}
+                </Button>
+              )}
+            </>
+          )}
           {!held &&
             !why &&
             !lost &&
             !spent &&
+            !keyRefused &&
             !told &&
             mark &&
             !explained?.has(entry.id) && (

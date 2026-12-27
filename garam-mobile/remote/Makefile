@@ -8,6 +8,10 @@ APP := ..
 SEALED := $(CURDIR)/build/sealed.json
 APK := $(APP)/build/app/outputs/flutter-apk/app-release.apk
 CHECK := remote/device/main.dart
+# What Flutter kept of earlier builds. A release links only the functions
+# its entry point calls, and Flutter does not link again for a second
+# entry point: it looks for a change in the list of the one built before.
+BUILT := $(APP)/.dart_tool/flutter_build
 
 .PHONY: ci install format lint test check-android check-ios
 
@@ -44,6 +48,7 @@ test:
 # reads its assets.
 check-android:
 	$(MAKE) -C $(APP) install
+	rm -rf $(BUILT)
 	cd $(APP) && flutter build apk --release --target-platform android-x64 -t $(CHECK)
 	device/android.sh $(APK)
 
@@ -54,6 +59,7 @@ check-ios:
 	$(MAKE) -C $(APP) install
 	cd $(APP) && flutter build ios --simulator --debug -t $(CHECK)
 	device/ios.sh $(APP)/build/ios/iphonesimulator/Runner.app
+	rm -rf $(BUILT)
 	cd $(APP) && flutter build ios --release --no-codesign -t $(CHECK)
 	@found=$$(for one in $(APP)/build/ios/iphoneos/Runner.app/Frameworks/*.framework; do \
 		nm -gU "$$one/$$(basename "$$one" .framework)" 2>/dev/null | grep -q ' _bssl_dart_X25519$$' && basename "$$one"; done); \

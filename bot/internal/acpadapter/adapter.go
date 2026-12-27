@@ -303,6 +303,13 @@ func (s *session) startAgent(ctx context.Context, taskEnv map[string]string, mod
 		}
 		gateway = added
 	}
+	if s.cfg.Profile.Fenced != nil && os.Getenv(fencedVariable) == "1" {
+		added, err := s.cfg.Profile.Fenced(s.home)
+		if err != nil {
+			return nil, err
+		}
+		gateway = append(gateway, added...)
+	}
 	full := s.agentEnv(taskEnv, gateway)
 	if s.spec.Model.UserLogin && s.cfg.Profile.Prepare != nil {
 		if err := s.cfg.Profile.Prepare(full); err != nil {

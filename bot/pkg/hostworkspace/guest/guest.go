@@ -39,6 +39,12 @@ import (
 // workspace's HTTP_PROXY and HTTPS_PROXY name.
 const ProxyPort = 3128
 
+// FencedVariable is set to "1" in the environment of what the serve
+// stage starts once it has confined itself inside the sandbox, and is
+// unset where it has not, so that no other caller can claim it. An
+// adapter may then leave an engine's own sandbox off.
+const FencedVariable = "GARAM_BOT_FENCED"
+
 // ListenFD is the descriptor of the listener the helper serves the provider on, which it inherits.
 const ListenFD = 3
 

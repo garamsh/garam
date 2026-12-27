@@ -141,6 +141,11 @@ interface Started {
   matched?: boolean;
 }
 
+// Out of sight until the head of the page is pointed at or holds the
+// focus, and always in sight with a finger.
+const QUIET =
+  "pointer:opacity-0 pointer:group-hover/head:opacity-100 pointer:focus-within:opacity-100";
+
 // One page, written where it is read. Its header keeps the few things
 // that have no place in the text, always in sight: who changed it and
 // when, whether it is saved, who else is here, Share, and one ⋯. The
@@ -608,7 +613,12 @@ export function PageView({
         {body(preview ? preview.blocks : page.blocks, readOnly)}
       </CollectionContext.Provider>
     </TitleContext.Provider>
-  ) : readOnly ? null : (
+  ) : null;
+  // A folder stands as its title and what it holds: who changed it and
+  // the offer to write about it come to a pointer or the focus and take
+  // no line of their own. A reader's line stays, for it says they read.
+  const quiet = !!page.folder && !readOnly;
+  const writeAbout = (
     <button
       type="button"
       onClick={() => {
@@ -625,6 +635,47 @@ export function PageView({
     >
       {t("folder.writeAbout")}
     </button>
+  );
+  const meta = (
+    <>
+      {/* Who changed it last opens what changed: the versions. */}
+      <button
+        type="button"
+        onClick={showHistory}
+        disabled={!openHistory}
+        title={t("history")}
+        className="-mx-1 inline-flex h-8 items-center gap-1.5 rounded px-1 hover:bg-muted hover:text-foreground touch:h-11"
+      >
+        <Face id={page.by} size={16} />
+        {t("editedBy", { who: name(page.by), when: ago(t, page.at) })}
+      </button>
+      {readOnly && (
+        <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-px text-xs text-foreground/80">
+          <EyeIcon className="size-3.5" />
+          {t("readOnly", {
+            role: role ? t(`role.${role}`) : t("role.none"),
+          })}
+        </span>
+      )}
+      {readOnly && askWho && (
+        <span className="block pt-1 text-xs text-muted-foreground">
+          {t("readOnlyWhy", { who: askWho })}
+        </span>
+      )}
+      {/* Faint until the top of the page is pointed at or holds the
+              focus, and always in sight with a finger. */}
+      {mayAdd && (
+        <AddProp
+          unset={unset}
+          take={(prop) => {
+            added.current = prop;
+            take(prop);
+          }}
+          add={defines}
+          className={reveal(design, "head")}
+        />
+      )}
+    </>
   );
   const builtins: TemplateCard[] = actions.starts
     ? BUILTIN_TEMPLATES.filter(
@@ -734,7 +785,7 @@ export function PageView({
             <button
               type="button"
               onClick={closePreview}
-              className="inline-flex min-h-7 items-center rounded px-2 font-medium underline underline-offset-2 hover:bg-background touch:min-h-11"
+              className="inline-flex min-h-8 items-center rounded px-2 font-medium underline underline-offset-2 hover:bg-background touch:min-h-11"
             >
               {t("backToNow")}
             </button>
@@ -770,59 +821,42 @@ export function PageView({
                     first?.focus();
                   }
                 }}
-                className="page-title data-[empty=true]:before:content-[attr(data-placeholder)]"
+                className={cn(
+                  page.folder ? "screen-title" : "page-title",
+                  "data-[empty=true]:before:content-[attr(data-placeholder)]",
+                )}
               />
             </div>
+            {quiet && (
+              <div
+                className={cn(
+                  "flex items-center gap-2 text-sm text-muted-foreground",
+                  QUIET,
+                )}
+              >
+                {meta}
+                {offersWords && writeAbout}
+              </div>
+            )}
             {!!page.folder && <div ref={setTools} />}
           </div>
-          <div
-            className={cn(
-              "mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground",
-              // On a page opened blank the line comes to a pointer or
-              // the focus and takes no room, so the writing stands
-              // under the title.
-              roomy &&
-                "pointer:absolute pointer:inset-x-0 pointer:top-full pointer:-mt-1 pointer:opacity-0 pointer:group-hover/head:opacity-100 pointer:focus-within:opacity-100",
-            )}
-          >
-            {/* Who changed it last opens what changed: the versions. */}
-            <button
-              type="button"
-              onClick={showHistory}
-              disabled={!openHistory}
-              title={t("history")}
-              className="-mx-1 inline-flex h-7 items-center gap-1.5 rounded px-1 hover:bg-muted hover:text-foreground touch:h-11"
+          {!quiet && (
+            <div
+              className={cn(
+                "mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground",
+                // On a page opened blank the line comes to a pointer or
+                // the focus and takes no room, so the writing stands
+                // under the title.
+                roomy &&
+                  cn(
+                    QUIET,
+                    "pointer:absolute pointer:inset-x-0 pointer:top-full pointer:-mt-1",
+                  ),
+              )}
             >
-              <Face id={page.by} size={16} />
-              {t("editedBy", { who: name(page.by), when: ago(t, page.at) })}
-            </button>
-            {readOnly && (
-              <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-px text-xs text-foreground/80">
-                <EyeIcon className="size-3.5" />
-                {t("readOnly", {
-                  role: role ? t(`role.${role}`) : t("role.none"),
-                })}
-              </span>
-            )}
-            {readOnly && askWho && (
-              <span className="block pt-1 text-xs text-muted-foreground">
-                {t("readOnlyWhy", { who: askWho })}
-              </span>
-            )}
-            {/* Faint until the top of the page is pointed at or holds the
-              focus, and always in sight with a finger. */}
-            {mayAdd && (
-              <AddProp
-                unset={unset}
-                take={(prop) => {
-                  added.current = prop;
-                  take(prop);
-                }}
-                add={defines}
-                className={reveal(design, "head")}
-              />
-            )}
-          </div>
+              {meta}
+            </div>
+          )}
 
           {shownProps.length > 0 && (
             <dl className="mt-5 grid w-full grid-cols-[9rem_1fr] items-center gap-x-2 gap-y-0.5">
@@ -868,7 +902,7 @@ export function PageView({
           )}
         </div>
 
-        <div className={page.folder ? "mt-2" : "mt-6"}>
+        <div className={page.folder ? (offersWords ? "mt-5" : "mt-2") : "mt-6"}>
           {comments ? comments.over(lines) : lines}
         </div>
         {footer}

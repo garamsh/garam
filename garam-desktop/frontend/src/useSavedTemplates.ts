@@ -9,7 +9,7 @@ import { useT } from "./i18n";
 // these a card stands without a picture of its lines.
 const DRAWN = 24;
 
-// The organization's templates as cards, none while they are not wanted
+// The space's templates as cards, none while they are not wanted
 // or where they cannot be read, as of a server from before them.
 export function useSavedTemplates(port: Port, wanted: boolean): TemplateCard[] {
   const t = useT();

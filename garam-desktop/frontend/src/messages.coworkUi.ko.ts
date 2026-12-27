@@ -166,6 +166,7 @@ export const coworkWordsKo: Record<Word, string> = {
   "folder.upload": "올리기",
   "folder.dropHere": "여기에 끌어다 놓기",
   "folder.pdfPages": "PDF, {n}쪽",
+  "folder.holds": "폴더, {n}개",
   "folder.kind.all": "전체",
   "folder.kind.page": "페이지",
   "folder.kind.folder": "폴더",

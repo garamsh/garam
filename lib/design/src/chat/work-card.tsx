@@ -1,7 +1,7 @@
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useId, useState } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import {
   CARD_STEPS,
   duration,

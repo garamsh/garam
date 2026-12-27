@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
 import { InboxLetter } from "../inbox/reading";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { INK } from "../seats/dialog";
 import { SettingsButton } from "../settings/frame";
 import { Button } from "../ui/button";

@@ -29,7 +29,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu";
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { droppedFiles } from "../files/folder-uploads";
 import { useKeeps } from "../files/use-keeps";
 import { SendingLine } from "../files/sending-line";

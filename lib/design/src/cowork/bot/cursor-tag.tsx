@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { useTyping } from "../editor/typing";
 import { useName, useT } from "../env/env";
 

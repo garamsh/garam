@@ -2,7 +2,7 @@ import { CheckIcon, SearchIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Rows } from "../components/rows-loading";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import {
   SettingsButton,
   SettingsEmpty,

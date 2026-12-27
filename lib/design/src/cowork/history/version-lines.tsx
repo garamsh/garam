@@ -1,4 +1,4 @@
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { plain } from "../editor/blocks";
 import { useT } from "../env/env";
 import type { Version } from "../port/model";

@@ -1,6 +1,6 @@
 import { XIcon } from "lucide-react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
 
 /** A message as a reply to it needs it. */

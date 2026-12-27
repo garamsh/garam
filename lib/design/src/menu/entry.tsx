@@ -3,7 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { Place, type MenuPlace } from "./place";
 
 // Up and Down walk the rows of the menu shown, round its ends.

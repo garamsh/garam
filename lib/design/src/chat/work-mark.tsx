@@ -1,7 +1,7 @@
 import { CheckIcon, ClockIcon, SquareIcon, XIcon } from "lucide-react";
 
 import { StatusMark } from "../components/status-mark";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import type { StepState, WorkState } from "./work";
 import type { Say, Word } from "./words";
 

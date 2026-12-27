@@ -896,8 +896,12 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   seat's organization allowed that PC, named by its sign-in's key; with
   no word from garam for 15 minutes they stop. No switch and no update
   deletes a work folder.
-- It carries "Not isolated" wherever it is shown, and the PC's other
-  bots show that it can reach their files.
+- It carries "Not isolated" wherever it is shown at its PC, and the
+  PC's other bots show that it can reach their files.
+- It is told to no other device of the owner, takes no letter from a bot
+  of another PC, no errand and nothing that began away from the PC,
+  through another bot either, and garam's record of it is deleted while
+  it runs so ([ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)).
 - A PC in developer mode comes up with every bot isolated, and the app
   asks once which should not be.
 
@@ -1876,6 +1880,9 @@ signs.
   — accepted, not built: what the hub
   gives the owner's other devices, and a rising number for its changes
   ([remote-devices.md](./remote-devices.md))
+- [ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)
+  — accepted, not built: a bot without isolation is known at its PC
+  alone, and what of a bot is withdrawn from garam
 - [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
   — built: a work's name, steps, output and stop. Not built: garam being
   sent a work's name, for the bot's owner; a PC with remote use on is to

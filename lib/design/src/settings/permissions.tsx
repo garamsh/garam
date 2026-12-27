@@ -1,7 +1,7 @@
 import { ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { useEnv } from "./env";
 import {
   SettingsButton,

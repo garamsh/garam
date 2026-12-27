@@ -7,7 +7,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import type { Stage } from "../port/model";
 
 const ICON: Record<Stage, LucideIcon> = {

@@ -1,7 +1,7 @@
 import { PlusIcon } from "lucide-react";
 import { type DragEvent, useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { Editable } from "../editor/editable";
 import { useT } from "../env/env";
 import type { Page } from "../port/model";

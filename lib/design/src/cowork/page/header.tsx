@@ -8,7 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu";
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { Face, useDesign, useName, useT } from "../env/env";
 import type { Page } from "../port/model";
 import type { Keeping, Refusal } from "../port/port";

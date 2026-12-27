@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { placeCaret } from "../editor/caret";
 import { useTyping } from "../editor/typing";
 import { Face, useName, useT } from "../env/env";

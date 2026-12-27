@@ -117,8 +117,13 @@ type Config struct {
 	// conversation and each command limited apart, and one of another
 	// engine is one group with its Bot's whole limit, which is the unit's.
 	Limits *Limits
-	// LimitUnit holds the unit of the runner id to bound before
-	// StartRunner starts it. Where it fails, the unit starts all the same.
+	// Chosen, where set, are the resources of spec that somebody chose, a
+	// zero being one nobody did: Limits lowers a Bot to these, and to
+	// spec's own where it is nil.
+	Chosen func(spec v1alpha1.Spec) v1alpha1.Resources
+	// LimitUnit holds the unit of the runner id to bound, once
+	// StartRunner started it and before it has a sandbox. Where it fails,
+	// the unit runs all the same.
 	// It is asked only where Limits is set.
 	LimitUnit func(ctx context.Context, id string, bound Bound) error
 	// Progress, where set, is told as New has taken over, started or recorded as stopped one more workspace,

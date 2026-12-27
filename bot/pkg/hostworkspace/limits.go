@@ -13,6 +13,10 @@ const (
 	botCPUs            = 4
 )
 
+// leastMemory is as low as a Bot's own statement brings it and its
+// conversation: under it one that ran before is ended again and again.
+const leastMemory = gib
+
 // BrowserMemory is the ceiling of a Bot's browser.
 const BrowserMemory = 2 * gib
 
@@ -48,10 +52,11 @@ func PCLimits(memory uint64, cpus int) Limits {
 }
 
 // Of lowers a Bot's numbers to what its workspace states, a zero being
-// none stated. It raises nothing.
+// none stated. It raises nothing, and brings no memory below leastMemory,
+// or All where that is less.
 func (l Limits) Of(r v1alpha1.Resources) Limits {
 	if r.MemoryBytes > 0 {
-		l.Bot.Memory = min(l.Bot.Memory, r.MemoryBytes)
+		l.Bot.Memory = min(l.Bot.Memory, max(r.MemoryBytes, min(leastMemory, l.All)))
 		l.Conversation = min(l.Conversation, l.Bot.Memory)
 		l.Command.Memory = min(l.Command.Memory, l.Bot.Memory)
 	}
@@ -61,4 +66,18 @@ func (l Limits) Of(r v1alpha1.Resources) Limits {
 	}
 
 	return l
+}
+
+// limitsOf are the limits of the workspace of spec. p.mu is not held:
+// Config.Chosen asks whoever declares the Bot.
+func (p *Provider) limitsOf(spec v1alpha1.Spec) Limits {
+	if p.cfg.Limits == nil {
+		return Limits{}
+	}
+	resources := spec.Resources
+	if p.cfg.Chosen != nil {
+		resources = p.cfg.Chosen(spec)
+	}
+
+	return p.cfg.Limits.Of(resources)
 }

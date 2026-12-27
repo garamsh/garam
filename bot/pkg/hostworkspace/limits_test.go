@@ -42,10 +42,22 @@ func TestLimitsOf_WhatABotStatesLowersItsNumbersAndRaisesNone(t *testing.T) {
 	assert.Equal(t, pc, pc.Of(v1alpha1.Resources{}), "a Bot that states nothing")
 	assert.Equal(t, pc, pc.Of(v1alpha1.Resources{CPU: 64, MemoryBytes: 64 * gib}), "a Bot that states more")
 
-	got := pc.Of(v1alpha1.Resources{CPU: 1, MemoryBytes: gib / 2})
+	got := pc.Of(v1alpha1.Resources{CPU: 1, MemoryBytes: 2 * gib})
 
 	assert.Equal(t, Limits{
-		All: 16 * gib, Bot: Bound{Memory: gib / 2, CPUs: 1},
-		Conversation: gib / 2, Command: Bound{Memory: gib / 2, CPUs: 1},
+		All: 16 * gib, Bot: Bound{Memory: 2 * gib, CPUs: 1},
+		Conversation: gib, Command: Bound{Memory: 2 * gib, CPUs: 1},
 	}, got)
+}
+
+func TestLimitsOf_WhatABotStatesBringsItNoLowerThanTheLeast(t *testing.T) {
+	got := PCLimits(32*gib, 12).Of(v1alpha1.Resources{MemoryBytes: 64 << 20})
+
+	assert.Equal(t, gib, got.Bot.Memory)
+	assert.Equal(t, gib, got.Conversation)
+	assert.Equal(t, gib, got.Command.Memory)
+
+	small := PCLimits(gib, 2).Of(v1alpha1.Resources{MemoryBytes: 64 << 20})
+
+	assert.Equal(t, gib/2, small.Bot.Memory, "a PC whose limit of all Bots is less than the least")
 }

@@ -32,9 +32,13 @@ import (
 	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
 	"github.com/garamsh/garam/bot/internal/harnesscontext"
 	"github.com/garamsh/garam/bot/internal/harnessproxy"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 func TestMain(m *testing.M) {
+	if os.Args[0] == guest.ShellPath {
+		os.Exit(guest.Shell(os.Args[1:], os.Stderr))
+	}
 	if os.Getenv(fakeEnv) == "1" {
 		os.Exit(fakeClaude(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}

@@ -348,6 +348,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	if err != nil {
 		return fmt.Errorf("start the place: %w", err)
 	}
+	cfg.sandbox.chosen = daemon.ChosenResources(svc)
 	cfg.progress()
 	// Before the socket, through which a Bot could be made: only the Bots the place already holds
 	// take the browser folders named after theirs.

@@ -33,6 +33,9 @@ const (
 	// moveAnswer is how long the answer to a moved process may take.
 	moveAnswer = 5 * time.Second
 	cpuPeriod  = 100000
+	// acceptAgain is how long the socket waits after an accept that
+	// failed, so that one that goes on failing does not spin.
+	acceptAgain = 100 * time.Millisecond
 )
 
 // groups are a runner's control groups, and the socket a command of its
@@ -109,8 +112,13 @@ func (g *groups) make() error {
 func (g *groups) serve() {
 	for {
 		conn, err := g.listener.Accept()
-		if err != nil {
+		if errors.Is(err, net.ErrClosed) {
 			return
+		}
+		if err != nil {
+			g.log.Warn("a command is not heard", "error", err)
+			time.Sleep(acceptAgain)
+			continue
 		}
 		// One at a time, so that two commands never take one group and a
 		// sandbox that connects in a flood queues behind itself.
@@ -121,9 +129,10 @@ func (g *groups) serve() {
 // answer moves the process that connected and then tells it to go on.
 func (g *groups) answer(conn net.Conn) {
 	defer conn.Close()
-	pid, err := peerPID(conn)
+	peer, err := peerOf(conn)
 	if err == nil {
-		err = g.move(pid)
+		err = g.move(peer)
+		_ = unix.Close(peer.pidfd)
 	}
 	if err != nil {
 		g.log.Warn("a command is not moved to a group of its own", "error", err)
@@ -132,26 +141,51 @@ func (g *groups) answer(conn net.Conn) {
 	_, _ = conn.Write([]byte{'\n'})
 }
 
-// move puts the process pid in a new command group, where it is in the
+// move puts the peer in a new command group, where it is in the
 // conversation's: one in a command's group already stays there, and one
 // of another unit is not this runner's to move.
-func (g *groups) move(pid int) error {
+func (g *groups) move(peer peer) error {
 	if g.conversation == "" {
 		return nil
 	}
-	from, err := groupOf(pid)
-	if err != nil {
+	if in, err := g.inConversation(peer.pid); err != nil || !in {
 		return err
-	}
-	if from != g.conversation {
-		return nil
 	}
 	dir, err := g.next()
 	if err != nil {
 		return err
 	}
+	// A number is another process's once its own has ended and been waited
+	// for, which making the group left time for: the group of the number
+	// is read again, and then that the process which connected still has
+	// it, right before the number is written.
+	if in, err := g.inConversation(peer.pid); err != nil || !in {
+		return err
+	}
+	if ended(peer.pidfd) {
+		return nil
+	}
 
-	return writeGroup(dir, "cgroup.procs", strconv.Itoa(pid))
+	return writeGroup(dir, "cgroup.procs", strconv.Itoa(peer.pid))
+}
+
+func (g *groups) inConversation(pid int) (bool, error) {
+	from, err := groupOf(pid)
+
+	return from == g.conversation, err
+}
+
+// ended reports whether the process of pidfd has ended, or cannot be told
+// to run.
+func ended(pidfd int) bool {
+	fds := []unix.PollFd{{Fd: int32(pidfd), Events: unix.POLLIN}} //nolint:gosec // a descriptor fits
+	for {
+		n, err := unix.Poll(fds, 0)
+		if errors.Is(err, unix.EINTR) {
+			continue
+		}
+		return err != nil || n != 0
+	}
 }
 
 // next is a command group, limited, that a process may be moved into. It
@@ -241,27 +275,39 @@ func groupOf(pid int) (string, error) {
 	return "", errors.New("the host has no unified control group hierarchy")
 }
 
-// peerPID is the process at the other end of conn, as the kernel names it
-// in this process's PID namespace.
-func peerPID(conn net.Conn) (int, error) {
+// peer is the process at the other end of a connection: its number, as the
+// kernel names it in this process's PID namespace, and a descriptor that
+// stays its own when the number does not.
+type peer struct{ pid, pidfd int }
+
+// peerOf is the process at the other end of conn. The caller closes its
+// descriptor.
+func peerOf(conn net.Conn) (peer, error) {
 	unixConn, ok := conn.(*net.UnixConn)
 	if !ok {
-		return 0, fmt.Errorf("%T is not a Unix socket's connection", conn)
+		return peer{}, fmt.Errorf("%T is not a Unix socket's connection", conn)
 	}
 	raw, err := unixConn.SyscallConn()
 	if err != nil {
-		return 0, err
+		return peer{}, err
 	}
-	var cred *unix.Ucred
+	var found peer
 	var readErr error
 	if err := raw.Control(func(fd uintptr) {
-		cred, readErr = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED) //nolint:gosec // a descriptor fits
+		socket := int(fd) //nolint:gosec // a descriptor fits
+		var cred *unix.Ucred
+		if cred, readErr = unix.GetsockoptUcred(socket, unix.SOL_SOCKET, unix.SO_PEERCRED); readErr != nil {
+			return
+		}
+		found.pid = int(cred.Pid)
+		found.pidfd, readErr = unix.GetsockoptInt(socket, unix.SOL_SOCKET, unix.SO_PEERPIDFD)
+		// A kernel before 6.5 has no descriptor of the peer itself.
+		if errors.Is(readErr, unix.ENOPROTOOPT) {
+			found.pidfd, readErr = unix.PidfdOpen(found.pid, 0)
+		}
 	}); err != nil {
-		return 0, err
-	}
-	if readErr != nil {
-		return 0, readErr
+		return peer{}, err
 	}
 
-	return int(cred.Pid), nil
+	return found, readErr
 }

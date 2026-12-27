@@ -83,7 +83,6 @@ func runnerProperties(t *testing.T) []string {
 type limitedUnits struct {
 	prefix string
 	mu     sync.Mutex
-	bounds map[string]Bound
 	names  map[string]string
 }
 
@@ -91,13 +90,18 @@ func limitedConfig(t *testing.T, limits Limits) (Config, *limitedUnits) {
 	t.Helper()
 	requireUnits(t)
 	cfg := testConfig(t)
-	u := &limitedUnits{prefix: "garam-test-" + strings.ToLower(rand.Text()[:8]) + "-", bounds: map[string]Bound{}, names: map[string]string{}}
+	u := &limitedUnits{prefix: "garam-test-" + strings.ToLower(rand.Text()[:8]) + "-", names: map[string]string{}}
 	helper, runners, properties := cfg.Helper, cfg.RunnersDir, runnerProperties(t)
 	cfg.Limits = &limits
-	cfg.LimitUnit = func(_ context.Context, id string, bound Bound) error {
+	// As the daemon does, on a unit that started.
+	cfg.LimitUnit = func(ctx context.Context, id string, bound Bound) error {
 		u.mu.Lock()
 		defer u.mu.Unlock()
-		u.bounds[id] = bound
+		out, err := exec.CommandContext(ctx, "systemctl", "--user", "set-property", "--runtime", "--", u.names[id], //nolint:gosec // the test's own unit
+			"MemoryMax="+strconv.FormatUint(bound.Memory, 10), "MemorySwapMax=0").CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("systemctl set-property: %w: %s", err, out)
+		}
 		return nil
 	}
 	started := 0
@@ -107,8 +111,7 @@ func limitedConfig(t *testing.T, limits Limits) (Config, *limitedUnits) {
 		started++
 		name := u.prefix + strconv.Itoa(started) + ".service"
 		args := append([]string{"--user", "--collect", "--quiet", "--unit=" + name}, properties...)
-		args = append(args, "--property=MemoryMax="+strconv.FormatUint(u.bounds[id].Memory, 10), "--property=MemorySwapMax=0",
-			"--", helper, "workspace-runner", "--dir", filepath.Join(runners, id))
+		args = append(args, "--", helper, "workspace-runner", "--dir", filepath.Join(runners, id))
 		out, err := exec.CommandContext(ctx, "systemd-run", args...).CombinedOutput() //nolint:gosec // the test's own
 		if err != nil {
 			return fmt.Errorf("systemd-run: %w: %s", err, out)

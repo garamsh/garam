@@ -331,15 +331,18 @@ func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (boo
 	}
 	// Its start ends a runner of before that nobody took over, whose sandbox has the folders until then.
 	release := p.release()
-	p.limitUnit(name, spec, release)
+	limits := p.limitsOf(spec)
 	runner, ready := p.startRunner(name, release)
 	if ready == nil {
+		// Once the runner of before has ended, which the limit of its
+		// successor's unit could otherwise end.
+		p.limitUnit(name, limits.Bot, release)
 		var unlock func()
 		unlock, ready = p.layOut(name, spec)
 		// The runner holds the login folder's lock itself once the workspace runs.
 		defer unlock()
 	}
-	proc, launch, on, err := p.admit(name, spec, release, runner, ready)
+	proc, launch, on, err := p.admit(name, spec, limits, release, runner, ready)
 	if proc == nil || proc.runner == nil {
 		if runner != nil {
 			runner.close()
@@ -356,7 +359,7 @@ func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (boo
 // still to run: what stops the workspace from then on ends that run, started or not. With no runner, or with
 // nothing it can start, the run has failed for ready or for the launch's error, and holds no runner. It
 // answers what runOn does where there is no run.
-func (p *Provider) admit(name v1alpha1.Name, spec v1alpha1.Spec, release release, runner *runnerClient, ready error) (*process, runnerLaunch, bool, error) {
+func (p *Provider) admit(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits, release release, runner *runnerClient, ready error) (*process, runnerLaunch, bool, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	rec, err := p.cfg.load(name)
@@ -372,7 +375,7 @@ func (p *Provider) admit(name v1alpha1.Name, spec v1alpha1.Spec, release release
 	}
 	var launch runnerLaunch
 	if ready == nil {
-		launch, ready = p.launch(name, spec, release)
+		launch, ready = p.launch(name, spec, limits, release)
 	}
 	proc := &process{done: make(chan struct{})}
 	p.live[name] = proc

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,6 +36,12 @@ const (
 	sliceRound = 30 * time.Second
 	// limitsWait is how long one call of the service manager may take.
 	limitsWait = 10 * time.Second
+	// limitsStart is how long all the calls of the daemon's start may take
+	// together: its unit has 30 seconds to start in.
+	limitsStart = 15 * time.Second
+	// botsSlice is the slice the package's runner units stand under. The
+	// daemon sets no property of another, which is not the Bots' alone.
+	botsSlice = "garam-bots.slice"
 )
 
 // pcLimits holds the Bots of this PC to its limits (garam ADR-0469), with
@@ -52,12 +59,22 @@ type pcLimits struct {
 	mu sync.Mutex
 	// set is the ceiling of all Bots as last set, 0 before.
 	set uint64
+
+	// sliceWhy is why all Bots together have no ceiling, empty where they
+	// have one.
+	sliceWhy string
+	// heldMu is apart from mu, which is held across calls of the manager.
+	heldMu sync.Mutex
+	// unheld is why each unit that could not be held has no limit.
+	unheld map[string]error
 }
 
 // limitsOf is what holds the Bots whose runners are instances of unit, on a
 // PC of memory bytes and cpus CPUs. Its error says why this PC does not let
-// garam limit what Bots use.
-func limitsOf(ctx context.Context, unit, cgroups string, memory uint64, cpus int, log *slog.Logger) (*pcLimits, error) {
+// garam limit what Bots use. It takes no longer than within.
+func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, memory uint64, cpus int, log *slog.Logger) (*pcLimits, error) {
+	ctx, cancel := context.WithTimeout(ctx, within)
+	defer cancel()
 	if unit == "" {
 		return nil, errors.New("a bot's work runs in the daemon's own unit and none of its own")
 	}
@@ -88,6 +105,11 @@ func limitsOf(ctx context.Context, unit, cgroups string, memory uint64, cpus int
 		limits: hostworkspace.PCLimits(memory, cpus),
 		unit:   unit, slice: slice, manager: manager, cgroups: cgroups, log: log,
 	}
+	if slice != botsSlice {
+		l.sliceWhy = fmt.Sprintf("the bots' units stand under %q and not %s, so all bots together have no limit", slice, botsSlice)
+		log.Warn(l.sliceWhy)
+		return l, nil
+	}
 	if err := l.holdSlice(ctx); err != nil {
 		return nil, err
 	}
@@ -103,7 +125,7 @@ func limitBots(ctx context.Context, cfg daemonConfig) daemonConfig {
 	}
 	memory, cpus, err := pcSize()
 	if err == nil {
-		cfg.sandbox.limits, err = limitsOf(ctx, cfg.sandbox.runnerUnit, cgroupRoot, memory, cpus, cfg.options.Logger)
+		cfg.sandbox.limits, err = limitsOf(ctx, limitsStart, cfg.sandbox.runnerUnit, cgroupRoot, memory, cpus, cfg.options.Logger)
 	}
 	if err != nil {
 		cfg.options.Logger.Warn("the bots run with no limit on their memory and CPU", "error", err)
@@ -113,15 +135,19 @@ func limitBots(ctx context.Context, cfg daemonConfig) daemonConfig {
 	return cfg
 }
 
-// limitedStart is start with the unit held first. One that cannot be held
-// starts all the same.
+// limitedStart is start with the unit held once it started, so that a
+// restart has ended the unit of before. One that cannot be held runs all
+// the same.
 func limitedStart(start func(context.Context, string) error, hold func(context.Context, string) error, log *slog.Logger) func(context.Context, string) error {
 	return func(ctx context.Context, id string) error {
+		if err := start(ctx, id); err != nil {
+			return err
+		}
 		if err := hold(ctx, id); err != nil {
 			log.Warn("a unit has no limit", "error", err)
 		}
 
-		return start(ctx, id)
+		return nil
 	}
 }
 
@@ -142,27 +168,59 @@ func pcSize() (uint64, int, error) {
 	return 0, 0, errors.New("/proc/meminfo names no MemTotal")
 }
 
+// why says what runs with no limit, and is empty where all of it has one.
+func (l *pcLimits) why() string {
+	l.heldMu.Lock()
+	defer l.heldMu.Unlock()
+	whys := []string{}
+	if l.sliceWhy != "" {
+		whys = append(whys, l.sliceWhy)
+	}
+	if ids := slices.Sorted(maps.Keys(l.unheld)); len(ids) > 0 {
+		whys = append(whys, fmt.Sprintf("%d units of bots have no limit: %v", len(ids), l.unheld[ids[0]]))
+	}
+
+	return strings.Join(whys, "; ")
+}
+
+// held keeps whether the unit of the runner id is held, and answers err.
+func (l *pcLimits) held(id string, err error) error {
+	l.heldMu.Lock()
+	defer l.heldMu.Unlock()
+	if err == nil {
+		delete(l.unheld, id)
+		return nil
+	}
+	if l.unheld == nil {
+		l.unheld = map[string]error{}
+	}
+	l.unheld[id] = err
+
+	return err
+}
+
 // holdUnit holds the unit of the runner id to bound.
 func (l *pcLimits) holdUnit(ctx context.Context, id string, bound hostworkspace.Bound) error {
-	return l.setProperty(ctx, strings.Replace(l.unit, "@", "@"+id, 1),
+	return l.held(id, l.setProperty(ctx, strings.Replace(l.unit, "@", "@"+id, 1),
 		"MemoryMax="+strconv.FormatUint(bound.Memory, 10),
 		"MemorySwapMax=0",
 		"CPUQuota="+strconv.Itoa(bound.CPUs*100)+"%",
-	)
+	))
 }
 
 // holdBrowser holds the unit of the browser's runner id.
 func (l *pcLimits) holdBrowser(ctx context.Context, id string) error {
-	return l.setProperty(ctx, strings.Replace(l.unit, "@", "@"+id, 1),
+	return l.held(id, l.setProperty(ctx, strings.Replace(l.unit, "@", "@"+id, 1),
 		"MemoryMax="+strconv.FormatUint(min(hostworkspace.BrowserMemory, l.limits.All), 10),
 		"MemorySwapMax=0",
-	)
+	))
 }
 
 // holdSlice brings the ceiling of all Bots as near their limit as it can
 // without ending what runs. A unit with no limit of its own is one of
 // before, which runs to its end with none: while one does, the slice has
-// none either. A ceiling below what is in use is set above the use.
+// none either. A first ceiling below what is in use is set above the use,
+// and one that stands is never raised.
 func (l *pcLimits) holdSlice(ctx context.Context) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -186,6 +244,13 @@ func (l *pcLimits) holdSlice(ctx context.Context) error {
 		}
 		if used+sliceMargin > ceiling {
 			ceiling = used + sliceMargin
+		}
+		standing, err := groupLimit(filepath.Join(l.cgroups, group, "memory.max"))
+		if err != nil {
+			return err
+		}
+		if standing > 0 {
+			ceiling = min(ceiling, standing)
 		}
 	}
 	if ceiling == l.set {
@@ -257,6 +322,20 @@ func unlimitedUnit(dir string) (bool, error) {
 	return false, nil
 }
 
+// groupLimit is the limit a control group's file holds, 0 where it holds
+// none.
+func groupLimit(file string) (uint64, error) {
+	raw, err := os.ReadFile(file) //nolint:gosec // the kernel's file of the slice's group
+	if errors.Is(err, fs.ErrNotExist) || err == nil && strings.TrimSpace(string(raw)) == "max" {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+
+	return strconv.ParseUint(strings.TrimSpace(string(raw)), 10, 64)
+}
+
 // groupValue is the number a control group's file holds, 0 where there is
 // no such file.
 func groupValue(file string) (uint64, error) {
@@ -295,6 +374,8 @@ func systemctl(ctx context.Context, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, limitsWait)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "systemctl", args...) //nolint:gosec // the unit is the daemon's flag's
+	// A child of it that outlives it keeps its output open.
+	cmd.WaitDelay = time.Second
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

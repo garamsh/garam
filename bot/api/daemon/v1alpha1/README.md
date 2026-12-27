@@ -144,7 +144,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
   | `developerMode` | bool | Whether the host sandbox's workspaces run with no sandbox (PLACE-2). Since 0.14.0 |
 
 - **PLACE-2.** Since 0.14.0. `developerMode` is written in every answer, `true` only while the daemon links the host sandbox and was started in developer mode, which runs that provider's workspaces on the host with no sandbox. It is fixed for the daemon's run: only a start changes it, no object and no request does, and a daemon that serves no host sandbox answers `false`. A client that shows it requires release 0.13.0 (VER-3), since an earlier daemon's answer holds no such member and is not an answer of `false`.
-- **PLACE-3.** Since 0.54.0. A provider that limits the memory and CPU of its workspaces (garam ADR-0469) carries `unlimited`, display text that says why, while this PC does not let it: its workspaces then run with no limit. The member is absent where they are limited.
+- **PLACE-3.** Since 0.54.0. A provider that limits the memory and CPU of its workspaces (garam ADR-0469) carries `unlimited`, display text that says why, while this PC does not let it: its workspaces, or those the text names, then run with no limit, one of their own or of all together. It may change while the daemon runs. The member is absent where they are limited.
 
 ## Objects
 

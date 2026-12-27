@@ -74,19 +74,19 @@ func (p *Provider) startRunner(name v1alpha1.Name, release release) (*runnerClie
 
 // limitUnit holds the unit of the workspace's next runner to what its Bot
 // has of this PC. p.mu is not held.
-func (p *Provider) limitUnit(name v1alpha1.Name, spec v1alpha1.Spec, release release) {
+func (p *Provider) limitUnit(name v1alpha1.Name, bot Bound, release release) {
 	if !p.limited(release) || p.cfg.LimitUnit == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), runnerStarts)
 	defer cancel()
-	if err := p.cfg.LimitUnit(ctx, p.cfg.runnerID(name), p.cfg.Limits.Of(spec.Resources).Bot); err != nil {
+	if err := p.cfg.LimitUnit(ctx, p.cfg.runnerID(name), bot); err != nil {
 		p.log.Warn("the workspace's unit has no limit", "workspace", name, "error", err)
 	}
 }
 
 // launch is what a run of the workspace's sandbox is, of the files of release, for its runner to start. p.mu is held.
-func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, release release) (runnerLaunch, error) {
+func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits, release release) (runnerLaunch, error) {
 	l := p.layout(name, p.sendsOut(spec))
 	dir := p.cfg.dir(name)
 	sb := p.sandbox(name, spec, l, release)
@@ -114,7 +114,6 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, release releas
 	}
 	launch.Argv, launch.Options = p.bubblewrap.of(release).unseen(sb, optionsFD)
 	if p.grouped(spec, release) {
-		limits := p.cfg.Limits.Of(spec.Resources)
 		launch.Groups = &runnerGroups{Conversation: limits.Conversation, Command: limits.Command.Memory, CommandCPUs: limits.Command.CPUs}
 		// What the sandbox is shown, whether or not its runner listens
 		// there.

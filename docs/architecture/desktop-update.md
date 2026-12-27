@@ -106,6 +106,23 @@ variable.
   the bots of a stopped slice again. Stopping the daemon alone ends
   them through the lease below.
 
+**Decided, not built: the bots run under limits**
+([ADR-0469](./adr/0469-a-bots-conversation-and-its-commands-are-limited-apart-each-command-in-a-group-of-its-own-that-is-ended-first.md)).
+
+- A bot's unit is delegated. The runner keeps the engine in a group for
+  the conversation and moves each command the engine starts, inside the
+  sandbox or not, into a group of its own before it runs.
+- The groups have ceilings on memory and CPU; all bots together have
+  half the PC's memory by default, which the owner changes in Settings ›
+  This PC, and may be put under a slice the owner names.
+- The daemon alone has a command of the engine's shell tool wait while
+  memory is short; a big one waits longer.
+- Short of memory, the kernel ends a command first, then a
+  conversation, and not the daemon or the app before them. The bot and
+  the person are told.
+- Where the system delegates no memory controller, or a runner is no
+  unit, bots run unbounded and Settings says so.
+
 ## What the runner keeps closed
 
 `--die-with-parent` and the parent-death signal gave three things. Each
@@ -968,6 +985,8 @@ seen, and no account is used.
 
 ## Decisions this rests on
 
+- [ADR-0469](./adr/0469-a-bots-conversation-and-its-commands-are-limited-apart-each-command-in-a-group-of-its-own-that-is-ended-first.md)
+  — the limit on what bots use
 - [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — the design above
 - [ADR-0220](./adr/0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md)

@@ -22,11 +22,10 @@ import (
 const Binary = "sluice"
 
 // LibDir is the folder, beside the app's own executable's, that the
-// garam-desktop package and the AppImage install the gateway's program
-// in: /usr/lib/garam for /usr/bin/garam-desktop. It is not on PATH, so a
-// sluice another package installs is not the app's. A version of the
-// garam package's holds the program and the app in one folder
-// (ADR-0395).
+// garam package installs the gateway's program in: /usr/lib/garam for
+// /usr/bin/garam-desktop. It is not on PATH, so a sluice another package
+// installs is not the app's. A version of the package's holds the program
+// and the app in one folder (ADR-0395).
 const LibDir = "../lib/garam"
 
 // fakeIPs is the range a VPN or a proxy on a PC may answer names from

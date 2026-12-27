@@ -3,7 +3,9 @@
 > Status: accepted; decision 4 superseded by
 > [ADR-0218](./0218-garam-absorbs-garam-bot-under-bot-and-the-daemon-boundary-becomes-a-module-boundary.md);
 > what it says of the connector superseded by
-> [ADR-0331](./0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md)
+> [ADR-0331](./0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md);
+> decision 2 superseded by
+> [ADR-0465](./0465-the-garam-package-is-the-only-linux-package.md)
 > Date: 2026-12-08
 
 Introduces the bundle beside the three packages

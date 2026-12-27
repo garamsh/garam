@@ -622,7 +622,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   something is replaced), or as the app's own child where the unit does
   not start. It is of the release whose `egressapi` and `sealed` modules
   the app links, which go.mod names as a tool. Every package carries it
-  at `/usr/lib/garam/sluice`, the AppImage at that path in its AppDir,
+  at `/usr/lib/garam/sluice`,
   and `FindBinary` looks there, beside the app, then on PATH, in that
   order. Its folder is `$XDG_STATE_HOME/garam/egress`
   (`bot/api/egresssocket`), mode 0700 with `keys/`, a folder for each

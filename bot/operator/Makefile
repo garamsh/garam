@@ -250,11 +250,12 @@ export GOLANGCI_LINT_CACHE = $(LOCALBIN)/golangci-lint-cache
 lint: lint-coverage golangci-lint ## Run golangci-lint linter
 	"$(GOLANGCI_LINT)" run
 
-# The packages tooling/ci/lint-changed.sh picks from a change; `lint`
+# The packages changed since origin/dev (tooling/make/go.mk); `lint`
 # stays the check a change lands on.
 .PHONY: lint-changed lint-packages
-lint-changed: ## Lint the packages the change since origin/dev reaches
-	@cd ../.. && tooling/ci/lint-changed.sh bot/operator
+lint-changed: ## Lint the packages changed since origin/dev
+	@$(MAKE) --no-print-directory -f $(CURDIR)/../../tooling/make/go.mk lint-changed \
+		LINT_CHANGED='$(MAKE) --no-print-directory -C $(CURDIR) lint-packages PACKAGES="$$$$dirs"'
 
 lint-packages: golangci-lint
 	@test -n '$(PACKAGES)' || { echo 'lint-packages: name PACKAGES'; exit 1; }

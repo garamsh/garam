@@ -42,7 +42,6 @@ root)
 		exit 1
 	}
 	run make ci MODULES="${modules% }"
-	run make -C garam-desktop package
 	run make package
 	;;
 bot)

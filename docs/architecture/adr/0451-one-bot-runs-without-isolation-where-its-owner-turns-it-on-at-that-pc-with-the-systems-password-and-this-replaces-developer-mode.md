@@ -4,8 +4,9 @@
 > ADR-0351, ADR-0393 (decision 8), ADR-0394 and ADR-0450 (decisions 8
 > and 15); superseded in part by
 > [ADR-0457](./0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)
-> (decisions 5, 7, 11, 13 and 19: such a bot is shown on no other device
-> and takes no errand)
+> (decisions 5, 7, 11, 13, 14 and 19: such a bot is shown on no other
+> device, takes no errand and is asked by nothing that began away from
+> the PC)
 > Date: 2026-12-27
 
 ## Contents

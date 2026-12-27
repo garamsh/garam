@@ -891,7 +891,8 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
 - It carries "Not isolated" wherever it is shown at its PC, and the
   PC's other bots show that it can reach their files.
 - It is told to no other device of the owner, takes no letter from a bot
-  of another PC and no errand, and garam's record of it is deleted while
+  of another PC, no errand and nothing that began away from the PC,
+  through another bot either, and garam's record of it is deleted while
   it runs so ([ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)).
 - A PC in developer mode comes up with every bot isolated, and the app
   asks once which should not be.

@@ -47,17 +47,21 @@ Today the bots of a PC are talked to in the app on that PC.
 - **The phone's app lock is on from the first start.** A phone without a
   screen lock cannot be approved.
 - **A browser is a device of a weaker kind.** A phone or a PC approves
-  it. It approves nobody, reads only PCs where "Use on the web" is on,
-  and is released after 30 days without use, which each host counts, or
-  as its web session ends. Its keys cannot be exported by a script. It
-  is served in small amounts and only while its page is open.
+  it, after the person chose that it is a browser. It approves nobody,
+  reads only PCs where "Use on the web" is on, and is released after 30
+  days without use, which each host counts, or by a sign-out. A web
+  session that ran out asks for the sign-in alone. Its keys cannot be
+  exported by a script. It is served in small amounts and only while its
+  page is open.
 - **The browser's page has an origin of its own** and loads nothing from
   outside. Its code still comes from garam's server, so the web does not
   say that garam cannot read the chats.
 - **A bot without isolation is known at its PC alone.** The host tells
   no device of it, answers a request that names it as one for a bot that
   never was, and withdraws its chats from the devices as isolation is
-  turned off. garam's record of it is deleted. Isolation is turned off
+  turned off. A turn that began on another device or by another PC's
+  letter, and all that follows from it, cannot reach it through another
+  bot either. garam's record of it is deleted. Isolation is turned off
   and on at that PC alone.
 - **A PC takes from another of the owner's PCs one thing,** a letter for
   a bot's Inbox.

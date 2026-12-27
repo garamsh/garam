@@ -74,6 +74,8 @@ export interface EditorNames {
   operators: readonly Named[];
   /** The clusters of the installed connectors. */
   clusters: readonly Named[];
+  /** The documents rules are on, where an app names them. */
+  documents?: readonly Named[];
   /** The catalogue's action names, as `iam:org.read`. */
   actions: readonly string[];
   /** Each of those actions with who may do it and to what. */

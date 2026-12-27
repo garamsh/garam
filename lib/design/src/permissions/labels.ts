@@ -12,6 +12,7 @@ function nameOf(names: EditorNames, grn: string): string {
     ...names.installations,
     ...names.operators,
     ...names.clusters,
+    ...(names.documents ?? []),
   ];
   // A thing no list names is said by its identifier, shortened, never
   // left out.

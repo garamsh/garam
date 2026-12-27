@@ -11,7 +11,7 @@ export function EffectMark({ effect }: { effect: Effect }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1.5 align-middle font-medium whitespace-nowrap",
         allow
           ? "text-[color-mix(in_oklab,var(--ok)_70%,var(--foreground))] dark:text-ok"
           : "text-danger",

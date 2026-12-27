@@ -171,10 +171,12 @@ test("keeps no filter, and no change the person did not make", async () => {
   const { user, press, back } = await open();
   await press("settings");
   await user.type(screen.getByLabelText("filter"), "abc");
+  // A change no touch made, as something read late makes one.
+  fireEvent.click(screen.getByRole("button", { name: "ai" }));
   await settled();
 
   await back();
-  expect(shown()).toBe("bots||profile||closed");
+  expect(shown()).toBe("bots||ai||closed");
   expect(screen.getByLabelText<HTMLInputElement>("filter").value).toBe("abc");
 });
 

@@ -1,6 +1,7 @@
 // HPKE (RFC 9180) in its base mode with HKDF-SHA256, one message to a
 // context, assembled from WebCrypto calls (ADR-0457 §8, ADR-0468).
 import { concat, utf8, type Bytes } from "./bytes";
+import { isP256Point } from "./p256";
 import { refuse } from "./refusal";
 
 /** The key agreement of a suite. */
@@ -50,16 +51,15 @@ export type Suite = { kem: Kem; aead: Aead };
 export const suite2: Suite = { kem: p256, aead: aes256gcm };
 
 /**
- * Reads a public key of an agreement. Only the uncompressed form of a
- * P-256 point is one, and WebCrypto refuses a point off the curve.
+ * Reads a public key of an agreement. A P-256 one is held to the curve
+ * here, before an engine is given it.
  */
 export async function importPublic(kem: Kem, raw: Bytes): Promise<CryptoKey> {
-  if (
-    raw.length !== kem.publicLength ||
-    (kem.algorithm.name === "ECDH" && raw[0] !== 4)
-  ) {
-    throw new Error("not a public key of this agreement");
-  }
+  const holds =
+    kem.algorithm.name === "ECDH"
+      ? isP256Point(raw)
+      : raw.length === kem.publicLength;
+  if (!holds) throw new Error("not a public key of this agreement");
   return crypto.subtle.importKey("raw", raw, kem.algorithm, false, []);
 }
 

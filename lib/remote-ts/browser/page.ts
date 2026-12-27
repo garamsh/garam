@@ -2,7 +2,9 @@
 // keeps them in IndexedDB, and in a later run of the browser uses what
 // it reads back.
 import { concat, toBase64, utf8, type Bytes } from "../src/bytes";
+import { deviceId } from "../src/device";
 import { suite2, open, seal } from "../src/hpke";
+import { readKeyDocument, signKeyDocument } from "../src/key-document";
 import { generateDeviceKeys, publicKey } from "../src/keys";
 import { aad, info, p256Vector, plain } from "../src/rfc9180-p256";
 
@@ -57,8 +59,8 @@ function hex(text: string): Bytes {
 }
 
 // What the engine reads of others, where what it seals itself proves
-// only that it agrees with itself: a published message opens, and a
-// point off the curve is no key.
+// only that it agrees with itself: a published message opens, and the
+// library computes nothing with a point off the curve.
 async function published() {
   const algorithm = { name: "ECDH", namedCurve: "P-256" };
   const own = hex(p256Vector.recipient);
@@ -92,17 +94,59 @@ async function published() {
   );
   const off = new Uint8Array(65);
   off[0] = 4;
-  // Asked of the engine itself, not of the library's own check.
-  const offRefused = await crypto.subtle
+  // What this engine does with it by itself, to be read in the log.
+  const engineRefuses = await crypto.subtle
     .importKey("raw", off, algorithm, false, [])
     .then(
       () => false,
       () => true,
     );
+  const derive = crypto.subtle.deriveBits.bind(crypto.subtle);
+  let derived = 0;
+  crypto.subtle.deriveBits = (...args) => {
+    derived++;
+    return derive(...args);
+  };
+  const openRefused = await open(
+    suite2,
+    { privateKey, publicKey },
+    off,
+    hex(info),
+    hex(p256Vector.ciphertext),
+    hex(aad),
+  ).then(
+    () => false,
+    () => derived === 0,
+  );
+  crypto.subtle.deriveBits = derive;
   return {
     opensPublished: opened.join() === hex(plain).join(),
-    offRefused,
+    engineRefuses,
+    openRefused,
+    documentRefused: await refusesDocument(off),
   };
+}
+
+// Whether a key document that hands out this key for suite 2 is refused.
+async function refusesDocument(key: Uint8Array) {
+  const { identity } = await generateDeviceKeys(0);
+  const identityKey = await publicKey(identity);
+  const id = await deviceId(identityKey);
+  const signed = await signKeyDocument(
+    {
+      account: "a",
+      at: 0,
+      device: id,
+      keys: [{ key: toBase64(key), number: 1, suites: [2] }],
+      sequence: 1,
+    },
+    identity.privateKey,
+  );
+  const owner = { id, identityKey, suites: [2] };
+  return readKeyDocument(signed, "a", owner).then(
+    () => false,
+    (refused) => (refused as { reason?: string }).reason === "device",
+  );
 }
 
 async function make() {

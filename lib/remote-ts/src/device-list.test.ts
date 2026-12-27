@@ -202,6 +202,8 @@ describe("what a browser signs", () => {
 });
 
 describe("what no vector holds", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("refuses a list without entries", async () => {
     expect(await reasonOf(() => DeviceList.read("a", []))).toBe("first");
   });
@@ -235,6 +237,62 @@ describe("what no vector holds", () => {
     await checkDevice(browser, "a");
     const off = { ...browser, identityKey: toBase64(new Uint8Array(65)) };
     expect(await reasonOf(() => checkDevice(off, "a"))).toBe("device");
+  });
+
+  // As with an engine that reads whatever it is given: it takes the
+  // passkey and writes it again as it was.
+  it("refuses a passkey that is no point, whatever the engine says", async () => {
+    const { identity, receiving } = await generateDeviceKeys(0);
+    const identityKey = await publicKey(identity);
+    const id = await deviceId(identityKey);
+    const passkey = new Uint8Array(
+      await crypto.subtle.exportKey("spki", identity.publicKey),
+    );
+    const off = passkey.slice();
+    off[90] ^= 1;
+    const browser = async (key: Uint8Array): Promise<Device> => ({
+      approvalKey: {
+        alg: "webauthn-es256",
+        key: toBase64(key),
+        credential: "AQ",
+        origin: "https://chat.example",
+        rpId: "chat.example",
+      },
+      identityKey,
+      keyDocument: await signKeyDocument(
+        {
+          account: "a",
+          at: 0,
+          device: id,
+          keys: [
+            { key: await publicKey(receiving[0].pair), number: 1, suites: [2] },
+          ],
+          sequence: 1,
+        },
+        identity.privateKey,
+      ),
+      kind: "browser",
+      name: "Firefox",
+      role: "viewer",
+      suites: [2],
+    });
+    const good = await browser(passkey);
+    await checkDevice(good, "a");
+
+    const real = crypto.subtle.importKey.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, "importKey").mockImplementation(((...args) =>
+      (args[0] as string) === "spki"
+        ? Promise.resolve({} as CryptoKey)
+        : real(...(args as Parameters<typeof real>))) as typeof real);
+    vi.spyOn(crypto.subtle, "exportKey").mockImplementation((async (
+      format: string,
+    ) =>
+      format === "spki" ? off.slice().buffer : new ArrayBuffer(65)) as never);
+    const refused = {
+      ...good,
+      approvalKey: { ...good.approvalKey!, key: toBase64(off) },
+    };
+    expect(await reasonOf(() => checkDevice(refused, "a"))).toBe("device");
   });
 });
 

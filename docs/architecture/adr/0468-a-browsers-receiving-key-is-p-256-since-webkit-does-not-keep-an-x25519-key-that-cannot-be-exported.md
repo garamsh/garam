@@ -31,8 +31,9 @@
    destroyed by one rule. A browser's holds the P-256 one, a phone's the
    X25519 one. The limit of 4 keys holds them.
 3. **The suite gives the form.** A suite 2 key and `enc` are the 65
-   bytes of an uncompressed point, held to the curve before use. The
-   check for a secret of zeros is suite 1's.
+   bytes of an uncompressed point, held to the curve before use. Not
+   every engine checks the curve, so the library does, and relies on
+   none. The check for a secret of zeros is suite 1's.
 4. **No browser version comes from the suite.** ECDH P-256, HMAC and
    AES-GCM were in Chrome, Edge, Firefox and Safari before the versions
    ADR-0457 names for X25519, which the page no longer needs. The two

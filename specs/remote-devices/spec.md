@@ -307,7 +307,7 @@ The sender uses the first suite in `suites` of the recipient's entry that it can
 | `at` | when it was sealed, by the sender's clock |
 | `ciphertextHash` | SHA-256 of the ciphertext, without a purpose |
 | `class` | `kept`, `live` or `latest` ([Section 9](#9-classes-and-numbers)) |
-| `enc` | HPKE's encapsulated key: 32 bytes for suite 1, the 65 of an uncompressed point for suite 2. Another is refused as HPKE does not open it |
+| `enc` | HPKE's encapsulated key: 32 bytes for suite 1, the 65 of an uncompressed point for suite 2. Another is refused as HPKE does not open it. A recipient MUST check that a suite 2 one is on the curve before it computes with it |
 | `from` | the sender's ID |
 | `key` | the `number` of the recipient's receiving key |
 | `list` | the hash of the last list entry the sender took |

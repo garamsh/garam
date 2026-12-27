@@ -301,8 +301,11 @@ workflows that build and test them (ADR-0334).
   ([ADR-0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)).
 - **Caches are saved on `dev` and restored elsewhere (ADR-0392).**
   `.github/workflows/cache.yml` runs on a push to `dev` and saves the
-  Go caches and the pnpm store that `ci.yml` and `bot-ci.yml` restore.
-  `tooling/ci/cache-key.sh` names their folders and keys.
+  Go caches that `ci.yml` and `bot-ci.yml` restore, and fills the one
+  `ci.yml` restores from an empty runner, so it holds what one build
+  of `dev` leaves. No pnpm store is cached: restoring it took as long
+  as installing without it. `tooling/ci/cache-key.sh` names their
+  folders and keys.
 - **A superseded run is cancelled; a release run is not.** `ci.yml` and
   `bot-ci.yml` each declare a concurrency group keyed on
   `github.workflow` and the pull request's number, with

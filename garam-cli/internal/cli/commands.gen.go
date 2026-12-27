@@ -267,7 +267,7 @@ var apiOperations = []apiOperation{
 		Fields: []apiField{
 			{Name: "states", In: "query", Kind: "strings", Required: false, Help: "The statuses the caller knows beside `online`, `away` and `offline`."},
 		},
-		Columns: []string{"id", "name", "kind", "about", "aboutBy", "answersFor.id", "answersFor.name", "filledBy.id", "filledBy.name", "vacant", "receivedBy.id", "receivedBy.name", "presence", "match", "alike", "note"},
+		Columns: []string{"id", "name", "kind", "about", "aboutBy", "answersFor.id", "answersFor.name", "filledBy.id", "filledBy.name", "vacant", "look.color", "look.head", "look.face", "look.tool", "receivedBy.id", "receivedBy.name", "presence", "match", "alike", "note"},
 		Rows:    "own",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListContactsRequest(server, path[0], nil)
@@ -284,7 +284,7 @@ var apiOperations = []apiOperation{
 			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "How many to answer, from 1 to 30."},
 			{Name: "states", In: "query", Kind: "strings", Required: false, Help: "The statuses the caller knows beside `online`, `away` and `offline`."},
 		},
-		Columns: []string{"id", "name", "kind", "about", "aboutBy", "answersFor.id", "answersFor.name", "filledBy.id", "filledBy.name", "vacant", "receivedBy.id", "receivedBy.name", "presence", "match", "alike", "note"},
+		Columns: []string{"id", "name", "kind", "about", "aboutBy", "answersFor.id", "answersFor.name", "filledBy.id", "filledBy.name", "vacant", "look.color", "look.head", "look.face", "look.tool", "receivedBy.id", "receivedBy.name", "presence", "match", "alike", "note"},
 		Rows:    "found",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSearchContactsRequest(server, path[0], nil)
@@ -1030,6 +1030,22 @@ var apiOperations = []apiOperation{
 		Columns:  []string{"grn", "contactPublic", "name", "orgGrn", "provisioningState", "runtimeState", "assignment.assigneeGrn", "assignment.epoch", "assignment.since", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "generation", "createdAt", "updatedAt", "provisioningSince", "runtimeSince"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetBotContactRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "setDeclaredBotLook", Method: "PUT", Path: "/v1/orgs/{org}/bots/{bot}/look",
+		Words: []string{"bots", "look"}, Verb: "set", Short: "Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "color", In: "body", Kind: "string", Required: true, Help: "The name of a colour or a part."},
+			{Name: "head", In: "body", Kind: "string", Required: false, Help: "The name of a colour or a part."},
+			{Name: "face", In: "body", Kind: "string", Required: false, Help: "The name of a colour or a part."},
+			{Name: "tool", In: "body", Kind: "string", Required: false, Help: "The name of a colour or a part."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"color", "head", "face", "tool"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetDeclaredBotLookRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{
@@ -2514,7 +2530,7 @@ var apiOperations = []apiOperation{
 		ID: "listChatBots", Method: "GET", Path: "/v1/orgs/{org}/chat/bots",
 		Words: []string{"chat", "bots"}, Verb: "list", Short: "List the organization's cluster bots the caller may chat with. Requires `iam:chat.read`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"grn", "name", "namespace", "instance", "instanceName", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "availability.status", "availability.reason"},
+		Columns: []string{"grn", "name", "namespace", "instance", "instanceName", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "look.color", "look.head", "look.face", "look.tool", "availability.status", "availability.reason"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListChatBotsRequest(server, path[0])

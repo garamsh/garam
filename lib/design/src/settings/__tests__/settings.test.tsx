@@ -240,7 +240,7 @@ it("has a name being changed in hand until it is saved or left", async () => {
       }}
     />,
   );
-  await userEvent.click(screen.getByRole("button", { name: "prefs.change" }));
+  await userEvent.click(screen.getByRole("button", { name: "prefs.rename" }));
   expect(handsFull()).toBe(false);
   await userEvent.type(screen.getByRole("textbox"), "my");
   expect(handsFull()).toBe(true);

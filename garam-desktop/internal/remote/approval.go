@@ -242,9 +242,6 @@ func (s *service) join(ctx context.Context, name string, role format.Role) (*app
 	if err != nil {
 		return nil, err
 	}
-	if open.Way == format.WayNumbers && !tries.Open(s.now()) {
-		return nil, format.ErrTries
-	}
 	m, err := s.make(ctx, at.Account, name, role)
 	if err != nil {
 		return nil, err
@@ -568,8 +565,6 @@ func (s *service) entriesWith(ctx context.Context, a *approving) ([]format.Signe
 	switch {
 	case err != nil:
 		return nil, err
-	case at.Account != a.account:
-		return nil, ErrOtherAccount
 	case at.List == nil:
 		return nil, ErrOtherList
 	}
@@ -584,6 +579,7 @@ func (s *service) entriesWith(ctx context.Context, a *approving) ([]format.Signe
 	if err := list.Joined(a.sponsor); err != nil {
 		return nil, err
 	}
+	// It may have been removed again since.
 	if _, ok := list.Device(a.made.device.ID()); !ok {
 		return nil, format.ErrApprovalList
 	}

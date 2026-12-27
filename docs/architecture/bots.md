@@ -351,7 +351,9 @@ How garam-server stores, wakes and judges these is garam-server's
   slug>`, written by the bot alone and read by it and its owner. A body
   links `[name](node:<id>)` and mentions `[@name](person:<GRN>)`; no
   mention and no task wakes a bot, and a meeting wakes whom it names
-  when it starts. The PC's side is [desktop-hub.md](./desktop-hub.md)
+  when it starts. Waking a cluster bot by its Inbox or a wait is
+  decided and not built ([ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)). The
+  PC's side is [desktop-hub.md](./desktop-hub.md)
   §Connectors, automations and documents.
 
 ## Rationale

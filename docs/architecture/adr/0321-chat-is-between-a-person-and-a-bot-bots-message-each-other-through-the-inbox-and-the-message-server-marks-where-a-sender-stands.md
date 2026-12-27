@@ -2,7 +2,9 @@
 
 > Status: accepted; decision 4's hold of a message between bots of one
 > owner superseded by
-> [ADR-0393](./0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
+> [ADR-0393](./0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md);
+> decisions 1 and 5 superseded in part by
+> [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
 > Date: 2026-12-15
 
 Drafted for #2949, under the decision of #2465 (section 1 of its

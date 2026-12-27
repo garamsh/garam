@@ -225,13 +225,13 @@ A browser is void at a host 30 days after the last `opened` word ([Section 10.7]
 
 - An `opened` counts at the time in its head, and never later than the host's own time.
 - Before the first `opened` it counts from when the host took the entry that adds the browser.
-- A host that starts reads the waiting `opened` words before it judges.
+- A host that starts reads the waiting `opened` words before it judges. What else waited from a browser it takes only then.
 - Where the host's clock and the time the relay gives differ by more than 5 minutes, the host refuses browsers with `clock` and voids none.
 - Where the host's clock goes back, it counts from the latest time it held while the two agreed.
 
 ### 5.8 Beginning anew
 
-With every device lost, the owner begins a new list on a new device. The relay takes the first entry of a new list only from a session signed in within the last 10 minutes, and only where the request names the last entry of the list it takes the place of. Another device joins it by an approval, with new keys, and then leaves its old list. A device MUST NOT open a window, show a notice or offer a button because the relay says that there is a new list.
+With every device lost, the owner begins a new list on a new device. The relay takes the first entry of a new list only from a session signed in within the last 10 minutes, and only where the request names the last entry of the list it takes the place of. The 10 minutes count from when the person signed in, and not from when the session was made of that sign-in. The session is one that is bound to a key of an app's, so a page begins no list. Another device joins it by an approval, with new keys, and then leaves its old list. A device MUST NOT open a window, show a notice or offer a button because the relay says that there is a new list.
 
 ## 6. Approving a device
 
@@ -337,7 +337,7 @@ A device MUST check in this order and stop at the first that fails. Nothing is o
 |---|---|---|
 | 1 | The ciphertext has a size of Section 8.2, and the head's form holds | `size`, `form`, `version` |
 | 2 | `account` and `to` are this device's | `recipient` |
-| 3 | `from` is listed, has not left and is not void | `sender` |
+| 3 | `from` is listed and has not left | `sender` |
 | 4 | At least one of the two has the role `host` or `both` | `role` |
 | 5 | The signature is by the sender's identity key | `signature` |
 | 6 | `list` is the hash of an entry the device took | `list_unknown`, and Section 5.3 |
@@ -347,6 +347,8 @@ A device MUST check in this order and stop at the first that fails. Nothing is o
 | 10 | The device has the private key `key` for the suite | `key`, and Section 9.4 |
 | 11 | HPKE opens it, and the length and every zero byte are right | `open` |
 | 12 | The word is known, has the shape of [words.schema.json](words.schema.json) and is one the sender may say in this class ([Section 10](#10-words)) | `unknown_word`, `word` |
+
+A browser that the host voided is no reason to refuse its envelope here. The host opens it and answers `released` ([Section 5.7](#57-a-browser-that-is-not-used)).
 
 ### 8.5 Times
 
@@ -397,7 +399,12 @@ Both only rise. A device that is given a lower value than before, by a word that
 
 A number is **missing** where a higher one, or a higher `oldest`, is known and it neither came nor ended. A head whose ciphertext the relay deleted at its end shows that the number has ended. The device MUST check it as an envelope: the form of the head, and checks 2 to 7 and 9 of Section 8.4. It ends the number only where the class is `kept` and `until` is more than 5 minutes behind the device's clock. A head of another class is refused with `class`, and one that came before that time with `not_ended`, since its envelope may still be taken. A number that was used stays used. The recipient asks for what is missing with the word `resend`.
 
-A device that is sent an envelope for a receiving key it no longer has answers `resend` with that number and its newest key document. The sender seals to the new key, with the same number and `id`.
+A device that is sent an envelope for a receiving key it no longer has answers `resend` with that number and its newest key document. The sender then seals to the new key:
+
+- each `kept` word that was not taken, with the same number and `id`;
+- of `latest`, what it said last, unless it knows that it was carried out, under a new number. Such an envelope may have waited longer than the key it was sealed to was kept.
+
+A `live` word is not sent again. Where the sender's newest key for the device is still the one that is gone, it sends nothing, since the same answer would come again.
 
 A device that took a `kept` envelope and has nothing to say sends `ack` within a minute.
 
@@ -497,6 +504,8 @@ A device MUST read a reason it does not know as `unavailable`.
 - `view.get` asks what changed in the bots, the chats, what waits for the owner (`entries`) and the works in hand since the number `after`, or for all where that is absent. The host answers one or more `view` words with the same `number`, `page` from 1 and `pages`.
 - As a device connects it asks without `after`. The answer has `whole` true, and its `have` names every chat, meeting, task, card and work the device may keep. Once every page came, the device MUST delete what is not in it. An answer in which a page is missing deletes nothing.
 - At most 50 entries and 50 works are given, with `entriesTotal` and `worksTotal`.
+- A **space** has a `kind`, `personal` for the owner's own or `organization`, and for an organization its `name`. A personal one has no `name`: anyone can name an organization as they like, so a viewer tells the two apart by the kind and says the personal one in words of its own. One without a kind, an organization without a name and a personal one with a name are refused with `word`. A kind the viewer does not know is read as a space that is not known, and its name MUST NOT be shown.
+- An entry's `sender` has the name of the person who sent the task, the comment or the meeting that waits. The host leaves it out where no person sent it or it does not know who did. It MUST NOT put an address or an identifier of the person there.
 - `view.open` says that the list is on the screen. `chat.open` says so of a chat. Each is said again every 30 seconds, and holds for 60 seconds. While one holds, the host sends changes, gathered for half a second.
 - A chat's items have a `place`, in the order they are shown, and a `change` that rises over the chat with each change of an item. `chat.get` asks for items with a higher `change` than `after`, lowest first, or for those before the place `before`, latest first. A page has at most 50 items and `more` where there are further ones. `gone` names items that were deleted.
 - A page holds as many items as fit in one word, and at least one. A text of more than 16,384 bytes of UTF-8, or one that does not fit, is cut at a character, and its item has `textBytes`, the size of the whole. `message.get` reads on from the byte `from`.
@@ -515,7 +524,7 @@ A device MUST read a reason it does not know as `unavailable`.
 A message a bot wants to send is approved for the moment, once.
 
 1. The viewer asks `send.open` for the card. The host answers `send.value` with the recipient, the whole text, the digest and a value of 32 random bytes, which it keeps in memory for this card and this device for 2 minutes of its own clock.
-2. The person reads it and presses a button: `allow_once` or `reject_once`. A viewer that cannot show the whole of it offers no button. A text too long for one word is not approved from a viewer: the answer is `answer_on_host`.
+2. The person reads it and presses a button: `allow_once` or `reject_once`. A viewer that cannot show the whole of it offers no button. A text too long for one word is not approved from a viewer: the answer is `answer_on_host`. `recipientSpace` is the space the recipient is in, so that the person sees where the message goes. A host that does not know it leaves it out and MUST NOT guess. A viewer then says that it is not known, and MUST NOT show it as the owner's own. The digest covers the space, so that a changed one is refused.
 3. The approval key signs the **send approval**, a document of `account`, `button`, `card`, `device` (the viewer's ID), `digest`, `host` (the host's ID), `v` and `value`.
 4. The host builds that document from its own rows and checks the signature over it. It marks the value as spent before it checks anything, so that one is tried once whatever comes of it, and does what its own row says.
 
@@ -558,15 +567,17 @@ The envelope's own signature shows the identity key. "Allow always" cannot be sa
 
 A relay:
 
-- takes an entry only where it keeps Section 5.2 and names the last entry it holds, a first one by Section 5.8, and gives entries out in order;
+- takes an entry only where it keeps Section 5.2 and names the last entry it holds, a first one by Section 5.8, and gives entries out in order. One that has the same bytes, document and signature, as the last entry it holds was sent again: it answers as it did at first and changes nothing. An earlier entry that comes again is refused with `previous`, as any other is that does not name the last one. This is the relay's rule alone: a device that finds an entry twice in what it is given refuses the second with `previous`;
 - takes a key document only where its signature holds and its `sequence` is higher than the last it holds;
 - takes an envelope only from a session that claimed the sending device, where its form, size and class keep Section 8, `from` and `to` are listed and the signature holds. It refuses anything else and writes neither a head nor a ciphertext into a log;
-- knows which session is which device by a **session claim**: a document of `account`, `at`, `device`, `session` (the name the relay gives the session) and `v`, signed by the identity key. A claim for another session is refused with `claim`, one of a device that is not listed or that left with `device_unknown`, one of another account with `account`, and one that another key signed with `signature`;
+- knows which session is which device by a **session claim**: a document of `account`, `at`, `device`, `session` (the name the relay gives the session) and `v`, signed by the identity key. A claim for another session is refused with `claim`, one of a device that is not listed or that left with `device_unknown`, one of another account with `account`, and one that another key signed with `signature`. A session claims one device and never another. A device that lost its keys and is still signed in therefore signs out and in again, and is then approved as a new device. As the old session ends, the relay gives out the leaving of a browser that was lost so;
 - gives each device what was sent to it over one connection that the device opened, and never calls a device;
 - first gives a device that connects all that waits, and then says so with the last `kept` number of each sender;
-- deletes an envelope once its recipient said that it took it, or at `until`. Of a `kept` one that ended it keeps the signed head for 30 days;
-- refuses an envelope past a limit on what waits ([Section 12](#12-limits)) and says that the box is full. The three limits are counted apart from each other. A device whose role is `both` counts as a host, and a head whose ciphertext was deleted is not counted. The sender of a `kept` one keeps it and sends it again later, under the same number. The sender of a `live` one drops it;
+- deletes an envelope once its recipient said that it took it, or at `until`. Of a `kept` one that ended it keeps the signed head for 30 days, and deletes none before that to make room. The heads of what a device sent it deletes as that device is removed or leaves;
+- refuses an envelope past a limit on what waits ([Section 12](#12-limits)) and says that the box is full. The three limits on envelopes that wait are counted apart from each other. A device whose role is `both` counts as a host, and a head whose ciphertext was deleted is not counted in them. Those heads have limits of their own, one for each device that sent them and one for the account. Past the first a new `kept` one of that device is refused in the same way, and past the second one of any device. The sender of a `kept` one keeps it and sends it again later, under the same number. The sender of a `live` one drops it;
 - writes something on a quiet connection every 30 seconds. A device that hears nothing for 90 seconds opens it anew, after 1 second at first, doubling to 30, with a random part;
+- keeps for a phone one push token, with its platform and language, given, changed and taken away by that device's session alone, and deletes it on a removal, a leaving, a sign-out and when the push service no longer knows it;
+- sends a push only where a host asked one for a phone that has no open connection, makes one of those asked close together and bounds those of a day;
 - on a removal, a browser's sign-out or a leaving ends the device's session, its connection and its other tokens at once and deletes what waits for it;
 - holds what an approval carries for 2 minutes and never changes a part once it was given.
 
@@ -585,6 +596,7 @@ A device takes nothing on the relay's word. That a relay checks a signature is f
 | `kept` envelopes waiting for hosts | 200 for each host, and 32 MiB for an account |
 | `kept` envelopes waiting for viewers | 1,000 for each device, and 32 MiB for an account |
 | `live` envelopes waiting | 256 for each pair of a sender and a recipient, and 32 MiB for an account |
+| Heads of `kept` envelopes that ended | 30 days, and 32 MiB for each device that sent them and 128 MiB for an account |
 | A document | 16,384 bytes |
 | A list | 32 devices at once |
 | A word | 65,532 bytes |

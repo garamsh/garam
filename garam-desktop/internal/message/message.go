@@ -212,6 +212,10 @@ const (
 // Draft is a message to be sent. Recipient names a participant, or a
 // group, which is its lead.
 type Draft struct {
+	// ID is the message's ID where the sender drew it, a random one that
+	// names no other message, and empty has Send draw it.
+	ID string
+
 	// Card is the card this answers, and CardNote what garam says of the
 	// answer to the bot (ADR-0432).
 	Card, CardNote string
@@ -393,6 +397,10 @@ const (
 	// as its bot came to run on a login before the task began. The hub
 	// names it, and no daemon.
 	ReasonAutomationOnLogin = "automationOnLogin"
+	// ReasonNotBegun is a task that was given to nobody: another device of
+	// the owner's asked for it, and the bot is one that those may not have
+	// at work now. The hub names it, and no daemon.
+	ReasonNotBegun = "notBegun"
 )
 
 // EventKind says what happened in a conversation besides a message.

@@ -56,9 +56,13 @@ func (s *tool) leave(t *testing.T) {
 // serve answers a call of token with its body, and every other with 401.
 func (s *tool) serve(t *testing.T, token string) {
 	t.Helper()
-	_ = os.Remove(s.socket)
-	listener, err := net.Listen("unix", s.socket)
+	// It takes the ended server's place at once, as the daemon's does: a call that finds no socket is answered
+	// that the tool is gone, and is not held.
+	staged := s.socket + ".new"
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: staged, Net: "unix"})
 	require.NoError(t, err)
+	listener.SetUnlinkOnClose(false)
+	require.NoError(t, os.Rename(staged, s.socket))
 	server := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+token {
 			w.WriteHeader(http.StatusUnauthorized)

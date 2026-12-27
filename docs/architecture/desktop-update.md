@@ -518,6 +518,14 @@ the signed date of what it offers and of what runs, which a person can
 hold against the release announced elsewhere. The repositories' listings
 have the same limit (ADR-0376).
 
+**Signing stays this way until after general availability**
+([ADR-0464](./adr/0464-update-signatures-stay-openpgp-by-the-packages-key-until-after-general-availability.md)).
+Metadata that expires, as TUF's does, would limit how long an old list
+is taken for current, and would stop every installed copy's updates
+where its signing stopped. A release can publish such metadata beside
+today's files later, so installed apps can move. The security review
+before general availability reads this again.
+
 ## Replacing the signing key
 
 The signing subkey expires on 2028-12-13. ADR-0322 has a new subkey
@@ -966,6 +974,8 @@ seen, and no account is used.
   — the host sandbox the runner holds
 - [ADR-0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)
   — the key the manifest is signed with
+- [ADR-0464](./adr/0464-update-signatures-stay-openpgp-by-the-packages-key-until-after-general-availability.md)
+  — why the signatures are not TUF's yet
 - [ADR-0361](./adr/0361-the-deb-attaches-an-apparmor-profile-to-its-own-copy-of-bubblewrap-so-the-daemons-sandbox-can-make-a-user-namespace-without-changing-any-other-programs-profile.md)
   and
   [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)

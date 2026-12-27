@@ -203,7 +203,9 @@ func (s *service) send(ctx context.Context, d device, to format.Hash, head forma
 	if err != nil {
 		return err
 	}
-	return s.relay.Send(ctx, sealed)
+	// A push says one fixed sentence and nothing of the word (Section
+	// 10.9).
+	return s.relay.Send(ctx, sealed, word.Name == format.SayNews && device.Kind == format.KindPhone)
 }
 
 // erase tells a device what it is to delete, under a new number, until
@@ -259,6 +261,29 @@ func (s *service) eraseAll(ctx context.Context, d device) error {
 			if err := s.flush(ctx, d, id); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// tellPhones gives each phone of the list a kept news and has it woken
+// (Section 10.9). A phone that garam did not take it for is given it
+// later, as any kept word is.
+func (s *service) tellPhones(ctx context.Context, d device, news format.NewsData) error {
+	data, err := json.Marshal(news)
+	if err != nil {
+		return err
+	}
+	for _, id := range d.list.Devices() {
+		phone, ok := d.list.Reachable(id)
+		if !ok || phone.Kind != format.KindPhone || id == d.Device {
+			continue
+		}
+		if err := s.repository.Queue(ctx, d.Folder, id, Queued{ID: format.NewRandomID(), Name: format.SayNews, Data: data}); err != nil {
+			return err
+		}
+		if err := s.flush(ctx, d, id); err != nil {
+			return err
 		}
 	}
 	return nil

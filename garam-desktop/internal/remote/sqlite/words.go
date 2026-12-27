@@ -52,16 +52,22 @@ func (r *Repository) Peer(ctx context.Context, folder string, id format.Hash) (r
 	p := remote.Peer{Oldest: 1}
 	err := r.db.QueryRowContext(ctx, "SELECT through, known, live, latest, received, kept, "+
 		"coalesce((SELECT min(number) FROM remote_outbox o WHERE o.folder = p.folder AND o.device = p.device), kept + 1), "+
-		"asked_at, opened_at, void, erase, "+
+		"asked_at, opened_at, void, limited_at, erase, "+
 		"EXISTS (SELECT 1 FROM remote_erases e WHERE e.folder = p.folder AND e.device = p.device AND e.number = 0) OR "+
 		"EXISTS (SELECT 1 FROM remote_said s WHERE s.device = p.device AND s.state = 'undelivered' AND s.erase = 0) "+
 		"FROM remote_peers p WHERE folder = ? AND device = ?", folder, id[:]).
 		Scan(&p.Marks.Through, &p.Marks.Known, &p.Marks.Live, &p.Marks.Latest, &p.Marks.Received, &p.Kept,
-			&p.Oldest, &p.AskedAt, &p.OpenedAt, &p.Void, &p.Erase, &p.Unsaid)
+			&p.Oldest, &p.AskedAt, &p.OpenedAt, &p.Void, &p.LimitedAt, &p.Erase, &p.Unsaid)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
 	}
 	return p, errorx.Wrap(err, "read what is counted for a device")
+}
+
+// Limited implements remote.Repository.
+func (r *Repository) Limited(ctx context.Context, folder string, id format.Hash, now int64) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE remote_peers SET limited_at = ? WHERE folder = ? AND device = ?", now, folder, id[:])
+	return errorx.Wrap(err, "keep that a browser met a limit")
 }
 
 func randomID(b []byte) *format.RandomID {

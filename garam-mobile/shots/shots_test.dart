@@ -12,6 +12,10 @@ import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
 import 'package:garam_mobile/auth/password_screen.dart';
+import 'package:garam_mobile/auth/code_screen.dart';
+import 'package:garam_mobile/auth/register_screen.dart';
+import 'package:garam_mobile/auth/tick_row.dart';
+import 'package:garam_mobile/auth/form_page.dart';
 import 'package:garam_mobile/auth/wordmark.dart';
 import 'package:garam_mobile/auth/age_screen.dart';
 import 'package:garam_mobile/auth/apple_button.dart';
@@ -368,6 +372,160 @@ Map<String, Finder> _passwordParts() {
   };
 }
 
+/// Presses what [finder] names, scrolled to where it can be pressed.
+Future<void> _press(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// The screen that makes an account, under an address or a username. A
+/// [refused] one was pressed with a bad address and the terms unchecked.
+Future<void> _showRegister(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  bool email = true,
+  bool refused = false,
+  SignInRefusal? codeRefusal,
+}) async {
+  final apple = phone.platform == TargetPlatform.iOS;
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    session: FakeSession(
+      signedIn: false,
+      ways: apple ? {...SignInWith.values} : {SignInWith.google},
+      email: email,
+    )..codeRefusal = codeRefusal,
+  );
+  await _press(tester, find.text('계정 만들기'));
+  if (!refused) return;
+  final fields = find.byType(TextField);
+  await tester.enterText(fields.at(0), 'sam@');
+  await tester.enterText(fields.at(1), 'a password long enough');
+  await tester.enterText(fields.at(2), '샘');
+  await _press(tester, find.byType(TickRow).first);
+  await _press(tester, find.widgetWithText(WideButton, '계정 만들기'));
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+}
+
+/// The mailed code, refused with [refusal] where one is given.
+Future<void> _showCode(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  SignInRefusal? refusal,
+}) async {
+  await _showRegister(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    codeRefusal: refusal,
+  );
+  final fields = find.byType(TextField);
+  await tester.enterText(fields.at(0), 'sam@example.com');
+  await tester.enterText(fields.at(1), 'a password long enough');
+  await tester.enterText(fields.at(2), '샘');
+  await _press(tester, find.byType(TickRow).first);
+  // Beside the link within its words.
+  await _press(
+    tester,
+    find
+        .descendant(
+          of: find.byType(TickRow).last,
+          matching: find.byType(Container),
+        )
+        .first,
+  );
+  await _press(tester, find.widgetWithText(WideButton, '계정 만들기'));
+  if (refusal != null) {
+    await tester.enterText(find.byType(TextField), '12345678');
+    await _press(tester, find.widgetWithText(WideButton, '확인'));
+  }
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+}
+
+Finder _fieldAt(int at) => find
+    .ancestor(
+      of: find.byType(TextField).at(at),
+      matching: find.byType(Container),
+    )
+    .first;
+
+Map<String, Finder> _registerParts() {
+  final screen = find.byType(RegisterScreen);
+  Finder row(int at) => find.byType(TickRow).at(at);
+  Finder box(int at) => _within(row(at), find.byType(Container));
+  final byEmail = find.text('이름').evaluate().isNotEmpty;
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'title': find.text('계정 만들기').first,
+    'apple': find.byType(AppleButton),
+    'google': _button('Google 계정으로 계속하기'),
+    'or': find.ancestor(of: find.text('또는'), matching: find.byType(Row)).first,
+    'name label': find.text(byEmail ? '이메일' : '사용자 이름'),
+    'name field': _fieldAt(0),
+    'name error': find.text('name@example.com 같은 이메일 주소를 입력하세요.'),
+    'password label': find.text('비밀번호'),
+    'password field': _fieldAt(1),
+    'reveal': find
+        .ancestor(
+          of: find.byWidgetPredicate(
+            (w) => w is Line && w.icon == LineIcon.eye,
+          ),
+          matching: find.byType(SizedBox),
+        )
+        .first,
+    'nickname label': find.text('이름'),
+    if (byEmail) 'nickname field': _fieldAt(2),
+    'age row': row(0),
+    'age box': box(0),
+    'age words': find.text('만 14세 이상입니다'),
+    'terms row': row(1),
+    'terms box': box(1),
+    'terms error': find.text('이용약관에 동의해야 계정을 만들 수 있습니다.'),
+    'button': _button('계정 만들기'),
+    'again': find.byType(FormAside),
+    'privacy': _around('개인정보 처리방침'),
+  };
+}
+
+Map<String, Finder> _codeParts() {
+  final screen = find.byType(CodeScreen);
+  Finder link(String said) => _around(said);
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'title': find.byWidgetPredicate(
+      (w) => w is Text && (w.data == '이메일 확인' || w.data == '이미 계정이 있습니다'),
+    ),
+    'email': find.text('sam@example.com'),
+    'sent': find.textContaining('코드를 보냈습니다'),
+    'code label': find.text('코드'),
+    'code field': find
+        .ancestor(of: find.byType(TextField), matching: find.byType(Container))
+        .first,
+    'error': find.textContaining('코드가 맞지 않거나'),
+    'question': find.textContaining('방금 적은 비밀번호'),
+    'button': find.byType(WideButton).first,
+    'cancel': _button('취소'),
+    'resend': link('다시 보내기'),
+    'other email': link('다른 이메일 쓰기'),
+  };
+}
+
 /// The first screen: Apple and Google on an iPhone, and on Android a
 /// sign-in that did not finish.
 Future<void> _showStart(
@@ -463,6 +621,7 @@ Map<String, Finder> _startParts() {
     'google': _button('Google 계정으로 로그인'),
     'google mark': find.byWidgetPredicate((w) => w is Image && w.width == 22),
     'password': _button('비밀번호로 로그인'),
+    'create': _around('계정 만들기'),
     'privacy': _around('개인정보'),
     'terms': _around('약관'),
   };
@@ -618,6 +777,37 @@ void main() {
           await _showPassword(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-password-${theme.name}$size');
+          for (final (state, email, refused) in [
+            ('register', true, false),
+            ('register-username', false, false),
+            ('register-refused', true, true),
+          ]) {
+            await _showRegister(
+              tester,
+              phone,
+              theme: theme,
+              textScale: scale,
+              email: email,
+              refused: refused,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
+          for (final (state, refusal) in [
+            ('register-code', null),
+            ('register-code-wrong', SignInRefusal.codeRejected),
+            ('register-exists', SignInRefusal.accountExists),
+          ]) {
+            await _showCode(
+              tester,
+              phone,
+              theme: theme,
+              textScale: scale,
+              refusal: refusal,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
         }
       }
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {
@@ -741,6 +931,61 @@ void main() {
       drawing.startTexts,
       (phone) => _showStart(tester, phone, size: framed),
       _startParts,
+    );
+    await measure(
+      'register',
+      [(_iphone, drawing.registerIos), (_android, drawing.registerAndroid)],
+      drawing.registerTexts,
+      (phone) => _showRegister(tester, phone, size: framed),
+      _registerParts,
+    );
+    await measure(
+      'register username',
+      [
+        (_iphone, drawing.registerUsernameIos),
+        (_android, drawing.registerUsernameAndroid),
+      ],
+      const [],
+      (phone) => _showRegister(tester, phone, size: framed, email: false),
+      _registerParts,
+    );
+    await measure(
+      'register refused',
+      [(_iphone, drawing.refusedIos), (_android, drawing.refusedAndroid)],
+      drawing.refusedTexts,
+      (phone) => _showRegister(tester, phone, size: framed, refused: true),
+      _registerParts,
+    );
+    await measure(
+      'code',
+      [(_iphone, drawing.codeIos), (_android, drawing.codeAndroid)],
+      drawing.codeTexts,
+      (phone) => _showCode(tester, phone, size: framed),
+      _codeParts,
+    );
+    await measure(
+      'code wrong',
+      [(_iphone, drawing.codeWrongIos), (_android, drawing.codeWrongAndroid)],
+      const [],
+      (phone) => _showCode(
+        tester,
+        phone,
+        size: framed,
+        refusal: SignInRefusal.codeRejected,
+      ),
+      _codeParts,
+    );
+    await measure(
+      'exists',
+      [(_iphone, drawing.existsIos), (_android, drawing.existsAndroid)],
+      drawing.existsTexts,
+      (phone) => _showCode(
+        tester,
+        phone,
+        size: framed,
+        refusal: SignInRefusal.accountExists,
+      ),
+      _codeParts,
     );
     await measure(
       'offline',

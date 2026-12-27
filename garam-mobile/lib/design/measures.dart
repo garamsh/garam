@@ -432,10 +432,16 @@ abstract final class RegisterMeasures {
   static const double noteTop = 5;
   static const double ticksTop = 6;
   static const double tickHeight = 44;
-  static const double tickRefusalBottom = 4;
+
+  /// How far up a box's refusal stands, into the room under its words.
+  static const double tickRefusalLift = 4;
   static const double buttonTop = 8;
   static const double buttonHeight = 50;
   static const double againTop = 2;
+
+  /// Under the words of the privacy link, within what it takes to press
+  /// it.
+  static const double privacyUnder = 20;
 }
 
 /// The code mailed to an address.

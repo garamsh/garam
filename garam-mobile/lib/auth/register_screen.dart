@@ -234,7 +234,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
           if (_asked && !_agreed) _tickRefusal(words.termsRefused),
           if (_refused case final why?)
             FormRefusal(refusalWords(words, why), top: FormMeasures.refusalTop),
-          const SizedBox(height: RegisterMeasures.buttonTop),
+          SizedBox(
+            height:
+                RegisterMeasures.buttonTop -
+                (_asked && !_agreed ? RegisterMeasures.tickRefusalLift : 0),
+          ),
           WideButton(
             label: _busy
                 ? (_byEmail ? words.sendingCode : words.creating)
@@ -263,12 +267,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   constraints: const BoxConstraints(
                     minHeight: StartMeasures.legalHeight,
                   ),
-                  child: Center(
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: Text(
-                      words.privacyPolicy,
-                      style: StartMeasures.legal.style(palette.mutedForeground),
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: RegisterMeasures.privacyUnder,
+                    ),
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Text(
+                        words.privacyPolicy,
+                        style: StartMeasures.legal.style(
+                          palette.mutedForeground,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -354,8 +365,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _tickRefusal(String words) => Padding(
-    padding: const EdgeInsets.only(bottom: RegisterMeasures.tickRefusalBottom),
+  Widget _tickRefusal(String words) => Transform.translate(
+    offset: const Offset(0, -RegisterMeasures.tickRefusalLift),
     child: FormRefusal(words, small: true),
   );
 }

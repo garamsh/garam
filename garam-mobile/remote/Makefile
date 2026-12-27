@@ -48,13 +48,14 @@ check-android:
 	device/android.sh $(APK)
 
 # The simulator runs no release build, so a release for a phone is read
-# for BoringSSL's code besides.
+# for BoringSSL's code besides, whose functions `boring` names with
+# bssl_dart_ before their own.
 check-ios:
 	$(MAKE) -C $(APP) install
 	cd $(APP) && flutter build ios --simulator --debug -t $(CHECK)
 	device/ios.sh $(APP)/build/ios/iphonesimulator/Runner.app
 	cd $(APP) && flutter build ios --release --no-codesign -t $(CHECK)
 	@found=$$(for one in $(APP)/build/ios/iphoneos/Runner.app/Frameworks/*.framework; do \
-		nm -gU "$$one/$$(basename "$$one" .framework)" 2>/dev/null | grep -q ' _X25519$$' && basename "$$one"; done); \
+		nm -gU "$$one/$$(basename "$$one" .framework)" 2>/dev/null | grep -q ' _bssl_dart_X25519$$' && basename "$$one"; done); \
 	test -n "$$found" || { echo 'check-ios: no framework of the release has X25519' >&2; exit 1; }; \
 	echo "check-ios: the release has BoringSSL in $$found"

@@ -267,7 +267,9 @@ export class DeviceList {
     if (!this.has(last)) refuse("older");
   }
 
-  /** The sequence of the entry with that hash, or 0 where none has it. */
+  /**
+   * The sequence of the entry with that hash, or 0 where none has it.
+   */
   sequenceOf(hash: string): number {
     return this.state.hashes.indexOf(hash) + 1;
   }

@@ -1,6 +1,6 @@
-// What the steps of an approval are made of. The package exports none of
-// it, so that no caller takes a step out of its place: `approval.ts` is
-// the way in.
+// What the steps of an approval are made of. The package exports none
+// of it, so that no caller takes a step out of its place: `approval.ts`
+// is the way in.
 import {
   concat,
   equalSecrets,
@@ -136,8 +136,8 @@ function digits(bytes: Uint8Array): string {
 }
 
 /**
- * The two numbers of six digits: the new device shows the first one, and
- * the listed one the second once the first was typed right.
+ * The two numbers of six digits: the new device shows the first one,
+ * and the listed one the second once the first was typed right.
  */
 export async function numbersOf(
   own: Signed,
@@ -185,8 +185,8 @@ export function compareTyped(
   }
 }
 
-// The fifth wrong number within an hour ends approvals by numbers for an
-// hour.
+// The fifth wrong number within an hour ends approvals by numbers for
+// an hour.
 function wrong(tries: Tries, now: number): void {
   tries.wrong = tries.wrong.filter((at) => now - at < HOUR);
   tries.wrong.push(now);
@@ -196,12 +196,16 @@ function wrong(tries: Tries, now: number): void {
   }
 }
 
-/** Refuses an approval ID that is not 16 bytes, before one is signed. */
+/**
+ * Refuses an approval ID that is not 16 bytes, before one is signed.
+ */
 export function checkId(id: string): void {
   if (!randomId(id)) refuse("form");
 }
 
-/** The steps of one approval, each of which is taken once and in time. */
+/**
+ * The steps of one approval, each of which is taken once and in time.
+ */
 export function steps(began: number): (n: number, now: number) => void {
   let taken = 0;
   return (n, now) => {
@@ -213,7 +217,9 @@ export function steps(began: number): (n: number, now: number) => void {
 
 const QR_PREFIX = "RD1.";
 
-/** The text of a code a new device shows: its side, ID, secret, offer. */
+/**
+ * The text of a code a new device shows: its side, ID, secret, offer.
+ */
 export function codeText(id: string, secret: Bytes, shown: string): string {
   const side = new Uint8Array([1]);
   const body = concat(side, fromBase64(id), secret, fromBase64(shown));
@@ -221,8 +227,8 @@ export function codeText(id: string, secret: Bytes, shown: string): string {
 }
 
 /**
- * The proof that whoever scanned the code made its offer: an HMAC by the
- * code's secret over the hashes of both offers.
+ * The proof that whoever scanned the code made its offer: an HMAC by
+ * the code's secret over the hashes of both offers.
  */
 export async function proofOf(
   secret: Bytes,

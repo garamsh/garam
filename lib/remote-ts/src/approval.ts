@@ -4,8 +4,8 @@
 //
 // An approval is a row of steps. Each step is given by the one before,
 // is taken once and within two minutes, and with any refusal the
-// approval is over. The listed device's offer comes out only at the end,
-// as a sponsor.
+// approval is over. The listed device's offer comes out only at the
+// end, as a sponsor.
 import {
   checkId,
   checkProof,
@@ -42,8 +42,8 @@ export type Typing = {
 };
 
 /**
- * Begins the approval `id` by two numbers. The commitment alone is given
- * to garam.
+ * Begins the approval `id` by two numbers. The commitment alone is
+ * given to garam.
  */
 export async function beginNumbers(
   as: AsNew,
@@ -80,8 +80,8 @@ export async function beginNumbers(
 }
 
 /**
- * Begins the approval `id` by a code. `own` is given to garam; `code` is
- * drawn on the screen, and its secret never goes to garam.
+ * Begins the approval `id` by a code. `own` is given to garam; `code`
+ * is drawn on the screen, and its secret never goes to garam.
  */
 export async function showCode(as: AsNew, id: string, now: number) {
   checkId(id);
@@ -102,10 +102,10 @@ export async function showCode(as: AsNew, id: string, now: number) {
   };
 }
 /**
- * Refuses a list other than the one of the approval: it goes on from the
- * place the listed device's offer names and adds this device, as its own
- * offer has it, by that device's signature. It answers the hash of the
- * entry that added it, which `signLeaving` names.
+ * Refuses a list other than the one of the approval: it goes on from
+ * the place the listed device's offer names and adds this device, as
+ * its own offer has it, by that device's signature. It answers the hash
+ * of the entry that added it, which `signLeaving` names.
  */
 export async function joined(
   list: DeviceList,

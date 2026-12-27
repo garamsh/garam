@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -47,17 +48,24 @@ type LLMUsage struct {
 	ledger  *secret.Ledger
 	// hold holds the limits against what the ledger counted.
 	hold func(ctx context.Context) error
-	log  *slog.Logger
+	// refused is told the names whose address a gateway refused.
+	refused func(ctx context.Context, hosts []string)
+	log     *slog.Logger
 	// mu keeps one read at a time.
 	mu sync.Mutex
 	// places are where the next read of each source starts.
 	places map[string]recordPlace
+	// hosts are those refused is yet to be told.
+	hosts []string
 }
 
 // NewLLMUsage returns the reading of records into ledger, with the
-// limits held by hold after each.
-func NewLLMUsage(records RecordReader, ledger *secret.Ledger, hold func(ctx context.Context) error, log *slog.Logger) *LLMUsage {
-	return &LLMUsage{records: records, ledger: ledger, hold: hold, log: log, places: map[string]recordPlace{}}
+// limits held by hold after each. Run tells refused the names whose
+// address a gateway refused.
+func NewLLMUsage(records RecordReader, ledger *secret.Ledger, hold func(ctx context.Context) error,
+	refused func(ctx context.Context, hosts []string), log *slog.Logger,
+) *LLMUsage {
+	return &LLMUsage{records: records, ledger: ledger, hold: hold, refused: refused, log: log, places: map[string]recordPlace{}}
 }
 
 // Run steps now and every llmUsageEvery until ctx ends. An error that
@@ -72,6 +80,13 @@ func (u *LLMUsage) Run(ctx context.Context) {
 			}
 		}
 		said = now
+		u.mu.Lock()
+		hosts := u.hosts
+		u.hosts = nil
+		u.mu.Unlock()
+		if len(hosts) > 0 {
+			u.refused(ctx, hosts)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -133,6 +148,11 @@ func (u *LLMUsage) readSource(ctx context.Context, source string, at recordPlace
 			return at, err
 		}
 		at = next
+		for _, host := range page.Refused {
+			if !slices.Contains(u.hosts, host) {
+				u.hosts = append(u.hosts, host)
+			}
+		}
 		err = u.records.Forget(ctx, source, at.epoch, at.after)
 		if err == nil {
 			err = u.ledger.Forgotten(ctx, at.epoch)

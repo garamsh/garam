@@ -364,7 +364,8 @@ rules:
   - apiGroups: [bot.garam.sh]
     resources: [bots]
     verbs: [get]
-  # The plugin pass writes each Bot's plugin states to its status (bot ADR 0098, PLUG-2).
+  # The plugin pass writes each Bot's plugin states to its status (bot ADR 0098, PLUG-2), and the
+  # availability pass its Available condition (bot ADR 0143).
   - apiGroups: [bot.garam.sh]
     resources: [bots/status]
     verbs: [patch]
@@ -373,9 +374,10 @@ rules:
     resources: [leases]
     resourceNames: [{{ include "garam-connector.claimName" $root }}]
     verbs: [get, list, watch]
+  # The availability pass lists the Bots' Pods, for a process that ended (bot ADR 0143).
   - apiGroups: [""]
     resources: [pods]
-    verbs: [get]
+    verbs: [get{{ if include "garam-connector.workspacesOn" $root }}, list{{ end }}]
   - apiGroups: [apps]
     resources: [statefulsets]
     verbs: [get]

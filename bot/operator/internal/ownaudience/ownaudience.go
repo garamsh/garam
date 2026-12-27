@@ -6,14 +6,15 @@ package ownaudience
 import (
 	"slices"
 
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 )
 
 // Of are the audiences the place's own services accept, but the API server's ServiceAccount issuer,
-// which is read live: workspace, interface 7's; botToken, interface 6's; interface 8's; and api, every
+// which is read live: workspace, interface 7's; botToken, interface 6's; interfaces 8's and 9's; and api, every
 // other audience the API server accepts. garam runs no model gateway, so no audience is its (bot ADR 0096).
 func Of(workspace, botToken string, api []string) []string {
-	return append([]string{workspace, botToken, interface8.Audience}, api...)
+	return append([]string{workspace, botToken, interface8.Audience, hosting.ClusterAudience}, api...)
 }
 
 // Holds reports whether audience is one of own, or issuer, the API server's ServiceAccount issuer,

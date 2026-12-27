@@ -422,6 +422,8 @@ type options struct {
 	principal string
 	// pins keeps the key pins, in memory of the service's own where nil.
 	pins keypins.Stores
+	// hosts, where set, are the Bots' conditions the service writes.
+	hosts workspaceaccess.Hosts
 	// startedAgo is how long before the harness is made its service started, by the service's clock.
 	startedAgo time.Duration
 }
@@ -488,6 +490,7 @@ func newHarness(t *testing.T, o options) *harness {
 		Release:    workspaceaccess.Release{Namespace: "garam-system", Name: "garam"},
 		Namespaces: []string{watched}, Origins: []string{h.server.URL},
 		Keys: h.api, Pods: h.api, Bots: h.namespaces, LiveBots: h.namespaces, Pins: o.pins,
+		Hosts: o.hosts, AvailabilityEvery: 20 * time.Millisecond,
 		Places: places, Provider: madeAt, DefaultResources: defaults,
 		PlaceAudiences: o.placeAudiences, Principal: principal,
 		Images:   map[string]string{harnessName: image},

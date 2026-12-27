@@ -137,21 +137,20 @@ type Gateway struct {
 	// listed says that the lists of model keys made of copies are the
 	// hub's: the last Set succeeded, and no UnlistModelKeys came since.
 	listed bool
-	// inside says whether the owner confirmed the addresses a host has
-	// inside a network.
-	inside Inside
+	// confirmed are the addresses the owner confirmed for a host.
+	confirmed Confirmed
 }
 
 var _ secret.Gateway = (*Gateway)(nil)
 
-// Inside says whether host may be reached inside a network, at the
-// addresses the owner confirmed for it (ADR-0449).
-type Inside func(ctx context.Context, host string) (bool, error)
+// Confirmed are the addresses inside a network that the owner confirmed
+// for host (ADR-0449).
+type Confirmed func(ctx context.Context, host string) ([]netip.Addr, error)
 
-// New returns the Gateway of the gateway whose folder is dir. It reaches
-// inside a network the hosts that inside answers alone.
-func New(dir string, inside Inside) *Gateway {
-	return &Gateway{dir: dir, limit: callLimit, client: egressapi.NewClient(egresssocket.Control(dir)), inside: inside}
+// New returns the Gateway of the gateway whose folder is dir. Inside a
+// network it reaches a host at the addresses confirmed answers alone.
+func New(dir string, confirmed Confirmed) *Gateway {
+	return &Gateway{dir: dir, limit: callLimit, client: egressapi.NewClient(egresssocket.Control(dir)), confirmed: confirmed}
 }
 
 // Ready implements secret.Gateway: the gateway answers on its control
@@ -247,8 +246,8 @@ func (g *Gateway) Leave(ctx context.Context, names []string, spent map[string]ti
 		// The token of an app connection is the app's to answer each time.
 		return slices.Contains(names, name) || strings.HasPrefix(name, appSecret) || pausedUntil(grant, spent[name])
 	}
-	if grantsOnly(g.dir, left) {
-		return endOthers(g.dir, left)
+	if holdsOnly(g.dir, grantedFile, left) {
+		return endOthers(g.dir, grantedFile, left)
 	}
 	return g.empty(ctx)
 }
@@ -263,9 +262,9 @@ func (g *Gateway) empty(ctx context.Context) error {
 		// One that starts holds nothing.
 		err = nil
 	case err == nil:
-		err = writeGranted(g.dir, []string{})
+		err = errors.Join(writeHeld(g.dir, grantedFile, []string{}), writeHeld(g.dir, addressesFile, []string{}))
 	}
-	return errors.Join(called(err), endOthers(g.dir, nothing))
+	return errors.Join(called(err), endOthers(g.dir, grantedFile, nothing))
 }
 
 // bare are the workspaces of the bots that any generation has a CA for,
@@ -352,13 +351,18 @@ func (g *Gateway) SetApps(ctx context.Context, apps []App) error {
 	return nil
 }
 
-// Again gives the gateway the table it was last given anew, as inside
-// now answers. One that was given none, or does not run, holds none.
+// Again gives the gateway the table it was last given anew, with the
+// addresses confirmed now. Where this app gave none yet, what an app
+// before it gave goes if it holds an address that is confirmed no more.
 func (g *Gateway) Again(ctx context.Context) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.set {
-		return nil
+		kept := g.stillConfirmed(ctx)
+		if holdsOnly(g.dir, addressesFile, kept) {
+			return endOthers(g.dir, addressesFile, kept)
+		}
+		return g.empty(ctx)
 	}
 	if err := g.setAgain(ctx, g.apps); !errors.Is(err, ErrNotRunning) {
 		return err
@@ -389,7 +393,7 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	keys, err := g.keys(ctx)
 	if notRunning(err) {
 		// The bots may still come to a gateway of before.
-		others := endOthers(g.dir, g.wanted(apps))
+		others := g.endOthers(ctx, g.wanted(apps))
 		if others == nil {
 			others = ErrNotRunning
 		}
@@ -401,7 +405,7 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	if len(keys) == 0 {
 		return nil, ErrNoKey
 	}
-	table, files, left := tableOf(g.dir, keys[0], g.copies, apps, g.internal(ctx))
+	table, files, left := tableOf(g.dir, keys[0], g.copies, apps, g.addresses(ctx))
 	for bot, errands := range g.errands {
 		f := files[bot]
 		if f == nil || len(f.models) == 0 {
@@ -413,8 +417,8 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 			files[errand] = &botFiles{models: f.models, of: bot}
 		}
 	}
-	grants := grantsOf(table)
-	if err := willGrant(g.dir, grants); err != nil {
+	grants, addresses := grantsOf(table), addressesOf(table)
+	if err := errors.Join(willHold(g.dir, grantedFile, grants), willHold(g.dir, addressesFile, addresses)); err != nil {
 		return nil, err
 	}
 	err = called(g.put(ctx, table))
@@ -425,7 +429,25 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		return nil, err
 	}
 	g.took = true
-	return left, errors.Join(g.writeFiles(ctx, files), writeGranted(g.dir, grants), endOthers(g.dir, among(grants)))
+	return left, errors.Join(g.writeFiles(ctx, files), writeHeld(g.dir, grantedFile, grants),
+		writeHeld(g.dir, addressesFile, addresses), g.endOthers(ctx, among(grants)))
+}
+
+// endOthers ends each generation beside g's that grants something kept
+// does not hold, or that holds an address confirmed no more.
+func (g *Gateway) endOthers(ctx context.Context, kept func(grant string) bool) error {
+	return errors.Join(endOthers(g.dir, grantedFile, kept), endOthers(g.dir, addressesFile, g.stillConfirmed(ctx)))
+}
+
+// stillConfirmed says of a line of addressesOf whether the owner
+// confirms its address now. One that cannot be read is taken to be: the
+// table is given again once it can.
+func (g *Gateway) stillConfirmed(ctx context.Context) func(line string) bool {
+	return func(line string) bool {
+		host, address, _ := strings.Cut(line, " ")
+		all, err := g.confirmed(ctx, host)
+		return err != nil || slices.ContainsFunc(all, func(a netip.Addr) bool { return a.String() == address })
+	}
 }
 
 // wanted says of a grant whether its secret is one of g.copies or apps
@@ -472,9 +494,9 @@ type botFiles struct {
 // with why, and a bot's model key left out is told to the daemon as one
 // it has no use of. An app that would take its workspace past the
 // gateway's bounds on hosts or bindings is left out too, so that it
-// never costs the owner's secrets their table. internal answers those of
-// a workspace's sites that may be inside a network.
-func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App, internal func([]string) []string) (egressapi.Table, map[string]*botFiles, secret.LeftOut) {
+// never costs the owner's secrets their table. addresses are those a
+// host may be at inside a network, never nil.
+func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App, addresses func(host string) []string) (egressapi.Table, map[string]*botFiles, secret.LeftOut) {
 	left := secret.LeftOut{}
 	table := egressapi.Table{Forbidden: []netip.Prefix{}, Workspaces: []egressapi.Workspace{}}
 	byBot := map[string]*egressapi.Workspace{}
@@ -504,7 +526,7 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App, in
 			f.models = append(f.models, egresssocket.Model{Provider: string(c.Binding.Model), Missing: missingWord(c.Missing)})
 			continue
 		}
-		s, err := sealedSecret(key, c)
+		s, err := sealedSecret(key, c, addresses)
 		if err == nil {
 			err = copyFits(byBot[c.Bot], c, s)
 		}
@@ -527,7 +549,7 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App, in
 			continue
 		}
 		w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
-		w.Internal = addHosts(w.Internal, internal(c.Binding.Sites))
+		addInternal(w, c.Binding.Sites, addresses)
 		files[c.Bot].hosts = addHosts(files[c.Bot].hosts, c.Binding.Sites)
 	}
 	brokered := map[egressapi.SecretRef]bool{}
@@ -547,7 +569,7 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App, in
 		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: AppStandIn(a.Connection), Secret: ref})
 		w.Hosts = addHosts(w.Hosts, a.Hosts)
 		if a.OwnersHosts {
-			w.Internal = addHosts(w.Internal, internal(a.Hosts))
+			addInternal(w, a.Hosts, addresses)
 		}
 		files[a.Bot].hosts = addHosts(files[a.Bot].hosts, a.Hosts)
 	}
@@ -604,33 +626,43 @@ func copyFits(w *egressapi.Workspace, c secret.Copy, s egressapi.Secret) error {
 	return nil
 }
 
-// internal answers those of sites that the owner named exactly and whose
-// addresses inside a network they confirmed, each with its port: 443
-// where the site has none, as the gateway reads it. The gateway reaches
-// these on the owner's own network too, and any other destination at a
-// public address alone (ADR-0442 decision 8, ADR-0449). One that cannot
-// be read is none of them.
-func (g *Gateway) internal(ctx context.Context) func(sites []string) []string {
-	return func(sites []string) []string {
-		var exact []string
-		for _, site := range sites {
-			if strings.HasPrefix(site, "*.") {
-				continue
-			}
-			host, _, named := strings.Cut(site, ":")
-			ok, err := g.inside(ctx, host)
-			if err != nil {
-				slog.Warn("a site's confirmed addresses could not be read", "error", err)
-			}
-			if err != nil || !ok {
-				continue
-			}
-			if !named {
-				site += ":443"
-			}
-			exact = append(exact, site)
+// addresses answers the addresses inside a network that the owner
+// confirmed for a host, as the gateway reads them. It never answers
+// nil, by which the gateway would take every address: a host with none,
+// and one whose addresses cannot be read, has an empty list.
+func (g *Gateway) addresses(ctx context.Context) func(host string) []string {
+	return func(host string) []string {
+		all, err := g.confirmed(ctx, host)
+		if err != nil {
+			slog.Warn("a site's confirmed addresses could not be read", "error", err)
+			all = nil
 		}
-		return exact
+		texts := make([]string, 0, len(all))
+		for _, a := range all[:min(len(all), egressapi.MaxAddresses)] {
+			texts = append(texts, a.String())
+		}
+		return texts
+	}
+}
+
+// addInternal lets w reach each of sites that the owner named exactly
+// at its addresses too, each with its port: 443 where the site has
+// none, as the gateway reads it. Any other destination is reached at a
+// public address alone (ADR-0442 decision 8, ADR-0454).
+func addInternal(w *egressapi.Workspace, sites []string, addresses func(host string) []string) {
+	for _, site := range sites {
+		if strings.HasPrefix(site, "*.") {
+			continue
+		}
+		host, _, named := strings.Cut(site, ":")
+		if !named {
+			site += ":443"
+		}
+		w.Internal = addHosts(w.Internal, []string{site})
+		if w.InternalAddresses == nil {
+			w.InternalAddresses = map[string][]string{}
+		}
+		w.InternalAddresses[site] = addresses(host)
 	}
 }
 
@@ -668,14 +700,20 @@ func appFits(w *egressapi.Workspace, a App) bool {
 // sealedSecret is c as the gateway's secret: an HTTP secret put in as
 // it is, or a model key with its LLM settings, its value sealed to key
 // under every other field of it. The owner's limit of a day is the
-// app's to hold (ADR-0444), so the gateway is given none.
-func sealedSecret(key egressapi.Key, c secret.Copy) (egressapi.Secret, error) {
+// app's to hold (ADR-0444), so the gateway is given none. The seal
+// binds no address.
+func sealedSecret(key egressapi.Key, c secret.Copy, addresses func(host string) []string) (egressapi.Secret, error) {
 	s := egressapi.Secret{SecretRef: egressapi.SecretRef{Caller: Caller, Name: c.Binding.Gateway}, Hosts: slices.Clone(c.Binding.Sites), KeyID: key.ID}
 	if c.LLM != nil {
 		models := slices.Clone(c.LLM.AllowedModels)
 		slices.Sort(models)
 		s.Provider = egressapi.ProviderLLM
 		s.LLM = &egressapi.LLM{Provider: string(c.LLM.Provider), AllowedModels: models, BasePath: c.LLM.BasePath}
+		s.Addresses = []string{}
+		for _, site := range c.Binding.Sites {
+			host, _, _ := strings.Cut(site, ":")
+			s.Addresses = addHosts(s.Addresses, addresses(host))
+		}
 	}
 	info, err := s.Fields().Info(sealed.ValueLabel)
 	if err != nil {

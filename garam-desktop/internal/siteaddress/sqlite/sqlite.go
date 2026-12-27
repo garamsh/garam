@@ -20,6 +20,13 @@ const (
 	barred    = "barred"
 )
 
+// begins are the tables that have a row once the names of a use there
+// were at the first start have been taken.
+var begins = map[siteaddress.Use]string{
+	siteaddress.UseSites:  "site_addresses_begun",
+	siteaddress.UseModels: "site_addresses_models_begun",
+}
+
 // Repository is the siteaddress.Repository over the hub's database.
 type Repository struct {
 	db *sql.DB
@@ -95,17 +102,27 @@ func (r *Repository) Keep(ctx context.Context, names ...siteaddress.Name) error 
 }
 
 // Begun implements siteaddress.Repository.
-func (r *Repository) Begun(ctx context.Context) (bool, error) {
-	var begun bool
-	err := r.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM site_addresses_begun)").Scan(&begun)
-	return begun, errorx.Wrap(err, "read whether the sites' addresses were taken")
+func (r *Repository) Begun(ctx context.Context) ([]siteaddress.Use, error) {
+	var begun []siteaddress.Use
+	for use, table := range begins {
+		var is bool
+		if err := r.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+table+")").Scan(&is); err != nil {
+			return nil, errorx.Wrap(err, "read whether the sites' addresses were taken")
+		}
+		if is {
+			begun = append(begun, use)
+		}
+	}
+	return begun, nil
 }
 
 // Begin implements siteaddress.Repository.
 func (r *Repository) Begin(ctx context.Context, names ...siteaddress.Name) error {
 	return r.inTx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "INSERT INTO site_addresses_begun (id) VALUES (1) ON CONFLICT DO NOTHING"); err != nil {
-			return err
+		for _, table := range begins {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO "+table+" (id) VALUES (1) ON CONFLICT DO NOTHING"); err != nil {
+				return err
+			}
 		}
 		return keep(ctx, tx, names)
 	})

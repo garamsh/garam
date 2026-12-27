@@ -19,13 +19,17 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.12.0"
+const SpecRelease = "0.13.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
 
 // PathPrefix is the prefix of every call (T-2).
 const PathPrefix = "/" + Version + "/"
+
+// ClusterAudience is the audience of the place credential at a cluster, a projected ServiceAccount
+// token (CRED-1).
+const ClusterAudience = "garam-hosting"
 
 // Paths below PathPrefix (T-2).
 const (

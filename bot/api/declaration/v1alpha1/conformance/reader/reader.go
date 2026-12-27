@@ -73,6 +73,9 @@ type Readers struct {
 	Tools      ToolCredentials
 	Workspaces Attacher
 	Status     StatusWriter
+	// SetsAvailable says that Status sets the condition Available, which STA-2 leaves optional, so a
+	// status without one fails the suite rather than passing it unread. Release 0.19.0.
+	SetsAvailable bool
 }
 
 // group is a group of cases, and the interface a reader plugs in for it.

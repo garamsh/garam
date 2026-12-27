@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,8 +40,8 @@ type place struct {
 	table atomic.Pointer[egressapi.Table]
 }
 
-// confirmed is an owner who confirmed the addresses of every name.
-func confirmed(context.Context, string) (bool, error) { return true, nil }
+// confirmed is an owner who confirmed no address inside a network.
+func confirmed(context.Context, string) ([]netip.Addr, error) { return nil, nil }
 
 // holds are the bots whose secrets the gateway puts in.
 func (p *place) holds() []string {

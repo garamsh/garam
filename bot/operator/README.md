@@ -185,6 +185,18 @@ Empty them the same way after you restore the release namespace from a backup, t
 
 **A bot that stays refused with `invalid_key` after its container restarted** runs on a node whose clock was set back or whose container state was lost, so the connector cannot tell its new container from an earlier one. Delete the bot's Pod: the one made in its place is pinned anew.
 
+**The upgrade to the first release that reports a bot's availability (bot ADR 0143) starts every running bot again once.** A bot with no garam identity loses the messages it has not read, which are in an `emptyDir` of its Pod.
+
+**After a rollback to a release before that one, remove the bots' `Available` conditions,** which stay at their last value since nothing writes them any more. Run it again where a patch is refused as a conflict. It needs `jq`:
+
+```sh
+for bot in $(kubectl -n bots get bots.bot.garam.sh -o name); do
+  kubectl -n bots patch "$bot" --subresource=status --type merge --patch "$(kubectl -n bots get "$bot" -o json |
+    jq -c '{metadata: {resourceVersion: .metadata.resourceVersion}, status: {conditions:
+      [.status.conditions[]? | select(.type != "Available" or .reason == "NotFromGaram")]}}')"
+done
+```
+
 The cluster keeps its key: the chart never rewrites the identity Secret. The connector is replaced, not rolled, so the live tunnel drops for a moment while bots keep running.
 
 ## Removing

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -13,7 +14,9 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -28,9 +31,15 @@ import (
 // world is a name server, a network and a hub of a test's own.
 type world struct {
 	siteaddress.Service
+	db *sql.DB
+	// looks holds one look-up at a time.
+	looks sync.Mutex
 	// answers are what each name answers.
 	answers map[string][]string
 	sites   []string
+	models  []string
+	// asked are the names looked up.
+	asked []string
 	// dialed are the addresses connected to, and dead those that do not
 	// answer.
 	dialed  []string
@@ -49,18 +58,25 @@ func begin(t *testing.T, begun bool) *world {
 	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	w := &world{answers: map[string][]string{}, dead: map[string]bool{}}
-	w.Service = siteaddress.NewService(sqlite.New(db), func(context.Context) ([]string, error) { return w.sites, nil },
+	w := &world{db: db, answers: map[string][]string{}, dead: map[string]bool{}}
+	w.Service = siteaddress.NewService(sqlite.New(db), func(context.Context) (map[siteaddress.Use][]string, error) {
+		return map[siteaddress.Use][]string{siteaddress.UseSites: w.sites, siteaddress.UseModels: w.models}, nil
+	},
 		siteaddress.WithChanged(func(context.Context) { w.changed++ }),
 		siteaddress.WithNetwork(netip.MustParsePrefix("192.168.7.20/24"), netip.MustParsePrefix("2600:7::20/64"), netip.MustParsePrefix("127.0.0.1/8")),
 		siteaddress.WithResolver(func(_ context.Context, _, host string) ([]netip.Addr, error) {
+			w.looks.Lock()
+			defer w.looks.Unlock()
+			w.asked = append(w.asked, host)
 			if w.answers[host] == nil {
 				return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
 			}
 			answer := addresses(w.answers[host]...)
 			if then := w.answered; then != nil {
 				w.answered = nil
+				w.looks.Unlock()
 				then()
+				w.looks.Lock()
 			}
 			return answer, nil
 		}),
@@ -239,7 +255,7 @@ func TestDialContext_KeepsAFewWaitingNamesOfOneSiteAlone(t *testing.T) {
 				require.ErrorIs(t, err, full, host)
 			}
 		}
-		assert.Equal(t, few, w.changed)
+		assert.Zero(t, w.changed)
 	}
 	// Those no one can confirm take no place of those the owner can.
 	meets("ad", "0.0.0.0", siteaddress.ErrBarred, siteaddress.ErrBarred)
@@ -334,9 +350,8 @@ func TestLook_TakesTheAddressesOfTheFirstStartAlone(t *testing.T) {
 		n := w.name(t, host)
 		assert.Empty(t, n.Confirmed, host)
 		assert.NotEmpty(t, n.Found, host)
-		inside, err := w.Inside(t.Context(), host)
-		require.NoError(t, err)
-		assert.False(t, inside, host)
+		_, err := w.goes(t, host)
+		require.ErrorIs(t, err, siteaddress.ErrWaiting, host)
 	}
 }
 
@@ -345,37 +360,35 @@ func TestLook_ClosesANameWhoseAddressChangedUntilTheOwnerConfirmsIt(t *testing.T
 	w.sites = []string{"nas.example"}
 	w.answers["nas.example"] = []string{"10.1.0.5"}
 	require.NoError(t, w.Confirm(t.Context(), "nas.example", addresses("10.1.0.5")))
-	inside := func() bool {
-		ok, err := w.Inside(t.Context(), "nas.example")
+	confirmed := func() []netip.Addr {
+		all, err := w.Confirmed(t.Context(), "nas.example")
 		require.NoError(t, err)
-		return ok
+		return all
 	}
+	assert.Equal(t, 1, w.changed, "the gateway is told")
 	require.NoError(t, w.Look(t.Context()))
-	require.True(t, inside())
+	require.Equal(t, addresses("10.1.0.5"), confirmed())
 
-	w.changed = 0
 	w.answers["nas.example"] = []string{"10.1.0.5", "10.1.0.6"}
 	require.NoError(t, w.Look(t.Context()))
-	assert.False(t, inside())
-	assert.Equal(t, 1, w.changed, "the gateway is told")
+	assert.Equal(t, 1, w.changed, "what waits is none of the gateway's")
 	assert.Equal(t, siteaddress.Name{Host: "nas.example", Confirmed: addresses("10.1.0.5"), Found: addresses("10.1.0.5", "10.1.0.6")}, w.name(t, "nas.example"))
-	require.NoError(t, w.Look(t.Context()))
-	assert.Equal(t, 1, w.changed, "and once")
 
 	// The owner answers what they read, not what came since.
 	w.answers["nas.example"] = []string{"10.1.0.7"}
 	require.NoError(t, w.Look(t.Context()))
 	require.NoError(t, w.Confirm(t.Context(), "nas.example", addresses("10.1.0.5", "10.1.0.6")))
-	assert.False(t, inside())
+	assert.Equal(t, addresses("10.1.0.5", "10.1.0.6"), confirmed())
 	_, err := w.goes(t, "nas.example")
 	require.ErrorIs(t, err, siteaddress.ErrWaiting)
 
 	require.NoError(t, w.Confirm(t.Context(), "nas.example", addresses("10.1.0.7")))
-	assert.True(t, inside())
+	assert.Equal(t, addresses("10.1.0.7"), confirmed())
+	assert.Equal(t, 3, w.changed)
 	w.answers["nas.example"] = []string{"10.1.0.5"}
 	_, err = w.goes(t, "nas.example")
 	require.ErrorIs(t, err, siteaddress.ErrWaiting, "the address before is confirmed no more")
-	assert.False(t, inside(), "what a request met closes the gateway too")
+	assert.Equal(t, addresses("10.1.0.7"), confirmed())
 }
 
 // A request at the first start takes nothing from what it takes.
@@ -389,6 +402,64 @@ func TestLook_TakesTheAddressesOfTheFirstStartWhateverARequestMet(t *testing.T) 
 	}
 	require.NoError(t, w.Look(t.Context()))
 	assert.Equal(t, siteaddress.Name{Host: "nas.example", Confirmed: addresses("10.1.0.5"), Taken: true}, w.name(t, "nas.example"))
+}
+
+// The model keys of a hub that took its sites before are taken by
+// themselves, and a name that waits for a site is not taken for a
+// model.
+func TestLook_TakesTheAddressesOfEachUseOnce(t *testing.T) {
+	w := begin(t, false)
+	_, err := w.db.ExecContext(t.Context(), "INSERT INTO site_addresses_begun (id) VALUES (1)")
+	require.NoError(t, err)
+	w.sites, w.models = []string{"nas.example", "both.example"}, []string{"model.example", "both.example", "public.example", "away.example"}
+	w.answers = map[string][]string{
+		"nas.example": {"10.1.0.5"}, "both.example": {"10.1.0.6"}, "model.example": {"10.1.0.7"}, "public.example": {"93.184.215.14"},
+	}
+	require.NoError(t, w.Look(t.Context()))
+	w.answers["away.example"] = []string{"10.1.0.8"}
+	require.NoError(t, w.Look(t.Context()))
+
+	names, err := w.List(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []siteaddress.Name{
+		{Host: "away.example", Found: addresses("10.1.0.8")},
+		{Host: "both.example", Found: addresses("10.1.0.6")},
+		{Host: "model.example", Confirmed: addresses("10.1.0.7"), Taken: true},
+		{Host: "nas.example", Found: addresses("10.1.0.5")},
+	}, names, "a model at a public address has nothing kept")
+}
+
+// A name is looked up again only where that may tell something new.
+func TestLookAgain_LooksUpWhatWaitsWhatNeverAnsweredAndWhatWasRefused(t *testing.T) {
+	w := begin(t, false)
+	w.sites = []string{"nas.example", "waits.example", "away.example"}
+	w.models = []string{"model.example"}
+	w.answers = map[string][]string{"nas.example": {"10.1.0.5"}, "model.example": {"93.184.215.14"}}
+	again := func(refused ...string) []string {
+		w.asked = nil
+		require.NoError(t, w.LookAgain(t.Context(), refused))
+		slices.Sort(w.asked)
+		return w.asked
+	}
+	assert.Equal(t, []string{"away.example", "model.example", "nas.example", "waits.example"}, again(), "the first look is of all")
+	w.answers["waits.example"] = []string{"10.1.0.6"}
+	assert.Equal(t, []string{"away.example", "waits.example"}, again())
+	assert.Equal(t, []string{"away.example", "waits.example"}, again())
+	assert.NotEmpty(t, w.name(t, "waits.example").Found)
+
+	w.answers["model.example"] = []string{"10.1.0.7"}
+	assert.Equal(t, []string{"away.example", "model.example", "waits.example"}, again("model.example", "gone.example"))
+	assert.Equal(t, addresses("10.1.0.7"), w.name(t, "model.example").Found)
+	assert.Empty(t, w.name(t, "gone.example").Found)
+
+	// One that answers what was confirmed again waits no more.
+	require.NoError(t, w.Confirm(t.Context(), "waits.example", addresses("10.1.0.6")))
+	w.answers["model.example"] = []string{"93.184.215.14"}
+	assert.Equal(t, []string{"away.example", "model.example"}, again())
+	assert.Equal(t, []string{"away.example"}, again())
+	w.sites = nil
+	assert.Empty(t, again())
+	assert.Empty(t, w.name(t, "nas.example").Confirmed, "one in use no more is forgotten")
 }
 
 // A name that does not answer now, and one that answers a public address,

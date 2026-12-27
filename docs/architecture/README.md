@@ -3233,7 +3233,7 @@ ADRs:
   for it; a changed one waits, in the Inbox and on the secrets' screen;
   the PC's own addresses and metadata services are never reached; what
   was there before is taken once, and the owner is told; supersedes 0442
-  in part; accepted
+  in part; decision 8 superseded in part by 0454; accepted
 - [0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
   — a change in a bot's Inbox or the end of a wait wakes it with one
   line; the owner's bots from the start, others only where the owner
@@ -3264,6 +3264,11 @@ ADRs:
   wakes nothing; what began outside, goes to a bot not isolated or was
   once refused still waits, as do tasks and mentions; supersedes 0321's
   hold for messages, builds part of 0393, amends 0450; accepted
+- [0454](./adr/0454-the-egress-gateway-is-given-the-addresses-the-owner-confirmed-for-each-name-and-for-the-host-of-a-model-key.md)
+  — the gateway's table has the addresses the owner confirmed for each
+  name, and for the host of a model key, with an empty list where there
+  is none; what it refused asks the owner; supersedes 0449 decision 8 in
+  part and adds the hosts of model keys to it; accepted
 - [0455](./adr/0455-the-desktop-app-keeps-unsaved-writing-on-a-cowork-page-in-its-core-sealed-with-the-coworks-other-files-and-closes-on-what-it-has-kept.md)
   — The desktop app keeps unsaved writing on a Cowork page in its core,
   sealed with the Cowork's other files, and closes on what it has kept;

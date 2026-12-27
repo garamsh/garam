@@ -3,6 +3,7 @@ package siteaddress
 import (
 	"context"
 	"errors"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -29,14 +30,32 @@ const (
 	lookAtOnce = 32
 )
 
-// Service is the names a bot's secrets and services go to, and the
-// addresses the owner confirmed for each.
+// Use is what a name is used for. The addresses there are at the first
+// start are taken for each use by itself.
+type Use string
+
+const (
+	// UseSites is a site of an HTTP secret or a host of a service.
+	UseSites Use = "sites"
+	// UseModels is the host of a model key's model API (ADR-0454).
+	UseModels Use = "models"
+)
+
+// uses are every Use.
+var uses = []Use{UseSites, UseModels}
+
+// Service is the names a bot's secrets, services and model keys go to,
+// and the addresses the owner confirmed for each.
 type Service interface {
 	// Look looks every name up, keeps what waits for the owner, and
-	// forgets the names in use no more. The first time of all it takes the
-	// addresses the names answer as confirmed. A name that does not answer
-	// stays as it is.
+	// forgets the names in use no more. The first time of all for a use it
+	// takes the addresses its names answer as confirmed. A name that does
+	// not answer stays as it is.
 	Look(ctx context.Context) error
+	// LookAgain is Look of the names that wait for the owner, of those
+	// that did not answer since the app started, and of refused, which the
+	// egress gateway refused an address of.
+	LookAgain(ctx context.Context, refused []string) error
 	// Check looks the names of sites up, and answers those with an address
 	// the owner has yet to confirm, or none that can be. It keeps nothing.
 	Check(ctx context.Context, sites []string) ([]Name, error)
@@ -50,9 +69,9 @@ type Service interface {
 	// List answers every name with an address inside a network, in the
 	// order of their hosts.
 	List(ctx context.Context) ([]Name, error)
-	// Inside says whether the name host may be reached inside a network
-	// now: the owner confirmed its addresses, and none waits.
-	Inside(ctx context.Context, host string) (bool, error)
+	// Confirmed are the addresses inside a network the owner confirmed
+	// for the name host, none where they confirmed none.
+	Confirmed(ctx context.Context, host string) ([]netip.Addr, error)
 	// DialContext connects to address, a host and a port, at an address
 	// the host may go to, looked up here so that the address checked is
 	// the one connected to.
@@ -61,9 +80,9 @@ type Service interface {
 
 type service struct {
 	repository Repository
-	// sites are the sites in use now.
-	sites func(ctx context.Context) ([]string, error)
-	// changed is told after what is kept changed.
+	// sites are the sites in use now, by what they are used for.
+	sites func(ctx context.Context) (map[Use][]string, error)
+	// changed is told after what is confirmed changed.
 	changed func(ctx context.Context)
 	lookup  func(ctx context.Context, network, host string) ([]netip.Addr, error)
 	dial    func(ctx context.Context, network, address string) (net.Conn, error)
@@ -76,12 +95,15 @@ type service struct {
 	// it says nothing of the name now. step guards both.
 	turn int
 	kept map[string]int
+	// answered are the names that answered since the app started. step
+	// guards it.
+	answered map[string]bool
 }
 
 // Option changes a Service.
 type Option func(*service)
 
-// WithChanged has changed told after what is kept changed.
+// WithChanged has changed told after what is confirmed changed.
 func WithChanged(changed func(ctx context.Context)) Option {
 	return func(s *service) { s.changed = changed }
 }
@@ -104,9 +126,9 @@ func WithNetwork(own ...netip.Prefix) Option {
 
 // NewService returns the Service over repository of the names of the
 // sites that sites answers.
-func NewService(repository Repository, sites func(ctx context.Context) ([]string, error), opts ...Option) Service {
+func NewService(repository Repository, sites func(ctx context.Context) (map[Use][]string, error), opts ...Option) Service {
 	s := &service{
-		repository: repository, sites: sites, changed: func(context.Context) {}, kept: map[string]int{},
+		repository: repository, sites: sites, changed: func(context.Context) {}, kept: map[string]int{}, answered: map[string]bool{},
 		lookup: net.DefaultResolver.LookupNetIP, dial: (&net.Dialer{Timeout: dialLimit}).DialContext, network: ownNetwork,
 	}
 	for _, opt := range opts {
@@ -218,25 +240,46 @@ func (s *service) askAll(ctx context.Context, hosts []string) map[string]answer 
 
 // Look implements Service.
 func (s *service) Look(ctx context.Context) error {
-	hosts, turn, err := s.hosts(ctx)
+	return s.look(ctx, func(Name) bool { return true })
+}
+
+// LookAgain implements Service.
+func (s *service) LookAgain(ctx context.Context, refused []string) error {
+	begun, err := s.repository.Begun(ctx)
 	if err != nil {
 		return err
 	}
-	answers := s.askAll(ctx, hosts)
+	if len(begun) < len(uses) {
+		// The first look is of every name.
+		return s.Look(ctx)
+	}
+	return s.look(ctx, func(n Name) bool {
+		return len(n.Found)+len(n.Barred) > 0 || !s.answered[n.Host] || slices.Contains(refused, n.Host)
+	})
+}
+
+// look looks up the names in use that picks picks.
+func (s *service) look(ctx context.Context, picks func(Name) bool) error {
+	names, turn, err := s.names(ctx, picks)
+	if err != nil {
+		return err
+	}
+	answers := s.askAll(ctx, slices.Collect(maps.Keys(names)))
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	changed, err := s.keepAll(ctx, answers, turn)
+	changed, err := s.keepAll(ctx, names, answers, turn)
 	if changed {
 		s.changed(ctx)
 	}
 	return err
 }
 
-// hosts forgets the names in use no more, and answers those in use: each
-// site that names one, and each name kept that is under a site of all
-// the names under a domain. They are looked up in the turn it answers.
-func (s *service) hosts(ctx context.Context) ([]string, int, error) {
+// names forgets the names in use no more, and answers what each of
+// those in use that picks picks is used for: each site that names one,
+// and each name kept that is under a site of all the names under a
+// domain. They are looked up in the turn it answers.
+func (s *service) names(ctx context.Context, picks func(Name) bool) (map[string][]Use, int, error) {
 	s.step.Lock()
 	defer s.step.Unlock()
 	hosts, domains, err := s.inUse(ctx)
@@ -247,12 +290,14 @@ func (s *service) hosts(ctx context.Context) ([]string, int, error) {
 	if err != nil {
 		return nil, 0, err
 	}
+	known := map[string]Name{}
 	for _, n := range kept {
-		if slices.Contains(hosts, n.Host) {
+		known[n.Host] = n
+		if hosts[n.Host] != nil {
 			continue
 		}
 		if slices.ContainsFunc(domains, func(d string) bool { return isUnder(n.Host, d) }) {
-			hosts = append(hosts, n.Host)
+			hosts[n.Host] = []Use{UseSites}
 			continue
 		}
 		if err := s.repository.Keep(ctx, Name{Host: n.Host}); err != nil {
@@ -260,25 +305,33 @@ func (s *service) hosts(ctx context.Context) ([]string, int, error) {
 		}
 		delete(s.kept, n.Host)
 	}
+	maps.DeleteFunc(s.answered, func(host string, _ bool) bool { return hosts[host] == nil })
+	maps.DeleteFunc(hosts, func(host string, _ []Use) bool {
+		n := known[host]
+		n.Host = host
+		return !picks(n)
+	})
 	s.turn++
 	return hosts, s.turn, nil
 }
 
-// inUse are the names the sites in use now name, and the domains they
-// name all the names under.
-func (s *service) inUse(ctx context.Context) (hosts, domains []string, err error) {
+// inUse are the names the sites in use now name, with what each is used
+// for, and the domains they name all the names under.
+func (s *service) inUse(ctx context.Context) (hosts map[string][]Use, domains []string, err error) {
 	sites, err := s.sites(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, site := range sites {
-		all := &hosts
-		host, under := Host(site)
-		if under {
-			all = &domains
-		}
-		if !slices.Contains(*all, host) {
-			*all = append(*all, host)
+	hosts = map[string][]Use{}
+	for _, use := range uses {
+		for _, site := range sites[use] {
+			host, under := Host(site)
+			switch {
+			case under && !slices.Contains(domains, host):
+				domains = append(domains, host)
+			case !under && !slices.Contains(hosts[host], use):
+				hosts[host] = append(hosts[host], use)
+			}
 		}
 	}
 	return hosts, domains, nil
@@ -293,7 +346,7 @@ func isUnder(host, domain string) bool { return strings.HasSuffix(host, "."+doma
 // answer clears, never keep the first from being asked. s.step is held.
 func (s *service) room(ctx context.Context, next Name) (bool, error) {
 	hosts, domains, err := s.inUse(ctx)
-	if err != nil || slices.Contains(hosts, next.Host) {
+	if err != nil || hosts[next.Host] != nil {
 		return err == nil, err
 	}
 	names, err := s.repository.List(ctx)
@@ -306,7 +359,7 @@ func (s *service) room(ctx context.Context, next Name) (bool, error) {
 		}
 		waiting := 0
 		for _, n := range names {
-			if n.waits() && isUnder(n.Host, d) && !slices.Contains(hosts, n.Host) &&
+			if n.waits() && isUnder(n.Host, d) && hosts[n.Host] == nil &&
 				(len(n.Found) > 0) == (len(next.Found) > 0) {
 				waiting++
 			}
@@ -318,22 +371,28 @@ func (s *service) room(ctx context.Context, next Name) (bool, error) {
 	return false, nil
 }
 
-// keepAll keeps what answers, looked up in turn, say, and says whether
-// that changed anything.
-func (s *service) keepAll(ctx context.Context, answers map[string]answer, turn int) (bool, error) {
+// keepAll keeps what answers, looked up in turn, say of used, and says
+// whether that changed what is confirmed. Of a name whose every use is
+// at its first look, it takes what the name answers.
+func (s *service) keepAll(ctx context.Context, used map[string][]Use, answers map[string]answer, turn int) (bool, error) {
 	s.step.Lock()
 	defer s.step.Unlock()
 	begun, err := s.repository.Begun(ctx)
 	if err != nil {
 		return false, err
 	}
-	var names []Name
+	var (
+		names   []Name
+		changed bool
+	)
 	for host, a := range answers {
+		s.answered[host] = true
 		was, err := s.repository.Get(ctx, host)
 		if err != nil {
 			return false, err
 		}
-		now, first := was, !begun && len(was.Confirmed) == 0
+		now := was
+		first := len(was.Confirmed) == 0 && !slices.ContainsFunc(used[host], func(u Use) bool { return slices.Contains(begun, u) })
 		if s.kept[host] > turn && !first {
 			continue
 		}
@@ -342,18 +401,19 @@ func (s *service) keepAll(ctx context.Context, answers map[string]answer, turn i
 		}
 		if now = judged(now, a); !now.equal(was) {
 			names = append(names, now)
+			changed = changed || !slices.Equal(now.Confirmed, was.Confirmed)
 		}
 		if !was.empty() || !now.empty() {
 			s.kept[host] = max(turn, s.kept[host])
 		}
 	}
-	if !begun {
-		return true, s.repository.Begin(ctx, names...)
+	if len(begun) < len(uses) {
+		return changed, s.repository.Begin(ctx, names...)
 	}
 	if len(names) == 0 {
 		return false, nil
 	}
-	return true, s.repository.Keep(ctx, names...)
+	return changed, s.repository.Keep(ctx, names...)
 }
 
 // Check implements Service.
@@ -447,7 +507,7 @@ func (s *service) change(ctx context.Context, host string, do func(*Name)) error
 		if do(&now); now.equal(was) {
 			return false, nil
 		}
-		return true, s.repository.Keep(ctx, now)
+		return !slices.Equal(now.Confirmed, was.Confirmed), s.repository.Keep(ctx, now)
 	}()
 	if changed && err == nil {
 		s.changed(ctx)
@@ -458,10 +518,10 @@ func (s *service) change(ctx context.Context, host string, do func(*Name)) error
 // List implements Service.
 func (s *service) List(ctx context.Context) ([]Name, error) { return s.repository.List(ctx) }
 
-// Inside implements Service.
-func (s *service) Inside(ctx context.Context, host string) (bool, error) {
+// Confirmed implements Service.
+func (s *service) Confirmed(ctx context.Context, host string) ([]netip.Addr, error) {
 	n, err := s.repository.Get(ctx, host)
-	return err == nil && len(n.Confirmed) > 0 && len(n.Found)+len(n.Barred) == 0, err
+	return n.Confirmed, err
 }
 
 // DialContext implements Service.

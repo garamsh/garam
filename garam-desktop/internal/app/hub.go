@@ -88,8 +88,8 @@ type Hub struct {
 	Board   bottool.Board
 	Secrets secret.Service
 	// Addresses are the addresses inside a network that the owner
-	// confirmed for the names the bots' secrets and services go to
-	// (ADR-0449).
+	// confirmed for the names the bots' secrets, services and model keys
+	// go to (ADR-0449, ADR-0454).
 	Addresses *SiteAddresses
 	// LLMUsage reads the model usage mvmd's LLM gateway reports into
 	// what the secrets show of each bot given a model key (ADR-0304).
@@ -348,11 +348,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	ledger := secret.NewLedger(secretRepository)
 	gatewayOpts := []secret.Option{secret.WithUsage(ledger)}
 	var gateway *egress.Gateway
-	addresses := newSiteAddresses(siteaddresssqlite.New(db), func(ctx context.Context) ([]string, error) {
+	addresses := newSiteAddresses(siteaddresssqlite.New(db), func(ctx context.Context) (map[siteaddress.Use][]string, error) {
 		return sitesInUse(ctx, secretRepository, parts.TokenServices)
 	}, parts.Addresses)
 	if parts.EgressDir != "" {
-		gateway = egress.New(parts.EgressDir, addresses.Inside)
+		gateway = egress.New(parts.EgressDir, addresses.Confirmed)
 		addresses.gateway = gateway
 		gatewayOpts = append(gatewayOpts, secret.WithGateway(gateway))
 	}
@@ -452,7 +452,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}, parts.Now)
 	asking.service = cards
 	toolOptions = append(toolOptions, bottool.WithCards(cards))
-	usage := llmUsageOf(gateway, ledger, secrets)
+	usage := llmUsageOf(gateway, ledger, secrets, addresses)
 	var errands *errand.Service
 	var served []bottooldaemon.Option
 	if parts.Errands != nil {
@@ -549,11 +549,11 @@ func (a automationTasks) Permits(ctx context.Context, task, tool string) (bool, 
 }
 
 // llmUsageOf is the reading of gateway's records into ledger, which
-// secrets holds its limits against, and nil where the hub runs no
-// gateway.
-func llmUsageOf(gateway *egress.Gateway, ledger *secret.Ledger, secrets secret.Service) *LLMUsage {
+// secrets holds its limits against, and of what it refused, which
+// addresses looks up again; nil where the hub runs no gateway.
+func llmUsageOf(gateway *egress.Gateway, ledger *secret.Ledger, secrets secret.Service, addresses *SiteAddresses) *LLMUsage {
 	if gateway == nil {
 		return nil
 	}
-	return NewLLMUsage(gateway, ledger, secrets.HoldLimits, slog.Default().With("component", "llm-usage"))
+	return NewLLMUsage(gateway, ledger, secrets.HoldLimits, addresses.Refused, slog.Default().With("component", "llm-usage"))
 }

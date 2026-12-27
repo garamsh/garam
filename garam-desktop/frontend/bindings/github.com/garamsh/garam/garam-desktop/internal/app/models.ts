@@ -1201,8 +1201,8 @@ export interface Sender {
 }
 
 /**
- * SiteAddress is a name the bots' secrets or services go to, with its
- * addresses inside a network.
+ * SiteAddress is a name the bots' secrets, services or model keys go
+ * to, with its addresses inside a network.
  */
 export interface SiteAddress {
     "host": string;

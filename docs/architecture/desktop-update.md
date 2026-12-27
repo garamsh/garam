@@ -265,7 +265,9 @@ the task has ended (interface 12's STOP-10).
   link there names the one in use. It moves once the new one has a
   table, and each new request of a bot goes where it points. The old one
   ends when its last connection has, or at once where its table grants a
-  bot something that the new one does not: a secret, a host or a model.
+  bot something that the new one does not: a secret, a host or a model,
+  or where its table has an address inside a network that the owner
+  confirms no more (ADR-0454).
   A model key whose limit of the day is reached is granted no more.
   What a table grants is written down before `sluice` takes it, so a
   change that is cut off leaves none that grants more than is known.

@@ -762,3 +762,38 @@ func TestCreateStillRefusesAClaimOfAnotherCreator(t *testing.T) {
 		})
 	}
 }
+
+func TestGet_APodTheClusterHasNoNodeForWaitsForRoomAndRepeatsNothingOfTheScheduler(t *testing.T) {
+	for name, tt := range map[string]struct {
+		conditions []corev1.PodCondition
+		containers []corev1.ContainerStatus
+		want       string
+	}{
+		"no node has room": {conditions: []corev1.PodCondition{{
+			Type: corev1.PodScheduled, Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable,
+			Message: "0/3 nodes are available: 3 Insufficient cpu, node worker-a",
+		}}, want: v1alpha1.PendingNoRoom},
+		"a scheduling gate": {conditions: []corev1.PodCondition{{
+			Type: corev1.PodScheduled, Status: corev1.ConditionFalse, Reason: corev1.PodReasonSchedulingGated, Message: "gated",
+		}}, want: "starting"},
+		"an image that is not pulled": {containers: []corev1.ContainerStatus{{
+			Name: containerName, State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff"}},
+		}}, want: "ImagePullBackOff"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, false, false)
+			_, _, err := f.provider.Create(t.Context(), "ws", testSpec())
+			require.NoError(t, err)
+			pod, err := f.kube.CoreV1().Pods(testNamespace).Get(t.Context(), "ws", metav1.GetOptions{})
+			require.NoError(t, err)
+			pod.Status = corev1.PodStatus{Phase: corev1.PodPending, Conditions: tt.conditions, ContainerStatuses: tt.containers}
+			_, err = f.kube.CoreV1().Pods(testNamespace).UpdateStatus(t.Context(), pod, metav1.UpdateOptions{})
+			require.NoError(t, err)
+
+			got, err := f.provider.Get(t.Context(), "ws")
+			require.NoError(t, err)
+			assert.Equal(t, v1alpha1.PhasePending, got.Status.Phase)
+			assert.Equal(t, tt.want, got.Status.Reason)
+		})
+	}
+}

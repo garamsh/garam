@@ -84,6 +84,16 @@ so on each screen.
   it. The screens that make an account, take a password or a code and
   confirm an age are covered so with the lock off too. Screenshots the
   person takes are not blocked.
+- **The account's deletion is asked for in the app** (garam-server
+  ADR-0461), from settings, where `/v1/me/deletion` says it is offered
+  or could not be read. The person signs in again first, and a sign-in
+  to anybody else's account is ended and not kept. The phone forgets its
+  session and key only once garam answers the day of erasing; where no
+  answer came, it says so and reads again after another sign-in. The
+  mark garam knows the phone by stays, as at signing out. A person
+  signed in to an account being deleted is shown that in place of the
+  app, with keeping the account and signing out. Handing over or
+  deleting an organization opens the web.
 - **A reply is drawn from its Markdown and fetches nothing.** A picture
   it names shows its description.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the

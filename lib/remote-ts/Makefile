@@ -5,7 +5,7 @@
 
 SEALED := $(CURDIR)/build/sealed.json
 
-.PHONY: ci install format lint test check-browsers
+.PHONY: ci install format lint test check-browsers serve-browser-check
 
 # The engines of BROWSERS, which check-browsers downloads and runs in.
 # CI adds --with-deps to install what they need of the system.
@@ -47,3 +47,8 @@ test:
 check-browsers: install
 	pnpm exec playwright-core install $(BROWSER_INSTALL_FLAGS) $(BROWSERS)
 	BROWSERS='$(subst $(space),$(comma),$(strip $(BROWSERS)))' pnpm check:browsers
+
+# The same page for a browser that a person drives, such as Safari,
+# which no runner starts: it serves until stopped.
+serve-browser-check: install
+	node browser/serve.mjs

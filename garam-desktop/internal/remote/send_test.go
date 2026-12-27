@@ -442,6 +442,168 @@ func TestSend_CountsWhatWasApproved(t *testing.T) {
 	})
 }
 
+// news are those among words.
+func news(t *testing.T, words []format.Word) (all []format.NewsData) {
+	t.Helper()
+	for _, w := range words {
+		if w.Name == format.SayNews {
+			all = append(all, read[format.NewsData](t, w))
+		}
+	}
+	return all
+}
+
+// What a browser had go is told of also where garam ends the connection
+// as it goes.
+func TestSend_OfABrowserIsToldOfThoughTheConnectionEnds(t *testing.T) {
+	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		phone := view(t, g, a, format.KindPhone)
+		a.hub.holds("mira", "one")
+		answer := v.answerTo(v.opensSend(v.waits("Text of one")), format.ButtonAllowOnce)
+		phone.hears()
+		a.hub.set(func() { a.hub.onAnswer = func(remote.Press) error { a.AccountChanged(); return nil } })
+
+		v.asks(format.SaySendAnswer, answer)
+		synctest.Wait()
+
+		assert.Len(t, a.hub.presses(), 1)
+		assert.Len(t, a.notes.told, 1)
+		assert.Len(t, news(t, phone.hears()), 1)
+		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_untold"))
+	})
+}
+
+// A send that was answered on the PC first did not go by the browser.
+func TestSend_OfABrowserThatCameLateIsNotToldOf(t *testing.T) {
+	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		a.hub.holds("mira", "one")
+		answer := v.answerTo(v.opensSend(v.waits("Text of one")), format.ButtonAllowOnce)
+		a.hub.set(func() {
+			a.hub.onAnswer = func(remote.Press) error {
+				a.hub.settle(0, remote.Press{Action: "accept", Pick: format.ButtonRejectOnce})
+				return remote.ErrCardChanged
+			}
+		})
+		assert.Equal(t, format.ReasonChanged, v.refused(format.SaySendAnswer, answer))
+		a.restart()
+		assert.Empty(t, a.notes.told)
+		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_untold"))
+	})
+}
+
+// A send of which the app did not live to tell is told of once it runs
+// again: at the PC always, and on phones where they may know of it.
+func TestSend_OfABrowserIsToldOfLater(t *testing.T) {
+	for name, tc := range map[string]struct {
+		before    func(t *testing.T, a *pc, v *viewer)
+		went      bool
+		told, new int
+	}{
+		"it went":                {nil, true, 1, 1},
+		"it did not":             {nil, false, 0, 0},
+		"the bot is hidden":      {func(_ *testing.T, a *pc, _ *viewer) { a.hub.hide("mira", true) }, true, 1, 0},
+		"whom it is to is":       {func(_ *testing.T, a *pc, _ *viewer) { a.hub.hide("noah", true) }, true, 1, 0},
+		"the browser is no more": {func(t *testing.T, a *pc, v *viewer) { require.NoError(t, a.Remove(t.Context(), v.ID())) }, true, 1, 1},
+	} {
+		for _, again := range []string{"the app starts", "it looks"} {
+			t.Run(name+", "+again, func(t *testing.T) {
+				withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
+					phone := view(t, g, a, format.KindPhone)
+					a.hub.holds("mira", "one")
+					answer := v.answerTo(v.opensSend(v.waits("Text of one")), format.ButtonAllowOnce)
+					phone.hears()
+					a.hub.set(func() {
+						a.hub.onAnswer = func(press remote.Press) error {
+							a.hub.refuseWaiting = errors.New("cut short")
+							if tc.went {
+								a.hub.settle(0, press)
+							}
+							return errors.New("cut short")
+						}
+					})
+					assert.Equal(t, format.ReasonUnavailable, v.refused(format.SaySendAnswer, answer))
+					require.Empty(t, a.notes.told)
+					require.Empty(t, news(t, phone.hears()))
+					if tc.before != nil {
+						tc.before(t, a, v)
+					}
+					a.hub.set(func() { a.hub.onAnswer, a.hub.refuseWaiting = nil, nil })
+
+					if again == "it looks" {
+						later(2 * time.Hour)
+					} else {
+						a.restart()
+					}
+
+					if assert.Len(t, a.notes.told, tc.told) && tc.told > 0 {
+						assert.Equal(t, "My browser", a.notes.told[0].Browser)
+						assert.Equal(t, v.ID(), a.notes.told[0].Device)
+						assert.Equal(t, "Mira", a.notes.told[0].Bot)
+						assert.Equal(t, "Noah", a.notes.told[0].Recipient)
+					}
+					assert.Len(t, news(t, phone.hears()), tc.new)
+					assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_untold"))
+					a.restart()
+					assert.Len(t, a.notes.told, tc.told, "once")
+				})
+			})
+		}
+	}
+}
+
+// News that could not be kept for the phones is told later.
+func TestSend_OfABrowserIsToldOfOnPhonesOnceItCanBe(t *testing.T) {
+	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		phone := view(t, g, a, format.KindPhone)
+		a.hub.holds("mira", "one")
+		answer := v.answerTo(v.opensSend(v.waits("Text of one")), format.ButtonAllowOnce)
+		_, err := a.db.ExecContext(t.Context(), "CREATE TRIGGER full BEFORE INSERT ON remote_outbox BEGIN SELECT RAISE(ABORT, 'no room'); END")
+		require.NoError(t, err)
+		phone.hears()
+		v.sends(answer)
+		assert.Empty(t, news(t, phone.hears()))
+		_, err = a.db.ExecContext(t.Context(), "DROP TRIGGER full")
+		require.NoError(t, err)
+
+		a.restart()
+
+		assert.Len(t, news(t, phone.hears()), 1)
+		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_untold"))
+	})
+}
+
+// Each browser has twenty of its own in a day, and a clock that moves
+// gives none of them more.
+func TestSend_OfEachBrowserIsLimitedWhateverTheClockSays(t *testing.T) {
+	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		second := viewOf(t, g, a, browserWithKey(t))
+		// Within what the two clocks may differ by.
+		const apart = int64(format.ClockTolerance) - int64(time.Minute)
+		send := func(v *viewer, key string) {
+			a.hub.holds("mira", key)
+			v.sends(v.answerTo(v.opensSend(v.waits("Text of "+key)), format.ButtonAllowOnce))
+		}
+		a.ahead.Store(apart)
+		for i := range format.BrowserSends {
+			send(v, string(rune('A'+i)))
+		}
+		a.hub.holds("mira", "more")
+		more := format.SendOpenData{Card: v.waits("Text of more").ID}
+		assert.Equal(t, format.ReasonLimit, v.refused(format.SaySendOpen, more))
+		a.ahead.Store(-apart)
+		assert.Equal(t, format.ReasonLimit, v.refused(format.SaySendOpen, more), "the clock went back")
+
+		send(second, "of the second")
+
+		assert.Equal(t, format.ReasonLimit, v.refused(format.SaySendOpen, more), "the first stands as it was")
+		assert.Equal(t, format.BrowserSends+1, count(t, a, "SELECT count(*) FROM remote_sends"))
+		later(24*time.Hour - 3*time.Minute)
+		assert.Equal(t, format.ReasonLimit, v.refused(format.SaySendOpen, more), "a day by the clock that counted them")
+		later(24 * time.Hour)
+		assert.NotEmpty(t, v.opensSend(v.waits("Text of more")).Value)
+	})
+}
+
 func TestSend_OfABrowserIsToldOfOnPhonesToo(t *testing.T) {
 	for _, hidden := range []string{"mira", "noah"} {
 		withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
@@ -456,15 +618,7 @@ func TestSend_OfABrowserIsToldOfOnPhonesToo(t *testing.T) {
 			v.numbers[format.ClassLive]++
 			v.give(v.seal(format.ClassLive, v.numbers[format.ClassLive], v.word(format.SaySendAnswer, answer)))
 
-			of := func(words []format.Word) (all []format.NewsData) {
-				for _, w := range words {
-					if w.Name == format.SayNews {
-						all = append(all, read[format.NewsData](t, w))
-					}
-				}
-				return all
-			}
-			told := of(phone.hears())
+			told := news(t, phone.hears())
 			require.Len(t, told, 1)
 			assert.Equal(t, "browser", told[0].About)
 			assert.Equal(t, v.ID(), *told[0].Device)
@@ -474,8 +628,8 @@ func TestSend_OfABrowserIsToldOfOnPhonesToo(t *testing.T) {
 			assert.LessOrEqual(t, len(told[0].Entry.Text), 300)
 			assert.NotZero(t, told[0].Entry.TextBytes)
 			assert.Contains(t, g.woke(), phone.ID())
-			assert.Len(t, of(second.hears()), 1)
-			assert.Empty(t, of(v.hears()), "the browser did it")
+			assert.Len(t, news(t, second.hears()), 1)
+			assert.Empty(t, news(t, v.hears()), "the browser did it")
 			assert.Len(t, a.hub.presses(), 1, "it went, though the PC has no screen")
 
 			a.hub.hide(hidden, true)

@@ -206,7 +206,7 @@ func queue(ctx context.Context, tx *sql.Tx, folder string, to format.Hash, word 
 	if _, err := tx.ExecContext(ctx, "UPDATE remote_peers SET kept = kept + 1 WHERE folder = ? AND device = ?", folder, to[:]); err != nil {
 		return err
 	}
-	names, err := json.Marshal(slices.Concat([]string{}, word.Names))
+	names, err := json.Marshal(append([]string{}, word.Names...))
 	if err != nil {
 		return err
 	}
@@ -650,13 +650,50 @@ func (r *Repository) Approvals(ctx context.Context, folder string, of format.Has
 }
 
 // Approved implements remote.Repository.
-func (r *Repository) Approved(ctx context.Context, folder string, of format.Hash, now int64) error {
-	return r.within(ctx, "keep that a browser approved a send", func(tx *sql.Tx) error {
+func (r *Repository) Approved(ctx context.Context, folder string, of format.Hash, now int64, untold *remote.Untold) (id int64, err error) {
+	err = r.within(ctx, "keep that a browser approved a send", func(tx *sql.Tx) error {
 		// The limit counts none that is older than a day.
 		if _, err := tx.ExecContext(ctx, "DELETE FROM remote_sends WHERE folder = ? AND device = ? AND at <= ?", folder, of[:], now-24*time.Hour.Milliseconds()); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, "INSERT INTO remote_sends (folder, device, at) VALUES (?, ?, ?)", folder, of[:], now)
-		return err
+		if _, err := tx.ExecContext(ctx, "INSERT INTO remote_sends (folder, device, at) VALUES (?, ?, ?)", folder, of[:], now); err != nil || untold == nil {
+			return err
+		}
+		send, err := json.Marshal(untold)
+		if err != nil {
+			return err
+		}
+		return tx.QueryRowContext(ctx, "INSERT INTO remote_untold (folder, send) VALUES (?, ?) RETURNING id", folder, string(send)).Scan(&id)
 	})
+	return id, err
+}
+
+// Untold implements remote.Repository.
+func (r *Repository) Untold(ctx context.Context, folder string) ([]remote.Untold, error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT id, send FROM remote_untold WHERE folder = ? ORDER BY id", folder)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read the sends the person was not told of")
+	}
+	defer rows.Close()
+	var all []remote.Untold
+	for rows.Next() {
+		var (
+			one  remote.Untold
+			send string
+		)
+		if err := rows.Scan(&one.ID, &send); err != nil {
+			return nil, errorx.Wrap(err, "read a send the person was not told of")
+		}
+		if err := json.Unmarshal([]byte(send), &one); err != nil {
+			return nil, errorx.Wrap(err, "read a send the person was not told of")
+		}
+		all = append(all, one)
+	}
+	return all, errorx.Wrap(rows.Err(), "read the sends the person was not told of")
+}
+
+// DropUntold implements remote.Repository.
+func (r *Repository) DropUntold(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, "DELETE FROM remote_untold WHERE id = ?", id)
+	return errorx.Wrap(err, "forget that the person was not told of a send")
 }

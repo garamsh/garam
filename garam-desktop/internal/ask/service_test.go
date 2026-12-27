@@ -65,6 +65,8 @@ type world struct {
 	// fails the next one.
 	done  []string
 	fails error
+	// pressed is told of each such press, nil for not.
+	pressed func()
 	// locked is set where a read that can wait on a server was first
 	// made under the messages' lock, which probe says of one.
 	probe  func() bool
@@ -155,6 +157,9 @@ func (w *world) press(what string, then func()) error {
 	}
 	w.done = append(w.done, what)
 	then()
+	if w.pressed != nil {
+		w.pressed()
+	}
 	return nil
 }
 
@@ -1045,6 +1050,37 @@ func TestAnswerAway_SaysOfAHeldTaskWhereItWasDecided(t *testing.T) {
 	_, err := h.pressAway(t, c, card.Answer{Action: card.Accept, Pick: card.AllowOnce})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"allowed away one"}, h.world.done)
+}
+
+// TestAnswerAway_SaysThatItWentWhereTheAnswerIsNotKept holds that a task
+// that was done is told of as done, whatever becomes of its card.
+func TestAnswerAway_SaysThatItWentWhereTheAnswerIsNotKept(t *testing.T) {
+	for pick, went := range map[string]bool{card.AllowOnce: true, card.RejectOnce: false} {
+		h := newHub(t)
+		_, c := h.heldTask(t, ask.Held{To: "Noor", Title: "t", Body: "b", Scope: ask.ScopeRecipient})
+		_, err := h.db.ExecContext(t.Context(), "CREATE TRIGGER full BEFORE UPDATE ON cards BEGIN SELECT RAISE(ABORT, 'no room'); END")
+		require.NoError(t, err)
+
+		_, err = h.pressAway(t, c, card.Answer{Action: card.Accept, Pick: pick})
+
+		require.ErrorContains(t, err, "no room")
+		require.Len(t, h.world.done, 1)
+		var ended *ask.Ended
+		assert.Equal(t, went, errors.As(err, &ended) && ended.Sent)
+	}
+}
+
+// TestAnswerAway_KeepsTheAnswerOfWhatWent holds that a device that is cut
+// off as a task is done does not leave its card open.
+func TestAnswerAway_KeepsTheAnswerOfWhatWent(t *testing.T) {
+	h := newHub(t)
+	_, c := h.heldTask(t, ask.Held{To: "Noor", Title: "t", Body: "b", Scope: ask.ScopeRecipient})
+	ctx, cut := context.WithCancel(t.Context())
+	h.world.pressed = cut
+	_, err := h.AnswerAway(ctx, c.ID, c.Revision, card.Answer{Action: card.Accept, Pick: card.AllowOnce}, "picked",
+		ask.Away{Device: "My phone", Press: "phone 1"})
+	require.NoError(t, err)
+	assert.Equal(t, card.StateAnswered, h.card(t, c.ID).State)
 }
 
 func TestAnswerAway_NamesItsPress(t *testing.T) {

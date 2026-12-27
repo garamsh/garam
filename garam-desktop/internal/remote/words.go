@@ -442,10 +442,18 @@ func (s *service) arrived(ctx context.Context, ready Ready) error {
 }
 
 // withdraw has the devices delete what they are no longer served, also
-// where none of them asks for anything. change is held.
+// where none of them asks for anything, and tells of the sends that the
+// person was not told of. change is held.
 func (s *service) withdraw(ctx context.Context, d device) {
-	if _, err := s.serve(ctx, d); err != nil && ctx.Err() == nil {
-		s.log.InfoContext(ctx, "it is not known now which bots the devices are served", "err", err)
+	v, err := s.serve(ctx, d)
+	if err != nil {
+		if ctx.Err() == nil {
+			s.log.InfoContext(ctx, "it is not known now which bots the devices are served", "err", err)
+		}
+		return
+	}
+	if err := s.tellUntold(ctx, d, v); err != nil && ctx.Err() == nil {
+		s.log.WarnContext(ctx, "the person is told later of a send that a browser approved", "err", err)
 	}
 }
 

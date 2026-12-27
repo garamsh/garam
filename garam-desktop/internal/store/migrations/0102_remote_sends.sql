@@ -8,6 +8,16 @@ CREATE TABLE remote_sends (
 ) STRICT;
 CREATE INDEX remote_sends_device ON remote_sends (folder, device, at);
 
+-- The sends that a browser let go and that the person was not told of
+-- yet. One is kept before its send goes, so that neither a lost
+-- connection nor a crash leaves them untold. It stays where the browser
+-- is removed.
+CREATE TABLE remote_untold (
+    id     INTEGER PRIMARY KEY,
+    folder TEXT NOT NULL REFERENCES remote_devices (folder) ON DELETE CASCADE,
+    send   TEXT NOT NULL
+) STRICT;
+
 -- The time of the look that a span was first seen at, in milliseconds.
 -- Where it is not known when the span began, what was made from then on
 -- is of it. 0 is not known.

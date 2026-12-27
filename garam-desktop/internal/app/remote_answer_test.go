@@ -65,6 +65,7 @@ func TestRemoteHub_TellsTheChoicesOfAChatAlsoOnceAnswered(t *testing.T) {
 	assert.Equal(t, remote.Waiting{
 		Key: "card:choice", Kind: "choose", Bot: "mira", InChat: true, Turn: "TURN", Text: "Which?", Digest: "R1", State: "open",
 		Buttons: []format.Button{{Const: "0", Title: "Red"}, {Const: "1", Title: "Blue"}},
+		Made:    []remote.Made{{Bot: "mira"}},
 	}, all[0])
 	assert.Equal(t, []string{"noah"}, all[1].Also, "whom it offers is told by name")
 	assert.Equal(t, "P", all[1].Press)

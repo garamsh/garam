@@ -155,9 +155,6 @@ func TestTheListCountsWhatCallsAndLeavesOutWhatIsPutOff(t *testing.T) {
 	list, err := s.Tasks(t.Context(), "owner")
 	require.NoError(t, err)
 	require.Len(t, list.Tasks, 2)
-	assert.False(t, given.CreatedAt.IsZero())
-	assert.True(t, given.CreatedAt.Before(s.now), "it stays as the task moves")
-	assert.Equal(t, given.CreatedAt, list.Tasks[slices.IndexFunc(list.Tasks, func(one document.Task) bool { return one.Page == given.Page })].CreatedAt)
 	assert.Equal(t, 1, list.Counts.Yours, "one given to oneself and not begun is listed and not counted")
 
 	later, err := s.Defer(t.Context(), "owner", given.Page, s.now.Add(time.Hour))
@@ -507,6 +504,42 @@ func TestAPageKeepsItsLatestMoves(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, history, document.MaxTaskMoves)
 	assert.Equal(t, task.Last.ID, history[len(history)-1].ID)
+}
+
+// A page can have the words of whoever wrote it at any time, and names
+// those its task does.
+func TestBots_AreAllWhoWroteThePageOrHaveATaskOfIt(t *testing.T) {
+	s := newTasks(t)
+	ctx := t.Context()
+	began := s.now
+	task, err := s.Give(ctx, "maker", document.TaskDraft{Title: "ship", Assignee: "bot"})
+	require.NoError(t, err)
+	for _, one := range []struct {
+		who    string
+		status cowork.Status
+	}{{"writer", cowork.StatusDone}, {"owner", cowork.StatusPlanned}} {
+		_, err = s.store.SetPageValues(ctx, one.who, task.Page, map[string]json.RawMessage{
+			string(cowork.PropertyStatus): json.RawMessage(`"` + one.status + `"`),
+		})
+		require.NoError(t, err)
+	}
+
+	bots, err := s.Bots(ctx, task.Page)
+
+	require.NoError(t, err)
+	assert.Contains(t, bots.Named, "bot")
+	assert.Contains(t, bots.Named, "maker")
+	assert.NotContains(t, bots.Named, "")
+	at := map[string]time.Time{}
+	for _, one := range bots.Writes {
+		at[one.By] = one.At
+	}
+	assert.Len(t, at, 2, "no person is a bot, and the last to write hides none before")
+	assert.True(t, at["maker"].After(began))
+	assert.True(t, at["writer"].After(at["maker"]))
+
+	_, err = s.Bots(ctx, "none")
+	assert.ErrorIs(t, err, document.ErrUnknownNode)
 }
 
 func TestAKeyGivesOneTaskAndNamesItsMove(t *testing.T) {

@@ -377,12 +377,22 @@ The app around them is [desktop-app.md](./desktop-app.md).
       each recipient is a bot the device knows.
     - 20 approvals of a browser are taken in any 24 hours, counted in
       `hub.db` before the send is done. Each send that a browser let go
-      is told on the PC and, by `news`, on the phones.
+      is told on the PC and, by `news`, on the phones. What is to be told
+      is kept with the count, so it is told also where the connection or
+      the app ends meanwhile: once a send no longer waits here, the
+      person hears of it, at least once. A task or a comment that was
+      written counts as sent also where its card could not be answered.
   - **Whatever else waits for the owner is of the time in which it was
     made,** as a card is: a held message, task or comment, a request and
-    a question. A task's title is of the bot that asked for it as the
-    page was made, and its note of the bot that moved it last. Each of
-    them must have been shown then.
+    a question.
+    - What shows words of a page tells of every bot that wrote a version
+      of the page that is kept, and of those its task names. A held task
+      does so for the page it moves and the one it goes under, a held
+      comment for its page and for whoever began its conversation, and a
+      task for its own. Each of them must be shown now, and have been
+      shown as it wrote.
+    - Where that cannot be read, a send is held no more, or its page is
+      an organization's, no device is told of it.
   - **A word waits for the bots' daemon** where that does not answer yet,
     and the later ones of its device wait for it. A request is answered
     as unavailable meanwhile.

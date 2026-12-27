@@ -163,9 +163,8 @@ type TaskPage struct {
 	// Version is the page's, which a change of its record alone leaves.
 	Version int
 	// Trashed is a page in the trash, which takes no move.
-	Trashed   bool
-	CreatedAt time.Time
-	Record    TaskRecord
+	Trashed bool
+	Record  TaskRecord
 }
 
 // TaskSeen is what a page said when a move on it was written. Its
@@ -174,6 +173,19 @@ type TaskSeen struct {
 	Version int
 	Title   string
 	Body    string
+}
+
+// PageWrite is one write of a page.
+type PageWrite struct {
+	By string
+	At time.Time
+}
+
+// PageBots are the bots whose words a page can have, by each write of
+// theirs, and those that its task names.
+type PageBots struct {
+	Named  []string
+	Writes []PageWrite
 }
 
 func (p *TaskPage) seen() TaskSeen { return TaskSeen{Version: p.Version, Title: p.Title, Body: p.Body} }
@@ -193,6 +205,9 @@ type TaskPages interface {
 	// TaskPage answers one page. One in the bots' memory, or none, is
 	// ErrUnknownNode.
 	TaskPage(ctx context.Context, id string) (TaskPage, error)
+	// Writes answers who wrote the page id and when, as far as its
+	// versions go back, but for garam.
+	Writes(ctx context.Context, id string) ([]PageWrite, error)
 	ChangeTaskPage(ctx context.Context, editor, id string, change func(*TaskPage) error) (TaskPage, error)
 	// MakeTaskPage makes a page under parent, the top where empty, named
 	// title or title with a number where that is taken. Its ID is id, one

@@ -66,7 +66,7 @@ type Decision struct {
 
 // Ended is a held task or comment whose approval ended it with
 // something short of what was asked: not sent, or sent and not allowed
-// for good.
+// for good or not kept as the card's answer.
 type Ended struct {
 	Sent bool
 	Err  error

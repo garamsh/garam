@@ -172,9 +172,6 @@ type Task struct {
 	Moves     []cowork.Move `json:"moves"`
 	Later     *time.Time    `json:"later,omitempty"`
 	DoneAt    *time.Time    `json:"doneAt,omitempty"`
-	// CreatedAt is when the page of a personal task was made, zero for an
-	// organization's.
-	CreatedAt time.Time `json:"-"`
 	// Errand is the live one of an organization's task, and MayErrand
 	// whether the reader may give one: `yes`, or why not. Both are empty
 	// from a garam that gives no errands, and in the personal Cowork.
@@ -695,6 +692,25 @@ func (s *TaskService) Seen(ctx context.Context, page string) (TaskSeen, error) {
 	return p.seen(), nil
 }
 
+// Bots answers the bots whose words the page can have.
+func (s *TaskService) Bots(ctx context.Context, page string) (PageBots, error) {
+	p, err := s.pages.TaskPage(ctx, page)
+	if err != nil {
+		return PageBots{}, err
+	}
+	writes, err := s.pages.Writes(ctx, page)
+	if err != nil {
+		return PageBots{}, err
+	}
+	t := p.Task
+	return PageBots{
+		Named: slices.DeleteFunc([]string{t.Assignee, t.RequestedBy, t.Next, t.Accountable}, func(id string) bool {
+			return id == "" || IsPerson(id)
+		}),
+		Writes: slices.DeleteFunc(writes, func(w PageWrite) bool { return IsPerson(w.By) }),
+	}, nil
+}
+
 // Did says whether what key names was done: the move of that ID on the
 // page, or where page is empty the page of that ID made.
 func (s *TaskService) Did(ctx context.Context, page, key string) (bool, error) {
@@ -917,7 +933,7 @@ func (s *TaskService) task(ctx context.Context, p TaskPage, who string) Task {
 		Page: p.ID, Title: p.Title, Status: statusOf(t), Stage: t.StageFor(who),
 		Assignee: s.person(ctx, t.Assignee), RequestedBy: s.person(ctx, t.RequestedBy),
 		Accountable: s.optional(ctx, t.Accountable), Next: s.optional(ctx, t.Next),
-		Due: p.Due, Origin: p.Origin, Moves: t.MovesOf(who), DoneAt: p.Record.DoneAt, CreatedAt: p.CreatedAt,
+		Due: p.Due, Origin: p.Origin, Moves: t.MovesOf(who), DoneAt: p.Record.DoneAt,
 	}
 	if last := p.last(); last.ID != "" {
 		out.Last = s.move(ctx, last)

@@ -49,6 +49,17 @@ func (v served) entries(ctx context.Context) ([]entry, error) {
 	return v.told(ctx, all)
 }
 
+// waits are the Keys of all that waits for the owner on this PC, also of
+// what no device may be told of.
+func (v served) waits(ctx context.Context) (map[string]bool, error) {
+	all, err := v.hub.Waiting(ctx)
+	keys := make(map[string]bool, len(all))
+	for _, one := range all {
+		keys[one.Key] = true
+	}
+	return keys, err
+}
+
 // told are the entries of those of all that a device may be told of.
 func (v served) told(ctx context.Context, all []Waiting) ([]entry, error) {
 	turns := map[string][]string{}

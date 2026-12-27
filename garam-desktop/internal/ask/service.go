@@ -517,6 +517,8 @@ func (s *Service) answer(
 	if pressed != nil && !errors.As(pressed, &ended) {
 		return out, pressed
 	}
+	// What went stays gone, so nothing cuts its answer short.
+	ctx = context.WithoutCancel(ctx)
 	err = s.messages.Deciding(func() error {
 		if ended != nil && !ended.Sent {
 			r.Unsent, w.Unsent = true, true
@@ -530,6 +532,9 @@ func (s *Service) answer(
 		}
 		return commit()
 	})
+	if err != nil && r.Kind == card.KindSend && a.Action == card.Accept && a.Pick != card.RejectOnce && (ended == nil || ended.Sent) {
+		return out, &Ended{Sent: true, Err: errors.Join(pressed, err)}
+	}
 	return out, errors.Join(pressed, err)
 }
 

@@ -23,6 +23,7 @@ import (
 type noneBeside struct {
 	app.WaitCards
 	tasks []document.Task
+	bots  document.PageBots
 }
 
 func (noneBeside) OpenCards(context.Context) ([]cardask.Card, error)           { return nil, nil }
@@ -36,14 +37,16 @@ func (n noneBeside) Tasks(context.Context, string) (document.TaskList, error) {
 	return document.TaskList{Tasks: n.tasks}, nil
 }
 
+func (n noneBeside) Bots(context.Context, string) (document.PageBots, error) { return n.bots, nil }
+
 type unnamed struct{ participant.Service }
 
 func (unnamed) List(context.Context) ([]participant.Participant, error) { return nil, nil }
 
 // waitsOf is what the app says waits where that task does.
-func waitsOf(t *testing.T, task document.Task) []remote.Waiting {
+func waitsOf(t *testing.T, task document.Task, bots document.PageBots) []remote.Waiting {
 	t.Helper()
-	pc0 := noneBeside{tasks: []document.Task{task}}
+	pc0 := noneBeside{tasks: []document.Task{task}, bots: bots}
 	waits, err := app.NewRemoteHub(unnamed{}, nil, nil, nil, nil).
 		WithWaiting(app.Waits{Cards: pc0, Inbox: pc0, Messages: pc0, Tasks: pc0}).
 		Waiting(t.Context())
@@ -56,17 +59,17 @@ func waitsOf(t *testing.T, task document.Task) []remote.Waiting {
 func TestView_TellsNoTaskThatAHiddenBotHadAHandIn(t *testing.T) {
 	const mark = "HIDDENMARK"
 	shown := document.TaskPerson{ID: "mira", Bot: true}
-	hidden := document.TaskPerson{ID: "noah", Bot: true}
-	for name, task := range map[string]document.Task{
-		"asked for it": {RequestedBy: hidden},
-		"has it":       {Assignee: hidden},
-	} {
+	for name, wrote := range map[string]bool{"is named by it": false, "wrote it": true} {
 		t.Run(name, func(t *testing.T) {
-			task.Page, task.Title, task.Stage = "P", mark, cowork.StageYours
+			task := document.Task{Page: "P", Title: mark, Stage: cowork.StageYours}
 			with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
 				v.views()
-				task.CreatedAt, task.Last = time.Now(), document.TaskMove{By: shown, At: time.Now()}
-				a.hub.waiting = waitsOf(t, task)
+				bots := document.PageBots{Named: []string{"noah"}}
+				if wrote {
+					bots = document.PageBots{Writes: []document.PageWrite{{By: "noah", At: time.Now()}}}
+				}
+				task.Last = document.TaskMove{By: shown, At: time.Now()}
+				a.hub.waiting = waitsOf(t, task, bots)
 				require.Len(t, v.views().Entries, 1, "control")
 				a.hub.hide("noah", true)
 				from := len(g.sent)

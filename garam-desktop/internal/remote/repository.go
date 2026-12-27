@@ -154,9 +154,28 @@ type WordStore interface {
 	Given(ctx context.Context, folder string, to format.Hash, since int64) (int, error)
 	Give(ctx context.Context, folder string, to format.Hash, now int64, messages int) error
 	// Approvals are how many send approvals of a browser were taken since
-	// a time, and Approved counts one more.
+	// a time, and Approved counts one more. It keeps untold too, nil for
+	// none, and answers its ID.
 	Approvals(ctx context.Context, folder string, of format.Hash, since int64) (int, error)
-	Approved(ctx context.Context, folder string, of format.Hash, now int64) error
+	Approved(ctx context.Context, folder string, of format.Hash, now int64, untold *Untold) (id int64, err error)
+	// Untold are those that are kept, the first first.
+	Untold(ctx context.Context, folder string) ([]Untold, error)
+	DropUntold(ctx context.Context, id int64) error
+}
+
+// Untold is a send that a browser let go and that the person was not told
+// of yet.
+type Untold struct {
+	ID int64 `json:"-"`
+	// Browser is what the browser is called, and Device its ID.
+	Browser string
+	Device  format.Hash
+	// Name is what the bot was called, and Send the card as it then
+	// stands.
+	Name string
+	Send Waiting
+	// At is when it was approved, in milliseconds.
+	At int64
 }
 
 // Peer is what is counted for another device, times in milliseconds.

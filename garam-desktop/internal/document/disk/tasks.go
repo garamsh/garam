@@ -154,7 +154,7 @@ func (s *Store) taskPage(p page.Page) (document.TaskPage, error) {
 	}
 	out := document.TaskPage{
 		ID: p.ID, Title: p.Title, Body: p.Body, Kind: p.Kind, Task: taskOf(p), Trashed: s.trashed(p), Record: r,
-		Version: p.Version, CreatedAt: p.CreatedAt,
+		Version: p.Version,
 	}
 	if v, ok := p.Properties[cowork.PropertyDue]; ok {
 		var d document.TaskDate
@@ -209,6 +209,33 @@ func (s *Store) TaskPage(_ context.Context, id string) (document.TaskPage, error
 		return document.TaskPage{}, err
 	}
 	return s.taskPage(p)
+}
+
+// Writes implements document.TaskPages.
+func (s *Store) Writes(_ context.Context, id string) ([]document.PageWrite, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
+	p, err := s.held(id)
+	if err != nil {
+		return nil, err
+	}
+	numbers, err := s.vault.Versions(id)
+	if err != nil {
+		return nil, err
+	}
+	// Older versions than are kept were at least its author's.
+	writes := []document.PageWrite{{By: p.Author, At: p.CreatedAt}, {By: p.Editor, At: p.ChangedAt}}
+	for _, number := range numbers {
+		v, err := s.version(id, number)
+		if err != nil {
+			return nil, err
+		}
+		writes = append(writes, document.PageWrite{By: v.Editor, At: v.At})
+	}
+	return slices.DeleteFunc(writes, func(w document.PageWrite) bool { return w.By == garamAuthor }), nil
 }
 
 // ChangeTaskPage implements document.TaskPages. A change of the page's

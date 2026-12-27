@@ -115,6 +115,11 @@ test("a bot's look setting is in Korean", () => {
   fireEvent.click(screen.getByRole("button", { name: "모습 변경" }));
   expect(screen.getByRole("button", { name: "모습 저장" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "취소" })).toBeTruthy();
+  for (const group of ["캐릭터", "색", "머리", "얼굴", "도구"])
+    expect(screen.getByRole("group", { name: group })).toBeTruthy();
+  for (const name of ["Loa", "검토", "안내", "남색", "안전모", "안경", "렌치"])
+    expect(screen.getByRole("radio", { name })).toBeTruthy();
+  expect(screen.getAllByRole("radio", { name: "없음" })).toHaveLength(3);
 });
 
 test("times are on 24 hours in Korean and in English", () => {

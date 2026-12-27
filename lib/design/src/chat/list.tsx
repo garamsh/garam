@@ -283,7 +283,9 @@ export function ChatList<C extends ListedChat>({
         const count = current ? 0 : chat.unread;
         const listedOf = listedWorks(chat.works ?? [], now);
         const beside = picked || draw ? 0 : rowCount(listedOf);
-        const spread = beside > 0 && unfolded.has(chat.id);
+        // Picking takes the count away and leaves open rows open, so
+        // that nothing under them moves.
+        const spread = !draw && unfolded.has(chat.id) && listedOf.length > 0;
         const inHand =
           !chat.off && listedOf.find((work) => work.state === "running");
         return (
@@ -383,7 +385,7 @@ export function ChatList<C extends ListedChat>({
               )}
             </ManagedChatRow>
             {spread && works && (
-              <li className="pr-2 pb-1 pl-11">
+              <li inert={!!picked} className="pr-2 pb-1 pl-11">
                 <WorkRows
                   works={listedOf}
                   say={works.say}
@@ -426,22 +428,6 @@ export function ChatList<C extends ListedChat>({
           </div>
         )}
         {notices}
-        {picked && (
-          <ChatSelectionBar
-            count={marked.length}
-            words={{
-              count: words.picked,
-              archive: words.archive,
-              unarchive: words.unarchive,
-              remove: words.remove,
-              cancel: words.cancel,
-            }}
-            archived={archive}
-            archive={() => archiveThese(marked)}
-            remove={() => remove(marked)}
-            cancel={stopPicking}
-          />
-        )}
         {failure && (
           <p role="alert" className="px-2 py-1 text-xs text-danger">
             {failure}
@@ -495,6 +481,24 @@ export function ChatList<C extends ListedChat>({
               }}
             />
           </div>
+        )}
+        {/* After the rows, so picking moves none of them from under the
+            next press. */}
+        {picked && (
+          <ChatSelectionBar
+            count={marked.length}
+            words={{
+              count: words.picked,
+              archive: words.archive,
+              unarchive: words.unarchive,
+              remove: words.remove,
+              cancel: words.cancel,
+            }}
+            archived={archive}
+            archive={() => archiveThese(marked)}
+            remove={() => remove(marked)}
+            cancel={stopPicking}
+          />
         )}
       </nav>
       {naming && (

@@ -367,26 +367,6 @@ export function BotsTable({
   };
   return (
     <>
-      {selection && count > 0 && (
-        <div
-          role="toolbar"
-          aria-label={t("bots.picked", { count })}
-          className="flex h-11 items-center gap-2 rounded-xl border bg-muted pr-2 pl-4"
-        >
-          <span className="mr-1.5 text-sm font-semibold">
-            {t("bots.picked", { count })}
-          </span>
-          {selection.actions}
-          <span className="flex-1" />
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => selection.pick(new Set())}
-          >
-            {t("bots.clear")}
-          </Button>
-        </div>
-      )}
       {status}
       {/* A narrow screen stacks each bot: its name, and under it how it
           is and where it runs. */}
@@ -561,6 +541,27 @@ export function BotsTable({
           </tbody>
         ))}
       </table>
+      {/* After the rows, so the first pick moves none of them. */}
+      {selection && count > 0 && (
+        <div
+          role="toolbar"
+          aria-label={t("bots.picked", { count })}
+          className="sticky bottom-0 z-20 flex h-11 shrink-0 items-center gap-2 rounded-xl border bg-muted pr-2 pl-4"
+        >
+          <span className="mr-1.5 truncate text-sm font-semibold">
+            {t("bots.picked", { count })}
+          </span>
+          {selection.actions}
+          <span className="flex-1" />
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => selection.pick(new Set())}
+          >
+            {t("bots.clear")}
+          </Button>
+        </div>
+      )}
     </>
   );
 }

@@ -248,6 +248,21 @@ func TestGive_AnswersErrGatewayWhereTheGatewayRefusesTheCopy(t *testing.T) {
 	assert.Empty(t, g.held, "a refused table changes nothing the gateway kept")
 }
 
+func TestGiveWhole_ThatTheGatewayRefusedLeavesTheBotWithoutTheSecret(t *testing.T) {
+	g := &gateway{held: map[string]kept{}}
+	secrets, _ := withGateway(t, g)
+	added := claude(t, secrets, "bob")
+	g.refuse = true
+	require.ErrorIs(t, secrets.GiveWhole(t.Context(), added.ID, "ann"), secret.ErrGateway)
+	require.ErrorIs(t, secrets.GiveWhole(t.Context(), added.ID, "bob"), secret.ErrGateway)
+	g.refuse = false
+
+	require.NoError(t, secrets.SyncGateway(t.Context()))
+
+	assert.Equal(t, []string{secret.GatewayName(added.ID, "bob")}, slices.Sorted(maps.Keys(g.held)),
+		"ann is not given it, and bob, who held it before, keeps it")
+}
+
 func TestChange_PutsTheNewSitesWithTheValueTheKeyringHolds(t *testing.T) {
 	g := &gateway{held: map[string]kept{}}
 	secrets, _ := withGateway(t, g)

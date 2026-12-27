@@ -17,6 +17,25 @@ func (s *service) Give(ctx context.Context, id, bot string) error {
 	})
 }
 
+// GiveWhole implements Service.
+func (s *service) GiveWhole(ctx context.Context, id, bot string) error {
+	held, err := s.grants.Principals(ctx, permission.ActionSecretUse, id)
+	if err != nil {
+		return err
+	}
+	var unstored error
+	err = s.Granting(ctx, id, func(ctx context.Context) error {
+		unstored = s.grants.Grant(ctx, permission.Grant{Principal: bot, Action: permission.ActionSecretUse, Resource: id})
+		return unstored
+	})
+	failed := unstored != nil || errors.Is(err, ErrGateway) || errors.Is(err, ErrNoKeyring) ||
+		errors.Is(err, ErrKeyringLocked) || errors.Is(err, ErrKeyring)
+	if !failed || slices.Contains(held, bot) {
+		return err
+	}
+	return joined(err, s.TakeBack(context.WithoutCancel(ctx), id, bot))
+}
+
 // Granting has the model keys count as listed no more before one is
 // granted, so that no bot is run on the owner's login in place of it.
 // The bot it is granted has no use of it until the permission check has

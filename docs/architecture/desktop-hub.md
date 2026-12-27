@@ -424,7 +424,23 @@ The app around them is [desktop-app.md](./desktop-app.md).
   secret; no value reaches `hub.db`, a log, an error or the page, which
   sets one and never reads it back. A site is a host, or `*.` and a
   domain, with a port where it is not 443. The bots given a secret are
-  its `secret.use` grants. No route gives a bot the value: the hub
+  its `secret.use` grants. The owner gives one from its card under
+  Settings > Connectors, which offers the bots that do not hold it: a
+  model key to one whose engine takes its provider and that works in no
+  workspace of its own, where the daemon puts none, and an HTTP secret
+  to no bot of an organization, which the hub refuses. Before a model
+  key is given the card says that the bot is charged on it, and in
+  whose place. A bot of this PC's own is also set on a model key, or
+  back on the account, in the Engine section of its settings, and the
+  New bot card offers the keys its engine takes, so that someone signed
+  in to no engine can make a bot: the card makes it and then gives it
+  the key. Where that give failed, the card keeps all but the key as
+  made and settles the bot on the choice from what it then holds. A
+  give from the page that the gateway or the keyring refused is taken
+  back where the bot did not hold the secret before (`GiveWhole`), so
+  that no grant said to have failed takes effect later. A new key is
+  given before the one it replaces is taken back, and nothing changes
+  what a bot runs on by itself. No route gives a bot the value: the hub
   keeps no environment variable and gives a daemon's message none
   (ADR-0324), so a bot holds the stand-in the egress gateway swaps, or
   sends through the hub. A secret of another kind reaches no bot: `Add`,

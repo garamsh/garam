@@ -6,11 +6,17 @@ name: operator checks
 # bot-ci.yml for a pull request that touches operator/, api/ or this
 # file, because bot/ is one domain with its own checks and garam's
 # ci.yml never selects it (tooling/ci/affected.sh). garam-bot also ran
-# the e2e suite once per promotion; here both run per pull request, as
-# the other bot checks do, in one job so the runner is set up and the Go
+# the e2e suite once per promotion; here the check set runs per pull
+# request and the e2e suite where bot-ci.yml runs the slow checks, in one job so the runner is set up and the Go
 # cache restored once.
 on:
   workflow_call:
+    inputs:
+      # The kind suite is slow, so a pull request leaves it for `dev`
+      # unless the slow checks run on it (bot-ci.yml).
+      e2e:
+        type: boolean
+        required: true
 
 permissions: {}
 
@@ -79,5 +85,5 @@ jobs:
       # and it runs when the check set failed, so that one run reports
       # both.
       - name: Run the e2e tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.e2e }}
         run: make test-e2e

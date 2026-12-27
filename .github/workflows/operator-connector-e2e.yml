@@ -1,36 +1,22 @@
 name: operator connector e2e
 
 # The connector chart's end-to-end run: `make test-connector-e2e` in
-# bot/operator, which owns what it does. It is a workflow of its own,
-# and `bot-ok` does not need it, so no pull request waits for it to
-# merge; a connector release does
+# bot/operator, which owns what it does. It is slow, so bot-ci.yml calls
+# it where the slow checks run and the change reaches what it covers, and
+# a connector release wants it passed on the released commit
 # (bot/operator/docs/architecture/integration.md). By hand it runs on
-# the ref it is given, which is how a commit no pull request ran it on
-# is checked. It takes no secret.
+# the ref it is given. It takes no secret.
 #
 # The file's name begins with `operator-`, which is what `make
 # verify-pins` in bot/operator reads.
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main, dev, "goal/**"]
-    paths:
-      - .github/workflows/operator-connector-e2e.yml
-      - bot/api/**
-      - bot/build/claude-code.Dockerfile
-      - bot/build/runtime.Dockerfile
-      - bot/build/workspacefile.Dockerfile
-      - bot/pkg/**
-      - bot/operator/**
-      - "!bot/**/*.md"
+  workflow_call:
 
 permissions: {}
 
-# A newer push supersedes the run in progress. A run by hand has no pull
-# request, and one on another commit is not its successor.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+# No concurrency group: a called workflow would share its caller's name,
+# and bot-ci.yml holds the group.
 
 defaults:
   run:

@@ -408,6 +408,9 @@ Responsibility documents:
 - [shared-screens.md](./shared-screens.md) — the screens the desktop
   and the web console both draw: one drawing in `lib/design`, a port and
   words from each app, and which screens are shared; built in part
+- [remote-devices.md](./remote-devices.md) — how an owner talks with
+  the bots of their PC from another PC and a phone: the devices, what
+  they seal for each other and what garam carries; not yet built
 
 ADRs:
 
@@ -3067,7 +3070,8 @@ ADRs:
   one conversation's work, an ended work stays with its chat, and only a
   work's name leaves a PC, for the bot's owner alone;
   supersedes in part 0398 (decision 6: never in words) and 0413
-  (decision 7); accepted, not built
+  (decision 7); superseded in part by 0447 (decision 10); accepted, not
+  built
 - [0418](./adr/0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)
   — a person's reply quotes the message it names unless it says the
   same words again; the browser API and a cluster bot's turn carry the
@@ -3217,6 +3221,12 @@ ADRs:
   where the engine cannot go on, it is given the chat's latest messages
   as material; deleting words deletes the engine's whole record of it;
   adds to 0413 and 0418; accepted, amended by 0450
+- [0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
+  — an owner talks with the bots of their PC from another PC's app and
+  the phone app; the devices sign their own list, seal every word for
+  each other and garam carries it unread; the phone's Home is a view of
+  the PC's Inbox and states; supersedes 0417 in part (decision
+  10); accepted, not built
 - [0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
   — a change in a bot's Inbox or the end of a wait wakes it with one
   line; the owner's bots from the start, others only where the owner

@@ -4,7 +4,9 @@
 > [ADR-0398](./0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
 > (decision 6, "never in words", for a bot's owner alone) and
 > [ADR-0413](./0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)
-> (decision 7)
+> (decision 7); superseded in part by
+> [ADR-0447](./0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
+> (decision 10: a PC with remote use on tells garam no name)
 > Date: 2026-12-24
 
 This is the whole decision. The bot's contracts are bot ADR-0117's and

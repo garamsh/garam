@@ -5,7 +5,10 @@
 
 KIT := ../lib/design/src/assets/bot-characters
 DART_SELECT = git ls-files --cached --others --exclude-standard -z -- '*.dart'
-APK := build/app/outputs/flutter-apk/app-release.apk
+# What CI reads is a profile build: compiled as a release is, signed with
+# the debug key, and not one that is handed out.
+APK := build/app/outputs/flutter-apk/app-profile.apk
+NO_UPLOAD_KEY := env -u GARAM_UPLOAD_KEYSTORE -u GARAM_UPLOAD_KEYSTORE_PASSWORD
 DEMO_MARKER := garam-demo-data
 
 .PHONY: ci assets install format lint test build gen check-gen
@@ -46,24 +49,33 @@ gen:
 check-gen:
 	dart run tool/tokens.dart --check
 
-build: build-android
+build: install
+	flutter build apk --profile
 
+# The release, signed with the upload key from the environment
+# (android/app/build.gradle.kts); it fails without one.
 build-android: install
-	flutter build apk --release
-	@ls -l $(APK)
+	flutter build appbundle --release
+	@ls -l build/app/outputs/bundle/release/app-release.aab
 
-# The release holds nothing of demo/. A build of the demo entry is read
+# A release holds nothing of demo/. A build of the demo entry is read
 # first, so that a search finding nothing is known to be able to find.
+# Then a release asked for without the upload key is refused.
 check-android: install
-	flutter build apk --release --target-platform android-arm64 -t demo/main.dart
+	flutter build apk --profile --target-platform android-arm64 -t demo/main.dart
 	@unzip -p $(APK) lib/arm64-v8a/libapp.so | grep -aqF $(DEMO_MARKER) \
 		|| { echo 'check-android: the demo build holds no $(DEMO_MARKER), so this check proves nothing' >&2; exit 1; }
-	flutter build apk --release --target-platform android-arm64
+	flutter build apk --profile --target-platform android-arm64
 	@unzip -p $(APK) lib/arm64-v8a/libapp.so >build/libapp.so
-	@test -s build/libapp.so || { echo 'check-android: the release holds no libapp.so' >&2; exit 1; }
+	@test -s build/libapp.so || { echo 'check-android: the build holds no libapp.so' >&2; exit 1; }
 	@! grep -aqF $(DEMO_MARKER) build/libapp.so \
-		|| { echo 'check-android: the release build holds the demo data' >&2; exit 1; }
-	@echo "check-android: $$(wc -c <build/libapp.so) bytes of release code, none of them $(DEMO_MARKER)"
+		|| { echo 'check-android: the app holds the demo data' >&2; exit 1; }
+	@echo "check-android: $$(wc -c <build/libapp.so) bytes of app code, none of them $(DEMO_MARKER)"
+	@if $(NO_UPLOAD_KEY) flutter build apk --release --target-platform android-arm64 >build/unsigned.log 2>&1; \
+		then echo 'check-android: a release was built without the upload key' >&2; exit 1; fi
+	@grep -qF 'signed with the upload key' build/unsigned.log \
+		|| { cat build/unsigned.log >&2; echo 'check-android: the release failed for another reason' >&2; exit 1; }
+	@echo 'check-android: no release without the upload key'
 
 # Unsigned: it shows the app compiles for a phone, and installs on none.
 build-ios: install

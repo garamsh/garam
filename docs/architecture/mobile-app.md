@@ -63,7 +63,7 @@ password. It links to no PC, and says so on each screen.
   button is offered, and nothing of it is held for a PC that is off.
 - **A release holds nothing of `demo/`.** `test/` walks what
   `lib/main.dart` reaches, and `make check-android` searches the built
-  release.
+  app.
 - **What it signs and seals is a package of its own,**
   `garam-mobile/remote/`, which draws, stores and connects nothing
   ([ADR-0461](./adr/0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)).
@@ -82,8 +82,14 @@ password. It links to no PC, and says so on each screen.
   the approved drawings, which `lib/design`'s scale does not hold, each
   named in `lib/design/measures.dart`.
   The font is Pretendard.
+- **An Android release is signed with the store's upload key**, taken
+  from the environment at build time, and is not built without it. CI
+  reads a profile build, which is handed to nobody.
+- **A saved password of garam.sh fills the app's screen**: the app and
+  `garam.sh` name each other, through asset links on Android and
+  associated domains on iPhone.
 - **CI checks and builds it** (`.github/workflows/ci.yml`): the module
-  gate, pictures of the screens measured against the drawing, a release
+  gate, pictures of the screens measured against the drawing, a profile
   build for Android, an unsigned one for iPhone and pictures from an
   iPhone simulator. It runs what the app seals with on an Android 11
   emulator and in the simulator. It keeps pictures and no build.
@@ -98,7 +104,7 @@ The list of what a viewer may do and what the phone shows are
 
 ## Open questions
 
-- How it is signed and handed to the two stores.
+- How the iPhone app is signed, and how each is handed to its store.
 - Its own app icon.
 - Whether the cover alone is in time for the picture that Android 11 and
   12 keep of a recent app: not yet seen on a device.

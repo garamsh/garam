@@ -6,8 +6,8 @@ is for and what a viewer may do are in
 
 **Built in part, and released to nobody.** The app opens, shows its
 bottom menu of Home, Chat and Cowork, draws what waits for the owner,
-the list of chats and one chat, and takes answers and words written
-there. It links to no PC, and says so on each screen.
+the list of chats and one chat, takes answers and words written there,
+and has the app lock. It links to no PC, and says so on each screen.
 
 ## Current decisions
 
@@ -15,11 +15,20 @@ there. It links to no PC, and says so on each screen.
   supported: iOS 17 and Android 11. Identifier `sh.garam.mobile`, and
   the name a person reads is `garam`.
 - **Folders by subject under `lib/`**: `app`, `home`, `chat`, `cowork`,
-  `host`, `design`, and `l10n` for the Korean and English words.
+  `auth`, `settings`, `host`, `design`, and `l10n` for the Korean and
+  English words.
 - **Every screen reaches a PC's data through one port,**
   `HostPort` (`lib/host/`). `lib/main.dart` is the composition site and
   gives it the implementation of a phone that no PC has approved.
   `demo/main.dart` gives it made-up data, for development and pictures.
+- **The app lock is on from the first start**
+  ([ADR-0457](./adr/0457-garam-is-trusted-for-who-signed-in-and-a-pc-or-a-phone-says-which-browser-reaches-it.md)
+  §24) and reached through one port, `LockPort` (`lib/auth/`). Nothing
+  of the app is shown until the phone has confirmed the person, as the
+  app opens and after a minute or more away. What cannot be read stays
+  locked, and a phone without a screen lock shows nothing, lock on or
+  off. Turning the lock off asks for the person once more. Android
+  backs nothing of the app up.
 - **A reply is drawn from its Markdown and fetches nothing.** A picture
   it names shows its description.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
@@ -55,3 +64,5 @@ The list of what a viewer may do and what the phone shows are
 
 - How it is signed and handed to the two stores.
 - Its own app icon.
+- What the system's app switcher shows of a locked app: it can still
+  picture the screen as it was left.

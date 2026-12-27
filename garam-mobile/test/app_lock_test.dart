@@ -1,0 +1,144 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../demo/fake_host.dart';
+import '../demo/fake_lock.dart';
+import 'pumped_app.dart';
+
+Future<void> _pump(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// Leaves the app and comes back [after].
+Future<void> _away(
+  WidgetTester tester,
+  Duration after,
+  void Function(Duration) passes,
+) async {
+  for (final state in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+  passes(after);
+  for (final state in [
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+  await _pump(tester);
+}
+
+Future<(FakeLock, void Function(Duration))> _open(
+  WidgetTester tester,
+  FakeLock lock,
+) async {
+  usePhone(tester);
+  var now = demoNow;
+  await pumpApp(tester, lock: lock, now: () => now);
+  await _pump(tester);
+  return (lock, (Duration by) => now = now.add(by));
+}
+
+/// A phone that cannot tell whether the lock is on.
+class _UnreadableLock extends FakeLock {
+  @override
+  Future<bool> isOn() async => throw StateError('unreadable');
+}
+
+final _home = find.text('내 차례');
+final _locked = find.text('잠겨 있습니다');
+
+void main() {
+  testWidgets('nothing is shown until the person is checked', (tester) async {
+    final (lock, _) = await _open(tester, FakeLock(passes: false));
+    expect(_home, findsNothing);
+    expect(_locked, findsOneWidget);
+
+    lock.passes = true;
+    await tester.tap(find.text('잠금 해제'));
+    await _pump(tester);
+
+    expect(_home, findsOneWidget);
+  });
+
+  testWidgets('a lock that cannot be read stays locked', (tester) async {
+    final (lock, _) = await _open(tester, _UnreadableLock()..passes = false);
+    expect(tester.takeException(), isStateError);
+    expect(_home, findsNothing);
+
+    lock.passes = true;
+    await tester.tap(find.text('잠금 해제'));
+    await _pump(tester);
+
+    expect(_home, findsOneWidget);
+  });
+
+  testWidgets('a minute away locks again and less does not', (tester) async {
+    final (lock, passes) = await _open(tester, FakeLock());
+    expect(lock.asked, hasLength(1));
+
+    await _away(tester, const Duration(seconds: 59), passes);
+    expect(lock.asked, hasLength(1));
+    expect(_home, findsOneWidget);
+
+    lock.passes = false;
+    await _away(tester, const Duration(minutes: 1), passes);
+    expect(lock.asked, hasLength(2));
+    expect(_home, findsNothing);
+  });
+
+  testWidgets('a phone with no screen lock shows nothing', (tester) async {
+    final (lock, passes) = await _open(
+      tester,
+      FakeLock(on: false, screenLock: false),
+    );
+    expect(_home, findsNothing);
+    expect(find.text('휴대폰에 화면 잠금을 설정해 주세요'), findsOneWidget);
+
+    lock.screenLock = true;
+    await _away(tester, const Duration(seconds: 1), passes);
+    expect(_home, findsOneWidget);
+
+    lock.screenLock = false;
+    await _away(tester, const Duration(seconds: 1), passes);
+    expect(_home, findsNothing);
+  });
+
+  testWidgets('turning the lock off asks for the person', (tester) async {
+    final (lock, _) = await _open(tester, FakeLock());
+    await tester.tap(find.byTooltip('설정'));
+    await _pump(tester);
+
+    lock.passes = false;
+    await tester.tap(find.text('앱 잠금'));
+    await _pump(tester);
+    expect(lock.on, isTrue);
+
+    lock.passes = true;
+    await tester.tap(find.text('앱 잠금'));
+    await _pump(tester);
+    expect(lock.on, isFalse);
+
+    await tester.tap(find.text('앱 잠금'));
+    await _pump(tester);
+    expect(lock.on, isTrue);
+    expect(lock.asked, hasLength(3), reason: 'turning it on asks nothing');
+  });
+
+  testWidgets('at the largest text the lock screen overflows nothing', (
+    tester,
+  ) async {
+    usePhone(tester, size: const Size(320, 640), textScale: 3.2);
+    for (final lock in [FakeLock(passes: false), FakeLock(screenLock: false)]) {
+      await pumpApp(tester, lock: lock);
+      await _pump(tester);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+}

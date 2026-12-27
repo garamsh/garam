@@ -1,5 +1,6 @@
 package sh.garam.mobile
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// The system's unlock prompt needs a fragment activity.
+class MainActivity : FlutterFragmentActivity()

@@ -39,6 +39,12 @@ type Service interface {
 	// Give gives a bot the secret id, which it then holds a stand-in of.
 	// A secret of KindOther is ErrNoRoute.
 	Give(ctx context.Context, id, bot string) error
+	// GiveWhole is Give for an owner who is told where it failed: where
+	// the grant could not be stored, or the keyring or the gateway did not
+	// take it, a bot that did not hold the secret before is left without
+	// it, so that it does not later run on a key the owner believes it
+	// lacks.
+	GiveWhole(ctx context.Context, id, bot string) error
 	// Granting runs grant, a step that may grant a bot the secret id some
 	// other way than Give, and brings the gateway in step as Give does.
 	Granting(ctx context.Context, id string, grant func(context.Context) error) error

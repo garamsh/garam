@@ -95,7 +95,7 @@ func (s *SecretService) Remove(ctx context.Context, id string) (SecretAnswer, er
 // value (ADR-0324).
 func (s *SecretService) Give(ctx context.Context, id, bot string) error {
 	_ = s.askKeyring(ctx)
-	return s.secrets.Give(ctx, id, bot)
+	return s.secrets.GiveWhole(ctx, id, bot)
 }
 
 // TakeBack takes a secret back from a bot. It needs no keyring, so it

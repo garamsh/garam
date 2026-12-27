@@ -198,6 +198,30 @@ func TestStands_ByPlaceAndByTime(t *testing.T) {
 	assert.Equal(t, "later", remote.Stands(nil, 1, time.UnixMilli(1), 1), "a bot nobody looked at")
 }
 
+func TestMadeShown_IsInATimeThatIsKnown(t *testing.T) {
+	spans := []remote.Span{
+		{ID: 1, After: 2, Through: 10, Till: 1000}, {ID: 2, After: 10, Through: 20, Began: 3000, Till: 5000},
+		{ID: 3, After: 20, Through: 30, Till: 7000}, {ID: 4, After: 30, Through: 40, Began: 8000, Till: 9000},
+	}
+	for name, one := range map[string]struct {
+		place, at int64
+		want      bool
+	}{
+		"with its turn":                       {5, 1000, true},
+		"after its turn's time":               {5, 1001, false},
+		"in a later time":                     {5, 3000, true},
+		"in one whose beginning nobody knows": {5, 6000, false},
+		"by a turn of that one":               {25, 6000, true},
+		"after it":                            {5, 7500, false},
+		"in the last":                         {5, 9000, true},
+		"newer than the look":                 {35, 9001, false},
+		"of a clock that was ahead":           {35, 9900, true},
+	} {
+		assert.Equal(t, one.want, remote.MadeShown(spans, one.place, time.UnixMilli(one.at), 9500), name)
+	}
+	assert.False(t, remote.MadeShown(nil, 1, time.UnixMilli(1), 1))
+}
+
 // More than is kept at once has the places of the hub's order all the
 // same.
 func TestChats_MuchAtOnceKeepsItsOrder(t *testing.T) {

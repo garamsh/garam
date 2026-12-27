@@ -1,6 +1,7 @@
 package remote_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -148,6 +149,8 @@ func TestAnswer_IsOfAChoiceThatWasShownWhole(t *testing.T) {
 		"connector":    func(w *remote.Waiting) { w.Kind = "connector" },
 		"long text":    func(w *remote.Waiting) { w.Text = strings.Repeat("a", 5000) },
 		"long label":   func(w *remote.Waiting) { w.Buttons[0].Title = strings.Repeat("a", 5000) },
+		"secret text":  func(w *remote.Waiting) { w.Text += " AKIA" + strings.Repeat("Q", 16) },
+		"secret label": func(w *remote.Waiting) { w.Buttons[0].Title = "AKIA" + strings.Repeat("Q", 16) },
 		"many buttons": func(w *remote.Waiting) { w.Buttons = make([]format.Button, 17) },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -195,6 +198,24 @@ func TestAnswer_OfABotThatIsNotShownIsUnknown(t *testing.T) {
 	})
 }
 
+// A turn that began isolated may go on without isolation where the daemon
+// starts again between two looks: a card it makes then stays here.
+func TestAnswer_OfACardMadeWithoutIsolationIsUnknown(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		a.hub.asks("mira", "one")
+		require.True(t, v.waits("Which one?").Here, "control")
+		later(time.Minute)
+		a.hub.set(func() { a.hub.cards[0].At = time.Now() })
+		later(time.Minute)
+		a.hub.rerun("second", time.Now())
+		later(time.Minute)
+		assert.Empty(t, v.views().Entries)
+		a.hub.set(func() { a.hub.cards[0].At = time.Now() })
+		later(time.Minute)
+		assert.Len(t, v.views().Entries, 1, "made isolated again")
+	})
+}
+
 func TestAnswer_OfferingABotThatIsNotShownIsUnknown(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
 		a.hub.asks("mira", "one")
@@ -219,6 +240,27 @@ func TestAnswer_ItsReceiptIsTakenBackWithTheBot(t *testing.T) {
 		view(t, g, a, format.KindPhone).views()
 		assert.Zero(t, count(t, a, "SELECT (SELECT count(*) FROM remote_outbox WHERE data LIKE '%Which one?%') + "+
 			"(SELECT count(*) FROM remote_used WHERE receipt LIKE '%Which one?%')"))
+	})
+}
+
+// The same holds for whom a card offers.
+func TestAnswer_ItsReceiptIsTakenBackWithWhomItOffers(t *testing.T) {
+	const kept = "SELECT (SELECT count(*) FROM remote_outbox WHERE data LIKE '%Which one?%') + " +
+		"(SELECT count(*) FROM remote_used WHERE receipt LIKE '%Which one?%')"
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		a.hub.asks("mira", "one")
+		a.hub.set(func() { a.hub.cards[0].Kind, a.hub.cards[0].Also = "contact", []string{"noah"} })
+		v.give(v.seal(format.ClassKept, 1, v.word(format.SayCardAnswer, picks(v.waits("Which one?"), "0"))))
+		require.Equal(t, 2, count(t, a, kept), "control")
+		a.hub.set(func() { a.hub.bots = append(a.hub.bots, remote.Bot{ID: "zoe", Name: "Zoe"}) })
+		other := view(t, g, a, format.KindPhone)
+		other.views()
+		a.hub.hide("zoe", true)
+		other.views()
+		require.Equal(t, 2, count(t, a, kept), "one that it does not name")
+		a.hub.hide("noah", true)
+		other.views()
+		assert.Zero(t, count(t, a, kept))
 	})
 }
 
@@ -317,16 +359,131 @@ func TestAnswer_OfABrowser(t *testing.T) {
 	})
 }
 
-// Where the hub cannot say now, the device is told so and may ask again.
-func TestAnswer_ThatCannotBeGivenNowIsRefused(t *testing.T) {
+// Where the bots' daemon does not answer yet, a word waits for it and
+// those after it wait for that one.
+func TestAnswer_WaitsForTheDaemon(t *testing.T) {
+	away := errorx.New(errorx.KindUnavailable, "away")
+	for name, set := range map[string]func(h *hub, err error){
+		"for the bots": func(h *hub, err error) { h.refuse = err },
+		"for the card": func(h *hub, err error) { h.onAnswer = func(remote.Press) error { return err } },
+	} {
+		t.Run(name, func(t *testing.T) {
+			with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+				a.hub.asks("mira", "one")
+				bot, _ := v.of("Mira")
+				answer := v.word(format.SayCardAnswer, picks(v.waits("Which one?"), "0"))
+				before, after := v.word(format.SayChatWrite, write(bot, "before")), v.word(format.SayChatWrite, write(bot, "after"))
+				a.stop()
+				for i, word := range []format.Word{before, answer, after} {
+					v.give(v.seal(format.ClassKept, int64(i+1), word))
+				}
+				a.hub.set(func() { set(a.hub, away) })
+				a.start()
+				synctest.Wait()
+				assert.Empty(t, a.hub.presses())
+				a.restart()
+				assert.Empty(t, a.hub.presses(), "garam gives it again")
+				a.hub.set(func() { set(a.hub, nil) })
+
+				later(time.Hour)
+
+				assert.Len(t, a.hub.presses(), 1)
+				var said []string
+				for _, one := range a.hub.wrote() {
+					said = append(said, one.Text)
+				}
+				assert.Equal(t, []string{"before", "after"}, said)
+				heard := v.hears()
+				for _, word := range []format.Word{before, answer, after} {
+					assert.Equal(t, format.OutcomeReceived, receiptOf(t, heard, word.ID).Outcome)
+				}
+			})
+		})
+	}
+}
+
+// So many answers of a device are held, and one more stays at garam and
+// is asked for once they were given.
+func TestAnswer_HoldsSoManyOfADevice(t *testing.T) {
+	const most = 64
 	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		for i := range most + 3 {
+			a.hub.asks("mira", fmt.Sprint(i))
+		}
+		bot, _ := v.of("Mira")
+		other := view(t, g, a, format.KindPhone)
+		cards := map[string]format.WaitingEntry{}
+		answers := make([]format.Envelope, 0, most+2)
+		for i := range most + 2 {
+			if i%40 == 0 {
+				// A view has fifty of them.
+				a.hub.set(func() {
+					for j := range a.hub.cards {
+						a.hub.cards[j].At = time.Now()
+						if j >= i && j < i+40 {
+							a.hub.cards[j].At = time.Now().Add(time.Millisecond)
+						}
+					}
+				})
+				later(time.Second)
+				for _, e := range v.views().Entries {
+					cards[e.Text] = e
+				}
+			}
+			answers = append(answers, v.seal(format.ClassKept, int64(i+2), v.word(format.SayCardAnswer, picks(cards[fmt.Sprintf("Which %d?", i)], "0"))))
+		}
+		taken := g.counted("taken")
+		for _, e := range answers {
+			v.give(e)
+		}
+		assert.Equal(t, taken, g.counted("taken"), "garam keeps them all")
+		theirs := other.word(format.SayCardAnswer, picks(other.waits(fmt.Sprintf("Which %d?", most+2)), "0"))
+		other.give(other.seal(format.ClassKept, 2, theirs))
+		theirBot, _ := other.of("Mira")
+		other.give(other.seal(format.ClassKept, 1, other.word(format.SayChatWrite, write(theirBot, "theirs"))))
+		assert.Equal(t, format.OutcomeReceived, receiptOf(t, other.hears(), theirs.ID).Outcome, "another device has its own")
+		v.hears()
+
+		v.give(v.seal(format.ClassKept, 1, v.word(format.SayChatWrite, write(bot, "first"))))
+
+		assert.Len(t, a.hub.presses(), most+1)
+		var asked []int64
+		for _, w := range v.hears() {
+			if w.Name == format.SayResend {
+				asked = read[format.ResendData](t, w).Numbers
+			}
+		}
+		assert.Equal(t, []int64{most + 2, most + 3}, asked)
+		a.restart()
+		assert.Len(t, a.hub.presses(), most+3, "and garam gives them again")
+	})
+}
+
+// A device that only hosts answers nothing.
+func TestAnswer_OfADeviceThatViewsNothingIsNotGiven(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		v, host := view(t, g, a, format.KindPhone), viewAs(t, g, a, format.KindPC, format.RoleHost)
 		a.hub.asks("mira", "one")
 		card := v.waits("Which one?")
-		a.hub.set(func() {
-			a.hub.onAnswer = func(remote.Press) error { return errorx.New(errorx.KindUnavailable, "away") }
-		})
-		assert.Equal(t, format.ReasonUnavailable, v.keeps(format.SayCardAnswer, picks(card, "0")).Reason)
-		a.hub.set(func() { a.hub.onAnswer = nil })
-		assert.Equal(t, format.OutcomeReceived, v.keeps(format.SayCardAnswer, picks(card, "0")).Outcome)
+		host.give(host.seal(format.ClassKept, 1, host.word(format.SayCardAnswer, picks(card, "0"))))
+		assert.Empty(t, a.hub.presses())
+		assert.Equal(t, format.OutcomeReceived, v.keeps(format.SayCardAnswer, picks(card, "0")).Outcome, "control")
 	})
+}
+
+func TestAnswer_OfABrowserThatIsNotServed(t *testing.T) {
+	for reason, end := range map[format.Reason]func(g *garam, a *pc){
+		format.ReasonReleased: func(*garam, *pc) { later(31 * day) },
+		format.ReasonClock:    func(g *garam, a *pc) { g.set(func() { g.skew = -day }); a.restart() },
+	} {
+		with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
+			require.NoError(t, a.ServeWeb(t.Context(), true))
+			a.hub.asks("mira", "one")
+			card := v.waits("Which one?")
+			end(g, a)
+			assert.Equal(t, reason, v.keeps(format.SayCardAnswer, picks(card, "0")).Reason)
+			assert.Empty(t, a.hub.presses())
+		})
+	}
 }

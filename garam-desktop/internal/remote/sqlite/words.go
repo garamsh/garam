@@ -193,9 +193,13 @@ func queue(ctx context.Context, tx *sql.Tx, folder string, to format.Hash, word 
 	if _, err := tx.ExecContext(ctx, "UPDATE remote_peers SET kept = kept + 1 WHERE folder = ? AND device = ?", folder, to[:]); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, "INSERT INTO remote_outbox (folder, device, number, word, name, answers, data) "+
-		"SELECT folder, device, kept, ?, ?, ?, ? FROM remote_peers WHERE folder = ? AND device = ?",
-		word.ID[:], word.Name, idBytes(word.Answers), string(word.Data), folder, to[:])
+	names, err := json.Marshal(slices.Concat([]string{}, word.Names))
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO remote_outbox (folder, device, number, word, name, answers, data, names) "+
+		"SELECT folder, device, kept, ?, ?, ?, ?, ? FROM remote_peers WHERE folder = ? AND device = ?",
+		word.ID[:], word.Name, idBytes(word.Answers), string(word.Data), string(names), folder, to[:])
 	return err
 }
 
@@ -325,9 +329,11 @@ func (r *Repository) Name(ctx context.Context, now remote.Shown, at int64) (name
 				"FROM remote_chats c JOIN remote_names n ON n.bot = c.bot WHERE n.bot IN " + hidden + " ON CONFLICT DO NOTHING",
 			"UPDATE remote_said SET state = 'undelivered', body = '' WHERE state = 'waiting' AND bot IN " + hidden,
 			"UPDATE remote_outbox SET name = '" + format.SayTakenBack + "', answers = NULL, data = '' WHERE name IN ('" + format.SayReceipt +
-				"', '" + format.SayNews + "') AND json_extract(data, '$.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ")",
+				"', '" + format.SayNews + "') AND (json_extract(data, '$.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ") " +
+				"OR EXISTS (SELECT 1 FROM json_each(names) WHERE value IN " + hidden + "))",
 			"UPDATE remote_used SET receipt = json_remove(receipt, '$.data.chat', '$.data.message', '$.data.entry') WHERE receipt <> '' " +
-				"AND json_extract(receipt, '$.data.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ")",
+				"AND (json_extract(receipt, '$.data.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ") " +
+				"OR EXISTS (SELECT 1 FROM json_each(receipt, '$.names') WHERE value IN " + hidden + "))",
 			"DELETE FROM remote_chats WHERE bot IN " + hidden,
 			"DELETE FROM remote_spans WHERE bot IN " + hidden,
 			"DELETE FROM remote_names WHERE bot IN " + hidden,

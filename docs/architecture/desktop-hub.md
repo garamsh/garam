@@ -352,13 +352,17 @@ The app around them is [desktop-app.md](./desktop-app.md).
     again after a crash is told from a second one. The turn that goes on
     bears `message.MarkAway`, also where a press on the PC starts it and
     it is told of the other device's answer. A card has buttons there
-    where the device was given the whole of it, and a task's question, a
-    skill and a connector are answered on the PC.
+    where the device was given the whole of it, with nothing cut or
+    covered as a secret, and a task's question, a skill and a connector
+    are answered on the PC.
     - An answer waits for all that the PC was not given yet, and for
       each number of that device before its own. Until then garam keeps
-      it, so nothing is done of one whose connection ended.
+      it, so nothing is done of one whose connection ended. The PC holds
+      64 words of a device so, and leaves any other at garam.
     - A card is told of only where the message whose turn asked it is,
-      and where no bot that it offers by name stays on this PC.
+      where it was itself made while the bot was shown, and where no bot
+      that it offers by name stays on this PC. A receipt that names such
+      a bot is taken back with it.
   - **A held send is let go or refused from another device for the
     moment, once.** The device opens the card and is given the whole of
     what would be sent and a value of the PC's, which is in memory
@@ -374,6 +378,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
     - 20 approvals of a browser are taken in any 24 hours, counted in
       `hub.db` before the send is done. Each send that a browser let go
       is told on the PC and, by `news`, on the phones.
+  - **A word waits for the bots' daemon** where that does not answer yet,
+    and the later ones of its device wait for it. A request is answered
+    as unavailable meanwhile.
   - **Served so far:** the lists, a chat, one message, the owner's words,
     what they read, an answer to a choice and the approval of a send. A
     letter, taking words back, the steps of a work and stopping one are

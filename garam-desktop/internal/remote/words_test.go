@@ -737,7 +737,9 @@ func TestShown_AnUnansweredDaemonTellsNothing(t *testing.T) {
 		assert.Equal(t, format.ReasonUnavailable, v.refused(format.SayViewGet, format.ViewGetData{}))
 		for _, ids := range [][2]string{{bot, chat}, {"never", "never"}} {
 			assert.Equal(t, format.ReasonUnavailable, v.refused(format.SayChatGet, format.ChatGetData{Chat: ids[1]}))
-			assert.Equal(t, format.ReasonUnavailable, v.keeps(format.SayChatWrite, format.ChatWriteData{Bot: ids[0], Text: "x"}).Reason)
+			v.numbers[format.ClassKept]++
+			v.give(v.seal(format.ClassKept, v.numbers[format.ClassKept], v.word(format.SayChatWrite, format.ChatWriteData{Bot: ids[0], Text: "x"})))
+			assert.Empty(t, v.hears(), "what is kept waits")
 		}
 		a.hub.refuse = nil
 		again, _ := v.of("Mira")

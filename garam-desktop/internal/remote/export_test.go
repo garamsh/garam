@@ -49,3 +49,6 @@ func Stands(spans []Span, place int64, at time.Time, now int64) string {
 	}
 	return "later"
 }
+
+// MadeShown is madeShown.
+var MadeShown = madeShown

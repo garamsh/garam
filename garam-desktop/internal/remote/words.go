@@ -39,34 +39,65 @@ func (s *service) receive(ctx context.Context, e format.Envelope, acts bool) err
 	return s.answerHeld(ctx)
 }
 
-// heldAnswer is an answer to a card that was not taken yet: garam keeps
-// it, and gives it again on the next connection.
-type heldAnswer struct {
-	from     format.Hash
-	number   int64
+// heldMost is how many words are held of one device. One beyond is not
+// taken, so that garam keeps it.
+const heldMost = 64
+
+// heldWord is a kept word that was not taken yet, an answer to a card or
+// one that this PC cannot do now: garam keeps it, and gives it again on
+// the next connection.
+type heldWord struct {
+	heldNumber
 	envelope format.Envelope
 }
 
-// hold keeps an answer to a card until all that waited has come, and
-// then until each number before its own has (Section 9.5).
+// heldNumber names a held word.
+type heldNumber struct {
+	from   format.Hash
+	number int64
+}
+
+// holds counts the words that are held of a device.
+func (s *service) holds(from format.Hash) (held int) {
+	for _, one := range s.held {
+		if one.from == from {
+			held++
+		}
+	}
+	return held
+}
+
+// hold keeps a word until all that waited has come, and then until each
+// number before its own has (Section 9.5) and this PC can do it.
 func (s *service) hold(ctx context.Context, h *heard, e format.Envelope, acts bool) error {
-	s.held = slices.DeleteFunc(s.held, func(one heldAnswer) bool { return one.from == h.head.From && one.number == h.head.Number })
-	s.held = append(s.held, heldAnswer{h.head.From, h.head.Number, e})
+	is := heldNumber{h.head.From, h.head.Number}
+	s.held = slices.DeleteFunc(s.held, func(one heldWord) bool { return one.heldNumber == is })
+	if s.holds(h.head.From) >= heldMost {
+		s.beyond[h.head.From] = max(s.beyond[h.head.From], h.head.Number)
+		s.log.WarnContext(ctx, "a word is left at garam, since many of its device wait", "from", h.head.From, "number", h.head.Number)
+		return nil
+	}
+	s.held = append(s.held, heldWord{is, e})
 	if !acts {
 		return nil
 	}
 	return s.askMissing(ctx, h.d, h.head.From, h.head.Number-1)
 }
 
-// answerHeld takes the held answers that nothing stands before any more.
-// change is held.
+// answerHeld takes the held words that nothing stands before any more,
+// each once. change is held.
 func (s *service) answerHeld(ctx context.Context) error {
+	tried := map[heldNumber]bool{}
 	for at := 0; s.settled && at < len(s.held); {
 		d, err := s.active(ctx)
 		if err != nil {
 			return err
 		}
 		one := s.held[at]
+		if tried[one.heldNumber] {
+			at++
+			continue
+		}
 		peer, err := s.repository.Peer(ctx, d.Folder, one.from)
 		if err != nil {
 			return err
@@ -76,8 +107,15 @@ func (s *service) answerHeld(ctx context.Context) error {
 			continue
 		}
 		s.held = slices.Delete(s.held, at, at+1)
+		tried[one.heldNumber] = true
 		if err := s.receiveOne(ctx, one.envelope, true, true); err != nil {
 			return err
+		}
+		if last := s.beyond[one.from]; last > 0 && s.holds(one.from) == 0 {
+			delete(s.beyond, one.from)
+			if err := s.askMissing(ctx, d, one.from, last); err != nil {
+				return err
+			}
 		}
 		at = 0
 	}
@@ -134,7 +172,12 @@ func (s *service) receiveOne(ctx context.Context, e format.Envelope, acts, judge
 		s.took(ctx, d, h.head)
 		return s.answer(ctx, h, taken.ID, refusal)
 	}
-	return s.keepWord(ctx, h, taken.ID, refusal, acts)
+	err = s.keepWord(ctx, h, taken.ID, refusal, acts)
+	if errors.Is(err, errLater) {
+		s.log.InfoContext(ctx, "a word from another device waits", "word", h.word.Name)
+		return s.hold(ctx, h, e, acts)
+	}
+	return err
 }
 
 // keepWord stores a kept word with its receipt, and gives the receipt.
@@ -419,7 +462,7 @@ func (s *service) askMissing(ctx context.Context, d device, id format.Hash, last
 	}
 	peer.Marks.Known = max(peer.Marks.Known, last)
 	missing := slices.DeleteFunc(format.ReadNumbers(peer.Marks, rows).Missing(askAgain), func(number int64) bool {
-		return slices.ContainsFunc(s.held, func(one heldAnswer) bool { return one.from == id && one.number == number })
+		return slices.ContainsFunc(s.held, func(one heldWord) bool { return one.heldNumber == heldNumber{id, number} })
 	})
 	if len(missing) == 0 {
 		return nil

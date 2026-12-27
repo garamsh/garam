@@ -95,8 +95,11 @@ type service struct {
 	// waited was given, and settled says that it has.
 	deferred []format.Envelope
 	settled  bool
-	// held are the answers to cards that wait for what came before them.
-	held []heldAnswer
+	// held are the words that wait for what came before them or for what
+	// this PC does them with, and beyond the last number of each device
+	// that was one too many to hold.
+	held   []heldWord
+	beyond map[format.Hash]int64
 	// values are those that approvals of sends are for. A restart ends
 	// them.
 	values map[opened]sendValue
@@ -137,7 +140,7 @@ type Config struct {
 // before Run or a step of the person's.
 func NewService(c Config) Service {
 	s := &service{
-		values: map[opened]sendValue{}, sent: map[sentWord]bool{}, resent: map[format.Hash]time.Time{},
+		beyond: map[format.Hash]int64{}, values: map[opened]sendValue{}, sent: map[sentWord]bool{}, resent: map[format.Hash]time.Time{},
 		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub, notices: c.Notices,
 		now: c.Now, lookEvery: cmp.Or(c.LookEvery, lookEvery), log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
 	}
@@ -457,8 +460,13 @@ func (s *service) adopt(ctx context.Context, at Standing) (bool, error) {
 
 // unsure says whether garam may have done what err answers.
 func unsure(err error) bool {
+	return away(err) || errorx.IsKind(err, errorx.KindUnknown)
+}
+
+// away says whether what err answers may be there later.
+func away(err error) bool {
 	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
-		errorx.IsKind(err, errorx.KindUnavailable) || errorx.IsKind(err, errorx.KindUnknown)
+		errorx.IsKind(err, errorx.KindUnavailable)
 }
 
 // list makes the device of folder the one this PC is.

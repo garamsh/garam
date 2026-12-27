@@ -1779,6 +1779,12 @@ signs.
 
 - The interface 12 releases that carry decision 8, which `bot/`'s ADRs
   decide.
+- How a bot in the sandbox signs in to services and reaches a private
+  network. Nothing of it is built but the bot's own home folder and the
+  owner's sign-in in its browser.
+  [ADR-0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)
+  proposes logins of the bot's own and passages garam holds outside the
+  sandbox.
 
 ## Decisions this rests on
 

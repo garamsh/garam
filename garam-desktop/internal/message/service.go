@@ -708,6 +708,11 @@ func (s *service) quoting(ctx context.Context, m Message) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// A bot kept here is given nothing that began away, quoted either.
+	here, err := s.hereOf(ctx, m.Recipient, []Message{said})
+	if err != nil || len(here) == 0 {
+		return m.Body, err
+	}
 	own := said.Sender == m.Sender && said.Recipient == m.Recipient
 	answer := said.Sender == m.Recipient && said.Recipient == m.Sender
 	if !own && !answer {

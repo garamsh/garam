@@ -72,6 +72,37 @@ func TestDeliver_ABotKeptHereIsNotGivenAgainWhatBeganAway(t *testing.T) {
 	assert.NotContains(t, kept.Earlier, "answered to the phone")
 }
 
+// However much was said away since, what was said here is still given.
+func TestDeliver_ABotKeptHereIsGivenWhatWasSaidHereBeforeMuchSaidAway(t *testing.T) {
+	h := newHub(t)
+	h.turn(t, "mira", "said here first", "answered here")
+	for range 45 {
+		h.answer(t, h.away(t, "said on the phone"), "answered to the phone")
+	}
+	h.keptHere = "mira"
+
+	kept := h.turn(t, "mira", "and here", "yes")
+
+	assert.Contains(t, kept.Earlier, "said here first")
+	assert.NotContains(t, kept.Earlier, "phone")
+}
+
+func TestDeliver_ABotKeptHereIsNotQuotedWhatBeganAway(t *testing.T) {
+	h := newHub(t)
+	said := h.away(t, "said on the phone")
+	h.answer(t, said, "yes")
+	reply := func(body string) message.Given {
+		m, err := h.post(t, message.KindChat, participant.OwnerID, "mira", body, said.ID)
+		require.NoError(t, err)
+		return h.answer(t, m, "yes")
+	}
+	assert.Contains(t, reply("as long as isolated").Content, "said on the phone")
+
+	h.keptHere = "mira"
+
+	assert.NotContains(t, reply("and not").Content, "said on the phone")
+}
+
 // What a turn that began away sends begins away too, by a letter's wake,
 // a result and the owner's saying it again.
 func TestDeliver_WhatBeganAwayIsForASandboxAloneAsIsAllThatComesOfIt(t *testing.T) {

@@ -52,12 +52,8 @@ func (s *service) converse(ctx context.Context, task Task, given *Given) error {
 	if err != nil {
 		return err
 	}
-	// One more than is given says that there are more.
-	said, err := s.repository.Turns(ctx, task.Bot, task.Message.ID, maxEarlier+1)
+	said, err := s.turnsHere(ctx, task)
 	if err != nil {
-		return err
-	}
-	if said, err = s.hereOf(ctx, task.Bot, said); err != nil {
 		return err
 	}
 	now := "What the owner says now"
@@ -71,6 +67,22 @@ func (s *service) converse(ctx context.Context, task Task, given *Given) error {
 	}
 	given.Conversation, given.Earlier = name, earlier
 	return nil
+}
+
+// turnsHere are the turns before task that its bot is given, the latest
+// first: one more than is given where there are more, which says so.
+func (s *service) turnsHere(ctx context.Context, task Task) ([]Message, error) {
+	for limit := maxEarlier + 1; ; limit *= 2 {
+		said, err := s.repository.Turns(ctx, task.Bot, task.Message.ID, limit)
+		if err != nil {
+			return nil, err
+		}
+		all := len(said) < limit
+		here, err := s.hereOf(ctx, task.Bot, said)
+		if err != nil || all || len(here) > maxEarlier {
+			return here, err
+		}
+	}
 }
 
 // hereOf is said without what began away from this PC, where bot is

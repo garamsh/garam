@@ -61,8 +61,8 @@ lint: vet-cross vet-remote
 	$(go-tidy-check)
 
 # Remote use is built only with this tag, which no release is built
-# with. The files under it are vetted here, since nothing else in the
-# gate compiles them.
+# with. The files under it are vetted here and tested by test, since
+# nothing else in the gate compiles them.
 REMOTE_TAG := garam_remote
 vet-remote:
 	go vet -tags $(REMOTE_TAG) ./cmd/garam-desktop
@@ -82,6 +82,7 @@ vet-cross:
 test:
 	$(go-test)
 	@go test -count=1 ./internal/participant/
+	go test -tags $(REMOTE_TAG) ./cmd/garam-desktop
 
 # The page is built first: the core embeds frontend/dist.
 build:
@@ -152,6 +153,8 @@ package-build: package-deps
 REMOTE_MARKS := garam-remote-switched-on internal/remote/pkexec. internal/remote/keyring.
 check-release:
 	go build -tags 'production $(REMOTE_TAG)' -trimpath -buildvcs=false -ldflags='-w -s' -o $(OUT)/with-remote ./cmd/garam-desktop
+	@test -f $(OUT)/garam-desktop \
+		|| { echo "check-release: there is no release build at $(OUT)/garam-desktop to read" >&2; exit 1; }
 	@for mark in $(REMOTE_MARKS); do \
 		grep -aqF "$$mark" $(OUT)/with-remote \
 			|| { echo "check-release: the build with $(REMOTE_TAG) holds no $$mark, so this check proves nothing" >&2; exit 1; }; \

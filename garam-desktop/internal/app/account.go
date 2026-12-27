@@ -172,9 +172,19 @@ func (s *AccountService) SignOut(ctx context.Context) error {
 	s.gate.Reset()
 	s.speech.Reset()
 	if gone {
-		forgotten = errors.Join(forgotten, s.left(ctx))
+		if err == nil || s.ended(ctx) {
+			forgotten = errors.Join(forgotten, s.left(ctx))
+		}
 	}
 	return errors.Join(err, forgotten)
+}
+
+// ended says whether the session is known to be over, which one in a
+// locked keyring is not. What a person leaves behind is deleted only
+// then: it does not come back.
+func (s *AccountService) ended(ctx context.Context) bool {
+	_, err := s.client.ReadSignedIn(ctx)
+	return err == nil && !s.client.HasSession(ctx)
 }
 
 func (s *AccountService) left(ctx context.Context) error {
@@ -222,7 +232,7 @@ func (s *AccountService) DisconnectDevice(ctx context.Context) (Disconnected, er
 	if s.hooks.Disconnected != nil && !s.client.SignedIn(ctx) {
 		forgotten = errors.Join(forgotten, s.hooks.Disconnected(ctx))
 	}
-	if !s.client.SignedIn(ctx) {
+	if s.ended(ctx) {
 		forgotten = errors.Join(forgotten, s.left(ctx))
 	}
 	if s.client.SignedIn(ctx) {

@@ -307,6 +307,19 @@ func (s *Session) Person() (string, error) {
 	return person, err
 }
 
+// KnownAs keeps person as who is signed in, where the sign-in did not
+// keep it and garam has since named them.
+func (s *Session) KnownAs(person string) error {
+	return s.Store.Update(func(f *File) (bool, error) {
+		e := f.Endpoints[s.Endpoint]
+		if e == nil || e.RefreshToken == "" || e.Person != "" || person == "" {
+			return false, nil
+		}
+		e.Person = person
+		return true, nil
+	})
+}
+
 // Org is the organization the CLI's `garam orgs use` saved for the
 // endpoint, empty where none is.
 func (s *Session) Org() (string, error) {

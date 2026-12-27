@@ -253,11 +253,17 @@ The app around them is [desktop-app.md](./desktop-app.md).
   - **The person is asked through polkit,** by `pkexec/`: an
     administrator's password, for every step that reads the approval
     key. Where the question is closed or refused, or there is nothing to
-    ask with, the step does not happen.
+    ask with, the step does not happen, and an app run as the
+    administrator is refused without asking. A passed question does not
+    show that a password was typed just then: polkit may keep an
+    earlier answer, and the owner's own polkit rules can allow it
+    always, which the app does not prevent.
   - **Signing out or disconnecting deletes this PC's keys and list,**
-    with no password asked. A sign-in that garam ended deletes nothing,
-    and what is kept of one person's devices is told to no other who is
-    signed in, also offline.
+    with no password asked, once the session is known to be over: one
+    behind a locked keyring is not. A sign-in that garam ended deletes
+    nothing, and nothing kept of one person's devices is told, changed
+    or sent for while another is signed in, also offline. A sign-in that
+    kept nobody's name has it from garam once garam names the account.
   - **A desktop notification of what a device did is raised past the
     person's settings** for notifications.
   - **The three private keys are in the keyring alone,** under

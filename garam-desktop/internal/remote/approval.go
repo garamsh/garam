@@ -104,6 +104,9 @@ func (s *service) Approve(ctx context.Context, adds format.Kind, way format.Way)
 	if err := s.ready(ctx); err != nil {
 		return Approval{}, err
 	}
+	if err := s.known(ctx); err != nil {
+		return Approval{}, err
+	}
 	s.drop()
 	d, err := s.newest(ctx)
 	if err != nil {
@@ -116,7 +119,7 @@ func (s *service) Approve(ctx context.Context, adds format.Kind, way format.Way)
 		return Approval{}, err
 	}
 	as := format.AsListed{List: d.list, Device: self, Identity: identity, Adds: adds}
-	a := &approving{view: Approval{Side: SideListed, Way: way}}
+	a := &approving{account: d.Account, view: Approval{Side: SideListed, Way: way}}
 	if way == format.WayQR {
 		err = s.showAsListed(a, as)
 	} else {
@@ -200,6 +203,9 @@ func (s *service) Join(ctx context.Context, name string, role format.Role) (Appr
 	if err := s.ready(ctx); err != nil {
 		return Approval{}, err
 	}
+	if err := s.known(ctx); err != nil {
+		return Approval{}, err
+	}
 	act := Act{Kind: ActJoin}
 	leaves, err := s.leaves(ctx)
 	if err != nil {
@@ -236,7 +242,7 @@ func (s *service) join(ctx context.Context, name string, role format.Role, confi
 		return nil, ErrBegun
 	}
 	d, err := s.load(ctx)
-	if err != nil && !errors.Is(err, ErrOff) {
+	if err != nil && !none(err) {
 		return nil, err
 	}
 	if err == nil && at.List != nil && d.Account == at.Account && d.list.ID() == at.List.ID {
@@ -351,7 +357,7 @@ func (s *service) viewOf(a *approving) Approval { return s.show(a, func(*Approva
 
 // Approval implements Service.
 func (s *service) Approval() *Approval {
-	a := s.current()
+	a := s.ours()
 	if a == nil {
 		return nil
 	}
@@ -363,6 +369,27 @@ func (s *service) current() *approving {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.approving
+}
+
+// ours is the approval of who is signed in, nil where there is none of
+// theirs.
+func (s *service) ours() *approving {
+	a := s.current()
+	if a == nil {
+		return nil
+	}
+	if own, err := s.own(a.account); err != nil || !own {
+		return nil
+	}
+	return a
+}
+
+// forgetApproval ends the approval there is and tells of it no more.
+func (s *service) forgetApproval() {
+	s.drop()
+	s.mu.Lock()
+	s.approving = nil
+	s.mu.Unlock()
 }
 
 // start has a followed until it is done or over, also after the call
@@ -501,7 +528,7 @@ func (s *service) CancelApproval(context.Context) error {
 
 // TypeNumber implements Service.
 func (s *service) TypeNumber(ctx context.Context, number string) (Approval, error) {
-	a := s.current()
+	a := s.ours()
 	if a == nil {
 		return Approval{}, ErrNoApproval
 	}
@@ -534,7 +561,7 @@ func (s *service) TypeNumber(ctx context.Context, number string) (Approval, erro
 
 // ConfirmApproval implements Service.
 func (s *service) ConfirmApproval(ctx context.Context) (Approval, error) {
-	a := s.current()
+	a := s.ours()
 	if a == nil {
 		return Approval{}, ErrNoApproval
 	}

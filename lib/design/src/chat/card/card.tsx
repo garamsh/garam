@@ -1,7 +1,7 @@
 import { CheckIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { Button } from "../../ui/button";
 import { Textarea } from "../../ui/textarea";
 import { type Card, type CardAnswer, type CardPort, chosen } from "./port";

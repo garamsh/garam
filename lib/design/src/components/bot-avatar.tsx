@@ -26,7 +26,7 @@ import {
   type BotLook,
   type BotTool,
 } from "../lib/bot-look";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 
 type Image = typeof indigo;
 

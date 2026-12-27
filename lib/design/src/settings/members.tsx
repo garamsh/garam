@@ -2,7 +2,7 @@ import { EllipsisIcon, SearchIcon, UserIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import { Button } from "../ui/button";
 import {

@@ -49,7 +49,7 @@ import {
   takeHanded,
 } from "@garam/design/hooks/use-handed";
 import { forgetHeld, useHeldScroll } from "@garam/design/hooks/use-held";
-import { cn } from "@garam/design/lib/utils";
+import { cn } from "@garam/design/lib/class-names";
 import { MenuEntry } from "@garam/design/menu/entry";
 import { MenuProvider } from "@garam/design/menu/env";
 import { Button } from "@garam/design/ui/button";

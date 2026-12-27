@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { useEnv } from "./env";
 import { MENU_WIDTH, MENU_WIDTH_COOKIE, menuWidth } from "./width";
 

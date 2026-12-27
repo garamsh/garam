@@ -13,7 +13,7 @@ import {
   SettingsSwitch,
   SettingsTile,
 } from "../settings/frame";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { INK } from "../seats/dialog";
 import {
   Breadcrumb,

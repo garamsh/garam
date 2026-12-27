@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { INK } from "../seats/dialog";
 import { Button } from "../ui/button";
 import {

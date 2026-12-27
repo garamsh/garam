@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { cn } from "../../../lib/utils";
+import { cn } from "../../../lib/class-names";
 import type { FileViewProps } from "../registry";
 import { Rest, useStart } from "./start";
 

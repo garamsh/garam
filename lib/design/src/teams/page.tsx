@@ -14,7 +14,7 @@ import { PAGE_TAB, PAGE_TABS } from "../components/page-tabs";
 import { ChevronLeftIcon } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { useLongPress } from "../hooks/use-long-press";
 import { openMore } from "./context-menu";
 import { useEnv } from "./env";

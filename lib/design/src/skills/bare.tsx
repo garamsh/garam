@@ -1,5 +1,5 @@
 import { lineDiff } from "../lib/line-diff";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { useEnv } from "./env";
 
 // A part of what the bots are given, as bare text. Against the version

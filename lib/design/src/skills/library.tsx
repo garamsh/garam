@@ -9,7 +9,7 @@ import { type ReactNode, useCallback, useId, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
 import { ScreenHead } from "../components/screen-head";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import {
   SettingsButton,
   SettingsEmpty,

@@ -1,7 +1,7 @@
 import { ArrowUpRightIcon, FileIcon, GripVerticalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { Editable } from "../editor/editable";
 import {
   ago,
@@ -21,7 +21,7 @@ import { ValueText } from "../props/value-text";
 import { ScrollRow } from "../page/scroll-row";
 import type { Page } from "../port/model";
 import type { CollectionActions, ViewProps } from "./actions";
-import { lineClass, NewRow, useDropLine } from "./shared";
+import { lineClass, NewRow, useDropLine } from "./rows";
 import { RowMenu } from "./row-menu";
 import { useTitle } from "./use-title";
 

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { cn } from "../lib/utils"
+import { cn } from "../lib/class-names"
 import { keepForToasts } from "./toast"
 import { Dialog as DialogPrimitive } from "radix-ui"
 

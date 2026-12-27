@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { EmptyPane } from "../../components/empty-pane";
 import { Rows } from "../../components/rows-loading";
 import { ScreenAction, ScreenHead } from "../../components/screen-head";
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { Button } from "../../ui/button";
 import { daysBefore, edited, saysYear } from "./edited";
 

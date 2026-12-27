@@ -1,6 +1,6 @@
 import { CheckIcon } from "lucide-react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { PersonChip, useEnv, useT } from "../env/env";
 import type { PropDef, Span, Value } from "../port/model";
 import { isSpan, peopleOf } from "./kinds";

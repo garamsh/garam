@@ -7,7 +7,7 @@ import {
   useContext,
 } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { BotBlock, type BotBlockActions } from "../bot/bot-block";
 import { plain } from "../editor/blocks";
 import { safeHref } from "../editor/caret";

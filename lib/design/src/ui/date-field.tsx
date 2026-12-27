@@ -3,7 +3,7 @@
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 

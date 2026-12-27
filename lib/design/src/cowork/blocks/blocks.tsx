@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import { linkTo } from "../../lib/references";
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { BotCursorTag } from "../bot/cursor-tag";
 import {
   type People,

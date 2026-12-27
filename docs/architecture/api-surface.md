@@ -173,6 +173,12 @@ minutes to ask for the account's deletion, to refuse who is the one
 active owner of an organization, and to be the one route beside signing
 out that a session of an account so asked for reaches
 ([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)).
+`/v1/me/sign-ins` is to list an account's ways to sign in and to add one
+and take one off, for a session signed in within ten minutes. A
+provider's sign-in that makes no account at once is to be held for its
+browser, and `/v1/auth/held` reads it and makes the account with no
+credential but the cookie that names it
+([ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)).
 An account is to be made only for a person who confirmed they are of the
 age it takes: a password registration, a code with a name and a
 provider's first sign-in each carry `ageConfirmed`, and the server
@@ -1266,6 +1272,9 @@ document owes an update.
   of an account
 - [ADR-0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)
   — not built: two routes make an email account and replace its password
+- [ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)
+  — ways to sign in are added by proof of both sides, and a sign-in with
+  no account yet is held
 - [ADR-0339](./adr/0339-a-process-exports-traces-over-otlp-only-where-the-standard-environment-names-an-endpoint-and-a-stored-message-carries-its-traceparent.md)
   — a stored message carries the `traceparent` of the request that
   stored it as `Message.traceparent`; traces are exported only where

@@ -137,6 +137,17 @@ contents:
     dst: /usr/share/polkit-1/actions/sh.garam.update.policy
     file_info:
       mode: 0644
+  # The program and the polkit action under which the app asks for the
+  # password before it changes the devices of remote use (ADR-0447). Where
+  # a PC's package is older than they are, the app asks by pkexec alone.
+  - src: packaging/polkit/garam-confirm
+    dst: /usr/lib/garam/garam-confirm
+    file_info:
+      mode: 0755
+  - src: packaging/polkit/sh.garam.remote.policy
+    dst: /usr/share/polkit-1/actions/sh.garam.remote.policy
+    file_info:
+      mode: 0644
   - src: packaging/out/garam-bot/tmpfiles/garam-bot.conf
     dst: /usr/lib/tmpfiles.d/garam-bot.conf
     file_info:

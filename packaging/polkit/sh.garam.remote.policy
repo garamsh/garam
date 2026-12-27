@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- The action under which pkexec runs "garam-confirm", which does nothing: the app asks for the password this way
+     before it changes which devices reach this computer's bots (ADR-0447 section 1.3). The result is not kept, so
+     each change asks again. -->
+<policyconfig>
+  <vendor>garam</vendor>
+  <vendor_url>https://garam.sh</vendor_url>
+  <action id="sh.garam.remote.confirm">
+    <description>Change the devices that reach the bots on this computer</description>
+    <description xml:lang="ko">이 컴퓨터의 봇에 닿는 기기 바꾸기</description>
+    <message>Authentication is required to change which devices can talk with the bots on this computer from elsewhere</message>
+    <message xml:lang="ko">다른 곳에서 이 컴퓨터의 봇과 대화할 수 있는 기기를 바꾸려면 인증이 필요합니다</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/garam/garam-confirm</annotate>
+  </action>
+</policyconfig>

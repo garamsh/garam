@@ -33,11 +33,15 @@ $(VERBS):
 		echo "$@: $$m"; $(MAKE) --no-print-directory -C $$m $@ || failed="$$failed $$m"; \
 	done; test -z "$$failed" || { echo "$@: failed in$$failed" >&2; exit 1; }
 
-# lint-changed lints the Go packages a change since origin/dev reaches,
-# in every module of go.work, for a quick look; `lint` covers them all.
+# lint-changed lints the Go packages changed since origin/dev, in every
+# module of go.work, for a quick look; `lint` covers them all. A module
+# with no Makefile is linted by the one above it.
 .PHONY: lint-changed
 lint-changed:
-	@tooling/ci/lint-changed.sh
+	@failed=; for dir in $$(go list -m -f '{{.Dir}}'); do \
+		test -f "$$dir/Makefile" || continue; \
+		$(MAKE) --no-print-directory -C "$$dir" lint-changed || failed="$$failed $${dir#$(CURDIR)/}"; \
+	done; test -z "$$failed" || { echo "lint-changed: failed in$$failed" >&2; exit 1; }
 
 # affected prints the modules a change since BASE can affect, each with
 # its reason; tooling/ci/affected.sh states how it chooses. CI runs the

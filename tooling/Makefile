@@ -59,8 +59,7 @@ lint: check-case-names check-names
 # tooling/release-purge-test.sh, tooling/browser-pin-test.sh (ADR-0368),
 # tooling/skills-catalog-publish-test.sh (ADR-0431),
 # tooling/registry-config-test.sh (ADR-0232),
-# tooling/ci/affected-test.sh (#1661),
-# tooling/ci/lint-changed-test.sh and
+# tooling/ci/affected-test.sh (#1661) and
 # tooling/ci/warm-test.sh.
 test:
 	$(go-test)
@@ -74,7 +73,6 @@ test:
 	@cd $(REPO_ROOT) && tooling/browser-pin-test.sh
 	@cd $(REPO_ROOT) && tooling/registry-config-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/affected-test.sh
-	@cd $(REPO_ROOT) && tooling/ci/lint-changed-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/warm-test.sh
 
 # Every compose file git knows, a new one not yet committed included.

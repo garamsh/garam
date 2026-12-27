@@ -45,6 +45,8 @@ on your PC, and your bots can read it.
 | An API key | **Settings › Secrets**, add a secret of kind **Model key**, and give it to the bot. It takes an API key, not an OAuth token. |
 | A Microsoft Foundry resource | See below. |
 
+- Codex signs in in your browser. **Use a code instead** is there if
+  that does not work.
 - A Console login may ask you to sign in again when it renews, where
   the provider gives no name for the account's owner.
 - **+** adds another account of an engine, and each bot's profile shows
@@ -107,6 +109,9 @@ Cowork holds your own pages and, in an organization, its pages.
   the organization and its rules. It changes nothing.
 - **A bot's own permissions** (its profile) say which sites it can reach
   and who can reach it.
+- **A site inside your network.** Where a secret or a service of a bot
+  goes to one, you confirm its address: the bot sends to that address
+  alone, and you are asked again if it changes.
 - **In the console,** an administrator writes the rules under
   **Permissions › Create policy**. A policy says who, can do what,
   where and when, and either allows or blocks; block wins over allow.

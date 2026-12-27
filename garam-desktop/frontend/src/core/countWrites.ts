@@ -1,6 +1,7 @@
 import { fillHands } from "@garam/design/hooks/use-handed";
 
 import type { Calls } from "./place";
+import { plain } from "./unreached";
 
 // What an object of the core answers that is no write in hand: its name
 // alone, or the same of the object it is or answers.
@@ -23,7 +24,9 @@ const isPromise = (value: object): value is PromiseLike<unknown> =>
 // `whole` whose every write counts as in hand until it is answered
 // (handsFull), wherever in it the write is: only this window learns
 // how it ends. A call `uncounted` does not name is taken for a write,
-// so that one forgotten there holds a change and loses nothing.
+// so that one forgotten there holds a change and loses nothing. Every
+// call passes here, so here too an error of a server not reached is put
+// in words (plain) before a screen sees it.
 export function countWrites<T extends object>(
   whole: T,
   uncounted: Uncounted<T>,
@@ -49,6 +52,8 @@ export function countWrites<T extends object>(
     if (!isObject(given)) return given;
     if (!isPromise(given))
       return counted(given, isObject(inner) ? { ...inner } : {});
+    // Attached before the screen's own, so it runs first.
+    given.then(undefined, plain);
     if (inner === true) return given;
     const write = {};
     fillHands(write, true);

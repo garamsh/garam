@@ -22,7 +22,7 @@ export const coworkWordsEn: Record<Word, string> = {
   "kind.people": "People",
   "kind.relation": "Relation",
   "kind.unknown": "Unknown",
-  "draft.kept": "Kept on this computer",
+  "draft.kept": "On this computer",
   "draft.full": "Too large to keep on this computer",
   "draft.off": "Not kept on this computer",
   "draft.left": "Writing that has no place on this page",

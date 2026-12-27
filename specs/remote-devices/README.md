@@ -20,6 +20,7 @@ Status: **Draft, v0.1.0** (not yet tagged). See [CHANGELOG.md](CHANGELOG.md).
 | [spec.md](spec.md) | The normative text |
 | [words.schema.json](words.schema.json) | The shape of every word, normative |
 | [vectors/](vectors/README.md) | Test vectors: what is taken and what is refused, for every language |
+| [vectors.go](vectors.go) | The vectors as a Go module without dependencies, `github.com/garamsh/garam/specs/remote-devices`, so that tests in Go can take them at a pinned version |
 | [conformance.md](conformance.md) | Checkable statements per role |
 | [references.md](references.md) | Sources, with URL, title, status and the date checked |
 | [CHANGELOG.md](CHANGELOG.md) | Versions |

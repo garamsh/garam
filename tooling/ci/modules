@@ -29,11 +29,14 @@ lib/errorx
 lib/grn
 # A workspace plugin's versions read from its OCI registry (#3055).
 lib/pluginregistry
+# The test vectors of what an owner's devices exchange, a Go module so
+# garam-server's tests take them by version (ADR-0459).
+specs/remote-devices
 # The Go client generates from api/openapi.yaml and api/machine.yaml.
 lib/platform-sdk-go api
 # What an owner's devices sign and seal, held to the vectors of its
 # specification (ADR-0459).
-lib/remote
+lib/remote specs/remote-devices
 # The sign-in the CLI and the desktop app share (ADR-0202).
 lib/session
 # The rules of a skill's text (ADR-0431).

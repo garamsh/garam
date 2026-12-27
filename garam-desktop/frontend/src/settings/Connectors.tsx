@@ -61,7 +61,7 @@ export const unanswered = (
     case ConnectorState.ConnectorSignInAgain:
       return t("connectors.signInAgain");
     case ConnectorState.ConnectorNoAnswer:
-      return t("connectors.noAnswer", { detail: answer.detail });
+      return t("connectors.noAnswer", { detail: message(answer.detail, t) });
     case ConnectorState.ConnectorDone:
       return "";
     default:
@@ -666,7 +666,12 @@ function SignInWaiting({
         );
         return;
       case SignInState.SignInFailed:
-        end(t("connectors.signInFailed", { service, reason: progress.detail }));
+        end(
+          t("connectors.signInFailed", {
+            service,
+            reason: message(progress.detail, t),
+          }),
+        );
         return;
       default: {
         const ending = ENDINGS[progress.state];

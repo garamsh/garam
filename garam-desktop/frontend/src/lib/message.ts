@@ -1,3 +1,4 @@
+import { unreached } from "../core/unreached";
 import { translate } from "../i18n";
 import { en, type Word } from "../messages.en";
 
@@ -23,8 +24,9 @@ export const codeOf = (error: unknown) => {
 // What a failed call to the core says. A coded error is worded in the
 // language t speaks, where the page has words for its code; a panic is
 // a defect, which the core logs and the person cannot act on in its own
-// words, so the page words it itself. t defaults to English where a
-// screen passes none. What else the core returned is its own text.
+// words, so the page words it itself, and so with a server not reached.
+// t defaults to English where a screen passes none. What else the core
+// returned is its own text.
 export const message = (
   error: unknown,
   t: (word: Word, values?: Record<string, string>) => string = (word, values) =>
@@ -34,5 +36,6 @@ export const message = (
   const word = coded && `error.${coded.code}`;
   if (coded && word && word in en) return t(word as Word, coded.params);
   const text = error instanceof Error ? error.message : String(error);
-  return panicked.test(text) ? t("error.internal") : text;
+  if (panicked.test(text)) return t("error.internal");
+  return unreached(text, t) ?? text;
 };

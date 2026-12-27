@@ -232,6 +232,12 @@ so on each screen.
   out. No screen starts it yet,
   the phone does not replace its own keys, and no screen reads the lists
   the PC confirms.
+- **The lists are put together from each PC's `view` words**
+  (`lib/host/link/views.dart`), held in memory and asked for whole as the
+  phone connects. While a screen watches them each PC is told every 30
+  seconds. A view with a page missing deletes nothing. A space the PC
+  does not say is shown as none, never as the owner's own. Nothing
+  starts it yet.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from

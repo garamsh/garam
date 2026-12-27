@@ -13,6 +13,7 @@ class SpaceMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (space is SpaceNotKnown) return const SizedBox.shrink();
     final foreground = paletteOf(context).foreground;
     final (letter, tint) = switch (space) {
       Personal() => (
@@ -23,6 +24,7 @@ class SpaceMark extends StatelessWidget {
         name.characters.first,
         SpaceMarkMeasures.organizationTint,
       ),
+      SpaceNotKnown() => throw StateError('drawn above'),
     };
     return Container(
       width: SpaceMarkMeasures.side,

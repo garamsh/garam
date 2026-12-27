@@ -68,6 +68,8 @@ class _Names extends StatelessWidget {
             switch (chat.space) {
               Personal() => words.personalSpace,
               Organization(:final name) => name,
+              // The PC it runs on stands where its space is not known.
+              SpaceNotKnown() => chat.pc,
             },
           )
         : (

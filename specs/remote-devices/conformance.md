@@ -93,6 +93,8 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **VWR-7.** Words that `undelivered` names are set apart before anything is deleted, also with `all`.
 - **VWR-8.** An item of an unknown kind is passed over alone, and the rest of its list is read.
 - **VWR-9.** An entry whose text is cut has no button.
+- **VWR-10.** A `send.value` without `recipientSpace`, and one whose space is of a kind that is not known, is shown as going to a space that is not known, and never as to the owner's own. The name beside an unknown kind is not shown.
+- **VWR-11.** An organization named as the viewer names the owner's own space is told apart from it.
 
 ## Relay (REL)
 

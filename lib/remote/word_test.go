@@ -31,7 +31,7 @@ func said(t *testing.T) []struct {
 	c := newCast(t, 15)
 	hash, id := c.browser.id(), remote.NewRandomID()
 	entry := remote.WaitingEntry{
-		ID: "k1", Kind: "send", Bot: "b1", Chat: "c1", Space: "Home", Sender: &remote.Sender{Name: "Grace"}, Title: "Reply", Text: "May I send this?", TextBytes: 90,
+		ID: "k1", Kind: "send", Bot: "b1", Chat: "c1", Space: &remote.Space{Kind: remote.SpaceOrganization, Name: "Acme"}, Sender: &remote.Sender{Name: "Grace"}, Title: "Reply", Text: "May I send this?", TextBytes: 90,
 		Buttons: []remote.Button{{Const: "allow_once", Title: "Send", Note: "once"}},
 		Facts:   []remote.Fact{{Name: "to", Value: "Ada", Of: "allow_once"}}, Digest: "0f1e", At: now, State: "answered",
 		Here: true, Answer: &remote.EntryAnswer{Action: "accept", Pick: "allow_once", At: now, Device: "Phone"},
@@ -74,7 +74,7 @@ func said(t *testing.T) []struct {
 		{remote.SayListConfirmed, remote.ListConfirmedData{Entry: hash}},
 		{remote.SayTakenBack, nil},
 		{remote.SayView, remote.ViewData{
-			Number: 3, Whole: true, Page: 1, Pages: 1, At: now, Bots: []remote.Bot{{ID: "b1", Name: "Ada", Look: "blue", State: "online", Space: "Home"}},
+			Number: 3, Whole: true, Page: 1, Pages: 1, At: now, Bots: []remote.Bot{{ID: "b1", Name: "Ada", Look: "blue", State: "online", Space: &remote.Space{Kind: remote.SpacePersonal}}},
 			Chats:   []remote.Chat{{ID: "c1", Title: "Plans", Bots: []string{"b1"}, Change: 4, Archived: true, Last: &remote.Preview{Text: "Hi", At: now}}},
 			Entries: []remote.WaitingEntry{entry}, EntriesTotal: ptr(int64(0)), Works: []remote.Work{work}, WorksTotal: ptr(int64(1)),
 			Have: []remote.ItemRef{{Kind: "chat", ID: "c1"}}, Gone: []remote.ItemRef{{Kind: "card", ID: "k0"}},
@@ -88,7 +88,7 @@ func said(t *testing.T) []struct {
 		}}}},
 		{remote.SaySteps, remote.StepsData{Work: "m1"}},
 		{remote.SayWorkStopped, remote.WorkStopData{Work: "m1"}},
-		{remote.SaySendValue, remote.SendValueData{Card: "k1", Digest: "0f1e", Value: hash, Recipient: "Ada", RecipientSpace: "Acme", Text: "Hello", Facts: entry.Facts, Buttons: []string{remote.ButtonAllowOnce, remote.ButtonRejectOnce}}},
+		{remote.SaySendValue, remote.SendValueData{Card: "k1", Digest: "0f1e", Value: hash, Recipient: "Ada", RecipientSpace: &remote.Space{Kind: remote.SpaceOrganization, Name: "Acme"}, Text: "Hello", Facts: entry.Facts, Buttons: []string{remote.ButtonAllowOnce, remote.ButtonRejectOnce}}},
 		{remote.SaySendValue, remote.SendValueData{Card: "k1", Digest: "0f1e", Value: hash}},
 		{remote.SaySendResult, remote.SendResultData{Entry: entry}},
 		{remote.SayRefused, remote.RefusedData{Reason: remote.ReasonAnswerOnHost}},
@@ -185,6 +185,17 @@ func TestWord_Vectors(t *testing.T) {
 	data("a question for nothing", "resend", "", `,"data":{}`)
 	data("an old key without the new document", "resend", "", `,"data":{"oldKey":1}`)
 	data("a message without its text", "chat.page", "", `,"data":{"chat":"c1","change":1,"items":[{"place":1,"change":1,"id":"m1","from":"owner","at":1}],"more":false}`)
+	value := `,"data":{"card":"k1","digest":"d","value":"` + strings.Repeat("A", 43) + `","recipient":"Ada","text":"Hi","buttons":[]`
+	space := func(is string) string { return value + `,"recipientSpace":` + is + `}` }
+	taken("a send to a space that is not known", `{"word":"send.value",`+id+answer+`,"received":0,"oldest":1`+value+`}}`)
+	taken("a send to the owner's own space", `{"word":"send.value",`+id+answer+`,"received":0,"oldest":1`+space(`{"kind":"personal"}`)+`}`)
+	taken("a send to an organization named as the owner's own space may be", `{"word":"send.value",`+id+answer+`,"received":0,"oldest":1`+space(`{"kind":"organization","name":"Personal"}`)+`}`)
+	taken("a space of a kind nobody knows, whose name is not shown", `{"word":"send.value",`+id+answer+`,"received":0,"oldest":1`+space(`{"kind":"team","name":"Personal"}`)+`}`)
+	data("a space without its kind", "send.value", answer, space(`{"name":"Acme"}`))
+	data("an organization without its name", "send.value", answer, space(`{"kind":"organization"}`))
+	data("an organization with an empty name", "send.value", answer, space(`{"kind":"organization","name":""}`))
+	data("the owner's own space with a name", "send.value", answer, space(`{"kind":"personal","name":"Acme"}`))
+	data("a space that is a text", "send.value", answer, space(`"Acme"`))
 	data("half of a passkey's approval", "send.answer", "", `,"data":{"card":"k1","digest":"d","button":"allow_once","value":"`+strings.Repeat("A", 43)+`","approval":{"clientDataJSON":"e30","signature":"AAAA"}}`)
 	refused("cut", `{"word":"ack",`+id, "word")
 
@@ -226,6 +237,15 @@ func TestWord_Vectors(t *testing.T) {
 			require.NoError(t, err)
 			require.JSONEq(t, string(got.Data), string(written))
 		})
+	}
+	for text, want := range map[string]remote.Space{
+		`{"kind":"personal"}`:                   {Kind: remote.SpacePersonal},
+		`{"kind":"organization","name":"Acme"}`: {Kind: remote.SpaceOrganization, Name: "Acme"},
+		`{"kind":"team","name":"Personal"}`:     {Kind: "team"},
+	} {
+		var got remote.Space
+		require.NoError(t, json.Unmarshal([]byte(text), &got))
+		require.Equal(t, want, got)
 	}
 	require.ErrorIs(t, remote.Word{Data: []byte("null")}.Read(&remote.ErasedData{}), remote.ErrWord)
 	require.ErrorIs(t, remote.Word{Data: []byte(`{"number":"1"}`)}.Read(&remote.ErasedData{}), remote.ErrWord)

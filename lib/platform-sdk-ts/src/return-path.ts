@@ -7,9 +7,9 @@
  * authorization request, which every way in lands on once a session
  * exists (ADR-0340).
  *
- * Both arrive in a URL anyone can write, so only a path on the console
- * is taken as `next`, and only the issuer's authorization request as
- * `continue`. Anything else — another origin, a protocol-relative
+ * Both arrive in a URL anyone can write, so only a path on the console,
+ * or the site's page of a person's ways to sign in (ADR-0462), is taken
+ * as `next`, and only the issuer's authorization request as `continue`. Anything else — another origin, a protocol-relative
  * `//host`, a backslash a browser reads as a slash, a path hidden
  * behind percent-encoding — is dropped, and the caller lands where it
  * would have without one.
@@ -44,6 +44,12 @@ const INVITATION_PATH = /^\/console\/invitations\/([^/?#]+)$/;
 /** The bound on a return path, in UTF-8 bytes, as the backend counts. */
 const MAX_RETURN_PATH_BYTES = 2048;
 
+/**
+ * The site's page where a person adds a way to sign in and takes one off,
+ * which sends them to sign in again and back (ADR-0462).
+ */
+export const SIGN_IN_METHODS_PATH = "/sign-in-methods";
+
 /** Where a sign-in lands when it carries no return path. */
 export const DEFAULT_RETURN_PATH = "/console";
 
@@ -70,14 +76,27 @@ export function safeContinuePath(value: unknown): string | null {
 }
 
 /**
+ * `value` as the site's page of a person's ways to sign in, with or
+ * without a query, or null where it is not that page.
+ */
+export function safeSignInMethodsPath(value: unknown): string | null {
+  const path = safePath(value);
+  return path?.split("?", 1)[0] === SIGN_IN_METHODS_PATH ? path : null;
+}
+
+/**
  * `value` as where a sign-in lands: the authorization request it
- * continues to, or a console path. garam-server's
+ * continues to, a console path, or the page of the ways to sign in. garam-server's
  * `platform/internal/api/return_path.go` holds the same rule for the
  * provider sign-in, and `api/return-path-vectors.json` is the table
  * both are tested against.
  */
 export function safeLandingPath(value: unknown): string | null {
-  return safeContinuePath(value) ?? safeReturnPath(value);
+  return (
+    safeContinuePath(value) ??
+    safeReturnPath(value) ??
+    safeSignInMethodsPath(value)
+  );
 }
 
 /**

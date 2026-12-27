@@ -8,6 +8,7 @@ import {
   safeContinuePath,
   safeLandingPath,
   safeReturnPath,
+  safeSignInMethodsPath,
   withReturnPath,
 } from "../return-path";
 
@@ -16,7 +17,8 @@ import {
  * (garam-server's `platform/internal/api/auth_return_path_test.go`),
  * so a path one rule accepts and the other drops fails on one side. An
  * `authorize` vector is accepted as an authorization request and not
- * as a console path. A `goOnly` vector is raw bytes a JavaScript
+ * as a console path, and a `methods` one as the page of the ways to
+ * sign in alone. A `goOnly` vector is raw bytes a JavaScript
  * string cannot hold.
  */
 const VECTORS: {
@@ -24,6 +26,7 @@ const VECTORS: {
   input?: string;
   accepted: boolean;
   authorize?: boolean;
+  methods?: boolean;
   goOnly?: boolean;
 }[] = JSON.parse(
   readFileSync(
@@ -64,8 +67,10 @@ describe("safeContinuePath", () => {
 describe("safeReturnPath", () => {
   it.each(SHARED)(
     "takes only a console path: $name",
-    ({ input, accepted, authorize }) => {
-      expect(safeReturnPath(input)).toBe(accepted && !authorize ? input : null);
+    ({ input, accepted, authorize, methods }) => {
+      expect(safeReturnPath(input)).toBe(
+        accepted && !authorize && !methods ? input : null,
+      );
     },
   );
 
@@ -75,6 +80,17 @@ describe("safeReturnPath", () => {
   ])("drops %s", (_, value) => {
     expect(safeReturnPath(value)).toBeNull();
   });
+});
+
+describe("safeSignInMethodsPath", () => {
+  it.each(SHARED)(
+    "takes only the page of the ways to sign in: $name",
+    ({ input, accepted, methods }) => {
+      expect(safeSignInMethodsPath(input)).toBe(
+        accepted && methods ? input : null,
+      );
+    },
+  );
 });
 
 describe("invitationTokenOf", () => {

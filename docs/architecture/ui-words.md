@@ -52,6 +52,7 @@ it showed before.
 | What a bot does for one message, and one tool call of it | "Work", "Step": "작업", "단계"; the record of them "작업 기록", "Work record"; a step in the words of [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)'s table (not built) |
 | Somebody a kept record names who is no member | "Former member", "나간 사람", and never an identifier ([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)) |
 | Closing an account | "Delete account", "계정 삭제"; taking it back is "Keep account", "계정 유지" (ADR-0420) |
+| Way to sign in | "Sign-in method", "로그인 방법"; "Add", "추가", and "Remove", "빼기" ([ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md), not built) |
 
 ## Bot state
 

@@ -21,7 +21,7 @@ the code.
    or older, and that they agree to the Terms of Service. The privacy
    policy is read and never agreed to. A provider's button is not held
    back by them, but the age is said with it only while both are checked,
-   so a first sign-in without both comes back and asks for both.
+   so a first sign-in without both makes no account until both are given.
 3. **A right code for an address that has an account asks, at sign-up,
    in these words**, with the address above them:
 

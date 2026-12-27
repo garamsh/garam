@@ -178,6 +178,20 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	if stopped {
 		result.Failed, result.Reason = false, ""
 	}
+	// The daemon says this of a login's credential too, which the bot's
+	// engine words as it should: only a given key is the hub's to say.
+	if result.Reason == reasonCredentialRefused {
+		given := false
+		if s.engines != nil {
+			if given, err = s.engines.GivenKey(ctx, task.Bot); err != nil {
+				return nil, err
+			}
+		}
+		result.Reason = ""
+		if given {
+			result.Reason, result.Text = ReasonKeyRefused, ""
+		}
+	}
 	if result.Failed && !result.Cancelled && result.Reason == "" && s.keySpent != nil {
 		spent, err := s.keySpent(ctx, task.Bot)
 		if err != nil {
@@ -414,6 +428,10 @@ func whyFailed(reason string) string {
 	if reason == ReasonKeyLimit {
 		return "[The task did not finish: the tokens a day that the bot may use of its model key are used up. " +
 			"Ask again once the next day by UTC has begun.]"
+	}
+	if reason == ReasonKeyRefused {
+		return "[The task did not finish: the provider refused its model key. " +
+			"Ask again once the person has given it a key that works.]"
 	}
 	return "[The task failed: " + reason + ".]"
 }

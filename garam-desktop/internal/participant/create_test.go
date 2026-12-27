@@ -139,12 +139,12 @@ func (b *bots) Declare(_ context.Context, d participant.Declaration) error {
 	return nil
 }
 
-func serviceOver(t *testing.T, daemon *bots) participant.Service {
+func serviceOver(t *testing.T, daemon *bots, options ...participant.Option) participant.Service {
 	t.Helper()
 	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	s := participant.NewService(sqlite.New(db), daemon)
+	s := participant.NewService(sqlite.New(db), daemon, options...)
 	require.NoError(t, s.EnsureOwner(t.Context(), "Ada"))
 	require.NoError(t, s.EnsureOwner(t.Context(), "Ada"))
 	return s

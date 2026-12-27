@@ -326,6 +326,13 @@ const (
 	// owner lets the bot use of its model key were used up. The hub names
 	// it, not the daemon.
 	ReasonKeyLimit = "keyLimit"
+	// ReasonKeyRefused is a task that failed because the provider
+	// refused the model key the owner gave the bot. The hub names it, in
+	// place of the daemon's credentialRefused.
+	ReasonKeyRefused = "keyRefused"
+	// reasonCredentialRefused is the daemon's word for a refused
+	// credential, a key's or a login's.
+	reasonCredentialRefused = "credentialRefused"
 	// ReasonModelKeysUnlisted is a task that waits until the hub has
 	// told the daemon of every bot's model key: the egress gateway does
 	// not run, or the keyring is locked.

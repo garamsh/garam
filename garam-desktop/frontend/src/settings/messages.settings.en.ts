@@ -250,6 +250,8 @@ export const settingsEn = {
   "automations.outputTodo": "To-dos",
   "automations.tools": "Other tools",
   "automations.toolsHint": "Tool names, separated by commas",
+  "automations.noModel":
+    "Not run: the key doesn’t allow this bot’s model. Choose one in its chat.",
   "automations.failed": "The last firing failed: {reason}",
   "automations.saving": "Saving…",
   "automations.save": "Save",

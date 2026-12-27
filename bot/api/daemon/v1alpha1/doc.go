@@ -12,7 +12,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.51.0"
+const SpecRelease = "0.52.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -276,6 +276,9 @@ const (
 	// ReasonBalanceEmpty is that of a task that failed as its engine said the key's balance is spent.
 	// Since 0.42.0.
 	ReasonBalanceEmpty = "balanceEmpty"
+	// ReasonCredentialRefused is that of a task that failed as the provider refused the credential its
+	// engine runs on, a model key's or a login's. Since 0.52.0.
+	ReasonCredentialRefused = "credentialRefused"
 	// ReasonPlanNotPersonal is that of a confined Bot none of whose accounts is on a personal plan, and
 	// ReasonEngineManaged that of one at a PC whose administrator set its engine up. Since 0.36.0.
 	ReasonPlanNotPersonal = "planNotPersonal"

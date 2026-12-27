@@ -43,12 +43,14 @@ const (
 	askRedirect  = "ask: redirect"
 	askToolCalls = "ask: tool calls"
 	askFail      = "ask: fail"
-	askCrash     = "ask: crash"
-	askUnread    = "ask: unread line"
-	askUnreadEnd = "ask: unread end"
-	askSaid      = "ask: what was said"
-	askCredit    = "ask: credit"
-	askTooLong   = "ask: too long" // fails where the conversation is resumed
+	// askRefusedKey fails as the harness does where the provider refuses the credential.
+	askRefusedKey = "ask: refused key"
+	askCrash      = "ask: crash"
+	askUnread     = "ask: unread line"
+	askUnreadEnd  = "ask: unread end"
+	askSaid       = "ask: what was said"
+	askCredit     = "ask: credit"
+	askTooLong    = "ask: too long" // fails where the conversation is resumed
 	// askTooLongHold fails as askTooLong does, then holds in the conversation started anew.
 	askTooLongHold = "ask: too long, then hold"
 	askOutgrow     = "ask: outgrow" // calls a tool, then fails as askTooLong does
@@ -220,6 +222,9 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 			map[string]any{"type": "tool_result", "tool_use_id": "toolu_2", "content": "no", "is_error": true},
 		}}})
 		say("done")
+	case prompt == askRefusedKey:
+		emit(out, map[string]any{"type": "result", "subtype": "success", "is_error": true, "api_error_status": 401, "result": "Not logged in"})
+		return 1
 	case prompt == askFail:
 		emit(out, map[string]any{"type": "result", "subtype": "success", "is_error": true, "result": "the model gateway refused"})
 		return 1

@@ -145,6 +145,8 @@ export function Chat({
   // Absent until the core answers.
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
+  // The open bot's model is one its key refuses.
+  const [lacking, setLacking] = useState(false);
   const [open, setOpen] = useHanded<Participant>("chat.open");
   // A chat on the screen is not told of in a toast.
   useEffect(() => {
@@ -728,9 +730,11 @@ export function Chat({
         key={bot.name}
         core={core}
         bot={bot}
+        called={one.name}
         now={Date.now()}
         changed={listing.refresh}
         said={said}
+        lacks={setLacking}
       />
     );
   };
@@ -778,6 +782,12 @@ export function Chat({
           setDraft={setDraft}
           row={rows.get(open.id)}
           ai={aiOf(open)}
+          blocked={lacking}
+          changeKey={
+            open.kind === "bot" && !goneBots.has(open.id)
+              ? () => setPanel({ view: "bot" })
+              : undefined
+          }
           togglePanel={
             open.kind === "bot" && !goneBots.has(open.id)
               ? () => setPanel(panel ? undefined : { view: "chat" })

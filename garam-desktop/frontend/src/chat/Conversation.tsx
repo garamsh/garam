@@ -106,6 +106,8 @@ export function Conversation({
   notice,
   signIn,
   files: attaches = true,
+  blocked = false,
+  changeKey,
   cluster = false,
   gone = false,
   limitEnds,
@@ -154,6 +156,11 @@ export function Conversation({
   // Whether a message to the other may carry files; a bot on a cluster
   // takes none (ADR-0303).
   files?: boolean;
+  // Nothing is sent until what the message box names is changed: the
+  // bot's model is one its key refuses.
+  blocked?: boolean;
+  // Opens where the bot's model key is changed.
+  changeKey?: () => void;
   // The other is a bot on a cluster, whose tasks the hub does not hold.
   cluster?: boolean;
   // The other is deleted: the chat is read and nothing is written.
@@ -280,7 +287,7 @@ export function Conversation({
   // A chat takes words, files or both.
   const sendable = Boolean(draft.trim() || files.length);
   const send = () => {
-    if (sending || !sendable) return;
+    if (sending || !sendable || blocked) return;
     setSendFailure(undefined);
     const going = files;
     const replied = chosen;
@@ -423,6 +430,7 @@ export function Conversation({
       all={entries}
       reply={gone ? undefined : reply}
       download={save}
+      changeKey={changeKey}
       left={other.id}
       names={writer}
       marked={shown?.message}
@@ -627,7 +635,7 @@ export function Conversation({
                   send={{
                     label: t("conversation.send"),
                     title: t("conversation.send"),
-                    disabled: sending || !sendable,
+                    disabled: sending || !sendable || blocked,
                   }}
                   note={ai}
                   stop={

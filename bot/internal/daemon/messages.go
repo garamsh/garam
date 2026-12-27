@@ -477,6 +477,8 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 		m.Outcome = v1alpha1.OutcomeFailed
 		if r.LoginEnded {
 			m.Reason = v1alpha1.ReasonSignInLost
+		} else if r.CredentialRefused {
+			m.Reason = v1alpha1.ReasonCredentialRefused
 		} else if accounts.EmptyBalance(r.Result) {
 			m.Reason = v1alpha1.ReasonBalanceEmpty
 		}

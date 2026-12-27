@@ -542,6 +542,7 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		started, err := s.startAgent(start, task.Environment, model)
 		cancel()
 		if err != nil {
+			caused(ctx, err)
 			return v1alpha1.OutcomeFailed, err.Error()
 		}
 		s.mu.Lock()
@@ -572,6 +573,7 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		}
 		cancel()
 		if err != nil {
+			caused(ctx, err)
 			return v1alpha1.OutcomeFailed, err.Error()
 		}
 	}
@@ -614,10 +616,19 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 			a.stop()
 			return v1alpha1.OutcomeFailed, a.reason(err).Error()
 		}
+		caused(ctx, err)
 		return v1alpha1.OutcomeFailed, "the agent refused the prompt: " + err.Error()
 	}
 
 	return outcomeOf(result.StopReason)
+}
+
+// caused says that the credential was refused where err is the agent asking for a login, which is what
+// a key its provider does not take leaves it with (EVT-4).
+func caused(ctx context.Context, err error) {
+	if answered := (*rpcError)(nil); errors.As(err, &answered) && answered.Code == codeAuthRequired {
+		agentserver.Caused(ctx, v1alpha1.CauseCredentialRefused)
+	}
 }
 
 // prompt is the task's inputs as text blocks, after the instructions where the agent did not take

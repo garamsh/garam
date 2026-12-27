@@ -606,6 +606,12 @@ func (p *Provider) engineSandbox(c EngineCommand, account AccountLogin, dir, scr
 	if e := p.engine(spec); e != nil && len(e.Command) > 0 {
 		program = e.Command
 	}
+	if c.Harness == CodexHarness && (p.engine(spec) == nil || len(p.engine(spec).Command) == 0) {
+		if file := p.outOfView("codex"); file != "" {
+			s.binds = append(s.binds, "--ro-bind", file, file)
+			program = []string{file}
+		}
+	}
 	if c.Harness == ClaudeHarness {
 		if err := p.claudeCommand(&s, spec); err != nil {
 			return sandboxSpec{}, err

@@ -397,6 +397,22 @@ func TestMessage_SaysWhyItFailedWhereTheEngineSaysTheBalanceIsSpent_MSG12(t *tes
 	assert.Empty(t, other.Reason)
 }
 
+func TestMessage_SaysWhyItFailedWhereTheProviderRefusesTheCredential_MSG12(t *testing.T) {
+	s, _, _, _, _ := accountPlace(t)
+	_, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), "mira"))
+	startTask(t, s, "mira", "m1")
+	require.NoError(t, records.Create("m1", s.opts.Now()))
+	require.NoError(t, records.RefusedCredential("m1"))
+	require.NoError(t, records.Finish("m1", "failed", "Not logged in", s.opts.Now()))
+
+	m, err := s.Message("mira", "m1")
+	require.NoError(t, err)
+
+	assert.Equal(t, v1alpha1.ReasonCredentialRefused, m.Reason)
+}
+
 // A limit of one model doubles that model's rest, which a task done on it ends though the Bot names another by
 // then.
 func TestReportTask_ADoneTaskEndsTheDoublingOfTheModelItStartedOn(t *testing.T) {

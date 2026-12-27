@@ -75,3 +75,15 @@ test("a space asked for again is the same one", () => {
   const { core } = slow();
   expect(core.coworkSpace()).toBe(core.coworkSpace());
 });
+
+test("a read and a write of a server not reached are both told in words", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const fail = () => Promise.reject(new Error("dial tcp 192.0.2.1:443: x"));
+  const core = countWrites(
+    { participants: fail, createBot: fail } as unknown as Calls,
+    NOT_WRITES,
+  ) as unknown as { participants: typeof fail; createBot: typeof fail };
+
+  for (const call of [core.participants, core.createBot])
+    await expect(call()).rejects.toThrow("Couldn’t reach the server.");
+});

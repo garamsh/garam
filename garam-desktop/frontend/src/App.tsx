@@ -2,6 +2,7 @@ import { useHanded } from "@garam/design/hooks/use-handed";
 import { Toaster } from "@garam/design/ui/toast";
 import { KeptNotices } from "./chat/KeptNotices";
 import { orgMailCore } from "./core/orgMail";
+import { saysUnreached } from "./core/unreached";
 import { MENU_ICONS } from "@garam/design/menu/space-menu";
 import { Button } from "@garam/design/ui/button";
 import {
@@ -986,6 +987,10 @@ function Screens({ core }: { core: Core }) {
                   ) : shown === "chat" ? (
                     <Chat
                       core={core}
+                      toldUnreached={
+                        personFailure !== undefined &&
+                        saysUnreached(personFailure, t)
+                      }
                       finding={finding}
                       setFinding={setFinding}
                       opened={openedChat}

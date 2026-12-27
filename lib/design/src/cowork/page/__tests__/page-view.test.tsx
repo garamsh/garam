@@ -196,6 +196,15 @@ describe("the page header", () => {
     expect(screen.getByRole("status")).not.toHaveTextContent("draft.kept");
   });
 
+  it("keeps the header one line, saying the short of why where the words are kept", () => {
+    view({ save: "offline", more: { kept: "kept" } });
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("save.failed · draft.kept");
+    expect(screen.getByTitle("save.offline · draft.kept")).toBeVisible();
+    expect(status.parentElement).toHaveClass("@lg:flex-nowrap");
+    expect(status).toHaveClass("min-w-0");
+  });
+
   it("shows the writing that has no place, to copy or discard", async () => {
     const discard = vi.fn();
     view({

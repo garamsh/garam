@@ -3,8 +3,12 @@ package app
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/errorx"
@@ -60,6 +64,7 @@ func statusOf(err error) *int {
 // a refusal the screens tell apart with its status; any other keeps
 // Wails' default, which carries only its text.
 func MarshalError(err error) []byte {
+	logUnreached(err)
 	code, params, ok := errorx.CodeOf(err)
 	status := statusOf(err)
 	if !ok && status == nil {
@@ -70,6 +75,35 @@ func MarshalError(err error) []byte {
 		return nil
 	}
 	return out
+}
+
+// unreached holds the errors logUnreached has written, so that a call
+// the page makes again and again is written once.
+var unreached = struct {
+	sync.Mutex
+	said map[string]bool
+}{said: map[string]bool{}}
+
+// logUnreached writes what kept a call from its server. The page words
+// it without the address, so the log is where the whole of it stays.
+func logUnreached(err error) {
+	var request *url.Error
+	var socket *net.OpError
+	if !errors.As(err, &request) && !errors.As(err, &socket) {
+		return
+	}
+	unreached.Lock()
+	defer unreached.Unlock()
+	text := err.Error()
+	if unreached.said[text] {
+		return
+	}
+	// A socket's error names its port, so the texts have no end.
+	if len(unreached.said) >= 100 {
+		clear(unreached.said)
+	}
+	unreached.said[text] = true
+	slog.Warn("a call did not reach its server", "error", err)
 }
 
 // Bound binds service to the page with MarshalError. Wails gives a bound

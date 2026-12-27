@@ -38,8 +38,8 @@ class PhoneKeys {
   static const channel = MethodChannel('sh.garam.mobile/device-keys');
 
   /// Destroys what keys there were and makes all three anew, the
-  /// receiving key under number 1: a device that is approved again has new
-  /// keys, and an iPhone's keychain keeps those of an app that was
+  /// receiving key under number 1: a device that is approved again has
+  /// new keys, and an iPhone's keychain keeps those of an app that was
   /// removed.
   Future<void> begin() async {
     await destroy();

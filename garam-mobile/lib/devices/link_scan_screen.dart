@@ -41,10 +41,16 @@ class _LinkScanScreenState extends State<LinkScanScreen> {
             children: [
               widget.link.scanner(_code),
               const Align(
-                alignment: Alignment(0, ScanMeasures.frameAlignment),
-                child: CustomPaint(
-                  size: Size.square(ScanMeasures.frame),
-                  painter: _Frame(),
+                alignment: Alignment.topCenter,
+                child: FractionallySizedBox(
+                  // Twice as far down as the frame's middle.
+                  heightFactor: 2 * ScanMeasures.frameMiddle,
+                  child: Center(
+                    child: CustomPaint(
+                      size: Size.square(ScanMeasures.frame),
+                      painter: _Frame(),
+                    ),
+                  ),
                 ),
               ),
               SafeArea(

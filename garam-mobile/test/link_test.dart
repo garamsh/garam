@@ -1,17 +1,34 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
+import 'package:garam_mobile/design/back_arrow.dart';
 import 'package:garam_mobile/devices/pc_words.dart';
+import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
 import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
 import '../demo/fake_session.dart';
 
-Future<void> open(WidgetTester tester, FakeLink? link) async {
+/// Says twice that no PC has approved the phone.
+class _SaysTwice extends UnlinkedHost {
+  const _SaysTwice();
+
+  @override
+  Stream<Home> watchHome() =>
+      Stream.fromIterable(const [NoHomeHost(), NoHomeHost()]);
+}
+
+Future<void> open(
+  WidgetTester tester,
+  FakeLink? link, {
+  HostPort host = const UnlinkedHost(),
+}) async {
   await tester.pumpWidget(
     GaramApp(
-      host: const UnlinkedHost(),
+      host: host,
       lock: FakeLock(on: false),
       session: FakeSession(),
       link: link,
@@ -36,6 +53,13 @@ void main() {
   testWidgets('a build that cannot link shows none of it', (tester) async {
     await open(tester, null);
     expect(find.text('QR 찍기'), findsNothing);
+  });
+
+  testWidgets('a phone is led to linking only once', (tester) async {
+    await open(tester, FakeLink(), host: const _SaysTwice());
+    await tester.tap(find.byType(BackArrow));
+    await tester.pumpAndSettle();
+    expect(find.text(_title), findsNothing);
   });
 
   testWidgets('a code is read once and the PC named before linking', (
@@ -84,6 +108,23 @@ void main() {
       expect(find.textContaining('연결하지 못했습니다'), findsOneWidget);
     });
   }
+
+  testWidgets('a PC that answers after the person turned back moves nothing', (
+    tester,
+  ) async {
+    final link = FakeLink()..waits = Completer<void>();
+    await open(tester, link);
+    await scan(tester, link);
+    await tester.tap(find.text('연결'));
+    await tester.pump();
+    await tester.tap(find.byType(BackArrow));
+    await tester.pumpAndSettle();
+    link.waits!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(_title), findsOneWidget);
+    expect(find.text('샘의 PC와 연결했습니다'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('turning back from the camera reads nothing', (tester) async {
     final link = FakeLink();

@@ -508,12 +508,12 @@ abstract final class PcDrawingColours {
 abstract final class ScanMeasures {
   static const double frame = 220;
 
-  /// Where the frame stands: 44.7% of the way down.
-  static const double frameAlignment = -0.106;
+  /// Where the frame's middle stands, of the way down the screen.
+  static const double frameMiddle = 0.447;
   static const double corner = 44;
   static const double cornerWidth = 4;
   static const double cornerRadius = 18;
-  static const double closeTop = 8;
+  static const double closeTop = 10;
   static const double aimBottom = 56;
   static const aim = TextSpec(size: 18, weight: 600);
 }

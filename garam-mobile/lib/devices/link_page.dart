@@ -61,22 +61,21 @@ class LinkPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  height: ChatHeaderMeasures.minHeight,
-                  child: back
-                      // The arrow stands further out than what is read.
-                      ? Transform.translate(
-                          offset: const Offset(
-                            ChatHeaderMeasures.start - LinkMeasures.side,
-                            0,
-                          ),
-                          child: const Align(
-                            alignment: Alignment.centerLeft,
-                            child: BackArrow(),
-                          ),
-                        )
-                      : null,
-                ),
+                if (back)
+                  SizedBox(
+                    height: ChatHeaderMeasures.minHeight,
+                    // The arrow stands further out than what is read.
+                    child: Transform.translate(
+                      offset: const Offset(
+                        ChatHeaderMeasures.start - LinkMeasures.side,
+                        0,
+                      ),
+                      child: const Align(
+                        alignment: Alignment.centerLeft,
+                        child: BackArrow(),
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, space) => SingleChildScrollView(

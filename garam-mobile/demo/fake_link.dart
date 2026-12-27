@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:garam_mobile/devices/link_port.dart';
 
@@ -15,6 +17,9 @@ class FakeLink implements LinkPort {
 
   /// What was asked, so a test reads it; each says [demoMarker].
   final asked = <String>[];
+
+  /// Where set, the PC's answer waits for it.
+  Completer<void>? waits;
 
   /// Hands the camera a code.
   ValueChanged<String>? see;
@@ -44,6 +49,7 @@ class _FakeAsk implements LinkAsk {
   @override
   Future<void> connect() async {
     link.asked.add('$demoMarker connect');
+    await link.waits?.future;
     if (!link.allows) throw const FormatException('the PC did not allow it');
   }
 }

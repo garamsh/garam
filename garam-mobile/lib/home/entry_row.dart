@@ -41,11 +41,13 @@ class EntryRow extends StatelessWidget {
     final title = entry.title ?? (send ? words.sendQuestion : entry.text);
     final time = chatTime(entry.at, now(), words);
     final from = note ?? bot?.name ?? '';
-    final space = note == null ? bot?.space : null;
+    final shown = note == null ? bot?.space : null;
+    final space = shown is SpaceNotKnown ? null : shown;
     final spaceName = switch (space) {
       null => null,
       Personal() => words.personalSpace,
       Organization(:final name) => name,
+      SpaceNotKnown() => null,
     };
     return Semantics(
       container: true,

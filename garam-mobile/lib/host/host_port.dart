@@ -99,6 +99,12 @@ final class Organization extends Space {
   final String name;
 }
 
+/// The PC does not say whose it is. Nothing marks it, so it is never shown
+/// as the owner's own.
+final class SpaceNotKnown extends Space {
+  const SpaceNotKnown();
+}
+
 /// What a chat's row shows under the bot's name.
 sealed class Latest {
   const Latest(this.text);

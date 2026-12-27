@@ -1,0 +1,483 @@
+/// The lists of the owner's PCs, put together from their `view` words
+/// (specs/remote-devices §10.4), and asked for while a screen shows them.
+/// Nothing here is kept: a phone asks for the whole again as it connects.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:garam_remote/garam_remote.dart' show EnvelopeClass, Hash, Json;
+import 'package:garam_remote/garam_remote.dart' as remote;
+
+import '../host_port.dart';
+import '../bot_look.dart';
+import 'exchange.dart';
+
+/// How often a PC is told that its lists are on the screen. It counts for
+/// 60 seconds.
+const _again = Duration(seconds: 30);
+
+/// The least time between two requests for the whole, and how long one is
+/// waited for before another may be made.
+const _apart = Duration(seconds: 2);
+const _awaited = Duration(seconds: 10);
+
+/// The states of a work that is no longer in hand.
+const _over = {'done', 'failed', 'stopped'};
+
+class HostViews {
+  HostViews({required this.say, this.again = _again});
+
+  /// Sends a word that is worth something now.
+  final Future<void> Function(Hash host, String name, Json data) say;
+  final Duration again;
+
+  final _hosts = <Hash, _Host>{};
+  final _changed = StreamController<void>.broadcast(sync: true);
+  var _watching = 0;
+  Timer? _timer;
+
+  /// The PCs of the list by their names. What was held of another is
+  /// dropped.
+  void pcs(Map<Hash, String> names) {
+    _hosts.removeWhere((id, host) {
+      final dropped = !names.containsKey(id);
+      if (dropped) host.drop();
+      return dropped;
+    });
+    for (final MapEntry(key: id, value: name) in names.entries) {
+      final held = _hosts[id];
+      if (held != null) {
+        held.name = name;
+        continue;
+      }
+      _hosts[id] = _Host(name);
+      _ask(id, 'view.get');
+    }
+    _changed.add(null);
+  }
+
+  /// A new connection: what changed while there was none is not told, so
+  /// every PC is asked for the whole.
+  void connected() {
+    for (final MapEntry(key: id, value: host) in _hosts.entries) {
+      host.forgetNumber();
+      // What was lost meanwhile is in the whole that is asked for.
+      host.live = null;
+      host.stale = false;
+      _ask(id, _watching > 0 ? 'view.open' : 'view.get');
+    }
+  }
+
+  /// A PC came to garam or left it.
+  void presence(Hash id, bool on) {
+    final host = _hosts[id];
+    if (host == null || host.on == on) return;
+    host.on = on;
+    if (on) _ask(id, _watching > 0 ? 'view.open' : 'view.get');
+    _changed.add(null);
+  }
+
+  /// Takes what a PC said. Every live word of it is to be given, since a
+  /// gap in their numbers is how a lost `view` shows.
+  void heard(Heard heard) {
+    final host = _hosts[heard.from];
+    if (host == null) return;
+    final data = heard.word.name == 'view' ? heard.word.data! : null;
+    if (heard.envelopeClass == EnvelopeClass.live) {
+      final last = host.live;
+      if (last == null || heard.number > last) host.live = heard.number;
+      final whole = data?['whole'] == true;
+      if (whole && data!['page'] == 1) {
+        // The answer holds what was lost before it.
+        host.answered();
+      } else if (last != null && heard.number > last + 1) {
+        // A whole view that lost a page is not the answer any more.
+        if (whole) host.answered();
+        host.stale = true;
+        _settle(heard.from);
+      }
+    }
+    if (data != null && host.take(data)) _changed.add(null);
+  }
+
+  /// Asks for the whole where something was lost and the lists are shown.
+  void _settle(Hash id) {
+    final host = _hosts[id];
+    if (host == null || !host.stale || _watching == 0) return;
+    if (host.asked != null || host.cooling != null) return;
+    host.cooling = Timer(_apart, () {
+      host.cooling = null;
+      _settle(id);
+    });
+    host.stale = false;
+    _ask(id, 'view.get', whole: true);
+  }
+
+  Stream<ChatList> watchChats() => _watch(_chats);
+
+  Stream<Home> watchHome() => _watch(_home);
+
+  /// Drops everything, as the phone is forgotten.
+  void clear() {
+    for (final host in _hosts.values) {
+      host.drop();
+    }
+    _hosts.clear();
+    _changed.add(null);
+  }
+
+  Stream<T> _watch<T>(T Function() read) => Stream.multi((listener) {
+    listener.add(read());
+    final changes = _changed.stream.listen((_) => listener.add(read()));
+    if (_watching++ == 0) {
+      _open();
+      _timer = Timer.periodic(again, (_) => _open());
+    }
+    listener.onCancel = () {
+      changes.cancel();
+      if (--_watching == 0) _timer?.cancel();
+    };
+  });
+
+  void _open() {
+    for (final id in _hosts.keys.toList()) {
+      _settle(id);
+      _ask(id, 'view.open');
+    }
+  }
+
+  void _ask(Hash id, String name, {bool whole = false}) {
+    final host = _hosts[id]!;
+    final number = whole ? null : host.number;
+    if (number == null) {
+      host.asked?.cancel();
+      host.asked = Timer(_awaited, () {
+        host.asked = null;
+        _settle(id);
+      });
+    }
+    unawaited(
+      say(id, name, {'after': ?number}).catchError((Object error) {
+        // It is said again, or the PC is asked as it comes.
+        debugPrint('$name not said: ${error.runtimeType}');
+        if (number == null) host.answered();
+      }),
+    );
+  }
+
+  ChatList _chats() {
+    if (_hosts.isEmpty) return const NoHost();
+    final rows = [
+      for (final MapEntry(key: id, value: host) in _hosts.entries)
+        ...host.rows(id),
+    ]..sort((a, b) => b.at.compareTo(a.at));
+    return HostChats(rows);
+  }
+
+  Home _home() {
+    if (_hosts.isEmpty) return const NoHomeHost();
+    return HostHome(
+      pcs: [
+        for (final MapEntry(key: id, value: host) in _hosts.entries)
+          if (host.at case final at?) host.view(id, at),
+      ],
+      missing: [
+        for (final host in _hosts.values)
+          if (host.at == null) host.name,
+      ],
+    );
+  }
+}
+
+/// What is held of one PC, as its words had it.
+class _Host {
+  _Host(this.name);
+
+  String name;
+  var on = false;
+
+  /// The last view all pages of which came.
+  int? number;
+  DateTime? at;
+
+  final bots = <String, Json>{};
+  final chats = <String, Json>{};
+  final entries = <String, Json>{};
+  final works = <String, Json>{};
+  int? entriesTotal;
+  int? worksTotal;
+
+  /// The view being put together.
+  int? _number;
+  var _whole = false;
+  final _pages = <int>{};
+  final _given = <Map<String, Json>, Set<String>>{};
+  final _gone = <Json>[];
+
+  /// The highest live number that came of it.
+  int? live;
+
+  /// Set where a view may have been lost and the whole not asked for since.
+  var stale = false;
+
+  /// Runs while the whole is awaited.
+  Timer? asked;
+
+  /// Runs while the whole may not be asked for again.
+  Timer? cooling;
+
+  void answered() {
+    asked?.cancel();
+    asked = null;
+  }
+
+  void drop() {
+    answered();
+    cooling?.cancel();
+    cooling = null;
+  }
+
+  void forgetNumber() {
+    number = null;
+    _number = null;
+  }
+
+  /// Takes one page. Answers false for one of a view older than what is
+  /// held.
+  bool take(Json data) {
+    final theirs = data['number']! as int;
+    final made = DateTime.fromMillisecondsSinceEpoch(data['at']! as int);
+    if (number case final held? when theirs < held) {
+      if (!made.isAfter(at!)) return false;
+    }
+    final whole = data['whole']! as bool;
+    if (theirs != _number || whole != _whole) {
+      _number = theirs;
+      _whole = whole;
+      _pages.clear();
+      _given.clear();
+      _gone.clear();
+    }
+    for (final (member, held) in [
+      ('bots', bots),
+      ('chats', chats),
+      ('entries', entries),
+      ('works', works),
+    ]) {
+      final given = _given.putIfAbsent(held, () => {});
+      for (final one in _list(data[member])) {
+        final id = one['id']! as String;
+        held[id] = one;
+        given.add(id);
+      }
+    }
+    entriesTotal = data['entriesTotal'] as int? ?? entriesTotal;
+    worksTotal = data['worksTotal'] as int? ?? worksTotal;
+    _gone.addAll(_list(data['gone']));
+    _pages.add(data['page']! as int);
+
+    // A view with a page missing deletes nothing.
+    if (_pages.length < (data['pages']! as int)) return true;
+    if (whole) {
+      for (final MapEntry(key: held, value: given) in _given.entries) {
+        held.removeWhere((id, _) => !given.contains(id));
+      }
+    }
+    for (final {'kind': kind as String, 'id': id as String} in _gone) {
+      switch (kind) {
+        case 'bot':
+          bots.remove(id);
+        case 'chat':
+          chats.remove(id);
+        case 'work':
+          works.remove(id);
+        case 'card' || 'task' || 'meeting':
+          entries.remove(id);
+      }
+    }
+    number = theirs;
+    at = made;
+    return true;
+  }
+
+  static Iterable<Json> _list(Object? member) =>
+      (member as List<Object?>? ?? const []).cast<Json>();
+
+  Iterable<ChatSummary> rows(Hash id) sync* {
+    final questions = <String, Json>{};
+    for (final entry in entries.values) {
+      if (entry case {
+        'state': 'open',
+        'kind': 'choose' || 'contact' || 'send',
+        'chat': final String chat,
+      }) {
+        final held = questions[chat];
+        if (held == null || (held['at']! as int) < (entry['at']! as int)) {
+          questions[chat] = entry;
+        }
+      }
+    }
+    for (final chat in chats.values) {
+      if (chat['archived'] == true) continue;
+      final chatId = chat['id']! as String;
+      final question = questions[chatId];
+      final last = chat['last'] as Json?;
+      // A chat in which nothing was said has no row.
+      if (question == null && last == null) continue;
+      final in_ = chat['bots'] as List<Object?>? ?? const [];
+      final bot = in_.isEmpty ? null : bots[in_.first! as String];
+      yield ChatSummary(
+        id: _held(id, chatId),
+        botName: bot?['name'] as String? ?? chat['title']! as String,
+        look: _look(bot?['look']),
+        state: _state(bot),
+        space: _space(bot?['space']),
+        latest: question != null
+            ? OpenQuestion(
+                question['title'] as String? ?? question['text']! as String,
+              )
+            : LatestMessage(last!['text']! as String),
+        at: _time(
+          [
+            question?['at'] as int? ?? 0,
+            last?['at'] as int? ?? 0,
+          ].reduce((a, b) => a > b ? a : b),
+        ),
+      );
+    }
+  }
+
+  PcView view(Hash id, DateTime made) {
+    final open = [
+      for (final entry in entries.values)
+        if (entry['state'] != 'withdrawn') _entry(id, entry),
+    ]..sort((a, b) => b.at.compareTo(a.at));
+    final inHand = [
+      for (final work in works.values)
+        if (!_over.contains(work['state'])) work,
+    ]..sort((a, b) => _started(b).compareTo(_started(a)));
+    return PcView(
+      name,
+      on: on,
+      at: made,
+      bots: {
+        for (final bot in bots.values)
+          bot['id']! as String: Bot(
+            bot['name']! as String,
+            _look(bot['look']),
+            _space(bot['space']),
+            state: _state(bot),
+          ),
+      },
+      entries: open,
+      entriesTotal: entriesTotal ?? open.length,
+      works: [for (final work in inHand) _work(id, work)],
+      worksTotal: worksTotal ?? inHand.length,
+    );
+  }
+
+  static int _started(Json work) => work['startedAt'] as int? ?? 0;
+
+  Entry _entry(Hash host, Json entry) {
+    final buttons = [
+      for (final button in _list(entry['buttons']))
+        CardButton(
+          button['const']! as String,
+          title: button['title'] as String?,
+          note: button['note'] as String?,
+        ),
+    ];
+    final answer = entry['answer'] as Json?;
+    final chat = entry['chat'] as String?;
+    return Entry(
+      _held(host, entry['id']! as String),
+      kind:
+          EntryKind.values.asNameMap()[entry['kind']! as String] ??
+          EntryKind.other,
+      botId: entry['bot']! as String,
+      chatId: chat == null ? null : _held(host, chat),
+      title: entry['title'] as String?,
+      text: entry['text']! as String,
+      buttons: buttons,
+      facts: [
+        for (final fact in _list(entry['facts']))
+          Fact(
+            fact['name']! as String,
+            fact['value']! as String,
+            of: fact['of'] as String?,
+          ),
+      ],
+      digest: entry['digest'] as String?,
+      at: _time(entry['at']! as int),
+      here: entry['here']! as bool,
+      answered: entry['state'] != 'answered'
+          ? null
+          : Answered(
+              answer?['words'] as String? ??
+                  buttons
+                      .where((button) => button.pick == answer?['pick'])
+                      .firstOrNull
+                      ?.label ??
+                  '',
+              device: answer?['device'] as String?,
+            ),
+    );
+  }
+
+  Work _work(Hash host, Json work) {
+    final chat = work['chat'] as String?;
+    final started = work['startedAt'] as int?;
+    return Work(
+      _held(host, work['id']! as String),
+      botId: work['bot']! as String,
+      chatId: chat == null ? null : _held(host, chat),
+      name: work['name'] as String?,
+      done: work['done'] as int?,
+      total: work['total'] as int?,
+      startedAt: started == null ? null : _time(started),
+    );
+  }
+
+  BotState _state(Json? bot) => !on
+      ? BotState.off
+      : switch (bot?['state']) {
+          'offline' => BotState.off,
+          'working' => BotState.working,
+          _ => BotState.idle,
+        };
+}
+
+/// The ID the app holds a thing of the PC [host] by: two PCs may draw the
+/// same one.
+String _held(Hash host, String id) => '${host.text}/$id';
+
+DateTime _time(int milliseconds) =>
+    DateTime.fromMillisecondsSinceEpoch(milliseconds);
+
+Space _space(Object? member) => switch (remote.Space.of(member)) {
+  remote.PersonalSpace() => const Personal(),
+  remote.OrganizationSpace(:final name) => Organization(name),
+  remote.UnknownSpace() => const SpaceNotKnown(),
+};
+
+/// The look as the host's app wrote it, a part that is not understood left
+/// out.
+BotLook _look(Object? member) {
+  Object? parts;
+  if (member is String) {
+    try {
+      parts = jsonDecode(member);
+    } on FormatException {
+      parts = null;
+    }
+  }
+  final look = parts is Map ? parts : const <Object?, Object?>{};
+  return BotLook(
+    BotColor.values.asNameMap()[look['color']] ?? BotColor.indigo,
+    face: BotFace.values.asNameMap()[look['face']],
+    head: BotHeadwear.values.asNameMap()[look['head']],
+    tool: BotTool.values.asNameMap()[look['tool']],
+  );
+}

@@ -10,8 +10,8 @@ import 'package:garam_remote/garam_remote.dart';
 
 import 'peer_state.dart';
 
-/// A word of a PC that may be acted on, with the number and the time of
-/// the envelope it came in.
+/// A word of a PC that was taken, with the number and the time of the
+/// envelope it came in.
 typedef Heard = ({
   Hash from,
   Word word,
@@ -490,10 +490,8 @@ class Exchange {
       await _askAgain(peer, from);
     }
     if (word == null) return null;
-    if (word.name == 'resend') {
-      await _resend(peer, from, word.data!);
-      return null;
-    }
+    // Given on as any other: a live number that nobody sees reads as lost.
+    if (word.name == 'resend') await _resend(peer, from, word.data!);
     return (
       from: from,
       word: word,

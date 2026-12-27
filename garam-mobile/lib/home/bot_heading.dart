@@ -37,6 +37,7 @@ class BotHeading extends StatelessWidget {
       null => '',
       Personal() => words.personalSpace,
       Organization(:final name) => name,
+      SpaceNotKnown() => '',
     };
     return Semantics(
       container: true,
@@ -44,7 +45,7 @@ class BotHeading extends StatelessWidget {
       button: onTap != null,
       onTap: onTap,
       excludeSemantics: true,
-      label: [?bot?.name, space, time].join(', '),
+      label: [?bot?.name, if (space.isNotEmpty) space, time].join(', '),
       child: InkWell(
         onTap: onTap,
         child: Row(
@@ -86,7 +87,8 @@ class BotHeading extends StatelessWidget {
                   Row(
                     spacing: ChatRowMeasures.markGap,
                     children: [
-                      if (bot != null) SpaceMark(bot.space),
+                      if (bot != null && bot.space is! SpaceNotKnown)
+                        SpaceMark(bot.space),
                       Expanded(
                         child: Text(
                           space,

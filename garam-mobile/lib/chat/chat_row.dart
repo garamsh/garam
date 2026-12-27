@@ -41,6 +41,7 @@ class ChatRow extends StatelessWidget {
     final space = switch (chat.space) {
       Personal() => words.personalSpace,
       Organization(:final name) => name,
+      SpaceNotKnown() => null,
     };
     final state = switch (chat.state) {
       BotState.idle => words.botIdle,
@@ -54,7 +55,7 @@ class ChatRow extends StatelessWidget {
       excludeSemantics: true,
       label: [
         chat.botName,
-        space,
+        ?space,
         state,
         time,
         if (question) words.questionWaiting,
@@ -112,8 +113,10 @@ class ChatRow extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            SpaceMark(chat.space),
-                            const SizedBox(width: ChatRowMeasures.markGap),
+                            if (chat.space is! SpaceNotKnown) ...[
+                              SpaceMark(chat.space),
+                              const SizedBox(width: ChatRowMeasures.markGap),
+                            ],
                             if (question) ...[
                               Line(
                                 LineIcon.question,

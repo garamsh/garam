@@ -255,6 +255,7 @@
   "@linkAsk": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
   "linkAllowOnPc": "Allow it on the PC too.",
   "linkConnect": "Connect",
+  "linkErasesOther": "Another account's connection left on this phone is removed.",
   "linked": "Connected to {pc}",
   "@linked": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
   "linkBegin": "Start",

@@ -95,6 +95,20 @@ final class Sponsor {
   final ListPlace list;
 }
 
+/// What the code [text] and its offer [shown] prove of the listed device
+/// that shows it, to a new device of the kind [own] before it has keys of
+/// its own. It takes no step: [NewScanned.offer] checks the offer again.
+({RandomId approval, Device device, ListPlace list}) shownBy(
+  String text,
+  Signed shown, {
+  required String account,
+  required Kind own,
+}) {
+  final code = QrCode.read(text, byNew: false)..checkOffer(shown);
+  final offer = Reading(account, code.approval, Way.qr).ofListed(shown, own);
+  return (approval: code.approval, device: offer.device, list: offer.list!);
+}
+
 /// A device that is to be approved.
 final class AsNew {
   AsNew({required this.account, required this.device, required this.identity});

@@ -62,6 +62,20 @@ void main() {
     expect(find.text(_title), findsNothing);
   });
 
+  testWidgets('erasing another connection is said before linking', (
+    tester,
+  ) async {
+    const said = '이 휴대폰에 남아 있는 다른 계정의 연결은 지워집니다.';
+    for (final erases in [false, true]) {
+      final link = FakeLink(erasesOther: erases);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, link);
+      await scan(tester, link);
+      expect(find.text(said), erases ? findsOneWidget : findsNothing);
+      expect(link.asked, hasLength(1));
+    }
+  });
+
   testWidgets('a code is read once and the PC named before linking', (
     tester,
   ) async {
@@ -88,7 +102,7 @@ void main() {
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(find.text(_title), findsOneWidget);
-    expect(link.asked, hasLength(1));
+    expect(link.asked, [contains(' read '), endsWith(' cancel')]);
     expect(find.textContaining('연결하지 못했습니다'), findsNothing);
   });
 
@@ -124,6 +138,24 @@ void main() {
     expect(find.text(_title), findsOneWidget);
     expect(find.text('샘의 PC와 연결했습니다'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a connection that turning back ended is not reported', (
+    tester,
+  ) async {
+    final link = FakeLink(allows: false)..waits = Completer<void>();
+    await open(tester, link);
+    await scan(tester, link);
+    await tester.tap(find.text('연결'));
+    await tester.pump();
+    await tester.tap(find.byType(BackArrow));
+    await tester.pumpAndSettle();
+    expect(link.asked.last, endsWith(' cancel'));
+
+    link.waits!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('연결하지 못했습니다'), findsNothing);
   });
 
   testWidgets('turning back from the camera reads nothing', (tester) async {

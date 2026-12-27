@@ -18,7 +18,14 @@ abstract interface class LinkPort {
 abstract interface class LinkAsk {
   String get pcName;
 
+  /// Whether connecting deletes another account's connection that is left
+  /// on this phone.
+  bool get erasesOther;
+
   /// Completes once the PC has allowed it too, and fails where it did
   /// not.
   Future<void> connect();
+
+  /// The person turned back. Nothing is changed by it once connected.
+  Future<void> cancel();
 }

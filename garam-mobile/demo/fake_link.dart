@@ -7,9 +7,15 @@ import 'fake_host.dart';
 
 /// Linking made up: the camera sees what the test hands it.
 class FakeLink implements LinkPort {
-  FakeLink({this.pcName = '샘의 PC', this.reads = true, this.allows = true});
+  FakeLink({
+    this.pcName = '샘의 PC',
+    this.reads = true,
+    this.allows = true,
+    this.erasesOther = false,
+  });
 
   final String pcName;
+  final bool erasesOther;
 
   /// Whether the code is read, and whether the PC allows the phone.
   bool reads;
@@ -45,6 +51,12 @@ class _FakeAsk implements LinkAsk {
 
   @override
   String get pcName => link.pcName;
+
+  @override
+  bool get erasesOther => link.erasesOther;
+
+  @override
+  Future<void> cancel() async => link.asked.add('$demoMarker cancel');
 
   @override
   Future<void> connect() async {

@@ -169,6 +169,7 @@
   "@linkAsk": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
   "linkAllowOnPc": "PC에서도 허용을 눌러 주세요.",
   "linkConnect": "연결",
+  "linkErasesOther": "이 휴대폰에 남아 있는 다른 계정의 연결은 지워집니다.",
   "linked": "{pc}{joiner} 연결했습니다",
   "@linked": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
   "linkBegin": "시작하기",

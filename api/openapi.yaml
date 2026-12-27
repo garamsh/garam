@@ -12676,6 +12676,42 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/draft-key:
+    post:
+      operationId: makeCoworkDraftKey
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+      summary: Answer the key that seals the caller's unsaved writing in a browser.
+      description: >-
+        32 random bytes that garam holds for each person in each
+        organization, made at first asking and the same ever after
+        (garam-server ADR-0440). A browser seals with it the writing on a
+        page that the server has not taken. It is answered to the signed-in
+        browser session of the member alone, who holds `iam:document.read`:
+        no bot, no API key, no CLI session and no suspended member.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The key.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkDraftKey'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/cowork/templates:
     get:
       operationId: listCoworkTemplates
@@ -17879,6 +17915,14 @@ components:
         first page. A token no page of this list answered is refused
         with 400.
   schemas:
+    CoworkDraftKey:
+      type: object
+      required: [key]
+      properties:
+        key:
+          type: string
+          format: byte
+          description: The 32 bytes, in base64.
     DeviceCodeRequest:
       type: object
       description: RFC 8628's device authorization request (ADR-0120).

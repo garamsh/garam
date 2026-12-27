@@ -188,21 +188,14 @@ func (p *Provider) accountFolder(harness, account string) (string, error) {
 }
 
 // namedLogin is the host folder of the login the spec's LabelAccount label names, empty where it
-// names none or the place keeps none (bot ADR 0109). For an engine with no account folders it is the person's own folder,
-// which DefaultAccount names.
+// names none or the place keeps none (bot ADR 0109). An engine with no account folders has none to name.
 func (p *Provider) namedLogin(spec v1alpha1.Spec) (string, error) {
 	account := spec.Labels[LabelAccount]
 	if account == "" || p.cfg.Logins == "" {
 		return "", nil
 	}
-	if profileOf(spec).Account != nil {
-		return p.accountFolder(harnessOf(spec), account)
-	}
-	if e := p.engine(spec); account == DefaultAccount && e != nil && e.LoginDir != "" {
-		return e.LoginDir, nil
-	}
 
-	return "", fmt.Errorf("the place keeps no login %q for %s", account, harnessOf(spec))
+	return p.accountFolder(harnessOf(spec), account)
 }
 
 // makeOwnFolders makes the workspace's HOME and engine folder, beside its data and so where the
@@ -249,7 +242,7 @@ func (p *Provider) readyRequest(spec v1alpha1.Spec, l layout) (guest.PrepareRequ
 	for folder := profile.Login; folder != "." && folder != ""; folder = filepath.Dir(folder) {
 		req.HomeFolders = slices.Insert(req.HomeFolders, 0, folder)
 	}
-	if profile.Login == "" || login != "" && profile.Account == nil {
+	if profile.Login == "" {
 		return req, binds, nil
 	}
 	req.Engine = readyEngine
@@ -285,8 +278,7 @@ func (a AccountLogin) folder(path string) *guest.LoginFolder {
 
 // ownMounts binds the workspace's own HOME and engine folder, with the engine's configuration
 // read-only and empty over it, and the login folder of the account the spec names (bot ADR 0109).
-// The person's own engine folder is bound to no workspace, except where the engine keeps its login
-// among its conversations and the spec names it (Profile.Account).
+// The person's own engine folder is bound to no workspace.
 func (p *Provider) ownMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error {
 	profile := profileOf(spec)
 	login, err := p.namedLogin(spec)
@@ -294,7 +286,7 @@ func (p *Provider) ownMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error
 		return err
 	}
 	s.binds = append(s.binds, "--bind", l.home, homePath)
-	if login != "" {
+	if login != "" || spec.Labels[LabelEngineHosts] != "" {
 		s.loginHosts = profile.Hosts
 		if spec.Labels[LabelConfined] != "" {
 			s.loginHosts = profile.WorkHosts
@@ -304,10 +296,6 @@ func (p *Provider) ownMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error
 		return nil
 	}
 	target := filepath.Join(homePath, profile.Login)
-	if login != "" && profile.Account == nil {
-		s.binds = append(s.binds, "--bind", login, target)
-		return nil
-	}
 	binds, placeholders, err := configMounts(l.engine, target, slices.Concat(profile.Config, profile.OwnConfig), l.empty, !p.cfg.Unsandboxed)
 	if err != nil {
 		return err

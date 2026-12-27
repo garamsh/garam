@@ -443,6 +443,7 @@ export function Conversation({
       marks={marks}
       signInWaiting={signInWaiting}
       limitEnds={limitEnds}
+      keyAlone={other.harness === "opencode"}
       told={!!notice}
       explained={explained}
       again={gone ? undefined : sendAgain}

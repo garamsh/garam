@@ -156,6 +156,7 @@ spec:
             - --max-dials={{ .maxDials | int }}
             - --bot-harness-context={{ .botHarnessContext }}
             - --pod-workspace-enforces-egress={{ .pod.enforcesNetworkPolicy }}
+            - --pod-workspace-grow-disk={{ .pod.growDisk }}
             - --pod-egress-llm-url={{ required "workspaces.pod.egressLLMURL is required where workspaces.namespace is set" .pod.egressLLMURL }}
             {{- if $tools }}
             {{- $host := printf "%s.%s.svc" (include "garam-connector.toolProxyService" $) $.Values.toolProxy.namespace }}

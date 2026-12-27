@@ -22,6 +22,14 @@ stubLocalStorage();
 
 const openAccounts = vi.fn();
 
+// jsdom lays nothing out; the model list asks for both.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+Element.prototype.scrollIntoView = () => {};
+
 afterEach(() => {
   cleanup();
   openAccounts.mockClear();
@@ -126,12 +134,55 @@ test("names the command of an engine the app does not sign in", async () => {
     stubCore({
       engines: async () =>
         catalog
+          .filter((each) => each.id === "antigravity")
+          .map((each) => ({ ...each, installed: true })),
+    }),
+  );
+  expect(await screen.findByText(/run “agy”/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Open AI accounts" })).toBeNull();
+});
+
+test("asks for the model of an opencode bot, which runs on a model key alone, before it is made", async () => {
+  const createBot = vi.fn<Core["createBot"]>(async () => ({}) as never);
+  codexCard(
+    stubCore({
+      createBot,
+      engines: async () =>
+        catalog
           .filter((each) => each.id === "opencode")
           .map((each) => ({ ...each, installed: true })),
     }),
   );
-  expect(await screen.findByText(/run “opencode auth login”/)).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Open AI accounts" })).toBeNull();
+  expect(
+    await screen.findByText(
+      "opencode runs on a model key, not on your login. Choose a model, then give the bot that model’s key under Secrets in Settings.",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByText(/opencode auth login/)).toBeNull();
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Loa" } });
+  fireEvent.change(screen.getByLabelText("What is it for?"), {
+    target: { value: "Plans my week" },
+  });
+  const create = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Create bot",
+  });
+  expect(create.disabled).toBe(true);
+  expect(screen.getByText("Choose a model.")).toBeDefined();
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Model" }));
+  expect(
+    screen.getAllByRole("option").map((option) => option.textContent),
+  ).toEqual(["Claude Opus 5.5", "Claude Sonnet 5.5"]);
+  fireEvent.click(screen.getByRole("option", { name: /Opus 5.5/ }));
+  fireEvent.click(create);
+
+  await waitFor(() => expect(createBot).toHaveBeenCalledOnce());
+  // The card forgets what was written once the bot is made.
+  await act(async () => {});
+  expect(createBot.mock.calls[0]![0]).toMatchObject({
+    harness: "opencode",
+    model: "anthropic/claude-opus-5-5",
+  });
 });
 
 test("names no login of this PC for a Codex bot that works apart from it", async () => {

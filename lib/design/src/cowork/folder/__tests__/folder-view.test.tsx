@@ -33,12 +33,13 @@ const show = (
   a = actions(),
   port: FilePort = memoryFiles().port,
   readOnly = false,
+  counts: Record<string, number> = {},
 ) =>
   mount(
     <Collection
       page={makePage("col", { folder: true, collection: true, view: "list" })}
       items={items}
-      counts={{}}
+      counts={counts}
       readOnly={readOnly}
       actions={a}
     />,
@@ -74,6 +75,20 @@ describe("what a card is called", () => {
 });
 
 describe("a folder as cards", () => {
+  it("says how many pages a folder holds, and no number for none", () => {
+    show(
+      [inside("full", { folder: true }), inside("bare", { folder: true })],
+      actions(),
+      memoryFiles().port,
+      false,
+      { full: 9, bare: 0 },
+    );
+    expect(screen.getByText("folder.holds n=9")).toBeInTheDocument();
+    expect(screen.queryByText("folder.holds n=0")).toBeNull();
+    // The other card and the filter's chip.
+    expect(screen.getAllByText("folder.kind.folder")).toHaveLength(2);
+  });
+
   it("opens as cards, each opening what it holds", async () => {
     const a = actions();
     const { container } = show(things, a);

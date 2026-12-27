@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 
+import { settledSwitches } from "./autoSwitch";
 import { useT } from "./i18n";
 import type { AccountsAnswer, Core, LoginAnswer } from "./place";
 import { PlaceStateContext } from "./PlaceState";
@@ -58,6 +59,12 @@ export function AccountsProvider({
   children: ReactNode;
 }) {
   const place = useContext(PlaceStateContext);
+  // Claude's switch is settled as the app starts, not only when its
+  // screen opens: no bot moves on until it is.
+  useEffect(() => {
+    const switching = core.accountSwitching;
+    if (switching) void settledSwitches(switching).catch(console.error);
+  }, [core, place]);
   const [engines, setEngines] = useState<Record<string, EngineAccounts>>({});
   const [signing, setSigning] = useState<Record<string, SigningIn>>({});
   // The sign-ins as of now, for the calls that outlive a render.

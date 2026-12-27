@@ -111,7 +111,7 @@ func TestUseAccount_ABotWhoseLoginIsRefusedAsItLeavesGoesWhereThePersonSaid_ACCT
 func TestSetAccountAuto_ABotBackOnAnAccountItLeftWaitsForItsSignIn_ACCT11(t *testing.T) {
 	const harness = hostworkspace.ClaudeHarness
 	s, g, _, second := twoAccounts(t)
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	require.NoError(t, s.UseAccount(harness, second))
 	require.NoError(t, s.opts.Accounts.Rest(harness, second, time.Now().Add(time.Hour)))
 	account, err := s.EngineAccount("ada")
@@ -134,7 +134,7 @@ func TestSetAccountAuto_ALimitPassesOverAnAccountThatLostItsLogin_ACCT11(t *test
 	s, _, e, second := twoAccounts(t)
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
 	third := e.signIns[2].account
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	g := s.guard
 	g.mu.Lock()
 	l := *g.loginLocked(harness + "/" + second)
@@ -154,13 +154,13 @@ func TestSetAccountAuto_ALimitMovesABotAndItsEndBringsItBack_ACCT11(t *testing.T
 	s, _, recorder, now, second := accountPlace(t)
 	_, err := s.EngineAccount("mira")
 	require.NoError(t, err)
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Claude: new(false)}))
 	failTask(t, s, "mira", "m1", "You've hit your usage limit. Try again in 2 hours.")
 	assert.Empty(t, recorder.seen())
-	assert.False(t, s.AccountAuto())
 	_, err = s.EngineAccount("mira")
 	require.True(t, errors.Is(err, ErrAuthExhausted))
 
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	assert.Equal(t, []string{"mira=" + second}, recorder.seen(), "one that waits goes on at once")
 	*now = now.Add(2*time.Hour + time.Minute)
 	startTask(t, s, "mira", "m2")
@@ -179,7 +179,7 @@ func TestMessage_NamesTheAccountTheBotWentOnToByItselfOnce_MSG13(t *testing.T) {
 	now := func() time.Time { return time.Unix(0, clock.Load()) }
 	s.opts.Now = now
 	s.opts.Accounts = accounts.Open(now).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	require.NoError(t, s.SetAccountLabel(harness, second, "team"))
 	list, err := s.Accounts(harness)
 	require.NoError(t, err)
@@ -229,15 +229,15 @@ func TestMessage_NamesTheAccountTheBotWentOnToByItselfOnce_MSG13(t *testing.T) {
 
 	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, now().Add(time.Hour)))
 	assert.Equal(t, "team", gives("m5b"))
-	require.NoError(t, s.SetAccountAuto(false))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(false)}))
 	clock.Add(int64(2 * time.Hour))
 	assert.Empty(t, gives("m5c"), "the person who turned it off brought the Bot back")
 
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, now().Add(time.Hour)))
 	assert.Equal(t, "team", gives("m5d"))
-	require.NoError(t, s.SetAccountAuto(false))
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(false)}))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	clock.Add(int64(2 * time.Hour))
 	assert.Empty(t, gives("m5e"), "though they turned it on again before the next message")
 
@@ -255,7 +255,7 @@ func TestSetAccountAuto_ABotWithAListOfItsOwnWaitsWhereItsLoginIsRefused_ACCT11(
 		require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
 	}
 	third, inUse := e.signIns[2].account, e.signIns[3].account
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	require.NoError(t, s.UseAccount(harness, inUse))
 	putClaudeBot(t, s, "ada", `,"accounts":["default","`+second+`","`+third+`"]`)
 	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, time.Now().Add(time.Hour)))
@@ -280,7 +280,7 @@ func TestMessage_SaysNothingWhereTheWayBackMeetsTheLimitStill_MSG13(t *testing.T
 	now := func() time.Time { return time.Unix(0, clock.Load()) }
 	s.opts.Now = now
 	s.opts.Accounts = accounts.Open(now).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	require.NoError(t, s.SetAccountLabel(hostworkspace.ClaudeHarness, second, "team"))
 	records := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), "ada"))
 	run := func(id, task string) {

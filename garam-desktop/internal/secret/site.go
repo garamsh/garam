@@ -160,6 +160,14 @@ func shape(kind Kind, provider Provider, raw []string, models []string, limits L
 	return shaped, nil
 }
 
+// oauthPrefix starts an OAuth token Anthropic gives a sign-in.
+const oauthPrefix = "sk-ant-oat"
+
+// isOAuthToken reports whether value is such a token.
+func isOAuthToken(value string) bool {
+	return strings.HasPrefix(strings.TrimSpace(value), oauthPrefix)
+}
+
 // isModel reports whether m names a model as mvmd's LLM gateway reads
 // one: 1 to MaxModelRunes visible ASCII characters with no quote or
 // backslash (mvmd ADR 0111 item 1).

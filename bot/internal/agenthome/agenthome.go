@@ -22,6 +22,10 @@ import (
 const accountNote = "The email address of the account you are signed in with is not part of your work: " +
 	"do not tell it to others, nor write it where they read it."
 
+// gitNote is what a Bot is told of a repository whose git settings its place keeps.
+const gitNote = "The git settings of the repository %s and of its worktrees cannot be changed: git config, " +
+	"git remote add and another git init fail there. Give a remote by its address, as in git fetch <address> <branch>."
+
 // MaxMemoryFile is the most of MEMORY.md the harness is shown, as the daemon's reads stop at it.
 const MaxMemoryFile = 1 << 20
 
@@ -119,7 +123,12 @@ func prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID strin
 		return Task{}, err
 	}
 
-	return Task{Dir: dir, Prompt: prompt(home, config.InPrompt, memoryDir, memory, state)}, nil
+	text := prompt(home, config.InPrompt, memoryDir, memory, state)
+	if repo := filepath.Join(root, "repo"); settingsKept(repo) {
+		text += "\n\n" + fmt.Sprintf(gitNote, repo)
+	}
+
+	return Task{Dir: dir, Prompt: text}, nil
 }
 
 // replaceFile writes content at path through a file beside it renamed over it, which replaces a link
@@ -203,6 +212,9 @@ func worktree(root, folder, id, branch string) (string, error) {
 		if err := git(repo, "init", "--initial-branch=main"); err != nil {
 			return "", err
 		}
+	}
+	// A place may have made the repository, with no commit in it.
+	if git(repo, "rev-parse", "--verify", "--quiet", "HEAD") != nil && git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/main") != nil {
 		if err := git(repo, "-c", "user.name=garam", "-c", "user.email=bot@garam.invalid", "commit", "--allow-empty", "-m", "start"); err != nil {
 			return "", err
 		}
@@ -226,6 +238,22 @@ func worktree(root, folder, id, branch string) (string, error) {
 	}
 
 	return dir, git(repo, "worktree", "add", "-b", branch, dir, "main")
+}
+
+// settingsKept reports whether the place keeps the repository's configuration from being written.
+func settingsKept(repo string) bool {
+	path := filepath.Join(repo, ".git", "config")
+	// Another kind of file may block its opener.
+	if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		return true
+	}
+	_ = f.Close()
+
+	return false
 }
 
 // git runs git in dir. The repository is the Bot's to write, so none of its hooks run, nor a file system

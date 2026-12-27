@@ -97,16 +97,24 @@ export const shownAccount = (account: EngineAccount): ShownAccount => ({
   ),
 });
 
+export interface Switches {
+  // Null where nothing has set it yet.
+  claude: boolean | null;
+  codex: boolean;
+}
+
 // What the screen asks of a place that moves bots between accounts. A
 // Core without it shows no switch of either kind.
 export interface AccountSwitching {
   // Has the engine's bots go on with the account once the answer each
   // is giving ends.
   use?(harness: string, account: string): Promise<AccountsAnswer>;
-  // Whether a reached limit moves on to the next account, and nothing
-  // where the place has no such switch.
-  auto(): Promise<boolean | undefined>;
-  setAuto(on: boolean): Promise<void>;
+  // Whether a reached limit moves on to the next account, by engine,
+  // and nothing where the place has no such switches.
+  auto(): Promise<Switches | undefined>;
+  setAuto(harness: string, on: boolean): Promise<void>;
+  // Sets Claude's switch where nothing has set it.
+  settle(on: boolean): Promise<void>;
   // Has a bot kept to accounts of its own run on the one in use.
   follow?(bot: string): Promise<void>;
 }

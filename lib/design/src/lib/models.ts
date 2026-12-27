@@ -64,10 +64,17 @@ function known(id: string): Known | undefined {
 
 export function modelLabel(id: string): ModelLabel {
   const model = known(id);
-  return model
-    ? { name: model.name, company: model.company }
+  if (model) return { name: model.name, company: model.company };
+  return isFree(id)
+    ? { name: id.slice(FREE.length), company: "opencode" }
     : { name: id, company: null };
 }
+
+/** What stands before the models opencode's makers let anyone use. */
+const FREE = "opencode/";
+
+/** Whether a model is one of opencode's own, which needs no key. */
+export const isFree = (id: string): boolean => id.startsWith(FREE);
 
 /**
  * The models garam knows an engine to run, for where neither a route nor

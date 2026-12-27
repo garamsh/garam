@@ -778,11 +778,10 @@ test("Cowork's menu makes a page and goes home, and its row to the trash", async
   await tree();
 
   // The "Pages" title line's: the menu's own title line has none.
-  fireEvent.click(
-    within(spaceMenu()).getByRole("button", {
-      name: "New page",
-    }),
-  );
+  fireEvent.keyDown(within(spaceMenu()).getByRole("button", { name: "Make" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "New page" }));
   await screen.findByRole("textbox", { name: "Title" });
 
   fireEvent.click(row("Recent"));

@@ -217,6 +217,10 @@ var (
 	// ErrNoValue is a secret added without a value, or with one longer
 	// than MaxValueBytes.
 	ErrNoValue = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.value_required", "a secret needs a value of at most 16 KiB", nil)
+	// ErrOAuthToken is a model key whose value is an OAuth token of a
+	// sign-in and not an API key.
+	ErrOAuthToken = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.oauth_token",
+		"a model key is an API key, not an OAuth token", nil)
 	// ErrSite is a site that is not a host, or *. and a domain, with an
 	// optional port, or more sites than MaxSites.
 	ErrSite = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.site",

@@ -1,38 +1,27 @@
-import { InboxCardPane, InboxCardRow } from "@garam/design/inbox/card";
+import { InboxCardPane } from "@garam/design/inbox/card";
 import { useHanded } from "@garam/design/hooks/use-handed";
 import { InboxGroupHeading, InboxRule } from "@garam/design/components/inbox";
 import { SeatApplication } from "@garam/design/seats/application";
 import { SeatSkills } from "@garam/design/skills/accept";
 import { SkillsProvider } from "@garam/design/skills/env";
-import { SkillsWaitingRow } from "@garam/design/skills/waiting-row";
 import { InboxTabs } from "@garam/design/inbox/heading";
 import { InboxEmpty, NoticeList } from "@garam/design/inbox/notice-list";
-import {
-  InboxChoose,
-  InboxReading,
-  InboxLetter,
-} from "@garam/design/inbox/reading";
+import { InboxChoose, InboxReading } from "@garam/design/inbox/reading";
 import type { RowAction } from "@garam/design/inbox/row";
 import { Button } from "@garam/design/ui/button";
 import {
   CheckIcon,
-  ChevronRightIcon,
-  ChevronUpIcon,
   ExternalLinkIcon,
   MessageCircleIcon,
   PencilIcon,
 } from "lucide-react";
-import { useHeld } from "@garam/design/hooks/use-held";
-import { NEW_MESSAGE, NEW_RECIPIENT } from "../chat/drafts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { sentWhen } from "../lib/sentWhen";
 import type { CoworkCore } from "../core/coworkCore";
 import { GrantAsk, grantAsk } from "./GrantAsk";
 import { HeldCommentRequest } from "./HeldComment";
-import { mentionedIn } from "./mentions";
 import { HeldMessage, HeldTaskRequest } from "./HeldMessage";
-import type { OrgMail, OrgMailPage } from "../core/orgMail";
+import type { OrgMailPage } from "../core/orgMail";
 import {
   filled,
   filledTasks,
@@ -45,55 +34,19 @@ import {
   useOrgsAlone,
 } from "../orgs/orgAlone";
 import { OrgFilter, OrgUnread } from "./OrgFilter";
-import { joinReads, type OrgRead, unreadOrg } from "../core/orgReads";
-import {
-  type Conversation,
-  type GrantRequest,
-  type HubCore,
-  Kind,
-  type Mail,
-  type OwnerAsk as Ask,
-  OWNER,
-  type Participant,
-  type Sent,
-  type SiteAddress,
-  type Standing,
-} from "../core/hub";
-import { HubAvatar } from "../components/HubAvatar";
-import { Avatar, PartyFace, Row } from "./InboxRow";
-import {
-  type AppCard,
-  drawnCard,
-  useCardPort,
-  waitsInInbox,
-} from "../chat/cardsPort";
-import { LIST_EVERY } from "../chat/works";
+import { joinReads, unreadOrg } from "../core/orgReads";
+import { type HubCore, Kind, OWNER } from "../core/hub";
+import { Avatar, PartyFace } from "./InboxRow";
+import { waitsInInbox } from "../chat/cardsPort";
 import { ORG_REFRESH_MS } from "../core/orgChats";
 import { useOrgPresence } from "../orgs/orgPresence";
 import type { Core } from "../core/place";
-import { useFormat, useT } from "../i18n";
-import {
-  InboxSeat,
-  type SeatCore,
-  seatAt,
-  seatKey,
-  seatWaits,
-} from "./InboxSeat";
-import {
-  type Application,
-  readApplications,
-  SEATS_CHANGED,
-} from "./applications";
+import { useT } from "../i18n";
+import { InboxSeat, type SeatCore, seatKey, seatWaits } from "./InboxSeat";
+import { readApplications, SEATS_CHANGED } from "./applications";
 import { seatsPort, useSeatsEnv } from "../teams/seatsPort";
 import { seatSkillsPort, useSkillsEnv } from "../skills/skillsPort";
-import {
-  ChatRow,
-  Compose,
-  type Counterpart,
-  DetailHead,
-  folded,
-  InboxThread,
-} from "./InboxThread";
+import { ChatRow, DetailHead, InboxThread } from "./InboxThread";
 import {
   taskKey,
   TaskPane,
@@ -103,7 +56,6 @@ import {
 } from "./InboxTasks";
 import { InColumn } from "../menu/ListColumn";
 import { RowsLoading } from "../components/Loading";
-import { Markdown } from "../components/Markdown";
 import { message } from "../lib/message";
 import type { Word } from "../messages.en";
 import { nameOf } from "../lib/names";
@@ -114,22 +66,31 @@ import {
   useTags,
   type OrganizationNames,
 } from "./organizationTags";
-import {
-  type Registration,
-  RegistrationState,
-  type SeatView,
-} from "../core/registeredBots";
+import { type Registration, type SeatView } from "../core/registeredBots";
 import { answeredInTime, type InboxNotices, TASK_CHANGED } from "../core/tasks";
-import { addressTitle, SiteAddressNotice, waits } from "./SiteAddress";
+import { SiteAddressNotice, waits } from "./SiteAddress";
 import { useOwnLock } from "../cowork/useOwnLock";
-import type {
-  HeldComment,
-  HeldTask,
-} from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/bottool";
-import { Move } from "../../bindings/github.com/garamsh/garam/lib/cowork";
 import type * as document from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type { SeatLink } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { usePolled } from "../lib/usePolled";
+import {
+  needsYou,
+  type Notice,
+  type NoticeFrom,
+  noticeKey,
+  noticeSender,
+  type Thread,
+  threadsOf,
+} from "./inboxNotices";
+import { Answer, OrgMailRead } from "./Letters";
+import { MessageThreads } from "./MessageThreads";
+import { NewMessage } from "./NewMessage";
+import { NoticeRow } from "./NoticeRow";
+import { OtherInboxes } from "./OtherInboxes";
+import { useHeldNames } from "./useHeldNames";
+import { useOrgMail } from "./useOrgMail";
+import { useSenders } from "./useSenders";
+import { useWaitingReads } from "./useWaitingReads";
 
 // Without a read of the registrations no bot is an organization's.
 const noRegistrations = async (): Promise<Registration[]> => [];
@@ -138,15 +99,6 @@ const noApplications = async (): ReturnType<typeof readApplications> => ({
   list: [],
 });
 
-// The participant standing for an organization's members, as the core
-// names it (ADR-0258).
-const CORRESPONDENT = "org:";
-
-// The first line of a text that says something, which titles what has
-// no title of its own.
-const firstLine = (text: string) =>
-  text.split("\n").find((line) => line.trim() !== "") ?? "";
-
 // Without a read of the organizations' mail there is none.
 const noOrgMail = async (): Promise<OrgMailPage> => ({ mail: [] });
 
@@ -154,208 +106,6 @@ type Tab = "tasks" | "notifications";
 
 // Where no presence is read, no face says how its party stands.
 const noPresence: Pick<Core, "presence"> = { presence: async () => [] };
-
-// The messages exchanged with one counterpart, oldest first.
-type Thread = { with: string; mails: Mail[]; unread: number };
-
-// A notification: a choice a bot asks, a request for a grant, a message
-// and a task no rule allows, which need the owner, a bot's answer in
-// Chat, which points there, what a change to a page tells them, or the
-// mail an organization's administrator sent to every member, which only
-// informs.
-type Notice =
-  | { ask: Ask }
-  | { card: AppCard }
-  | { grant: GrantRequest }
-  | { held: Sent }
-  | { heldTask: HeldTask }
-  | { heldComment: HeldComment }
-  | { address: SiteAddress }
-  | { answer: Conversation }
-  | { cowork: document.TaskNotice }
-  | { orgMail: OrgMail }
-  | { seat: SeatView }
-  // The organization's skills that wait for the owner of a seat's bot.
-  | { skills: SeatView }
-  | { application: Application };
-
-const noticeKey = (notice: Notice) =>
-  "ask" in notice
-    ? `ask:${notice.ask.id}`
-    : "card" in notice
-      ? `card:${notice.card.id}`
-      : "grant" in notice
-        ? `grant:${notice.grant.id}`
-        : "held" in notice
-          ? `held:${notice.held.id}`
-          : "heldTask" in notice
-            ? `heldTask:${notice.heldTask.id}`
-            : "heldComment" in notice
-              ? `heldComment:${notice.heldComment.id}`
-              : "address" in notice
-                ? `address:${notice.address.host}`
-                : "orgMail" in notice
-                  ? `orgMail:${notice.orgMail.id}`
-                  : "seat" in notice
-                    ? `seat:${seatKey(notice.seat)}`
-                    : "skills" in notice
-                      ? `skills:${seatKey(notice.skills)}`
-                      : "application" in notice
-                        ? `application:${notice.application.org}/${notice.application.seat.id}`
-                        : "cowork" in notice
-                          ? `cowork:${notice.cowork.org ?? ""}/${notice.cowork.id}`
-                          : `answer:${notice.answer.with}`;
-
-const needsYou = (notice: Notice) =>
-  !("answer" in notice) && !("orgMail" in notice) && !("cowork" in notice);
-
-// Why a notification came, from what it is.
-type Reason =
-  "ask" | "grant" | "held" | "answer" | "orgMail" | "cowork" | "seat";
-
-// Why a page's notice came, from the kind the Cowork names.
-const COWORK_REASONS: Record<string, Word> = {
-  mentioned: "inbox.reasonMentioned",
-  replied: "inbox.reasonReplied",
-  assigned: "inbox.reasonAssigned",
-  review: "inbox.reasonReview",
-  done: "inbox.reasonDone",
-};
-
-const REASONS: Record<Reason, Word> = {
-  ask: "inbox.reasonAsk",
-  grant: "inbox.reasonGrant",
-  held: "inbox.reasonHeld",
-  answer: "inbox.reasonAnswer",
-  orgMail: "inbox.orgMail",
-  cowork: "inbox.reasonCowork",
-  seat: "inbox.reasonSeat",
-};
-
-const reasonOf = (notice: Notice): Reason =>
-  "ask" in notice || "card" in notice
-    ? "ask"
-    : "grant" in notice
-      ? "grant"
-      : "held" in notice ||
-          "heldTask" in notice ||
-          "heldComment" in notice ||
-          "address" in notice
-        ? "held"
-        : "orgMail" in notice
-          ? "orgMail"
-          : "cowork" in notice
-            ? "cowork"
-            : "seat" in notice || "skills" in notice || "application" in notice
-              ? "seat"
-              : "answer";
-
-const reasonWord = (notice: Notice): Word =>
-  ("cowork" in notice && COWORK_REASONS[notice.cowork.kind]) ||
-  REASONS[reasonOf(notice)];
-
-// The threads of an Inbox, one for each counterpart, the latest first.
-// The core answers the mail in order, so a later mail ends a later
-// thread.
-export function threadsOf(mails: readonly Mail[], reader: string): Thread[] {
-  const byWith = new Map<string, Thread>();
-  for (const mail of mails) {
-    const other = mail.sender === reader ? mail.recipient : mail.sender;
-    const thread = byWith.get(other) ?? { with: other, mails: [], unread: 0 };
-    thread.mails.push(mail);
-    if (mail.sender !== reader && !mail.read) thread.unread++;
-    // Moved to the end: the Map keeps the order threads were last set.
-    byWith.delete(other);
-    byWith.set(other, thread);
-  }
-  return [...byWith.values()].reverse();
-}
-
-// How long after an organization did not answer it is read again,
-// twice as long each time up to the longest.
-const MEMBERS_AGAIN_MS = 2_000;
-const MEMBERS_LONGEST_MS = 60_000;
-
-// The names of the members of the organizations whose bots have a task
-// or a comment held, by their ID, and which of those one is for are no
-// longer
-// members. Read until each is named: one that has left, only as often
-// as the longest wait.
-function useMembers(
-  cowork: CoworkCore | undefined,
-  registered: Registration[] | undefined,
-  // Each bot with something held and whom it is for or mentions.
-  held: { bot: string; organization: boolean; to: string[] }[],
-) {
-  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
-  const [gone, setGone] = useState<ReadonlySet<string>>(new Set<string>());
-  // Each organization and whom a task of its bot is for, as one string
-  // so that the same ones polled again start no read.
-  const wanted = JSON.stringify(
-    held
-      .filter((one) => one.organization)
-      .flatMap((one) => {
-        const org = registered?.find((of) => of.bot === one.bot)?.organization;
-        return org ? one.to.map((to) => [org, to]) : [];
-      })
-      .sort(),
-  );
-  useEffect(() => {
-    const pairs = JSON.parse(wanted) as [string, string][];
-    if (!cowork || pairs.length === 0) return;
-    let current = true;
-    let next: ReturnType<typeof setTimeout>;
-    let backoff = MEMBERS_AGAIN_MS;
-    const read = async () => {
-      let unanswered = false;
-      const left = new Map<string, boolean>();
-      await Promise.all(
-        [...new Set(pairs.map(([org]) => org))].map((org) =>
-          answeredInTime(cowork.coworkSpace(org).people()).then(
-            (all) => {
-              if (!current) return;
-              const here = new Set(all.map((p) => p.id));
-              for (const [of, to] of pairs)
-                if (of === org) left.set(to, !here.has(to));
-              setNames(
-                (was) =>
-                  new Map([...was, ...all.map((p) => [p.id, p.name] as const)]),
-              );
-            },
-            () => {
-              unanswered = true;
-            },
-          ),
-        ),
-      );
-      if (!current) return;
-      setGone((was) => {
-        const now = new Set(was);
-        for (const [to, out] of left)
-          if (out) now.add(to);
-          else now.delete(to);
-        return now;
-      });
-      if (unanswered) {
-        next = setTimeout(() => void read(), backoff);
-        backoff = Math.min(backoff * 2, MEMBERS_LONGEST_MS);
-      } else if ([...left.values()].some(Boolean))
-        next = setTimeout(() => void read(), MEMBERS_LONGEST_MS);
-    };
-    void read();
-    return () => {
-      current = false;
-      clearTimeout(next);
-    };
-  }, [cowork, wanted]);
-  return { names, gone };
-}
-
-// Everyone a held comment names: those it brings in, and those its
-// words mention who are in the conversation already.
-const namedIn = (one: HeldComment) => [
-  ...new Set([...(one.mentions ?? []), ...mentionedIn(one.body)]),
-];
 
 // Whether a task counts in the person's number, as garam's `counts.yours`
 // does: their turn, not put off, and not one they gave themselves, have
@@ -443,7 +193,6 @@ function InboxOf({
   setComposing?: (composing: boolean) => void;
   openChat?: (participant: string, message: string) => void;
 }) {
-  const format = useFormat();
   const t = useT();
   const participants = usePolled(core.participants).data;
   const names = nameOf(participants);
@@ -457,29 +206,19 @@ function InboxOf({
   const mine = box === OWNER;
   const read = useCallback(() => core.exchanged(box), [core, box]);
   const { data: mails, failure, refresh } = usePolled(read);
-  const held = usePolled(core.heldMessages);
-  const heldTasks = usePolled(core.heldTasks);
-  const heldComments = usePolled(core.heldComments);
-  const addresses = usePolled(core.siteAddresses);
+  const {
+    held,
+    heldTasks,
+    heldComments,
+    addresses,
+    grants,
+    asks,
+    cards,
+    orgCards,
+    cardPort,
+  } = useWaitingReads(core);
   // What came of the last decision of a held task or comment.
   const [taskSaid, setTaskSaid] = useState<string>();
-  const grants = usePolled(core.grantRequests);
-  const asks = usePolled(core.ownerAsks);
-  // The cards that wait, of this PC's bots and of cluster bots.
-  const cards = usePolled(
-    useCallback(async () => (await core.openCards()).map(drawnCard), [core]),
-  );
-  const orgCards = usePolled(
-    useCallback(async () => (await core.orgCards()).map(drawnCard), [core]),
-    LIST_EVERY,
-  );
-  const { refresh: refreshCards } = cards;
-  const { refresh: refreshOrgCards } = orgCards;
-  const cardAnswered = useCallback(() => {
-    refreshCards();
-    refreshOrgCards();
-  }, [refreshCards, refreshOrgCards]);
-  const cardPort = useCardPort(core, cardAnswered);
   const chats = usePolled(useCallback(() => core.conversations(OWNER), [core]));
   const connectors = usePolled(core.connectors).data;
   const orgMailRead = usePolled(orgMail);
@@ -534,33 +273,8 @@ function InboxOf({
       latestMail,
     ),
   };
-  // The pages older than the newest, which polling does not replace,
-  // and the token of the page after the last of them; until one is read
-  // the newest page's token names the next.
-  const [olderMails, setOlderMails] = useState<OrgMail[]>([]);
-  const [olderNext, setOlderNext] = useState<{ token?: string }>();
-  // How the organizations went on the older pages.
-  const [olderReads, setOlderReads] = useState<OrgRead[]>([]);
-  const [olderFailure, setOlderFailure] = useState<string>();
-  const newestMails = orgMails.data?.mail ?? [];
-  const nextToken = olderNext ? olderNext.token : orgMails.data?.nextPageToken;
-  const heldIds = new Set(newestMails.map((one) => one.id));
-  const heldMails = [
-    ...newestMails,
-    ...olderMails.filter((one) => !heldIds.has(one.id)),
-  ].sort(latestMail);
-  const showOlder = async () => {
-    if (!nextToken) return;
-    try {
-      const page = await olderOrgMail(nextToken);
-      setOlderMails((all) => [...all, ...page.mail]);
-      setOlderNext({ token: page.nextPageToken });
-      setOlderReads((all) => joinReads(all, page.orgs));
-      setOlderFailure(undefined);
-    } catch (error) {
-      setOlderFailure(error instanceof Error ? error.message : String(error));
-    }
-  };
+  const { heldMails, nextToken, olderReads, olderFailure, showOlder, reread } =
+    useOrgMail(orgMails.data, olderOrgMail);
   const tags = useTags(core.mailOrganizations);
   const registered = usePolled(registrations).data;
   // The bots that are not an organization's, which a seat's bot may be
@@ -760,12 +474,7 @@ function InboxOf({
     : notices;
   const retry = (org: string) => {
     alone.retry(org);
-    // What an older page lacked is read by going back over the pages.
-    if (olderReads.some((one) => one.org === org && unreadOrg(one))) {
-      setOlderMails([]);
-      setOlderNext(undefined);
-      setOlderReads([]);
-    }
+    reread(org);
   };
   const waiting = notices.filter(needsYou).length;
   const unreadThreads = threads.filter((one) => one.unread > 0).length;
@@ -773,126 +482,31 @@ function InboxOf({
     (one) => "cowork" in one && !one.cowork.read,
   ).length;
 
-  // Who a row or a head is from. An organization is told from what the
-  // PC holds alone: its correspondent, the registration of a bot, or the
-  // tag of a message. Where it holds none, a note says whose the sender
-  // is, or that the organization is not known; a bot waits for the
-  // registrations before it is called the reader's own. A sender the
-  // server did not find in the organization is shown with neither, and a
-  // correspondent, which is named by its organization, without its name.
-  const from = (
-    id: string,
-    mail?: string,
-    standing?: Standing,
-  ): { sender?: string; organization?: string; note?: string } => {
-    const correspondent = id.startsWith(CORRESPONDENT);
-    if (folded(standing)) {
-      return { sender: correspondent ? undefined : names(id) };
-    }
-    if (correspondent) {
-      const slug = id.slice(CORRESPONDENT.length);
-      return { organization: organizations.get(slug) ?? names(id) };
-    }
-    const registration = registered?.find(
-      (one) => one.bot === id && one.state === RegistrationState.StateActive,
-    );
-    const organization = registration
-      ? organizations.get(registration.organization)
-      : mail
-        ? tagNames(tags, mail, organizations).join(", ")
-        : undefined;
-    if (organization) return { sender: names(id), organization };
-    const own = !registration && isBot(id);
-    const note =
-      id === OWNER
-        ? t("inbox.you")
-        : own
-          ? registered && t("inbox.myBot")
-          : t("inbox.unknownOrg");
-    return { sender: names(id), note };
-  };
-
-  const counterpart = (id: string): Counterpart => ({
-    id,
-    name: names(id),
-    bot: isBot(id),
-    who: isBot(id)
-      ? t("inbox.yourBot")
-      : id === OWNER
-        ? t("inbox.you")
-        : t("inbox.outside"),
+  const { from, counterpart } = useSenders({
+    registered,
+    organizations,
+    tags,
+    names,
+    isBot,
   });
 
-  const members = useMembers(cowork, registered, [
-    ...(heldTasks.data ?? []).map((one) => ({ ...one, to: [one.to] })),
-    ...(heldComments.data ?? []).map((one) => ({
-      ...one,
-      to: namedIn(one),
-    })),
-  ]);
-  // Whom something held is for or mentions: a member of the bot's
-  // organization, absent until read, or a participant on this PC.
-  const nameHeld = (organization: boolean, id: string) =>
-    organization
-      ? members.names.get(id)
-      : id === OWNER
-        ? t("inbox.you")
-        : participants?.find((one) => one.id === id)?.name;
-  const hasLeft = (organization: boolean, id: string) =>
-    organization && members.gone.has(id);
-  // What stands for one with no name here.
-  const noName = (organization: boolean, id: string) =>
-    t(hasLeft(organization, id) ? "heldTask.left" : "heldTask.unnamed");
-  const toName = (one: HeldTask) => nameHeld(one.organization, one.to);
-  // Whom a held comment mentions, and why it can't be approved: one of
-  // them has left, or is not named.
-  const mentioned = (one: HeldComment) =>
-    (one.mentions ?? [])
-      .map(
-        (id) => nameHeld(one.organization, id) ?? noName(one.organization, id),
-      )
-      .join(", ");
-  const unmentionable = (one: HeldComment) => {
-    const all = namedIn(one);
-    if (all.some((id) => hasLeft(one.organization, id)))
-      return t("heldComment.leftNote");
-    if (all.some((id) => !nameHeld(one.organization, id)))
-      return t("heldComment.unnamedNote");
-    return undefined;
-  };
-  // The space of a held comment's page: empty for the person's own.
-  const spaceOf = (one: HeldComment) =>
-    one.organization
-      ? registered?.find((of) => of.bot === one.bot)?.organization
-      : "";
+  const {
+    nameHeld,
+    hasLeft,
+    noName,
+    toName,
+    mentioned,
+    unmentionable,
+    spaceOf,
+  } = useHeldNames({
+    cowork,
+    registered,
+    participants,
+    heldTasks: heldTasks.data,
+    heldComments: heldComments.data,
+  });
 
-  const noticeSender = (one: Notice) =>
-    "ask" in one
-      ? one.ask.bot
-      : "card" in one
-        ? one.card.bot
-        : "grant" in one
-          ? one.grant.principal
-          : "held" in one
-            ? one.held.sender
-            : "heldTask" in one
-              ? one.heldTask.bot
-              : "heldComment" in one
-                ? one.heldComment.bot
-                : "address" in one
-                  ? one.address.host
-                  : "orgMail" in one
-                    ? one.orgMail.organization
-                    : "seat" in one
-                      ? one.seat.organization
-                      : "skills" in one
-                        ? one.skills.organization
-                        : "application" in one
-                          ? one.application.org
-                          : "cowork" in one
-                            ? one.cowork.by.id
-                            : one.answer.with;
-  const noticeFrom = (one: Notice) => {
+  const noticeFrom = (one: Notice): NoticeFrom => {
     const id = noticeSender(one);
     if ("cowork" in one) {
       const { by } = one.cowork;
@@ -1186,160 +800,22 @@ function InboxOf({
   // A seat's bot by the name the owner knows it by.
   const botAt = (seat: SeatView) =>
     ownBots.find((one) => one.id === seat.bot)?.name ?? seat.terms.name;
-  const noticeRow = (one: Notice) => {
-    const shownAs = noticeFrom(one);
-    if ("skills" in one)
-      return (
-        <SkillsProvider env={skillsEnv}>
-          <SkillsWaitingRow
-            current={selected === noticeKey(one) && !composing}
-            open={(pointer) => openNotice(one, pointer)}
-            more={t("inbox.more.row")}
-            bot={botAt(one.skills)}
-            count={one.skills.skillsWaiting}
-            organization={shownAs.sender}
-            reason={t(reasonWord(one))}
-            mark={t("inbox.needs")}
-          />
-        </SkillsProvider>
-      );
-    if ("card" in one)
-      return (
-        <InboxCardRow
-          current={selected === noticeKey(one) && !composing}
-          open={(pointer) => openNotice(one, pointer)}
-          more={t("inbox.more.row")}
-          card={one.card}
-          bot={shownAs.sender ?? names(one.card.bot)}
-          avatar={shownAs.avatar}
-          organization={shownAs.organization}
-          time={
-            <time dateTime={one.card.askedAt}>
-              {sentWhen(one.card.askedAt, new Date(), format)}
-            </time>
-          }
-          mark={t("inbox.needs")}
-        />
-      );
-    const at =
-      "ask" in one
-        ? one.ask.askedAt
-        : "grant" in one
-          ? one.grant.askedAt
-          : "held" in one
-            ? one.held.sentAt
-            : "heldTask" in one
-              ? one.heldTask.heldAt
-              : "heldComment" in one
-                ? one.heldComment.heldAt
-                : "address" in one
-                  ? // It says no time.
-                    ""
-                  : "orgMail" in one
-                    ? one.orgMail.sentAt
-                    : "seat" in one
-                      ? seatAt(one.seat)
-                      : "application" in one
-                        ? // The platform says no time of an application.
-                          ""
-                        : "cowork" in one
-                          ? one.cowork.at
-                          : one.answer.last.sentAt;
-    return (
-      <Row
-        current={selected === noticeKey(one) && !composing}
-        open={(pointer) => openNotice(one, pointer)}
-        actions={noticeActions(one)}
-        avatar={shownAs.avatar}
-        title={
-          "ask" in one
-            ? one.ask.offer
-              ? t("ask.apply", {
-                  bot: one.ask.offer.bot,
-                  organization: one.ask.offer.organization,
-                  name: one.ask.offer.name,
-                })
-              : firstLine(one.ask.question)
-            : "grant" in one
-              ? grantAsk(one.grant, names, connectorName, t)
-              : "heldTask" in one
-                ? t(
-                    one.heldTask.move === Move.MoveAsk
-                      ? "heldTask.ask"
-                      : "heldTask.assign",
-                    {
-                      bot: names(one.heldTask.bot),
-                      to:
-                        toName(one.heldTask) ??
-                        noName(one.heldTask.organization, one.heldTask.to),
-                    },
-                  )
-                : "heldComment" in one
-                  ? t(
-                      one.heldComment.thread
-                        ? "heldComment.reply"
-                        : "heldComment.new",
-                      {
-                        bot: names(one.heldComment.bot),
-                        to: mentioned(one.heldComment),
-                      },
-                    )
-                  : "address" in one
-                    ? addressTitle(one.address, t)
-                    : "held" in one
-                      ? t("held.wants", {
-                          sender: names(one.held.sender),
-                          recipient: names(one.held.recipient),
-                        })
-                      : "orgMail" in one
-                        ? one.orgMail.subject
-                        : "application" in one
-                          ? t("seat.applied.subject", {
-                              member: one.application.seat.request!.member,
-                              name: one.application.seat.name,
-                            })
-                          : "seat" in one
-                            ? t(
-                                one.seat.state === "filled"
-                                  ? "seat.request.changed"
-                                  : "seat.request.subject",
-                                {
-                                  organization:
-                                    shownAs.sender ?? one.seat.organization,
-                                  name: one.seat.terms.name,
-                                },
-                              )
-                            : "cowork" in one
-                              ? one.cowork.title || t("inbox.untitled")
-                              : firstLine(one.answer.last.body)
-        }
-        sender={shownAs.sender}
-        organization={shownAs.organization}
-        org={
-          "cowork" in one
-            ? one.cowork.org
-            : "orgMail" in one
-              ? one.orgMail.organization
-              : "seat" in one
-                ? one.seat.organization
-                : "application" in one
-                  ? one.application.org
-                  : undefined
-        }
-        note={shownAs.note}
-        reason={t(reasonWord(one))}
-        sentAt={at}
-        when={at ? sentWhen(at, new Date(), format) : ""}
-        dot={
-          needsYou(one)
-            ? t("inbox.needs")
-            : "cowork" in one && !one.cowork.read
-              ? t("inbox.unread")
-              : undefined
-        }
-      />
-    );
-  };
+  const noticeRow = (one: Notice) => (
+    <NoticeRow
+      one={one}
+      shownAs={noticeFrom(one)}
+      current={selected === noticeKey(one) && !composing}
+      open={(pointer) => openNotice(one, pointer)}
+      actions={noticeActions(one)}
+      names={names}
+      connectorName={connectorName}
+      toName={toName}
+      noName={noName}
+      mentioned={mentioned}
+      skillsEnv={skillsEnv}
+      botAt={botAt}
+    />
+  );
   // Nothing has come at all: the screen is its name and one line.
   const empty =
     mine &&
@@ -1362,41 +838,13 @@ function InboxOf({
         !tasks.open.data.counts.done &&
         !tasks.doneOpen));
 
-  // The other boxes of this PC, which the owner may read.
   const otherBoxes = mine && bots.length > 0 && (
-    <div className="mt-auto border-t">
-      <button
-        type="button"
-        aria-expanded={others}
-        onClick={() => setOthers(!others)}
-        className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-muted-foreground hover:bg-muted/60"
-      >
-        <span className="flex-1">{t("inbox.otherInboxes")}</span>
-        {others ? (
-          <ChevronUpIcon aria-hidden className="size-4" />
-        ) : (
-          <ChevronRightIcon aria-hidden className="size-4" />
-        )}
-      </button>
-      {others && (
-        <ul aria-label={t("inbox.otherInboxes")} className="flex flex-col pb-2">
-          {bots.map((bot) => (
-            <li key={bot.id}>
-              <button
-                type="button"
-                onClick={() => chooseBox(bot.id)}
-                className="flex h-9 w-full items-center gap-2 px-4 text-left text-sm hover:bg-muted/60"
-              >
-                <HubAvatar id={bot.id} size={24} />
-                <span className="min-w-0 flex-1 truncate">
-                  {t("inbox.botsInbox", { name: bot.name })}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <OtherInboxes
+      bots={bots}
+      open={others}
+      setOpen={setOthers}
+      choose={chooseBox}
+    />
   );
 
   const heading = (
@@ -1566,60 +1014,15 @@ function InboxOf({
                 </>
               )}
               {!only && (
-                <NoticeList
-                  label={t("inbox.messages")}
-                  loading={!failure && <RowsLoading />}
-                  empty={t("inbox.noMessages")}
-                  rows={
-                    mails
-                      ? threads.map((one) => {
-                          const last = one.mails[one.mails.length - 1];
-                          const received = [...one.mails]
-                            .reverse()
-                            .find((mail) => mail.sender !== box);
-                          const who = from(
-                            one.with,
-                            last.id,
-                            received?.standing,
-                          );
-                          return {
-                            key: one.with,
-                            row: (
-                              <Row
-                                current={
-                                  selected === `thread:${one.with}` &&
-                                  !composing
-                                }
-                                open={(pointer) => openThread(one, pointer)}
-                                actions={threadActions(one)}
-                                avatar={
-                                  <Avatar
-                                    id={one.with}
-                                    bot={isBot(one.with)}
-                                    name={who.sender ?? who.organization ?? "?"}
-                                  />
-                                }
-                                // One from outside, or from a sender
-                                // the server could not tell, opens
-                                // before it is read.
-                                title={
-                                  folded(last.standing)
-                                    ? t("inbox.showMessage")
-                                    : firstLine(last.body)
-                                }
-                                {...who}
-                                standing={received?.standing}
-                                sentAt={last.sentAt}
-                                when={sentWhen(last.sentAt, new Date(), format)}
-                                dot={
-                                  one.unread > 0 ? t("inbox.unread") : undefined
-                                }
-                              />
-                            ),
-                          };
-                        })
-                      : undefined
-                  }
+                <MessageThreads
+                  threads={mails ? threads : undefined}
+                  failure={failure}
+                  box={box}
+                  selected={composing ? undefined : selected}
+                  open={openThread}
+                  actions={threadActions}
+                  from={from}
+                  isBot={isBot}
                 />
               )}
             </>
@@ -1920,109 +1323,5 @@ function InboxOf({
         )}
       </section>
     </div>
-  );
-}
-
-// A new message: whom it goes to, chosen among this PC's bots, and what
-// it says. It lands in their Inbox and wakes nobody.
-function NewMessage({
-  bots,
-  counterpart,
-  send,
-}: {
-  bots: readonly Participant[];
-  counterpart: (id: string) => Counterpart;
-  send: (to: string, body: string) => Promise<void>;
-}) {
-  const t = useT();
-  const [to, setTo] = useHeld<string | undefined>(NEW_RECIPIENT, undefined);
-  const chosen = to === undefined ? undefined : counterpart(to);
-  return (
-    <div className="flex max-w-2xl flex-col gap-4 overflow-y-auto px-7 py-7">
-      <h1 className="screen-title">{t("inbox.newMessage")}</h1>
-      <fieldset className="flex flex-col gap-1">
-        <legend className="mb-1 text-sm font-semibold">{t("inbox.to")}</legend>
-        {bots.length === 0 && (
-          <p className="text-sm text-muted-foreground">{t("inbox.noOneTo")}</p>
-        )}
-        {bots.map((bot) => {
-          const one = counterpart(bot.id);
-          return (
-            <button
-              key={bot.id}
-              type="button"
-              aria-pressed={to === bot.id}
-              onClick={() => setTo(bot.id)}
-              className="flex items-center gap-2.5 rounded-lg p-2 text-left hover:bg-muted/60 aria-pressed:bg-primary/10"
-            >
-              <HubAvatar id={bot.id} size={28} />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-semibold">
-                  {one.name}
-                </span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {one.who}
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </fieldset>
-      <Compose
-        about={NEW_MESSAGE}
-        label={
-          chosen
-            ? t("inbox.messageTo", { name: chosen.name })
-            : t("inbox.pickSomeone")
-        }
-        disabled={!chosen}
-        // Once sent, whom it went to is chosen no longer, so the next
-        // message does not go there unasked.
-        send={(body) =>
-          to
-            ? send(to, body).then(() =>
-                setTo((now) => (now === to ? undefined : now)),
-              )
-            : Promise.resolve()
-        }
-      />
-      <p className="text-xs text-muted-foreground">
-        {t("inbox.landsEvenOff")}{" "}
-        {chosen?.bot && t("inbox.botReadsLater", { name: chosen.name })}
-      </p>
-    </div>
-  );
-}
-
-// When a letter was sent, to the minute, as the web says it.
-const toMinute: Intl.DateTimeFormatOptions = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-};
-
-// An organization's mail to every member: what it said.
-function OrgMailRead({ mail }: { mail: OrgMail }) {
-  const format = useFormat();
-  return (
-    <InboxLetter
-      subject={mail.subject}
-      when={format.dateTime(mail.sentAt, toMinute)}
-    >
-      <Markdown text={mail.body} />
-    </InboxLetter>
-  );
-}
-
-// A bot's answer in Chat: what it said. A notification is answered
-// where it happened.
-function Answer({ last }: { last: Sent }) {
-  const format = useFormat();
-  return (
-    <InboxLetter when={format.dateTime(last.sentAt, toMinute)}>
-      <Markdown text={last.body} />
-    </InboxLetter>
   );
 }

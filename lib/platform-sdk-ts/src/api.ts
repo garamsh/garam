@@ -11704,7 +11704,7 @@ export interface components {
             body: string;
             /** @description The identifier of the message this one answers, in the same conversation. */
             repliedTo?: string;
-            /** @description A name the sender draws for this one message, so that sending it again keeps it once. It means something only for this sender's messages to `to`. Sent again with the same `body` and `repliedTo`, the message already kept is answered and nothing is written; with either changed it is refused with 409. garam keeps the name as long as it keeps the message; once the message is deleted, the name may name a new one. Without one every send is a new message. Without one every send is a new message. */
+            /** @description A name the sender draws for this one message, so that sending it again keeps it once. It means something only for this sender's messages to `to`. Sent again with the same `body` and `repliedTo`, the message already kept is answered and nothing is written; with either changed it is refused with 409. garam keeps the name as long as it keeps the message; once the message is deleted, the name may name a new one. Without one every send is a new message. */
             requestId?: string;
         };
         ChatMessage: {

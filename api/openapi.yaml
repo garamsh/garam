@@ -25771,7 +25771,7 @@ components:
             written; with either changed it is refused with 409. garam keeps
             the name as long as it keeps the message; once the message is
             deleted, the name may name a new one. Without one every send is a
-            new message. Without one every send is a new message.
+            new message.
     ChatMessage:
       type: object
       required: [id, kind, sender, recipient, toGroup, body, sentAt]

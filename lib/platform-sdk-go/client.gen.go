@@ -5098,7 +5098,7 @@ type ChatDraft struct {
 	// RepliedTo The identifier of the message this one answers, in the same conversation.
 	RepliedTo *string `json:"repliedTo,omitempty"`
 
-	// RequestId A name the sender draws for this one message, so that sending it again keeps it once. It means something only for this sender's messages to `to`. Sent again with the same `body` and `repliedTo`, the message already kept is answered and nothing is written; with either changed it is refused with 409. garam keeps the name as long as it keeps the message; once the message is deleted, the name may name a new one. Without one every send is a new message. Without one every send is a new message.
+	// RequestId A name the sender draws for this one message, so that sending it again keeps it once. It means something only for this sender's messages to `to`. Sent again with the same `body` and `repliedTo`, the message already kept is answered and nothing is written; with either changed it is refused with 409. garam keeps the name as long as it keeps the message; once the message is deleted, the name may name a new one. Without one every send is a new message.
 	RequestId *string `json:"requestId,omitempty"`
 
 	// To The GRN of the other end, a bot where a member writes and a member where a bot writes (ADR-0321).

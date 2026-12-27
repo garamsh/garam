@@ -230,6 +230,12 @@ export interface Entry {
     "restarted"?: boolean;
 
     /**
+     * StoppedForMemory says that a command of the task was stopped for
+     * memory.
+     */
+    "stoppedForMemory"?: boolean;
+
+    /**
      * Forgot says that the bot's engine could not go on with the chat's
      * conversation from this message on, and that older words of the chat
      * are lost to it.

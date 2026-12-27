@@ -95,6 +95,7 @@ func TestRepositoryChanges_NumbersEveryChangeOfAChat(t *testing.T) {
 		{"why it waits", func() error { return r.Reason(ctx, "m1", "usage") }, []string{"message m1"}},
 		{"the account moved", func() error { return r.Moved(ctx, "m1", "second") }, []string{"message m1"}},
 		{"the task run again", func() error { return r.Restarted(ctx, "m1") }, []string{"message m1"}},
+		{"a command stopped for memory", func() error { return r.StoppedForMemory(ctx, "m1") }, []string{"message m1"}},
 		{"the conversation forgetting", func() error {
 			return errorsOf(r.TurnOf(ctx, "m1", "conversation", true), r.Began(ctx, "m1"))
 		}, []string{"message m1"}},

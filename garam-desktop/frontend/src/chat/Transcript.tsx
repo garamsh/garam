@@ -265,6 +265,16 @@ export function Transcript({
               {t("transcript.restarted")}
             </span>
           )}
+          {entry.stoppedForMemory && !held && (
+            <span className="text-xs text-muted-foreground">
+              {t("transcript.stoppedForMemory")}
+            </span>
+          )}
+          {entry.task === "failed" && entry.reason === "outOfMemory" && (
+            <span className="text-xs text-danger">
+              {t("transcript.outOfMemory")}
+            </span>
+          )}
           {entry.forgot && !held && (
             <span className="text-xs text-muted-foreground">
               {t("transcript.forgot")}

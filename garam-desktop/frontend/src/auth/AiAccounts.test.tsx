@@ -870,6 +870,30 @@ test("a message whose task ran again from its start says so in one line", () => 
   expect(screen.queryByText("Started again")).toBeNull();
 });
 
+test("a message says in one line that memory stopped its command or it", () => {
+  const draw = (entry: object) =>
+    render(
+      <Transcript
+        entries={
+          [
+            { id: "1", sender: "me", recipient: "jin", body: "hi", ...entry },
+          ] as never
+        }
+        left="jin"
+        names={(id) => id}
+      />,
+    );
+
+  draw({ task: "done", stoppedForMemory: true });
+  expect(screen.getByText("A command was stopped for memory")).not.toBeNull();
+  cleanup();
+  draw({ task: "failed", reason: "outOfMemory" });
+  expect(screen.getByText("Stopped for memory")).not.toBeNull();
+  cleanup();
+  draw({ task: "done" });
+  expect(screen.queryByText(/for memory/)).toBeNull();
+});
+
 test("a message its bot forgot the older chat with says so in one line", () => {
   const draw = (forgot?: boolean) =>
     render(

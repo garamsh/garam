@@ -123,6 +123,11 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 			return nil, err
 		}
 	}
+	if result.StoppedForMemory && !task.StoppedForMemory {
+		if err := s.repository.StoppedForMemory(ctx, id); err != nil {
+			return nil, err
+		}
+	}
 	if result.Began && !task.Began {
 		if err := s.repository.Began(ctx, id); err != nil {
 			return nil, err
@@ -433,6 +438,10 @@ func whyFailed(reason string) string {
 	if reason == ReasonKeyRefused {
 		return "[The task did not finish: the provider refused its model key. " +
 			"Ask again once the person has given it a key that works.]"
+	}
+	if reason == ReasonOutOfMemory {
+		return "[The task did not finish: it was stopped as memory ran short. " +
+			"Ask again, with less at once.]"
 	}
 	return "[The task failed: " + reason + ".]"
 }

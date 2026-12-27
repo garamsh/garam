@@ -115,7 +115,8 @@ variable.
 - The groups have ceilings on memory and CPU; all bots together have
   half the PC's memory by default, which the owner changes in Settings ›
   This PC, and may be put under a slice the owner names.
-- The daemon alone has a new command wait while memory is short.
+- The daemon alone has a command of the engine's shell tool wait while
+  memory is short; a big one waits longer.
 - Short of memory, the kernel ends a command first, then a
   conversation, and not the daemon or the app before them. The bot and
   the person are told.

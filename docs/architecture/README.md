@@ -3216,3 +3216,9 @@ ADRs:
   where the engine cannot go on, it is given the chat's latest messages
   as material; deleting words deletes the engine's whole record of it;
   adds to 0413 and 0418; accepted
+- [0448](./adr/0448-a-bot-reaches-the-owners-cluster-containers-and-home-services-through-openings-the-owner-turns-on-and-garam-connects-outside-the-sandbox.md)
+  — a personal bot reaches a cluster, a container machine and a web
+  service at home through openings its owner turns on one by one; garam
+  connects outside the sandbox, a narrow account and a virtual machine
+  are the walls, and each switch says the most a deceived bot can do;
+  adds to 0220, 0393 and 0432; proposed, not built

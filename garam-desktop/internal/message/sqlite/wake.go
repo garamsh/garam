@@ -91,6 +91,24 @@ func (r *Repository) SeenTask(ctx context.Context, bot, page string) error {
 	return nil
 }
 
+// WakeOff implements message.Repository.
+func (r *Repository) WakeOff(ctx context.Context, bot string) (bool, error) {
+	n, err := r.count(ctx, "SELECT COUNT(*) FROM wake_off WHERE bot = ?", bot)
+	return n > 0, err
+}
+
+// SetWakeOff implements message.Repository.
+func (r *Repository) SetWakeOff(ctx context.Context, bot string, off bool) error {
+	change := "DELETE FROM wake_off WHERE bot = ?"
+	if off {
+		change = "INSERT OR IGNORE INTO wake_off (bot) VALUES (?)"
+	}
+	if _, err := r.db.ExecContext(ctx, change, bot); err != nil {
+		return errorx.Wrap(err, "keep who wakes a bot")
+	}
+	return nil
+}
+
 // DropWakeEvents implements message.Repository.
 func (r *Repository) DropWakeEvents(ctx context.Context, ids []int64) error {
 	for _, id := range ids {

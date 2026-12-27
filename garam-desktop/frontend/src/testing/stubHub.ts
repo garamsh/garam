@@ -62,6 +62,8 @@ export const stubHub: HubCore = {
     others: [],
     limits: { mailsPerHour: 30, wakeDepth: 8, wakes: 32 },
   }),
+  botWaking: async () => ({ barrier: "", on: true }),
+  setBotWaking: async () => {},
   organizationDecisions: async () => ({ labels: {}, organizations: [] }),
   allowSender: async () => {},
   takeBackSender: async () => {},

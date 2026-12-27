@@ -140,6 +140,15 @@ export interface BotPermissions {
 }
 
 /**
+ * BotWaking is what a bot's settings show of waking by message: why it
+ * cannot be woken, and where it can, whether the owner's other bots do.
+ */
+export interface BotWaking {
+    "barrier": string;
+    "on": boolean;
+}
+
+/**
  * ChatPage is a page of a chat read back from its latest.
  */
 export interface ChatPage {

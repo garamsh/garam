@@ -11,6 +11,7 @@ import { BotLookSetting } from "./BotLookSetting";
 import { BotMemory } from "./BotMemory";
 import { BotMemoryPages } from "./BotMemoryPages";
 import { BotSwitch } from "./BotSwitch";
+import { BotWaking } from "./BotWaking";
 import { BotScreenSetting } from "./BotScreenSetting";
 import { BotPermissions } from "./BotPermissions";
 import { EngineSetting } from "./EngineSetting";
@@ -85,6 +86,7 @@ export function BotSettings({
         <Automations core={core} bot={name} />
       </Section>
       <Section title={t("settings.access")}>
+        <BotWaking key={`waking-${name}`} core={core} bot={name} />
         <BotPermissions core={core} bot={bot} changed={changed} />
       </Section>
       <Section title={t("screen.settings")}>

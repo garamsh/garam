@@ -381,3 +381,22 @@ func TestDeliver_ATaskThatWakesNobody(t *testing.T) {
 		})
 	}
 }
+
+func TestDeliver_ABotTheOwnerTurnedOffIsNotWokenByOtherBots(t *testing.T) {
+	h, start := working(t)
+	on, err := h.WakesFromBots(t.Context(), "noor")
+	require.NoError(t, err)
+	assert.True(t, on, "on from the start")
+	require.NoError(t, h.SetWakesFromBots(t.Context(), "noor", false))
+	h.mail(t, start, "go")
+
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Empty(t, h.wakes(t, "noor"))
+	assert.Len(t, h.inbox(t, "noor"), 1)
+	require.NoError(t, h.SetWakesFromBots(t.Context(), "noor", true))
+	h.mail(t, start, "again")
+	h.deliver(t)
+	assert.Len(t, h.wakes(t, "noor"), 1)
+}

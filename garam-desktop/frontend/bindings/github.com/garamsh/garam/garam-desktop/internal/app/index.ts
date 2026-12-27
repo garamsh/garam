@@ -48,6 +48,7 @@ import * as SkillAdminService from "./skilladminservice.js";
 import * as SkillService from "./skillservice.js";
 import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
+import * as WakingService from "./wakingservice.js";
 export {
     AccountService,
     AdministrationService,
@@ -95,7 +96,8 @@ export {
     SkillAdminService,
     SkillService,
     TeamService,
-    UpdateService
+    UpdateService,
+    WakingService
 };
 
 export {
@@ -116,6 +118,7 @@ export type {
     AccountsAnswer,
     BotIsolation,
     BotPermissions,
+    BotWaking,
     ChatPage,
     CloudAccount,
     ConnectorAnswer,

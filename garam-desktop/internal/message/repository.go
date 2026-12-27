@@ -215,6 +215,9 @@ type Repository interface {
 	// SettleWakes drops what a wake whose turn ended announced and what
 	// was read, and has one that did not end its turn announced again.
 	SettleWakes(ctx context.Context) error
+	// WakeOff says whether the owner turned off that other bots wake bot.
+	WakeOff(ctx context.Context, bot string) (bool, error)
+	SetWakeOff(ctx context.Context, bot string, off bool) error
 	// AddTaskEvent keeps a task's event, and SeenTask drops those of
 	// the page that wait to wake bot.
 	AddTaskEvent(ctx context.Context, e WakeEvent) error

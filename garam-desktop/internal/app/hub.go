@@ -67,8 +67,10 @@ type Hub struct {
 	Participants participant.Service
 	Permissions  permission.Service
 	Messages     message.Service
-	Automations  automation.Service
-	Documents    document.Service
+	// WakeBarrier says why a bot can neither wake nor be woken.
+	WakeBarrier WakeBarrier
+	Automations automation.Service
+	Documents   document.Service
 	// Tasks are the personal Cowork's (ADR-0377 decision 18), nil on a
 	// PC that keeps no Cowork.
 	Tasks *document.TaskService
@@ -279,13 +281,25 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	// The secrets are made after the messages, which they need, and before
 	// anything is delivered.
 	var secrets secret.Service
+	wakeBarrier := func(ctx context.Context, bot string) (string, error) {
+		standing, _, err := registrations.Standing(ctx, bot)
+		switch {
+		case err != nil:
+			return "", err
+		case standing != permission.StandingNone:
+			return WakeRegistered, nil
+		case !isolatedBots(parts.Seats)(ctx, bot):
+			return WakeNotIsolated, nil
+		}
+		return "", nil
+	}
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
 		message.WithRegistrar(applications), message.WithEngines(runs),
 		// Only a bot of this PC that no organization registered and that
 		// runs isolated wakes and is woken (ADR-0450 decisions 6 and 8).
 		message.WithWaking(func(ctx context.Context, bot string) (bool, error) {
-			standing, _, err := registrations.Standing(ctx, bot)
-			return err == nil && standing == permission.StandingNone && isolatedBots(parts.Seats)(ctx, bot), err
+			barrier, err := wakeBarrier(ctx, bot)
+			return err == nil && barrier == "", err
 		}),
 		message.WithKeySpent(func(ctx context.Context, bot string) (bool, error) {
 			spent, err := secrets.Spent(ctx)
@@ -483,6 +497,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Participants:     published,
 		Permissions:      permissions,
 		Messages:         gated,
+		WakeBarrier:      wakeBarrier,
 		Registered:       registered,
 		Applications:     applications,
 		Access:           access,

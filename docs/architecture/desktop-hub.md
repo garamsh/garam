@@ -978,8 +978,10 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     and what a shell writes is not marked.
   - A message between the owner's bots wakes its recipient, where both
     are of this PC, registered with no organization and isolated, and
-    the message has no mark. `internal/message` holds the one rule of
-    it, and wakes nobody where it cannot tell. A message its sender
+    the message has no mark, and the recipient's owner has not turned
+    it off in the bot's settings, where a bot that cannot be woken says
+    why. `internal/message` holds the one rule of it, and wakes nobody
+    where it cannot tell. A message its sender
     says is status alone wakes nobody.
   - A task of the owner's Cowork wakes by the same rule: a new one its
     assignee, a question whom it asks, an answer the asker, a return or

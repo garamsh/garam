@@ -130,6 +130,10 @@ type Service interface {
 	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
 	// Woken reports whether bot's task in hand is one a wake started.
 	Woken(ctx context.Context, bot, task string) (bool, error)
+	// WakesFromBots answers whether the owner's other bots wake bot,
+	// which they do until the owner turns it off with SetWakesFromBots.
+	WakesFromBots(ctx context.Context, bot string) (bool, error)
+	SetWakesFromBots(ctx context.Context, bot string, on bool) error
 	// Origin answers where what bot writes from its task stands, and
 	// Happened keeps that from wrote to the bot to in the task of the
 	// page, which may wake it. Seen says bot read that task, so nothing

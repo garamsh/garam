@@ -123,6 +123,17 @@ func (s *service) Seen(ctx context.Context, bot, page string) error {
 	return s.repository.SeenTask(ctx, bot, page)
 }
 
+// WakesFromBots implements Service.
+func (s *service) WakesFromBots(ctx context.Context, bot string) (bool, error) {
+	off, err := s.repository.WakeOff(ctx, bot)
+	return !off, err
+}
+
+// SetWakesFromBots implements Service.
+func (s *service) SetWakesFromBots(ctx context.Context, bot string, on bool) error {
+	return s.repository.SetWakeOff(ctx, bot, !on)
+}
+
 // announced is an event a wake may name, with the message it is of.
 type announced struct {
 	event   WakeEvent
@@ -189,6 +200,9 @@ func (s *service) wakeBot(ctx context.Context, bot string, events []WakeEvent) e
 func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, error) {
 	m, known, err := s.happened(ctx, e)
 	if err != nil || !known || e.Sender == e.Bot || m.Marks.Outside() {
+		return m, false, err
+	}
+	if off, err := s.repository.WakeOff(ctx, e.Bot); err != nil || off {
 		return m, false, err
 	}
 	for _, id := range []string{e.Sender, e.Bot} {

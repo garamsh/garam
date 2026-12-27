@@ -1053,6 +1053,11 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     meeting too; a webhook still starts none.
   - The owner's bots and waits are built first; outside content wakes
     nobody until the restricted task is.
+  - Built of it: the mark on a message. The core sets it in
+    `messages.marks`, a bit for each reason, on a webhook's request, on
+    what the message server carried and on all a marked task sends; a
+    card's press and sending again keep it. Only whether a wake chain
+    began outside reads it yet.
 - **One switch stops all that starts by itself** (ADR-0450 decision
   23): an automation's due time, a request from outside and a meeting's
   start. The core has it and no screen turns it yet.

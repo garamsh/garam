@@ -138,8 +138,9 @@ UPDATE a SET b = 1;`), 3, "control")
 var mayBeRead = map[string]string{
 	"0077_organizations_followed.sql": "it writes a column and tables that version reads none of, " +
 		"and drops seat choices, which that version reads as none made",
-	"0088_chat_changes.sql": "its triggers refuse no write, and add rows to a table that version reads none of",
-	"0089_stop_switch.sql":  "it fills a column and a table that version reads none of",
+	"0088_chat_changes.sql":  "its triggers refuse no write, and add rows to a table that version reads none of",
+	"0089_stop_switch.sql":   "it fills a column and a table that version reads none of",
+	"0090_message_marks.sql": "it sets a column that version neither reads nor writes",
 }
 
 // unnoticedNot are the statements that do more than add a table, an
@@ -1039,4 +1040,41 @@ func TestOpen_NumbersWhatAVersionBeforeTheNumbersWrites(t *testing.T) {
 		got = append(got, string(c.Kind)+" "+c.ID)
 	}
 	assert.ElementsMatch(t, []string{"work m1", "message m1"}, got)
+}
+
+func TestOpen_MarksWhatWasKeptFromOutside(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0090_message_marks.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`
+		INSERT OR IGNORE INTO participants (id, kind, name, role) VALUES ('owner', 'bot', 'owner', 'x'), ('mira', 'bot', 'mira', 'x');
+		INSERT INTO messages (id, sender, recipient, body, sent_at, chain, outside, standing) VALUES
+			('fired', 'owner', 'mira', 'a', 1, 'fired', 'request', ''),
+			('passed', 'mira', 'owner', 'b', 2, 'fired', '', ''),
+			('carried', 'mira', 'owner', 'c', 3, 'carried', '', 'in_org'),
+			('owners', 'owner', 'mira', 'd', 4, 'owners', '', '')`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	for id, want := range map[string]int{"fired": 1, "passed": 1, "carried": 1, "owners": 0} {
+		var marks int
+		require.NoError(t, db.QueryRow("SELECT marks FROM messages WHERE id = ?", id).Scan(&marks))
+		assert.Equal(t, want, marks, id)
+	}
 }

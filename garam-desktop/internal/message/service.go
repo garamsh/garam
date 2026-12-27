@@ -331,6 +331,10 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	m.Card, m.CardNote = d.Card, d.CardNote
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
 	m.ByItself = d.Again == "" && (d.ByItself || d.Automation != "")
+	m.Marks = d.Marks
+	if m.Outside != "" {
+		m.Marks |= MarkOutside
+	}
 	m.Own = d.Own && sender.ID == participant.OwnerID
 	m.ForOrganization = d.ForOrganization && sender.ID == participant.OwnerID
 	for _, u := range uploads {
@@ -393,6 +397,7 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Again: d.Again,
 		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote,
+		Marks: first.Marks,
 	}, nil
 }
 
@@ -432,6 +437,7 @@ func (s *service) place(
 		return err
 	}
 	m.Chain, m.Depth = running.Message.Chain, running.Message.Depth+1
+	m.Marks |= running.Message.Marks
 	return nil
 }
 

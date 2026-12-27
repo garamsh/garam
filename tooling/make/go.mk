@@ -129,9 +129,15 @@ TEST_EXCLUDE = %/tests/integration %/tests/e2e
 TEST_SELECT = $(GO_SELECT) minus $(TEST_EXCLUDE)
 TEST_PKGS = $(filter-out $(TEST_EXCLUDE),$(GO_PKGS))
 
+# -count=1 runs every test again. CI empties it for an ordinary pull
+# request, which then takes the results of packages that did not change
+# from the cache. A module whose tests read a file outside it sets it
+# again, the cache not seeing that file change.
+GO_TEST_COUNT ?= -count=1
+
 define go-test
 $(call go-packages,test,$(TEST_SELECT),$(TEST_PKGS))
-@go test -count=1 $(TEST_PKGS)
+@go test $(GO_TEST_COUNT) $(TEST_PKGS)
 endef
 
 # `go build ./...` exits 0 having done nothing should that pattern ever

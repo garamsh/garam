@@ -651,8 +651,7 @@ Its tokens and stylesheet are `lib/design/`'s, built by Tailwind's Vite
 plugin, and it follows the desktop's colour scheme.
 
 `garam-desktop` and `garam-desktop/frontend` are two modules in
-`tooling/ci/modules`, the first depending on the second, since the core
-embeds the page's build. The core links WebKitGTK: Wails v3.1.0 builds
+`tooling/ci/modules`; the core embeds the page's build. The core links WebKitGTK: Wails v3.1.0 builds
 against GTK 4, WebKitGTK 6.0 and libsoup 3 by default, which
 `make -C garam-desktop system-deps` installs on a runner and names
 elsewhere.

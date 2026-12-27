@@ -106,6 +106,21 @@ variable.
   the bots of a stopped slice again. Stopping the daemon alone ends
   them through the lease below.
 
+**Decided, not built: the bots run under a limit**
+([ADR-0469](./adr/0469-the-pcs-bots-run-under-a-memory-and-cpu-limit-that-their-user-manager-holds-and-a-build-is-ended-first.md)).
+
+- The daemon sets on the user manager, with no root, what all bots
+  together and one bot may use of memory and CPU: by default half the
+  PC's memory for all and half of that for one, at least 4 GiB. The
+  owner changes the number in Settings › This PC.
+- A bot's unit holds everything it started. Where the system delegates
+  no memory controller, or a runner is no unit, bots run unbounded and
+  Settings says so.
+- Short of memory, the kernel ends a command of a bot first, then the
+  engine, and never the daemon or the app before them. The bot is told
+  by the command's output, and the person by a line in the chat.
+- Large builds wait for no queue.
+
 ## What the runner keeps closed
 
 `--die-with-parent` and the parent-death signal gave three things. Each
@@ -968,6 +983,8 @@ seen, and no account is used.
 
 ## Decisions this rests on
 
+- [ADR-0469](./adr/0469-the-pcs-bots-run-under-a-memory-and-cpu-limit-that-their-user-manager-holds-and-a-build-is-ended-first.md)
+  — the limit on what bots use
 - [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — the design above
 - [ADR-0220](./adr/0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md)

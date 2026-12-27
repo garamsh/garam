@@ -58,7 +58,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - run: tooling/record-runner-image.sh
 
       # ADR-0443: a release is `vH.M.L`, `vH.M.L-dev.N` or
       # `vH.M.L-rc.N`, and a package's version is that tag without the
@@ -106,7 +105,6 @@ jobs:
       PRERELEASE: ${{ needs.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: tooling/record-runner-image.sh
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: tooling/go.mod
@@ -224,7 +222,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: tooling/record-runner-image.sh
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends createrepo-c libarchive-tools makepkg pacman-package-manager rpm
       - name: Prepare the signing key
         env:
@@ -266,21 +263,13 @@ jobs:
   # under garam/<version>/ of the release storage, and how the release
   # is marked: a `-dev.N` or `-rc.N` release is a pre-release and not
   # latest, and the highest `vH.M.L` is latest (ADR-0443). Both
-  # values come from tooling/release-version.sh. The job writes nothing
-  # back to the repository, so it holds a read grant for the checkout
-  # alone.
+  # values come from tooling/release-version.sh. The job reads and
+  # writes nothing of the repository, so it holds no grant.
   release:
     needs: [version, packages]
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
+    permissions: {}
     steps:
-      # Checked out only for tooling/record-runner-image.sh.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: tooling/record-runner-image.sh
-
       - env:
           VERSION: ${{ needs.version.outputs.version }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}

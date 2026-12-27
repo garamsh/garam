@@ -21,7 +21,7 @@ modules-with = $(strip $(foreach m,$(MODULES),$(if $(shell grep -q '^$(1):' $(m)
 # `install` installs every web package from its lockfile.
 VERBS := ci install format lint test build gen check-gen
 
-.PHONY: $(VERBS) affected template-diff
+.PHONY: $(VERBS) affected
 .PHONY: package-files update-files package-arch package test-package-arch separate-packages test-packages test-repositories
 .PHONY: test-package-deb test-package-rpm packages-check desktop-packages desktop-appimage desktop-install-rpm desktop-install-arch repositories-check
 
@@ -45,22 +45,6 @@ lint-changed:
 affected:
 	@test -n '$(BASE)' || { echo 'affected: name the base, as make affected BASE=origin/dev' >&2; exit 1; }
 	@tooling/ci/affected.sh '$(BASE)'
-
-# The template commit this repository has taken every improvement from,
-# up to. Nothing can derive it, since an adapted file differs from the
-# template by design, so the pull request that takes template content
-# moves it in a diff a reviewer reads (#775, #777).
-TEMPLATE_SYNCED := 3d0c87aaf8d363fc304df45a588928febc97097a
-
-# The template paths this repository leaves out on purpose, each for a
-# reason a reader can check: template-diff reports them as omitted
-# rather than absent, so an absent path still stands out as one nobody
-# chose to drop. docs/convention/stack-rust.md goes because garam holds
-# no Rust since the policy service moved to garam-server (#3075).
-TEMPLATE_OMITTED := docs/convention/stack-rust.md
-
-template-diff:
-	@TEMPLATE_SYNCED='$(TEMPLATE_SYNCED)' TEMPLATE_OMITTED='$(TEMPLATE_OMITTED)' tooling/template-diff.sh
 
 # The one install (ADR-0217): `make package` builds the `garam` package
 # carrying the desktop app and garam-bot's daemon together, into

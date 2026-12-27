@@ -32,8 +32,10 @@
    - the recipient does not run isolated: the PC is in developer mode,
      or the daemon does not say. ADR-0451, when built, says who may ask
      such a bot.
-   - the owner once refused a message in that direction. A standing
-     allow the owner gives later lets it go again.
+   - the owner once refused a message in that direction.
+
+   A standing allow the owner gave that direction still lets a message
+   go whatever of these holds, as before: it is the owner's answer.
 3. **What already waits stays waiting.** Nothing held is sent by this
    change; the owner answers it.
 4. **A task given and a comment's mention keep the hold.** They give

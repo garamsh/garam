@@ -75,8 +75,9 @@ type sandboxConfig struct {
 	claudeCommand string
 	// limits holds the Bots to this PC's numbers, and unlimited says why it is nil where the host
 	// sandbox is on (limitBots).
-	limits    *pcLimits
-	unlimited string
+	limits          *pcLimits
+	unlimited       string
+	unlimitedReason string
 	// chosen are the resources of a workspace's spec that somebody chose (daemon.ChosenResources).
 	chosen func(workspacev1alpha1.Spec) workspacev1alpha1.Resources
 	// personHome is the home of the person whose own service the daemon is, empty where it is no one's.
@@ -85,12 +86,12 @@ type sandboxConfig struct {
 
 // unlimitedBy answers, each time it is asked, why the host sandbox's Bots
 // run with no limit.
-func (sb sandboxConfig) unlimitedBy() func() string {
+func (sb sandboxConfig) unlimitedBy() func() (string, string) {
 	if limits := sb.limits; limits != nil {
 		return limits.why
 	}
 
-	return func() string { return sb.unlimited }
+	return func() (string, string) { return sb.unlimited, sb.unlimitedReason }
 }
 
 // engineHarnesses are the harnesses the host sandbox runs through the ACP adapter, in the order of

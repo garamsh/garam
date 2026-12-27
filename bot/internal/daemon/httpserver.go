@@ -462,6 +462,7 @@ func (h *handler) getMessage(w http.ResponseWriter, r *http.Request) {
 	if !v1alpha1.Admitted(r.Context(), h.owners) {
 		message.MovedTo = ""
 	}
+	h.tellMemoryStops(r.PathValue("name"), &message)
 	answer(w, http.StatusOK, message)
 }
 

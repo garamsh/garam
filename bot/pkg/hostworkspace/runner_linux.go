@@ -461,7 +461,7 @@ func startSandbox(launch runnerLaunch, dir string, log *slog.Logger, network hos
 		// Before anything of the sandbox starts, so that it is in the
 		// conversation's group. A workspace runs without them rather than
 		// not at all.
-		if held, err = startGroups(*launch.Groups, filepath.Join(dir, moveDirName), log); err != nil {
+		if held, err = startGroups(*launch.Groups, filepath.Join(dir, moveDirName), string(launch.MemoryStops), log); err != nil {
 			log.Warn("commands have no group of their own", "error", err)
 		}
 	}
@@ -480,7 +480,7 @@ func startSandbox(launch runnerLaunch, dir string, log *slog.Logger, network hos
 	started := make(chan error, 1)
 	go func() {
 		runtime.LockOSThread() // never unlocked: the thread ends with the sandbox
-		if err := cmd.Start(); err != nil {
+		if err := withScore(conversationScore, log, cmd.Start); err != nil {
 			started <- err
 			return
 		}

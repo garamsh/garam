@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -39,8 +40,10 @@ const (
 )
 
 // groups are a runner's control groups, and the socket a command of its
-// sandbox asks to be moved through. The socket does that alone: it reads
-// nothing, so a caller chooses neither the group nor its limit.
+// sandbox asks to be moved through. The socket moves its caller, and tells
+// it once its command is over which limit ended it: it takes nothing the
+// caller sends for a word, so a caller chooses neither the group nor its
+// limit.
 type groups struct {
 	log    *slog.Logger
 	limits runnerGroups
@@ -50,14 +53,25 @@ type groups struct {
 	// made counts the command groups made so far, for their names.
 	made     int
 	listener net.Listener
+	// stops is where what was ended for memory is kept, empty for nowhere.
+	stops string
+	// following bounds the commands whose end is waited for, and waited
+	// counts them by their group.
+	following chan struct{}
+	closed    chan struct{}
+	mu        sync.Mutex
+	waited    map[string]int
 }
 
 // startGroups makes the conversation's group, puts this process in it, so
 // that what it starts is in it, and serves the moves of commands at
 // socketDir. Where the groups cannot be made, the socket still answers
 // and moves nothing: the unit's own limit holds all of it.
-func startGroups(limits runnerGroups, socketDir string, log *slog.Logger) (*groups, error) {
-	g := &groups{log: log, limits: limits}
+func startGroups(limits runnerGroups, socketDir, stops string, log *slog.Logger) (*groups, error) {
+	g := &groups{
+		log: log, limits: limits, stops: stops,
+		following: make(chan struct{}, maxFollowed), closed: make(chan struct{}), waited: map[string]int{},
+	}
 	listener, err := net.Listen("unix", filepath.Join(socketDir, moveSocketName))
 	if err != nil {
 		return nil, fmt.Errorf("the socket of commands' groups: %w", err)
@@ -66,6 +80,8 @@ func startGroups(limits runnerGroups, socketDir string, log *slog.Logger) (*grou
 	if err := g.make(); err != nil {
 		log.Warn("the commands' groups cannot be made; the unit's limit holds them all", "error", err)
 		g.conversation = ""
+	} else {
+		go g.watchConversation(filepath.Join(g.dir, conversationGroup))
 	}
 	go g.serve()
 
@@ -126,47 +142,63 @@ func (g *groups) serve() {
 	}
 }
 
-// answer moves the process that connected and then tells it to go on.
+// answer moves the process that connected and then tells it to go on. A
+// moved one's connection is kept until its command is over.
 func (g *groups) answer(conn net.Conn) {
-	defer conn.Close()
+	var w watched
 	peer, err := peerOf(conn)
 	if err == nil {
-		err = g.move(peer)
+		w, err = g.move(peer)
 		_ = unix.Close(peer.pidfd)
 	}
 	if err != nil {
 		g.log.Warn("a command is not moved to a group of its own", "error", err)
 	}
+	follow := false
+	if w.dir != "" {
+		select {
+		case g.following <- struct{}{}:
+			follow = true
+			g.hold(w.dir)
+		default:
+		}
+	}
 	_ = conn.SetWriteDeadline(time.Now().Add(moveAnswer))
 	_, _ = conn.Write([]byte{'\n'})
+	if follow {
+		go g.follow(conn, w)
+		return
+	}
+	_ = conn.Close()
 }
 
 // move puts the peer in a new command group, where it is in the
-// conversation's: one in a command's group already stays there, and one
-// of another unit is not this runner's to move.
-func (g *groups) move(peer peer) error {
+// conversation's, and answers that group: one in a command's group already
+// stays there, and one of another unit is not this runner's to move.
+func (g *groups) move(peer peer) (watched, error) {
 	if g.conversation == "" {
-		return nil
+		return watched{}, nil
 	}
 	if in, err := g.inConversation(peer.pid); err != nil || !in {
-		return err
+		return watched{}, err
 	}
 	dir, err := g.next()
 	if err != nil {
-		return err
+		return watched{}, err
 	}
 	// A number is another process's once its own has ended and been waited
 	// for, which making the group left time for: the group of the number
 	// is read again, and then that the process which connected still has
 	// it, right before the number is written.
 	if in, err := g.inConversation(peer.pid); err != nil || !in {
-		return err
+		return watched{}, err
 	}
 	if ended(peer.pidfd) {
-		return nil
+		return watched{}, nil
 	}
+	w := g.watch(dir)
 
-	return writeGroup(dir, "cgroup.procs", strconv.Itoa(peer.pid))
+	return w, writeGroup(dir, "cgroup.procs", strconv.Itoa(peer.pid))
 }
 
 func (g *groups) inConversation(pid int) (bool, error) {
@@ -201,7 +233,8 @@ func (g *groups) next() (string, error) {
 		if !strings.HasPrefix(entry.Name(), commandGroup) || entry.Name() == restGroup {
 			continue
 		}
-		if err := os.Remove(filepath.Join(g.dir, entry.Name())); err != nil {
+		dir := filepath.Join(g.dir, entry.Name())
+		if g.isHeld(dir) || os.Remove(dir) != nil {
 			held++
 		}
 	}
@@ -246,7 +279,10 @@ func (g *groups) limit(dir string) error {
 	return nil
 }
 
-func (g *groups) close() { _ = g.listener.Close() }
+func (g *groups) close() {
+	close(g.closed)
+	_ = g.listener.Close()
+}
 
 // writeGroup writes value to the file of the control group at dir, which
 // the kernel made: nothing is created.

@@ -12,6 +12,7 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // The refusals of the memory routes (MEM-1 to MEM-8).
@@ -41,6 +42,8 @@ type Memory interface {
 	File(ctx context.Context, bot, file string) (v1alpha1.MemoryFile, error)
 	// Change replaces a line of a memory file, or drops it (MEM-5, MEM-6).
 	Change(ctx context.Context, bot string, edit v1alpha1.MemoryEdit) error
+	// MemoryStops are what was ended for memory in the Bot's workspaces, oldest first in each.
+	MemoryStops(bot string) ([]hostworkspace.MemoryStop, error)
 }
 
 // NewMemory is the memory of the Bots svc runs, in their workspaces, which providers hold. With no
@@ -99,6 +102,47 @@ func HomeName(svc Service, bot string, isolated bool) (provider string, name wor
 		return "", "", fmt.Errorf("%w: %s", ErrNoHome, noClass(home.Class))
 	}
 	return home.Provider, workspaceName(svc.Place().ID, bot, info.UID, first.Name, isolated && !info.Egress), nil
+}
+
+// memoryStopper is a provider that keeps what it ended for memory, as the host sandbox does.
+type memoryStopper interface {
+	MemoryStops(name workspace.Name) ([]hostworkspace.MemoryStop, error)
+}
+
+func (m *memory) MemoryStops(bot string) ([]hostworkspace.MemoryStop, error) {
+	var all []hostworkspace.MemoryStop
+	// A confined Bot's task runs in a workspace of another name, so both are asked.
+	for _, isolated := range []bool{false, true} {
+		providerName, name, err := HomeName(m.svc, bot, isolated)
+		if errors.Is(err, ErrNoHome) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		provider, ok := m.providers[providerName]
+		if !ok {
+			return nil, nil
+		}
+		held := provider.Provider
+		if both, ok := held.(routed); ok {
+			held = both.of(name)
+		}
+		stopper, ok := held.(memoryStopper)
+		if !ok {
+			return nil, nil
+		}
+		stops, err := stopper.MemoryStops(name)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, stops...)
+		if provider.Isolated == nil {
+			break
+		}
+	}
+
+	return all, nil
 }
 
 // homeOf is the Bot's workspace, refusing a Bot with no home (MEM-1).

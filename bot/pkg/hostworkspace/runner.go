@@ -91,6 +91,8 @@ type runnerLaunch struct {
 	// TaskEnd is where the runner keeps the end of its Bot's last task where it ends the sandbox by itself,
 	// for whoever runs the workspace next (Provider.TaskEnd).
 	TaskEnd hostText `json:"taskEnd,omitempty"`
+	// MemoryStops is where the runner keeps what it saw ended for memory (Provider.MemoryStops).
+	MemoryStops hostText `json:"memoryStops,omitempty"`
 	// Egress is nil for a sandbox that sends nothing out.
 	Egress *runnerEgress `json:"egress,omitempty"`
 	// Groups is nil for a sandbox whose processes are all one group. A

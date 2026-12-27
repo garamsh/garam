@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -138,6 +139,30 @@ func (u *limitedUnits) group(t *testing.T, p *Provider, name v1alpha1.Name) stri
 	return filepath.Join(cgroupRoot, group)
 }
 
+// score is the oom_score_adj a process of the workspace reads of itself.
+func score(t *testing.T, p *Provider, argv ...string) int {
+	t.Helper()
+	code, out := run(t, p, "one", argv...)
+	require.Zero(t, code, out)
+	n, err := strconv.Atoi(strings.TrimSpace(out))
+	require.NoError(t, err)
+
+	return n
+}
+
+// kinds are the kinds of what the workspace's runner kept as ended for memory.
+func kinds(t *testing.T, p *Provider) []string {
+	t.Helper()
+	stops, err := p.MemoryStops("one")
+	require.NoError(t, err)
+	var kinds []string
+	for _, stop := range stops {
+		kinds = append(kinds, stop.Kind)
+	}
+
+	return kinds
+}
+
 // commandGroups are the groups of single commands in the unit's group.
 func commandGroups(t *testing.T, unit string) []string {
 	t.Helper()
@@ -197,6 +222,60 @@ func TestGroups_ACommandPastItsLimitEndsAndTheConversationLives(t *testing.T) {
 	require.NotEmpty(t, groups)
 	assert.Equal(t, strconv.FormatUint(60*mib, 10), held(t, groups[len(groups)-1], "memory.max"))
 	assert.Equal(t, "1", held(t, groups[len(groups)-1], "memory.oom.group"))
+}
+
+func TestGroups_WhatEndedForMemoryIsToldAndKept(t *testing.T) {
+	cfg, _ := limitedConfig(t, smallLimits())
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+
+	code, out := run(t, p, "one", guest.ShellPath, "true")
+	require.Zero(t, code, out)
+	code, out = run(t, p, "one", guest.ShellPath, "kill -KILL $$")
+	require.EqualValues(t, 137, code, out)
+	assert.NotContains(t, out, "garam:", "control: a command ended for something else is told of no limit")
+	require.Empty(t, kinds(t, p), "control: nothing was ended for memory")
+
+	code, out = run(t, p, "one", guest.ShellPath, eats)
+
+	assert.EqualValues(t, 137, code)
+	assert.Contains(t, out, "garam: this command was ended, as it reached the memory limit of one command (60 MiB)")
+	assert.Equal(t, []string{MemoryStopCommand}, kinds(t, p))
+
+	// Twice what the conversation holds, outside any command's group.
+	code, _ = run(t, p, "one", "sh", "-c", "head -c 800000000 /dev/zero | tail >/dev/null")
+
+	assert.NotZero(t, code)
+	assert.Eventually(t, func() bool {
+		return slices.Equal([]string{MemoryStopCommand, MemoryStopTurn}, kinds(t, p))
+	}, 5*time.Second, 50*time.Millisecond, "kept: %v", kinds(t, p))
+	code, out = run(t, p, "one", "echo", "on")
+	assert.Zero(t, code, out)
+	assert.Equal(t, v1alpha1.PhaseRunning, phaseOf(t, p, "one"))
+}
+
+func TestGroups_ACommandIsRankedAboveTheConversationAndKeepsItsTemporaryFilesOnDisk(t *testing.T) {
+	cfg, _ := limitedConfig(t, smallLimits())
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+
+	assert.Equal(t, conversationScore, score(t, p, "cat", "/proc/self/oom_score_adj"))
+	assert.Equal(t, 700, score(t, p, guest.ShellPath, "cat /proc/self/oom_score_adj"))
+	code, out := run(t, p, "one", guest.ShellPath, `printf %s "$TMPDIR"; mktemp >/dev/null && touch "$TMPDIR/left"`)
+	require.Zero(t, code, out)
+	assert.Equal(t, guest.CommandTmp, out)
+
+	_, err := p.Stop(t.Context(), "one", 5*time.Second)
+	require.NoError(t, err)
+	waitPhase(t, p, "one", v1alpha1.PhaseStopped)
+	_, err = p.Start(t.Context(), "one")
+	require.NoError(t, err)
+	waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+
+	code, _ = run(t, p, "one", "test", "!", "-e", guest.CommandTmp+"/left")
+	assert.Zero(t, code, "what a sandbox left is gone as the next one starts")
+	code, _ = run(t, p, "one", "test", "-d", guest.CommandTmp)
+	assert.Zero(t, code)
 }
 
 func TestGroups_ASandboxedProcessCannotGoBackNorChangeALimit(t *testing.T) {

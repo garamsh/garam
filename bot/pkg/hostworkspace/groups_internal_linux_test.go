@@ -69,7 +69,8 @@ func TestMove_AProcessThatEndedIsNotMoved(t *testing.T) {
 			require.NoError(t, os.Mkdir(filepath.Dir(procs), 0o700))
 			require.NoError(t, os.WriteFile(procs, nil, 0o600))
 
-			require.NoError(t, g.move(found))
+			_, err = g.move(found)
+			require.NoError(t, err)
 
 			written, err := os.ReadFile(procs)
 			require.NoError(t, err)

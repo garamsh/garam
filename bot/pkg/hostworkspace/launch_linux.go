@@ -104,6 +104,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits,
 		Placeholders:     sb.placeholders,
 		PlaceholdersFile: hostText(filepath.Join(dir, placeholdersFile)),
 		TaskEnd:          hostText(filepath.Join(dir, taskEndFile)),
+		MemoryStops:      hostText(filepath.Join(dir, memoryStopsFile)),
 	}
 	if sb.login != "" {
 		launch.LoginLock = hostText(loginLock(sb.login))
@@ -118,6 +119,9 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits,
 		// What the sandbox is shown, whether or not its runner listens
 		// there.
 		if err := os.MkdirAll(filepath.Join(p.cfg.runnerDir(name), moveDirName), 0o700); err != nil {
+			return runnerLaunch{}, err
+		}
+		if err := emptyCommandTmp(l.data); err != nil {
 			return runnerLaunch{}, err
 		}
 	}

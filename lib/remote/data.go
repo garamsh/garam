@@ -52,6 +52,48 @@ const (
 	OutcomeRefused   = "refused"
 )
 
+// SpaceKind is whose a space is.
+type SpaceKind string
+
+// The kinds. Any other is read as a space that is not known.
+const (
+	SpacePersonal     SpaceKind = "personal"
+	SpaceOrganization SpaceKind = "organization"
+)
+
+// Space is the owner's own space or an organization's. A nil one is not
+// known, which never means the owner's own.
+type Space struct {
+	Kind SpaceKind `json:"kind"`
+	// Name is an organization's alone. The owner's own has none, since
+	// an organization can be named as anything.
+	Name string `json:"name,omitempty"`
+}
+
+// UnmarshalJSON refuses an organization without a name and a personal
+// space with one, and drops the name of a kind that is not known.
+func (s *Space) UnmarshalJSON(b []byte) error {
+	type plain Space
+	var read plain
+	if err := json.Unmarshal(b, &read); err != nil {
+		return err
+	}
+	switch read.Kind {
+	case SpaceOrganization:
+		if read.Name == "" {
+			return ErrWord
+		}
+	case SpacePersonal:
+		if read.Name != "" {
+			return ErrWord
+		}
+	default:
+		read.Name = ""
+	}
+	*s = Space(read)
+	return nil
+}
+
 // ItemRef names one thing of a host.
 type ItemRef struct {
 	Kind string `json:"kind"`
@@ -64,7 +106,7 @@ type Bot struct {
 	Name  string `json:"name"`
 	Look  string `json:"look,omitempty"`
 	State string `json:"state"`
-	Space string `json:"space,omitempty"`
+	Space *Space `json:"space,omitempty"`
 }
 
 // Preview is the last item's text of a chat.
@@ -113,7 +155,8 @@ type WaitingEntry struct {
 	Kind      string       `json:"kind"`
 	Bot       string       `json:"bot"`
 	Chat      string       `json:"chat,omitempty"`
-	Space     string       `json:"space,omitempty"`
+	Space     *Space       `json:"space,omitempty"`
+	Sender    *Sender      `json:"sender,omitempty"`
 	Title     string       `json:"title,omitempty"`
 	Text      string       `json:"text"`
 	TextBytes int64        `json:"textBytes,omitempty"`
@@ -124,6 +167,12 @@ type WaitingEntry struct {
 	State     string       `json:"state"`
 	Here      bool         `json:"here"`
 	Answer    *EntryAnswer `json:"answer,omitempty"`
+}
+
+// Sender is the person who sent a task, a comment or a meeting. Name is
+// as the host's own screen shows it, and no address or number of theirs.
+type Sender struct {
+	Name string `json:"name"`
 }
 
 // Work is what a bot does for one message.
@@ -329,13 +378,16 @@ type (
 	}
 	// SendValueData is what would be sent, whole, and the value.
 	SendValueData struct {
-		Card      string        `json:"card"`
-		Digest    string        `json:"digest"`
-		Value     Hash          `json:"value"`
-		Recipient string        `json:"recipient"`
-		Text      string        `json:"text"`
-		Facts     []Fact        `json:"facts,omitempty"`
-		Buttons   Array[string] `json:"buttons"`
+		Card      string `json:"card"`
+		Digest    string `json:"digest"`
+		Value     Hash   `json:"value"`
+		Recipient string `json:"recipient"`
+		// RecipientSpace is the space the recipient is in, nil where the
+		// host does not know it. A host does not guess it.
+		RecipientSpace *Space        `json:"recipientSpace,omitempty"`
+		Text           string        `json:"text"`
+		Facts          []Fact        `json:"facts,omitempty"`
+		Buttons        Array[string] `json:"buttons"`
 	}
 	// SendResultData is the card as it now stands.
 	SendResultData struct {

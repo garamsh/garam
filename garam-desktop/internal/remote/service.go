@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -29,11 +30,15 @@ type Service interface {
 	Run(ctx context.Context)
 	// Wake has Run look again at once, after somebody signed in.
 	Wake()
+	// AccountChanged ends the connection at once and has Run look again,
+	// after somebody signed out or in as another.
+	AccountChanged()
 	Status(ctx context.Context) (Status, error)
 
 	// TurnOn turns remote use on, once the person confirmed it. The first
 	// time it begins the account's list with this PC, and answers
-	// ErrHasList where there is one: Join is the way into it.
+	// ErrHasList where there is one: Join is the way into it. A new list
+	// in the place of one is begun after the person signed in again.
 	TurnOn(ctx context.Context, b Begin) error
 	// TurnOff ends the connection at once. This PC stays in the list and
 	// keeps its keys.
@@ -45,6 +50,18 @@ type Service interface {
 	Forget(ctx context.Context) error
 	// Remove removes a device from the list, this PC too.
 	Remove(ctx context.Context, id format.Hash) error
+	// ServeWeb has this PC serve the browsers of the list, or not.
+	ServeWeb(ctx context.Context, on bool) error
+	// Waiting are the words from other devices that did not begin yet, as
+	// they came.
+	Waiting(ctx context.Context) ([]Said, error)
+	// BeginWaiting begins the words of a message for the owner, who does
+	// not wait for the ones before them that did not come (Section 9.5).
+	BeginWaiting(ctx context.Context, message string) error
+	// BegunAway says whether a message of the hub's came from another
+	// device. It is asked of the message that began a chain of wakes, so
+	// that what a bot does for it is known as begun away from this PC.
+	BegunAway(ctx context.Context, message string) (bool, error)
 	// Told records that the person saw every device added so far.
 	Told(ctx context.Context) error
 
@@ -69,19 +86,33 @@ type service struct {
 	keyring    Keyring
 	relay      Relay
 	confirmer  Confirmer
+	hub        Hub
 	now        func() time.Time
+	lookEvery  time.Duration
 	log        *slog.Logger
 
 	change sync.Mutex
 	// discarded says that no device an earlier run made is left.
 	discarded bool
-	wake      chan struct{}
+	// deferred are what browsers sent before garam said that all that
+	// waited was given, and settled says that it has.
+	deferred []format.Envelope
+	settled  bool
+	// sent are the kept words that garam took on this connection, resent
+	// is when a device was last sent again what it missed, and dropped when
+	// this PC last looked for words to forget.
+	sent    map[sentWord]bool
+	resent  map[format.Hash]time.Time
+	dropped time.Time
+	wake    chan struct{}
 
 	mu        sync.Mutex
 	hangUp    context.CancelFunc
 	connected bool
 	problem   error
 	approving *approving
+	// apart says that garam's clock and this PC's do not agree.
+	apart bool
 }
 
 // Config is what a Service is made of.
@@ -90,17 +121,22 @@ type Config struct {
 	Keyring    Keyring
 	Relay      Relay
 	Confirmer  Confirmer
+	Hub        Hub
 	// Now is the clock, nil for the system's.
 	Now func() time.Time
-	Log *slog.Logger
+	// LookEvery is how often the PC looks which bots its devices may know
+	// of, 0 for 5 minutes.
+	LookEvery time.Duration
+	Log       *slog.Logger
 }
 
 // NewService returns the service. Nothing runs and nothing is asked
 // before Run or a step of the person's.
 func NewService(c Config) Service {
 	s := &service{
-		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer,
-		now: c.Now, log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
+		sent: map[sentWord]bool{}, resent: map[format.Hash]time.Time{},
+		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub,
+		now: c.Now, lookEvery: cmp.Or(c.LookEvery, lookEvery), log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
 	}
 	now := s.now
 	if now == nil {
@@ -145,18 +181,29 @@ func (s *service) load(ctx context.Context) (device, error) {
 	return d, err
 }
 
-// active is load where remote use is on and not stopped.
-func (s *service) active(ctx context.Context) (device, error) {
+// active is load where remote use is on and not stopped. A stop for what
+// a device named does not hold for removing that device.
+func (s *service) active(ctx context.Context, removing ...format.Hash) (device, error) {
+	if err := s.on(ctx, removing...); err != nil {
+		return device{}, err
+	}
+	return s.load(ctx)
+}
+
+// on answers nil while remote use is on and not stopped. Whatever opens
+// or seals asks it each time, since the person turns remote use off
+// without waiting for what is under way.
+func (s *service) on(ctx context.Context, removing ...format.Hash) error {
 	use, err := s.repository.Use(ctx)
 	switch {
 	case err != nil:
-		return device{}, err
+		return err
 	case !use.On:
-		return device{}, ErrOff
-	case use.Stopped != "":
-		return device{}, ErrStopped
+		return ErrOff
+	case use.Stopped != "" && !(use.Stopped == StoppedEntry && slices.Contains(removing, use.By)):
+		return ErrStopped
 	}
-	return s.load(ctx)
+	return nil
 }
 
 // Status implements Service.
@@ -168,7 +215,7 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 	status := Status{Use: use}
 	if use.On {
 		s.mu.Lock()
-		status.Connected, status.Problem = s.connected, s.problem
+		status.Connected, status.Problem, status.ClockWrong = s.connected, s.problem, s.connected && s.apart
 		s.mu.Unlock()
 	}
 	d, err := s.load(ctx)
@@ -180,6 +227,16 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 	}
 	status.Devices, err = d.listed()
 	return status, err
+}
+
+// ServeWeb implements Service.
+func (s *service) ServeWeb(ctx context.Context, on bool) error {
+	if on {
+		if _, err := s.load(ctx); err != nil {
+			return err
+		}
+	}
+	return s.repository.SetWeb(ctx, on)
 }
 
 // Told implements Service.
@@ -234,6 +291,9 @@ func (s *service) Wake() {
 	}
 }
 
+// AccountChanged implements Service.
+func (s *service) AccountChanged() { s.look() }
+
 // TurnOn implements Service.
 func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	if err := checkNamed(b.Name, b.Role); err != nil {
@@ -253,15 +313,26 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	if err := s.confirmer.Confirm(ctx, act); err != nil {
 		return err
 	}
-	s.drop()
-	s.change.Lock()
-	defer s.change.Unlock()
 	listed, err := s.repository.Devices(ctx, StateListed)
 	if err != nil {
 		return err
 	}
+	account := ""
 	if len(listed) == 0 || b.Anew {
-		if err := s.begin(ctx, b); err != nil {
+		// Without a new list it answers ErrHasList where there is one, for
+		// which nobody signs in.
+		if account, err = s.freshly(ctx, func(at Standing, same bool) bool { return b.Anew || same && at.List == nil }); err != nil {
+			return err
+		}
+	}
+	s.drop()
+	s.change.Lock()
+	defer s.change.Unlock()
+	if listed, err = s.repository.Devices(ctx, StateListed); err != nil {
+		return err
+	}
+	if len(listed) == 0 || b.Anew {
+		if err := s.begin(ctx, b, account); err != nil {
 			return err
 		}
 	} else if err := s.repository.TurnOn(ctx); err != nil {
@@ -271,11 +342,32 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	return nil
 }
 
+// freshly has this PC signed in as a session that no device of its own
+// had before, and answers the account. asks says whether the person has
+// to sign in, same being that the session was another device's.
+func (s *service) freshly(ctx context.Context, asks func(at Standing, same bool) bool) (string, error) {
+	at, err := s.relay.Standing(ctx)
+	if err != nil {
+		return "", err
+	}
+	use, err := s.repository.Use(ctx)
+	if err != nil {
+		return "", err
+	}
+	if asks(at, use.Claimed != "" && use.Claimed == at.Session) {
+		err = s.relay.SignInAgain(ctx, at.Account)
+	}
+	return at.Account, err
+}
+
 // begin begins the account's list with this PC.
-func (s *service) begin(ctx context.Context, b Begin) error {
+func (s *service) begin(ctx context.Context, b Begin, account string) error {
 	at, err := s.relay.Standing(ctx)
 	if err != nil {
 		return err
+	}
+	if account != "" && at.Account != account {
+		return ErrOtherAccount
 	}
 	if done, err := s.adopt(ctx, at); err != nil || done {
 		return err
@@ -384,10 +476,14 @@ func (s *service) TurnOff(ctx context.Context) error {
 
 // GoOn implements Service.
 func (s *service) GoOn(ctx context.Context) error {
+	from, err := s.repository.Use(ctx)
+	if err != nil {
+		return err
+	}
 	if err := s.confirmer.Confirm(ctx, Act{Kind: ActGoOn}); err != nil {
 		return err
 	}
-	if err := s.repository.Go(ctx); err != nil {
+	if err := s.repository.Go(ctx, from); err != nil {
 		return err
 	}
 	s.look()

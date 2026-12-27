@@ -15,6 +15,7 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 	format "github.com/garamsh/garam/lib/remote"
+	"github.com/garamsh/garam/lib/session"
 )
 
 // remoteLine is the longest line of a device's stream: an envelope is
@@ -36,17 +37,41 @@ const (
 	reasonNoApproval = "remote.no_approval"
 	reasonSequence   = "remote.sequence"
 	reasonSignIn     = "sign_in_again"
+	reasonBoxFull    = "remote.box_full"
+	reasonOther      = "remote.other_device"
 )
 
 // Remote carries what the person's devices say to each other
 // (ADR-0447), as the person.
 type Remote struct {
 	Client *Client
+	// Open opens a page in the person's browser.
+	Open func(url string) error
+	// Finish waits for the person to come back from the sign-in, and does
+	// all that a sign-in to the app does. It answers
+	// session.ErrOtherPerson, and changes nothing, for another's.
+	Finish func(ctx context.Context, person string) error
 	// idle is how long the stream may say nothing; zero is liveIdle.
 	idle time.Duration
 }
 
 var _ devices.Relay = Remote{}
+
+// SignInAgain implements remote.Relay.
+func (r Remote) SignInAgain(ctx context.Context, account string) error {
+	shown, err := r.Client.StartSignInAgain(ctx)
+	if err != nil {
+		return err
+	}
+	if err := r.Open(shown.URL); err != nil {
+		return errorx.Wrap(err, "open the sign-in in the browser", errorx.KindUnavailable)
+	}
+	err = r.Finish(ctx, account)
+	if errors.Is(err, session.ErrOtherPerson) {
+		return devices.ErrOtherAccount
+	}
+	return err
+}
 
 // remoteRefusal is refusal, as package remote knows it.
 func remoteRefusal(resp *http.Response, body []byte) error {
@@ -64,6 +89,8 @@ func remoteRefusal(resp *http.Response, body []byte) error {
 		return devices.ErrSequence
 	case reasonSignIn:
 		return devices.ErrSignInAgain
+	case reasonBoxFull:
+		return devices.ErrBoxFull
 	}
 	if resp.StatusCode == http.StatusNotFound {
 		return devices.ErrUnserved
@@ -303,13 +330,18 @@ func (r Remote) Publish(ctx context.Context, device format.Hash, document format
 
 // Claim implements remote.Relay.
 func (r Remote) Claim(ctx context.Context, device format.Hash, claim format.Signed) error {
-	return r.call(ctx, "say that this sign-in is this PC's", http.StatusNoContent, func(ctx context.Context, api *platformsdk.ClientWithResponses) (*http.Response, []byte, error) {
+	err := r.call(ctx, "say that this sign-in is this PC's", http.StatusNoContent, func(ctx context.Context, api *platformsdk.ClientWithResponses) (*http.Response, []byte, error) {
 		resp, err := api.ClaimMyRemoteDeviceWithResponse(ctx, device.String(), documentOf(claim))
 		if err != nil {
 			return nil, nil, err
 		}
 		return resp.HTTPResponse, resp.Body, nil
 	})
+	var said refused
+	if errors.As(err, &said) && said.code == reasonOther {
+		return devices.ErrClaimed
+	}
+	return err
 }
 
 // Follow implements remote.Relay. A stream that says nothing for
@@ -393,12 +425,76 @@ func remoteEvent(event, data string) (e devices.Event, known bool, err error) {
 			return devices.Event{}, false, unread(what, err)
 		}
 		e.Leaving, err = signedOrNone(&d)
+	case "envelope":
+		var sealed platformsdk.RemoteEnvelope
+		if err := json.Unmarshal([]byte(data), &sealed); err != nil {
+			return devices.Event{}, false, unread(what, err)
+		}
+		e.Envelope, err = envelopeOf(sealed.Head, sealed.Signature, sealed.Ciphertext)
+	case "ended":
+		var head platformsdk.RemoteEndedEnvelope
+		if err := json.Unmarshal([]byte(data), &head); err != nil {
+			return devices.Event{}, false, unread(what, err)
+		}
+		e.Ended, err = envelopeOf(head.Head, head.Signature, "")
 	case "ready":
-		e.Ready = true
+		var ready platformsdk.RemoteReady
+		if err := json.Unmarshal([]byte(data), &ready); err != nil {
+			return devices.Event{}, false, unread(what, err)
+		}
+		e.Ready = &devices.Ready{Now: ready.Now, Kept: map[format.Hash]int64{}}
+		for _, one := range ready.Kept {
+			from, bad := hashOrNone(&one.From)
+			if bad != nil {
+				return devices.Event{}, false, bad
+			}
+			e.Ready.Kept[*from] = one.Number
+		}
 	default:
 		return devices.Event{}, false, nil
 	}
 	return e, err == nil, err
+}
+
+func envelopeOf(head, signature, ciphertext string) (*format.Envelope, error) {
+	var e format.Envelope
+	if err := errors.Join(e.Head.UnmarshalText([]byte(head)), e.Signature.UnmarshalText([]byte(signature)),
+		e.Ciphertext.UnmarshalText([]byte(ciphertext))); err != nil {
+		return nil, unread("an envelope", err)
+	}
+	return &e, nil
+}
+
+// Send implements remote.Relay.
+func (r Remote) Send(ctx context.Context, e format.Envelope) error {
+	body := platformsdk.RemoteEnvelopeSend{Envelope: platformsdk.RemoteEnvelope{
+		Head: textOf(e.Head), Signature: textOf(e.Signature), Ciphertext: textOf(e.Ciphertext),
+	}}
+	return r.call(ctx, "send to a device", http.StatusCreated, func(ctx context.Context, api *platformsdk.ClientWithResponses) (*http.Response, []byte, error) {
+		resp, err := api.SendMyRemoteEnvelopeWithResponse(ctx, body)
+		if err != nil {
+			return nil, nil, err
+		}
+		return resp.HTTPResponse, resp.Body, nil
+	})
+}
+
+// Taken implements remote.Relay.
+func (r Remote) Taken(ctx context.Context, device format.Hash, taken []devices.Name) error {
+	var body platformsdk.RemoteTaken
+	for _, one := range taken {
+		body.Envelopes = append(body.Envelopes, platformsdk.RemoteEnvelopeName{
+			From: one.From.String(), Class: platformsdk.RemoteEnvelopeNameClass(one.Class), Number: one.Number,
+			CiphertextHash: one.CiphertextHash.String(),
+		})
+	}
+	return r.call(ctx, "say what this PC took", http.StatusNoContent, func(ctx context.Context, api *platformsdk.ClientWithResponses) (*http.Response, []byte, error) {
+		resp, err := api.TookMyRemoteEnvelopesWithResponse(ctx, device.String(), body)
+		if err != nil {
+			return nil, nil, err
+		}
+		return resp.HTTPResponse, resp.Body, nil
+	})
 }
 
 // BeginApproval implements remote.Relay.

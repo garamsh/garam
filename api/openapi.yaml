@@ -801,7 +801,10 @@ paths:
             enum: [S256]
         - name: prompt
           in: query
-          description: '`none` answers `login_required` rather than sending the browser to sign in.'
+          description: >-
+            `none` answers `login_required` rather than sending the browser
+            to sign in. `login` has the person sign in again though the
+            browser is signed in.
           schema:
             type: string
       responses:
@@ -6422,10 +6425,10 @@ paths:
         `specs/remote-devices/spec.md`.
 
 
-        Every route of this tag is for the session of a person. A bot's token,
-        a delegated one and a CLI's session are refused 403. A garam of
-        before, and one where this is not turned on, answers 404 at each of
-        them.
+        Every route of this tag is for the session of a person. A CLI's
+        session answers 403, and a bot's or a delegated token names no
+        session and answers 401. A garam of before, and one where this is not
+        turned on, answers 404 at each of them.
       responses:
         '200':
           description: Where the caller's list stands.
@@ -6447,8 +6450,10 @@ paths:
       description: >-
         The first entry adds the device that signs it. The caller's session
         becomes that device's. Where the account has a list already,
-        `replaces` names its last entry and the sign-in is at most 10 minutes
-        old, else 403 `sign_in_again`: the new list stands in its place, the
+        `replaces` names its last entry and the person signed in at most 10
+        minutes ago, else 403 `sign_in_again`. For an app's session too that
+        is when the person signed in, not when the app got its code, so the
+        app asks for it with `prompt=login`. The new list stands in its place, the
         devices of the old one are no longer served and what waited for them
         is deleted. A `replaces` that is not the last entry, or absent where
         there is a list, is 409 `remote.list_moved`.
@@ -6512,8 +6517,8 @@ paths:
         Kept only where it names the last entry garam has and keeps the rules
         of the list, both of which garam checks. Otherwise nothing changes:
         409 `remote.list_moved` where another came first, 400 `remote.entry`
-        where a rule is broken. Sent again as the last entry, it answers as
-        before.
+        where a rule is broken. The last entry sent again byte for byte
+        answers as before, and an earlier one is 409.
 
 
         An entry that removes a device ends its session, stream and other
@@ -6615,7 +6620,10 @@ paths:
         then takes and gives the device's envelopes at this session alone, and
         a session the device had before is no longer it. A claim that names
         another session, or whose signature does not hold, is 400
-        `remote.claim`.
+        `remote.claim`. A session is one device: where it has claimed another
+        one this answers 403 `remote.other_device`, and only a new sign-in is a
+        device of its own. A browser's session that claims a device that is no
+        browser gets the same answer.
       parameters:
         - $ref: '#/components/parameters/remoteDevice'
       requestBody:
@@ -6627,6 +6635,59 @@ paths:
       responses:
         '204':
           description: Claimed.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/devices/{device}/push-token:
+    put:
+      operationId: putMyRemotePushToken
+      tags: [remote]
+      summary: Say where a phone is woken.
+      description: >-
+        From the session that claimed the phone alone, else 403
+        `remote.other_device`. A device that is no phone is refused with 400
+        `remote.push`. garam keeps one token for a phone, and this one takes
+        the place of the last. garam deletes it as the phone is removed or
+        leaves, as its session ends, and once the push service no longer
+        knows it. A host asks for a push with `wake`, as it sends an
+        envelope.
+      parameters:
+        - $ref: '#/components/parameters/remoteDevice'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemotePushToken'
+      responses:
+        '204':
+          description: Kept.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteMyRemotePushToken
+      tags: [remote]
+      summary: Have garam wake a phone no more.
+      description: >-
+        From the session that claimed the phone alone, else 403
+        `remote.other_device`. A device that is no phone is refused with 400
+        `remote.push`. Where garam keeps no token the answer is 204 too.
+      parameters:
+        - $ref: '#/components/parameters/remoteDevice'
+      responses:
+        '204':
+          description: Deleted, or there was none.
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -25138,6 +25199,8 @@ components:
             `remote.leaving`, on the 400s of a document that breaks a
             rule or whose signature does not hold; `remote.envelope`,
             on the 400 of an envelope garam does not take;
+            `remote.push`, on the 400 of a push token for a device that
+            is no phone;
             `remote.unlisted`, on the 404 of a device that is not
             listed; `remote.other_device`, on the 403 of a session that
             is not that device; `remote.sequence`, on the 409 of an
@@ -25346,6 +25409,28 @@ components:
           pattern: '^[A-Za-z0-9_-]{86}$'
           description: >-
             r and s, 32 bytes each.
+    RemotePushToken:
+      type: object
+      description: >-
+        Where a phone is woken. No answer gives it out again.
+      required: [platform, token, language]
+      properties:
+        platform:
+          type: string
+          enum: [ios, android]
+          description: >-
+            Which push service gave the token.
+        token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: >-
+            As the push service gave it to the app.
+        language:
+          type: string
+          enum: [ko, en]
+          description: >-
+            The language of the one sentence a push says.
     RemoteList:
       type: object
       description: >-

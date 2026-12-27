@@ -4,7 +4,7 @@ import { ChevronsUpDown } from "lucide-react";
 import { useState } from "react";
 
 import { modelGroups, modelLabel } from "../lib/models";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
 import {
   Command,

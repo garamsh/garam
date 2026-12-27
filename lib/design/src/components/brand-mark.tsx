@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 
 /**
  * The mark and the wordmark, linking home. Used by the public shell

@@ -12,7 +12,7 @@ import {
   useState,
 } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { type PageDoor, usePageComments } from "../comments/use-page-comments";
 import { holdFocus } from "../editor/caret";
 import { collectionOf } from "../editor/columns";

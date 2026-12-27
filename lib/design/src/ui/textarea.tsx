@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { cn } from "../lib/utils"
+import { cn } from "../lib/class-names"
 
 // bare is a box drawn by what holds it: it has no border, background or
 // ring of its own in either theme, and no resize handle.

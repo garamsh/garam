@@ -1,7 +1,7 @@
 import { LightbulbIcon } from "lucide-react";
 import { useLayoutEffect, useRef, type MouseEvent } from "react";
 
-import { cn } from "../../../lib/utils";
+import { cn } from "../../../lib/class-names";
 import { STYLE } from "../../blocks/kinds";
 import { plain } from "../../editor/blocks";
 import { safeHref } from "../../editor/caret";

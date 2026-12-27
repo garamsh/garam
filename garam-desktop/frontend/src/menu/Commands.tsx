@@ -1,5 +1,5 @@
 import { FLAT_SHADE } from "@garam/design/cowork/env/design";
-import { cn } from "@garam/design/lib/utils";
+import { cn } from "@garam/design/lib/class-names";
 import {
   Dialog,
   DialogContent,

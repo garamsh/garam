@@ -15,7 +15,7 @@ import {
   type BotLook,
   type BotTool,
 } from "../lib/bot-look";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { BotAvatar } from "./bot-avatar";
 
 /** The words the picker draws, which each app answers in its language. */

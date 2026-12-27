@@ -19,7 +19,7 @@ import {
 } from "react";
 
 import { useKeptWidth } from "../hooks/use-kept-width";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
 import type { Made } from "./made";
 

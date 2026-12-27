@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { cn } from "../utils";
+import { cn } from "../class-names";
 
 const SRC = resolve(import.meta.dirname, "../..");
 
@@ -26,7 +26,7 @@ describe("cn", () => {
 
   it("is what every component joins with", () => {
     const direct = readdirSync(SRC, { recursive: true, encoding: "utf8" })
-      .filter((file) => /\.tsx?$/.test(file) && file !== "lib/utils.ts")
+      .filter((file) => /\.tsx?$/.test(file) && file !== "lib/class-names.ts")
       .filter((file) =>
         /^import .* from "cn";$/m.test(
           readFileSync(resolve(SRC, file), "utf8"),

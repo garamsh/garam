@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 
 import { type Reference, splitReferences } from "../lib/references";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 
 /** The look of a page's chip and a mention's, shared by both apps. */
 export function referenceChipClass(kind: Reference["kind"]) {

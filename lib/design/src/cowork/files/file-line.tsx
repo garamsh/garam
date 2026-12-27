@@ -15,7 +15,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { Button } from "../../ui/button";
 import { reveal } from "../env/design";
 import { useDesign, useEnv } from "../env/env";

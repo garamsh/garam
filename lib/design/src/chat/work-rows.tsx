@@ -1,7 +1,7 @@
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
 import { duration, lasted, useNow, type Work } from "./work";
 import { WorkMark } from "./work-mark";

@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import type { CollectionActions } from "../collection/actions";
 import { RowMenu } from "../collection/row-menu";
-import { Title } from "../collection/shared";
+import { Title } from "../collection/rows";
 import { useEnv } from "../env/env";
 import type { Page } from "../port/model";
 import { saidKind } from "./kinds";

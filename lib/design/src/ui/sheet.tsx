@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
-import { cn } from "../lib/utils"
+import { cn } from "../lib/class-names"
 import { keepForToasts } from "./toast"
 import { Button } from "./button"
 import { XIcon } from "lucide-react"

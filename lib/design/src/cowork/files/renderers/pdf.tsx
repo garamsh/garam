@@ -12,7 +12,7 @@ import {
   type UIEvent,
 } from "react";
 
-import { cn } from "../../../lib/utils";
+import { cn } from "../../../lib/class-names";
 import { useEnv } from "../../env/env";
 import type { FileViewProps } from "../registry";
 

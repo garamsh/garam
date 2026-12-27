@@ -2,7 +2,7 @@ import { CheckIcon, CopyIcon, ReplyIcon } from "lucide-react";
 import { Fragment, type ReactNode, type Ref, useState } from "react";
 
 import { useLongPress } from "../hooks/use-long-press";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
 import { ChatQuote } from "./quote";
 

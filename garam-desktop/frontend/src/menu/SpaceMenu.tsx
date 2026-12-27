@@ -6,7 +6,7 @@ import {
   SpaceMenu as Menu,
 } from "@garam/design/menu/space-menu";
 import { MenuProvider } from "@garam/design/menu/env";
-import { cn } from "@garam/design/lib/utils";
+import { cn } from "@garam/design/lib/class-names";
 import { useContext, useMemo } from "react";
 
 import { useT } from "../i18n";

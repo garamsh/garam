@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { INK } from "../seats/dialog";
 import { SETTINGS_BOX, SettingsButton } from "../settings/frame";
 import { Button } from "../ui/button";

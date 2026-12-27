@@ -1,4 +1,4 @@
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { Skeleton } from "../ui/skeleton";
 
 // Bars of falling length, so a column of them reads as text.

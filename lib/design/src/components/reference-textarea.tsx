@@ -11,7 +11,7 @@ import {
 } from "react";
 
 import { linkTo, mentionOf, putReference, triggerAt } from "../lib/references";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 
 /** A page `#` offers: its name, where it is, and its type's icon. */
 export interface ReferencePage {

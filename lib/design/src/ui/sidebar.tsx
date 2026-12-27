@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { Slot } from "radix-ui"
 
 import { useIsMobile } from "../hooks/use-mobile"
-import { cn } from "../lib/utils"
+import { cn } from "../lib/class-names"
 import { Button } from "./button"
 import { Input } from "./input"
 import { Separator } from "./separator"

@@ -9,7 +9,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { type Trigger, triggerAt } from "../../lib/references";
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { Face, useEnv } from "../env/env";
 import type { Named } from "../port/port";
 import { caretOffset, caretRect, clean, rangeOf } from "./caret";

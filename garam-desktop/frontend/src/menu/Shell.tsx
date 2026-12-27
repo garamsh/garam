@@ -1,5 +1,5 @@
 import { type HeldAbout, useHeldScroll } from "@garam/design/hooks/use-held";
-import { cn } from "@garam/design/lib/utils";
+import { cn } from "@garam/design/lib/class-names";
 import { MenuColumn } from "@garam/design/menu/column";
 import { MenuProvider } from "@garam/design/menu/env";
 import { useMemo, useState } from "react";

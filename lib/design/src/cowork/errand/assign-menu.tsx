@@ -3,7 +3,7 @@ import { ChevronDownIcon, SearchIcon, UserMinusIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useId, useState } from "react";
 
 import { useIsMobile } from "../../hooks/use-mobile";
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { Button } from "../../ui/button";
 import {
   Command,

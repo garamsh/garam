@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
@@ -38,6 +39,10 @@ func (s *service) Handler() http.Handler {
 	mux.Handle("PUT "+ws+access.FilesSuffix, s.serve("files", s.files))
 	mux.Handle("GET "+ws+access.DialSuffix, s.serve("dial", s.dial))
 	mux.Handle("POST "+ws+access.TokensSuffix, s.serve("session tokens", s.tokens))
+	mux.Handle("PUT "+hosting.BotsPath+"{name}"+hosting.AvailabilitySuffix, s.serveHosting("availability", s.report))
+	mux.HandleFunc(hosting.PathPrefix, func(w http.ResponseWriter, _ *http.Request) {
+		s.refuseHosting(w, fmt.Errorf("%w: no such call", errNotFound))
+	})
 	mux.HandleFunc(access.PathPrefix, func(w http.ResponseWriter, _ *http.Request) {
 		s.refuse(w, fmt.Errorf("%w: no such call", errNotFound))
 	})
@@ -71,21 +76,42 @@ func namesOnly(values []string, bot Bot) bool {
 	return len(values) == 0 || (len(values) == 1 && values[0] == bot.Name)
 }
 
-// authenticate resolves the request's caller: the credential, the instance's limit right after it, the
-// Bot it names, the instance it is bound to, the Garam-Bot header, the proof and the pin, then the
-// attachment (CRED-2, LIMIT-2, BOT-1, BOT-2, PROOF-1, PIN-1).
+// door is what one interface admits an instance by, each its own: the credentials of its audience, the
+// keys pinned under it, and its limit.
+type door struct {
+	credentials *credentials
+	pins        *pins
+	limits      *limits
+}
+
+// authenticate resolves the caller of one of interface 7's calls and its attachment (CRED-2, BOT-1).
 func (s *service) authenticate(r *http.Request) (caller, error) {
+	c, err := s.admit(r, door{credentials: s.credentials, pins: s.pins, limits: s.instLimits})
+	if err != nil {
+		return c, err
+	}
+	c.attachment = r.PathValue("attachment")
+	if _, ok := c.declared.Attachments[c.attachment]; !ok {
+		return c, fmt.Errorf("%w: the bot declares no attachment %q", errNotFound, c.attachment)
+	}
+	return c, nil
+}
+
+// admit resolves the request's caller at d: the credential, the instance's limit right after it, the
+// Bot it names, the instance it is bound to, the Garam-Bot header, the proof and the pin (CRED-2,
+// LIMIT-2, BOT-1, BOT-2, PROOF-1, PIN-1).
+func (s *service) admit(r *http.Request, d door) (caller, error) {
 	ctx := r.Context()
 	credential, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !bearer {
 		credential = ""
 	}
-	held, err := s.credentials.verify(ctx, credential)
+	held, err := d.credentials.verify(ctx, credential)
 	if err != nil {
 		return caller{}, err
 	}
 	c := caller{bot: held.bot}
-	if err := s.instLimits.take(held.object.UID); err != nil {
+	if err := d.limits.take(held.object.UID); err != nil {
 		return c, err
 	}
 	declared, err := s.declared(ctx, held.bot)
@@ -108,7 +134,7 @@ func (s *service) authenticate(r *http.Request) (caller, error) {
 		namespace: held.bot.Namespace, name: held.object.Name, pod: pod.UID, container: pod.Container,
 	}
 	holder := pinnedPod{bot: held.bot, name: held.object.Name, uid: pod.UID}
-	pinned, err := s.pins.take(ctx, holder, pod.run(), thumbprint)
+	pinned, err := d.pins.take(ctx, holder, pod.run(), thumbprint)
 	if err != nil {
 		return c, err
 	}
@@ -122,16 +148,12 @@ func (s *service) authenticate(r *http.Request) (caller, error) {
 		if again.Container == pod.Container {
 			return c, errKey
 		}
-		if pinned, err = s.pins.take(ctx, holder, again.run(), thumbprint); err != nil {
+		if pinned, err = d.pins.take(ctx, holder, again.run(), thumbprint); err != nil {
 			return c, err
 		}
 		if !pinned {
 			return c, errKey
 		}
-	}
-	c.attachment = r.PathValue("attachment")
-	if _, ok := declared.Attachments[c.attachment]; !ok {
-		return c, fmt.Errorf("%w: the bot declares no attachment %q", errNotFound, c.attachment)
 	}
 	return c, nil
 }
@@ -191,6 +213,17 @@ func (s *service) boundPod(ctx context.Context, held bound, declared Declared, a
 // refuse answers err as interface 7's status and code (T-3), and answers the status. It is the one
 // place a domain error is translated.
 func (s *service) refuse(w http.ResponseWriter, err error) int {
+	status, code := outcome(w, err)
+	body := access.ErrorBody{Error: code, Description: describe(err, status)}
+	if failed, ok := errors.AsType[fileError](err); ok {
+		body.Path = failed.path
+	}
+	writeJSON(w, status, body)
+	return status
+}
+
+// outcome is err's status and code, whose headers it sets.
+func outcome(w http.ResponseWriter, err error) (int, access.Code) {
 	status, code := http.StatusServiceUnavailable, access.CodeTemporarilyUnavailable
 	for _, c := range codes {
 		if errors.Is(err, c.err) {
@@ -211,12 +244,7 @@ func (s *service) refuse(w http.ResponseWriter, err error) int {
 	case status == http.StatusUnauthorized:
 		w.Header().Set(access.HeaderAuthenticate, fmt.Sprintf(`DPoP error=%q, algs="ES256"`, code))
 	}
-	body := access.ErrorBody{Error: code, Description: describe(err, status)}
-	if failed, ok := errors.AsType[fileError](err); ok {
-		body.Path = failed.path
-	}
-	writeJSON(w, status, body)
-	return status
+	return status, code
 }
 
 // describe is a refusal's description: the domain's words for what the caller may act on, and none of

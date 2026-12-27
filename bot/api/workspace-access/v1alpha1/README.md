@@ -148,7 +148,7 @@ Interface 3's errors reach the client so:
 - **The answer.** `Workspace` is:
   - `attachment`: the attachment's name;
   - `phase`: one of interface 3's phases;
-  - `reason`: why it is pending, failed or unknown, and empty otherwise, but on a workspace its place stopped on its own, which is answered `stopped` with the place's reason (interface 3's LIFE-6, `egress-limit` for a Machine its host stopped for its egress). Release 0.8.0;
+  - `reason`: why it is pending, failed or unknown, and empty otherwise, but on a workspace its place stopped on its own, which is answered `stopped` with the place's reason (interface 3's LIFE-6, `egress-limit` for a Machine its host stopped for its egress). Release 0.8.0. A pending workspace its place finds nowhere to run is answered interface 3's `no-room` (LIFE-9), release 0.19.0;
   - `model`: `{"baseUrl": <url>}`, the LLM listener of the place's egress gateway this workspace reaches its model at, which puts the route's own key in place of TOK-1's placeholder (bot ADR 0096). It is absent where the bot's harness reaches its model by the place owner's own login, whose token TOK-1 does not answer (release 0.9.0);
     - `runs` is optional, beside `baseUrl`: the models the route's key is for, where they go by names the bot's declaration does not know, as a cloud's deployments do. The client has the harness run the model the declaration names, for the session or for a task, where that is one of them, and the first otherwise. Absent, it runs the declared one (release 0.18.0, bot ADR 0137);
   - `tools`: an array in order of name, one per tool the bot may use, each `{"name": <tool>, "url": <MCP URL>, "trust": <PEM>, "federated": {"audience": <audience>}}` at the tool proxy this workspace reaches, or `{"name": <tool>, "socket": <path>}` at a socket.
@@ -286,6 +286,7 @@ Interface 3's errors reach the client so:
 - **An entry the place serves every bot** is release 0.16.0. The members are a tool's own, so no client changes.
 - **Pins kept across a restart** are release 0.17.0 (garam operator ADR 0131): a server that keeps them takes the credentials issued before it started, and one that holds them in memory answers as before. A client signs a proof for each request, so one refused for being signed before the server started, or up to 5 seconds after, is followed by one that is taken: within 7 seconds by AUTH-2's back-off, and later by as much as the client's clock is behind.
 - **A model's `runs`** is release 0.18.0 (bot ADR 0137), an added member of WS-1's answer. A client of an earlier release ignores it and asks for the declared model, which the route's gateway then refuses where it is none of them.
+- **`no-room`** is release 0.19.0 (bot ADR 0143): a value of WS-1's `reason`, which a client of an earlier release reads as text.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster connector and the daemon.

@@ -24,8 +24,9 @@ import (
 
 // The configurations a host of an assignment refuses at start.
 var (
-	errHostingSources   = errors.New("--hosting-url, --bots-dir and --bot-file are three sources of Bots; give one")
+	errHostingSources   = errors.New("--hosting-url and --bots-dir are two sources of Bots; give one")
 	errHostingNamespace = errors.New("--hosting-url takes its namespace from the assignment; give no --namespace")
+	errFileBindings     = errors.New("--binding-credential-dir is for the Bots --hosting-url assigns; give no --bot-file")
 	errNoHostingFiles   = errors.New("--hosting-url needs --hosting-trust-file and --hosting-credential-file")
 	errNoHostingURL     = errors.New("--hosting-trust-file, --hosting-credential-file and --binding-credential-dir need --hosting-url")
 )
@@ -35,7 +36,7 @@ var (
 func (s *service) assigned(ctx context.Context) error {
 	o := s.options
 	switch {
-	case o.BotFile != "" || o.BotsDir != "":
+	case o.BotsDir != "":
 		return errHostingSources
 	case o.Namespace != "":
 		return errHostingNamespace
@@ -116,6 +117,23 @@ func hostedPart(reports *reports, pc func() bool) func(*service, *v1alpha1.Bot) 
 			}
 		}
 	}
+}
+
+// reportsFile runs bot, the one Bot its place gave the host as a file, and reports its availability alone
+// to the place's server of interface 9 (HOST-2). Nothing the server answers, or does not, holds the Bot.
+func (s *service) reportsFile(ctx context.Context, bot *v1alpha1.Bot) error {
+	if s.options.BindingCredentialDir != "" {
+		return errFileBindings
+	}
+	client, err := newHostingClient(s.options)
+	if err != nil {
+		return err
+	}
+	reports := newReports(ctx, client, s.options)
+	defer reports.close()
+	s.available = reports.member(bot.Name).available
+
+	return s.runBot(ctx, bot)
 }
 
 // poll long-polls the assignment (ASSIGN-2), handing each answer of a new cursor to assignments.

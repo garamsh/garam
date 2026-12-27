@@ -40,7 +40,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 |---|---|---|
 | `reference` | none: it issues its own place credentials, models host instances and their restarts, holds each one's assigned Bots, their reports, activity and pending stops in memory, and writes each bot's availability as REP-3 states | the reference implementation, built, passing the server suite |
 | the daemon | a PC (ADR 0047 decision 8) | first production implementation: its server, in `internal/daemon/`, passes the server suite; `garam-bot daemon` serves it to its one host child |
-| `operator/cmd/connector` | a user's cluster (garam-bot-operator ADR 0099) | second production implementation; to build |
+| `operator/cmd/connector` | a user's cluster (garam-bot-operator ADR 0099) | second production implementation: HOST-2's server, which takes REP-1's reports alone; the rest to build |
 
 ## Transport
 
@@ -93,6 +93,10 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
   - **The challenge.** Every 401 carries `WWW-Authenticate: DPoP error="<code>", algs="ES256"`.
 - **PIN-1.** The server MUST pin the first key whose proof verifies for a host instance, and MUST answer every later request of that instance under another key with 401 `invalid_key`. A restarted container is a new instance, and its new process pins its own key, as interface 7's PIN-1 states with its rules for one server, a restart of the server, and dropping pins.
 - **HOST-1.** The server MUST resolve the host, its namespace and its Bots from the credential and what the place runs, never from the request. A workload instance that is no host of Bots is answered 403 `unknown_host`.
+- **HOST-2.** Release 0.13.0 (bot ADR 0143). A place's manager may give a host its one Bot as a file, as a cluster gives each Bot's Pod.
+  - **The client** then runs that Bot, reports its availability (REP-1, REP-2), and MUST NOT ask for an assignment. It reports no task, and it MUST run its Bot as it does with no hosting server where a report is refused or not answered: a server of an earlier release answers 404.
+  - **The server.** One whose every host is such a host MAY answer every other call of this interface 404 `not_found`. The Bot such an instance hosts is the one its credential names, and a report under another name is answered 403 `unknown_bot` (HOST-1).
+  - **A Bot whose host was given no credential of this interface,** as one a manager of an earlier release made, reports nothing, and REP-3 writes nothing for it: its silence says nothing of it.
 - **AUTH-2.** A client that is answered 401, whatever its code, MUST wait before its next request: from 1 second, doubling to 60 seconds, reset by an answer that is not 401.
 
 ## Assignment
@@ -278,6 +282,8 @@ Since 0.11.0. Some harnesses say, after a task, what the person might say next (
   - **A client of 0.11.0 at a server of 0.10.0** is answered 404 for it and the Bot's message is done without a suggestion. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **Release 0.12.0** adds the report of a task's steps (STEPS-1 to STEPS-3), a call, and `AssignedBot`'s `stopMessages` (STEPS-4).
   - **A client of 0.12.0 at a server of 0.11.0** is answered 404 for a report of steps and sends no more (STEPS-1). **A client of 0.11.0 or earlier** reports none and ignores `stopMessages` (T-2), so a stopped message of its Bot runs on. The daemon serves this interface and runs its client in one binary, so the two move together.
+- **Release 0.13.0** adds HOST-2, a host given its one Bot as a file. No call and no member is added.
+  - **A client of 0.13.0 at a server of 0.12.0 or earlier,** or at a place that serves no such interface, is answered 404 and its Bot runs on. **A client of an earlier release** asks for its assignment, as before.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the daemon and the cluster connector.
 

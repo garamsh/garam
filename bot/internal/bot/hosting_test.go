@@ -82,7 +82,6 @@ func TestService_RefusesAHostOfAnAssignmentItCannotRun(t *testing.T) {
 	base.HostingTrustFile, base.HostingCredentialFile = "ca.pem", "credential"
 	for name, change := range map[string]func(o *bot.Options){
 		"with a directory of Bots":  func(o *bot.Options) { o.BotsDir = f.bots },
-		"with a Bot file":           func(o *bot.Options) { o.BotFile = "bot.yaml" },
 		"with a namespace":          func(o *bot.Options) { o.Namespace = "game-team" },
 		"with a controller binding": func(o *bot.Options) { o.ControllerBindingFile = "/binding.json" },
 		"with a tool subject":       func(o *bot.Options) { o.ToolSubjectDir = f.bots },

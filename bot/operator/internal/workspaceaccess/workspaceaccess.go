@@ -89,6 +89,7 @@ var (
 	errProof             = errors.New("the DPoP proof is not accepted")
 	errKey               = errors.New("another key is pinned to the instance")
 	errUnknownBot        = errors.New("the credential names no Bot this release serves")
+	errUnknownHost       = errors.New("the credential names no host of a Bot")
 	errNotFound          = errors.New("not found")
 	errInvalid           = errors.New("invalid")
 	errTooLarge          = errors.New("the content is above 64 KiB")

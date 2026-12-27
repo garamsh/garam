@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/keypins"
 )
@@ -140,6 +141,14 @@ type Config struct {
 	// Pins keeps the key each workload instance is pinned to, across a restart (ADR 0131). None keeps them
 	// in memory, and refuses every credential issued before the Service was made.
 	Pins keypins.Stores
+	// HostingPins keeps the keys pinned for interface 9, apart from Pins since a host's key is another
+	// than its part's (KEY-1), in the same place, so one is not lost without the other. None keeps them
+	// in memory, as Pins does.
+	HostingPins keypins.Stores
+	// Hosts reads and writes the Bots' Available condition, which is not written where nil, and
+	// AvailabilityEvery is how often it is judged again, 10 seconds by default (interface 9 REP-3).
+	Hosts             Hosts
+	AvailabilityEvery time.Duration
 	// Places are the providers the connector runs, by name, and Provider the one of them a new
 	// workspace is made at. The sweep deletes a gone Bot's workspace at any of them.
 	Places   map[string]Place
@@ -171,13 +180,14 @@ type Config struct {
 	Principal func(bot Bot) string
 }
 
-// Service serves interface 7 to the bots' processes of the watched namespaces.
+// Service serves interface 7 to the bots' processes of the watched namespaces, and takes their reports
+// of interface 9 (HOST-2).
 type Service interface {
-	// Handler answers interface 7's calls.
+	// Handler answers interface 7's calls, and interface 9's report of availability.
 	Handler() http.Handler
 	// Run closes idle dials, closes dials whose authority ended, drops the pins of instances that are
-	// gone, and deletes the workspaces of Bots that are gone, until ctx ends (DIAL-3, DIAL-4, PIN-1,
-	// ADR 0099 decision 6).
+	// gone, deletes the workspaces of Bots that are gone, and writes each Bot's Available condition, until
+	// ctx ends (DIAL-3, DIAL-4, PIN-1, ADR 0099 decision 6, interface 9 REP-3).
 	Run(ctx context.Context) error
 }
 
@@ -188,12 +198,15 @@ type service struct {
 	bindings    *bindings
 	proofs      *proofs
 	pins        *pins
-	botLimits   *limits
-	instLimits  *limits
-	dials       *dials
-	reads       *reads
-	sweeper     *sweeper
-	unnamed     *unnamed
+	// hosting admits the hosts of interface 9, and hosted holds what each last reported.
+	hosting    door
+	hosted     *hosted
+	botLimits  *limits
+	instLimits *limits
+	dials      *dials
+	reads      *reads
+	sweeper    *sweeper
+	unnamed    *unnamed
 	// pinsFailed is whether the last recheck of the pins failed.
 	pinsFailed atomic.Bool
 }
@@ -233,6 +246,9 @@ func NewService(cfg Config) (Service, error) {
 	if cfg.PluginsEvery <= 0 {
 		cfg.PluginsEvery = defaultPluginsEvery
 	}
+	if cfg.AvailabilityEvery <= 0 {
+		cfg.AvailabilityEvery = defaultAvailabilityEvery
+	}
 	if cfg.SweepEvery <= 0 {
 		cfg.SweepEvery = defaultSweepEvery
 	}
@@ -249,6 +265,13 @@ func NewService(cfg Config) (Service, error) {
 		cfg.Pins = keypins.Stores{keypins.NewMemory(started)}
 	}
 	pins := newPins(cfg.Pins, cfg.Now)
+	// Kept beside interface 7's pins, interface 9's are lost only with them, so a credential is taken from
+	// when those began: a connector that first serves the interface refuses none its Bots already hold.
+	hostingPins, hostingSince := newPins(cfg.HostingPins, cfg.Now), pins.begun
+	if len(cfg.HostingPins) == 0 {
+		hostingPins = newPins(keypins.Stores{keypins.NewMemory(started)}, cfg.Now)
+		hostingSince = hostingPins.begun
+	}
 	return &service{
 		cfg:         cfg,
 		namespaces:  namespaces,
@@ -256,12 +279,18 @@ func NewService(cfg Config) (Service, error) {
 		bindings:    newBindings(cfg.Pods, cfg.BindingFresh, cfg.Now),
 		proofs:      proofs,
 		pins:        pins,
-		botLimits:   newLimits("the bot's limit", botEvery, botBurst, cfg.Now),
-		instLimits:  newLimits("the instance's request limit", instanceEvery, instanceBurst, cfg.Now),
-		dials:       newDials(cfg.MaxDials, cfg.Now),
-		reads:       newReads(),
-		sweeper:     newSweeper(),
-		unnamed:     newUnnamed(),
+		hosting: door{
+			credentials: newCredentials(cfg.Keys, hosting.ClusterAudience, cfg.Now, hostingSince),
+			pins:        hostingPins,
+			limits:      newLimits("the instance's request limit", instanceEvery, instanceBurst, cfg.Now),
+		},
+		hosted:     newHosted(started),
+		botLimits:  newLimits("the bot's limit", botEvery, botBurst, cfg.Now),
+		instLimits: newLimits("the instance's request limit", instanceEvery, instanceBurst, cfg.Now),
+		dials:      newDials(cfg.MaxDials, cfg.Now),
+		reads:      newReads(),
+		sweeper:    newSweeper(),
+		unnamed:    newUnnamed(),
 	}, nil
 }
 
@@ -284,7 +313,11 @@ func (s *service) Run(ctx context.Context) error {
 	}
 	// The pins begin with the server and not with a Bot's first call, or a credential issued between the two
 	// would be refused.
-	loops.Go(func() { bounded(openTimeout, func(ctx context.Context) { s.pinsKept(s.pins.openAll(ctx)) })(ctx) })
+	loops.Go(func() {
+		bounded(openTimeout, func(ctx context.Context) {
+			s.pinsKept(errors.Join(s.pins.openAll(ctx), s.hosting.pins.openAll(ctx)))
+		})(ctx)
+	})
 	// The local passes read nothing, so no stuck read delays the idle close (DIAL-3).
 	every(s.cfg.Recheck, func(context.Context) {
 		s.dials.closeIdle()
@@ -292,10 +325,14 @@ func (s *service) Run(ctx context.Context) error {
 		s.bindings.forget()
 		s.botLimits.forgetFull()
 		s.instLimits.forgetFull()
+		s.hosting.limits.forgetFull()
 	})
 	// Each pass that reads is bounded by its period, and none waits on another.
 	every(s.cfg.Recheck, bounded(s.cfg.Recheck, s.recheckDials))
 	every(s.cfg.Recheck, bounded(s.cfg.Recheck, s.recheckPins))
+	if s.cfg.Hosts != nil {
+		loops.Go(func() { s.judgeHosts(ctx) })
+	}
 	every(s.cfg.SweepEvery, bounded(s.cfg.SweepEvery, func(ctx context.Context) { s.sweep(ctx, 0) }))
 	every(s.cfg.PluginsEvery, bounded(s.cfg.PluginsEvery, s.syncPlugins))
 	every(s.cfg.PluginsEvery, bounded(s.cfg.PluginsEvery, s.syncEgress))
@@ -393,16 +430,20 @@ func (s *service) lapsed(ctx context.Context, d *dial, r rechecked) bool {
 // next pass. A Pod of a namespace no longer watched is not read, and its pin stays: the connector may hold
 // no right there, and the namespace may be watched again.
 func (s *service) recheckPins(ctx context.Context) {
-	opened := s.pins.openAll(ctx)
-	var gone []pinnedPod
-	for _, pinned := range s.pins.pods() {
-		if !s.namespaces[pinned.bot.Namespace] || s.holds(ctx, pinned, false) || s.holds(ctx, pinned, true) {
-			continue
+	var failed []error
+	for _, d := range []door{{pins: s.pins, limits: s.instLimits}, s.hosting} {
+		failed = append(failed, d.pins.openAll(ctx))
+		var gone []pinnedPod
+		for _, pinned := range d.pins.pods() {
+			if !s.namespaces[pinned.bot.Namespace] || s.holds(ctx, pinned, false) || s.holds(ctx, pinned, true) {
+				continue
+			}
+			gone = append(gone, pinned)
+			d.limits.forget(pinned.uid)
 		}
-		gone = append(gone, pinned)
-		s.instLimits.forget(pinned.uid)
+		failed = append(failed, d.pins.drop(ctx, gone))
 	}
-	s.pinsKept(errors.Join(opened, s.pins.drop(ctx, gone)))
+	s.pinsKept(errors.Join(failed...))
 }
 
 // holds answers whether the API server holds the Pod pinned, read again where again is set, and true where

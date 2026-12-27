@@ -399,7 +399,8 @@ type Status struct {
 	Phase Phase
 	// Reason says why a pending, failed or unknown workspace is so. On a stopped workspace it is set
 	// only where the place stopped it on its own, and names why: StopEgressLimit is the one this
-	// release names, and a caller reads another as a stop of another kind (LIFE-6).
+	// release names, and a caller reads another as a stop of another kind (LIFE-6). On a pending one
+	// PendingNoRoom is the one this release names (LIFE-9).
 	Reason string
 	// StoppedAt is when the place stopped a workspace it stopped on its own, by the place's clock,
 	// and zero on any other: a caller tells a start asked for after the stop from one asked for before
@@ -410,6 +411,10 @@ type Status struct {
 // StopEgressLimit is the Reason of a workspace its place stopped for its egress: more tries at a mail
 // port, or more new connections, than the place allows in its window (LIFE-6).
 const StopEgressLimit = "egress-limit"
+
+// PendingNoRoom is the Reason of a pending workspace its place finds nowhere to run: it waits until
+// the place has room for it (LIFE-9). Added in release 0.18.0.
+const PendingNoRoom = "no-room"
 
 // StoppedByPlace reports whether the workspace is stopped and its place, not its caller, stopped it.
 // A caller does not start such a workspace on its own (LIFE-6).

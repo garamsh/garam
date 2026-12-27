@@ -6,6 +6,7 @@ import (
 	"path"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -17,7 +18,7 @@ import (
 
 // The recommended labels every workload object carries: what it is, and which object it was built for.
 const (
-	labelName     = "app.kubernetes.io/name"
+	labelName     = workload.LabelName
 	labelInstance = "app.kubernetes.io/instance"
 )
 
@@ -27,7 +28,7 @@ const (
 
 	// botAppName labels every object built for a Bot, and the Pod the Bot's StatefulSet makes, so the
 	// Pod maps back to its Bot.
-	botAppName = "garam-bot"
+	botAppName = workload.BotApp
 
 	// The runtime's user and group, named by number in its image (garam-bot runtime.md §What the image
 	// asks of the Pod). Every file mounted into the Pod is readable by that group.
@@ -42,7 +43,9 @@ const (
 	credentialName = "token"
 	// workspaceCredentialName is interface 7's credential, beside interface 6's in the same volume.
 	workspaceCredentialName = "workspace-token"
-	botFileVolume           = "bot"
+	// hostingCredentialName is interface 9's credential, in that volume too.
+	hostingCredentialName = "hosting-token"
+	botFileVolume         = "bot"
 	// botInboxDir is where a Bot with no garam identity is given its tasks, on an emptyDir of its Pod
 	// (ADR 0104), and what `garam-bot send` writes to by default.
 	botInboxDir      = "/run/garam-bot/inbox"
@@ -129,7 +132,8 @@ func applyServiceAccount(bot *botv1.Bot, account *corev1.ServiceAccount) {
 
 // applyStatefulSet makes set the Bot's StatefulSet of one, running the runtime on the Bot file and,
 // where connector is set, on the trust copy and interface 7's projected credential, which reach the
-// Bot's workspace through the connector, and where controller is given also on interface 6's, which
+// Bot's workspace through the connector, and interface 9's, by which it reports its availability there
+// (bot ADR 0143), and where controller is given also on interface 6's, which
 // obtains the bot's controller token (ADR 0090 decision 3, ADR 0097, ADR 0099 decision 12), and on its
 // controller binding, whose message source the runtime long-polls for its tasks, through the binding's
 // proxy where it names one (garam-bot ADR 0043 decision 7, operator ADR 0113). Where connector is set
@@ -164,7 +168,10 @@ func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet
 		args = append(args,
 			"--connector-url", r.ConnectorURL,
 			"--connector-trust-file", path.Join(trustDir, r.TrustKey),
-			"--workspace-credential-file", path.Join(credentialDir, workspaceCredentialName))
+			"--workspace-credential-file", path.Join(credentialDir, workspaceCredentialName),
+			"--hosting-url", r.ConnectorURL,
+			"--hosting-trust-file", path.Join(trustDir, r.TrustKey),
+			"--hosting-credential-file", path.Join(credentialDir, hostingCredentialName))
 		if controller != nil {
 			args = append(args,
 				"--credential-file", path.Join(credentialDir, credentialName),
@@ -220,10 +227,12 @@ func proxyEnv(controller *botController) []corev1.EnvVar {
 }
 
 // connectorVolumes are the trust copy and the ServiceAccount tokens projected for the connector:
-// interface 7's for every Bot, and interface 6's for a Bot of a controller binding.
+// interface 7's and interface 9's for every Bot, and interface 6's for a Bot of a controller binding.
 func (r *BotReconciler) connectorVolumes(bot *botv1.Bot, bound bool) []corev1.Volume {
 	tokens := []corev1.VolumeProjection{{ServiceAccountToken: &corev1.ServiceAccountTokenProjection{
 		Audience: r.WorkspaceAudience, ExpirationSeconds: ptr.To[int64](credentialLifetime), Path: workspaceCredentialName,
+	}}, {ServiceAccountToken: &corev1.ServiceAccountTokenProjection{
+		Audience: hosting.ClusterAudience, ExpirationSeconds: ptr.To[int64](credentialLifetime), Path: hostingCredentialName,
 	}}}
 	if bound {
 		tokens = append(tokens, corev1.VolumeProjection{ServiceAccountToken: &corev1.ServiceAccountTokenProjection{

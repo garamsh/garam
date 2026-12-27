@@ -30,7 +30,7 @@ import (
 )
 
 // HostingAudience is the audience a place credential names for interface 9's server.
-const HostingAudience = "garam-hosting"
+const HostingAudience = hosting.ClusterAudience
 
 // The limit of each host instance (LIMIT-1): its burst, and the time it takes to give back one call.
 // It leaves room for the 30-second reports of some 60 Bots, and beside them for a report of steps every

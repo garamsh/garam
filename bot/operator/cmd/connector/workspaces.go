@@ -208,6 +208,10 @@ type workspaceEnv struct {
 	liveBots   workspaceaccess.LiveBots
 	pods       workspaceaccess.Pods
 	pins       keypins.Stores
+	// hosts reads and writes the Bots' availability, and hostingPins keeps interface 9's key pins (bot ADR
+	// 0143).
+	hosts       workspaceaccess.Hosts
+	hostingPins keypins.Stores
 	// pluginStatus writes the Bots' plugin states (bot ADR 0098).
 	pluginStatus workspaceaccess.PluginStatusWriter
 	// providers reads the cluster's model providers, which the agent-sandbox place binds (operator ADR 0120).
@@ -303,6 +307,7 @@ func accessConfig(o workspaceOptions, env workspaceEnv) workspaceaccess.Config {
 		Release: env.release, Namespaces: env.namespaces, Audience: o.audience,
 		PlaceAudiences: placeAudiences(o, env), ServiceAudiences: env.serviceAudiences,
 		Keys: env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Pins: env.pins,
+		Hosts: env.hosts, HostingPins: env.hostingPins,
 		MaxDials: o.maxDials, Log: env.log, PluginStatus: env.pluginStatus, Principal: env.principal,
 	}
 }

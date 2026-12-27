@@ -1,5 +1,7 @@
+import { X } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useEnv } from "./env";
@@ -17,32 +19,40 @@ import type { Word } from "./words";
 
 export interface TrialQuestion {
   subject: { type: string; grn: string };
-  action: string;
+  // One to MOST catalogue names, all on the one resource.
+  actions: string[];
   resource: { type: string; grn: string };
   context?: Record<string, string>;
 }
 
 export type Decision = "allow" | "deny" | "unknown";
 
+// What one permission of a question is answered.
+export interface TrialAnswer {
+  action: string;
+  // Context keys the question left out; with any, no decision.
+  needs: string[];
+  now?: Decision;
+  applied?: Decision;
+  // For a bot a user owns, where acting for that user decides something
+  // else than acting on its own, which `now` and `applied` are.
+  forOwner?: { now: Decision; applied: Decision };
+  // The rules `now` rests on, none for a denial no rule made. Absent
+  // where the caller may not be told them.
+  rules?: { id: string; name: string }[];
+}
+
 // What one trial answers.
 export type TrialOutcome =
-  | {
-      status: "ok";
-      problems: Problem[];
-      // Context keys the question left out; with any, no decision.
-      needs: string[];
-      now?: Decision;
-      applied?: Decision;
-      // For a bot a user owns, where acting for that user decides
-      // something else than acting on its own, which `now` and
-      // `applied` are.
-      forOwner?: { now: Decision; applied: Decision };
-    }
+  | { status: "ok"; problems: Problem[]; results: TrialAnswer[] }
   // Past the minute's bound.
   | { status: "busy" }
   // Nothing the caller may ask about, there or not.
   | { status: "nothing" }
   | { status: "failed" };
+
+// The most permissions one question asks.
+const MOST = 20;
 
 interface Choice {
   type: string;
@@ -122,22 +132,135 @@ function DecisionMark({ decision }: { decision: Decision }) {
   );
 }
 
+function Permissions({
+  chosen,
+  offered,
+  onChange,
+}: {
+  chosen: readonly string[];
+  offered: readonly string[];
+  onChange: (actions: string[]) => void;
+}) {
+  const { t, label } = useEnv();
+  const id = useId();
+  const rest = offered.filter((name) => !chosen.includes(name));
+  const groups = [...new Set(rest.map((name) => actionGroup(name)))];
+  return (
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-1.5">
+      <span id={id} className="text-sm text-muted-foreground">
+        {t("rules.try.permission")}
+      </span>
+      <div className="flex flex-wrap gap-2">
+        {chosen.map((name) => (
+          <span
+            key={name}
+            className="flex h-9 items-center gap-1 rounded-md bg-muted pr-1 pl-3 text-sm"
+          >
+            {label("action", name)}
+            <button
+              type="button"
+              aria-label={t("rules.try.remove", {
+                name: label("action", name),
+              })}
+              onClick={() => onChange(chosen.filter((one) => one !== name))}
+              className="flex size-7 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X aria-hidden className="size-4" />
+            </button>
+          </span>
+        ))}
+        {rest.length > 0 && chosen.length < MOST && (
+          <select
+            aria-label={t("rules.try.add")}
+            value=""
+            onChange={(event) => onChange([...chosen, event.target.value])}
+            className="h-9 w-24 appearance-none rounded-md border bg-background px-3 text-sm text-muted-foreground"
+          >
+            <option value="" disabled>
+              {`+ ${t("rules.try.add")}`}
+            </option>
+            {groups.map((group) => (
+              <optgroup key={group} label={t(`rules.group.${group}`)}>
+                {rest
+                  .filter((name) => actionGroup(name) === group)
+                  .map((name) => (
+                    <option key={name} value={name}>
+                      {label("action", name)}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </select>
+        )}
+      </div>
+    </div>
+  );
+}
+
 interface Answered {
   key: string;
   label: string;
   now: Decision;
   applied: Decision;
+  rules?: TrialAnswer["rules"];
 }
 
-// One permission at a time is asked of a text as it would stand, and
-// answered for today and for after it is applied (ADR-0441). The rows
-// of one subject and place stay, so that several can be read together.
+// The rule a row's answer rests on. Where the draft changes the answer it
+// is the draft that did.
+function Because({
+  row,
+  draft,
+  open,
+}: {
+  row: Answered;
+  draft?: string;
+  open?: (rule: string) => void;
+}) {
+  const { t } = useEnv();
+  if (draft !== undefined && row.now !== row.applied) {
+    return (
+      <span className="flex items-center gap-2">
+        {draft}
+        <Badge variant="outline">{t("rules.draft")}</Badge>
+      </span>
+    );
+  }
+  if (!row.rules) return null;
+  if (row.rules.length === 0) {
+    return row.now === "deny" ? (
+      <span className="text-muted-foreground">{t("rules.try.noRule")}</span>
+    ) : null;
+  }
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-1">
+      {row.rules.map((rule) =>
+        open ? (
+          <button
+            key={rule.id}
+            type="button"
+            onClick={() => open(rule.id)}
+            className="min-h-6 cursor-pointer text-left underline underline-offset-4"
+          >
+            {rule.name}
+          </button>
+        ) : (
+          <span key={rule.id}>{rule.name}</span>
+        ),
+      )}
+    </span>
+  );
+}
+
+// Several permissions are asked at once of a text as it would stand, and
+// each answered for today and for after it is applied (ADR-0441).
 export function Trial({
   text,
   names,
   initial,
   ask,
   extra,
+  draft,
+  open,
 }: {
   text: string;
   names: EditorNames;
@@ -146,12 +269,17 @@ export function Trial({
   ask: (question: TrialQuestion) => Promise<TrialOutcome>;
   // Fields above the button, such as the draft picked.
   extra?: ReactNode;
+  // What the rule the text would put in use is called, where it is kept.
+  draft?: string;
+  // Opens a rule an answer rests on; absent where the app cannot.
+  open?: (rule: string) => void;
 }) {
   const env = useEnv();
   const { t, label } = env;
   const id = useId();
   const [subject, setSubject] = useState("");
-  const [action, setAction] = useState("");
+  // Null until the person picks, so that the policy's own choice stands.
+  const [picked, setPicked] = useState<string[] | null>(null);
   const [resource, setResource] = useState("");
   const [context, setContext] = useState<Record<string, string>>({});
   const [rows, setRows] = useState<{ of: string; rows: Answered[] }>({
@@ -210,24 +338,34 @@ export function Trial({
   const there = (initial?.where ?? []).map(
     (target) => target.entity?.grn ?? target.within?.grn,
   );
-  const offeredByPolicy = actions.filter((one) => wanted.includes(one.name));
-  const does =
-    actions.find((one) => one.name === action) ??
-    offeredByPolicy.find((one) =>
-      targets.some(
-        (to) => there.includes(to.grn) && one.resources.includes(to.type),
-      ),
-    ) ??
-    offeredByPolicy[0] ??
-    actions[0];
-  const places = targets.filter((one) => does?.resources.includes(one.type));
+  const wantedHere = actions.filter((one) => wanted.includes(one.name));
+  const places = targets.filter((one) =>
+    actions.some((action) => action.resources.includes(one.type)),
+  );
   const where =
     places.find((one) => one.grn === resource) ??
     places.find((one) => there.includes(one.grn)) ??
+    places.find((one) =>
+      wantedHere.some((action) => action.resources.includes(one.type)),
+    ) ??
     places[0];
+  const offeredHere = actions.filter((one) =>
+    where ? one.resources.includes(where.type) : false,
+  );
+  const offeredNames = offeredHere.map((one) => one.name);
+  const fromPolicy = offeredNames.filter((name) => wanted.includes(name));
+  const kept = picked?.filter((name) => offeredNames.includes(name));
+  // A place none of the picked ones can be done on starts over.
+  const chosen = (
+    !kept || (kept.length === 0 && picked!.length > 0)
+      ? fromPolicy.length > 0
+        ? fromPolicy
+        : offeredNames.slice(0, 1)
+      : kept
+  ).slice(0, MOST);
   // A policy may name a subject a trial is not asked of, a connector.
   const unasked = (initial?.who.length ?? 0) > 0 && matching.length === 0;
-  if (!who || !does || !where) {
+  if (!who || !where) {
     return names.unread?.length ? (
       <Unread names={names} />
     ) : (
@@ -235,25 +373,56 @@ export function Trial({
     );
   }
 
-  const key = (CONTEXT_KEYS as Record<string, string>)[does.name];
-  const value = key
-    ? (context[key] ??
-      initial?.when.find((one) => one.key === key)?.value ??
-      "")
-    : "";
+  const contextKey = (action: string) =>
+    (CONTEXT_KEYS as Record<string, string>)[action];
+  const keys = [...new Set(chosen.map(contextKey).filter(Boolean))];
+  const valueOf = (key: string) =>
+    context[key] ?? initial?.when.find((one) => one.key === key)?.value ?? "";
+  const given = keys
+    .filter((key) => valueOf(key).trim() !== "")
+    .map((key) => [key, valueOf(key)] as const);
   const question: TrialQuestion = {
     subject: { type: who.type, grn: who.grn },
-    action: does.name,
+    actions: chosen,
     resource: { type: where.type, grn: where.grn },
-    ...(value.trim() === "" ? {} : { context: { [key]: value } }),
+    ...(given.length === 0 ? {} : { context: Object.fromEntries(given) }),
   };
 
-  // Rows stand beside the subject, place and text they answered; the
+  // The table stands beside the subject, place and text it answered; the
   // message beside the whole question.
   const standing = JSON.stringify([text, who.grn, where.grn]);
   const asked = JSON.stringify([text, question]);
   const shown = rows.of === standing ? rows.rows : [];
+  const rowsOf = (answer: TrialAnswer): Answered[] => {
+    const { action, now, applied, forOwner } = answer;
+    if (!now || !applied) return [];
+    const key = contextKey(action);
+    const value = key ? valueOf(key).trim() : "";
+    const name = `${label("action", action)}${value && ` (${value})`}`;
+    const own = {
+      key: action,
+      label: forOwner ? `${name}, ${t("rules.try.onItsOwn")}` : name,
+      now,
+      applied,
+      rules: answer.rules,
+    };
+    if (!forOwner) return [own];
+    return [
+      own,
+      {
+        key: `${action}\nowner`,
+        label: `${name}, ${t("rules.try.forOwner")}`,
+        ...forOwner,
+      },
+    ];
+  };
+  const explained =
+    shown.some((row) => row.rules) ||
+    (draft !== undefined && shown.some((row) => row.now !== row.applied));
+  // A permission a bot's owner is answered too has two rows.
+  const permissions = new Set(shown.map((row) => row.key.split("\n")[0])).size;
   const run = async () => {
+    if (chosen.length === 0) return;
     setPending(true);
     const outcome = await ask(question).catch((): TrialOutcome => ({
       status: "failed",
@@ -265,41 +434,17 @@ export function Trial({
     } else if (outcome.problems.length > 0) {
       words.push(t("rules.try.problems"));
       words.push(...outcome.problems.map((problem) => problem.message));
-    } else if (!outcome.now || !outcome.applied) {
-      words.push(
-        t("rules.try.needs", {
-          keys: outcome.needs.map((one) => label("key", one)).join(", "),
-        }),
-      );
     } else {
-      const name = label("action", does.name);
-      const context_ = value.trim() === "" ? "" : ` (${value.trim()})`;
-      const answered: Answered[] = [
-        {
-          key: `${does.name}${context_}`,
-          label: outcome.forOwner
-            ? `${name}${context_}, ${t("rules.try.onItsOwn")}`
-            : `${name}${context_}`,
-          now: outcome.now,
-          applied: outcome.applied,
-        },
-      ];
-      if (outcome.forOwner) {
-        answered.push({
-          key: `${does.name}${context_}\nowner`,
-          label: `${name}${context_}, ${t("rules.try.forOwner")}`,
-          ...outcome.forOwner,
-        });
+      const needs = [...new Set(outcome.results.flatMap((one) => one.needs))];
+      if (needs.length > 0) {
+        words.push(
+          t("rules.try.needs", {
+            keys: needs.map((one) => label("key", one)).join(", "),
+          }),
+        );
       }
-      setRows((was) => ({
-        of: standing,
-        rows: [
-          ...(was.of === standing ? was.rows : []).filter(
-            (row) => !answered.some((one) => one.key === row.key),
-          ),
-          ...answered,
-        ],
-      }));
+      const answered = outcome.results.flatMap(rowsOf);
+      setRows({ of: standing, rows: answered });
       if (answered.some((row) => [row.now, row.applied].includes("unknown"))) {
         words.push(t("rules.try.unknownNote"));
       }
@@ -334,32 +479,27 @@ export function Trial({
           options={pick(places)}
           onChange={setResource}
         />
-        <Select
-          label={t("rules.try.permission")}
-          value={does.name}
-          options={actions.map((one) => ({
-            value: one.name,
-            name: label("action", one.name),
-            group: t(`rules.group.${actionGroup(one.name)}`),
-          }))}
-          onChange={setAction}
+        <Permissions
+          chosen={chosen}
+          offered={offeredNames}
+          onChange={setPicked}
         />
-        {does.name.startsWith("iam:document.") && (
+        {chosen.some((name) => name.startsWith("iam:document.")) && (
           <p className="text-sm text-muted-foreground">
             {t("rules.try.documentNote")}
           </p>
         )}
-        {key && (
-          <div className="flex flex-col gap-1.5">
+        {keys.map((key) => (
+          <div key={key} className="flex flex-col gap-1.5">
             <label
-              htmlFor={`${id}-context`}
+              htmlFor={`${id}-${key}`}
               className="text-sm text-muted-foreground"
             >
               {label("key", key)}
             </label>
             <Input
-              id={`${id}-context`}
-              value={value}
+              id={`${id}-${key}`}
+              value={valueOf(key)}
               onChange={(event) =>
                 setContext({ ...context, [key]: event.target.value })
               }
@@ -370,12 +510,12 @@ export function Trial({
               }}
             />
           </div>
-        )}
+        ))}
         {extra}
         <Button
           type="button"
           size="lg"
-          disabled={pending || text.trim() === ""}
+          disabled={pending || chosen.length === 0 || text.trim() === ""}
           onClick={run}
         >
           {pending ? t("rules.try.asking") : t("rules.try.ask")}
@@ -386,44 +526,59 @@ export function Trial({
         {said?.of === asked &&
           said.words.map((word, at) => <p key={at}>{word}</p>)}
         {shown.length > 0 && (
-          <table className="w-full border-y text-sm">
-            <caption className="pb-2 text-left font-semibold">
-              {`${who.name}, ${where.name}`}
-            </caption>
-            <thead className="bg-muted/40 text-muted-foreground">
-              <tr className="h-10 border-b">
-                <th className="px-3 text-left font-normal">
-                  {t("rules.try.permission")}
-                </th>
-                <th className="px-3 text-left font-normal">
-                  {t("rules.try.now")}
-                </th>
-                <th className="px-3 text-left font-normal">
-                  {t("rules.try.applied")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((row) => (
-                <tr
-                  key={row.key}
-                  className={
-                    row.now === row.applied
-                      ? "h-10 border-b last:border-b-0"
-                      : "h-10 border-b bg-primary/5 last:border-b-0"
-                  }
-                >
-                  <td className="px-3">{row.label}</td>
-                  <td className="px-3">
-                    <DecisionMark decision={row.now} />
-                  </td>
-                  <td className="px-3">
-                    <DecisionMark decision={row.applied} />
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full border-y text-sm">
+              <caption className="pb-2 text-left font-semibold">
+                {`${who.name}, ${where.name}`}
+                <span className="ml-2 font-normal text-muted-foreground">
+                  {t("rules.try.count", { count: String(permissions) })}
+                </span>
+              </caption>
+              <thead className="bg-muted/40 text-muted-foreground">
+                <tr className="h-10 border-b">
+                  <th className="px-3 text-left font-normal">
+                    {t("rules.try.permission")}
+                  </th>
+                  <th className="px-3 text-left font-normal">
+                    {t("rules.try.now")}
+                  </th>
+                  <th className="px-3 text-left font-normal">
+                    {t("rules.try.applied")}
+                  </th>
+                  {explained && (
+                    <th className="px-3 text-left font-normal">
+                      {t("rules.try.rules")}
+                    </th>
+                  )}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {shown.map((row) => (
+                  <tr
+                    key={row.key}
+                    className={
+                      row.now === row.applied
+                        ? "h-10 border-b last:border-b-0"
+                        : "h-10 border-b bg-primary/5 last:border-b-0"
+                    }
+                  >
+                    <td className="px-3">{row.label}</td>
+                    <td className="px-3">
+                      <DecisionMark decision={row.now} />
+                    </td>
+                    <td className="px-3">
+                      <DecisionMark decision={row.applied} />
+                    </td>
+                    {explained && (
+                      <td className="px-3">
+                        <Because row={row} draft={draft} open={open} />
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

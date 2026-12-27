@@ -14,12 +14,14 @@ function Picked({
   rule,
   drafts,
   onPick,
+  open,
 }: {
   port: PermissionsPort;
   org: string;
   rule: Rule;
   drafts: Rule[];
   onPick: (id: string) => void;
+  open?: (id: string) => void;
 }) {
   const { t, why } = useEnv();
   const id = useId();
@@ -77,6 +79,8 @@ function Picked({
         )
       }
       extra={picker}
+      draft={rule.draft ? rule.name : undefined}
+      open={open}
     />
   );
 }
@@ -89,6 +93,7 @@ export function TryRules({
   onTab,
   rule,
   create,
+  open,
 }: {
   port: PermissionsPort;
   org: string;
@@ -96,6 +101,8 @@ export function TryRules({
   // The rule to start from, which need not be a draft.
   rule?: string;
   create?: () => void;
+  // Opens a rule an answer rests on; absent where the app cannot.
+  open?: (rule: string) => void;
 }) {
   const { t, why } = useEnv();
   const load = useCallback(() => port.rules(org), [port, org]);
@@ -135,6 +142,7 @@ export function TryRules({
           rule={chosen}
           drafts={offered}
           onPick={setPicked}
+          open={open}
         />
       ) : (
         <p className="text-muted-foreground">{t("rules.try.noDraft")}</p>

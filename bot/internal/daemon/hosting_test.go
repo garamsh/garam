@@ -1,6 +1,7 @@
 package daemon_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -10,8 +11,10 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -140,4 +143,94 @@ func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
 	svc.SetHost(v1alpha1.HostStopped, "", "ended")
 	status, _ = read(ours)
 	assert.Equal(t, http.StatusUnauthorized, status, "the credential of an ended instance")
+}
+
+// limitedHost reports the availability of Bots of one host instance to a server whose clock stands
+// still, so no limit gives a call back. Each call of report is one report of the Bot.
+func limitedHost(t *testing.T, bots ...string) (report func(bot string) *httptest.ResponseRecorder) {
+	t.Helper()
+	const origin = "https://hosting.test"
+	f := newFixture(t)
+	now := time.Now()
+	f.opts.Now = func() time.Time { return now }
+	svc := f.start(t)
+	for _, bot := range bots {
+		putBot(t, svc, bot, "", "Reviews")
+	}
+	svc.SetHost(v1alpha1.HostRunning, "child-1", "")
+	assignment, _ := svc.Assignment()
+	require.Len(t, assignment.Bots, len(bots))
+	handler, err := daemon.NewHostingHandler(daemon.HostingOptions{
+		Places: daemon.HostChild(svc), Origin: origin, Logger: f.opts.Logger, Now: f.opts.Now,
+	})
+	require.NoError(t, err)
+	credential, err := svc.Credential(daemon.HostingAudience, time.Minute)
+	require.NoError(t, err)
+	digest := sha256.Sum256([]byte(credential))
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key},
+		(&jose.SignerOptions{EmbedJWK: true}).WithType("dpop+jwt"))
+	require.NoError(t, err)
+
+	return func(bot string) *httptest.ResponseRecorder {
+		path := hosting.BotsPath + bot + hosting.AvailabilitySuffix
+		claims, err := json.Marshal(map[string]any{
+			"htm": http.MethodPut, "htu": origin + path, "iat": now.Unix(),
+			"jti": rand.Text(), "ath": base64.RawURLEncoding.EncodeToString(digest[:]),
+		})
+		require.NoError(t, err)
+		signed, err := signer.Sign(claims)
+		require.NoError(t, err)
+		proof, err := signed.CompactSerialize()
+		require.NoError(t, err)
+		body, err := json.Marshal(hosting.Report{Available: true, Reason: hosting.ReasonAvailable, Since: now.Format(time.RFC3339)})
+		require.NoError(t, err)
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPut, path, bytes.NewReader(body))
+		request.Header.Set("Authorization", "Bearer "+credential)
+		request.Header.Set(hosting.HeaderProof, proof)
+		answered := httptest.NewRecorder()
+		handler.ServeHTTP(answered, request)
+		return answered
+	}
+}
+
+func TestHostingLimit_TwentyBotsReportTogether(t *testing.T) {
+	bots := make([]string, 20)
+	for i := range bots {
+		bots[i] = fmt.Sprintf("reviewer-%d", i)
+	}
+	report := limitedHost(t, bots...)
+
+	for range 10 {
+		for _, bot := range bots {
+			answered := report(bot)
+			require.Equal(t, http.StatusNoContent, answered.Code, "%s: %s", bot, answered.Body)
+		}
+	}
+}
+
+func TestHostingLimit_RefusesTheBotThatSendsTooMuchAlone(t *testing.T) {
+	report := limitedHost(t, "flooding", "quiet")
+	for range daemon.HostingBurst {
+		answered := report("flooding")
+		require.Equal(t, http.StatusNoContent, answered.Code, answered.Body)
+	}
+
+	refused := report("flooding")
+
+	assert.Equal(t, http.StatusTooManyRequests, refused.Code, refused.Body)
+	assert.NotEmpty(t, refused.Header().Get(hosting.HeaderRetryAfter))
+	assert.Equal(t, http.StatusNoContent, report("quiet").Code, "control: another Bot of the instance")
+}
+
+func TestHostingLimit_NamesOfNoBotShareTheInstancesLimit(t *testing.T) {
+	report := limitedHost(t, "quiet")
+	for i := range daemon.HostingBurst {
+		answered := report(fmt.Sprintf("absent-%d", i))
+		require.Equal(t, http.StatusForbidden, answered.Code, answered.Body)
+	}
+
+	assert.Equal(t, http.StatusTooManyRequests, report("absent").Code)
+	assert.Equal(t, http.StatusNoContent, report("quiet").Code, "control: an assigned Bot")
 }

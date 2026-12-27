@@ -581,6 +581,7 @@ A relay:
 - writes something on a quiet connection every 30 seconds. A device that hears nothing for 90 seconds opens it anew, after 1 second at first, doubling to 30, with a random part;
 - keeps for a phone one push token, with its platform and language, given, changed and taken away by that device's session alone, and deletes it on a removal, a leaving, a sign-out and when the push service no longer knows it;
 - sends a push only where a host asked one for a phone that has no open connection, makes one of those asked close together and bounds those of a day;
+- may give a phone, at that phone's own session alone, a **reader token** for the part of its app that words a notice. It reads the `kept` envelopes that wait for that device and whose sender asked for it to be woken ([Section 10.9](#109-news)), the newest first, and changes nothing: nothing counts as taken and the device does not count as connected. It opens nothing else of the relay. One stands for a device, the relay keeps its hash alone, and it ends after 30 days at most;
 - on a removal, a browser's sign-out or a leaving ends the device's session, its connection and its other tokens at once and deletes what waits for it;
 - holds what an approval carries for 2 minutes and never changes a part once it was given.
 
@@ -606,12 +607,16 @@ A device takes nothing on the relay's word. That a relay checks a signature is f
 | A page of a chat | 50 items |
 | Entries and works in a view | 50 each |
 | A browser not used | 30 days |
+| A reader token | 30 days |
+| One read with a reader token | 5 envelopes, 262,144 characters of them as sent |
+| Reads with a reader token | 30 a minute for each device |
 
 A document over its limit is refused with `size`.
 
 ## 13. Security considerations
 
 - **The relay** can delay and drop, and can see who sends to whom, when, in which class and about how much. From a `latest` envelope of a host it can tell that something is to be deleted, and when. It cannot read, change, repeat or invent. A dropped `kept` is seen as a missing number, except the last one with nothing after it. A removal that is hidden together with every later envelope of the devices that know of it is not noticed. What helps is the switch at the host.
+- **A stolen reader token** shows its holder the sealed envelopes that wait for one phone: how many, about how large and when, and in their heads the account and the devices. It opens none of them and changes nothing.
 - **Base mode says nothing of the sender.** The identity signature does. The sender's ID is in HPKE's `info`, so a device cannot sign another's ciphertext as its own and have it open.
 - **One receiving key for two suites** is safe because HPKE puts the suite's identifiers into its key schedule.
 - **Forward secrecy is by weeks.** Whoever takes a device's private receiving keys opens what was sealed to it in about the last two weeks. For a device that was off it is longer: what was sealed to its last key all that time, until it changes the key and 8 days are over.

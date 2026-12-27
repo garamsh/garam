@@ -7008,6 +7008,80 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /v1/me/remote/devices/{device}/reader-token:
+    post:
+      operationId: openMyRemoteReader
+      tags: [remote]
+      summary: Give a phone's notification extension a token of its own.
+      description: >-
+        From the session that claimed the phone alone, else 403
+        `remote.other_device`. A device that is no phone is refused with 400
+        `remote.reader`. The token opens `listRemoteWaiting` and no other
+        route. One stands for a device, and this one ends the one before.
+        garam keeps its hash. It ends after 30 days, as the phone is removed,
+        as its session ends and as the account is closed. An app asks for a
+        new one as it opens, where the one it has is a day old.
+      parameters:
+        - $ref: '#/components/parameters/remoteDevice'
+      responses:
+        '201':
+          description: The token, given out this once.
+          headers:
+            Cache-Control:
+              description: >-
+                `no-store`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteReader'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/remote/waiting:
+    get:
+      operationId: listRemoteWaiting
+      tags: [remote]
+      summary: Read what a phone was woken for.
+      description: >-
+        For a phone's notification extension, with the token of
+        `openMyRemoteReader` and nothing else: a session is 401 here, and so
+        is a token that ended. The token says which device reads. A request
+        with `Origin` or a `Sec-Fetch-` header is 403. Given are the `kept`
+        envelopes that wait for the device and whose sender asked for it to
+        be woken (`wake`), newest first: at most 5, and as many as together
+        have at most 262,144 characters of `head`, `signature` and
+        `ciphertext`. Reading changes nothing. Nothing is taken, the device
+        does not count as connected, and the extension keeps what it has
+        already shown. A token reads 30 times a minute, past which the answer
+        is 429 with `Retry-After`.
+      security:
+        - remoteReader: []
+      responses:
+        '200':
+          description: What waits, none where nothing does.
+          headers:
+            Cache-Control:
+              description: >-
+                `no-store`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteWaiting'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
   /v1/me/remote/devices/{device}/leaving:
     put:
       operationId: putMyRemoteLeaving
@@ -25840,7 +25914,8 @@ components:
             rule or whose signature does not hold; `remote.envelope`,
             on the 400 of an envelope garam does not take;
             `remote.push`, on the 400 of a push token for a device that
-            is no phone;
+            is no phone; `remote.reader`, on the 400 of a reader token for
+            a device that is no phone;
             `remote.unlisted`, on the 404 of a device that is not
             listed; `remote.other_device`, on the 403 of a session that
             is not that device; `remote.sequence`, on the 409 of an
@@ -26078,6 +26153,29 @@ components:
           enum: [ko, en]
           description: >-
             The language of the one sentence a push says.
+    RemoteReader:
+      type: object
+      description: >-
+        The token of a phone's notification extension.
+      required: [token, expiresAt]
+      properties:
+        token:
+          type: string
+          description: >-
+            Presented as `Authorization: Bearer` to `listRemoteWaiting`. It
+            starts with `grm_reader_` and is opaque after that.
+        expiresAt:
+          type: string
+          format: date-time
+    RemoteWaiting:
+      type: object
+      required: [envelopes]
+      properties:
+        envelopes:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/RemoteEnvelope'
     RemoteList:
       type: object
       description: >-
@@ -26254,7 +26352,8 @@ components:
           type: boolean
           description: >-
             Asks for a push to the recipient. Read from a host for a phone,
-            and passed over otherwise. The push says one fixed sentence.
+            and passed over otherwise. The push says one fixed sentence. A
+            `kept` envelope sent with it is one `listRemoteWaiting` gives.
     RemoteEnvelopeState:
       type: object
       description: >-
@@ -30919,6 +31018,12 @@ components:
       type: apiKey
       in: cookie
       name: garam_session
+    remoteReader:
+      type: http
+      scheme: bearer
+      description: >-
+        The token of `openMyRemoteReader`. It reads what waits for one phone
+        and reaches no other route.
     sessionBearer:
       type: http
       scheme: bearer

@@ -398,7 +398,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the value may be sent to and the value; a model key also keeps its
   provider, which fixes its one site, the models it allows and the
   tokens the owner lets each bot use of it on a day, which is no plan
-  limit and which the app holds (ADR-0444, below). Its
+  limit and which the app holds (ADR-0444, below). A model
+  key's value is an API key: `Add` and `Change` answer
+  `secret.ErrOAuthToken` to an OAuth token (`sk-ant-oat`). Its
   SQLite code is in
   `sqlite/` and its keyring in `keyring/`. `hub.db` keeps the name and
   the sites, the Secret Service keyring the value under `secret/` and

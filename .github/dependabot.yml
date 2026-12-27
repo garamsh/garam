@@ -188,7 +188,9 @@ updates:
 
   # The phone app's Dart packages (ADR-0458), each exact in
   # pubspec.yaml with its hash in pubspec.lock. Does not cover the
-  # Flutter SDK or the packages the SDK pins.
+  # Flutter SDK or the packages the SDK pins. remote/ is of the same
+  # workspace and lock file; a new version of its `boring` is read
+  # against ADR-0461 before it is taken.
   - package-ecosystem: "pub"
     directory: "/garam-mobile"
     schedule:

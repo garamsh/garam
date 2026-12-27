@@ -191,20 +191,26 @@ export function ShownNumber({
   label,
   number,
   small = false,
+  mark,
 }: {
   label: string;
   number: string;
   // One that was typed already.
   small?: boolean;
+  // Said before the label.
+  mark?: ReactNode;
 }) {
   return (
     <>
-      <p className="mt-6 text-name text-muted-foreground">{label}</p>
+      <p className="mt-6 flex items-center justify-center gap-2 text-name text-muted-foreground">
+        {mark}
+        {label}
+      </p>
       <p
         aria-label={label}
         className={cn(
           "mt-3 flex justify-center gap-4 leading-none font-semibold tabular-nums",
-          small ? "text-xl text-muted-foreground" : "text-2xl",
+          small ? "text-xl text-muted-foreground" : "text-title",
         )}
       >
         {halves(number).map((half, at) => (

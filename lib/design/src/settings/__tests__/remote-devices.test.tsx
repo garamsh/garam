@@ -167,9 +167,15 @@ describe("the devices of remote use", () => {
     );
     await userEvent.type(screen.getByLabelText("remote.shownOnNew"), "482913");
     expect(port.typeNumber).toHaveBeenCalledWith("01", "482913");
-    await userEvent.click(
-      await screen.findByRole("button", { name: "remote.next" }, soon),
+    const next = await screen.findByRole(
+      "button",
+      { name: "remote.next" },
+      soon,
     );
+    expect(screen.getByLabelText("remote.shownOnNew").textContent).toBe(
+      "482913",
+    );
+    await userEvent.click(next);
     expect(port.confirm).not.toHaveBeenCalled();
     const dialog = screen.getByRole("dialog");
     expect(dialog.textContent).toContain("remote.allowTitle");

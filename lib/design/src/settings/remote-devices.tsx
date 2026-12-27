@@ -703,6 +703,8 @@ function Adding({
   again,
 }: Steps & { kind: RemoteKind }) {
   const browser = kind === "browser";
+  // The number typed here, which stays in view beside the one to give.
+  const [typed, setTyped] = useState("");
   if (approval.step === "ended") {
     return (
       <Ended
@@ -741,6 +743,7 @@ function Adding({
         key={approval.id}
         t={t}
         approval={approval}
+        typed={typed}
         browser={browser}
         failure={failure}
         cancel={cancel}
@@ -761,7 +764,10 @@ function Adding({
         <NumberCells
           label={t(browser ? "remote.shownOnBrowser" : "remote.shownOnNew")}
           disabled={pending || approval.step === "other"}
-          onTyped={type}
+          onTyped={(number) => {
+            setTyped(number);
+            type(number);
+          }}
         />
       </RemoteDialog>
     );
@@ -784,6 +790,7 @@ function Adding({
 function Numbers({
   t,
   approval,
+  typed,
   browser,
   pending,
   failure,
@@ -792,7 +799,7 @@ function Numbers({
 }: Pick<
   Steps,
   "t" | "approval" | "pending" | "failure" | "cancel" | "confirm"
-> & { browser: boolean }) {
+> & { typed: string; browser: boolean }) {
   const [given, setGiven] = useState(false);
   if (given) {
     return (
@@ -819,10 +826,13 @@ function Numbers({
         </>
       }
     >
-      <p className="mt-6 flex items-center justify-center gap-2 text-muted-foreground">
-        <CheckIcon aria-hidden className="size-4 text-ok" />
-        {t(browser ? "remote.shownOnBrowser" : "remote.shownOnNew")}
-      </p>
+      <ShownNumber
+        small
+        mark={<CheckIcon aria-hidden className="size-4 text-ok" />}
+        label={t(browser ? "remote.shownOnBrowser" : "remote.shownOnNew")}
+        number={typed}
+      />
+      <hr className="mt-7 border-border" />
       <ShownNumber
         label={t(browser ? "remote.typeOnBrowser" : "remote.typeOnNew")}
         number={approval.number}

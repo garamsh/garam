@@ -1,7 +1,9 @@
+import { rulesKo } from "./messages.rules.ko";
 import type { orgEn } from "./messages.org.en";
 
 // 조직 공간의 봇, 사람, 관리 화면의 말입니다. messages.ko.ts에서 `ko`에 합칩니다.
 export const orgKo: Record<keyof typeof orgEn, string> = {
+  ...rulesKo,
   "orgHome.title": "홈",
   "orgHome.size": "봇 {bots}, 사람 {people}",
   "orgHome.needsYou": "확인할 것",

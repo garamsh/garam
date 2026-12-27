@@ -8,7 +8,6 @@ import { botsEn } from "./bots/messages.bots.en";
 import { chatEn } from "./chat/messages.chat.en";
 import { seatsEn } from "./teams/messages.seats.en";
 import { orgEn } from "./orgs/messages.org.en";
-import { rulesEn } from "./orgs/messages.rules.en";
 import { shellEn } from "./menu/messages.shell.en";
 import { storeEn } from "./store/messages.store.en";
 import { taskWordsEn } from "./cowork/messages.tasks.en";
@@ -357,7 +356,6 @@ export const en = {
   ...inboxEn,
   ...shellEn,
   ...orgEn,
-  ...rulesEn,
   ...seatsEn,
   ...coworkEn,
   ...prefixed("cowork.ui.", coworkWordsEn),

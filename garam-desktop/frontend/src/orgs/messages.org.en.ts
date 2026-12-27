@@ -1,6 +1,9 @@
 // The words of an organization's space — its Bots, People and Admin —
 // in English. Merged into `en` in messages.en.ts.
+import { rulesEn } from "./messages.rules.en";
+
 export const orgEn = {
+  ...rulesEn,
   "orgHome.title": "Home",
   "orgHome.size": "{bots} bots, {people} people",
   "orgHome.needsYou": "Needs you",

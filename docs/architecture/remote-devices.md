@@ -4,10 +4,10 @@ How an owner talks with the bots of their PC from another PC's app, from
 the phone app and from a browser they approved.
 
 **Almost nothing here is built, and nothing is in a released app.** What
-a PC does as one of the devices, its keys and the list it follows, is in
-`garam-desktop/internal/remote/`
-([desktop-hub.md](./desktop-hub.md)), over the format in `lib/remote/`.
-No word passes yet and no screen turns it on. The rest is the direction
+a PC does as one of the devices is in `garam-desktop/internal/remote/`
+([desktop-hub.md](./desktop-hub.md)), over the format in `lib/remote/`:
+its keys, the list it follows, and as the host the chats it gives and
+the words it takes. No screen turns it on. The rest is the direction
 these two give:
 [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
 and, for the browser and for bots without isolation,

@@ -276,6 +276,34 @@ The app around them is [desktop-app.md](./desktop-app.md).
     and a random part, more seldom the more of them were lost within a
     minute, after 15 minutes where garam has nothing for this PC, and
     not before the person does something where only they can change it.
+  - **Whatever is opened or sealed asks each time** whether remote use
+    is on and not stopped, and whether the device is listed and in use.
+    A changed account, a removal and a list that parted end the open
+    connection.
+  - **What an envelope did is stored at once** with its number, its
+    receipt and the ID its message will have in the chat, so the owner's
+    words are in the chat once, whatever becomes of the answers. They go
+    into it after all that waited was taken, in their order, and not
+    before a number that is missing. A word that is refused as garam's
+    box is full stays here and is sent again.
+  - **Which bots leave this PC is decided in one place,**
+    `RemoteHub.Shown` in `internal/app/`: those of the owner's own whose
+    commands are isolated. Every read and every write goes through what
+    it answered, which a test holds. A device knows a bot and its chat
+    by a random ID and by numbers of its own without gaps, so it is not
+    told that there is another. A bot that is no longer shown is one
+    that never was, and each device that was told of it is told to
+    delete it until it says that it did. Its receipts that wait are
+    taken back.
+  - **What has the form of a secret is covered** in what leaves, with
+    the forms `internal/secretform/` knows.
+  - **A browser is served where the person turned that on,** 500 messages
+    in any hour and 2,000 in any 24, and not after 30 days without its
+    page. Nothing but what it is to delete is sealed to it 5 minutes
+    after it last asked.
+  - **Served so far:** the lists, a chat, one message, the owner's words
+    and what they read. A card, a letter, the steps of a work, stopping
+    one and approving a send are answered as unavailable.
   - A test holds that the package reaches none of those that hold a
     login ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
     §What keeps a login on its PC).

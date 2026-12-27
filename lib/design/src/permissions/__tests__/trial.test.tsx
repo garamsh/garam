@@ -125,6 +125,28 @@ describe("trying a rule", () => {
     expect(opened).toHaveBeenCalledWith("p1");
   });
 
+  test("counts the permissions, not the rows an owner adds", async () => {
+    const user = userEvent.setup();
+    open({
+      status: "ok",
+      problems: [],
+      results: [
+        {
+          action: "iam:org.read",
+          needs: [],
+          now: "deny",
+          applied: "deny",
+          forOwner: { now: "allow", applied: "allow" },
+        },
+      ],
+    });
+
+    await user.click(screen.getByRole("button", { name: "rules.try.ask" }));
+
+    expect(rows()).toHaveLength(2);
+    expect(screen.getByText("rules.try.count 1")).toBeTruthy();
+  });
+
   test("says why there is no answer", async () => {
     const user = userEvent.setup();
     open({ status: "busy" });

@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -71,16 +72,14 @@ type intercept func(w http.ResponseWriter, r *http.Request, body []byte, next ht
 // request, a record with a registration token minted for it, a release namespace and watched
 // namespaces whose claims name the release, and the client under test.
 type harness struct {
-	t    *testing.T
-	ref  *reference.Server
-	base string
-	// listenAddress is the address the last client start gave {listen-address}.
-	listenAddress string
-	trustFile     string
-	record        reference.GRN
-	tokenFile     string
-	releaseNS     string
-	watched       []string
+	t         *testing.T
+	ref       *reference.Server
+	base      string
+	trustFile string
+	record    reference.GRN
+	tokenFile string
+	releaseNS string
+	watched   []string
 
 	mu        sync.Mutex
 	requests  []seen
@@ -375,12 +374,12 @@ func trusting(file string) func(*start) { return func(s *start) { s.trustFile = 
 
 // freeLoopbackAddress is a loopback address whose port nothing holds now, for one client instance's
 // in-cluster listeners. Tests run in parallel, so each instance has its own.
-func (h *harness) freeLoopbackAddress() string {
-	h.t.Helper()
+func (h *harness) freeLoopbackAddress() (string, error) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(h.t, err)
-	defer func() { _ = l.Close() }()
-	return l.Addr().String()
+	if err != nil {
+		return "", err
+	}
+	return l.Addr().String(), l.Close()
 }
 
 // supports answers whether the client's command line carries placeholder, ending t as pending where it
@@ -402,8 +401,8 @@ func (h *harness) start(opts ...func(*start)) *process {
 	for _, set := range opts {
 		set(&s)
 	}
-	listenAddress := h.freeLoopbackAddress()
-	h.listenAddress = listenAddress
+	listenAddress, err := h.freeLoopbackAddress()
+	require.NoError(h.t, err)
 	values := map[string]string{
 		"base-url": h.base, "trust-file": s.trustFile, "token-file": h.tokenFile,
 		"release-namespace": h.releaseNS, "release-name": release, "watch-namespaces": strings.Join(h.watched, ","),
@@ -423,7 +422,10 @@ func (h *harness) start(opts ...func(*start)) *process {
 			args = append(args, filled)
 		}
 	}
-	p := &process{t: h.t, args: args, log: filepath.Join(h.t.TempDir(), "client.log")}
+	p := &process{
+		t: h.t, args: args, log: filepath.Join(h.t.TempDir(), "client.log"),
+		address: listenAddress, free: h.freeLoopbackAddress,
+	}
 	p.run()
 	h.process = p
 	h.t.Cleanup(func() {
@@ -448,33 +450,108 @@ type process struct {
 	t    *testing.T
 	args []string
 	log  string
+	// free picks the address that replaces one something else took.
+	free func() (string, error)
 	mu   sync.Mutex
-	cmd  *exec.Cmd
-	done chan struct{}
+	// address is what args give {listen-address}.
+	address string
+	cmd     *exec.Cmd
+	done    chan struct{}
+	// ended is set once the test stops or kills the client, which is then not started again.
+	ended bool
+}
+
+// listening is the address the client was last given as {listen-address}.
+func (p *process) listening() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.address
 }
 
 func (p *process) run() {
 	p.t.Helper()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	from, err := p.spawn()
+	require.NoError(p.t, err, "start the client: %v", p.args)
+	p.ended = false
+	done := make(chan struct{})
+	p.done = done
+	go p.await(from, done)
+}
+
+// spawn starts the client and answers where in its log this start's lines begin. p.mu is held.
+func (p *process) spawn() (int64, error) {
 	log, err := os.OpenFile(p.log, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	require.NoError(p.t, err)
+	if err != nil {
+		return 0, err
+	}
+	from, err := log.Seek(0, io.SeekEnd)
+	if err != nil {
+		return 0, errors.Join(err, log.Close())
+	}
 	cmd := exec.Command(p.args[0], p.args[1:]...)
 	cmd.Env = append(os.Environ(), "KUBECONFIG="+kubeconfig)
 	cmd.Stdout, cmd.Stderr = log, log
-	require.NoError(p.t, cmd.Start(), "start the client: %v", p.args)
-	done := make(chan struct{})
-	go func() {
+	if err := cmd.Start(); err != nil {
+		return 0, errors.Join(err, log.Close())
+	}
+	p.cmd = cmd
+	// The client has its own descriptor of the log from here.
+	return from, log.Close()
+}
+
+// await closes done once the client has ended. {listen-address} can only name a port that was free a
+// moment earlier, so a client that ended because something else had taken it is started at another.
+func (p *process) await(from int64, done chan struct{}) {
+	defer close(done)
+	for left := 4; ; left-- {
+		p.mu.Lock()
+		cmd := p.cmd
+		p.mu.Unlock()
 		_ = cmd.Wait()
-		_ = log.Close()
-		close(done)
-	}()
+		if !p.restarted(&from, left) {
+			return
+		}
+	}
+}
+
+func (p *process) restarted(from *int64, left int) bool {
 	p.mu.Lock()
-	p.cmd, p.done = cmd, done
-	p.mu.Unlock()
+	defer p.mu.Unlock()
+	if p.ended || left == 0 {
+		return false
+	}
+	read, err := os.ReadFile(p.log)
+	if err != nil || !addressTaken(string(read[*from:]), p.address) {
+		return false
+	}
+	next, err := p.free()
+	if err != nil {
+		return false
+	}
+	for i := range p.args {
+		p.args[i] = strings.ReplaceAll(p.args[i], p.address, next)
+	}
+	p.address = next
+	*from, err = p.spawn()
+	return err == nil
+}
+
+// addressTaken answers whether a line of log says that address could not be listened at for being in use.
+func addressTaken(log, address string) bool {
+	for line := range strings.SplitSeq(log, "\n") {
+		if strings.Contains(line, address) && strings.Contains(strings.ToLower(line), "address already in use") {
+			return true
+		}
+	}
+	return false
 }
 
 // stop ends the client as its installer would, by SIGTERM, and kills it if it has not ended in 10 s.
 func (p *process) stop() {
 	p.mu.Lock()
+	p.ended = true
 	cmd, done := p.cmd, p.done
 	p.mu.Unlock()
 	if cmd == nil {
@@ -492,6 +569,7 @@ func (p *process) stop() {
 // kill ends the client at once, as a node lost under it would.
 func (p *process) kill() {
 	p.mu.Lock()
+	p.ended = true
 	cmd, done := p.cmd, p.done
 	p.mu.Unlock()
 	_ = cmd.Process.Kill()

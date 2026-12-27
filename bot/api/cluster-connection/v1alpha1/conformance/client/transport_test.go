@@ -184,7 +184,7 @@ func neverListens(t *testing.T) {
 	inodes := socketInodes(t, client.pid())
 	require.NotEmpty(t, inodes, "control: the client's sockets are read")
 	sockets := tcpSockets(t, client.pid(), inodes)
-	allowed := allowedListener(h.listenAddress)
+	allowed := allowedListener(h.process.listening())
 
 	var serving, outbound, inbound []string
 	for _, s := range sockets {

@@ -32,9 +32,9 @@ func anEngineBehind(t *testing.T, handler http.HandlerFunc) (address string, c *
 		handler(w, r)
 	}))
 	t.Cleanup(engine.Close)
-	address = freeAddress(t)
-	c, err := listenCallback(address, os.Getuid())
+	c, err := listenCallback("127.0.0.1:0", os.Getuid())
 	require.NoError(t, err)
+	address = c.listener.Addr().String()
 	t.Cleanup(c.close)
 	c.reach(func(ctx context.Context) (net.Conn, error) {
 		var d net.Dialer
@@ -46,15 +46,6 @@ func anEngineBehind(t *testing.T, handler http.HandlerFunc) (address string, c *
 		defer mu.Unlock()
 		return append([]string(nil), all...)
 	}
-}
-
-func freeAddress(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp4", "127.0.0.1:0")
-	require.NoError(t, err)
-	require.NoError(t, l.Close())
-
-	return l.Addr().String()
 }
 
 // call asks the way back as a browser does, and follows no redirect.

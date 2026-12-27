@@ -1,14 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/devices/kept_list.dart';
 import 'package:garam_mobile/devices/relay.dart';
 import 'package:garam_remote/garam_remote.dart';
-// What the specification's own tests sign and hash with.
-// ignore: implementation_imports
-import 'package:garam_remote/src/document.dart' show Purpose;
 
 import '../remote/test/software_key.dart';
 
@@ -62,7 +60,30 @@ class _Store implements ListStore {
   Future<void> clear() async => kept = null;
 }
 
-Hash _hashOf(Signed entry) => Purpose.listEntry.hash([entry.document]);
+/// Where a list of [entries] stands. Where they keep no rule it is a hash
+/// that no kept list has.
+Hash _newestOf(String account, List<Signed> entries) {
+  try {
+    return DeviceList.read(account, entries).newest;
+  } on Refusal {
+    return Hash.random();
+  }
+}
+
+/// A key that keeps what it was asked to sign.
+class _Watched implements SigningKey {
+  final _key = SoftwareKey();
+  final signed = <Uint8List>[];
+
+  @override
+  Uint8List get publicKey => _key.publicKey;
+
+  @override
+  Future<Uint8List> sign(Uint8List message) {
+    signed.add(message);
+    return _key.sign(message);
+  }
+}
 
 /// garam with [entries], answering one a page.
 class _Garam {
@@ -96,7 +117,7 @@ class _Garam {
           'session': 'session-1',
           'list': {
             'id': listId ?? _list.id.text,
-            'hash': _hashOf(entries.last).text,
+            'hash': _newestOf(account, entries).text,
             'sequence': entries.length,
           },
         },
@@ -132,7 +153,7 @@ void main() {
   late _Store store;
   late _Garam garam;
   late List<String> destroyed;
-  final identity = SoftwareKey();
+  final identity = _Watched();
 
   ListFollower follower() => ListFollower(
     relay: Relay(garam.call),
@@ -323,7 +344,7 @@ void main() {
       );
       garam
         ..account = account
-        ..listId = _hashOf(entries.first).text
+        ..listId = DeviceList.read(account, entries).id.text
         ..entries = [...among ? entries : entries.take(at), fork];
 
       final followed = await follower().follow();
@@ -343,10 +364,9 @@ void main() {
     final followed = await follower().follow();
 
     expect(followed!.standing, Standing.latest);
-    expect(
-      Signed.of(garam.claimed).isBy(identity.publicKey, Purpose.session),
-      isTrue,
-    );
+    final claim = Signed.of(garam.claimed).document;
+    final signed = identity.signed.last;
+    expect(signed.sublist(signed.length - claim.length), claim);
   });
 
   test('a browser that left is kept as such', () async {
@@ -367,7 +387,7 @@ void main() {
     );
     garam
       ..account = account
-      ..listId = _hashOf(entries.first).text
+      ..listId = DeviceList.read(account, entries).id.text
       ..entries = entries
       ..leavings = [Signed.of(one['leaving'])];
 

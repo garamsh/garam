@@ -64,12 +64,6 @@ func (r *Repository) Peer(ctx context.Context, folder string, id format.Hash) (r
 	return p, errorx.Wrap(err, "read what is counted for a device")
 }
 
-// Limited implements remote.Repository.
-func (r *Repository) Limited(ctx context.Context, folder string, id format.Hash, now int64) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE remote_peers SET limited_at = ? WHERE folder = ? AND device = ?", now, folder, id[:])
-	return errorx.Wrap(err, "keep that a browser met a limit")
-}
-
 func randomID(b []byte) *format.RandomID {
 	if b == nil {
 		return nil
@@ -186,6 +180,25 @@ func (r *Repository) Queue(ctx context.Context, folder string, to format.Hash, w
 			return err
 		}
 		return queue(ctx, tx, folder, to, word)
+	})
+}
+
+// Tell implements remote.Repository.
+func (r *Repository) Tell(ctx context.Context, folder string, words map[format.Hash]remote.Queued, met *format.Hash, now int64) error {
+	return r.within(ctx, "keep a news for the phones", func(tx *sql.Tx) error {
+		for to, word := range words {
+			if err := peer(ctx, tx, folder, to); err != nil {
+				return err
+			}
+			if err := queue(ctx, tx, folder, to, word); err != nil {
+				return err
+			}
+		}
+		if met == nil {
+			return nil
+		}
+		_, err := tx.ExecContext(ctx, "UPDATE remote_peers SET limited_at = ? WHERE folder = ? AND device = ?", now, folder, met[:])
+		return err
 	})
 }
 

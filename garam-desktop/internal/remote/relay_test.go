@@ -52,6 +52,8 @@ type garam struct {
 	sent    []format.Envelope
 	// woken is the recipient of each envelope that asked for a push.
 	woken []format.Hash
+	// full is a device whose box takes nothing.
+	full format.Hash
 	// skew is how far garam's clock is from the devices'.
 	skew time.Duration
 }
@@ -471,6 +473,9 @@ func (r sessionOf) Send(_ context.Context, e format.Envelope, wake bool) error {
 	}
 	if _, ok := r.list.Reachable(head.To); !ok {
 		return errorx.New(errorx.KindInvalidArgument, "recipient")
+	}
+	if head.To == r.full {
+		return remote.ErrBoxFull
 	}
 	if err := e.CheckSignature(from); err != nil {
 		return err

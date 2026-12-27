@@ -711,10 +711,7 @@ func (s *service) limited(ctx context.Context, h *heard) error {
 	if (time.Duration(h.took.Now-peer.LimitedAt) * time.Millisecond).Abs() < time.Hour {
 		return nil
 	}
-	if err := s.tellPhones(ctx, h.d, format.NewsData{About: "browser", Device: &browser, At: h.took.Now}); err != nil {
-		return err
-	}
-	return s.repository.Limited(ctx, h.d.Folder, browser, h.took.Now)
+	return s.tell(ctx, h.d, format.NewsData{About: "browser", Device: &browser, At: h.took.Now}, &browser)
 }
 
 func (s *service) gave(ctx context.Context, h *heard, messages int) error {

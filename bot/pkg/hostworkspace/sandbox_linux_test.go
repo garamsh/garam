@@ -848,3 +848,32 @@ func TestSandbox_WhatCannotBeRemovedKeepsNoRunFromStarting(t *testing.T) {
 
 	assert.NoError(t, err)
 }
+
+// A folder a Bot closed in its data keeps neither the folder nor the rest of
+// the workspace from being deleted, and nothing outside it is touched.
+func TestSandbox_DeletesAWorkspaceWithAClosedFolder(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	p := newTestProvider(t, cfg)
+	running(t, p, "confined", v1alpha1.Spec{})
+	outside := t.TempDir()
+	kept := filepath.Join(outside, "kept")
+	require.NoError(t, os.Mkdir(kept, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(kept, "f"), nil, 0o600))
+	require.NoError(t, os.Chmod(kept, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(kept, 0o700) })
+	// The Bot reaches its data and nothing of the host's: the link is read
+	// by the host alone, as one that is followed there would be.
+	code, out := run(t, p, "confined", "sh", "-c", "mkdir -p "+v1alpha1.DataPath+"/a/b && touch "+v1alpha1.DataPath+
+		"/a/b/f && ln -s "+outside+" "+v1alpha1.DataPath+"/a/out && ln -s "+kept+" "+v1alpha1.DataPath+"/kept && chmod 500 "+
+		v1alpha1.DataPath+"/a/b "+v1alpha1.DataPath+"/a")
+	require.Zero(t, code, out)
+
+	require.NoError(t, p.Delete(t.Context(), "confined"))
+
+	assert.NoDirExists(t, cfg.dir("confined"))
+	assert.FileExists(t, filepath.Join(kept, "f"))
+	info, err := os.Stat(kept)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o500), info.Mode().Perm(), "what a link names is not opened")
+}

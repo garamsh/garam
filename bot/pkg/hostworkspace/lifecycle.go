@@ -506,7 +506,7 @@ func (p *Provider) remove(name v1alpha1.Name) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.live, name)
-	if err := os.RemoveAll(p.cfg.dir(name)); err != nil {
+	if err := removeFolder(p.cfg.dir(name)); err != nil {
 		return fmt.Errorf("delete %s: %w", name, err)
 	}
 

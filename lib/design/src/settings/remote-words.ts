@@ -60,7 +60,6 @@ export type RemoteWord =
   | "remote.shownOnBrowser"
   | "remote.signInBrowser"
   | "remote.allowBrowserTitle"
-  | "remote.browserOnly"
   | "remote.browserReads"
   | "remote.typeOnOld"
   | "remote.shownOnOld"

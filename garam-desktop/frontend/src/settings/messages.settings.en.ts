@@ -517,7 +517,6 @@ export const settingsEn = {
   "remote.allowBrowserTitle": "Allow this browser?",
   "remote.allowReads": "It can read every chat with the bots on your PCs",
   "remote.allowTalks": "and talk to them.",
-  "remote.browserOnly": "A browser that only chats",
   "remote.browserReads":
     'It can chat with the bots of the PCs that have "Use on the web" on.',
   "remote.allowIfYou": "Cancel if you did not start this yourself.",

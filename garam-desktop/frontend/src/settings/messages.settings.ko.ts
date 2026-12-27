@@ -517,7 +517,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "remote.allowBrowserTitle": "이 브라우저를 허용할까요?",
   "remote.allowReads": "내 PC에 있는 봇들과의 대화를 모두 읽고,",
   "remote.allowTalks": "봇에게 말할 수 있습니다.",
-  "remote.browserOnly": "대화만 하는 브라우저",
   "remote.browserReads": '"웹에서 쓰기"를 켠 PC의 봇들과 채팅할 수 있습니다.',
   "remote.allowIfYou": "직접 시작한 것이 아니면 취소하세요.",
   "remote.followTitle": "{name}와(과) 연결할까요?",

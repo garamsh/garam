@@ -883,7 +883,6 @@ function Allow({
       {other && <p className="mt-2 font-semibold">{t(deviceWord(other))}</p>}
       {browser ? (
         <>
-          <DialogText>{t("remote.browserOnly")}</DialogText>
           <DialogText>{t("remote.browserReads")}</DialogText>
         </>
       ) : (

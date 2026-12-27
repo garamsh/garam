@@ -466,10 +466,13 @@ func envelopeOf(head, signature, ciphertext string) (*format.Envelope, error) {
 }
 
 // Send implements remote.Relay.
-func (r Remote) Send(ctx context.Context, e format.Envelope) error {
+func (r Remote) Send(ctx context.Context, e format.Envelope, wake bool) error {
 	body := platformsdk.RemoteEnvelopeSend{Envelope: platformsdk.RemoteEnvelope{
 		Head: textOf(e.Head), Signature: textOf(e.Signature), Ciphertext: textOf(e.Ciphertext),
 	}}
+	if wake {
+		body.Wake = &wake
+	}
 	return r.call(ctx, "send to a device", http.StatusCreated, func(ctx context.Context, api *platformsdk.ClientWithResponses) (*http.Response, []byte, error) {
 		resp, err := api.SendMyRemoteEnvelopeWithResponse(ctx, body)
 		if err != nil {

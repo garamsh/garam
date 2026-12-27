@@ -341,7 +341,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
     list, and judged once garam said that all that waited was given. It
     is given 500 messages in any hour and 2,000 in any 24, and not after
     30 days without its page. Nothing but what it is to delete is sealed
-    to it 5 minutes after it last asked.
+    to it 5 minutes after it last asked. Where it asks past a limit the
+    phones are given `news` of it and woken, once in any hour, and the
+    status of remote use says when a limit was last met and which browser
+    this PC released.
   - **Served so far:** the lists, a chat, one message, the owner's words
     and what they read. A card, a letter, the steps of a work, stopping
     one and approving a send are answered as unavailable.

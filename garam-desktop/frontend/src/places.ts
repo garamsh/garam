@@ -333,6 +333,16 @@ export function usePlaces({
       if (event instanceof KeyboardEvent) {
         // Alt going down to walk the history moves nothing.
         if (event.altKey) return keep();
+        // Typing narrows what is shown and is no move; Enter may open.
+        const field = (event.target as Element).closest?.(
+          "input, textarea, [contenteditable]",
+        );
+        if (field && event.key !== "Enter") {
+          keep();
+          settling?.();
+          touched.current = 0;
+          return;
+        }
       } else if ((event as MouseEvent).button > 2) return keep();
       touch();
     };

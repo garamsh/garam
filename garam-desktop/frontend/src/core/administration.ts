@@ -31,7 +31,11 @@ export const administrationCore = {
   rule: async (org: string, rule: string) =>
     await AdministrationService.Rule(org, rule),
   ruleNames: async (org: string) => await AdministrationService.RuleNames(org),
-  // Checks a draft, or asks one question of it, and stores nothing.
+  // A page of what was done to one rule, newest first (token empty for
+  // the first).
+  ruleHistory: async (org: string, rule: string, token: string) =>
+    await AdministrationService.RuleHistory(org, rule, token),
+  // Checks a draft, or asks what it comes to, and stores nothing.
   checkRule: async (org: string, draft: administration.Draft) =>
     await AdministrationService.CheckRule(org, draft),
   tryRule: async (org: string, trial: administration.Trial) =>

@@ -36,6 +36,13 @@ const listed = (id: string, name: string, over: object = {}) => ({
   status: "active",
   version: 1,
   managedBy: "",
+  choices: null,
+  link: null,
+  text: "",
+  resource: "",
+  documentRule: null,
+  updatedAt: null,
+  updatedBy: "",
   ...over,
 });
 
@@ -49,10 +56,11 @@ test("Permissions lists each rule with its effect and state", async () => {
 
   const admins = (await screen.findByText("Admins")).closest("tr");
   const freeze = screen.getByText("Freeze").closest("tr");
-  expect(within(admins!).getByText("Allow")).toBeDefined();
+  // A phone says the effect and the state again beside the name.
+  expect(within(admins!).getAllByText("Allow").length).toBeGreaterThan(0);
   expect(within(admins!).queryByText("Draft")).toBeNull();
-  expect(within(freeze!).getByText("Block")).toBeDefined();
-  expect(within(freeze!).getByText("Draft")).toBeDefined();
+  expect(within(freeze!).getAllByText("Block").length).toBeGreaterThan(0);
+  expect(within(freeze!).getAllByText("Draft").length).toBeGreaterThan(0);
 });
 
 test("Permissions says what could not be read and reads again when asked", async () => {

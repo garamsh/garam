@@ -213,6 +213,7 @@ function Screens(screen: Screen & { at: At }) {
           rule={at.rule}
           onTab={tab}
           create={() => go({ screen: "new" })}
+          open={(rule) => go({ screen: "rule", rule })}
         />
       );
     case "new":

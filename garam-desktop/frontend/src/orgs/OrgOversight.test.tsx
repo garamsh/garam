@@ -106,6 +106,11 @@ const record = (id: number, action: string) => ({
   kind: "denial",
   count: 1,
   lastAt: "2026-12-13T09:00:00Z",
+  firstAt: "2026-12-13T09:00:00Z",
+  versionFrom: 0,
+  versionTo: 0,
+  nameFrom: "",
+  nameTo: "",
 });
 
 test("an invitation of somebody who left names a former member", async () => {

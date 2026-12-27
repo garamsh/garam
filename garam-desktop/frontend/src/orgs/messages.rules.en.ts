@@ -29,6 +29,8 @@ export const rulesEn = {
   "permissions.rules.col.name": "Name",
   "permissions.rules.col.effect": "Effect",
   "permissions.rules.col.origin": "Source",
+  "permissions.rules.col.changed": "Updated",
+  "permissions.rules.changed.now": "just now",
   "permissions.rules.allow": "Allow",
   "permissions.rules.block": "Block",
   "permissions.rules.draft": "Draft",

@@ -632,3 +632,21 @@ func TestBrowser_PartsCountToo(t *testing.T) {
 	})
 }
 
+
+// The clock was wrong as a word was sealed, which is noticed as what waits is sent at the next connection.
+func TestFlush_AWordOfAWrongClockEndsByTheRightOne(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		bot, _ := v.of("Mira")
+		v.keeps(format.SayChatWrite, write(bot, "x"))
+		ahead := (365 * day).Milliseconds()
+		_, err := a.db.Exec("UPDATE remote_peers SET sent_at = sent_at + ?", ahead)
+		require.NoError(t, err)
+		_, err = a.db.Exec("UPDATE remote_outbox SET until = until + ?", ahead)
+		require.NoError(t, err)
+		from := len(g.sent)
+		a.restart()
+		sent := v.heads(from)
+		require.Len(t, sent, 1)
+		assert.LessOrEqual(t, sent[0].Until, time.Now().Add(7*day+time.Second).UnixMilli())
+	})
+}

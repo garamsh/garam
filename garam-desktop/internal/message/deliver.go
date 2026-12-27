@@ -258,7 +258,13 @@ func (s *service) give(ctx context.Context, task Task, runs bool) error {
 		return nil
 	}
 	if !runs {
-		return s.notRun(ctx, id)
+		return s.notRun(ctx, id, ReasonAutomationOnLogin)
+	}
+	if task.Message.Woke != nil {
+		may, err := s.stillWakes(ctx, task)
+		if err != nil || !may {
+			return err
+		}
 	}
 	unread, err := s.repository.Unread(ctx, task.Bot)
 	if err != nil {
@@ -279,6 +285,16 @@ func (s *service) give(ctx context.Context, task Task, runs bool) error {
 	given := Given{Content: content, Files: files, Suggest: suggest}
 	if err := s.converse(ctx, task, &given); err != nil {
 		return err
+	}
+	if s.held != nil {
+		// Last, since what a bot may have at work changes meanwhile.
+		held, err := s.held(ctx, task.Message.Chain, task.Bot)
+		if err != nil {
+			return err
+		}
+		if held {
+			return s.notRun(ctx, id, ReasonNotBegun)
+		}
 	}
 	err = s.bots.Give(ctx, task.Bot, id, given)
 	switch {
@@ -315,14 +331,18 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 			body, said = OpenCardNote+"\n\n"+body, OpenCardNote+"\n\n"+m.Body
 		}
 	}
-	content := input(m.Sender, body, unread)
+	sender := m.Sender
+	if m.Woke != nil {
+		sender = lineSender
+	}
+	content := input(sender, body, unread)
 	// A message near the longest a task takes goes without its quote,
 	// and then without garam's line.
 	if !s.bots.Fits(content) {
-		content = input(m.Sender, said, unread)
+		content = input(sender, said, unread)
 	}
 	if !s.bots.Fits(content) {
-		content = input(m.Sender, m.Body, unread)
+		content = input(sender, m.Body, unread)
 	}
 	return content, nil
 }
@@ -354,13 +374,12 @@ func (s *service) mayBegin(ctx context.Context, task Task) (runs, waits bool, er
 	return false, waits, err
 }
 
-// notRun ends the automation's task id, which was given to nobody, as
-// its bot runs on a login.
-func (s *service) notRun(ctx context.Context, id string) error {
+// notRun ends the task id, which was given to nobody, for reason.
+func (s *service) notRun(ctx context.Context, id, reason string) error {
 	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
 		return err
 	}
-	_, err := s.repository.Finish(ctx, id, TaskFailed, ReasonAutomationOnLogin, nil)
+	_, err := s.repository.Finish(ctx, id, TaskFailed, reason, nil)
 	return err
 }
 

@@ -17,6 +17,8 @@ import { PlaceStateContext } from "../computer/PlaceState";
 import { stubCore } from "../testing/stubCore";
 import { catalog } from "../testing/stubSettings";
 import type { WorkspaceKind } from "./workspaceKind";
+import { type Secret, SecretKind, SecretProvider } from "../core/hub";
+import { ConnectorsOpener } from "../lib/connectorsOpener";
 
 stubLocalStorage();
 
@@ -156,7 +158,7 @@ test("asks for the model of an opencode bot, which runs on a model key alone, be
   );
   expect(
     await screen.findByText(
-      "opencode runs on a model key, not on your login. Choose a model, then give the bot that model’s key under Secrets in Settings. The free models of opencode need no key.",
+      "opencode runs on a model key, not on your login. The free models of opencode need no key.",
     ),
   ).toBeDefined();
   expect(screen.queryByText(/opencode auth login/)).toBeNull();
@@ -408,4 +410,162 @@ test("makes no bot on a PC with no engine, until one is installed", async () => 
 
   expect(await screen.findByText("AI: Claude Code")).toBeDefined();
   expect(screen.queryByText(claudeInstall)).toBeNull();
+});
+
+const signedOut = async () => ({
+  state: LoginState.LoginRead,
+  detail: "",
+  login: { harness: "claude-code", state: "missing", account: "" },
+});
+
+const workKey: Secret = {
+  id: "work",
+  name: "Work",
+  kind: SecretKind.KindModel,
+  provider: SecretProvider.ProviderAnthropic,
+  allowedModels: ["claude-sonnet-5-5"],
+  limits: { tokensPerDay: 0 },
+  sites: [],
+  uses: [],
+  unread: false,
+};
+
+const written = () => {
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Loa" } });
+  fireEvent.change(screen.getByLabelText("What is it for?"), {
+    target: { value: "Plans my week" },
+  });
+  return screen.getByRole<HTMLButtonElement>("button", { name: "Create bot" });
+};
+
+test("makes a bot on a chosen key with no sign-in, and gives it the key", async () => {
+  const createBot = vi.fn<Core["createBot"]>(
+    async () => ({ id: "loa" }) as never,
+  );
+  const giveSecret = vi
+    .fn<Core["giveSecret"]>()
+    .mockRejectedValueOnce(new Error("no keyring"));
+  const created = vi.fn();
+  render(
+    <NewBotCard
+      core={stubCore({
+        login: signedOut,
+        secrets: async () => [workKey],
+        createBot,
+        giveSecret,
+      })}
+      created={created}
+      openAccounts={openAccounts}
+    />,
+  );
+  const picker = await screen.findByRole("combobox", { name: "Model key" });
+  const create = written();
+  await waitFor(() => expect(create.disabled).toBe(true));
+
+  fireEvent.change(picker, { target: { value: "work" } });
+  fireEvent.click(screen.getByRole("combobox", { name: "Model" }));
+  fireEvent.click(screen.getByRole("option", { name: /Sonnet 5.5/ }));
+  expect(create.disabled).toBe(false);
+  await act(async () => fireEvent.click(create));
+
+  // The bot stands without its key: the card stays and says so.
+  expect(screen.getByRole("alert").textContent).toContain("no keyring");
+  expect(created).not.toHaveBeenCalled();
+
+  await act(async () => fireEvent.click(create));
+
+  expect(createBot).toHaveBeenCalledOnce();
+  expect(giveSecret.mock.calls).toEqual([
+    ["work", "loa"],
+    ["work", "loa"],
+  ]);
+  expect(created).toHaveBeenCalledOnce();
+});
+
+// A card whose bot was made and whose key was answered with a failure,
+// the key being kept for the bot or not.
+const unkeyedCard = async (kept: boolean) => {
+  const held: Secret = {
+    ...workKey,
+    uses: [{ bot: "loa", usage: null, spent: false }],
+  };
+  let made = false;
+  const createBot = vi.fn<Core["createBot"]>(async () => {
+    made = true;
+    return { id: "loa" } as never;
+  });
+  const takeBackSecret = vi.fn<Core["takeBackSecret"]>(async () => {});
+  const giveSecret = vi
+    .fn<Core["giveSecret"]>()
+    .mockRejectedValueOnce(new Error("no keyring"));
+  const created = vi.fn();
+  render(
+    <NewBotCard
+      core={stubCore({
+        login: signedOut,
+        secrets: async () => [
+          made && kept ? held : workKey,
+          { ...workKey, id: "other", name: "Other", allowedModels: ["x"] },
+        ],
+        createBot,
+        giveSecret,
+        takeBackSecret,
+      })}
+      created={created}
+      openAccounts={openAccounts}
+    />,
+  );
+  const picker = await screen.findByRole("combobox", { name: "Model key" });
+  const create = written();
+  fireEvent.change(picker, { target: { value: "work" } });
+  fireEvent.click(screen.getByRole("combobox", { name: "Model" }));
+  fireEvent.click(screen.getByRole("option", { name: /Sonnet 5.5/ }));
+  await act(async () => fireEvent.click(create));
+  return { picker, create, createBot, takeBackSecret, created };
+};
+
+test("takes back a key that was kept when the account is chosen for the bot made", async () => {
+  const card = await unkeyedCard(true);
+
+  fireEvent.change(card.picker, { target: { value: "" } });
+  await act(async () => fireEvent.click(card.create));
+
+  expect(card.takeBackSecret.mock.calls).toEqual([["work", "loa"]]);
+  expect(card.createBot).toHaveBeenCalledOnce();
+  expect(card.created).toHaveBeenCalledOnce();
+});
+
+test("locks all but the key once the bot is made", async () => {
+  const card = await unkeyedCard(false);
+  const locked = (element: HTMLElement) => element.matches(":disabled");
+
+  expect(locked(screen.getByLabelText("Name"))).toBe(true);
+  expect(locked(screen.getByLabelText("What is it for?"))).toBe(true);
+  expect(locked(screen.getByRole("combobox", { name: "Model" }))).toBe(true);
+  expect(locked(card.picker)).toBe(false);
+  // A key that does not allow the model the bot has is not offered.
+  expect(
+    [...(card.picker as HTMLSelectElement).options].map((o) => o.value),
+  ).not.toContain("other");
+  fireEvent.click(screen.getByRole("button", { name: "More settings" }));
+  expect(locked(screen.getByLabelText("Engine"))).toBe(true);
+});
+
+test("leads someone signed out with no key to where one is made", async () => {
+  const connectors = vi.fn();
+  render(
+    <ConnectorsOpener.Provider value={connectors}>
+      <NewBotCard
+        core={stubCore({ login: signedOut })}
+        created={() => {}}
+        openAccounts={openAccounts}
+      />
+    </ConnectorsOpener.Provider>,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add a model key" }),
+  );
+
+  expect(connectors).toHaveBeenCalledOnce();
 });

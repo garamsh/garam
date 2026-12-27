@@ -215,6 +215,10 @@ const (
 // Draft is a message to be sent. Recipient names a participant, or a
 // group, which is its lead.
 type Draft struct {
+	// ID is the message's ID where the sender drew it, a random one that
+	// names no other message, and empty has Send draw it.
+	ID string
+
 	// Card is the card this answers, and CardNote what garam says of the
 	// answer to the bot (ADR-0432).
 	Card, CardNote string
@@ -253,6 +257,9 @@ type Draft struct {
 	// Marks are those of the message sent again. A send adds to what it
 	// is given and removes nothing.
 	Marks Marks
+	// Wake is that of the message sent again: what was asked in a woken
+	// turn is run again as one.
+	Wake bool `json:"-"`
 	// Again is the owner's chat to Recipient this one sends again: the
 	// new one takes that one's Body, Automation, Own and
 	// ForOrganization and replies to
@@ -396,6 +403,10 @@ const (
 	// as its bot came to run on a login before the task began. The hub
 	// names it, and no daemon.
 	ReasonAutomationOnLogin = "automationOnLogin"
+	// ReasonNotBegun is a task that was given to nobody: another device of
+	// the owner's asked for it, and the bot is one that those may not have
+	// at work now. The hub names it, and no daemon.
+	ReasonNotBegun = "notBegun"
 )
 
 // EventKind says what happened in a conversation besides a message.

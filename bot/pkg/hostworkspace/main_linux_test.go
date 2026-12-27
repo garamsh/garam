@@ -53,7 +53,14 @@ func TestMain(m *testing.M) {
 			os.Exit(sessionKeys())
 		}
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	// The image is one for every test, so no test's cleanup is the place to remove it.
+	if imageMade != "" {
+		if err := os.RemoveAll(imageMade); err != nil {
+			fmt.Fprintln(os.Stderr, "remove the conformance image:", err)
+		}
+	}
+	os.Exit(code)
 }
 
 // followLinks is a bubblewrap that drops the flag of a login folder's mount, as a kernel older than
@@ -183,6 +190,8 @@ var (
 	imageOnce sync.Once
 	imageDir  string
 	imageErr  error
+	// imageMade is the folder conformanceImage made, also where the build into it failed.
+	imageMade string
 )
 
 // shortDir is a folder of the test's own under /tmp, removed with the test. A socket the sandbox or
@@ -213,6 +222,7 @@ func conformanceImage(t *testing.T) string {
 			imageErr = err
 			return
 		}
+		imageMade = dir
 		goTool, err := exec.LookPath("go")
 		if err != nil {
 			imageErr = fmt.Errorf("no go tool to build the conformance image with: %w", err)

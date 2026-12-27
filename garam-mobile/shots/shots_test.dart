@@ -10,10 +10,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
+import 'package:garam_mobile/chat/chat_header.dart';
+import 'package:garam_mobile/chat/composer.dart';
+import 'package:garam_mobile/chat/reply.dart';
 import 'package:garam_mobile/chat/chat_row.dart';
 import 'package:garam_mobile/chat/space_mark.dart';
 import 'package:garam_mobile/design/bot_avatar.dart';
 import 'package:garam_mobile/design/icons.dart';
+import 'package:garam_mobile/design/initial_avatar.dart';
+import 'package:garam_mobile/home/entry_card.dart';
+import 'package:garam_mobile/home/send_screen.dart';
+import 'package:garam_mobile/home/entry_row.dart';
+import 'package:garam_mobile/home/work_row.dart';
 import 'package:garam_mobile/design/screen_header.dart';
 import 'package:garam_mobile/design/type.dart';
 import 'package:garam_mobile/host/host_port.dart';
@@ -59,7 +67,7 @@ Future<void> _show(
   AppTab tab = AppTab.chat,
   ThemeMode theme = ThemeMode.light,
   double textScale = 1,
-  HostPort host = const FakeHost(),
+  HostPort? host,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -72,7 +80,7 @@ Future<void> _show(
     RepaintBoundary(
       key: _screen,
       child: GaramApp(
-        host: host,
+        host: host ?? FakeHost(),
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -134,6 +142,151 @@ Map<String, Finder> _parts() {
   };
 }
 
+final _sendHome = HostHome(
+  pcs: [
+    PcView(
+      '샘의 PC',
+      at: demoNow,
+      bots: demoHome.pcs.single.bots,
+      entries: [demoSend],
+      entriesTotal: 1,
+    ),
+  ],
+);
+
+Future<void> _showSend(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    host: FakeHost(home: _sendHome),
+  );
+  await tester.tap(find.text('메시지를 보내도 될까요?'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate().toList()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pump();
+}
+
+Map<String, Finder> _homeParts() {
+  final card = find.byType(EntryCard);
+  final row = find.byType(EntryRow).first;
+  final work = find.byType(WorkRow).first;
+  Finder button(String said) =>
+      find.ancestor(of: find.text(said), matching: find.byType(Ink)).first;
+  return {
+    'title': _within(find.byType(ScreenHeader), find.text('내 차례')),
+    'card': _within(card, find.byType(DecoratedBox)),
+    'card face': _within(card, find.byType(BotAvatar)),
+    'card name': _within(card, find.text('진')),
+    'card time': _within(card, find.text('14:31')),
+    'card title': _within(card, find.text('재시도 간격을 정해 주세요')),
+    'why': _within(card, find.textContaining('30초면')),
+    'first choice': button('2분으로'),
+    'second choice': button('30초로'),
+    'row': row,
+    'row face': _within(row, find.byType(BotAvatar)),
+    'row title': _within(row, find.text('온보딩 문구 고르기')),
+    'section': find.text('하는 일'),
+    'work': work,
+    'work face': _within(work, find.byType(BotAvatar)),
+    'work bar': _within(work, find.byType(LinearProgressIndicator)),
+    'parts': _within(work, find.text('48개 중 17개')),
+  };
+}
+
+Map<String, Finder> _sendParts() {
+  final screen = find.byType(SendScreen);
+  Finder button(String said) =>
+      find.ancestor(of: find.text(said), matching: find.byType(Ink)).first;
+  return {
+    'face': _within(screen, find.byType(BotAvatar)),
+    'title': _within(screen, find.text('메시지를 보내도 될까요?')),
+    'to face': _within(screen, find.byType(InitialAvatar)),
+    'to name': _within(screen, find.text('이지민')),
+    'body': find
+        .ancestor(
+          of: find.textContaining('지민 님'),
+          matching: find.byType(Container),
+        )
+        .first,
+    'refuse': button('보내지 않기'),
+    'send': button('보내기'),
+  };
+}
+
+/// The chat of the drawing, its PC off and the last words held.
+Future<void> _showChat(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final host = FakeHost(pcOn: false);
+  await host.send(demoChats[1].id, '내일 아침에 실패한 건수 알려 줘');
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    host: host,
+  );
+  await tester.tap(find.text('진'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate().toList()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pump();
+}
+
+/// The rows are found by what they say: above the centre of the scroll
+/// the latest is first in the tree.
+Map<String, Finder> _chatParts() {
+  final header = find.byType(ChatHeader);
+  final composer = find.byType(Composer);
+  final reply = find.ancestor(
+    of: find.text('14:33'),
+    matching: find.byType(ReplyView),
+  );
+  Finder bubble(String said) => find
+      .ancestor(of: find.text(said), matching: find.byType(DecoratedBox))
+      .first;
+  return {
+    'header': header,
+    'back': _within(header, find.byType(InkResponse)),
+    'face': _within(header, find.byType(BotAvatar)),
+    'name': _within(header, find.text('진')),
+    'second line': _within(header, find.text('샘의 PC 꺼짐')),
+    'earlier bubble': bubble('2분으로 해 줘.'),
+    'time': _within(reply, find.text('14:33')),
+    'copy': _within(reply, find.byType(InkResponse)),
+    'last bubble': bubble('내일 아침에 실패한 건수 알려 줘'),
+    'status': find.text('PC가 켜지면 보냅니다'),
+    'composer': _within(composer, find.byType(DecoratedBox)),
+    'send': find
+        .descendant(of: composer, matching: find.byType(GestureDetector))
+        .last,
+  };
+}
+
 String _n(double? value) =>
     value == null ? '–' : value.toStringAsFixed(1).replaceAll('.0', '');
 
@@ -165,69 +318,143 @@ void main() {
           await _save(tester, '${phone.name}-${tab.name}-${theme.name}-nopc');
         }
       }
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (state, host) in [
+          ('home', () => FakeHost()),
+          ('home-off', () => FakeHost(pcOn: false, home: demoOffHome)),
+        ]) {
+          for (final (size, scale) in [
+            ('', 1.0),
+            ('-largest', phone.largest),
+          ]) {
+            await _show(
+              tester,
+              phone,
+              theme: theme,
+              textScale: scale,
+              tab: AppTab.home,
+              host: host(),
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _showSend(tester, phone, theme: theme, textScale: scale);
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-send-${theme.name}$size');
+        }
+      }
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        await _showChat(tester, phone, theme: theme);
+        await _save(tester, '${phone.name}-talk-${theme.name}');
+        await _showChat(tester, phone, theme: theme, textScale: phone.largest);
+        expect(tester.takeException(), isNull);
+        await _save(tester, '${phone.name}-talk-${theme.name}-largest');
+      }
       debugDefaultTargetPlatformOverride = null;
       tester.view.reset();
       tester.platformDispatcher.clearAllTestValues();
     });
   }
 
-  testWidgets('the chat list measures as drawn', (tester) async {
-    final table = [
-      '| screen | part | drawing x y w h | app x y w h | off |',
-      '|---|---|---|---|---|',
-    ];
+  testWidgets('the screens measure as drawn', (tester) async {
+    final table = <String>[];
     final wrong = <String>[];
-    for (final (phone, drawn) in [
-      (_iphone, drawing.ios),
-      (_android, drawing.android),
-    ]) {
-      debugDefaultTargetPlatformOverride = phone.platform;
-      await _show(tester, phone, size: const Size(500, 900));
-      final parts = _parts();
-      for (final (part, x, y, w, h) in drawn) {
-        final rect = tester.getRect(parts[part]!);
-        final expected = [x, y, w, h];
-        final actual = [rect.left, rect.top, rect.width, rect.height];
-        var off = 0.0;
-        for (var i = 0; i < 4; i++) {
-          final difference = expected[i] == null
-              ? 0.0
-              : (actual[i] - expected[i]!).abs();
-          if (difference > off) off = difference;
+
+    Future<void> measure(
+      String screen,
+      List<(Phone, List<drawing.Drawn>)> drawings,
+      List<(String, double, int, int)> texts,
+      Future<void> Function(Phone) show,
+      Map<String, Finder> Function() partsOf,
+    ) async {
+      table.addAll([
+        '',
+        '| $screen | part | drawing x y w h | app x y w h | off |',
+        '|---|---|---|---|---|',
+      ]);
+      for (final (phone, drawn) in drawings) {
+        debugDefaultTargetPlatformOverride = phone.platform;
+        await show(phone);
+        final parts = partsOf();
+        for (final (part, x, y, w, h) in drawn) {
+          final rect = tester.getRect(parts[part]!);
+          final expected = [x, y, w, h];
+          final actual = [rect.left, rect.top, rect.width, rect.height];
+          var off = 0.0;
+          for (var i = 0; i < 4; i++) {
+            final difference = expected[i] == null
+                ? 0.0
+                : (actual[i] - expected[i]!).abs();
+            if (difference > off) off = difference;
+          }
+          table.add(
+            '| ${phone.name} | $part | ${expected.map(_n).join(' ')} | '
+            '${actual.map(_n).join(' ')} | ${_n(off)} |',
+          );
+          if (off > 2) {
+            wrong.add('$screen ${phone.name} $part is off by ${_n(off)}px');
+          }
         }
-        table.add(
-          '| ${phone.name} | $part | ${expected.map(_n).join(' ')} | '
-          '${actual.map(_n).join(' ')} | ${_n(off)} |',
-        );
-        if (off > 2) wrong.add('${phone.name} $part is off by ${_n(off)}px');
+      }
+
+      table.addAll([
+        '',
+        '| $screen text | drawing size weight colour | app |',
+        '|---|---|---|',
+      ]);
+      final parts = partsOf();
+      for (final (part, size, weight, colour) in texts) {
+        final style = tester
+            .renderObject<RenderParagraph>(
+              find.descendant(
+                of: parts[part]!,
+                matching: find.byType(RichText),
+                matchRoot: true,
+              ),
+            )
+            .text
+            .style!;
+        final drawn = '$size $weight ${colour.toRadixString(16)}';
+        final app =
+            '${style.fontSize} '
+            '${style.fontVariations!.single.value.round()} '
+            '${style.color!.toARGB32().toRadixString(16)}';
+        table.add('| $part | $drawn | $app |');
+        if (drawn != app) wrong.add('$screen $part is $app, drawn $drawn');
       }
     }
 
-    table.addAll([
-      '',
-      '| text | drawing size weight colour | app size weight colour |',
-      '|---|---|---|',
-    ]);
-    final parts = _parts();
-    for (final (part, size, weight, colour) in drawing.texts) {
-      final style = tester
-          .renderObject<RenderParagraph>(
-            find.descendant(
-              of: parts[part]!,
-              matching: find.byType(RichText),
-              matchRoot: true,
-            ),
-          )
-          .text
-          .style!;
-      final drawn = '$size $weight ${colour.toRadixString(16)}';
-      final app =
-          '${style.fontSize} '
-          '${style.fontVariations!.single.value.round()} '
-          '${style.color!.toARGB32().toRadixString(16)}';
-      table.add('| $part | $drawn | $app |');
-      if (drawn != app) wrong.add('$part is $app, drawn $drawn');
-    }
+    const framed = Size(500, 900);
+    await measure(
+      'chat list',
+      [(_iphone, drawing.ios), (_android, drawing.android)],
+      drawing.texts,
+      (phone) => _show(tester, phone, size: framed),
+      _parts,
+    );
+    await measure(
+      'chat',
+      [(_iphone, drawing.chatIos), (_android, drawing.chatAndroid)],
+      drawing.chatTexts,
+      (phone) => _showChat(tester, phone, size: framed),
+      _chatParts,
+    );
+    await measure(
+      'home',
+      [(_iphone, drawing.homeIos), (_android, drawing.homeAndroid)],
+      drawing.homeTexts,
+      (phone) => _show(tester, phone, size: framed, tab: AppTab.home),
+      _homeParts,
+    );
+    await measure(
+      'send',
+      [(_iphone, drawing.sendIos), (_android, drawing.sendAndroid)],
+      drawing.sendTexts,
+      (phone) => _showSend(tester, phone, size: framed),
+      _sendParts,
+    );
     debugDefaultTargetPlatformOverride = null;
     tester.view.reset();
     File('${_out.path}/measure.md').writeAsStringSync('${table.join('\n')}\n');

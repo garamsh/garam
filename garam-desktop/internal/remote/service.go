@@ -1,0 +1,522 @@
+package remote
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/garamsh/garam/lib/errorx"
+	format "github.com/garamsh/garam/lib/remote"
+)
+
+// Begin is how the person turns remote use on for the first time.
+type Begin struct {
+	// Name is what the other devices call this PC.
+	Name string
+	Role format.Role
+	// Anew begins a new list where the account has one already, for a
+	// person who lost every device of it (Section 5.8).
+	Anew bool
+}
+
+// Service makes this PC one of its owner's devices.
+type Service interface {
+	// Run keeps this PC's one connection to garam while remote use is on,
+	// until ctx is done.
+	Run(ctx context.Context)
+	// Wake has Run look again at once, after somebody signed in.
+	Wake()
+	// AccountChanged ends the connection at once and has Run look again,
+	// after somebody signed out or in as another.
+	AccountChanged()
+	Status(ctx context.Context) (Status, error)
+
+	// TurnOn turns remote use on, once the person confirmed it. The first
+	// time it begins the account's list with this PC, and answers
+	// ErrHasList where there is one: Join is the way into it. A new list
+	// in the place of one is begun after the person signed in again.
+	TurnOn(ctx context.Context, b Begin) error
+	// TurnOff ends the connection at once. This PC stays in the list and
+	// keeps its keys.
+	TurnOff(ctx context.Context) error
+	// GoOn goes on after a stop, with the list this PC follows.
+	GoOn(ctx context.Context) error
+	// Forget turns remote use off and deletes this PC's keys and what it
+	// followed. The list still names it until a device removes it.
+	Forget(ctx context.Context) error
+	// Remove removes a device from the list, this PC too.
+	Remove(ctx context.Context, id format.Hash) error
+	// ServeWeb has this PC serve the browsers of the list, or not.
+	ServeWeb(ctx context.Context, on bool) error
+	// Waiting are the words from other devices that did not begin yet, as
+	// they came.
+	Waiting(ctx context.Context) ([]Said, error)
+	// BeginWaiting begins the words of a message for the owner, who does
+	// not wait for the ones before them that did not come (Section 9.5).
+	BeginWaiting(ctx context.Context, message string) error
+	// BegunAway says whether a message of the hub's came from another
+	// device. It is asked of the message that began a chain of wakes, so
+	// that what a bot does for it is known as begun away from this PC.
+	BegunAway(ctx context.Context, message string) (bool, error)
+	// Told records that the person saw every device added so far.
+	Told(ctx context.Context) error
+
+	// Approve begins the approval of a new device on this listed PC.
+	Approve(ctx context.Context, adds format.Kind, way format.Way) (Approval, error)
+	// Join has this PC approved by a device that began an approval.
+	Join(ctx context.Context, name string, role format.Role) (Approval, error)
+	// Approval is the one that is under way or ended last, nil for none.
+	Approval() *Approval
+	// TypeNumber takes the number the other device shows.
+	TypeNumber(ctx context.Context, number string) (Approval, error)
+	// ConfirmApproval says that the person confirmed the other device.
+	ConfirmApproval(ctx context.Context) (Approval, error)
+	CancelApproval(ctx context.Context) error
+}
+
+// service holds two locks. change is held by whatever changes the list
+// or the keys, over its calls of garam, and never while the person is
+// asked. mu guards what is only in memory.
+type service struct {
+	repository Repository
+	keyring    Keyring
+	relay      Relay
+	confirmer  Confirmer
+	hub        Hub
+	now        func() time.Time
+	lookEvery  time.Duration
+	log        *slog.Logger
+
+	change sync.Mutex
+	// discarded says that no device an earlier run made is left.
+	discarded bool
+	// deferred are what browsers sent before garam said that all that
+	// waited was given, and settled says that it has.
+	deferred []format.Envelope
+	settled  bool
+	// sent are the kept words that garam took on this connection, resent
+	// is when a device was last sent again what it missed, and dropped when
+	// this PC last looked for words to forget.
+	sent    map[sentWord]bool
+	resent  map[format.Hash]time.Time
+	dropped time.Time
+	wake    chan struct{}
+
+	mu        sync.Mutex
+	hangUp    context.CancelFunc
+	connected bool
+	problem   error
+	approving *approving
+	// apart says that garam's clock and this PC's do not agree.
+	apart bool
+}
+
+// Config is what a Service is made of.
+type Config struct {
+	Repository Repository
+	Keyring    Keyring
+	Relay      Relay
+	Confirmer  Confirmer
+	Hub        Hub
+	// Now is the clock, nil for the system's.
+	Now func() time.Time
+	// LookEvery is how often the PC looks which bots its devices may know
+	// of, 0 for 5 minutes.
+	LookEvery time.Duration
+	Log       *slog.Logger
+}
+
+// NewService returns the service. Nothing runs and nothing is asked
+// before Run or a step of the person's.
+func NewService(c Config) Service {
+	s := &service{
+		sent: map[sentWord]bool{}, resent: map[format.Hash]time.Time{},
+		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub,
+		now: c.Now, lookEvery: cmp.Or(c.LookEvery, lookEvery), log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
+	}
+	now := s.now
+	if now == nil {
+		now = time.Now
+	}
+	// By the wall clock alone, since the other stands still while the
+	// computer sleeps.
+	s.now = func() time.Time { return now().Round(0) }
+	return s
+}
+
+// load reads the device this PC is. It answers ErrOff where it is none.
+func (s *service) load(ctx context.Context) (device, error) {
+	listed, err := s.repository.Devices(ctx, StateListed)
+	if err != nil {
+		return device{}, err
+	}
+	if len(listed) == 0 {
+		return device{}, ErrOff
+	}
+	d := device{Own: listed[0], documents: map[format.Hash]Document{}}
+	f, err := s.repository.Followed(ctx, d.Folder)
+	if err != nil {
+		return device{}, err
+	}
+	d.entries = f.Entries
+	signed := make([]format.Signed, len(f.Entries))
+	for i, entry := range f.Entries {
+		signed[i] = entry.Signed
+	}
+	if d.list, err = format.ReadList(d.Account, signed, f.Leavings); err != nil {
+		return device{}, errorx.Wrap(err, "read the list of devices that is kept here")
+	}
+	documents, err := s.repository.Documents(ctx, d.Folder)
+	if err != nil {
+		return device{}, err
+	}
+	for _, one := range documents {
+		d.documents[one.Device] = one
+	}
+	d.receiving, err = s.repository.Receiving(ctx, d.Folder)
+	return d, err
+}
+
+// active is load where remote use is on and not stopped. A stop for what
+// a device named does not hold for removing that device.
+func (s *service) active(ctx context.Context, removing ...format.Hash) (device, error) {
+	if err := s.on(ctx, removing...); err != nil {
+		return device{}, err
+	}
+	return s.load(ctx)
+}
+
+// on answers nil while remote use is on and not stopped. Whatever opens
+// or seals asks it each time, since the person turns remote use off
+// without waiting for what is under way.
+func (s *service) on(ctx context.Context, removing ...format.Hash) error {
+	use, err := s.repository.Use(ctx)
+	switch {
+	case err != nil:
+		return err
+	case !use.On:
+		return ErrOff
+	case use.Stopped != "" && !(use.Stopped == StoppedEntry && slices.Contains(removing, use.By)):
+		return ErrStopped
+	}
+	return nil
+}
+
+// Status implements Service.
+func (s *service) Status(ctx context.Context) (Status, error) {
+	use, err := s.repository.Use(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+	status := Status{Use: use}
+	if use.On {
+		s.mu.Lock()
+		status.Connected, status.Problem, status.ClockWrong = s.connected, s.problem, s.connected && s.apart
+		s.mu.Unlock()
+	}
+	d, err := s.load(ctx)
+	if errors.Is(err, ErrOff) {
+		return status, nil
+	}
+	if err != nil {
+		return Status{}, err
+	}
+	status.Devices, err = d.listed()
+	return status, err
+}
+
+// ServeWeb implements Service.
+func (s *service) ServeWeb(ctx context.Context, on bool) error {
+	if on {
+		if _, err := s.load(ctx); err != nil {
+			return err
+		}
+	}
+	return s.repository.SetWeb(ctx, on)
+}
+
+// Told implements Service.
+func (s *service) Told(ctx context.Context) error {
+	s.change.Lock()
+	defer s.change.Unlock()
+	d, err := s.load(ctx)
+	if err != nil {
+		return err
+	}
+	return s.repository.Told(ctx, d.Folder, int64(len(d.entries)))
+}
+
+// ready has the keyring open for a step of the person's, and deletes
+// what it did not let go before.
+func (s *service) ready(ctx context.Context) error {
+	if err := s.keyring.Available(ctx); err != nil {
+		return err
+	}
+	if err := s.keyring.Unlock(ctx); err != nil {
+		return err
+	}
+	s.change.Lock()
+	defer s.change.Unlock()
+	s.tidy(ctx)
+	return nil
+}
+
+// leaves are the devices of the list this PC follows, none where it
+// follows none.
+func (s *service) leaves(ctx context.Context) ([]format.Device, error) {
+	d, err := s.load(ctx)
+	if errors.Is(err, ErrOff) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var all []format.Device
+	for _, id := range d.list.Devices() {
+		one, _ := d.list.Device(id)
+		all = append(all, one)
+	}
+	return all, nil
+}
+
+// Wake implements Service.
+func (s *service) Wake() {
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
+}
+
+// AccountChanged implements Service.
+func (s *service) AccountChanged() { s.look() }
+
+// TurnOn implements Service.
+func (s *service) TurnOn(ctx context.Context, b Begin) error {
+	if err := checkNamed(b.Name, b.Role); err != nil {
+		return err
+	}
+	if err := s.ready(ctx); err != nil {
+		return err
+	}
+	act := Act{Kind: ActTurnOn}
+	if b.Anew {
+		leaves, err := s.leaves(ctx)
+		if err != nil {
+			return err
+		}
+		act = Act{Kind: ActAnew, Leaves: leaves}
+	}
+	if err := s.confirmer.Confirm(ctx, act); err != nil {
+		return err
+	}
+	listed, err := s.repository.Devices(ctx, StateListed)
+	if err != nil {
+		return err
+	}
+	account := ""
+	if len(listed) == 0 || b.Anew {
+		// Without a new list it answers ErrHasList where there is one, for
+		// which nobody signs in.
+		if account, err = s.freshly(ctx, func(at Standing, same bool) bool { return b.Anew || same && at.List == nil }); err != nil {
+			return err
+		}
+	}
+	s.drop()
+	s.change.Lock()
+	defer s.change.Unlock()
+	if listed, err = s.repository.Devices(ctx, StateListed); err != nil {
+		return err
+	}
+	if len(listed) == 0 || b.Anew {
+		if err := s.begin(ctx, b, account); err != nil {
+			return err
+		}
+	} else if err := s.repository.TurnOn(ctx); err != nil {
+		return err
+	}
+	s.look()
+	return nil
+}
+
+// freshly has this PC signed in as a session that no device of its own
+// had before, and answers the account. asks says whether the person has
+// to sign in, same being that the session was another device's.
+func (s *service) freshly(ctx context.Context, asks func(at Standing, same bool) bool) (string, error) {
+	at, err := s.relay.Standing(ctx)
+	if err != nil {
+		return "", err
+	}
+	use, err := s.repository.Use(ctx)
+	if err != nil {
+		return "", err
+	}
+	if asks(at, use.Claimed != "" && use.Claimed == at.Session) {
+		err = s.relay.SignInAgain(ctx, at.Account)
+	}
+	return at.Account, err
+}
+
+// begin begins the account's list with this PC.
+func (s *service) begin(ctx context.Context, b Begin, account string) error {
+	at, err := s.relay.Standing(ctx)
+	if err != nil {
+		return err
+	}
+	if account != "" && at.Account != account {
+		return ErrOtherAccount
+	}
+	if done, err := s.adopt(ctx, at); err != nil || done {
+		return err
+	}
+	var replaces *format.Hash
+	if at.List != nil {
+		if !b.Anew {
+			return ErrHasList
+		}
+		replaces = &at.List.Hash
+	}
+	made, err := s.make(ctx, at.Account, b.Name, b.Role)
+	if err != nil {
+		return err
+	}
+	list, err := format.Begin(at.Account, s.now().UnixMilli(), made.device, made.approval)
+	if err != nil {
+		return err
+	}
+	entry := list.Entries()[0]
+	if err := s.repository.Identify(ctx, made.folder, made.device.ID(), &entry); err != nil {
+		return err
+	}
+	if err := s.relay.Begin(ctx, entry, replaces); err != nil {
+		// garam may have taken it where its answer was lost: adopt sees
+		// that the next time.
+		if !unsure(err) {
+			s.abandon(ctx, made.folder)
+		}
+		return err
+	}
+	return s.list(ctx, made.folder, made.device, []format.Signed{entry})
+}
+
+// adopt takes up the list this PC began where garam took its first entry
+// and the answer was lost. Any other device that was made is discarded.
+func (s *service) adopt(ctx context.Context, at Standing) (bool, error) {
+	made, err := s.repository.Devices(ctx, StateMade)
+	if err != nil {
+		return false, err
+	}
+	for _, one := range made {
+		if one.Entry == nil || at.List == nil || at.Account != one.Account || entryHash(*one.Entry) != at.List.ID {
+			if err := s.end(ctx, one.Folder, time.Time{}); err != nil {
+				return false, err
+			}
+			continue
+		}
+		list, err := format.ReadList(one.Account, []format.Signed{*one.Entry}, nil)
+		if err != nil {
+			return false, err
+		}
+		self, _ := list.Device(one.Device)
+		return true, s.list(ctx, one.Folder, self, list.Entries())
+	}
+	// From here on one that is made is of this run.
+	s.discarded = true
+	return false, nil
+}
+
+// unsure says whether garam may have done what err answers.
+func unsure(err error) bool {
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
+		errorx.IsKind(err, errorx.KindUnavailable) || errorx.IsKind(err, errorx.KindUnknown)
+}
+
+// list makes the device of folder the one this PC is.
+func (s *service) list(ctx context.Context, folder string, self format.Device, entries []format.Signed) error {
+	f := Followed{Entries: make([]Entry, len(entries))}
+	for i, entry := range entries {
+		f.Entries[i] = Entry{Signed: entry, Told: true}
+	}
+	own := Document{Device: self.ID(), Signed: self.KeyDocument, Published: true}
+	if err := s.repository.List(ctx, folder, f, own); err != nil {
+		return err
+	}
+	s.sweep(ctx)
+	return nil
+}
+
+// end ends the device of folder and deletes its keys.
+func (s *service) end(ctx context.Context, folder string, removed time.Time) error {
+	if err := s.repository.End(ctx, folder, removed); err != nil {
+		return err
+	}
+	s.sweep(ctx)
+	return nil
+}
+
+// abandon ends a device that was made and is not to be.
+func (s *service) abandon(ctx context.Context, folder string) {
+	if err := s.end(ctx, folder, time.Time{}); err != nil {
+		s.log.WarnContext(ctx, "a device that was not approved is not discarded yet", "err", err)
+	}
+}
+
+// TurnOff implements Service.
+func (s *service) TurnOff(ctx context.Context) error {
+	s.drop()
+	if err := s.repository.TurnOff(ctx); err != nil {
+		return err
+	}
+	s.look()
+	return nil
+}
+
+// GoOn implements Service.
+func (s *service) GoOn(ctx context.Context) error {
+	from, err := s.repository.Use(ctx)
+	if err != nil {
+		return err
+	}
+	if err := s.confirmer.Confirm(ctx, Act{Kind: ActGoOn}); err != nil {
+		return err
+	}
+	if err := s.repository.Go(ctx, from); err != nil {
+		return err
+	}
+	s.look()
+	return nil
+}
+
+// Forget implements Service.
+func (s *service) Forget(ctx context.Context) error {
+	if err := s.confirmer.Confirm(ctx, Act{Kind: ActForget}); err != nil {
+		return err
+	}
+	s.drop()
+	s.change.Lock()
+	defer s.change.Unlock()
+	listed, err := s.repository.Devices(ctx, StateListed)
+	if err != nil {
+		return err
+	}
+	for _, one := range listed {
+		if err := s.end(ctx, one.Folder, time.Time{}); err != nil {
+			return err
+		}
+	}
+	s.look()
+	return nil
+}
+
+func checkNamed(name string, role format.Role) error {
+	if !format.ValidName(name) {
+		return errorx.New(errorx.KindInvalidArgument, "a device's name has 1 to 64 characters that can be seen")
+	}
+	if !role.Hosts() && !role.Views() {
+		return errorx.New(errorx.KindInvalidArgument, "a device is a host, a viewer or both")
+	}
+	return nil
+}

@@ -28,13 +28,13 @@ const DOORS = {
   menu: "AppNotices|Commands|ListColumn|Shell|SpaceMenu|messages.shell.en|messages.shell.ko|places|shellMenu|shortcuts|useLinkOpening|useSearchFinds|useWayBack",
   skills: "Skills|botSkills|libraryPort|skillsPort",
   cowork:
-    "Cowork|CoworkItem|CoworkPageScreen|canvasImages|coworkDrafts|coworkFiles|liveEditor|messages.canvas.en|messages.canvas.ko|messages.comments.en|messages.comments.ko|messages.cowork.en|messages.cowork.ko|messages.coworkUi.en|messages.coworkUi.ko|messages.tasks.en|messages.tasks.ko|useOwnLock|useTaskScreenEnv",
+    "Cowork|CoworkItem|CoworkPageScreen|canvasImages|coworkDrafts|coworkFiles|liveEditor|messages.canvas.en|messages.canvas.ko|messages.comments.en|messages.comments.ko|messages.cowork.en|messages.cowork.ko|messages.coworkUi.en|messages.coworkUi.ko|messages.tasks.en|messages.tasks.ko|coworkKept|useOwnLock|useTaskScreenEnv",
   computer:
     "Advanced|CloseGuard|KeyringNotice|PlaceState|UnsavedDialog|UpdateNotice|VersionChange|updates",
   auth: "AccountMenu|AiAccounts|ClaudeLogin|EngineInstall|Profile|SignIn|SignIns|accounts|useSession",
   teams:
     "SeatBring|Teams|messages.seats.en|messages.seats.ko|seatsPort|useSeatAccounts",
-  bots: "AskDialog|Automations|BotList|BotProfile|BotsContent|FirstBot|NewBotCard|OrgBots|ScreenIndicator|WorkspaceDefault|botAI|botModels|messages.bots.en|messages.bots.ko|placedState|state|unable|useBotList|workspaceKind",
+  bots: "AskDialog|Automations|BotList|BotProfile|BotsContent|FirstBot|NewBotCard|OrgBots|ScreenIndicator|WorkspaceDefault|botAI|botKeys|botModels|messages.bots.en|messages.bots.ko|placedState|state|unable|useBotList|workspaceKind",
   orgs: "Computers|Groups|JoinOrg|Members|OrgAccess|OrgGeneral|OrgHome|OrgInvitations|OrgPeople|Permissions|messages.org.en|messages.org.ko|orgAlone|orgPresence|useOrganizations",
   chat: "Chat|KeptNotices|MessageToasts|Transcript|cardsPort|drafts|messages.chat.en|messages.chat.ko|works",
   inbox:

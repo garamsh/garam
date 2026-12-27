@@ -44,7 +44,8 @@ import { DELETE_ACCOUNT } from "./core/account";
 import { AccountMenu } from "./auth/AccountMenu";
 import { AppNotices } from "./menu/AppNotices";
 import { KeyringNotice } from "./computer/KeyringNotice";
-import { Cowork, type CoworkOpening } from "./cowork/Cowork";
+import { Cowork } from "./cowork/Cowork";
+import { type CoworkOpening } from "./cowork/coworkKept";
 import { VIEW_KEYS, VIEWS } from "@garam/design/cowork/editor/keys";
 import type { ViewType } from "@garam/design/cowork/port/model";
 import { Chat } from "./chat/Chat";
@@ -105,6 +106,7 @@ import { BotsContent, Loading } from "./bots/BotsContent";
 import { useSearchFinds } from "./menu/useSearchFinds";
 import { ofOrganization, type Target, useWayBack } from "./menu/useWayBack";
 import { LinkOpener } from "./lib/linkOpener";
+import { ConnectorsOpener } from "./lib/connectorsOpener";
 import { Toast, type Undoable } from "./components/Toast";
 import { MessageToasts } from "./chat/MessageToasts";
 import { UpdateNotice } from "./computer/UpdateNotice";
@@ -477,6 +479,8 @@ function Screens({ core }: { core: Core }) {
   };
   const openAccounts = () =>
     enter(screenOf("settings"), { drill: true, section: "ai" });
+  const openConnectors = () =>
+    enter(screenOf("settings"), { drill: true, section: "connectors" });
   // Inside the chosen organization's Cowork the menu is Cowork's own
   // (ADR-0423), and its way back leads where it was entered from.
   const coworkMenu = active === "cowork" && !signingIn && screenOrgId === orgId;
@@ -695,7 +699,7 @@ function Screens({ core }: { core: Core }) {
     });
   };
 
-  return (
+  const screens = (
     <StarsContext.Provider value={stars}>
       <LooksContext.Provider value={looks}>
         <PlaceStateContext.Provider
@@ -1241,5 +1245,10 @@ function Screens({ core }: { core: Core }) {
         </PlaceStateContext.Provider>
       </LooksContext.Provider>
     </StarsContext.Provider>
+  );
+  return (
+    <ConnectorsOpener.Provider value={openConnectors}>
+      {screens}
+    </ConnectorsOpener.Provider>
   );
 }

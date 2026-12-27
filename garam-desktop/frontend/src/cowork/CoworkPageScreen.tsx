@@ -472,9 +472,26 @@ export function PageScreen({
   // The page above may keep a template for the pages there, which is
   // offered beside the saved ones (ADR-0436 decision 6).
   const template = parent ? port.stored(parent)?.sheet?.template : undefined;
+  // Runs what has the server copy this page, once all that was typed is
+  // kept, so the copy holds it.
+  const copied = async <T,>(copy: () => Promise<T>): Promise<T> => {
+    let made!: T;
+    try {
+      await p.afterSaves(async () => {
+        made = await copy();
+        return port.getPage(id);
+      });
+    } catch (error) {
+      if (!(error instanceof NotSaved)) throw error;
+      throw new Error(t("cowork.ui.templateUnsaved"));
+    }
+    return made;
+  };
   const saveTemplate = () => {
     setTemplated(undefined);
-    return quietly(write(port.saveTemplate(id)).then(() => setTemplated(id)));
+    return quietly(
+      write(copied(() => port.saveTemplate(id))).then(() => setTemplated(id)),
+    );
   };
   const choose = (choice: Parameters<Port["choose"]>[1]) => {
     port.choose(id, choice);
@@ -672,8 +689,10 @@ export function PageScreen({
         quietly(
           inTurn(async () => {
             open(
-              await duplicatePage(port, cowork, id, (name) =>
-                t("cowork.copyOf", { name }),
+              await copied(() =>
+                duplicatePage(port, cowork, id, (name) =>
+                  t("cowork.copyOf", { name }),
+                ),
               ),
             );
           }),

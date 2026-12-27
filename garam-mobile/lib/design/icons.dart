@@ -3,7 +3,19 @@ import 'package:flutter/widgets.dart';
 import 'measures.dart';
 
 /// The line icons of the approved drawings, on their 24px grid.
-enum LineIcon { home, chat, cowork, question }
+enum LineIcon {
+  home,
+  chat,
+  cowork,
+  question,
+  chevronBack,
+  arrowBack,
+  arrowUp,
+  copy,
+  clock,
+  computer,
+  check,
+}
 
 class Line extends StatelessWidget {
   const Line(
@@ -44,6 +56,7 @@ class _LinePainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
     const corner = Radius.circular(1.5);
     const bubble = Radius.circular(8);
+    const edge = Radius.circular(2);
     final path = Path();
     switch (icon) {
       case LineIcon.home:
@@ -85,6 +98,52 @@ class _LinePainter extends CustomPainter {
           Rect.fromCircle(center: const Offset(12, 12), radius: 8.5),
         );
         canvas.drawCircle(const Offset(12, 12), 2.6, Paint()..color = color);
+      case LineIcon.chevronBack:
+        path
+          ..moveTo(15, 18)
+          ..lineTo(9, 12)
+          ..lineTo(15, 6);
+      case LineIcon.arrowBack:
+        path
+          ..moveTo(19, 12)
+          ..lineTo(5, 12)
+          ..moveTo(11, 6)
+          ..lineTo(5, 12)
+          ..lineTo(11, 18);
+      case LineIcon.arrowUp:
+        path
+          ..moveTo(12, 19)
+          ..lineTo(12, 6)
+          ..moveTo(6, 12)
+          ..lineTo(12, 6)
+          ..lineTo(18, 12);
+      case LineIcon.copy:
+        path
+          ..addRRect(RRect.fromLTRBR(8, 8, 21, 21, const Radius.circular(2.2)))
+          ..moveTo(5, 16)
+          ..arcToPoint(const Offset(3, 14), radius: edge)
+          ..lineTo(3, 5)
+          ..arcToPoint(const Offset(5, 3), radius: edge)
+          ..lineTo(14, 3)
+          ..arcToPoint(const Offset(16, 5), radius: edge);
+      case LineIcon.clock:
+        path
+          ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 8.5))
+          ..moveTo(12, 7.5)
+          ..lineTo(12, 12)
+          ..lineTo(15, 14);
+      case LineIcon.computer:
+        path
+          ..addRRect(RRect.fromLTRBR(2, 3, 22, 17, const Radius.circular(2)))
+          ..moveTo(8, 21)
+          ..lineTo(16, 21)
+          ..moveTo(12, 17)
+          ..lineTo(12, 21);
+      case LineIcon.check:
+        path
+          ..moveTo(5, 12.5)
+          ..lineTo(9.5, 17)
+          ..lineTo(19, 7.5);
     }
     canvas.drawPath(path, line);
   }

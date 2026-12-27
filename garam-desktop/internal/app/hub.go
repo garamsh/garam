@@ -240,8 +240,9 @@ func DecisionMaxAgeFromEnvironment(getenv func(string) string) (time.Duration, e
 func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, error) {
 	asking := &lateCards{}
 	cloud := &lateCloud{}
+	waking := &lateWakes{}
 	participants := participant.Service(cloudParticipants{cloud: cloud, Service: cardedParticipants{
-		Service: participant.NewService(participantsqlite.New(db), participantdaemon.New(parts.Daemon)), cards: asking,
+		Service: participant.NewService(participantsqlite.New(db), participantdaemon.New(parts.Daemon)), cards: asking, wakes: waking,
 	}})
 	cardRepository := asksqlite.New(db)
 	if err := participants.EnsureOwner(ctx, name); err != nil {
@@ -288,7 +289,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			return "", err
 		case standing != permission.StandingNone:
 			return WakeRegistered, nil
-		case !isolatedBots(parts.Seats)(ctx, bot):
+		}
+		switch on, known := isolatedBots(parts.Seats)(ctx, bot); {
+		case !known:
+			return "", errWakeIsolationUnknown
+		case !on:
 			return WakeNotIsolated, nil
 		}
 		return "", nil
@@ -308,6 +313,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) {
 			return cardask.HasOpen(ctx, cardRepository, bot)
 		}))
+	waking.messages = messages
 	platform2 := parts.Registered
 	if platform2 == nil {
 		platform2 = signedOutPlatform{}

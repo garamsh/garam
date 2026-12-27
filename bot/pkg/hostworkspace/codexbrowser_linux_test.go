@@ -3,6 +3,7 @@ package hostworkspace_test
 import (
 	"bufio"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -97,6 +99,32 @@ func browserSignIn(t *testing.T, redirect string, edits ...string) (*loginrun.En
 	return &loginrun.Engines{Provider: p, Callback: l.Addr().String()}, l.Addr().String(), with, ended
 }
 
+// browserRun starts a sign-in the person's browser comes back to. The engines are given the address to
+// listen at alone, so where something else took the port since it was free the sign-in is made again at
+// another.
+func browserRun(t *testing.T) (daemon.LoginSignIn, string, *[]bool) {
+	t.Helper()
+	for left := 4; ; left-- {
+		engines, address, with, ended := browserSignIn(t, codexReturn)
+		run, err := engines.SignIn(asTheUser(t), "codex", hostworkspace.DefaultAccount, v1alpha1.MethodBrowser, with)
+		require.NoError(t, err)
+		if left == 0 || signsIn(t, run).UserCode() == "" || !taken(address) {
+			t.Cleanup(run.End)
+			return run, address, ended
+		}
+		run.End()
+	}
+}
+
+// taken answers whether something listens at address, or holds its port.
+func taken(address string) bool {
+	l, err := net.Listen("tcp4", address)
+	if err == nil {
+		_ = l.Close()
+	}
+	return errors.Is(err, syscall.EADDRINUSE)
+}
+
 // back is the person's browser coming back from the provider.
 // asTheUser is the context of a request the person who runs the test made over the daemon's socket.
 func asTheUser(t *testing.T) context.Context {
@@ -137,10 +165,7 @@ func signsIn(t *testing.T, run daemon.LoginSignIn) daemon.LoginDeviceSignIn {
 }
 
 func TestEngines_CodexIsSignedInByTheBrowserComingBackToThisPC(t *testing.T) {
-	engines, address, with, ended := browserSignIn(t, codexReturn)
-	run, err := engines.SignIn(asTheUser(t), "codex", hostworkspace.DefaultAccount, v1alpha1.MethodBrowser, with)
-	require.NoError(t, err)
-	t.Cleanup(run.End)
+	run, address, ended := browserRun(t)
 	device := signsIn(t, run)
 	assert.Empty(t, device.UserCode())
 	assert.Contains(t, device.URL(), "auth.openai.com/oauth/authorize")
@@ -152,14 +177,12 @@ func TestEngines_CodexIsSignedInByTheBrowserComingBackToThisPC(t *testing.T) {
 	assert.Equal(t, "signed in"+strings.Repeat(".", 200000), body, "the page arrives whole though the engine ends with it")
 	require.NoError(t, device.Wait(func() {}))
 	assert.Equal(t, []bool{true}, *ended)
-	_, err = net.Dial("tcp", address)
+	_, err := net.Dial("tcp", address)
 	assert.Error(t, err, "nothing listens once the sign-in ended")
 }
 
 func TestEngines_CodexsBrowserSignInListensOnlyWhileItRuns(t *testing.T) {
-	engines, address, with, ended := browserSignIn(t, codexReturn)
-	run, err := engines.SignIn(asTheUser(t), "codex", hostworkspace.DefaultAccount, v1alpha1.MethodBrowser, with)
-	require.NoError(t, err)
+	run, address, ended := browserRun(t)
 	conn, err := net.Dial("tcp", address)
 	require.NoError(t, err)
 	require.NoError(t, conn.Close())
@@ -185,9 +208,11 @@ func TestEngines_CodexShowsACodeWhereTheBrowserCannotComeBack(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			engines, address, with, ended := browserSignIn(t, tt.redirect, tt.edits...)
 			if tt.taken {
-				held, err := net.Listen("tcp4", address)
+				held, err := net.Listen("tcp4", "127.0.0.1:0")
 				require.NoError(t, err)
 				defer held.Close()
+				address = held.Addr().String()
+				engines.Callback = address
 			}
 			ctx := asTheUser(t)
 			if tt.nobody {

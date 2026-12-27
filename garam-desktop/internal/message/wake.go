@@ -25,6 +25,11 @@ const (
 	PairWakesPerHour = 20
 
 	wakeWindow = time.Hour
+	// A bot whose wakes fail is woken again after firstBackoff, which
+	// doubles up to maxBackoff, and the owner is told at failuresTold.
+	firstBackoff = time.Minute
+	maxBackoff   = time.Hour
+	failuresTold = 5
 	// senderRunes is the most of a sender's name a wake's line gives.
 	senderRunes = 40
 )
@@ -45,6 +50,22 @@ type WakeEvent struct {
 	Task             bool
 	// Origin is a task's alone: a message keeps its own.
 	Origin Origin
+}
+
+// LimitKind is what holds a bot's wakes back.
+type LimitKind int
+
+const (
+	// LimitHour is the hour's or a chain's limit, LimitFailing wakes that
+	// failed in a row.
+	LimitHour LimitKind = iota
+	LimitFailing
+)
+
+// Limited is a bot whose wakes are held back, and by what.
+type Limited struct {
+	Bot  string
+	Kind LimitKind
 }
 
 // Origin is where what a bot writes in a task stands: its wake chain and
@@ -77,7 +98,7 @@ func (s *service) wake(ctx context.Context) error {
 	if err != nil || held.On {
 		return err
 	}
-	if err := s.repository.SettleWakes(ctx); err != nil {
+	if err := s.repository.SettleWakes(ctx, s.now()); err != nil {
 		return err
 	}
 	events, err := s.repository.WakeEvents(ctx)
@@ -94,7 +115,8 @@ func (s *service) wake(ctx context.Context) error {
 	}
 	var failed []error
 	for _, bot := range order {
-		if err := s.wakeBot(ctx, bot, bots[bot]); err != nil {
+		err := s.wakeBot(ctx, bot, bots[bot])
+		if err != nil && !errors.Is(err, ErrUnreachable) {
 			failed = append(failed, errorx.Wrap(err, fmt.Sprintf("wake %s", bot)))
 		}
 	}
@@ -117,6 +139,11 @@ func (s *service) Origin(ctx context.Context, bot, task string) (Origin, error) 
 	return Origin{Chain: m.Chain, Depth: m.Depth, Marks: m.Marks}, nil
 }
 
+// Changes implements Service.
+func (s *service) Changes(ctx context.Context) (int64, error) {
+	return s.repository.LastWakeEvent(ctx)
+}
+
 // Happened implements Service.
 func (s *service) Happened(ctx context.Context, from, to, page string, o Origin) error {
 	if from == to || to == participant.OwnerID {
@@ -126,8 +153,13 @@ func (s *service) Happened(ctx context.Context, from, to, page string, o Origin)
 }
 
 // Seen implements Service.
-func (s *service) Seen(ctx context.Context, bot, page string) error {
-	return s.repository.SeenTask(ctx, bot, page)
+func (s *service) Seen(ctx context.Context, bot, page string, upTo int64) error {
+	return s.repository.SeenTask(ctx, bot, page, upTo)
+}
+
+// ForgetWakes implements Service.
+func (s *service) ForgetWakes(ctx context.Context, bot string) error {
+	return s.repository.ForgetWakes(ctx, bot)
 }
 
 // WakesFromBots implements Service.
@@ -153,6 +185,16 @@ type announced struct {
 // (decision 20).
 func (s *service) wakeBot(ctx context.Context, bot string, events []WakeEvent) error {
 	now := s.now()
+	failed, last, err := s.repository.WakeFailures(ctx, bot)
+	if err != nil {
+		return err
+	}
+	if err := s.repository.Limit(ctx, bot, LimitFailing, failed >= failuresTold, now); err != nil {
+		return err
+	}
+	if failed > 0 && now.Before(last.Add(backoff(failed))) {
+		return nil
+	}
 	made, err := s.repository.WakesSince(ctx, bot, now.Add(-wakeWindow))
 	if err != nil {
 		return err
@@ -194,10 +236,48 @@ func (s *service) wakeBot(ctx context.Context, bot string, events []WakeEvent) e
 	if err := s.repository.DropWakeEvents(ctx, dropped); err != nil {
 		return err
 	}
-	if err := s.repository.Limit(ctx, bot, limited); err != nil || len(named) == 0 {
+	if err := s.repository.Limit(ctx, bot, LimitHour, limited, now); err != nil || len(named) == 0 {
 		return err
 	}
 	return s.announce(ctx, bot, named)
+}
+
+// backoff is how long after the last of failed wakes in a row the next
+// one is made.
+func backoff(failed int) time.Duration {
+	wait := firstBackoff
+	for i := 1; i < failed && wait < maxBackoff; i++ {
+		wait *= 2
+	}
+	return min(wait, maxBackoff)
+}
+
+// stillWakes judges the pending wake task again by the rule it was made
+// under, since what the rule reads may have changed. A wake that no
+// longer holds is taken back: what may still wake waits to be announced
+// again, the rest wakes nobody, and every message stays in the inbox.
+func (s *service) stillWakes(ctx context.Context, task Task) (bool, error) {
+	events, err := s.repository.EventsOf(ctx, task.Message.ID)
+	if err != nil {
+		return false, err
+	}
+	var dropped []int64
+	for _, e := range events {
+		_, may, err := s.mayWake(ctx, e)
+		if err != nil {
+			return false, err
+		}
+		if !may {
+			dropped = append(dropped, e.ID)
+		}
+	}
+	if len(dropped) == 0 {
+		return true, nil
+	}
+	if err := s.repository.DropWakeEvents(ctx, dropped); err != nil {
+		return false, err
+	}
+	return false, s.repository.TakeBackWake(ctx, task.Message.ID)
 }
 
 // mayWake is the one rule of who wakes whom (decisions 4 to 8). It
@@ -328,8 +408,8 @@ func (s *service) Woken(ctx context.Context, bot, task string) (bool, error) {
 }
 
 // TellLimited implements Service.
-func (s *service) TellLimited(ctx context.Context, tell func(bot string) error) error {
-	bots, err := s.repository.ClaimLimited(ctx)
+func (s *service) TellLimited(ctx context.Context, tell func(Limited) error) error {
+	bots, err := s.repository.ClaimLimited(ctx, s.now())
 	if err != nil {
 		return err
 	}

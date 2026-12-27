@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Why the owner's other bots cannot wake a bot (ADR-0450 decisions 6
@@ -12,6 +14,10 @@ const (
 	WakeRegistered  = "registered"
 	WakeNotIsolated = "notIsolated"
 )
+
+// errWakeIsolationUnknown is a bot whose isolation cannot be told now. It
+// is no answer, so what waits to wake the bot stays.
+var errWakeIsolationUnknown = errorx.Wrap(message.ErrUnreachable, "whether the bot is isolated is not known")
 
 // WakeBarrier answers why bot can neither wake nor be woken.
 type WakeBarrier func(ctx context.Context, bot string) (string, error)
@@ -38,6 +44,10 @@ func NewWakingService(messages message.Service, barrier WakeBarrier) *WakingServ
 // Waking answers what bot's settings show.
 func (s *WakingService) Waking(ctx context.Context, bot string) (BotWaking, error) {
 	barrier, err := s.barrier(ctx, bot)
+	// The settings offer no switch over what cannot be told.
+	if errors.Is(err, errWakeIsolationUnknown) {
+		return BotWaking{Barrier: WakeNotIsolated}, nil
+	}
 	if err != nil || barrier != "" {
 		return BotWaking{Barrier: barrier}, err
 	}

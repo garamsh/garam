@@ -1,0 +1,207 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/app/tab_shell.dart';
+import 'package:garam_mobile/chat/chat_row.dart';
+import 'package:garam_mobile/chat/chat_screen.dart';
+import 'package:garam_mobile/chat/owner_words.dart';
+import 'package:garam_mobile/chat/reply.dart';
+import 'package:garam_mobile/host/host_port.dart';
+
+import '../demo/fake_host.dart';
+import 'pumped_app.dart';
+import 'scripted_host.dart';
+
+Future<void> _open(
+  WidgetTester tester,
+  HostPort host, {
+  String chatId = 'c',
+}) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pumpWidget(
+    appOn(ChatScreen(host: host, chatId: chatId, now: () => demoNow)),
+  );
+  await tester.pump();
+  await tester.pump();
+}
+
+List<ChatEntry> _talk(int count) => [
+  for (var i = 0; i < count; i++) OwnerWords('$i', 'words $i'),
+];
+
+ScrollPosition _position(WidgetTester tester) => tester
+    .widget<CustomScrollView>(find.byType(CustomScrollView))
+    .controller!
+    .position;
+
+void main() {
+  testWidgets('a row opens its chat, and back returns to the list', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await pumpApp(tester, startTab: AppTab.chat);
+    await tester.tap(find.byType(ChatRow).first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ChatScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ChatScreen), findsNothing);
+    expect(find.byType(ChatRow), findsWidgets);
+  });
+
+  testWidgets('a chat opens at its end and builds only what is near', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await _open(tester, ScriptedHost(_talk(1000)));
+    expect(find.text('words 999'), findsOneWidget);
+    expect(tester.widgetList(find.byType(OwnerWordsView)).length, lessThan(40));
+  });
+
+  testWidgets('a growing reply is followed only from the end', (tester) async {
+    usePhone(tester);
+    final host = ScriptedHost(_talk(40));
+    await _open(tester, host);
+    List<ChatEntry> writing(int lines) => [
+      ..._talk(40),
+      BotReply(
+        'r',
+        [for (var i = 0; i < lines; i++) 'line $i'].join('\n\n'),
+        at: demoNow,
+        writing: true,
+      ),
+    ];
+
+    host.show(writing(30));
+    await tester.pump();
+    await tester.pump();
+    expect(_position(tester).pixels, _position(tester).maxScrollExtent);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 500));
+    await tester.pumpAndSettle();
+    final read = _position(tester).pixels;
+    final top = tester.getTopLeft(
+      find.text('line 20', findRichText: true).first,
+    );
+    host.show(writing(60));
+    await tester.pump();
+    await tester.pump();
+    expect(_position(tester).pixels, read);
+    expect(
+      tester.getTopLeft(find.text('line 20', findRichText: true).first),
+      top,
+    );
+  });
+
+  testWidgets('each state of sent words says where they are', (tester) async {
+    usePhone(tester);
+    final host = ScriptedHost([
+      const OwnerWords('a', 'a', delivery: Delivery.sending),
+      const OwnerWords('b', 'b', delivery: Delivery.held),
+      const OwnerWords('c', 'c', delivery: Delivery.notDelivered),
+      const OwnerWords('d', 'd', delivery: Delivery.takenBack),
+      const OwnerWords('e', 'e'),
+    ]);
+    await _open(tester, host);
+    for (final line in ['보내기를 기다립니다', 'PC가 켜지면 보냅니다', '전달 안 됨', '취소했습니다']) {
+      expect(find.text(line), findsOneWidget);
+    }
+    // Words the PC has, and words taken back, offer nothing.
+    expect(find.text('취소'), findsNWidgets(2));
+    await tester.tap(find.text('PC가 켜지면 보냅니다'));
+    await tester.tap(find.text('다시 보내기'));
+    expect(host.asked, ['takeBack b', 'sendAgain c']);
+  });
+
+  testWidgets('a PC that is off is named under the bot', (tester) async {
+    usePhone(tester);
+    await _open(tester, ScriptedHost(_talk(1), pcOn: false));
+    expect(find.text('샘의 PC 꺼짐'), findsOneWidget);
+  });
+
+  testWidgets('sending clears the field and keeps the keyboard', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final host = ScriptedHost(_talk(1));
+    await _open(tester, host);
+    await tester.enterText(find.byType(TextField), '  안녕\n둘째 줄 ');
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('보내기'));
+    await tester.pump();
+    expect(host.asked, ['send 안녕\n둘째 줄']);
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+  });
+
+  testWidgets('words the phone cannot take stay in the field', (tester) async {
+    usePhone(tester);
+    final host = ScriptedHost(_talk(1))..refusal = StateError('full');
+    await _open(tester, host);
+    await tester.enterText(find.byType(TextField), '안녕');
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('보내기'));
+    await tester.pump();
+    expect(tester.takeException(), isStateError);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '안녕',
+    );
+  });
+
+  testWidgets('copy takes the reply, and only a finished one', (tester) async {
+    usePhone(tester);
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await _open(
+      tester,
+      ScriptedHost([
+        BotReply('1', '**done**', at: demoNow),
+        BotReply('2', 'more', at: demoNow, writing: true),
+      ]),
+    );
+    expect(find.bySemanticsLabel('복사'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('복사'));
+    expect(copied, '**done**');
+  });
+
+  testWidgets('a picture in a reply is not fetched', (tester) async {
+    usePhone(tester);
+    await _open(
+      tester,
+      ScriptedHost([
+        BotReply('1', '![chart](https://example.invalid/a.png)', at: demoNow),
+      ]),
+    );
+    expect(
+      find.descendant(of: find.byType(ReplyView), matching: find.byType(Image)),
+      findsNothing,
+    );
+    expect(find.text('chart'), findsOneWidget);
+  });
+
+  testWidgets('at the largest text the field stays on screen', (tester) async {
+    usePhone(tester, textScale: 3.12);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 672);
+    final host = FakeHost(pcOn: false);
+    await host.send(demoChats.first.id, '네');
+    await _open(tester, host, chatId: demoChats.first.id);
+    await tester.enterText(find.byType(TextField), '여러 줄\n' * 8);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.byType(TextField)).bottom, lessThan(844 - 336));
+  });
+}

@@ -227,6 +227,11 @@ export function Transcript({
               {t("transcript.automationOnLogin")}
             </span>
           )}
+          {entry.task === "failed" && entry.reason === "notBegun" && (
+            <span className="text-xs text-muted-foreground">
+              {t("transcript.notBegun")}
+            </span>
+          )}
           {wait && (
             <span className="text-xs text-muted-foreground">
               {wait === "transcript.usageLimit" && limitEnds

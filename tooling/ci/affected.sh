@@ -12,7 +12,16 @@
 # working tree, so a local run counts what is not committed yet.
 #
 # AFFECTED_EVERY, when set, selects every module with it as the reason:
-# a promotion into the branch releases are cut from runs them all.
+# a push to dev, a run by hand and a promotion into the branch releases
+# are cut from check everything.
+#
+# AFFECTED_FULL, when set, keeps the selection to what the change reaches
+# and has its slow checks run with it: the `full-ci` label. A changed
+# file that `sensitive` names does the same: it reaches a login, a
+# permission, a secret, the removal or move of data, something hard to
+# take back once shipped, an isolation boundary or the pipeline itself,
+# and such a change passes every check it reaches, the slow ones
+# included, before it merges (ci.md §What runs before and after a merge).
 # AFFECTED_OUTPUT, when set, names a file the selection is appended to
 # as a `ci=` line, a JSON list of the jobs that run the selected modules'
 # gates, each the modules of one job apart by a space, and a `package=`
@@ -22,6 +31,9 @@
 # A module AFFECTED_OWN_JOB names has a job of its own, and the others
 # share one: setting a runner up takes longer than most of their gates,
 # and each job waits for a runner of its own.
+#
+# `full` is true for any of the three, and ci.yml and bot-ci.yml then run
+# the slow jobs of what the change reaches.
 #
 # `package` says whether the package jobs have to run (ADR-0392). They
 # run unless every changed file is one known to reach no package:
@@ -137,6 +149,46 @@ reaches_no_package() {
 	return 1
 }
 
+# The paths whose change runs the slow checks, matched on the lowercased
+# path, `*` crossing folders. A doubtful path is in. Documents, tests
+# and test data are out: they change nothing that ships, and the ones
+# changed run as the fast checks of their part.
+sensitive() {
+	lower=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+	case $lower in
+	*.md | docs/* | */docs/*) return 1 ;;
+	*_test.go | *-test.sh | *.test.* | testdata/* | */testdata/*) return 1 ;;
+	# Screen code guards nothing, save where it draws what came from
+	# elsewhere. Keyboard keys are not secrets.
+	garam-desktop/frontend/src/components/markdown.tsx) return 0 ;;
+	garam-desktop/frontend/src/cowork/cowork.tsx | garam-desktop/frontend/src/cowork/usetaskscreenenv.ts) return 0 ;;
+	lib/design/src/cowork/blocks/* | lib/design/src/cowork/editor/* | lib/design/src/cowork/files/renderers/*) return 0 ;;
+	lib/design/src/cowork/comments/said.tsx) return 0 ;;
+	garam-desktop/frontend/src/*.tsx | garam-desktop/frontend/src/*.css | garam-desktop/frontend/src/*messages.*) return 1 ;;
+	lib/design/src/*.tsx | lib/design/src/*.css | lib/design/src/*messages.*) return 1 ;;
+	# The pipeline, the releases and what runs them.
+	.github/* | tooling/* | makefile | */makefile | *.mk | go.work) return 0 ;;
+	# Shipped shapes: the APIs, the specifications and stored formats.
+	api/* | bot/api/* | specs/* | *.proto | *.sql | *schema* | */crd/*) return 0 ;;
+	# Installing and updating the apps.
+	packaging/* | */packaging/* | garam-launch/* | lib/versions/* | *updat*) return 0 ;;
+	# Data removed or moved.
+	*migrat* | */store/* | store/* | *[_.-]store[_.-]* | *filestore* | *storage* | *trash* | *delete* | *remove* | *purge*) return 0 ;;
+	# Logins, permissions, secrets and sealing.
+	*auth* | *login* | *logout* | *signin* | *signature* | *session* | *account* | *identity*) return 0 ;;
+	*token* | *secret* | *credential* | *[/_.-]key[/_.-]* | *[/_.-]keys[/_.-]* | key[/_.-]* | keys[/_.-]* | *keyring* | *keystore* | *keypin* | *keyless* | *keyfile* | *keycalls* | \
+	*draftkey* | *appkey* | *orgkey* | *runtimekey* | *apikey* | *privatekey* | *signingkey* | *servicekey* | *operatorkey* | \
+	 *crypt* | *seal* | *cert* | *redact*) return 0 ;;
+	*permission* | *access* | *approv* | *grant* | *policy* | *rbac*) return 0 ;;
+	# What the owner's devices say to each other, and the keys they say it by.
+	lib/remote/* | */internal/remote/* | */internal/app/remote*) return 0 ;;
+	# Isolation.
+	*sandbox* | *isolat* | *egress* | *sluice* | *apparmor* | *capab* | *dockerfile*) return 0 ;;
+	*workspace* | *hostnet* | *harnessproxy* | *adapter* | bot/operator/*) return 0 ;;
+	esac
+	return 1
+}
+
 # selected holds "module<TAB>reason" lines, in the order chosen.
 selected=''
 package=''
@@ -145,17 +197,16 @@ is_selected() { printf '%s\n' "$selected" | cut -f1 | grep -qxF "$1"; }
 select_module() { is_selected "$1" || selected="$selected$1$tab$2
 "; }
 
-if test -n "${AFFECTED_EVERY:-}"; then
-	for m in $modules; do select_module "$m" "$AFFECTED_EVERY"; done
-	echo "affected: every module — $AFFECTED_EVERY"
-	package=$AFFECTED_EVERY
-else
+every=${AFFECTED_EVERY:-}
+full=${every:-${AFFECTED_FULL:-}}
+if test -z "$every"; then
 	mergebase="$(git merge-base "$base" HEAD)" || fail "git found no merge base of $base and HEAD"
 	files="$(git diff --name-only --no-renames "$mergebase" --)"
 	nfiles="$(printf '%s' "$files" | grep -c '' || true)"
 	echo "affected: $nfiles files changed since $base (merge base $(printf '%.12s' "$mergebase")), read by git diff against the working tree"
 	outside=''
 	for f in $files; do
+		if test -z "$full" && sensitive "$f"; then full="sensitive path ($f)"; fi
 		if test -z "$package" && ! reaches_no_package "$f"; then package="changed ($f)"; fi
 		if root_file "$f"; then
 			for m in $modules; do select_module "$m" "root file $f"; done
@@ -213,6 +264,13 @@ else
 	done
 fi
 
+if test -n "$every"; then
+	for m in $modules; do select_module "$m" "$every"; done
+	echo "affected: every module — $every"
+	package=$every
+fi
+test -z "$full" || echo "affected: the slow checks run — $full"
+
 n="$(printf '%s' "$selected" | grep -c '' || true)"
 echo "affected: $n of $count modules"
 ci='' shared=''
@@ -228,6 +286,8 @@ for m in $modules; do
 done
 test -z "$shared" || ci="$ci,\"${shared# }\""
 
+whole=false
+test -z "$full" || whole=true
 packaged=false
 if test -n "$package"; then
 	packaged=true
@@ -237,6 +297,6 @@ else
 fi
 
 if test -n "${AFFECTED_OUTPUT:-}"; then
-	printf 'ci=[%s]\npackage=%s\n' "${ci#,}" "$packaged" >> "$AFFECTED_OUTPUT"
+	printf 'ci=[%s]\npackage=%s\nfull=%s\n' "${ci#,}" "$packaged" "$whole" >> "$AFFECTED_OUTPUT"
 	echo "affected: ci=[${ci#,}] written to $AFFECTED_OUTPUT"
 fi

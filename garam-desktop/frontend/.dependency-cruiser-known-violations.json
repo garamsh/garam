@@ -45,7 +45,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/chat/Chat.tsx",
+    "from": "src/chat/ChatProblems.tsx",
     "to": "src/inbox/OrgFilter.tsx",
     "unresolvedTo": "../inbox/OrgFilter",
     "dependencyTypes": ["local", "import"],

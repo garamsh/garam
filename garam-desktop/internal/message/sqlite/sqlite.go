@@ -127,7 +127,7 @@ func (r *Repository) Conversations(
 	}
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+" FROM messages m WHERE m.seq IN (SELECT MAX(seq) FROM messages "+
-			"WHERE (kind = 'chat' OR result = 1) AND wake = 0 AND state = 'sent' "+
+			"WHERE (kind = 'chat' OR result = 1) AND woke = '' AND state = 'sent' "+
 			"AND (sender = ?1 OR recipient = ?1) "+
 			"GROUP BY CASE WHEN sender = ?1 THEN recipient ELSE sender END) ORDER BY m.seq DESC",
 		participant)
@@ -153,6 +153,9 @@ func (r *Repository) Conversations(
 	return all, rows.Err()
 }
 
+// unreadChat is a chat's message that its recipient has not read.
+const unreadChat = "kind = 'chat' AND state = 'sent' AND read = 0"
+
 // unreadChats counts, by sender, the chats recipient has not read. It
 // is read before the conversations: the database has one connection,
 // which their open rows hold.
@@ -160,8 +163,7 @@ func (r *Repository) unreadChats(
 	ctx context.Context, recipient string,
 ) (unread map[string]int, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT sender, COUNT(*) FROM messages "+
-			"WHERE kind = 'chat' AND state = 'sent' AND read = 0 AND recipient = ? GROUP BY sender",
+		"SELECT sender, COUNT(*) FROM messages WHERE recipient = ? AND "+unreadChat+" GROUP BY sender",
 		recipient)
 	if err != nil {
 		return nil, fmt.Errorf("count the unread chats: %w", err)
@@ -188,6 +190,14 @@ func (r *Repository) ReadChat(ctx context.Context, recipient, sender string) err
 		return errorx.Wrap(err, "mark the chat read")
 	}
 	return nil
+}
+
+// ReadChatThrough is ReadChat of the messages up to a place alone.
+func (r *Repository) ReadChatThrough(ctx context.Context, recipient, sender string, place int64) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE messages SET read = 1 WHERE kind = 'chat' AND state = 'sent' AND read = 0 "+
+			"AND recipient = ? AND sender = ? AND seq <= ?", recipient, sender, place)
+	return errorx.Wrap(err, "mark the chat read")
 }
 
 // Heads implements message.Repository.

@@ -13,12 +13,14 @@ class ChatListScreen extends StatelessWidget {
     required this.chats,
     required this.now,
     required this.scroll,
+    required this.onOpen,
   });
 
   /// Null until the port has answered.
   final ChatList? chats;
   final DateTime Function() now;
   final ScrollController scroll;
+  final void Function(String chatId) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +44,7 @@ class ChatListScreen extends StatelessWidget {
                 chats[index],
                 key: ValueKey(chats[index].id),
                 now: now,
+                onOpen: () => onOpen(chats[index].id),
               ),
             ),
           },

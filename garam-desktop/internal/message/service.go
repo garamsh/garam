@@ -140,10 +140,16 @@ type Service interface {
 	// waiting on it wakes it.
 	Origin(ctx context.Context, bot, task string) (Origin, error)
 	Happened(ctx context.Context, from, to, page string, o Origin) error
-	Seen(ctx context.Context, bot, page string) error
+	Seen(ctx context.Context, bot, page string, upTo int64) error
+	// Changes answers where the events stand, which Seen is given from
+	// before a task is read, so that a change that arrives during the
+	// read still wakes.
+	Changes(ctx context.Context) (int64, error)
+	// ForgetWakes drops what is kept of waking a bot that is gone.
+	ForgetWakes(ctx context.Context, bot string) error
 	// TellLimited calls tell once for each bot a limit newly holds back
 	// wakes of (ADR-0450 decision 20).
-	TellLimited(ctx context.Context, tell func(bot string) error) error
+	TellLimited(ctx context.Context, tell func(Limited) error) error
 	// Requests answers the grant requests waiting for the owner.
 	Requests(ctx context.Context) ([]Request, error)
 	// Grant adds the grant the request id asks for.
@@ -244,7 +250,9 @@ type service struct {
 	// keySpent says whether the bot used up a model key's tokens of the
 	// day; nil says that none did.
 	keySpent func(ctx context.Context, bot string) (bool, error)
-	now      func() time.Time
+	// held is WithHeld's; nil holds nothing back.
+	held func(ctx context.Context, chain, bot string) (bool, error)
+	now  func() time.Time
 }
 
 // Option sets what a service is given beyond NewService's arguments.
@@ -278,6 +286,13 @@ func WithEngines(e Engines) Option {
 // says so: the engines do not all pass on what the gateway answers them.
 func WithKeySpent(spent func(ctx context.Context, bot string) (bool, error)) Option {
 	return func(s *service) { s.keySpent = spent }
+}
+
+// WithHeld has a bot given no task that held says it may not have now,
+// by the message that began the task's chain. Such a task ends without
+// having begun. Where held cannot tell, the task waits.
+func WithHeld(held func(ctx context.Context, chain, bot string) (bool, error)) Option {
+	return func(s *service) { s.held = held }
 }
 
 // NewService returns the Service over its parts, which tells the time
@@ -342,11 +357,15 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	defer s.deciding.Unlock()
 
 	m := s.message(d.Kind, sender.ID, recipient.ID, d.Body, d.RepliedTo)
+	if d.ID != "" {
+		m.ID, m.Chain = d.ID, d.ID
+	}
 	m.Uploads, m.Automation = uploads, d.Automation
 	m.Card, m.CardNote = d.Card, d.CardNote
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
 	m.ByItself = d.Again == "" && (d.ByItself || d.Automation != "")
 	m.Marks, m.StatusOnly = d.Marks, d.StatusOnly
+	m.Wake = d.Wake
 	if m.Outside != "" {
 		m.Marks |= MarkOutside
 	}
@@ -423,7 +442,7 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Again: d.Again,
 		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote,
-		Marks: first.Marks,
+		Marks: first.Marks, Wake: first.Wake,
 	}, nil
 }
 
@@ -692,10 +711,16 @@ func (s *service) quoting(ctx context.Context, m Message) (string, error) {
 // input is a task's input: who sent the message, the message, and how
 // much mail is unread. Only the owner's chat wakes a bot, so the message
 // is the owner's, the instruction the task is for.
+// lineSender names who a wake's line is from, which no one wrote.
+const lineSender = "garam"
+
 func input(sender, body string, unread int) string {
 	who := "a bot"
-	if sender == participant.OwnerID {
+	switch sender {
+	case participant.OwnerID:
 		who = "the owner"
+	case lineSender:
+		who = "not the owner"
 	}
 	text := fmt.Sprintf("From: %s (%s)\n\n%s", sender, who, body)
 	if unread == 0 {

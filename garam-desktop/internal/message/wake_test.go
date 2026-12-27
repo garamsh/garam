@@ -296,8 +296,8 @@ func TestWoken_IsTrueOfAWakesTaskAlone(t *testing.T) {
 func (h *hub) limited(t *testing.T) []string {
 	t.Helper()
 	var bots []string
-	require.NoError(t, h.TellLimited(t.Context(), func(bot string) error {
-		bots = append(bots, bot)
+	require.NoError(t, h.TellLimited(t.Context(), func(l message.Limited) error {
+		bots = append(bots, l.Bot)
 		return nil
 	}))
 	return bots

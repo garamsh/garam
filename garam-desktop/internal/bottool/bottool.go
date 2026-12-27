@@ -86,7 +86,8 @@ type Messages interface {
 	// in a task, which may wake whom it goes to.
 	Origin(ctx context.Context, bot, task string) (message.Origin, error)
 	Happened(ctx context.Context, from, to, page string, o message.Origin) error
-	Seen(ctx context.Context, bot, page string) error
+	Seen(ctx context.Context, bot, page string, upTo int64) error
+	Changes(ctx context.Context) (int64, error)
 	Woken(ctx context.Context, bot, task string) (bool, error)
 }
 

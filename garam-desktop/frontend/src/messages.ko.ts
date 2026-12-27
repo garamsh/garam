@@ -127,6 +127,7 @@ export const ko: Record<Word, string> = {
   "aiAccounts.retry": "다시 시도",
   "aiAccounts.openRecords": "옮기지 못한 기록 폴더 열기",
   "aiAccounts.openRecordsFailed": "폴더를 열지 못했습니다.",
+  "transcript.notBegun": "시작하지 않음",
   "transcript.automationOnLogin":
     "봇이 이제 로그인으로 돌아 자동화를 멈췄습니다",
   "transcript.woke": "{names}의 {what}를 보고 시작했습니다",
@@ -158,7 +159,7 @@ export const ko: Record<Word, string> = {
     "이 봇은 이 PC의 {engine} 계정으로 일합니다. 아직 로그인하지 않았다면 설정의 AI 계정에서 로그인하세요.",
   "newBot.openAccounts": "AI 계정 열기",
   "newBot.runsOnKey":
-    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. 모델을 고른 뒤 설정의 비밀 값에서 그 모델의 키를 봇에게 주세요. opencode의 무료 모델은 키가 없어도 됩니다.",
+    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. opencode의 무료 모델은 키가 없어도 됩니다.",
   "newBot.engineLogin":
     "이 봇은 직접 쓰실 때와 같은 이 PC의 {engine} 로그인을 씁니다. 아직 로그인하지 않았다면 이 PC에서 “{command}”를 실행하세요.",
   "settings.permissions": "권한",

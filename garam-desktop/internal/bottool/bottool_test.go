@@ -172,7 +172,8 @@ func (m *messages) Happened(_ context.Context, from, to, page string, _ message.
 	return nil
 }
 
-func (m *messages) Seen(context.Context, string, string) error { return nil }
+func (m *messages) Seen(context.Context, string, string, int64) error { return nil }
+func (m *messages) Changes(context.Context) (int64, error)            { return 0, nil }
 
 func (m *messages) Inbox(context.Context, string) ([]message.Mail, error) { return m.inbox, nil }
 

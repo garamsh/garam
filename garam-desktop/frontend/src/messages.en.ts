@@ -127,6 +127,7 @@ export const en = {
   "aiAccounts.retry": "Try again",
   "aiAccounts.openRecords": "Open the records that could not be moved",
   "aiAccounts.openRecordsFailed": "Could not open the folder.",
+  "transcript.notBegun": "Not started",
   "transcript.automationOnLogin":
     "Stopped: the bot runs on a login now, and an automation needs an API key",
   "transcript.woke": "Started on seeing {what} from {names}",
@@ -158,7 +159,7 @@ export const en = {
     "This bot works on this PC’s {engine} account. If you have not signed in yet, sign in under AI accounts in Settings.",
   "newBot.openAccounts": "Open AI accounts",
   "newBot.runsOnKey":
-    "{engine} runs on a model key, not on your login. Choose a model, then give the bot that model’s key under Secrets in Settings. The free models of opencode need no key.",
+    "{engine} runs on a model key, not on your login. The free models of opencode need no key.",
   "newBot.engineLogin":
     "This bot uses this PC’s own {engine} login, as you use it yourself. If you have not signed in yet, run “{command}” on this PC.",
   "settings.permissions": "Permissions",

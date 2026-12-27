@@ -152,6 +152,14 @@ func chatWords(t Tongue, sender string, replied bool) (title, body string) {
 	return sender + " wrote to you", "Open garam to read it."
 }
 
+// failingWords words the wakes of bot that keep failing.
+func failingWords(t Tongue, bot string) (title, body string) {
+	if t == Korean {
+		return bot + "을(를) 깨우는 일이 계속 실패합니다", "점점 늦춰 다시 깨웁니다. 메시지는 남아 있습니다."
+	}
+	return "Waking " + bot + " keeps failing", "It is woken again, less and less often. The messages are kept."
+}
+
 // limitedWords words the limit that holds back bot's wakes.
 func limitedWords(t Tongue, bot string) (title, body string) {
 	if t == Korean {

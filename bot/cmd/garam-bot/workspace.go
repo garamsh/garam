@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -32,7 +33,7 @@ func newWorkspaceCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return serveWorkspace(cmd.Context(), cfg)
+			return serveWorkspace(cmd.Context(), cfg, cmd.OutOrStdout())
 		},
 	}
 	config.AddSharedFlags(cmd.PersistentFlags())
@@ -50,8 +51,8 @@ func newWorkspaceCommand() *cobra.Command {
 // binds only, the same fail-closed posture as the gateway (ADR 0008):
 // an unauthenticated listener is a remote shell into the workspace, and
 // a non-loopback addr fails startup.
-func serveWorkspace(ctx context.Context, cfg config.WorkspaceConfig) error {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+func serveWorkspace(ctx context.Context, cfg config.WorkspaceConfig, logs io.Writer) error {
+	logger := slog.New(slog.NewJSONHandler(logs, nil))
 	slog.SetDefault(logger)
 
 	if !config.IsLoopbackAddr(cfg.Addr) {

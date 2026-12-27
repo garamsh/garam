@@ -11,6 +11,7 @@ import {
   type PageCursor,
   refusalOf,
 } from "../port/port";
+import { composing } from "../editor/composing";
 import { canEdit } from "../tree/tree";
 import { type Draft, draftOf, putBack } from "./draft";
 import type { SaveState } from "./header";
@@ -21,6 +22,13 @@ import {
   rebase,
   sameLines,
 } from "./rebase";
+import {
+  SAVE_PAUSE,
+  SAVE_TOGETHER,
+  SAVE_WITHIN,
+  SAVING_AFTER,
+  typing,
+} from "./save-rhythm";
 
 export type { Change } from "./rebase";
 
@@ -58,6 +66,14 @@ interface Session {
   // The writing that goes on now, and the try to write again.
   running: Promise<void> | null;
   trying: Promise<void> | null;
+  // Typing waits for the pause `quiet`, and for `cap` since `since` at
+  // the longest; while `hurry` what is written next goes at once.
+  quiet?: ReturnType<typeof setTimeout>;
+  cap?: ReturnType<typeof setTimeout>;
+  since?: number;
+  hurry: boolean;
+  // Someone else has their caret in the page.
+  together: boolean;
   // Where the person asked to go, until what they wrote is kept, they
   // write on or they say to stay.
   leaving: { go: () => void } | null;
@@ -113,6 +129,8 @@ const opened = (id: string): Session => ({
   found: null,
   running: null,
   trying: null,
+  hurry: false,
+  together: false,
   leaving: null,
   taken: false,
   gone: false,
@@ -348,8 +366,16 @@ export function lose(port: CoworkPort, id: string) {
   leftOn(port).delete(id);
 }
 
+// Nothing of the session waits for a pause any more.
+const settled = (s: Session) => {
+  clearTimeout(s.quiet);
+  clearTimeout(s.cap);
+  s.quiet = s.cap = s.since = undefined;
+};
+
 // Ends an opening: nothing of it is written or counted as unwritten.
 const forsake = (s: Session) => {
+  settled(s);
   s.taken = true;
   s.held = false;
   s.base = s.latest = null;
@@ -411,6 +437,10 @@ export async function noteAll(port: CoworkPort): Promise<boolean> {
   await Promise.all(owing.map((s) => note(port, s)));
   return owing.every((s) => s.kept === "kept" && !s.held && !s.gone);
 }
+
+// Whether the element is a line of a page, or within one.
+const inLine = (of: EventTarget | null) =>
+  of instanceof Element && !!of.closest('[contenteditable="true"]');
 
 // How long leaving a page, or closing the app, waits for its last write.
 const LEAVE_WAIT = 3000;
@@ -480,7 +510,9 @@ export function usePage(port: CoworkPort, id: string) {
     if (ses.current === s) setPage(next);
   }, []);
   const say = useCallback((s: Session, state: SaveState) => {
-    if (ses.current === s) setSave(state);
+    if (ses.current !== s) return;
+    // What is said to be going on is said until it is over.
+    setSave((was) => (was === "saving" && state === "waiting" ? was : state));
   }, []);
 
   // Takes the page `fresh` as the base of the change still to be kept,
@@ -514,12 +546,21 @@ export function usePage(port: CoworkPort, id: string) {
 
   const send = useCallback(
     async (s: Session) => {
-      while (s.pending && s.latest && !s.failed && !s.found && !s.taken) {
+      while (
+        s.pending &&
+        !s.quiet &&
+        s.latest &&
+        !s.failed &&
+        !s.found &&
+        !s.taken
+      ) {
         const change = s.pending;
         const sent = s.latest;
         s.pending = null;
         s.out = change;
-        say(s, "saving");
+        s.hurry = false;
+        say(s, "waiting");
+        const slow = setTimeout(() => say(s, "saving"), SAVING_AFTER);
         void note(port, s);
         try {
           const next = await port
@@ -551,11 +592,13 @@ export function usePage(port: CoworkPort, id: string) {
           s.arrived = null;
           if (fresh) settle(s, was, fresh);
           else void note(port, s);
+        } finally {
+          clearTimeout(slow);
         }
       }
       if (s.found) return;
       if (s.failed && !s.pending) s.failed = null;
-      say(s, s.failed ?? "saved");
+      say(s, s.failed ?? (s.pending ? "waiting" : "saved"));
     },
     [port, say, settle],
   );
@@ -573,14 +616,26 @@ export function usePage(port: CoworkPort, id: string) {
   const heard = useCallback(
     (s: Session, next: Page) => {
       if (ses.current !== s) return;
-      // The person's own writing is ahead of what the server says until
-      // it has been kept.
-      if (unkept(s)) {
-        s.missed = true;
-        return;
-      }
-      if (s.latest && next.version < s.latest.version) return;
-      settle(s, null, next);
+      const take = () => {
+        // A write that is out is over the page as it was, and its
+        // answer says what of it is left to put onto this one.
+        if (s.running || s.out || s.found || s.failed) {
+          if (unkept(s)) {
+            s.missed = true;
+            return;
+          }
+        }
+        if (s.latest && next.version < s.latest.version) return;
+        const was = unkept(s);
+        // Where both changed one thing, the person is not stopped while
+        // they type: the write that follows asks them.
+        if (was && rebase(was.base, was.change, next).conflict) return;
+        settle(s, was, next);
+      };
+      // What waits to be sent takes it in once the character being
+      // composed is in its line.
+      if (unkept(s)) composing.after(next, take);
+      else take();
     },
     [settle],
   );
@@ -599,13 +654,15 @@ export function usePage(port: CoworkPort, id: string) {
     [port, heard],
   );
 
-  const flush = useCallback(
+  // Sends what is due, one write after the other.
+  const start = useCallback(
     (s: Session): Promise<void> => {
       if (s.failed || s.found) return Promise.resolve();
       s.running ??= send(s).then(() => {
         s.running = null;
         // Written after the last answer and before this.
-        if (s.pending && !s.failed && !s.found && !s.taken) return flush(s);
+        if (s.pending && !s.quiet && !s.failed && !s.found && !s.taken)
+          return start(s);
         if (ses.current !== s) park(port, s);
         else if (!unkept(s)) {
           catchUp(s);
@@ -617,6 +674,41 @@ export function usePage(port: CoworkPort, id: string) {
       return s.running;
     },
     [port, send, depart, catchUp],
+  );
+
+  // Sends all that is written now, waiting for no pause.
+  const flush = useCallback(
+    (s: Session): Promise<void> => {
+      settled(s);
+      if (s.failed || s.found) return Promise.resolve();
+      s.hurry = !!s.pending;
+      return start(s);
+    },
+    [start],
+  );
+
+  // Leaves what was typed to be sent at the next pause, which a
+  // character being composed puts off, or once it has waited long
+  // enough, which it does not: what is finished goes then.
+  const hold = useCallback(
+    (s: Session) => {
+      if (s.failed || s.found || s.hurry) return;
+      const pause = s.together ? SAVE_TOGETHER : SAVE_PAUSE;
+      const within = s.together ? SAVE_TOGETHER : SAVE_WITHIN;
+      const due = () => {
+        // Sent meanwhile.
+        if (!s.quiet) return;
+        settled(s);
+        void start(s);
+      };
+      s.since ??= Date.now();
+      clearTimeout(s.quiet);
+      clearTimeout(s.cap);
+      s.quiet = setTimeout(() => composing.after(s, due), pause);
+      s.cap = setTimeout(due, Math.max(0, s.since + within - Date.now()));
+      say(s, "waiting");
+    },
+    [start, say],
   );
 
   // Sends again what the port would not keep, over the page as it is
@@ -661,10 +753,12 @@ export function usePage(port: CoworkPort, id: string) {
       if (!s.latest) return;
       const made = typeof change === "function" ? change(s.latest) : change;
       if (nothing(made)) return;
+      const typed = typing(s.latest, made);
       show(s, applied(s.latest, made));
       if (s.found) s.found.typed = { ...s.found.typed, ...made };
       else s.pending = { ...s.pending, ...made };
       noteSoon(port, s);
+      return typed;
     },
     [port, show],
   );
@@ -795,6 +889,7 @@ export function usePage(port: CoworkPort, id: string) {
             setFault({ id, error });
           },
           (cursors, body) => {
+            s.together = cursors.length > 0;
             if (ses.current === s) setCursors({ id, cursors, body });
           },
         );
@@ -817,8 +912,10 @@ export function usePage(port: CoworkPort, id: string) {
       watch.close();
       setCursors(null);
       setLeaving(null);
-      // A write still out goes on. What is not kept waits with the port,
-      // and one that was refused is tried once more behind the next page.
+      // A write still out goes on, and what waits for a pause goes now.
+      // What is not kept waits with the port, and one that was refused
+      // is tried once more behind the next page.
+      if (s.pending && !s.taken) void flush(s);
       park(port, s);
       screensOf(port).delete(s);
       if (s.failed && !s.taken) void again(s);
@@ -826,22 +923,55 @@ export function usePage(port: CoworkPort, id: string) {
   }, [port, id, opening, settle, flush, again, heard, restore, bring]);
 
   useEffect(() => {
+    // What waits for a pause goes before the window may.
+    const now = () => {
+      for (const s of sessionsOf(port)) if (s.pending) void flush(s);
+    };
     const warn = (e: BeforeUnloadEvent) => {
+      now();
       if ((ses.current && owes(ses.current)) || leftOn(port).size)
         e.preventDefault();
     };
     // A hidden tab may be the last this page sees of the machine.
     const hidden = () => {
-      if (document.visibilityState === "hidden")
-        for (const s of sessionsOf(port)) void note(port, s);
+      if (document.visibilityState !== "hidden") return;
+      now();
+      for (const s of sessionsOf(port)) void note(port, s);
+    };
+    const save = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      // By the key too, for a layout that types no Latin letter.
+      if (e.key.toLowerCase() !== "s" && e.code !== "KeyS") return;
+      e.preventDefault();
+      const s = ses.current;
+      if (s) void s.keep?.();
+    };
+    // The focus leaving the lines, for a menu that signs out say, is the
+    // person done with them. Where it goes is known once it got there.
+    let left: ReturnType<typeof setTimeout> | undefined;
+    const out = (e: FocusEvent) => {
+      if (!inLine(e.target)) return;
+      clearTimeout(left);
+      left = setTimeout(() => {
+        if (!inLine(document.activeElement)) now();
+      });
     };
     addEventListener("beforeunload", warn);
+    addEventListener("focusout", out);
+    addEventListener("blur", now);
+    addEventListener("pagehide", now);
+    addEventListener("keydown", save);
     document.addEventListener("visibilitychange", hidden);
     return () => {
+      clearTimeout(left);
       removeEventListener("beforeunload", warn);
+      removeEventListener("focusout", out);
+      removeEventListener("blur", now);
+      removeEventListener("pagehide", now);
+      removeEventListener("keydown", save);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [port]);
+  }, [port, flush]);
 
   // A change made from the page is made from it as it is now, which a
   // screen may not have drawn yet.
@@ -853,10 +983,12 @@ export function usePage(port: CoworkPort, id: string) {
         s.leaving = null;
         setLeaving(null);
       }
-      put(s, change);
-      if (!s.found) void flush(s);
+      const typed = put(s, change);
+      if (s.found) return;
+      if (typed) hold(s);
+      else void flush(s);
     },
-    [flush, put],
+    [flush, hold, put],
   );
 
   // Which of the two the person keeps where their change met another's.
@@ -924,6 +1056,7 @@ export function usePage(port: CoworkPort, id: string) {
       const s = ses.current;
       if (!s) throw new NotSaved();
       if (s.failed) await again(s);
+      else await flush(s);
       while (s.running) await s.running;
       if (unkept(s)) throw new NotSaved();
       const done = work().then((page) => {

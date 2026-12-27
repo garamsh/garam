@@ -244,3 +244,40 @@ func bounded(t *testing.T) context.Context {
 	t.Cleanup(cancel)
 	return ctx
 }
+
+// A sign-in for one person keeps nothing of another's, and theirs ends
+// the session that was there.
+func TestCompleteAs_KeepsThatPersonsSignInAlone(t *testing.T) {
+	issuer := issuertest.New()
+	loggedOut := 0
+	s, srv := nativeSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/auth/logout" {
+			loggedOut++
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		issuer.ServeHTTP(w, r)
+	}))
+	signIn := func(person string) error {
+		a, err := s.AuthorizeAgain(t.Context())
+		require.NoError(t, err)
+		_, err = issuertest.Approve(srv.Client(), a.URL)
+		require.NoError(t, err)
+		return s.CompleteAs(bounded(t), a, person)
+	}
+	require.NoError(t, signIn(issuertest.Subject))
+	first, err := s.Bearer(t.Context())
+	require.NoError(t, err)
+
+	require.ErrorIs(t, signIn("grn:user/eve"), session.ErrOtherPerson)
+	still, err := s.Bearer(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, first, still)
+	assert.Zero(t, loggedOut)
+
+	require.NoError(t, signIn(issuertest.Subject))
+	next, err := s.Bearer(t.Context())
+	require.NoError(t, err)
+	assert.NotEqual(t, first, next)
+	assert.Equal(t, 1, loggedOut)
+}

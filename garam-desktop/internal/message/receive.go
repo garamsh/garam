@@ -2,6 +2,7 @@ package message
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -36,5 +37,26 @@ func (s *service) Receive(ctx context.Context, bot, correspondent, body, standin
 	// Only an organization's carrier brings mail here.
 	m.Standing, m.ForOrganization = standingOf(standing), true
 	m.Marks = MarkOutside
+	// It wakes nobody, so the owner is told (ADR-0450 decision 27), and
+	// is kept with the message: a carrier brings again what failed.
+	m.Untold = true
 	return m, s.repository.Add(ctx, m, "")
+}
+
+// Unwoken is another person's message to a bot, which woke nobody.
+type Unwoken struct {
+	Bot, Sender string
+}
+
+// TellUnwoken implements Service.
+func (s *service) TellUnwoken(ctx context.Context, tell func(Unwoken) error) error {
+	all, err := s.repository.ClaimUntold(ctx)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, u := range all {
+		failed = append(failed, tell(u))
+	}
+	return errors.Join(failed...)
 }

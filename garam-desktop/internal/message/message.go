@@ -144,6 +144,9 @@ type Message struct {
 	// the hour allows. It stands held until then, and is not for the
 	// owner to decide. Set on what Send answers alone.
 	Waits bool `json:"-"`
+	// Untold says the owner is to be told that the message woke nobody.
+	// Set on what Receive keeps alone.
+	Untold bool `json:"-"`
 	// Wake says the message is garam's line that something waits for the
 	// bot: a turn of its chat that no one wrote (ADR-0450 decision 6).
 	Wake bool `json:"-"`

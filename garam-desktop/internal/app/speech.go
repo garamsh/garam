@@ -160,6 +160,14 @@ func failingWords(t Tongue, bot string) (title, body string) {
 	return "Waking " + bot + " keeps failing", "It is woken again, less and less often. The messages are kept."
 }
 
+// unwokenWords words a message of sender's to bot, which woke nobody.
+func unwokenWords(t Tongue, bot, sender string) (title, body string) {
+	if t == Korean {
+		return sender + "의 메시지가 " + bot + "에게 왔습니다", "다른 사람의 메시지로는 깨우지 않습니다. 받은함에 남아 있습니다."
+	}
+	return "A message from " + sender + " for " + bot, "Another person's message wakes no bot. It is kept in the Inbox."
+}
+
 // limitedWords words the limit that holds back bot's wakes.
 func limitedWords(t Tongue, bot string) (title, body string) {
 	if t == Korean {

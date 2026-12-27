@@ -1163,6 +1163,10 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     given the connector or the thing cannot be read. A token renewed
     as the app closes is still kept, and the closing waits at most 15
     seconds for the sweep.
+  - Another person's message, which the organization's carrier brings,
+    wakes nobody: it stays in the Inbox, and the owner is told of it by
+    a notification, once for what came from one person to one bot since
+    the last telling (decision 27).
   - The wake is a chat in the owner's chat with the bot that carries
     how many messages and task changes came and from whom, a turn of
     that conversation and not the owner's word: the turn and a later

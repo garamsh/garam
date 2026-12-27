@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and
@@ -16,7 +18,7 @@ val uploadKey = !keystore.isNullOrEmpty() && !keystorePassword.isNullOrEmpty()
 // one of the Dart defines (lib/devices/remote_build.dart).
 val remoteUse = (findProperty("dart-defines") as String?)
     ?.split(",")
-    ?.any { String(java.util.Base64.getDecoder().decode(it)) == "GARAM_REMOTE=true" } == true
+    ?.any { String(Base64.getDecoder().decode(it)) == "GARAM_REMOTE=true" } == true
 
 android {
     namespace = "sh.garam.mobile"

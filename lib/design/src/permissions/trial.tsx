@@ -419,6 +419,8 @@ export function Trial({
   const explained =
     shown.some((row) => row.rules) ||
     (draft !== undefined && shown.some((row) => row.now !== row.applied));
+  // A permission a bot's owner is answered too has two rows.
+  const permissions = new Set(shown.map((row) => row.key.split("\n")[0])).size;
   const run = async () => {
     if (chosen.length === 0) return;
     setPending(true);
@@ -529,7 +531,7 @@ export function Trial({
               <caption className="pb-2 text-left font-semibold">
                 {`${who.name}, ${where.name}`}
                 <span className="ml-2 font-normal text-muted-foreground">
-                  {t("rules.try.count", { count: String(shown.length) })}
+                  {t("rules.try.count", { count: String(permissions) })}
                 </span>
               </caption>
               <thead className="bg-muted/40 text-muted-foreground">

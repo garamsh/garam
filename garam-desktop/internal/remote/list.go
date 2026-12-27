@@ -301,7 +301,10 @@ func (s *service) newest(ctx context.Context) (device, error) {
 	if err != nil {
 		return device{}, err
 	}
-	return d, s.catchUp(ctx, &d)
+	if err := s.catchUp(ctx, &d); err != nil {
+		return device{}, err
+	}
+	return d, nil
 }
 
 func (s *service) catchUp(ctx context.Context, d *device) error {

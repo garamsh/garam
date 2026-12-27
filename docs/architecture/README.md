@@ -3231,7 +3231,7 @@ ADRs:
   the phone app; the devices sign their own list, seal every word for
   each other and garam carries it unread; the phone's Home is a view of
   the PC's Inbox and states; supersedes 0417 in part (decision
-  10); superseded in part by 0457 and 0459; accepted, not built
+  10); superseded in part by 0457 and 0459; accepted, built in part
 - [0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
   — on a PC, a name a bot's HTTP secret or service goes to is reached at
   a public address or at one inside a network that the owner confirmed
@@ -3297,4 +3297,4 @@ ADRs:
   — what an owner's devices exchange is fixed in the public spec
   `specs/remote-devices/`, as one form of JSON; a third class of
   envelope holds the newest alone; supersedes 0447 and 0457 in part;
-  accepted, not built
+  accepted, built in part

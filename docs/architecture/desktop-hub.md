@@ -238,6 +238,42 @@ The app around them is [desktop-app.md](./desktop-app.md).
   standing grant and revokes and changes none. It lists the groups and
   creates one, under Settings and from the picker of a product's
   manager or a process's owner, and changes and removes none.
+- `internal/remote/` makes this PC one of its owner's devices
+  ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)),
+  over the format in `lib/remote/`, with its rows in `sqlite/`, its
+  Secret Service code in `keyring/` and garam reached by
+  `internal/account/`. The app does not start it yet, so nothing is
+  asked of garam and no key is made. Where remote use is off it asks
+  nothing either.
+  - **The three private keys are in the keyring alone,** under
+    `remote-device/<folder>/`. `hub.db` names the folder before a key is
+    made, so no key is left that nothing names, and holds only what
+    garam holds too: the list, the key documents and the leavings. A
+    key is read back before anyone is told of it. With no keyring, or a
+    locked one the person does not open, remote use is not turned on.
+  - **The approval key is read only after the person confirmed** what
+    is signed with it, and nothing is signed where the list changed
+    meanwhile. An entry counts once it is in the list garam gives out.
+  - **The list is followed before anything else of a connection.** One
+    that parted from what this PC took stops remote use, also after a
+    restart, until the person goes on or forgets the list. An older one
+    is refused. Where the list no longer names this PC, its keys are
+    deleted.
+  - **The receiving key changes after 7 days** and the old one is
+    deleted 8 days after a newer took its place. A PC that finds a key
+    document of its own that it does not know takes itself for an
+    earlier copy and stops asking.
+  - **An approval is one of the format's two ways.** The numbers typed
+    wrong are counted in `hub.db` before the person learns the answer.
+    A PC has no camera, so it takes part in the QR way only as the one
+    that shows the code.
+  - **One connection is kept** and opened again after 1 to 30 seconds
+    and a random part, after 15 minutes where garam has nothing for this
+    PC, and not before the person does something where only they can
+    change it.
+  - A test holds that the package reaches none of those that hold a
+    login ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
+    §What keeps a login on its PC).
 - `internal/automation/` holds the owner's automations, each a
   resource with a spec and a status (ADR-0320): `filestore/` keeps
   each as `automations/<id>.md` beside `hub.db`, the spec in a head of

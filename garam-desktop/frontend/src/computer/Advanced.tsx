@@ -8,6 +8,7 @@ import {
 
 import { DaemonSection } from "./DaemonSection";
 import { useFormat, useT } from "../i18n";
+import { message } from "../lib/message";
 import { LeftFolders } from "./LeftFolders";
 import type { Core } from "../core/place";
 import type { Word } from "../messages.en";
@@ -79,7 +80,9 @@ export function Advanced({
                   {status && <p role="status">{status}</p>}
                   {checked?.state === "failed" && (
                     <p role="alert" className="text-xs text-danger">
-                      {t("advanced.checkFailed", { reason: checked.reason })}
+                      {t("advanced.checkFailed", {
+                        reason: message(checked.reason, t),
+                      })}
                     </p>
                   )}
                 </div>
@@ -151,7 +154,7 @@ function WentBackRow({
             {back.again && <p>{t(again)}</p>}
             {back.failed && (
               <p role="alert" className="text-danger">
-                {t("update.failed", { reason: back.failed })}
+                {t("update.failed", { reason: message(back.failed, t) })}
               </p>
             )}
           </>
@@ -181,7 +184,7 @@ function Brought() {
   if (prepared.state === "failed")
     return (
       <p role="alert" className="text-danger">
-        {t("update.failed", { reason: prepared.reason })}
+        {t("update.failed", { reason: message(prepared.reason, t) })}
       </p>
     );
   const { update } = prepared;

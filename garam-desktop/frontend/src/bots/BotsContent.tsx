@@ -4,6 +4,7 @@ import { Skeleton } from "@garam/design/ui/skeleton";
 import { NotAdmitted, ServiceDown, Unsupported } from "../computer/PlaceState";
 import type { Core } from "../core/place";
 import { useT } from "../i18n";
+import { message } from "../lib/message";
 import type { Undoable } from "../components/Toast";
 import { BotList } from "./BotList";
 import type { BotSkillsSource } from "../skills/botSkills";
@@ -36,7 +37,7 @@ export function BotsContent({
 }) {
   const t = useT();
   if (blocked) {
-    const again = { retry, busy, detail: blocked.detail };
+    const again = { retry, busy, detail: message(blocked.detail, t) };
     if (blocked.state === "down") return <ServiceDown {...again} core={core} />;
     if (blocked.state === "notAdmitted")
       return (

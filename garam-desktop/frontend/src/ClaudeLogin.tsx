@@ -11,7 +11,7 @@ import {
 } from "react";
 
 import { CONSOLE, DEFAULT_ACCOUNT, methodOf, NEW_ACCOUNT } from "./accounts";
-import { ClaudeInstall } from "./ClaudeInstall";
+import { EngineInstall } from "./EngineInstall";
 import { CloudComing } from "./CloudComing";
 import { useT } from "./i18n";
 import { message } from "./message";
@@ -248,7 +248,7 @@ export function ClaudeLogin({
   if (login?.state === "notInstalled") {
     return (
       <Frame>
-        <ClaudeInstall
+        <EngineInstall
           openLink={core.openLink}
           about={t("claude.notInstalled")}
           onCheck={() => read().then(checked)}

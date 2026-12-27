@@ -4,6 +4,7 @@ import type { Word } from "./messages.en";
 import type {
   AccountsAnswer,
   CloudAccount,
+  Engine,
   EngineAccount,
   LoginSession,
 } from "./place";
@@ -175,6 +176,8 @@ export interface SigningIn {
   wrong: boolean;
   // The sign-in did not happen, for a reason that is not a code.
   failed: boolean;
+  // It failed for want of the engine on this PC.
+  notInstalled?: boolean;
   // The code did not reach the session.
   unsent?: boolean;
   // A wrong code's session is being replaced, so its address is stale.
@@ -215,3 +218,10 @@ export const AccountsContext = createContext<Accounts>({
 });
 
 export const useAccounts = () => useContext(AccountsContext);
+
+// An engine the catalog names no host for is one no bot is made on yet:
+// a bot given no sites could reach no model on it (garam#2635). null is
+// an engine the catalog lacks, of which nothing is known.
+export function unready(engine: Engine): boolean {
+  return engine.hosts?.length === 0;
+}

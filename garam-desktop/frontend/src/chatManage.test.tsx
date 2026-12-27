@@ -308,6 +308,8 @@ const signedOut: Partial<Core> = {
       hosts: null,
       models: [],
       keylessKnown: false,
+      missing: [],
+      elsewhere: false,
     },
   ],
 };

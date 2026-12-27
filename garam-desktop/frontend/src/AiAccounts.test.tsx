@@ -21,6 +21,7 @@ import { ENGINES, type ShownAccount } from "./accounts";
 import { LanguageProvider } from "./i18n";
 import { AccountsProvider, SignInNeeded } from "./SignIns";
 import { stubCore } from "./stubCore";
+import { catalog } from "./stubSettings";
 import { Transcript } from "./Transcript";
 
 beforeEach(() => {
@@ -1403,4 +1404,101 @@ test("Claude's sign-in offers no code in its place", async () => {
   expect(
     screen.queryByRole("button", { name: "Use a code instead" }),
   ).toBeNull();
+});
+
+// The catalog of a PC whose Codex lacks these commands.
+const lacking = (missing: string[], elsewhere = false) =>
+  catalog.map((each) =>
+    each.id === "codex"
+      ? { ...each, installed: missing.length === 0, missing, elsewhere }
+      : each,
+  );
+const signedOutOfCodex = (over: Partial<Core>) =>
+  core([], {
+    listAccounts: async (harness: string) =>
+      harness === "codex" ? read([account({ state: "missing" })]) : none,
+    ...over,
+  });
+
+test.each([
+  [
+    ["codex", "codex-acp"],
+    false,
+    "Codex isn’t installed on this PC.",
+    "sudo npm install -g @openai/codex @agentclientprotocol/codex-acp",
+  ],
+  [
+    ["codex-acp"],
+    false,
+    "Codex isn’t installed on this PC.",
+    "sudo npm install -g @agentclientprotocol/codex-acp",
+  ],
+  [
+    ["codex", "codex-acp"],
+    true,
+    "Codex isn’t where garam’s bots can use it on this PC.",
+    "sudo npm install -g @openai/codex @agentclientprotocol/codex-acp",
+  ],
+])(
+  "shows how to install what of Codex is lacked (%j, elsewhere %s)",
+  async (missing, elsewhere, about, command) => {
+    await show(
+      signedOutOfCodex({ engines: async () => lacking(missing, elsewhere) }),
+    );
+
+    expect(screen.getByText(about)).toBeDefined();
+    expect(screen.getByText(command)).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+  },
+);
+
+test("offers Codex's sign-in once it is installed, without what one said before", async () => {
+  let missing: string[] = [];
+  const one = signedOutOfCodex({
+    engines: async () => lacking(missing),
+    startAccountLogin: async () => {
+      throw new Error("500");
+    },
+  });
+  const page = (key: string) => (
+    <AccountsProvider core={one}>
+      <AiAccounts key={key} core={one} />
+    </AccountsProvider>
+  );
+  const { rerender } = render(page("first"));
+  await act(async () => {});
+  await click("Sign in");
+  expect(screen.getByRole("alert")).toBeDefined();
+  // Removed since: the page opened again says so.
+  missing = ["codex"];
+  rerender(page("again"));
+  await act(async () => {});
+
+  missing = [];
+  await click("Check again");
+
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("says a sign-in failed for want of Codex on this PC", async () => {
+  await show(
+    signedOutOfCodex({
+      startAccountLogin: async () => ({
+        state: LoginState.LoginRead,
+        detail: "",
+        login: {
+          harness: "codex",
+          state: "notInstalled",
+          session: { id: "s1", state: "failed" },
+        } as never,
+      }),
+    }),
+  );
+
+  await click("Sign in");
+
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Codex isn’t installed on this PC.",
+  );
 });

@@ -188,6 +188,7 @@ export function AccountsProvider({
               older,
               session,
               failed: answer.state !== "read" || session?.state === "failed",
+              notInstalled: answer.login?.state === "notInstalled",
             });
             // A new address after a wrong code waits for the person to
             // ask for it.
@@ -246,6 +247,7 @@ export function AccountsProvider({
           ...current,
           session,
           failed: !RUNNING.includes(session.state),
+          notInstalled: answer.login?.state === "notInstalled",
         });
         // A session that took a while to show its address opens it once
         // it does.
@@ -524,19 +526,21 @@ export function SignInStep({
         <div className="flex items-center gap-2">
           {(wrong || failed || unsent) && (
             <p role="alert" className="text-sm text-destructive">
-              {t(
-                one.older
-                  ? "aiAccounts.consoleOlder"
-                  : failed
-                    ? session?.state === "expired"
-                      ? "claude.timedOut"
-                      : session?.reason === "unsupported"
-                        ? "aiAccounts.signInUnsupported"
-                        : "aiAccounts.signInFailed"
-                    : unsent
-                      ? "aiAccounts.codeNotSent"
-                      : "aiAccounts.wrongCode",
-              )}
+              {failed && one.notInstalled
+                ? t("engine.missingHere", { engine: engineName(harness) })
+                : t(
+                    one.older
+                      ? "aiAccounts.consoleOlder"
+                      : failed
+                        ? session?.state === "expired"
+                          ? "claude.timedOut"
+                          : session?.reason === "unsupported"
+                            ? "aiAccounts.signInUnsupported"
+                            : "aiAccounts.signInFailed"
+                        : unsent
+                          ? "aiAccounts.codeNotSent"
+                          : "aiAccounts.wrongCode",
+                  )}
             </p>
           )}
           {!waits && giveUp}

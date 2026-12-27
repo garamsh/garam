@@ -337,7 +337,12 @@ export const settingsEn = {
   "model.free":
     "This model is free and needs no key. Its provider may use what is said with it to improve the model.",
   "engine.notInstalled": "not installed",
+  "engine.missingHere": "{engine} isn’t installed on this PC.",
+  "engine.elsewhere":
+    "{engine} isn’t where garam’s bots can use it on this PC.",
+  "engine.unusable": "bots can’t use it",
   "engine.notSignedIn": "not signed in",
+  "engine.preparing": "not ready yet",
   "engine.unreadable": "Couldn’t read the engine: {reason}",
   "engine.changeFailed": "Couldn’t change the engine: {reason}",
   "engine.label": "Engine",

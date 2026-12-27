@@ -12,14 +12,17 @@ import {
   type Engine,
   SignInKind,
 } from "./place";
-import { SIGNS_IN } from "./accounts";
+import { SIGNS_IN, unready } from "./accounts";
 
 // The owner of the place's own Bot, the one the app may write.
 const OWN = "cluster";
 
 // What an engine of the catalog still lacks before a bot can run on it.
 function lack(engine: Engine, signedIn: boolean): Word | "" {
-  if (!engine.installed) return "engine.notInstalled";
+  if (unready(engine)) return "engine.preparing";
+  if (!engine.installed) {
+    return engine.elsewhere ? "engine.unusable" : "engine.notInstalled";
+  }
   if (engine.signIn.kind === SignInKind.SignInPlace && !signedIn) {
     return "engine.notSignedIn";
   }
@@ -27,7 +30,7 @@ function lack(engine: Engine, signedIn: boolean): Word | "" {
 }
 
 // The engine a bot runs on, and the choice of another among the core's
-// catalog, those this PC can run. With nothing else to pick, it is only
+// catalog, those this PC can run and a bot can be made on. With nothing else to pick, it is only
 // shown. A change restarts the bot, so it is asked about first.
 export function EngineSetting({
   core,
@@ -105,6 +108,8 @@ export function EngineSetting({
             company: "",
             command: "",
             installed: false,
+            missing: [],
+            elsewhere: false,
             signIn: { kind: SignInKind.$zero, command: "" },
             hosts: null,
             models: [],
@@ -117,6 +122,11 @@ export function EngineSetting({
   const signIn = target?.signIn;
   const writable =
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
+  // The catalog is this PC's, so it says nothing of a bot run
+  // elsewhere.
+  const lacked = writable
+    ? catalog.find((engine) => engine.id === current && !engine.installed)
+    : undefined;
   const choosable = writable && engines.length > 1;
   return (
     <>
@@ -149,7 +159,10 @@ export function EngineSetting({
                     <option
                       key={engine.id}
                       value={engine.id}
-                      disabled={!engine.installed && engine.id !== current}
+                      disabled={
+                        (!engine.installed || unready(engine)) &&
+                        engine.id !== current
+                      }
                     >
                       {missing && engine.id !== current
                         ? t("engine.option", {
@@ -169,6 +182,13 @@ export function EngineSetting({
             </dl>
           )}
         </div>
+      )}
+      {lacked && (
+        <p role="status" className="text-xs text-danger">
+          {t(lacked.elsewhere ? "engine.elsewhere" : "engine.missingHere", {
+            engine: lacked.name,
+          })}
+        </p>
       )}
       {unread && (
         <p role="alert" className="text-xs text-danger">

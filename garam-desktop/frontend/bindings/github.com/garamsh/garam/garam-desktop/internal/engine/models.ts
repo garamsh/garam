@@ -24,9 +24,23 @@ export interface Engine {
     "command": string;
 
     /**
-     * Installed reports whether Command is found on this PC.
+     * Installed reports whether a bot on the engine finds its programs
+     * on this PC: Command, or every one of engineprograms' for the
+     * engine where it names them.
      */
     "installed": boolean;
+
+    /**
+     * Missing are the programs of engineprograms' that a bot does not
+     * find, empty where Installed and for an engine it names none of.
+     */
+    "missing": string[] | null;
+
+    /**
+     * Elsewhere reports whether one of Missing is in a folder of the
+     * person's own, where no bot reaches it.
+     */
+    "elsewhere": boolean;
     "signIn": SignIn;
 
     /**

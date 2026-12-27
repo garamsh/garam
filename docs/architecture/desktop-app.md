@@ -577,8 +577,8 @@ The app opens on Chat where the PC has a bot, in the hub or at the
 daemon. Where it has none, or the bot service is off and the hub holds
 none, it opens on one field that names the first bot (`FirstBot.tsx`,
 ADR-0364 decision 5): the bot is made from the name alone, on the
-first engine installed and the default workspace, with a look drawn at
-random. Where the service is off, the same press turns it on first,
+first engine installed that a bot can be made on and the default
+workspace, with a look drawn at random. Where the service is off, the same press turns it on first,
 and where it cannot, the screen says to turn it on and offers the
 button again. The Claude sign-in is asked after the bot is made, with
 Later, and its chat opens either way. Where the hub cannot be read, the
@@ -783,8 +783,11 @@ leave the core as they are.
   the engines of the catalog, each with what this PC lacks to run it,
   changes a bot's engine through `ParticipantService.SetEngine` so the
   hub's record follows, and asks before the change, saying it restarts
-  the bot after its current task. The New bot card offers the
-  engines this PC holds under More settings. A delete stops
+  the bot after its current task. The New bot card lists the
+  engines this PC holds under More settings. Both show an engine the
+  catalog names no host for, pi and Antigravity, as not ready and it
+  cannot be picked: a bot given no sites could reach no model on it
+  (garam#2635). A delete stops
   the Bot after its task and deletes it once stopped; a start before
   then undoes it, and an app that quits first leaves the Bot stopped.
   Neither touches a Bot read from a file or owned by another.
@@ -1005,6 +1008,16 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   command and guide with a "Check again" button, and offer no sign-in;
   the app installs nothing. The screen of a PC's first bot shows the
   same, and so does the Claude card of Settings > AI accounts.
+- Codex and opencode count as installed where every command a bot of
+  theirs runs is on the system's paths, `codex` and `codex-acp` or
+  `opencode`: a bot's workspace finds nothing in the home folder. The
+  catalog and the daemon read one list for it (`bot/api/engineprograms/`),
+  which looks for the files and runs none. Where Codex is lacked, its
+  card shows the npm command for what is lacked alone, OpenAI's guide and
+  "Check again" in place of its accounts, and says whether the command is
+  in a folder of the person's that bots cannot use. The engine choice of
+  a bot says the same, and a sign-in the daemon refuses for it answers
+  `notInstalled`.
 - The step is in Settings > AI accounts, where the daemon keeps no
   Claude accounts, and in the card that makes a bot. The list of bots
   and a Bot's profile show none, since a chat and Settings do.

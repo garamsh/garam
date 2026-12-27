@@ -3,12 +3,14 @@ package daemon
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -838,6 +840,58 @@ func TestFolderLogin_NoBotRunsOnAnEngineThatTakesNoLoginFolder_LOGIN2(t *testing
 			assert.Empty(t, checked(t, g, "ada"))
 		})
 	}
+}
+
+// lockedLog is a log the test reads while the service writes it.
+type lockedLog struct {
+	mu   sync.Mutex
+	text strings.Builder
+}
+
+func (l *lockedLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.text.Write(p)
+}
+
+func (l *lockedLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.text.String()
+}
+
+func TestStartLogin_WritesWhyASignInDidNotStart(t *testing.T) {
+	e := &loginEngine{}
+	s, _ := guardedPlace(t, e)
+	written := &lockedLog{}
+	s.mu.Lock()
+	s.log = slog.New(slog.NewTextHandler(written, nil))
+	s.mu.Unlock()
+	e.set(func() { e.unfit = fmt.Errorf("%w: codex-acp is not on the system's paths", ErrNoEngine) })
+
+	_, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "", "")
+	require.NoError(t, err)
+
+	require.Eventually(t, func() bool { return strings.Contains(written.String(), "a sign-in did not start") }, 5*time.Second, 5*time.Millisecond)
+	assert.Contains(t, written.String(), "codex-acp is not on the system's paths")
+	loginState(t, s, v1alpha1.LoginNotInstalled)
+}
+
+// An engine looked at again says the same in a new error, which is no
+// news.
+func TestLoginGuard_WritesOnceThatAnEngineIsNotInstalled(t *testing.T) {
+	e := &loginEngine{}
+	_, g := guardedPlace(t, e)
+	written := &lockedLog{}
+	g.opts.Logger = slog.New(slog.NewTextHandler(written, nil))
+	for range 3 {
+		e.set(func() { e.unfit = fmt.Errorf("%w: codex", ErrNoEngine) })
+		require.ErrorIs(t, g.takes(t.Context(), hostworkspace.ClaudeHarness, ""), ErrNoEngine)
+	}
+
+	assert.Equal(t, 1, strings.Count(written.String(), "no Bot runs on an engine's login here"))
 }
 
 // The person installs the engine and reads its login: the answer says it, without the guard's next

@@ -199,7 +199,7 @@ func (p *Provider) MissingPrograms(harness string) []string {
 		return nil
 	}
 
-	return engineprograms.Missing(harness, p.searchPath())
+	return engineprograms.Missing(harness, p.searchPath(), "")
 }
 
 // searchPath is the host's paths a workspace looks its commands up on.
@@ -208,10 +208,7 @@ func (p *Provider) searchPath() string { return cmp.Or(p.commandPath, workspaceP
 // ClaudeProgram is the file a claude-code workspace runs Claude Code from, its links followed, and
 // ErrNoProgram where it has none.
 func (p *Provider) ClaudeProgram() (string, fs.FileInfo, error) {
-	path := p.onCommandPath("claude")
-	if path == "" {
-		path = p.cfg.ClaudeCommand
-	}
+	path := engineprograms.Claude(p.searchPath(), p.cfg.ClaudeCommand)
 	if path == "" {
 		return "", nil, ErrNoProgram
 	}

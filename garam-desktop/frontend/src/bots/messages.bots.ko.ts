@@ -132,6 +132,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "newBot.noteHint": "한국어로 답합니다. 무언가를 보내기 전에 먼저 묻습니다.",
   "newBot.more": "추가 설정",
   "newBot.engine": "엔진",
+  "newBot.runsOn": "AI: {engine}",
+  "newBot.needsEngine": "AI를 설치해야 봇을 만들 수 있습니다.",
   "newBot.model": "모델",
   "newBot.modelOwn": "{engine} 기본값",
   "newBot.sites": "접속할 수 있는 다른 사이트",

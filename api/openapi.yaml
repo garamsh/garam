@@ -21355,16 +21355,20 @@ components:
       required: [role, scope, principal, resource]
       properties:
         role:
-          $ref: '#/components/schemas/Role'
+          type: string
+          enum: [owner, admin, member, worker]
+          description: >-
+            `worker` is what the link a bot is created with grants; it
+            is no role a member is given.
         scope:
           type: string
-          enum: [organization, team-or-project]
+          enum: [organization, team-or-project, bot]
         principal:
           type: string
           description: GRN of the user, bot, team or project linked.
         resource:
           type: string
-          description: GRN of the organization, team or project linked to.
+          description: GRN of the organization, team, project or bot linked to.
     IamPolicyBody:
       type: object
       required: [kind]

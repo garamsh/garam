@@ -2264,8 +2264,33 @@ func (e IamPolicyTrialDecision) Valid() bool {
 	}
 }
 
+// Defines values for IamRoleLinkRole.
+const (
+	IamRoleLinkRoleAdmin  IamRoleLinkRole = "admin"
+	IamRoleLinkRoleMember IamRoleLinkRole = "member"
+	IamRoleLinkRoleOwner  IamRoleLinkRole = "owner"
+	IamRoleLinkRoleWorker IamRoleLinkRole = "worker"
+)
+
+// Valid indicates whether the value is a known member of the IamRoleLinkRole enum.
+func (e IamRoleLinkRole) Valid() bool {
+	switch e {
+	case IamRoleLinkRoleAdmin:
+		return true
+	case IamRoleLinkRoleMember:
+		return true
+	case IamRoleLinkRoleOwner:
+		return true
+	case IamRoleLinkRoleWorker:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IamRoleLinkScope.
 const (
+	IamRoleLinkScopeBot           IamRoleLinkScope = "bot"
 	IamRoleLinkScopeOrganization  IamRoleLinkScope = "organization"
 	IamRoleLinkScopeTeamOrProject IamRoleLinkScope = "team-or-project"
 )
@@ -2273,6 +2298,8 @@ const (
 // Valid indicates whether the value is a known member of the IamRoleLinkScope enum.
 func (e IamRoleLinkScope) Valid() bool {
 	switch e {
+	case IamRoleLinkScopeBot:
+		return true
 	case IamRoleLinkScopeOrganization:
 		return true
 	case IamRoleLinkScopeTeamOrProject:
@@ -8661,11 +8688,16 @@ type IamRoleLink struct {
 	// Principal GRN of the user, bot, team or project linked.
 	Principal string `json:"principal"`
 
-	// Resource GRN of the organization, team or project linked to.
-	Resource string           `json:"resource"`
-	Role     Role             `json:"role"`
-	Scope    IamRoleLinkScope `json:"scope"`
+	// Resource GRN of the organization, team, project or bot linked to.
+	Resource string `json:"resource"`
+
+	// Role `worker` is what the link a bot is created with grants; it is no role a member is given.
+	Role  IamRoleLinkRole  `json:"role"`
+	Scope IamRoleLinkScope `json:"scope"`
 }
+
+// IamRoleLinkRole `worker` is what the link a bot is created with grants; it is no role a member is given.
+type IamRoleLinkRole string
 
 // IamRoleLinkScope defines model for IamRoleLink.Scope.
 type IamRoleLinkScope string

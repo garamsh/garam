@@ -9464,12 +9464,16 @@ export interface components {
         /** @enum {string} */
         IamPolicyKind: "role-link" | "guardrail" | "permit";
         IamRoleLink: {
-            role: components["schemas"]["Role"];
+            /**
+             * @description `worker` is what the link a bot is created with grants; it is no role a member is given.
+             * @enum {string}
+             */
+            role: "owner" | "admin" | "member" | "worker";
             /** @enum {string} */
-            scope: "organization" | "team-or-project";
+            scope: "organization" | "team-or-project" | "bot";
             /** @description GRN of the user, bot, team or project linked. */
             principal: string;
-            /** @description GRN of the organization, team or project linked to. */
+            /** @description GRN of the organization, team, project or bot linked to. */
             resource: string;
         };
         /** @description What one version says: `text` for a guardrail (one Cedar `forbid`) or a permit (one Cedar `permit`), `roleLink` for a role link. The service validates the Cedar text; the platform refuses only the role links it derives from a membership. */

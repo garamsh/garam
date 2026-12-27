@@ -188,8 +188,12 @@ func TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, `"id":"default"`)
 	assert.DirExists(t, filepath.Join(root, "state", "garam-bot", "accounts"))
-	status, body = call(t, cfg)(http.MethodGet, "/place", "")
-	require.Equal(t, http.StatusOK, status, body)
+	// The daemon serves before it has asked its providers, so the place lists none at first.
+	place := call(t, cfg)
+	require.Eventually(t, func() bool {
+		status, body = place(http.MethodGet, "/place", "")
+		return status == http.StatusOK && strings.Contains(body, `"name":"`+hostProvider+`"`)
+	}, 30*time.Second, 10*time.Millisecond, "the place lists the host sandbox")
 	assert.Contains(t, body, `"unlimited":"systemctl --user show`, "the place says why it limits none")
 }
 

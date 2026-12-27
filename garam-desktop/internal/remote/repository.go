@@ -152,6 +152,10 @@ type WordStore interface {
 	// Given are how many messages a device was given since a time.
 	Given(ctx context.Context, folder string, to format.Hash, since int64) (int, error)
 	Give(ctx context.Context, folder string, to format.Hash, now int64, messages int) error
+	// Approvals are how many send approvals of a browser were taken since
+	// a time, and Approved counts one more.
+	Approvals(ctx context.Context, folder string, of format.Hash, since int64) (int, error)
+	Approved(ctx context.Context, folder string, of format.Hash, now int64) error
 }
 
 // Peer is what is counted for another device, times in milliseconds.

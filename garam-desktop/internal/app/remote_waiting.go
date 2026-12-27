@@ -255,7 +255,11 @@ func (w waiting) answer(ctx context.Context, press remote.Press) error {
 	answer := card.Answer{Action: card.Action(press.Action), Pick: press.Pick, Words: press.Words}
 	_, err = w.Cards.AnswerAway(ctx, c.ID, press.Digest, answer, saidOf(c, answer, w.Speech.Tongue(ctx)),
 		cardask.Away{Device: press.Device, Press: press.ID})
+	var ended *cardask.Ended
 	switch {
+	case errors.As(err, &ended) && !ended.Sent:
+		// It could no longer be sent as it was shown, so nothing went.
+		return remote.ErrCardChanged
 	case errors.Is(err, card.ErrChanged), errors.Is(err, card.ErrAnswered), errors.Is(err, card.ErrWithdrawn):
 		return remote.ErrCardChanged
 	case errors.Is(err, cardask.ErrHere):
@@ -266,8 +270,8 @@ func (w waiting) answer(ctx context.Context, press remote.Press) error {
 	return err
 }
 
-// saidOf is what the chat says of an answer to a choice, as the card's
-// screen words it (chosen in lib/design's chat/card/port.ts). A press of
+// saidOf is what the chat says of an answer to c, as the card's screen
+// words it (chosen in lib/design's chat/card/port.ts). A press of
 // no button of c says nothing, and is refused.
 func saidOf(c cardask.Card, a card.Answer, t Tongue) string {
 	switch {
@@ -275,6 +279,8 @@ func saidOf(c cardask.Card, a card.Answer, t Tongue) string {
 		return unansweredWords(t, a.Action == card.Cancel)
 	case a.Words != "":
 		return a.Words
+	case c.Kind == card.KindSend:
+		return sendWords(t, a.Pick == card.AllowOnce)
 	}
 	for _, f := range c.Facts {
 		if f.Name == card.FactName && f.Of == a.Pick {

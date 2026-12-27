@@ -147,6 +147,11 @@ func (s *service) write(ctx context.Context, h *heard, id format.RandomID) (form
 	return format.ReceiptData{Outcome: format.OutcomeReceived, Chat: v.names.Chat[bot], Message: message}, nil
 }
 
+// pressOf names one press on a device by the word that has it.
+func pressOf(from format.Device, id format.RandomID) string {
+	return fmt.Sprintf("%s %x", from.ID(), id[:])
+}
+
 // press answers a card as the device says, and tells how the card then
 // stands, also where the answer is refused as the card is another by now.
 // An answer that was given and whose receipt was not stored comes again
@@ -166,7 +171,7 @@ func (s *service) press(ctx context.Context, h *heard, id format.RandomID) (form
 	}
 	press := Press{
 		Card: card.of.Key, Bot: card.of.Bot, Digest: data.Digest, Action: data.Action, Pick: data.Pick, Words: data.Words,
-		Device: h.from.Name, ID: fmt.Sprintf("%s %x", h.from.ID(), id[:]),
+		Device: h.from.Name, ID: pressOf(h.from, id),
 	}
 	// The chat has a receipt that still waits taken back with the bot.
 	stands := func(card entry) format.ReceiptData {
@@ -246,7 +251,11 @@ func (s *service) request(ctx context.Context, h *heard, id format.RandomID) err
 		return s.read(ctx, h)
 	case format.SayMessageGet:
 		return s.part(ctx, h, id)
-	case format.SayStepsGet, format.SayWorkStop, format.SaySendOpen, format.SaySendAnswer:
+	case format.SaySendOpen:
+		return s.openSend(ctx, h, id)
+	case format.SaySendAnswer:
+		return s.answerSend(ctx, h, id)
+	case format.SayStepsGet, format.SayWorkStop:
 		return refusal{format.ReasonUnavailable}
 	}
 	return nil
@@ -379,7 +388,8 @@ func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error 
 			one.data.Chat = ""
 		}
 		if i < mostEntries {
-			add(func(p *format.ViewData) { p.Entries = append(p.Entries, one.data) })
+			given := one.given(h.from)
+			add(func(p *format.ViewData) { p.Entries = append(p.Entries, given) })
 		}
 		// Also one that is not given now may be kept from before.
 		have(one.kind, one.data.ID)

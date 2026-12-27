@@ -112,6 +112,17 @@ func (v served) card(ctx context.Context, id string) (entry, error) {
 // its own (Section 10.5).
 var answered = []string{"choose", "contact"}
 
+// kindSend is a held send, which a device approves (Section 10.6).
+const kindSend = "send"
+
+// given is the entry as that device is given it: one without an approval
+// key approves no send.
+func (one entry) given(to format.Device) format.WaitingEntry {
+	data := one.data
+	data.Here = data.Here && (one.of.Kind != kindSend || to.ApprovalKey != nil)
+	return data
+}
+
 // entry is one as a device is given it. The device answers it where it
 // was given the whole.
 func (v served) entry(one Waiting) entry {
@@ -142,23 +153,37 @@ func (v served) entry(one Waiting) entry {
 	for _, f := range one.Facts[:min(len(one.Facts), entryFacts)] {
 		data.Facts = append(data.Facts, format.Fact{Name: f.Name, Value: short(f.Value, entryFactBytes), Of: f.Of})
 	}
+	if whole := data; one.Kind == kindSend && data.TextBytes > 0 {
+		// One that is cut is not approved on a device.
+		if whole.Text, whole.TextBytes = text, 0; fits(whole) {
+			data = whole
+		}
+	}
 	if !fits(data) {
 		data.Buttons, data.Facts, all = nil, nil, false
 	}
-	if slices.Contains(answered, one.Kind) {
+	made := entry{kind: "card", of: one}
+	switch {
+	case one.Digest == "":
+	case one.Kind == kindSend:
+		data.Digest = v.sendDigest(one)
+		made.data = data
+		_, all = v.shown(made)
+		data.Here = all && data.TextBytes == 0 && data.State == EntryOpen
+	case slices.Contains(answered, one.Kind):
 		data.Digest = one.Digest
-		data.Here = all && data.Digest != "" && data.State == EntryOpen
+		data.Here = all && data.State == EntryOpen
 	}
 	if one.Answer != nil {
 		given := *one.Answer
 		given.Words, given.Device = conceal(given.Words), conceal(given.Device)
 		data.Answer = &given
 	}
-	kind := "card"
 	if one.Kind == "task" {
-		kind = "task"
+		made.kind = "task"
 	}
-	return entry{kind: kind, data: data, of: one}
+	made.data = data
+	return made
 }
 
 // entryID is the ID a device knows a waiting thing by. It is drawn from

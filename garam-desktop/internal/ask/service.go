@@ -375,7 +375,7 @@ func (s *Service) refuseHeld(ctx context.Context, r Row) error {
 	if err != nil || !waits {
 		return err
 	}
-	return s.world.Decide(ctx, r.RefKind, r.Ref, false, false)
+	return s.world.Decide(ctx, r.RefKind, r.Ref, Decision{})
 }
 
 // HasOpen says whether bot has asked a card that is still open. A held
@@ -398,8 +398,9 @@ func (s *Service) Answer(
 }
 
 // AnswerAway is Answer for the owner on another of their devices, whose
-// screen answers a choice and nothing else (ADR-0447 section 8). What
-// the answer starts began away from this PC (ADR-0457 decision 22).
+// screen answers a choice, and a held send for the moment (ADR-0447
+// section 8). What the answer starts, and what it lets go, began away
+// from this PC (ADR-0457 decision 22).
 func (s *Service) AnswerAway(
 	ctx context.Context, id, revision string, a card.Answer, said string, from Away,
 ) (Card, error) {
@@ -407,10 +408,22 @@ func (s *Service) AnswerAway(
 	if err != nil {
 		return Card{}, err
 	}
-	if from.Press == "" || r.Kind != card.KindChoose && r.Kind != card.KindContact || r.RefKind != "" {
+	if from.Press == "" || !answersAway(r, a) {
 		return Card{}, ErrHere
 	}
 	return s.answer(ctx, id, revision, a, said, from)
+}
+
+// answersAway says whether another device may answer r with a.
+func answersAway(r Row, a card.Answer) bool {
+	switch r.Kind {
+	case card.KindChoose, card.KindContact:
+		// A task's question is answered on the task.
+		return r.RefKind == ""
+	case card.KindSend:
+		return a.Action == card.Accept && (a.Pick == card.AllowOnce || a.Pick == card.RejectOnce)
+	}
+	return false
 }
 
 func (s *Service) answer(
@@ -525,9 +538,11 @@ func outside(r Row) bool {
 	return r.RefKind == RefHeldTask || r.RefKind == RefHeldComment || r.RefKind == RefQuestion
 }
 
-// marks are those of what the answer to r starts.
-func (r Row) marks() message.Marks {
-	if r.Press == "" {
+func (r Row) away() Away { return Away{Device: r.Device, Press: r.Press} }
+
+// Marks are those of what an answer given there starts and lets go.
+func (a Away) Marks() message.Marks {
+	if a.Press == "" {
 		return 0
 	}
 	return message.MarkAway
@@ -565,11 +580,11 @@ func (s *Service) following(
 			if err != nil {
 				return nil, err
 			}
-			asked.Marks |= turn.Marks | one.marks()
+			asked.Marks |= turn.Marks | one.away().Marks()
 			lines, told = append(lines, note(one, other)), append(told, one.ID)
 		}
 	}
-	asked.Marks |= r.marks()
+	asked.Marks |= r.away().Marks()
 	lines, told = append(lines, note(r, e)), append(told, r.ID)
 	body := said
 	if w.Answer.Words != "" {

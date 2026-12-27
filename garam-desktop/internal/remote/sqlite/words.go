@@ -324,8 +324,8 @@ func (r *Repository) Name(ctx context.Context, now remote.Shown, at int64) (name
 			"INSERT INTO remote_erases (folder, device, kind, id) SELECT c.folder, c.device, n.kind, n.id " +
 				"FROM remote_chats c JOIN remote_names n ON n.bot = c.bot WHERE n.bot IN " + hidden + " ON CONFLICT DO NOTHING",
 			"UPDATE remote_said SET state = 'undelivered', body = '' WHERE state = 'waiting' AND bot IN " + hidden,
-			"UPDATE remote_outbox SET name = '" + format.SayTakenBack + "', answers = NULL, data = '' WHERE name = '" + format.SayReceipt +
-				"' AND json_extract(data, '$.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ")",
+			"UPDATE remote_outbox SET name = '" + format.SayTakenBack + "', answers = NULL, data = '' WHERE name IN ('" + format.SayReceipt +
+				"', '" + format.SayNews + "') AND json_extract(data, '$.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ")",
 			"UPDATE remote_used SET receipt = json_remove(receipt, '$.data.chat', '$.data.message', '$.data.entry') WHERE receipt <> '' " +
 				"AND json_extract(receipt, '$.data.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ")",
 			"DELETE FROM remote_chats WHERE bot IN " + hidden,
@@ -620,6 +620,24 @@ func (r *Repository) Give(ctx context.Context, folder string, to format.Hash, no
 			return err
 		}
 		_, err := tx.ExecContext(ctx, "INSERT INTO remote_given (folder, device, at, messages) VALUES (?, ?, ?, ?)", folder, to[:], now, messages)
+		return err
+	})
+}
+
+// Approvals implements remote.Repository.
+func (r *Repository) Approvals(ctx context.Context, folder string, of format.Hash, since int64) (all int, err error) {
+	err = r.db.QueryRowContext(ctx, "SELECT count(*) FROM remote_sends WHERE folder = ? AND device = ? AND at > ?", folder, of[:], since).Scan(&all)
+	return all, errorx.Wrap(err, "read how many sends a browser approved")
+}
+
+// Approved implements remote.Repository.
+func (r *Repository) Approved(ctx context.Context, folder string, of format.Hash, now int64) error {
+	return r.within(ctx, "keep that a browser approved a send", func(tx *sql.Tx) error {
+		// The limit counts none that is older than a day.
+		if _, err := tx.ExecContext(ctx, "DELETE FROM remote_sends WHERE folder = ? AND device = ? AND at <= ?", folder, of[:], now-24*time.Hour.Milliseconds()); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, "INSERT INTO remote_sends (folder, device, at) VALUES (?, ?, ?)", folder, of[:], now)
 		return err
 	})
 }

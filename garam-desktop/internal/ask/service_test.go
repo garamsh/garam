@@ -125,13 +125,16 @@ func (w *world) Held(_ context.Context, _ ask.Ref, id string) (ask.Held, bool, e
 	return held, ok, w.unread
 }
 
-func (w *world) Decide(_ context.Context, _ ask.Ref, id string, allow, forGood bool) error {
+func (w *world) Decide(_ context.Context, _ ask.Ref, id string, d ask.Decision) error {
 	verdict := "refused "
-	if allow {
+	if d.Allow {
 		verdict = "allowed "
 	}
-	if forGood {
+	if d.ForGood {
 		verdict = "allowed for good "
+	}
+	if d.Away {
+		verdict += "away "
 	}
 	return w.press(verdict+id, func() { delete(w.held, id) })
 }
@@ -938,16 +941,61 @@ func TestAnswerAway_IsToldOfByALaterTurnOfThePC(t *testing.T) {
 	assert.True(t, next.Marks.Away())
 }
 
-func TestAnswerAway_IsOfAChoiceAlone(t *testing.T) {
-	h := newHub(t)
-	turn := h.turn(t, "send", true)
-	held := h.mail(t, turn, "rumour")
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
-	_, err := h.pressAway(t, h.only(t), card.Answer{Action: card.Accept, Pick: card.AllowAlways})
-	assert.ErrorIs(t, err, ask.ErrHere)
-	assert.Equal(t, card.StateOpen, h.only(t).State)
-	assert.Len(t, mustHeld(t, h), 1)
+// TestAnswerAway_LetsASendGoForTheMoment holds that what another device
+// lets go began there, whatever the turn that wrote it, and that it lets
+// nothing go for good.
+func TestAnswerAway_LetsASendGoForTheMoment(t *testing.T) {
+	for pick, state := range map[string]message.State{
+		card.AllowOnce: message.StateSent, card.RejectOnce: message.StateRefused,
+	} {
+		h := newHub(t)
+		turn := h.turn(t, "send", true)
+		held := h.mail(t, turn, "rumour")
+		require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+		for _, refused := range []card.Answer{{Action: card.Accept, Pick: card.AllowAlways}, {Action: card.Decline, Pick: card.AllowOnce}, {Action: card.Cancel}} {
+			_, err := h.pressAway(t, h.only(t), refused)
+			require.ErrorIs(t, err, ask.ErrHere)
+		}
+		require.Len(t, mustHeld(t, h), 1)
 
+		_, err := h.pressAway(t, h.only(t), card.Answer{Action: card.Accept, Pick: pick})
+
+		require.NoError(t, err)
+		after, err := h.messages.Turn(t.Context(), held.ID)
+		require.NoError(t, err)
+		assert.Equal(t, state, after.State)
+		assert.Equal(t, pick == card.AllowOnce, after.Marks.Away())
+		again := h.mail(t, turn, "again")
+		assert.False(t, again.Marks.Away())
+		require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, again.ID))
+		require.NoError(t, h.press(t, h.only(t), card.AllowOnce))
+		after, err = h.messages.Turn(t.Context(), again.ID)
+		require.NoError(t, err)
+		assert.False(t, after.Marks.Away(), "control: one let go at the PC")
+	}
+}
+
+func TestAnswerAway_SaysOfAHeldTaskWhereItWasDecided(t *testing.T) {
+	h := newHub(t)
+	_, c := h.heldTask(t, ask.Held{To: "Noor", Title: "t", Body: "b", Scope: ask.ScopeRecipient})
+	_, err := h.pressAway(t, c, card.Answer{Action: card.Accept, Pick: card.AllowOnce})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"allowed away one"}, h.world.done)
+}
+
+func TestAnswerAway_IsRefusedOnThePCsOwnCards(t *testing.T) {
+	h := newHub(t)
+	h.world.asking = true
+	turn := h.turn(t, "ask", true)
+	require.NoError(t, h.Question(t.Context(), "mira", turn.ID, "page", "q", "Which?", []card.Choice{{Title: "a"}}))
+	_, err := h.pressAway(t, h.only(t), card.Answer{Action: card.Accept, Pick: "0"})
+	assert.ErrorIs(t, err, ask.ErrHere, "a task's question")
+	assert.Equal(t, card.StateOpen, h.only(t).State)
+
+	other := newHub(t)
+	turn = other.turn(t, "ask", true)
+	require.NoError(t, other.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")))
+	h = other
 	_, err = h.AnswerAway(t.Context(), h.only(t).ID, h.only(t).Revision, card.Answer{Action: card.Decline}, "no", ask.Away{})
 	assert.ErrorIs(t, err, ask.ErrHere, "one that names no press")
 }

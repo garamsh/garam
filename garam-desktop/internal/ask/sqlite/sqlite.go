@@ -243,7 +243,8 @@ func apply(ctx context.Context, tx *sql.Tx, w ask.Writes) error {
 		}
 	}
 	if w.Release != "" {
-		if err := exec("UPDATE messages SET state = 'sent' WHERE id = ? AND state = 'held'", w.Release); err != nil {
+		if err := exec("UPDATE messages SET state = 'sent', marks = marks | ? WHERE id = ? AND state = 'held'",
+			w.Marks(), w.Release); err != nil {
 			return err
 		}
 	}

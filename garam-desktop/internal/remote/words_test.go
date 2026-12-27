@@ -273,7 +273,12 @@ func view(t *testing.T, g *garam, a *pc, kind format.Kind) *viewer {
 
 func viewAs(t *testing.T, g *garam, a *pc, kind format.Kind, role format.Role) *viewer {
 	t.Helper()
-	v := &viewer{other: newOtherAs(t, kind, "My "+string(kind), role), t: t, g: g, host: a, numbers: map[format.Class]int64{}, marks: &format.Numbers{}}
+	return viewOf(t, g, a, newOtherAs(t, kind, "My "+string(kind), role))
+}
+
+func viewOf(t *testing.T, g *garam, a *pc, o other) *viewer {
+	t.Helper()
+	v := &viewer{other: o, t: t, g: g, host: a, numbers: map[format.Class]int64{}, marks: &format.Numbers{}}
 	v.add(t, a)
 	return v
 }

@@ -245,7 +245,7 @@ func sendPress(s *Service, ctx context.Context, r Row, _ effect, a card.Answer, 
 	allow := a.Action == card.Accept && a.Pick != card.RejectOnce
 	forGood := a.Pick == card.AllowAlways
 	if r.RefKind != RefHeldMessage {
-		return s.world.Decide(ctx, r.RefKind, r.Ref, allow, allow && forGood)
+		return s.world.Decide(ctx, r.RefKind, r.Ref, Decision{Allow: allow, ForGood: allow && forGood, Away: w.Press != ""})
 	}
 	if !allow {
 		w.Refuse = r.Ref

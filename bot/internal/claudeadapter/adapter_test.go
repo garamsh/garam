@@ -473,6 +473,18 @@ func TestAdapter_FailsATaskTheHarnessEndsWithAnError(t *testing.T) {
 	assert.Equal(t, "the model gateway refused", end.Reason)
 }
 
+// The cause is read from the status the harness names, and never from its words.
+func TestAdapter_NamesTheCauseOfATaskTheProviderRefusesTheCredentialOf_EVT4(t *testing.T) {
+	r := newRig(t)
+	r.start("s")
+
+	refused := done(t, r.run("s", "one", askRefusedKey))
+	other := done(t, r.run("s", "two", askFail))
+
+	assert.Equal(t, v1alpha1.CauseCredentialRefused, refused.Cause)
+	assert.Empty(t, other.Cause)
+}
+
 func TestAdapter_FailsATaskTheHarnessDiesOn(t *testing.T) {
 	r := newRig(t)
 	r.start("s")

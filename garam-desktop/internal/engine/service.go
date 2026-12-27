@@ -41,7 +41,7 @@ func (s *service) List(ctx context.Context) []Engine {
 			if ids := s.keyless.list(ctx); len(ids) > 0 {
 				e.KeylessKnown = true
 				e.Models = append(slices.DeleteFunc(e.Models, func(m Model) bool {
-					return strings.HasPrefix(m.ID, keylessProvider+"/")
+					return strings.HasPrefix(m.ID, KeylessProvider+"/")
 				}), free(ids...)...)
 			}
 		}

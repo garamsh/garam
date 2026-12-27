@@ -6,7 +6,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.19.0"
+const SpecRelease = "0.20.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -263,6 +263,14 @@ const (
 	OutcomeStopped Outcome = "stopped"
 )
 
+// Cause is what made a task fail, where the adapter can tell from what the harness reports and not
+// from its words. A caller treats one it does not know as none.
+type Cause string
+
+// CauseCredentialRefused: the provider refused the credential the task's model requests carried
+// (EVT-4). Since 0.20.0.
+const CauseCredentialRefused Cause = "credentialRefused"
+
 // Event is one thing a session did.
 type Event struct {
 	// Seq numbers a session's events from 1, without a gap.
@@ -281,6 +289,8 @@ type Event struct {
 	// Outcome and Reason are an EventTaskDone's.
 	Outcome Outcome `json:"outcome,omitempty"`
 	Reason  string  `json:"reason,omitempty"`
+	// Cause is a failed EventTaskDone's, empty where the adapter cannot tell (EVT-4). Since 0.20.0.
+	Cause Cause `json:"cause,omitempty"`
 	// Parent is the ID of the call that started the subagent whose event this is, empty for an event
 	// of the harness's own (SUB-1). Since 0.10.0.
 	Parent string `json:"parent,omitempty"`

@@ -293,7 +293,10 @@ function Row({
           )}
           {one.status.error && (
             <p role="alert" className="text-danger">
-              {t("automations.failed", { reason: one.status.error })}
+              {/* The core's word for a bot on a model its key refuses. */}
+              {one.status.error === "model"
+                ? t("automations.noModel")
+                : t("automations.failed", { reason: one.status.error })}
             </p>
           )}
           <dl className="grid grid-cols-[auto_1fr] gap-x-3">

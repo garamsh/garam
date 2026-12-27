@@ -76,13 +76,15 @@ func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 	if err != nil {
 		return Participant{}, err
 	}
-	if !runsOn.HasModel(bot.Model) {
-		return Participant{}, errorx.Wrap(engine.ErrUnknownModel,
-			fmt.Sprintf("engine %q, model %q", bot.Harness, bot.Model))
-	}
-	if !runsOn.HasModel(bot.WorkerModel) {
-		return Participant{}, errorx.Wrap(engine.ErrUnknownModel,
-			fmt.Sprintf("engine %q, worker model %q", bot.Harness, bot.WorkerModel))
+	for _, model := range []string{bot.Model, bot.WorkerModel} {
+		offered, err := s.offers(ctx, runsOn, model)
+		if err != nil {
+			return Participant{}, err
+		}
+		if !offered {
+			return Participant{}, errorx.Wrap(engine.ErrUnknownModel,
+				fmt.Sprintf("engine %q, model %q", bot.Harness, model))
+		}
 	}
 	// A bot of this PC reaches its model with the user's own login, so
 	// the model's hosts are what it may reach.

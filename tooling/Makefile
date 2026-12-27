@@ -62,7 +62,8 @@ lint: check-case-names check-names
 # tooling/ci/affected-test.sh (#1661),
 # tooling/ci/lint-changed-test.sh,
 # tooling/ci/apt-install-test.sh,
-# tooling/ci/case-names-test.sh and
+# tooling/ci/case-names-test.sh,
+# tooling/ci/warm-test.sh and
 # tooling/check-compose-ports-test.sh.
 test:
 	$(go-test)
@@ -79,6 +80,7 @@ test:
 	@cd $(REPO_ROOT) && tooling/ci/lint-changed-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/apt-install-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/case-names-test.sh
+	@cd $(REPO_ROOT) && tooling/ci/warm-test.sh
 	@cd $(REPO_ROOT) && tooling/check-compose-ports-test.sh
 
 # Every compose file git knows, a new one not yet committed included.

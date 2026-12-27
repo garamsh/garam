@@ -1311,3 +1311,29 @@ func TestProvider_AConsoleLoginBesideTheUsualOneIsNoneASignInLeft(t *testing.T) 
 	require.NoError(t, os.WriteFile(filepath.Join(folder, "login", ".credentials.json"), nil, 0o000))
 	assert.False(t, p.ConsoleLogin(ClaudeHarness, DefaultAccount))
 }
+
+// A command the system's paths name may be a link to a file the sandbox does not show, such as one in the
+// person's home.
+func TestSandbox_BindsTheFileASystemCommandLinksToOutOfView(t *testing.T) {
+	p := aClaudePlace(t)
+	p.commandPath = t.TempDir()
+	_, claude := aClaudeCommand(t)
+	_, codex := aClaudeCommand(t)
+	require.NoError(t, os.Symlink(claude, filepath.Join(p.commandPath, "claude")))
+	require.NoError(t, os.Symlink(codex, filepath.Join(p.commandPath, "codex")))
+	p.cfg.Engines = map[string]Engine{"codex": {Entrypoint: []string{"/acp-adapter", "codex"}}}
+	spec := v1alpha1.Spec{Labels: map[string]string{LabelAccount: DefaultAccount}}
+
+	sb := p.sandbox("w", spec, p.layout("w", false), p.release())
+	require.NoError(t, sb.err)
+	assert.Subset(t, sb.binds, []string{"--ro-bind", claude, claude})
+	assert.Equal(t, claude, sb.environment()[claudeCommandVariable])
+
+	signIn, err := p.engineSandbox(EngineCommand{Harness: CodexHarness, Args: []string{"login"}}, *Profiles[CodexHarness].Account, t.TempDir(), t.TempDir(), true)
+	require.NoError(t, err)
+	assert.Subset(t, signIn.binds, []string{"--ro-bind", codex, codex})
+	assert.Equal(t, []string{codex, "login"}, signIn.argv)
+
+	p.cfg.ReadOnly = []string{filepath.Dir(claude)}
+	assert.NotContains(t, p.sandbox("w", spec, p.layout("w", false), p.release()).environment(), claudeCommandVariable, "control: the sandbox shows the file already")
+}

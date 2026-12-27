@@ -379,6 +379,25 @@ func TestWebhook_ARequestWaitsAtGaramWhileItsBotCannotDoIt(t *testing.T) {
 	}
 }
 
+func TestWebhook_ARequestWaitsWhileItsKeyDoesNotAllowTheBotsModelAndTheStatusSaysSo(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	in.request(a)
+	in.engines.lacks = map[string]bool{"mira": true}
+
+	assert.True(t, in.fetch())
+
+	assert.Empty(t, in.sender.sent)
+	assert.Empty(t, in.garam.taken)
+	assert.Equal(t, automation.ReasonModel, in.status(a.ID).Waiting)
+	assert.Equal(t, automation.ReasonModel, in.status(a.ID).Error)
+
+	in.engines.lacks = nil
+	in.fetch()
+	assert.Len(t, in.sender.sent, 1)
+	assert.Empty(t, in.status(a.ID).Error)
+}
+
 func TestWebhook_ARequestThatWaitedIsNotStartedOnceItsBotIsBackOnALogin(t *testing.T) {
 	in := newInbound(t)
 	a := in.hooked()

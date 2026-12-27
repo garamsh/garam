@@ -43,8 +43,22 @@ Decided by sauce on 2026-12-16 for garam#2481. It narrows garam ADR-0220 (the ho
   option. The bot's settings therefore do not turn `sandbox.enabled` on,
   and the shell children of Claude Code and opencode can read the login
   folder: the "on this PC as it is" label shows it, as the status of the
-  bot's isolation's `shell-reads-login` gap. Codex was not checked,
-  because it was not on the test PC; it is checked before the release.
+  bot's isolation's `shell-reads-login` gap.
+- **Codex's commands therefore run with no sandbox of its own, and it
+  goes on asking.** With its own (codex-acp's default mode), every
+  command failed at bubblewrap and ran only as an escalation. In a
+  workspace whose serve stage confined itself (`guest.FencedVariable`,
+  set there and unset elsewhere), the adapter has Codex run under a
+  permission profile that writes everywhere, with the approval policy
+  `on-request` and the automatic reviewer that its default mode has, so
+  it makes no sandbox and still reviews a dangerous command. Its full
+  access mode was not taken: it never asks, and it turns web search
+  live. Elsewhere, a container workspace among them, Codex is left as it
+  is. Checked with `codex-acp` 2.13.0 and the Codex 0.172.0 it ships:
+  other Bots' folders and the person's home are not there, `/usr` and
+  the engine's configuration refuse a write, and no host but the allowed
+  ones is reached. The shell writes the login folder, as the engine that
+  shares its sandbox must.
 
 - **MCP servers reach the engine as interface 7 names them, at a PC and at a cluster alike** (garam#3042): the bot's process gives the engine each tool of WS-1's answer in its order, which the daemon and the cluster's connector both answer in order of name (interface 7 release 0.13.0), and the server suite's `WS-1/tools are answered in order of name, at the tool proxy and at a socket alike` holds the two servers to one answer. Which tools a place holds available still differs by mode: the daemon serves controller-mode tools at sockets and has no tool proxy, so a Bot that declares a tool with a server waits there, and a cluster serves `secretRef` and `federated` tools at its tool proxy and holds a controller-mode tool unavailable until B6.
 

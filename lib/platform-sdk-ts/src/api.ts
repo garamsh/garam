@@ -2791,6 +2791,306 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/remote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which list the caller's devices follow.
+         * @description What a device needs before it signs anything: the `account` and the `session` it writes into its documents, and the last entry of the account's list. `list` is absent where none was begun (ADR-0447, ADR-0459). What the documents and envelopes of these routes hold is `specs/remote-devices/spec.md`.
+         *
+         *     Every route of this tag is for the session of a person. A bot's token, a delegated one and a CLI's session are refused 403. A garam of before, and one where this is not turned on, answers 404 at each of them.
+         */
+        get: operations["getMyRemote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/remote/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin a list of devices with its first entry.
+         * @description The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+         */
+        post: operations["beginMyRemoteList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/remote/lists/{list}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the entries of the list, the first one first.
+         * @description At most 100 a page. `after` leaves out every entry up to that `sequence`, so a device asks only for what it has not taken. A list that is not the account's present one is 404 `remote.other_list`.
+         */
+        get: operations["listMyRemoteEntries"];
+        put?: never;
+        /**
+         * Add a signed entry to the list.
+         * @description Kept only where it names the last entry garam has and keeps the rules of the list, both of which garam checks. Otherwise nothing changes: 409 `remote.list_moved` where another came first, 400 `remote.entry` where a rule is broken. Sent again as the last entry, it answers as before.
+         *
+         *     An entry that removes a device ends its session, stream and other tokens in the same transaction and deletes what waits for it. Every connected device is told by a `list` event.
+         */
+        post: operations["appendMyRemoteEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/remote/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what garam knows of each listed device.
+         * @description Beside the signed list and never in its place: whether the device is connected and since when it is not, its newest key document, and a browser's leaving once it signed out. A screen reads names, kinds and roles from the entries.
+         */
+        get: operations["listMyRemoteDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/remote/devices/{device}/key-document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Publish a device's newest key document.
+         * @description From the session that claimed the device alone, else 403 `remote.other_device`. garam checks the signature. A `sequence` that is not higher than the last is 409 `remote.sequence`, and the same bytes sent again are kept as they are. Every connected device is told by a `keys` event.
+         */
+        put: operations["putMyRemoteKeyDocument"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/remote/devices/{device}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say with a signature that the caller's session is this device.
+         * @description Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+         */
+        put: operations["claimMyRemoteDevice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/remote/devices/{device}/leaving": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Leave a browser's leaving with garam.
+         * @description Signed as the browser is approved, and kept until its session signs out, here or from another screen. garam then gives it to every device by a `leaving` event and in `listMyRemoteDevices`. A device that is not a browser is refused 400 `remote.leaving`.
+         */
+        put: operations["putMyRemoteLeaving"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/remote/leavings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a browser out by its signed leaving alone.
+         * @description For a page whose sign-in ended or is another person's. The signature is all it takes, and no session is read. garam treats the browser as signed out and gives the leaving to every device. A leaving that does not hold and one of a browser that is not listed are both 204, so the answer tells nothing. At most 10 a minute from one address, then 429.
+         */
+        post: operations["leaveRemote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/remote/devices/{device}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow what is sent to a device.
+         * @description A `text/event-stream` for the session that claimed the device, else 403 `remote.other_device`. It begins with one `list` event, a `RemoteList`, then has one `envelope` or `ended` event for each that waits, and then one `ready` event, a `RemoteReady`. A device takes the entries and key documents it lacks before it opens an envelope, and does what waited only after `ready`.
+         *
+         *     From then on `envelope` is a `RemoteEnvelope` and `ended` a `RemoteEndedEnvelope`, as they come; `list` a `RemoteList` that moved; `keys` a `RemoteDeviceId` with a newer key document; `device` a `RemoteDevicePresence` that changed; and `leaving` a `RemoteSignedDocument`. An envelope of the class `live` is sent once. The others are sent again on each stream until `tookMyRemoteEnvelopes` names them.
+         *
+         *     garam writes a comment line every 30 seconds. A caller that hears nothing for 90 opens the stream anew, after one second at first and doubling to 30, with a random part. A device has one stream: a new one ends the one before. The stream ends where the device is removed.
+         */
+        get: operations["streamMyRemoteDevice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/remote/devices/{device}/taken": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say which envelopes a device took, so that garam deletes them.
+         * @description Sent once what an envelope did is committed. An envelope that was replaced meanwhile has another `ciphertextHash` and stays, and one garam does not hold is passed over. From the session that claimed the device alone, else 403 `remote.other_device`.
+         */
+        post: operations["tookMyRemoteEnvelopes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/remote/envelopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an envelope to another device.
+         * @description garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
+         *
+         *     One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower. A full box is 409 `remote.box_full`: 200 of the class `kept` for a host, and 32 MiB for an account.
+         *
+         *     The answer says that garam has it, and never that the recipient does.
+         */
+        post: operations["sendMyRemoteEnvelope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/remote/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the approval that is open now.
+         * @description What a new device finds the approval by. Both sides ask each second while it is open. With none open it is 404 `remote.no_approval`.
+         */
+        get: operations["getMyOpenRemoteApproval"];
+        put?: never;
+        /**
+         * Begin the approval of a new device.
+         * @description From the session of a listed device that is not a browser, with the ID it drew. It ends after 2 minutes and is then deleted with its parts. An account has one at a time: a new one ends the one before. garam only carries the parts, and what makes an approval hold is checked by the two devices.
+         */
+        post: operations["beginMyRemoteApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/remote/approvals/{approval}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End an approval.
+         * @description Either side ends it, where the person says no, a check fails or it is done. One that is over is 204 too.
+         */
+        delete: operations["endMyRemoteApproval"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/remote/approvals/{approval}/parts/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give one part of an approval.
+         * @description A part is given once and never changed: the same bytes again are 200, and others 409 `remote.part_given`. The `commitment` and the `proof` have a `value` and the two offers a `document`. By numbers, `listed-offer` is taken only after the `commitment`, and `new-offer` only after `listed-offer`, else 409 `remote.part_order`. An approval that is over is 409 `remote.approval_over`.
+         */
+        put: operations["putMyRemoteApprovalPart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/chats": {
         parameters: {
             query?: never;
@@ -11058,7 +11358,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account, or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -11157,6 +11457,174 @@ export interface components {
             entries: components["schemas"]["PresenceEntry"][];
             /** @description The GRNs of those to be shown no longer: who left, and whom the caller may no longer read, which nothing tells apart. */
             gone: string[];
+        };
+        /** @description A document of `specs/remote-devices/spec.md` with its signature, both as base64url without padding. Which document it is follows from the route or the member. */
+        RemoteSignedDocument: {
+            /** @description The document's bytes, as they were signed. */
+            document: string;
+            /** @description r and s, 32 bytes each. */
+            signature: string;
+        };
+        /** @description Where the account's list of devices stands. */
+        RemoteList: {
+            /** @description The hash of the first entry. */
+            id: string;
+            /** @description The hash of the last entry. */
+            hash: string;
+            /**
+             * Format: int64
+             * @description The `sequence` of the last entry.
+             */
+            sequence: number;
+        };
+        /** @description What a device needs before it signs anything. */
+        RemoteState: {
+            /** @description What the documents name the account by. It is the same for every device of the person. */
+            account: string;
+            /** @description What a session claim names the caller's session by. */
+            session: string;
+            /**
+             * Format: date-time
+             * @description garam's time.
+             */
+            now: string;
+            list?: components["schemas"]["RemoteList"];
+        };
+        /** @description The first entry of a new list. */
+        RemoteListBegin: {
+            entry: components["schemas"]["RemoteSignedDocument"];
+            /** @description The hash of the last entry of the list it takes the place of. Absent where the account has none. */
+            replaces?: string;
+        };
+        /** @description Entries of a list, the first one first. */
+        RemoteEntryPage: {
+            entries: components["schemas"]["RemoteSignedDocument"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description Whether a device is connected. garam calls one gone after 90 seconds without its stream. */
+        RemoteDevicePresence: {
+            /** @description The device's ID. */
+            device: string;
+            connected: boolean;
+            /**
+             * Format: date-time
+             * @description When it was last connected. Absent for one that is, and for one that never was.
+             */
+            lastConnectedAt?: string;
+        };
+        /** @description Names a device. */
+        RemoteDeviceId: {
+            /** @description The device's ID. */
+            device: string;
+        };
+        /** @description What garam knows of a listed device. */
+        RemoteDeviceState: {
+            /** @description The device's ID. */
+            device: string;
+            connected: boolean;
+            /**
+             * Format: date-time
+             * @description When it was last connected. Absent for one that is, and for one that never was.
+             */
+            lastConnectedAt?: string;
+            keyDocument: components["schemas"]["RemoteSignedDocument"];
+            leaving?: components["schemas"]["RemoteSignedDocument"];
+        };
+        /** @description The listed devices, in the order they were added. */
+        RemoteDevicePage: {
+            devices: components["schemas"]["RemoteDeviceState"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description One sealed envelope. garam reads its head and cannot open it. */
+        RemoteEnvelope: {
+            /** @description The head's bytes, as they were signed. */
+            head: string;
+            /** @description The sender's identity key over the head. */
+            signature: string;
+            /** @description 1,040, 4,112, 16,400 or 65,552 bytes, as base64url without padding. */
+            ciphertext: string;
+        };
+        /** @description An envelope to send. */
+        RemoteEnvelopeSend: {
+            envelope: components["schemas"]["RemoteEnvelope"];
+            /** @description Asks for a push to the recipient. Read from a host for a phone, and passed over otherwise. The push says one fixed sentence. */
+            wake?: boolean;
+        };
+        /** @description What garam did with an envelope. */
+        RemoteEnvelopeState: {
+            /**
+             * @description `sent` where the recipient's stream was open as garam took it, and `waiting` where not. Neither says that the recipient has it.
+             * @enum {string}
+             */
+            state: "sent" | "waiting";
+        };
+        /** @description The head of a `kept` envelope whose time ended. garam deleted the rest, and keeps this for 30 days. */
+        RemoteEndedEnvelope: {
+            /** @description The head's bytes, as they were signed. */
+            head: string;
+            /** @description The sender's identity key over the head. */
+            signature: string;
+        };
+        /** @description The last `kept` number garam was given by a sender. */
+        RemoteKept: {
+            /** @description The sender's ID. */
+            from: string;
+            /** Format: int64 */
+            number: number;
+        };
+        /** @description All that waited was sent. */
+        RemoteReady: {
+            /**
+             * Format: date-time
+             * @description garam's time, which a device compares with its own.
+             */
+            now: string;
+            /** @description For each sender, its last `kept` number to this device. */
+            kept: components["schemas"]["RemoteKept"][];
+        };
+        /** @description Names one envelope to the device of the path. */
+        RemoteEnvelopeName: {
+            /** @description The sender's ID. */
+            from: string;
+            /** @enum {string} */
+            class: "kept" | "live" | "latest";
+            /** Format: int64 */
+            number: number;
+            /** @description As the head has it. */
+            ciphertextHash: string;
+        };
+        /** @description The envelopes a device took. */
+        RemoteTaken: {
+            envelopes: components["schemas"]["RemoteEnvelopeName"][];
+        };
+        /** @description A new approval. */
+        RemoteApprovalBegin: {
+            /** @description 16 random bytes, drawn by the listed device. */
+            approval: string;
+            /** @enum {string} */
+            way: "qr" | "numbers";
+        };
+        /** @description One part. An offer has `document` and nothing else, and the other two `value`. */
+        RemoteApprovalPart: {
+            document?: components["schemas"]["RemoteSignedDocument"];
+            /** @description The commitment or the proof. */
+            value?: string;
+        };
+        /** @description An approval and the parts given so far. */
+        RemoteApproval: {
+            approval: string;
+            /** @enum {string} */
+            way: "qr" | "numbers";
+            /** Format: date-time */
+            endsAt: string;
+            /** @description By numbers: the hash of the new device's offer, given first. */
+            commitment?: string;
+            listedOffer?: components["schemas"]["RemoteSignedDocument"];
+            newOffer?: components["schemas"]["RemoteSignedDocument"];
+            /** @description By QR code: the scanning device's proof. */
+            proof?: string;
         };
         /** @description What a bot of the PC is doing. */
         RunnerBot: {
@@ -13632,6 +14100,16 @@ export interface components {
         permissionResourceType: components["schemas"]["PermissionResourceType"];
         /** @description The last segment of the resource's identifier, given with `resourceType`. */
         permissionResourceId: string;
+        /** @description The list's ID, the hash of its first entry. */
+        remoteList: string;
+        /** @description The device's ID, the hash of its identity key. */
+        remoteDevice: string;
+        /** @description The approval's ID, which the listed device drew. */
+        remoteApproval: string;
+        /** @description Which part this is. */
+        remoteApprovalPart: "commitment" | "listed-offer" | "new-offer" | "proof";
+        /** @description The `sequence` of the last entry the caller took. */
+        remoteAfter: number;
         /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
         pageSize: number;
         /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
@@ -18738,6 +19216,461 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    getMyRemote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where the caller's list stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteState"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    beginMyRemoteList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteListBegin"];
+            };
+        };
+        responses: {
+            /** @description The list as it stands. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listMyRemoteEntries: {
+        parameters: {
+            query?: {
+                /** @description The `sequence` of the last entry the caller took. */
+                after?: components["parameters"]["remoteAfter"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description The list's ID, the hash of its first entry. */
+                list: components["parameters"]["remoteList"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteEntryPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    appendMyRemoteEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The list's ID, the hash of its first entry. */
+                list: components["parameters"]["remoteList"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteSignedDocument"];
+            };
+        };
+        responses: {
+            /** @description The list as it stands. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listMyRemoteDevices: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The devices, in the order they were added. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteDevicePage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putMyRemoteKeyDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The device's ID, the hash of its identity key. */
+                device: components["parameters"]["remoteDevice"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteSignedDocument"];
+            };
+        };
+        responses: {
+            /** @description Published. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    claimMyRemoteDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The device's ID, the hash of its identity key. */
+                device: components["parameters"]["remoteDevice"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteSignedDocument"];
+            };
+        };
+        responses: {
+            /** @description Claimed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putMyRemoteLeaving: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The device's ID, the hash of its identity key. */
+                device: components["parameters"]["remoteDevice"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteSignedDocument"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    leaveRemote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteSignedDocument"];
+            };
+        };
+        responses: {
+            /** @description Taken, or passed over. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    streamMyRemoteDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The device's ID, the hash of its identity key. */
+                device: components["parameters"]["remoteDevice"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream, for as long as the caller holds it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    tookMyRemoteEnvelopes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The device's ID, the hash of its identity key. */
+                device: components["parameters"]["remoteDevice"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteTaken"];
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    sendMyRemoteEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteEnvelopeSend"];
+            };
+        };
+        responses: {
+            /** @description garam took it. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteEnvelopeState"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    getMyOpenRemoteApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The approval, with the parts given so far. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteApproval"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    beginMyRemoteApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteApprovalBegin"];
+            };
+        };
+        responses: {
+            /** @description The approval. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteApproval"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    endMyRemoteApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The approval's ID, which the listed device drew. */
+                approval: components["parameters"]["remoteApproval"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putMyRemoteApprovalPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The approval's ID, which the listed device drew. */
+                approval: components["parameters"]["remoteApproval"];
+                /** @description Which part this is. */
+                part: components["parameters"]["remoteApprovalPart"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoteApprovalPart"];
+            };
+        };
+        responses: {
+            /** @description The approval, with the parts given so far. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteApproval"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listMyChats: {

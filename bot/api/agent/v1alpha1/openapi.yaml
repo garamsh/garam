@@ -329,6 +329,10 @@ components:
       type: string
       enum: [completed, failed, stopped]
       description: How a task ended.
+    Cause:
+      type: string
+      enum: [credentialRefused]
+      description: What made a task fail, where the adapter can tell (EVT-4). `credentialRefused` is the provider refusing the request's credential. The enumeration is open. Since 0.20.0.
     Event:
       type: object
       required: [seq, task, type]
@@ -343,6 +347,7 @@ components:
         update: { $ref: "#/components/schemas/ToolUpdate" }
         outcome: { $ref: "#/components/schemas/Outcome" }
         reason: { type: string, description: "A taskDone's reason, for an outcome failed or stopped." }
+        cause: { $ref: "#/components/schemas/Cause" }
         parent: { type: string, description: "The ID of the call that started the subagent whose event this is, absent for an event of the harness's own (SUB-1). Since 0.10.0." }
         usage: { $ref: "#/components/schemas/Usage" }
     Usage:

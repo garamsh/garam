@@ -81,6 +81,7 @@ const open = async (core: Core) => {
       <ModelSetting
         core={core}
         bot={busy}
+        called="Ada"
         now={Date.parse(AT)}
         changed={changed}
       />,
@@ -207,6 +208,16 @@ test("says of a free model that it needs no key and what may be done with the wo
   );
   await press("Change model");
   expect(setModel).toHaveBeenCalledWith("reviewer", "opencode/big-pickle");
+});
+
+test("asks about the bot by the name it is shown under", async () => {
+  await open(fake(opencodeOn("anthropic/claude-opus-5-5")).core);
+
+  await pick("big-pickle");
+
+  expect(screen.getByRole("alertdialog").textContent).toContain(
+    "Change Ada to ",
+  );
 });
 
 test("offers beside a model for its tasks only those reached the same way", async () => {

@@ -280,6 +280,18 @@ test("says why an automation's last firing failed", async () => {
   );
 });
 
+test("says in the line that a bot's model keeps it from running", async () => {
+  const unfit: Automation = {
+    ...daily,
+    status: { ...daily.status, error: "model" },
+  };
+  render(<Automations core={hubWith([unfit])} />);
+  const row = await screen.findByRole("listitem", { name: "Ada" });
+  expect(within(row).getByRole("alert").textContent).toBe(
+    "Not run: the key doesn’t allow this bot’s model. Choose one in its chat.",
+  );
+});
+
 test("an automation from before keeps allowing every tool until that is unticked", async () => {
   const before: Automation = {
     ...daily,

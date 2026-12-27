@@ -97,26 +97,26 @@ func (e Engine) HasModel(model string) bool {
 		return true
 	}
 	provider, name, _ := strings.Cut(model, "/")
-	return e.SignIn.Kind == SignInKey && name != "" && (slices.Contains(keyProviders, provider) || provider == keylessProvider)
+	return e.SignIn.Kind == SignInKey && name != "" && (slices.Contains(keyProviders, provider) || provider == KeylessProvider)
 }
 
 // keyProviders are the providers a model key may be of, as the model of
 // an engine of SignInKey names them.
 var keyProviders = []string{"anthropic", "openai"}
 
-// keylessProvider is the provider whose free models need no key:
+// KeylessProvider is the provider whose free models need no key:
 // opencode's makers (bot ADR 0138).
-const keylessProvider = "opencode"
+const KeylessProvider = "opencode"
 
 // keylessDefault is the free model opencode always has, listed until
 // opencode itself says which there are.
-const keylessDefault = keylessProvider + "/big-pickle"
+const keylessDefault = KeylessProvider + "/big-pickle"
 
 // free are the models named ids, which need no key.
 func free(ids ...string) []Model {
 	models := make([]Model, len(ids))
 	for i, id := range ids {
-		models[i] = Model{ID: id, Name: strings.TrimPrefix(id, keylessProvider+"/")}
+		models[i] = Model{ID: id, Name: strings.TrimPrefix(id, KeylessProvider+"/")}
 	}
 	return models
 }

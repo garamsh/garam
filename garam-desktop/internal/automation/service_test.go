@@ -69,7 +69,13 @@ type engines struct {
 	apiKey map[string]bool
 	given  map[string]bool
 	broken bool
-	err    error
+	// lacks are the bots whose model their key does not allow.
+	lacks map[string]bool
+	err   error
+}
+
+func (e *engines) LacksModel(_ context.Context, bot string) (bool, error) {
+	return e.lacks[bot], nil
 }
 
 func (e *engines) KeyWorks(context.Context, string) (bool, error) { return !e.broken, nil }
@@ -748,4 +754,18 @@ func TestFire_KeepsDueWhatTheStopSwitchRefusedAsItWasSent(t *testing.T) {
 
 	h.sender.refuses = false
 	assert.Equal(t, 1, h.fireAt(at(11, 11, 1)))
+}
+
+// A provider would refuse what a model the key does not allow asks, so
+// the bot is not run and the automation says why.
+func TestFire_ABotWhoseModelItsKeyDoesNotAllowIsNotRunAndTheStatusSaysSo(t *testing.T) {
+	h := newHub(t)
+	a := h.create(automation.Schedule{Every: automation.EveryDay, At: "09:00"})
+	h.engines.lacks = map[string]bool{"mira": true}
+
+	assert.Zero(t, h.fireAt(at(12, 9, 0)))
+
+	got, err := h.Get(t.Context(), a.ID)
+	require.NoError(t, err)
+	assert.Equal(t, automation.ReasonModel, got.Status.Error)
 }

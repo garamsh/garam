@@ -482,6 +482,30 @@ test("makes a bot on a chosen key with no sign-in, and gives it the key", async 
   expect(created).toHaveBeenCalledOnce();
 });
 
+test("makes a bot on the one model its key allows, with none to pick", async () => {
+  const createBot = vi.fn<Core["createBot"]>(
+    async () => ({ id: "loa" }) as never,
+  );
+  render(
+    <NewBotCard
+      core={stubCore({
+        login: signedOut,
+        secrets: async () => [workKey],
+        createBot,
+      })}
+      created={() => {}}
+      openAccounts={openAccounts}
+    />,
+  );
+  const picker = await screen.findByRole("combobox", { name: "Model key" });
+  const create = written();
+
+  fireEvent.change(picker, { target: { value: "work" } });
+  await act(async () => fireEvent.click(create));
+
+  expect(createBot.mock.calls[0]?.[0].model).toBe("claude-sonnet-5-5");
+});
+
 // A card whose bot was made and whose key was answered with a failure,
 // the key being kept for the bot or not.
 const unkeyedCard = async (kept: boolean) => {

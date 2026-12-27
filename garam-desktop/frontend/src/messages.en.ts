@@ -133,6 +133,8 @@ export const en = {
   "transcript.signInLost": "The login was lost, so this stopped",
   "transcript.balanceEmpty":
     "This key has too little credit. Top it up, then send again.",
+  "transcript.keyRefused": "This key can’t be used.",
+  "transcript.changeKey": "Change the key",
   "transcript.keyLimit":
     "The bot could not answer: its key’s limit for the day was used up",
   "transcript.keysUnread": "Waiting: the keys can’t be read yet",

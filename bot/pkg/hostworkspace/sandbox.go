@@ -165,30 +165,59 @@ const claudeCommandVariable = "CLAUDE_COMMAND"
 // of it. The adapters spell it for themselves.
 const GitNameVariable = "GARAM_BOT_GIT_NAME"
 
-// claudeCommand gives a claude-code workspace the person's own claude command where the system's
-// paths hold none: the file Config.ClaudeCommand names or links to, bound read-only at its own path
+// claudeCommand gives a claude-code workspace the claude it would otherwise not find: the file the
+// system's paths link to where the sandbox does not show it (outOfView), and, where they hold none, the
+// person's own, the file Config.ClaudeCommand names or links to. It is bound read-only at its own path
 // and named to the adapter beneath what the spec sets. The link is followed at each start, so a
 // workspace started after Claude Code updated itself runs the new file, and one that runs keeps the
 // file it was bound. Nothing is bound where the person has no such command.
 func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
-	if p.cfg.ClaudeCommand == "" || p.engine(spec) != nil || p.onCommandPath("claude") != "" {
+	if p.engine(spec) != nil {
 		return nil
 	}
-	file, err := filepath.EvalSymlinks(p.cfg.ClaudeCommand)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("hostworkspace: the claude command: %w", err)
-	}
-	if info, err := os.Stat(file); err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
-		return fmt.Errorf("hostworkspace: the claude command %s is not an executable file", file)
+	file := p.outOfView("claude")
+	if file == "" {
+		if p.cfg.ClaudeCommand == "" || p.onCommandPath("claude") != "" {
+			return nil
+		}
+		var err error
+		file, err = filepath.EvalSymlinks(p.cfg.ClaudeCommand)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("hostworkspace: the claude command: %w", err)
+		}
+		if info, err := os.Stat(file); err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
+			return fmt.Errorf("hostworkspace: the claude command %s is not an executable file", file)
+		}
 	}
 	s.binds = append(s.binds, "--ro-bind", file, file)
 	// Before the spec's own, which a login's may follow.
 	s.env = slices.Insert(s.env, 1, map[string]string{claudeCommandVariable: file})
 
 	return nil
+}
+
+// outOfView is the real file of the command name on the search path where a link leads it out of what a
+// workspace sees, as one into the person's home does, and empty where the workspace sees it or there is
+// none. A workspace runs it by that file, which it is bound. Only a program of one file runs this way.
+func (p *Provider) outOfView(name string) string {
+	found := p.onCommandPath(name)
+	if found == "" || p.cfg.Unsandboxed {
+		return ""
+	}
+	file, err := filepath.EvalSymlinks(found)
+	if err != nil || file == found {
+		return ""
+	}
+	shown := func(dir string) bool { return within(file, dir) }
+	if slices.ContainsFunc(systemPaths, shown) || slices.ContainsFunc(p.cfg.ReadOnly, shown) ||
+		slices.ContainsFunc(filepath.SplitList(p.searchPath()), shown) {
+		return ""
+	}
+
+	return file
 }
 
 // MissingPrograms answers those of harness's programs that a workspace

@@ -15,6 +15,7 @@ import {
   useSteps,
   useStop,
 } from "./works";
+import { wokeWords } from "./wokeWords";
 
 // How long the place may go unanswered before the work of its bot is
 // said to be disconnected (ADR-0417 decision 8).
@@ -92,13 +93,19 @@ export function useChatWork({
       .filter((entry) => entry.sender === OWNER)
       .map((entry) => [entry.id, entry]),
   );
+  const t = useT();
   // In the chat itself a work with no name is called by the message.
   const drawn = (work: HubWork): Work => {
     const entry = asked.get(work.message);
     const said = drawnWork(work, entry?.sentAt);
     return {
       ...said,
-      name: said.name ?? (entry && (firstLine(entry.body) || undefined)),
+      name:
+        said.name ??
+        (entry &&
+          (entry.woke
+            ? wokeWords(entry.woke, t)
+            : firstLine(entry.body) || undefined)),
     };
   };
   // A bot that is stopped keeps its task, and does not work on it.
@@ -119,7 +126,6 @@ export function useChatWork({
     changed();
   }, [refresh, changed]);
   const { stop, failure: unstopped } = useStop(core, stopping);
-  const t = useT();
   // Said of the work in hand alone: one that ended has nothing to stop.
   const reason =
     running && unstopped?.id === running.message

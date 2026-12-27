@@ -71,6 +71,13 @@ func TestDeliver_ALetterBetweenBotsWakesWithOneLineAndNoContent(t *testing.T) {
 	require.Len(t, wakes, 1)
 	assert.Equal(t, "[From garam, not the owner] 2 new messages: mira. Read them with your inbox tools.",
 		wakes[0].Body)
+	assert.Equal(t, &message.Woke{Messages: 2, Names: []string{"mira"}}, wakes[0].Woke,
+		"what a screen says in its own words")
+	chats, err := h.Conversations(t.Context(), participant.OwnerID)
+	require.NoError(t, err)
+	for _, chat := range chats {
+		assert.NotEqual(t, wakes[0].ID, chat.Last.ID, "the list shows nothing the owner did not say")
+	}
 	input, _ := h.inputs.Load(wakes[0].ID)
 	assert.NotContains(t, input, "secret")
 	assert.Empty(t, h.wakes(t, "mira"))
@@ -358,6 +365,7 @@ func TestDeliver_WhatHappenedInATaskWakesTheOtherBot(t *testing.T) {
 	require.Len(t, wakes, 1)
 	assert.Equal(t, "[From garam, not the owner] 1 new message, 1 task change: mira. "+
 		"Read them with your inbox and task tools.", wakes[0].Body)
+	assert.Equal(t, &message.Woke{Messages: 1, Tasks: 1, Names: []string{"mira"}}, wakes[0].Woke)
 }
 
 func TestDeliver_ATaskThatWakesNobody(t *testing.T) {

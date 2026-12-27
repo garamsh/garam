@@ -29,6 +29,13 @@ const (
 	senderRunes = 40
 )
 
+// Woke is what one wake was for.
+type Woke struct {
+	Messages int      `json:"messages"`
+	Tasks    int      `json:"tasks"`
+	Names    []string `json:"names"`
+}
+
 // WakeEvent is something that happened to Bot and may wake it: Sender
 // sent it the message Ref, or wrote to it in the task of the page Ref
 // where Task.
@@ -268,6 +275,7 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(len(named)-tasks, tasks, names), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
 	m.ByItself, m.Wake = true, true
+	m.Woke = &Woke{Messages: len(named) - tasks, Tasks: tasks, Names: names}
 	return s.repository.AddWake(ctx, m, ids, senders)
 }
 

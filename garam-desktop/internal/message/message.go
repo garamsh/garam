@@ -138,6 +138,9 @@ type Message struct {
 	// Wake says the message is garam's line that something waits for the
 	// bot: a turn of its chat that no one wrote (ADR-0450 decision 6).
 	Wake bool `json:"-"`
+	// Woke is what a wake's line counts and names, for a screen to say
+	// in the app's words; nil on every other message.
+	Woke *Woke `json:"woke,omitempty"`
 	// StatusOnly says a bot's letter only tells where things stand, so it
 	// wakes nobody (ADR-0450 decision 4).
 	StatusOnly bool `json:"-"`

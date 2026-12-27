@@ -129,6 +129,12 @@ export const ko: Record<Word, string> = {
   "aiAccounts.openRecordsFailed": "폴더를 열지 못했습니다.",
   "transcript.automationOnLogin":
     "봇이 이제 로그인으로 돌아 자동화를 멈췄습니다",
+  "transcript.woke": "{names}의 {what}를 보고 시작했습니다",
+  "transcript.woke.message": "메시지 1개",
+  "transcript.woke.messages": "메시지 {count}개",
+  "transcript.woke.task": "작업 변화 1개",
+  "transcript.woke.tasks": "작업 변화 {count}개",
+  "transcript.woke.both": "{messages}와 {tasks}",
   "transcript.signInLost": "로그인이 끊겨 멈췄습니다",
   "transcript.balanceEmpty":
     "이 키의 잔액이 부족합니다. 충전한 뒤 다시 보내 주세요.",

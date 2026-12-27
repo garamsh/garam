@@ -9,4 +9,9 @@ String refusalWords(Words words, SignInRefusal why) => switch (why) {
   SignInRefusal.expired => words.signInUnfinished,
   SignInRefusal.unreachable => words.unreachable,
   SignInRefusal.clock => words.clockWrong,
+  SignInRefusal.nameTaken => words.usernameTaken,
+  SignInRefusal.codeRejected => words.codeRejected,
+  SignInRefusal.accountExists => words.accountExists,
+  SignInRefusal.mailSuppressed => words.mailSuppressed,
+  SignInRefusal.notTaken => words.notTaken,
 };

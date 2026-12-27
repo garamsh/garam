@@ -9,6 +9,7 @@ class FakeSession with ChangeNotifier implements SessionPort {
     this.signedIn = true,
     this.refusal,
     this.ways = const {SignInWith.google},
+    this.email = false,
     this.unreached = false,
     this.unmade,
   });
@@ -19,6 +20,12 @@ class FakeSession with ChangeNotifier implements SessionPort {
   SignInRefusal? refusal;
 
   Set<SignInWith> ways;
+
+  /// Whether an account is made with an address.
+  bool email;
+
+  /// What a mailed code is refused with, until a test changes it.
+  SignInRefusal? codeRefusal;
 
   /// Whether garam is not reached for [offers].
   bool unreached;
@@ -37,9 +44,22 @@ class FakeSession with ChangeNotifier implements SessionPort {
   }
 
   @override
-  Future<Set<SignInWith>> offers() async {
+  Future<Offers> offers() async {
     if (unreached) throw const SignInRefused(SignInRefusal.unreachable);
-    return ways;
+    return Offers(ways: ways, email: email);
+  }
+
+  @override
+  Future<void> register(String username, String password) async {
+    asked.add('$demoMarker register $username');
+    _open();
+  }
+
+  @override
+  Future<MailedCode> mailCode(String email) async {
+    asked.add('$demoMarker mail a code to $email');
+    if (refusal case final why?) throw SignInRefused(why);
+    return _DemoCode(this);
   }
 
   @override
@@ -79,6 +99,25 @@ class _DemoAccount implements NewAccount {
   @override
   Future<void> create() async {
     _session.asked.add('$demoMarker create account');
+    _session._open();
+  }
+}
+
+class _DemoCode implements MailedCode {
+  const _DemoCode(this._session);
+
+  final FakeSession _session;
+
+  @override
+  Future<void> use(
+    String code, {
+    required String password,
+    String? name,
+  }) async {
+    _session.asked.add(
+      '$demoMarker use code $code ${name == null ? 'replacing' : 'naming'}',
+    );
+    if (_session.codeRefusal case final why?) throw SignInRefused(why);
     _session._open();
   }
 }

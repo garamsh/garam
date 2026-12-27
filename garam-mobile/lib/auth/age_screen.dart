@@ -4,13 +4,14 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../design/back_arrow.dart';
-import '../design/icons.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../l10n/app_localizations.dart';
+import 'form_page.dart';
 import 'refusal_words.dart';
 import 'session_port.dart';
+import 'tick_row.dart';
 
 /// The confirmation of age before a provider's sign-in makes an account.
 /// What the provider gave lives as long as this screen: leaving it or the
@@ -137,7 +138,13 @@ class _AgeScreenState extends State<AgeScreen> {
                       ),
                     ),
                   const SizedBox(height: AgeMeasures.boxTop),
-                  _age(context),
+                  TickRow(
+                    checked: _confirmed,
+                    missed: _missed,
+                    onChanged: (value) => setState(() => _confirmed = value),
+                    words: TextSpan(text: words.ageLabel),
+                    label: words.ageLabel,
+                  ),
                   if (_missed && !_confirmed)
                     Semantics(
                       liveRegion: true,
@@ -189,104 +196,17 @@ class _AgeScreenState extends State<AgeScreen> {
                     style: consent,
                   ),
                   const SizedBox(height: AgeMeasures.againTop),
-                  _again(context),
+                  FormAside(
+                    question: words.haveAccount,
+                    answer: words.signIn,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
                 ],
               ),
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _age(BuildContext context) {
-    final palette = paletteOf(context);
-    return MergeSemantics(
-      child: Semantics(
-        checked: _confirmed,
-        child: InkWell(
-          onTap: () => setState(() => _confirmed = !_confirmed),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AgeMeasures.rowHeight),
-            child: Row(
-              spacing: AgeMeasures.boxGap,
-              children: [
-                Container(
-                  width: AgeMeasures.box,
-                  height: AgeMeasures.box,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: _confirmed ? palette.primary : null,
-                    borderRadius: BorderRadius.circular(AgeMeasures.boxRadius),
-                    border: Border.all(
-                      width: AgeMeasures.boxEdge,
-                      color: _confirmed
-                          ? palette.primary
-                          : _missed
-                          ? palette.danger
-                          : palette.input,
-                    ),
-                  ),
-                  child: _confirmed
-                      ? Line(
-                          LineIcon.check,
-                          size: AgeMeasures.tick,
-                          color: palette.primaryForeground,
-                        )
-                      : null,
-                ),
-                Expanded(
-                  child: Text(
-                    Words.of(context).ageLabel,
-                    style: AgeMeasures.age.style(palette.foreground),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _again(BuildContext context) {
-    final words = Words.of(context);
-    final palette = paletteOf(context);
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AgeMeasures.againGap,
-      children: [
-        Text(
-          words.haveAccount,
-          style: AgeMeasures.again.style(palette.mutedForeground),
-        ),
-        Semantics(
-          container: true,
-          link: true,
-          child: InkWell(
-            onTap: () => Navigator.of(context).pop(),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: StartMeasures.legalHeight,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AgeMeasures.linkSide,
-                ),
-                child: Center(
-                  widthFactor: 1,
-                  heightFactor: 1,
-                  child: Text(
-                    words.signIn,
-                    style: AgeMeasures.againLink.style(palette.foreground),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

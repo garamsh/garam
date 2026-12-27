@@ -133,13 +133,16 @@ class Account extends ChangeNotifier implements SessionPort {
   }
 
   @override
-  Future<Set<SignInWith>> offers() async {
+  Future<Offers> offers() async {
     try {
       final names = await _providers().timeout(const Duration(seconds: 15));
-      return {
-        for (final way in SignInWith.values)
-          if (names.contains(way.name) && identity.supports(way)) way,
-      };
+      return Offers(
+        ways: {
+          for (final way in SignInWith.values)
+            if (names.contains(way.name) && identity.supports(way)) way,
+        },
+        email: names.contains('email'),
+      );
     } on Exception catch (error) {
       debugPrint('providers unread: ${error.runtimeType}');
       throw const SignInRefused(SignInRefusal.unreachable);
@@ -157,6 +160,71 @@ class Account extends ChangeNotifier implements SessionPort {
       throw SignInFailed('${response.statusCode}');
     }
     return names;
+  }
+
+  @override
+  Future<void> register(String username, String password) async {
+    final refused = await _open({
+      'register': {
+        'username': username,
+        'password': password,
+        'ageConfirmed': true,
+      },
+    });
+    if (refused == null) return;
+    // The one conflict a username's registration names no reason for.
+    throw SignInRefused(
+      refused.status == HttpStatus.conflict && refused.reason == null
+          ? SignInRefusal.nameTaken
+          : refused.why,
+    );
+  }
+
+  @override
+  Future<MailedCode> mailCode(String email) async {
+    final int status;
+    final Object? json;
+    try {
+      (status, json) = await _askCode(email)
+          .timeout(const Duration(seconds: 30));
+    } on Exception catch (error) {
+      debugPrint('no code asked: ${error.runtimeType}');
+      throw const SignInRefused(SignInRefusal.unreachable);
+    }
+    final body = json is Map<String, Object?> ? json : const <String, Object?>{};
+    final flow = body['flow'];
+    if (status == HttpStatus.accepted && flow is String) {
+      return _Mailed((code, password, name) async {
+        final refused = await _open({
+          'emailCode': {
+            'email': email,
+            'flow': flow,
+            'code': code,
+            'password': password,
+            'nickname': ?name,
+            'ageConfirmed': true,
+          },
+        });
+        if (refused != null) throw SignInRefused(refused.why);
+      });
+    }
+    throw SignInRefused(switch (status) {
+      HttpStatus.tooManyRequests => SignInRefusal.tooMany,
+      HttpStatus.conflict when body['reason'] == 'mail_suppressed' =>
+        SignInRefusal.mailSuppressed,
+      _ => SignInRefusal.unreachable,
+    });
+  }
+
+  Future<(int, Object?)> _askCode(String email) async {
+    final request = await _http.postUrl(
+      Uri.parse('$_issuer/v1/auth/email/code'),
+    );
+    request.followRedirects = false;
+    request.headers.contentType = ContentType.json;
+    request.add(utf8.encode(jsonEncode({'email': email})));
+    final response = await request.close();
+    return (response.statusCode, jsonDecode(await utf8.decodeStream(response)));
   }
 
   @override
@@ -193,7 +261,7 @@ class Account extends ChangeNotifier implements SessionPort {
 
   /// Opens a session with [credential]. Null once it is kept; otherwise
   /// why garam opened none.
-  Future<({SignInRefusal why, Object? reason})?> _open(
+  Future<({SignInRefusal why, int? status, Object? reason})?> _open(
     Map<String, Object?> credential,
   ) async {
     final int status;
@@ -210,7 +278,7 @@ class Account extends ChangeNotifier implements SessionPort {
     } on Exception catch (error) {
       // Only the kind of failure: a message could quote the request.
       debugPrint('sign-in failed: ${error.runtimeType}');
-      return (why: SignInRefusal.unreachable, reason: null);
+      return (why: SignInRefusal.unreachable, status: null, reason: null);
     }
     if (status == HttpStatus.ok) {
       notifyListeners();
@@ -219,16 +287,22 @@ class Account extends ChangeNotifier implements SessionPort {
     final reason = body['reason'];
     return (
       why: switch (status) {
+        HttpStatus.badRequest when reason == null => SignInRefusal.notTaken,
         HttpStatus.unauthorized when reason == 'id_token_rejected' =>
           SignInRefusal.expired,
+        HttpStatus.unauthorized when reason == 'code_rejected' =>
+          SignInRefusal.codeRejected,
         HttpStatus.unauthorized => SignInRefusal.wrong,
         HttpStatus.badRequest when reason == 'invalid_dpop_proof' =>
           SignInRefusal.clock,
         HttpStatus.tooManyRequests => SignInRefusal.tooMany,
         HttpStatus.conflict when reason == 'account_erasing' =>
           SignInRefusal.erasing,
+        HttpStatus.conflict when reason == 'account_exists' =>
+          SignInRefusal.accountExists,
         _ => SignInRefusal.unreachable,
       },
+      status: status,
       reason: reason,
     );
   }
@@ -463,4 +537,14 @@ class _Unmade implements NewAccount {
 
   @override
   Future<void> create() => _create();
+}
+
+class _Mailed implements MailedCode {
+  const _Mailed(this._use);
+
+  final Future<void> Function(String code, String password, String? name) _use;
+
+  @override
+  Future<void> use(String code, {required String password, String? name}) =>
+      _use(code, password, name);
 }

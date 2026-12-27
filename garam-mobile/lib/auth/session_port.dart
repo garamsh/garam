@@ -19,6 +19,22 @@ enum SignInRefusal {
 
   /// The phone's clock is too far off for a proof of its key to be taken.
   clock,
+
+  /// The username has an account.
+  nameTaken,
+
+  /// The code is wrong, spent or out of time.
+  codeRejected,
+
+  /// The address has an account already. Nothing changed, and the code is
+  /// still good.
+  accountExists,
+
+  /// garam mails nothing to the address.
+  mailSuppressed,
+
+  /// What was typed has something garam takes in no name.
+  notTaken,
 }
 
 class SignInRefused implements Exception {
@@ -31,6 +47,27 @@ class SignInRefused implements Exception {
 
 /// A provider a person signs in with, by the name garam knows it by.
 enum SignInWith { google, apple }
+
+/// The ways in garam and this phone both have.
+class Offers {
+  const Offers({this.ways = const {}, this.email = false});
+
+  final Set<SignInWith> ways;
+
+  /// Whether an account is made with an address, by a code garam mails,
+  /// rather than with a username.
+  final bool email;
+}
+
+/// A code mailed to an address. What it takes to use it is held here
+/// alone and goes with this object.
+abstract interface class MailedCode {
+  /// Spends [code] with [password]. With a [name] it makes the address's
+  /// account and signs in; with none it replaces the password of the
+  /// account the address has, signing every other device out. Throws
+  /// [SignInRefused].
+  Future<void> use(String code, {required String password, String? name});
+}
 
 /// The pages a person can read before an account is made.
 enum LegalPage { privacy, terms }
@@ -55,9 +92,16 @@ abstract interface class SessionPort implements Listenable {
   /// [SignInRefused]. The password is sent once and kept nowhere.
   Future<void> signIn(String username, String password);
 
-  /// The providers garam and this phone can both sign in with. Throws
+  /// The ways garam and this phone can both sign in. Throws
   /// [SignInRefused] where garam is not reached.
-  Future<Set<SignInWith>> offers();
+  Future<Offers> offers();
+
+  /// Makes an account with a username, for a person who confirmed they are
+  /// 14 or older, and signs in to it. Throws [SignInRefused].
+  Future<void> register(String username, String password);
+
+  /// Mails a code to [email]. Throws [SignInRefused].
+  Future<MailedCode> mailCode(String email);
 
   /// Signs in with [way]. Answers null once signed in, and where the
   /// person gave up at the provider. Throws [SignInRefused].

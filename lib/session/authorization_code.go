@@ -204,6 +204,30 @@ func (a *Authorization) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // with the verifier, checks the ID token, and keeps the session. It
 // ends when a lapses or is closed, or ctx ends.
 func (s *Session) Complete(ctx context.Context, a *Authorization) error {
+	return s.complete(ctx, a, nil)
+}
+
+// ErrOtherPerson is a sign-in by another person than the one it was for.
+var ErrOtherPerson = errorx.NewWithCode(errorx.KindFailedPrecondition, "session.other_person",
+	"another account signed in than the one that is signed in here", nil)
+
+// CompleteAs is Complete for the person alone, whose GRN the issuer
+// names them by. Another's sign-in is ErrOtherPerson and changes
+// nothing. Theirs takes the place of the session there was, which ends.
+func (s *Session) CompleteAs(ctx context.Context, a *Authorization, person string) error {
+	return s.complete(ctx, a, func(subject string) error {
+		if subject != person {
+			return ErrOtherPerson
+		}
+		// One that cannot be ended now lapses at the issuer on its own.
+		_, _ = s.Logout(ctx)
+		return nil
+	})
+}
+
+// complete is Complete that asks may, where there is one, once it is
+// known who signed in and before anything is kept.
+func (s *Session) complete(ctx context.Context, a *Authorization, may func(subject string) error) error {
 	defer a.Close()
 	var answer callback
 	select {
@@ -237,8 +261,14 @@ func (s *Session) Complete(ctx context.Context, a *Authorization) error {
 	if tokens.IdToken == nil || tokens.RefreshToken == nil {
 		return errorx.New(errorx.KindUnavailable, "the issuer answered the code without an ID token or a refresh token")
 	}
-	if err := s.verifyIDToken(ctx, a.issuer, *tokens.IdToken, a.nonce); err != nil {
+	subject, err := s.verifyIDToken(ctx, a.issuer, *tokens.IdToken, a.nonce)
+	if err != nil {
 		return err
+	}
+	if may != nil {
+		if err := may(subject); err != nil {
+			return err
+		}
 	}
 	now := s.Now()
 	// A person signing in may be another than the one signed in before.
@@ -338,10 +368,11 @@ func (s *Session) requestTokens(ctx context.Context, issuer *platformsdk.IssuerC
 }
 
 // verifyIDToken checks raw is an RS256 JWT a key of the issuer's set
-// signed, of the issuer, for App.Client, live now, and carrying nonce.
-func (s *Session) verifyIDToken(ctx context.Context, issuer *platformsdk.IssuerConfiguration, raw, nonce string) error {
-	refused := func(why string) error {
-		return errorx.New(errorx.KindPermissionDenied, "the issuer's ID token "+why)
+// signed, of the issuer, for App.Client, live now, and carrying nonce,
+// and answers whom it is of.
+func (s *Session) verifyIDToken(ctx context.Context, issuer *platformsdk.IssuerConfiguration, raw, nonce string) (string, error) {
+	refused := func(why string) (string, error) {
+		return "", errorx.New(errorx.KindPermissionDenied, "the issuer's ID token "+why)
 	}
 	token, err := jwt.ParseSigned(raw, []jose.SignatureAlgorithm{jose.RS256})
 	if err != nil || len(token.Headers) != 1 {
@@ -349,7 +380,7 @@ func (s *Session) verifyIDToken(ctx context.Context, issuer *platformsdk.IssuerC
 	}
 	keys, err := s.issuerKeys(ctx, issuer)
 	if err != nil {
-		return err
+		return "", err
 	}
 	matching := keys.Key(token.Headers[0].KeyID)
 	if len(matching) != 1 {
@@ -371,7 +402,7 @@ func (s *Session) verifyIDToken(ctx context.Context, issuer *platformsdk.IssuerC
 	if subtle.ConstantTimeCompare([]byte(extra.Nonce), []byte(nonce)) != 1 {
 		return refused("carries another sign-in's nonce")
 	}
-	return nil
+	return claims.Subject, nil
 }
 
 // issuerKeys reads the key set the discovery document names.

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Fills the Go and pnpm caches with what a pull request's jobs compile
-# and download (ADR-0392). The checks themselves are ci.yml's and
+# Fills the Go caches with what a pull request's jobs compile and
+# download (ADR-0392). The checks themselves are ci.yml's and
 # bot-ci.yml's: here each runs only for what it leaves in the caches, so
 # a failure is reported and the rest still runs.
 #

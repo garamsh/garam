@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import { cn } from "../lib/class-names";
 import { SHOWN } from "./frame";
 
+// The buttons of the profile's lines are a step smaller than a row's.
+export const PROFILE_BUTTON = "h-8 px-3 font-medium";
+
 // One block of the profile: its name on the left, its lines beside it.
 export function ProfileBlock({
   id,
@@ -20,7 +23,7 @@ export function ProfileBlock({
       data-setting={id}
       tabIndex={id ? -1 : undefined}
       className={cn(
-        "grid gap-x-4 border-t py-4 md:grid-cols-[12.5rem_minmax(0,1fr)]",
+        "grid border-t pt-3.5 pb-4 md:grid-cols-[12.5rem_minmax(0,1fr)]",
         SHOWN,
       )}
     >
@@ -53,7 +56,7 @@ export function ProfileLine({
       data-setting={id}
       tabIndex={id ? -1 : undefined}
       className={cn(
-        "flex min-h-11.5 flex-wrap items-center gap-x-3.5 gap-y-1 py-1 text-sm md:grid md:grid-cols-[1.625rem_minmax(0,1fr)_13.75rem_14.375rem]",
+        "flex min-h-11.5 flex-wrap items-center gap-x-3.5 gap-y-1 text-sm max-md:py-1 md:grid md:grid-cols-[1.625rem_minmax(0,1fr)_13.75rem_14.375rem]",
         SHOWN,
       )}
     >

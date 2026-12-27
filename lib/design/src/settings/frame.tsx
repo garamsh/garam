@@ -50,11 +50,11 @@ export function SettingsPage({
       aria-label={title}
       data-wide={wide || undefined}
       className={cn(
-        "mx-auto flex w-full flex-col gap-8",
-        wide ? "max-w-270" : "max-w-220",
+        "mx-auto flex w-full flex-col",
+        wide ? "max-w-270 gap-6" : "max-w-220 gap-8",
       )}
     >
-      <div className="flex min-h-11 items-center gap-3">
+      <div className={cn("flex items-center gap-3", !wide && "min-h-11")}>
         <h1 className="screen-title">{title}</h1>
         {count !== undefined && (
           <span className="text-sm text-muted-foreground">{count}</span>

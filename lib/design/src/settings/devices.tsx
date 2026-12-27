@@ -9,7 +9,7 @@ import { type ReactNode, useState } from "react";
 import { ConfirmDialog } from "./closing";
 import { useEnv } from "./env";
 import { SettingsButton, SettingsFailure } from "./frame";
-import { ProfileBlock, ProfileLine } from "./profile-parts";
+import { PROFILE_BUTTON, ProfileBlock, ProfileLine } from "./profile-parts";
 
 // How many devices stand before the rest are asked for.
 const SHOWN_DEVICES = 5;
@@ -84,7 +84,7 @@ export function ProfileDevices({
             detail={device.detail}
           >
             <SettingsButton
-              className="h-8"
+              className={PROFILE_BUTTON}
               aria-label={`${t("prefs.signOut")}: ${device.name}`}
               onClick={() => setAsking(device)}
             >

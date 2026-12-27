@@ -15,7 +15,7 @@ import {
   SHOWN,
 } from "./frame";
 import { NameForm, useNameDraft } from "./name-row";
-import { ProfileBlock, ProfileLine } from "./profile-parts";
+import { PROFILE_BUTTON, ProfileBlock, ProfileLine } from "./profile-parts";
 
 export type ProfileAccount =
   | {
@@ -157,7 +157,7 @@ function Identity({ account }: { account: SignedIn }) {
             close={close}
           />
         ) : (
-          <h2 className="text-xl font-bold break-words">
+          <h2 className="text-xl font-[650] break-words">
             {name ?? t("prefs.nameUnreadable")}
           </h2>
         )}
@@ -169,7 +169,10 @@ function Identity({ account }: { account: SignedIn }) {
         {failure && <SettingsFailure>{failure}</SettingsFailure>}
       </div>
       {draft === undefined && rename && name !== undefined && (
-        <SettingsButton className="h-8" onClick={() => setDraft(name)}>
+        <SettingsButton
+          className={PROFILE_BUTTON}
+          onClick={() => setDraft(name)}
+        >
           {t("prefs.rename")}
         </SettingsButton>
       )}
@@ -190,7 +193,7 @@ function ThisDevice({ account }: { account: SignedIn }) {
         mark={<MonitorIcon />}
         name={t("prefs.device")}
       >
-        <SettingsButton className="h-8" onClick={signOut}>
+        <SettingsButton className={PROFILE_BUTTON} onClick={signOut}>
           {t("prefs.signOut")}
         </SettingsButton>
       </ProfileLine>
@@ -218,7 +221,7 @@ function ThisDevice({ account }: { account: SignedIn }) {
             </>
           ) : (
             <SettingsButton
-              className="h-8"
+              className={PROFILE_BUTTON}
               aria-label={t("prefs.disconnect")}
               onClick={() => setAsking(true)}
             >

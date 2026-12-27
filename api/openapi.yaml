@@ -6367,10 +6367,10 @@ paths:
         `specs/remote-devices/spec.md`.
 
 
-        Every route of this tag is for the session of a person. A bot's token,
-        a delegated one and a CLI's session are refused 403. A garam of
-        before, and one where this is not turned on, answers 404 at each of
-        them.
+        Every route of this tag is for the session of a person. A CLI's
+        session answers 403, and a bot's or a delegated token names no
+        session and answers 401. A garam of before, and one where this is not
+        turned on, answers 404 at each of them.
       responses:
         '200':
           description: Where the caller's list stands.
@@ -6457,8 +6457,8 @@ paths:
         Kept only where it names the last entry garam has and keeps the rules
         of the list, both of which garam checks. Otherwise nothing changes:
         409 `remote.list_moved` where another came first, 400 `remote.entry`
-        where a rule is broken. Sent again as the last entry, it answers as
-        before.
+        where a rule is broken. The last entry sent again byte for byte
+        answers as before, and an earlier one is 409.
 
 
         An entry that removes a device ends its session, stream and other

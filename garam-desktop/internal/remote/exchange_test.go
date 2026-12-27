@@ -588,6 +588,11 @@ func TestRequests_ThatNameNoPlaceOrBotAreRefused(t *testing.T) {
 		for _, from := range []int64{-1, 6, 1 << 40} {
 			assert.Equal(t, format.ReasonWord, v.refused(format.SayMessageGet, format.MessageGetData{Chat: chat, Message: "M", From: from}))
 		}
+		bot, _ := v.of("Mira")
+		assert.Equal(t, format.ReasonWord, v.keeps(format.SayChatWrite, write(bot, " \n")).Reason, "nothing is said")
+		a.hub.say("mira", "M1", "not told yet", false)
+		assert.Equal(t, format.ReasonUnknown, v.refused(format.SayMessageGet, format.MessageGetData{Chat: chat, Message: "M1"}))
+		assert.Equal(t, format.ReasonUnknown, v.keeps(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "x", RepliesTo: "M1", WrittenAt: 1}).Reason)
 		assert.Equal(t, format.ReasonUnknown, v.keeps(format.SayChatWrite, write("mira", "x")).Reason, "by the PC's own name for it")
 		assert.Equal(t, format.ReasonUnknown, v.refused(format.SayChatGet, format.ChatGetData{Chat: "mira"}))
 		assert.Empty(t, a.hub.wrote())
@@ -648,5 +653,35 @@ func TestFlush_AWordOfAWrongClockEndsByTheRightOne(t *testing.T) {
 		sent := v.heads(from)
 		require.Len(t, sent, 1)
 		assert.LessOrEqual(t, sent[0].Until, time.Now().Add(7*day+time.Second).UnixMilli())
+	})
+}
+
+// Only a host says that it does not serve a request, and to a viewer.
+func TestRefused_IsSaidByAHostToAViewerAlone(t *testing.T) {
+	for _, one := range []struct {
+		pc, other format.Role
+		said      bool
+	}{{format.RoleBoth, format.RoleBoth, true}, {format.RoleBoth, format.RoleHost, false}, {format.RoleViewer, format.RoleBoth, false}} {
+		around(t, func(t *testing.T, g *garam, a *pc) {
+			require.NoError(t, a.TurnOn(t.Context(), remote.Begin{Name: a.name, Role: one.pc}))
+			synctest.Wait()
+			v := viewAs(t, g, a, format.KindPC, one.other)
+			taken := g.counted("taken")
+			assert.Equal(t, one.said, len(v.asks("files.get", nil)) > 0, "%v", one)
+			assert.Greater(t, g.counted("taken"), taken)
+		})
+	}
+}
+
+// Another device's word stops remote use while one is removed.
+func TestStops_StayAsAnotherDeviceIsRemoved(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		second := view(t, g, a, format.KindPhone)
+		g.set(func() {
+			g.after["append"] = func() error { return sqlite.New(a.db).StopBy(t.Context(), v.ID()) }
+		})
+		require.NoError(t, a.Remove(t.Context(), second.ID()))
+		assert.Equal(t, remote.StoppedEntry, a.status(t).Stopped)
+		assert.Equal(t, v.ID(), a.status(t).By)
 	})
 }

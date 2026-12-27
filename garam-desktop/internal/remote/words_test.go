@@ -184,7 +184,12 @@ type viewer struct {
 // view is a viewer of a kind that a has approved.
 func view(t *testing.T, g *garam, a *pc, kind format.Kind) *viewer {
 	t.Helper()
-	v := &viewer{other: newOther(t, kind, "My "+string(kind)), t: t, g: g, host: a, numbers: map[format.Class]int64{}, marks: &format.Numbers{}}
+	return viewAs(t, g, a, kind, format.RoleViewer)
+}
+
+func viewAs(t *testing.T, g *garam, a *pc, kind format.Kind, role format.Role) *viewer {
+	t.Helper()
+	v := &viewer{other: newOtherAs(t, kind, "My "+string(kind), role), t: t, g: g, host: a, numbers: map[format.Class]int64{}, marks: &format.Numbers{}}
 	v.add(t, a)
 	return v
 }

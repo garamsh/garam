@@ -2802,7 +2802,7 @@ export interface paths {
          * Read which list the caller's devices follow.
          * @description What a device needs before it signs anything: the `account` and the `session` it writes into its documents, and the last entry of the account's list. `list` is absent where none was begun (ADR-0447, ADR-0459). What the documents and envelopes of these routes hold is `specs/remote-devices/spec.md`.
          *
-         *     Every route of this tag is for the session of a person. A bot's token, a delegated one and a CLI's session are refused 403. A garam of before, and one where this is not turned on, answers 404 at each of them.
+         *     Every route of this tag is for the session of a person. A CLI's session answers 403, and a bot's or a delegated token names no session and answers 401. A garam of before, and one where this is not turned on, answers 404 at each of them.
          */
         get: operations["getMyRemote"];
         put?: never;
@@ -2848,7 +2848,7 @@ export interface paths {
         put?: never;
         /**
          * Add a signed entry to the list.
-         * @description Kept only where it names the last entry garam has and keeps the rules of the list, both of which garam checks. Otherwise nothing changes: 409 `remote.list_moved` where another came first, 400 `remote.entry` where a rule is broken. Sent again as the last entry, it answers as before.
+         * @description Kept only where it names the last entry garam has and keeps the rules of the list, both of which garam checks. Otherwise nothing changes: 409 `remote.list_moved` where another came first, 400 `remote.entry` where a rule is broken. The last entry sent again byte for byte answers as before, and an earlier one is 409.
          *
          *     An entry that removes a device ends its session, stream and other tokens in the same transaction and deletes what waits for it. Every connected device is told by a `list` event.
          */

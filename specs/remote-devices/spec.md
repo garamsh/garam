@@ -563,7 +563,7 @@ The envelope's own signature shows the identity key. "Allow always" cannot be sa
 
 A relay:
 
-- takes an entry only where it keeps Section 5.2 and names the last entry it holds, a first one by Section 5.8, and gives entries out in order;
+- takes an entry only where it keeps Section 5.2 and names the last entry it holds, a first one by Section 5.8, and gives entries out in order. One that has the same bytes, document and signature, as the last entry it holds was sent again: it answers as it did at first and changes nothing. An earlier entry that comes again is refused with `previous`, as any other is that does not name the last one. This is the relay's rule alone: a device that finds an entry twice in what it is given refuses the second with `previous`;
 - takes a key document only where its signature holds and its `sequence` is higher than the last it holds;
 - takes an envelope only from a session that claimed the sending device, where its form, size and class keep Section 8, `from` and `to` are listed and the signature holds. It refuses anything else and writes neither a head nor a ciphertext into a log;
 - knows which session is which device by a **session claim**: a document of `account`, `at`, `device`, `session` (the name the relay gives the session) and `v`, signed by the identity key. A claim for another session is refused with `claim`, one of a device that is not listed or that left with `device_unknown`, one of another account with `account`, and one that another key signed with `signature`;

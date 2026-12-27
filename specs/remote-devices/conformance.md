@@ -92,7 +92,7 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 
 ## Relay (REL)
 
-- **REL-1.** An entry that does not name the last one is refused, and the list stays as it was.
+- **REL-1.** An entry that does not name the last one is refused, but for the last one itself (REL-15), and the list stays as it was.
 - **REL-2.** An envelope of an unknown version, form or size is refused, and nothing of it is logged.
 - **REL-3.** An envelope from a session that did not claim the sending device is refused.
 - **REL-4.** Of `latest` one is held for each sender and recipient.
@@ -106,3 +106,4 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **REL-12.** A device whose role is `both` has the limit of a host. A head without its ciphertext counts for none of the limits of REL-11.
 - **REL-13.** A `kept` envelope that was refused for a full box is taken under the same number once there is room.
 - **REL-14.** Where the heads of ended `kept` envelopes of an account take 128 MiB, a new `kept` one is refused as for a full box, and no head is deleted before its 30 days are over.
+- **REL-15.** The last entry sent again byte for byte is answered as at first, and the list and what the devices are told stay as they were. An earlier entry sent again is refused with `previous`.

@@ -286,6 +286,15 @@ type other struct {
 
 func newOther(t *testing.T, kind format.Kind, name string) other {
 	t.Helper()
+	return newOtherAs(t, kind, name, format.RoleViewer)
+}
+
+func newOtherAs(t *testing.T, kind format.Kind, name string, role format.Role) other {
+	t.Helper()
+	suites := []int64{format.SuiteAES}
+	if role.Hosts() {
+		suites = []int64{format.SuiteChaCha, format.SuiteAES}
+	}
 	key := func() (*ecdsa.PrivateKey, []byte) {
 		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		require.NoError(t, err)
@@ -296,7 +305,7 @@ func newOther(t *testing.T, kind format.Kind, name string) other {
 	identity, identityPoint := key()
 	approval, approvalPoint := key()
 	o := other{identity: identity, approval: approval, Device: format.Device{
-		IdentityKey: identityPoint, Kind: kind, Name: name, Role: format.RoleViewer, Suites: []int64{format.SuiteAES},
+		IdentityKey: identityPoint, Kind: kind, Name: name, Role: role, Suites: suites,
 	}}
 	if kind != format.KindBrowser {
 		o.ApprovalKey = &format.ApprovalKey{Alg: format.AlgorithmP256, Key: approvalPoint}
@@ -306,7 +315,7 @@ func newOther(t *testing.T, kind format.Kind, name string) other {
 	require.NoError(t, err)
 	o.KeyDocument, err = format.KeyDocument{
 		Account: account, At: time.Now().UnixMilli(), Device: o.ID(), Sequence: 1,
-		Keys: []format.ReceivingKey{{Key: o.receiving.PublicKey().Bytes(), Number: 1, Suites: []int64{format.SuiteAES}}},
+		Keys: []format.ReceivingKey{{Key: o.receiving.PublicKey().Bytes(), Number: 1, Suites: suites}},
 	}.Sign(o.identity)
 	require.NoError(t, err)
 	return o

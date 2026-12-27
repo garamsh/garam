@@ -364,9 +364,6 @@ func (s *service) page(ctx context.Context, h *heard, id format.RandomID) error 
 	if err := h.word.Read(&data); err != nil {
 		return err
 	}
-	if data.After != nil && data.Before != nil {
-		return format.ErrWord
-	}
 	bot, err := v.bot("", data.Chat)
 	if err != nil {
 		return err

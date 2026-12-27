@@ -245,8 +245,10 @@ func TestGroups_WhatEndedForMemoryIsToldAndKept(t *testing.T) {
 	assert.Contains(t, out, "garam: this command was ended, as it reached the memory limit of one command (60 MiB)")
 	assert.Equal(t, []string{MemoryStopCommand}, kinds(t, p))
 
-	// Twice what the conversation holds, outside any command's group.
-	code, _ = run(t, p, "one", "sh", "-c", "head -c 800000000 /dev/zero | tail >/dev/null")
+	// Past what the conversation holds, outside any command's group, by one
+	// process: another that allocates while the first is being freed has
+	// the kernel end more of the sandbox than the one that ate.
+	code, _ = run(t, p, "one", "tail", "/dev/zero")
 
 	assert.NotZero(t, code)
 	assert.Eventually(t, func() bool {

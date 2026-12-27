@@ -343,6 +343,9 @@ paths:
       operationId: logout
       tags: [auth]
       summary: Revoke the current session and clear the cookie.
+      description: >-
+        A sign-in held for the browser (`getHeldSignIn`) and the address
+        it holds (`SignInWays.address`) go with it.
       responses:
         '204':
           description: Session revoked.
@@ -729,13 +732,13 @@ paths:
         and makes none.
 
         Without `ageConfirmed` true it is 400 `age_unconfirmed`. Where
-        an account has the same address it is 409 `account_elsewhere`,
-        with `accounts`, unless `separate` is true. An account whose
-        erasing has begun is 409 `account_erasing`. The held sign-in
-        stays good after each. One held to be added to an account is 404
-        here, as one that lapsed is. A body that is not
-        `application/json` is 415, and one another site's page sent, by
-        its `Origin`, is 403.
+        the provider vouches for the address and an account has it, it
+        is 409 `account_elsewhere`, with `accounts`, unless `separate`
+        is true. An account whose erasing has begun is 409
+        `account_erasing`. The held sign-in stays good after each. One
+        held to be added to an account is 404 here, as one that lapsed
+        is. A body that is not `application/json` is 415, and one
+        another site's page sent, by its `Origin`, is 403.
       security: []
       requestBody:
         required: true
@@ -1429,22 +1432,24 @@ paths:
         this browser, an address with the code `requestEmailCode` mailed
         to it, or an ID token a provider gave garam's own app. It ends
         no sign-in, is recorded, and is told on the account's other
-        sign-ins (`User.signInChange`).
+        sign-ins (`User.signInChanges`).
 
         A browser's session may ask, and one of a client registered with
         `inApp`; any other is refused 403. The person signed in within
         the last ten minutes, on a phone as in a browser: renewing a
         token is no sign-in, and an older one is refused 403
-        `sign_in_again`. A
-        way that leads to another account is 409 `way_elsewhere`, and a
-        kind the account has is 409 `way_exists`. Accounts are not
-        merged. The proof stays good after each.
+        `sign_in_again`. A way that leads to another account is 409
+        `way_elsewhere`, and a kind the account has is 409 `way_exists`.
+        Accounts are not merged. The proof stays good after each.
 
-        `held` is 404 where nothing is held for the browser or it was
-        proven on another sign-in with `add`. `email` is refused as
-        `verifyEmailCode` refuses an address, a code and a password. An
-        account that has no password is given `password`, and without
-        one is 400; one that has keeps its own, and is 400 with one.
+        `held` is 404 where nothing is held for the browser and where it
+        was proven on another sign-in with `add`. One held without `add`
+        is added only to an account that has the address it proved,
+        where the provider vouches for that address, and is 404 on any
+        other. `email` is refused as `verifyEmailCode` refuses an
+        address, a code and a password. An account that has no password
+        is given `password`, and without one is 400; one that has keeps
+        its own, and is 400 with one.
 
         `google` and `apple` are taken from an app's session alone, and
         are 403 from a browser's. The token is checked as
@@ -1495,7 +1500,9 @@ paths:
         The sessions that may add a way may ask, where the person signed
         in by another one: an older sign-in is refused 403
         `sign_in_again`, and one that came by this way 403
-        `sign_in_other_way`. The only way of an account is 409
+        `sign_in_other_way`. A sign-in that came by a way added less than
+        seven days ago is refused 403 `way_added_recently` for every way
+        the account had before it. The only way of an account is 409
         `last_way`, and a kind it has not is 404.
       parameters:
         - name: kind
@@ -19317,8 +19324,16 @@ components:
           description: >-
             Whether the account signs in with a password garam verifies.
             Answered by `GET /v1/me` alone.
-        signInChange:
-          $ref: '#/components/schemas/SignInChange'
+        signInChanges:
+          type: array
+          description: >-
+            Every way to sign in that another sign-in of the account
+            added or took off within the last thirty days, the newest
+            first. A screen shows each until the person closes it there.
+            Answered by `GET /v1/me` alone, and absent where there is
+            none.
+          items:
+            $ref: '#/components/schemas/SignInChange'
     UserPatch:
       type: object
       required: [nickname]
@@ -19621,7 +19636,10 @@ components:
           description: When the code is no longer good.
     SignInKind:
       type: string
-      description: What a way to sign in is. No `username` is added.
+      description: >-
+        What a way to sign in is. No `username` is added. A kind may be
+        added to these: a client that reads one it does not know shows it
+        by a general name and goes on.
       enum: [google, apple, email, username]
     SignInWay:
       type: object
@@ -19650,8 +19668,9 @@ components:
             The address this browser's person signed in with, to fill in
             when an address is added: one a provider gave, Apple's own
             included, or one they typed. The browser holds it for ten
-            minutes and garam does not store it. Absent past that, and
-            on any host but the one the person signed in on.
+            minutes and garam does not store it. Absent past that, on
+            another sign-in, and on any host but the one the person
+            signed in on.
     SignInAddition:
       type: object
       description: >-
@@ -19704,13 +19723,14 @@ components:
             handled as at registration.
     SignInChange:
       type: object
-      description: >-
-        The latest way to sign in that another sign-in of the account
-        added or took off within the last thirty days. A screen shows it
-        until the person closes it there, and keeps `at` to know it by.
-        Answered by `GET /v1/me` alone, and absent where there is none.
-      required: [kind, change, at]
+      description: A way to sign in added to an account or taken off it.
+      required: [id, kind, change, at]
       properties:
+        id:
+          type: string
+          description: >-
+            What a screen keeps to know the change by once the person
+            closed it.
         kind:
           $ref: '#/components/schemas/SignInKind'
         change:
@@ -19729,8 +19749,9 @@ components:
         nickname:
           type: string
           description: >-
-            The name the provider gave, which names a new account;
-            absent where it gave none.
+            The name the provider gave, which names a new account and is
+            shown where the sign-in is added to one; absent where it
+            gave none.
         add:
           type: boolean
           description: >-
@@ -25648,7 +25669,9 @@ components:
             that refuse adding a way to sign in that leads to another
             account or that the account has, and taking off its only one
             (ADR-0462); `sign_in_other_way`, on the 403 that refuses
-            taking off the way the sign-in came by;
+            taking off the way the sign-in came by, and
+            `way_added_recently`, on the 403 that refuses taking off an
+            older way than the one it came by, for seven days;
             `sign_in_again`, on the 403 that refuses deleting an account,
             changing its ways to sign in or beginning a new list of remote devices in place of one,
             to a sign-in older than ten minutes; `account_closing`, on

@@ -75,6 +75,8 @@ garam-server's ADR-0453.
    - Ten minutes are counted from when the person signed in, on a phone
      too, and not from when its tokens were renewed.
    - An account whose deletion was asked for adds and takes off nothing.
+   - The question waits for a press. What the page's address says opens
+     it at most, and adds nothing by itself.
 6. **An email address is added by the code mailed to it**, the code of
    ADR-0421 with its bounds, and a password.
    - An account with a username has a password already. It keeps it, for
@@ -82,7 +84,14 @@ garam-server's ADR-0453.
    - The address the provider gave as the person signed in is filled in,
      Apple's own address too, and they may write another. The browser
      holds that address for ten minutes in a cookie no script reads.
-     garam stores only its hash.
+     garam stores only its hash. The cookie is good only with the
+     sign-in it was made at and as it was made, and each signing in and
+     out ends it, so nobody sees the address of who used the browser
+     before them, and no notice goes to it.
+   - The mail of ADR-0421 decision 18 says what the code does in these
+     words: "이 코드로 계정을 만들거나 비밀번호를 바꾸거나 계정에 이
+     이메일을 추가합니다.", "This code makes an account, changes its
+     password or adds this email to an account."
    - Another person's code proves only the address: it is refused with
      `way_elsewhere` where the address has an account.
 7. **A way is taken off by a person who signed in by another one**, just
@@ -90,22 +99,38 @@ garam-server's ADR-0453.
    itself is refused with `sign_in_other_way`, and the last way with
    `last_way`. Taking off the last of email and username erases the
    password.
+   - **A way added less than seven days ago takes off none that was
+     there before it**: a sign-in by it is refused with
+     `way_added_recently`. Somebody at an unlocked browser could
+     otherwise add their own way, sign in by it and take off every other
+     before its owner sees the notice.
+   - Whether a way is the last is decided under a lock of the account,
+     which adding and taking off both take, so two at once leave one.
 8. **Adding ends no sign-in. Taking off ends every one that came by that
    way**, with what was opened from it, on browsers, PCs, phones and
    CLIs. One made before garam kept which way it came by counts as one
-   of them. What was approved and not yet begun ends too.
+   of them. What was approved and not yet begun ends too. A session is
+   made only while the account has the way it comes by, decided as it is
+   stored, so a sign-in under way as its way is taken off opens none.
 
 ### Coming with a way garam does not know
 
 9. **A proven sign-in is held for ten minutes, and the person decides
    on one page.** It is held where its account cannot be made at once:
-   nobody confirmed the age, or an account has the same address.
+   nobody confirmed the age, or an account has the address and the
+   provider vouches for it as decision 13 has it.
    - A row holds the kind, the hash of the subject, the name, the hash
      of the address, where the sign-in was to land and, for decision 5,
      whose sign-in it is for. It holds no token of the provider and no
      address.
    - It is good once, in the browser that holds the value of a cookie of
-     that host, whose hash is in the row.
+     that host, whose hash is in the row. The cookie's name begins with
+     `__Host-`, so no other host of the site sets it.
+   - One that was not held for decision 5 is added only to an account
+     that has the address it proved, of those the page told of. On any
+     other it is as if there were none: the next person to sign in on
+     that browser is not given the way of the last. Signing out erases
+     it.
    - Reading it changes nothing. Using it is a JSON request that another
      site's page cannot make.
 10. **The page confirms the age and makes the account by one press.** No
@@ -114,8 +139,9 @@ garam-server's ADR-0453.
 11. **Where an account has the same address, the page says so first**
     and offers two things: sign in to it and add this way, or make a new
     account. The first goes through signing in and comes back to one
-    question that names the account. The second is said in the request
-    (`separate`), so no client makes a second account without asking.
+    question that names the account, and the person by the name the
+    provider gave. The second is said in the request (`separate`), so no
+    client makes a second account without asking.
 12. **A right code for an address that only Google or Apple accounts
     have is answered `account_elsewhere`**, for signing up and for a
     forgotten password alike. The code stays good. The screen says which
@@ -146,18 +172,26 @@ garam-server's ADR-0453.
 16. **A change is recorded, and told on every other sign-in**, one made
     later too. Each screen of the account shows it, on browsers, PCs and
     phones, for thirty days or until the person closes it there. This is
-    what they can rely on.
+    what they can rely on. Every change of those thirty days is told,
+    each with an identifier it is closed by, so a later one does not
+    hide the one before.
 17. **It is mailed where garam has an address at hand**: the one the
     person signed in with, held as decision 6 has it. garam keeps none,
     so a change made elsewhere is not mailed.
 
+### A way a client does not know
+
+18. **A client that meets a kind of way it does not know goes on**, and
+    shows it by a general name. Phones keep an old version for long, and
+    a kind may be added after it.
+
 ### Apple and a deleted account
 
-18. **Apple is asked to revoke when the deletion is asked for.** The
+19. **Apple is asked to revoke when the deletion is asked for.** The
     token is the access token of the sign-in the deletion needs. It is
     kept with that sign-in, sealed, for the same ten minutes, and used
     for nothing else. A refusal of Apple's holds nothing up.
-19. **Who signed in by another way deletes the account all the same.**
+20. **Who signed in by another way deletes the account all the same.**
     The dialog then says how to end garam's access in the settings of
     the Apple Account, as TN3194 has it. Taking Apple off an account
     revokes nothing at Apple: the address Apple gave may be the
@@ -165,18 +199,18 @@ garam-server's ADR-0453.
 
 ### What Apple tells garam
 
-20. **garam takes Apple's notices** at `POST
+21. **garam takes Apple's notices** at `POST
     /api/v1/auth/apple/notifications` of the site. One is taken with
     Apple's signature, its issuer, an audience garam signs in with, on
     the web or in the app, and a time that is not ahead. Anything else
     changes nothing, and the body is bounded.
-21. **Consent taken back, or the Apple Account deleted, ends the
+22. **Consent taken back, or the Apple Account deleted, ends the
     sign-ins that came by Apple** up to the time the notice gives, with
     what was opened from them, as decision 8 counts them. A later
     sign-in stays. The account and its ways stay: the person may allow
     garam again, and the way is theirs to take off. The same notice sent
     twice ends the same sign-ins, so none is stored to be known again.
-22. **Forwarding turned off or on is logged and answered 200.** garam
+23. **Forwarding turned off or on is logged and answered 200.** garam
     keeps no address to mark, and mail that comes back says it where
     somebody mails to it.
 
@@ -184,15 +218,21 @@ garam-server's ADR-0453.
 
 | Where | Korean | English |
 | --- | --- | --- |
-| The page of decision 11 | 이 이메일로 만든 계정이 있습니다. {Google}로 만들었습니다. | An account already uses this email. It was made with {Google}. |
+| The page of decision 11 | 이 이메일로 만든 계정이 있습니다. {Google}로 만들었습니다. 로그인하면 {Apple}도 함께 쓸 수 있습니다. | An account already uses this email. It was made with {Google}. Sign in to it to use {Apple} as well. |
 | Its buttons | 로그인해서 연결 · 새 계정 만들기 | Sign in and connect · Create a new account |
 | The question on coming back | {닉네임} 계정에 {Google} 로그인을 추가할까요? | Add {Google} sign-in to the account {name}? |
-| `account_elsewhere` by a code | {Apple}로 만든 계정입니다. {Apple}로 로그인해 비밀번호를 추가하세요. | This account was made with {Apple}. Sign in with {Apple} to add a password. |
-| `way_elsewhere` | 다른 계정에서 쓰는 로그인 방법입니다. 계정을 합칠 수는 없습니다. | Another account uses this. Accounts cannot be merged. |
-| `sign_in_other_way` | 다른 방법으로 로그인한 뒤 뺄 수 있습니다. | Sign in another way first to remove this one. |
-| Taking off | {Google} 로그인을 뺍니다. {Google}로 로그인한 기기는 로그아웃됩니다. | Removes {Google} sign-in. Devices signed in with {Google} are signed out. |
+| Under it, with the provider's name for the person | {이름}의 {Google} 계정입니다. 다음부터 {Google}로도 로그인할 수 있습니다. | This is the {Google} account of {name}. You can sign in with {Google} from now on. |
+| The buttons of a list of ways | 추가 · 빼기 | Add · Remove |
+| Added | {이메일} 로그인을 추가했습니다. | {Email} sign-in was added. |
+| `account_elsewhere` by a code | 이미 계정이 있습니다. {Apple}로 만든 계정입니다. 로그인한 뒤 비밀번호를 추가할 수 있습니다. | You already have an account. It was made with {Apple}. Sign in to it to add a password. |
+| `way_elsewhere` | 추가할 수 없습니다. 다른 계정에서 쓰는 {Google} 계정입니다. 계정을 합칠 수는 없습니다. | This cannot be added. Another account uses this {Google} account. Accounts cannot be merged. |
+| `last_way` | 하나뿐인 방법은 뺄 수 없습니다. | The only method cannot be removed. |
+| `sign_in_other_way` | 지금은 뺄 수 없습니다. {Google}로 로그인한 상태입니다. 다른 방법으로 로그인한 뒤 뺄 수 있습니다. | This cannot be removed now. You are signed in with {Google}. Sign in another way first to remove it. |
+| `way_added_recently` | 이 방법은 추가한 지 7일이 지나야 다른 방법을 뺄 수 있습니다. | A method can remove others seven days after it was added. |
+| Taking off | {Google} 로그인을 뺄까요? {Google}로 로그인한 기기는 로그아웃됩니다. | Remove {Google} sign-in? Devices signed in with {Google} are signed out. |
+| Taking off an email with no username left | 이메일로 로그인한 기기는 로그아웃되고, 비밀번호도 지워집니다. | Devices signed in with email are signed out, and the password is deleted. |
 | The notice | {날짜}에 {Google} 로그인을 추가했습니다. 직접 한 일이 아니면 로그인 방법을 확인하세요. | {Google} sign-in was added on {date}. If this was not you, check your sign-in methods. |
-| Deleting, with an Apple way and signed in otherwise | Apple 계정 설정의 "Apple로 로그인"에서 garam을 직접 지우세요. | Remove garam under "Sign in with Apple" in your Apple Account settings. |
+| Deleting, with an Apple way and signed in otherwise | Apple 계정 설정의 ‘Apple로 로그인’에서 garam을 직접 지우세요. | Remove garam under "Sign in with Apple" in your Apple Account settings. |
 
 ## Consequences
 
@@ -206,7 +246,15 @@ garam-server's ADR-0453.
 - Mail to such an address needs garam's sending domain registered with
   Apple before "Sign in with Apple" is turned on.
 - Whoever sits at an unlocked browser where somebody signed in ten
-  minutes ago can add a way. The notice is what covers that.
+  minutes ago can add a way. The notice covers that, and for seven days
+  the way they added cannot shut the owner out.
+- Somebody who signs in with Apple alone and adds an email to take
+  Apple off waits a week.
+- Apple vouches for an address as it was when it verified it. Where the
+  address changed hands since, who signs in with Apple learns which
+  kinds of account its next holder has, and no more: signing in to one
+  takes its own way. That is accepted. Telling nobody who comes by Apple
+  would have the many who have an account make a second one unknowing.
 - A person with one way cannot take it off, and changes the address of
   an email way by taking it off after signing in by another.
 - Somebody whose Google account is of an address Google does not host is

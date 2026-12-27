@@ -267,6 +267,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
     deleted 8 days after a newer took its place. A PC that finds a key
     document of its own that it does not know takes itself for an
     earlier copy and stops asking.
+  - **A new list in the place of another is begun after a sign-in of
+    now,** by the account the person confirmed it for. garam asks that
+    the person signed in within the last 10 minutes.
   - **An approval is one of the format's two ways.** The numbers typed
     wrong are counted in `hub.db` before the person learns the answer.
     A PC has no camera, so it takes part in the QR way only as the one

@@ -9,7 +9,7 @@ const _tab = String.fromEnvironment('GARAM_TAB', defaultValue: 'chat');
 
 void main() => runApp(
   GaramApp(
-    host: const FakeHost(),
+    host: FakeHost(),
     startTab: AppTab.values.byName(_tab),
     now: () => demoNow,
   ),

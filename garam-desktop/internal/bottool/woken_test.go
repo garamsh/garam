@@ -160,3 +160,33 @@ func TestCall_AWokenTurnDecidesNothingOnAMarkedDocument(t *testing.T) {
 		assert.Contains(t, answer.Text, "Ask your owner", name)
 	}
 }
+
+// TestCall_AWokenTurnJudgesATargetAsTheToolReadsIt holds that a key in
+// another case, a key given twice and a call that names no target write
+// nothing.
+func TestCall_AWokenTurnJudgesATargetAsTheToolReadsIt(t *testing.T) {
+	docs := newDocuments()
+	sent := &messages{woken: true}
+	require.NoError(t, sent.MarkItems(t.Context(), []string{docs.held.ID}, message.MarkOutside))
+	s := bottool.NewService(sent, twoBots{}, docs, newBoard(), bottool.Coworks{}, &servers{}, nil, never)
+	id := docs.held.ID
+
+	for _, one := range []struct{ tool, arguments string }{
+		{bottool.ChangeDocument, `{"ID":"` + id + `","description":"x"}`},
+		{bottool.ChangeDocument, `{"id":"other","Id":"` + id + `","description":"x"}`},
+		{bottool.ChangeDocument, `{"id":"` + id + `","id":"other","description":"x"}`},
+		{bottool.ChangeDocument, `{"description":"x"}`},
+		{bottool.ChangeDocument, `{"id":7}`},
+		{bottool.ChangeDocument, `[]`},
+		{bottool.WriteDraft, `{"Document":"` + id + `","content":"x"}`},
+		{bottool.WriteDraft, `{"content":"x"}`},
+		{tasktool.TakeTask, `{"ID":"` + id + `"}`},
+		{tasktool.TakeTask, `{"id":"other","id":"` + id + `"}`},
+		{tasktool.TakeTask, `{}`},
+	} {
+		answer := s.Call(t.Context(), in("t1", one.tool, one.arguments))
+
+		require.True(t, answer.Failed, "%s %s: %s", one.tool, one.arguments, answer.Text)
+		assert.Contains(t, answer.Text, "Ask your owner", "%s %s", one.tool, one.arguments)
+	}
+}

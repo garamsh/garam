@@ -30,6 +30,8 @@ type Service interface {
 	Versions() v1alpha1.Versions
 	// Place is the place's answer (PLACE-1).
 	Place() v1alpha1.Place
+	// Unisolated reports whether the Bot of the identity uid runs with no sandbox of its own.
+	Unisolated(uid string) bool
 
 	// Objects lists the objects of kind, or of every kind where kind is empty (OBJ-1).
 	Objects(kind string) ([]v1alpha1.Entry, error)
@@ -314,6 +316,8 @@ type service struct {
 	hostReason string
 	workspaces map[string]v1alpha1.Workspace
 	botUIDs    map[string]string
+	// unisolated names the Bots that ran with no sandbox of their own when watchIsolationLocked last looked.
+	unisolated map[string]bool
 	// homes are, by kind and name, where each Bot's workspaces are made (homeLocked).
 	homes map[string]keptHome
 	// botConfined names the Bots of botUIDs that are confined, and withheld those that a declaration file
@@ -575,6 +579,7 @@ func (s *service) Run(ctx context.Context) {
 			s.completeStopsLocked()
 			s.ageLoginsLocked()
 			s.refreshAccountBotsLocked()
+			s.watchIsolationLocked()
 			s.mu.Unlock()
 		}
 	}

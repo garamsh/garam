@@ -90,7 +90,7 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	if len(spec.GatewayHosts) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts (GATE-1): the host sandbox does not forward them", v1alpha1.ErrUnsupported)
 	}
-	if p.cfg.Unsandboxed && len(spec.Egress) > 0 {
+	if p.unsandboxed(spec) && len(spec.Egress) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: developer mode enforces no egress rule", v1alpha1.ErrUnsupported)
 	}
 	for _, d := range spec.SocketDirs {

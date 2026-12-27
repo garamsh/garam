@@ -129,7 +129,7 @@ func (p *Provider) confinable(spec v1alpha1.Spec, s sandboxSpec) error {
 	if spec.Labels[LabelConfined] == "" {
 		return nil
 	}
-	if p.admitConfined == nil || p.cfg.Unsandboxed || harnessOf(spec) != ClaudeHarness || p.engine(spec) != nil {
+	if p.admitConfined == nil || s.unsandboxed || harnessOf(spec) != ClaudeHarness || p.engine(spec) != nil {
 		return errors.New("this place cannot keep a bot confined")
 	}
 	file := s.environment()[claudeCommandVariable]
@@ -350,7 +350,7 @@ func (p *Provider) ownMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error
 		return nil
 	}
 	target := filepath.Join(homePath, profile.Login)
-	binds, placeholders, err := configMounts(l.engine, target, slices.Concat(profile.Config, profile.OwnConfig), l.empty, !p.cfg.Unsandboxed)
+	binds, placeholders, err := configMounts(l.engine, target, slices.Concat(profile.Config, profile.OwnConfig), l.empty, !s.unsandboxed)
 	if err != nil {
 		return err
 	}

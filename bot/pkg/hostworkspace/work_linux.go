@@ -38,7 +38,7 @@ const (
 // repository, for the Bot to read. It is called while nothing of the workspace runs.
 func (p *Provider) readyWork(name v1alpha1.Name, spec v1alpha1.Spec, l layout) error {
 	marker := filepath.Join(p.cfg.dir(name), workReadyFile)
-	if p.cfg.Unsandboxed {
+	if p.unsandboxed(spec) {
 		// Nothing is read-only in this run.
 		if err := os.Remove(marker); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err

@@ -16,8 +16,10 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/internal/isolation"
 	"github.com/garamsh/garam/bot/pkg/containerworkspace"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -177,6 +179,33 @@ func containerSet(cfg daemonConfig) int {
 
 // workspacesOf links the providers cfg's flags name for the place: the host sandbox at a PC unless
 
+// isolationRound is how often the daemon looks for a Bot whose isolation was turned on again.
+const isolationRound = 2 * time.Second
+
+// holdIsolation ends, until ctx is done, what a workspace with no sandbox runs for a Bot that unisolated
+// no longer names (garam ADR-0451 decision 22): turning isolation on ends it at once, and nothing else
+// reaches a run already going.
+func holdIsolation(ctx context.Context, workspaces []daemon.WorkspaceProvider, unisolated func(uid string) bool, every time.Duration, logger *slog.Logger) {
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		for _, w := range workspaces {
+			for _, p := range []workspace.Provider{w.Provider, w.Isolated} {
+				if isolator, ok := p.(interface{ Isolate(func(string) bool) error }); ok {
+					if err := isolator.Isolate(unisolated); err != nil {
+						logger.Error("a workspace with no sandbox was not ended", "error", err)
+					}
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
 // workspacesOf links the providers cfg's flags name for the place: the host sandbox at a PC unless
 // it is turned off or cannot run there, and the container provider where its flags are given. It
 // cuts off, until closed, what the container provider holds of a network or login folder the place
@@ -293,6 +322,10 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 		opts.WorkspaceProviders[hostProvider] = hostImages()
 		if cfg.sandbox.developerMode {
 			opts.UnsandboxedProvider = hostProvider
+		}
+		// The entries are of a person's account at their own PC (garam ADR-0451).
+		if cfg.sandbox.personHome != "" && !cfg.sandbox.developerMode {
+			opts.Unisolates, opts.HostProvider = isolation.New(os.Getuid()).Off, hostProvider
 		}
 	}
 	// A login is the place owner's, and the connector that reaches everything else is refused it
@@ -459,6 +492,9 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		<-hosted
 	}()
 	go svc.Run(ctx)
+	if cfg.options.Unisolates != nil {
+		go holdIsolation(ctx, workspaces, svc.Unisolated, isolationRound, cfg.options.Logger)
+	}
 	if err := startBrowserPin(ctx, launcher, svc); err != nil {
 		return errors.Join(err, listener.Close())
 	}

@@ -41,7 +41,7 @@ type Place struct {
 	Namespace string     `json:"namespace"`
 	Providers []Provider `json:"providers"`
 	Host      Host       `json:"host"`
-	// DeveloperMode is whether the host sandbox's workspaces run with no sandbox (PLACE-2). It is
+	// DeveloperMode is whether workspaces of the host sandbox run with no sandbox (PLACE-2). It is
 	// written whatever it is, so a client that reads false from a daemon that serves an earlier
 	// release has to require 0.14.0 first. Since 0.14.0.
 	DeveloperMode bool `json:"developerMode"`
@@ -117,6 +117,12 @@ type Entry struct {
 	// would do no work, one of the reasons of MSG-12 or ReasonEngineNotConfined, and absent where it
 	// would. Since 0.36.0.
 	ConfinedReason string `json:"confinedReason,omitempty"`
+	// Identity is a Bot's alone (OBJ-12): what the daemon names it by wherever its name cannot, which no
+	// other Bot of the place ever holds. Since 0.57.0.
+	Identity string `json:"identity,omitempty"`
+	// Unisolated is a Bot's alone (OBJ-12): whether its workspaces run with no sandbox because the
+	// computer's person turned its isolation off. Since 0.57.0.
+	Unisolated bool `json:"unisolated,omitempty"`
 }
 
 // Workspace is one workspace of the place (WS-1).

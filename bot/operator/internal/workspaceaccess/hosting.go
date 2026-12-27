@@ -16,6 +16,9 @@ const (
 	// defaultAvailabilityEvery is how often every Bot's Available condition is judged again, for a
 	// process that ended or stopped reporting.
 	defaultAvailabilityEvery = 10 * time.Second
+	// reportGrace is how long a process that has sent this connector no report may take to: its host tries
+	// again up to a minute apart after a connector that was away.
+	reportGrace = 2 * time.Minute
 	// judgeApart keeps two passes apart where reports change together.
 	judgeApart = time.Second
 	// maxReport bounds a report's body: a message of 1 KiB and the members around it.
@@ -86,16 +89,15 @@ func (s *service) refuseHosting(w http.ResponseWriter, err error) int {
 	return status
 }
 
-// hosted holds what each Bot's host last reported, in memory: a host reports again within REP-2's 30
-// seconds, so a connector that starts again learns it from the next one.
+// hosted holds what each Bot's host last reported, in memory: a host reports again within reportGrace, so
+// a connector that starts again learns it from the next one.
 type hosted struct {
-	// started is when this connector began to take reports.
-	started time.Time
 	// changed is signalled where a report says something new.
 	changed chan struct{}
 
 	mu     sync.Mutex
 	latest map[Bot]heldReport
+	seen   map[Bot]sighting
 }
 
 // heldReport is a Bot's latest report and the runtime container it came from, whose restart ends it.
@@ -105,8 +107,30 @@ type heldReport struct {
 	at                  time.Time
 }
 
-func newHosted(started time.Time) *hosted {
-	return &hosted{started: started, changed: make(chan struct{}, 1), latest: map[Bot]heldReport{}}
+// sighting is when this connector's passes, which begin as it serves, first saw what runs a Bot now. It
+// is of this connector's clock alone, since a container's start is of its node's.
+type sighting struct {
+	uid, pod, container string
+	at                  time.Time
+	// first is whether no pass had seen the Bot before, so its process may be older than the connector.
+	first bool
+}
+
+func newHosted() *hosted {
+	return &hosted{changed: make(chan struct{}, 1), latest: map[Bot]heldReport{}, seen: map[Bot]sighting{}}
+}
+
+// see answers the sighting of what runs host now, which begins at now where a pass sees it first.
+func (h *hosted) see(host Host, now time.Time) sighting {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	before, ok := h.seen[host.Bot]
+	if ok && before.uid == host.UID && before.pod == host.PodUID && before.container == host.Container {
+		return before
+	}
+	next := sighting{uid: host.UID, pod: host.PodUID, container: host.Container, at: now, first: !ok}
+	h.seen[host.Bot] = next
+	return next
 }
 
 func (h *hosted) take(c caller, report hosting.Report, at time.Time) {
@@ -132,13 +156,18 @@ func (h *hosted) of(host Host) (heldReport, bool) {
 	return held, ok && held.uid == host.UID && held.pod == host.PodUID && held.container == host.Container
 }
 
-// keep drops the reports of the Bots of namespace that are not in hosts.
+// keep drops the reports and the sightings of the Bots of namespace that are not in hosts.
 func (h *hosted) keep(namespace string, hosts map[Bot]bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for bot := range h.latest {
 		if bot.Namespace == namespace && !hosts[bot] {
 			delete(h.latest, bot)
+		}
+	}
+	for bot := range h.seen {
+		if bot.Namespace == namespace && !hosts[bot] {
+			delete(h.seen, bot)
 		}
 	}
 }
@@ -149,6 +178,7 @@ func (h *hosted) judge(host Host, now time.Time) (*Available, bool) {
 	place := func(reason, message string) (*Available, bool) {
 		return &Available{Reason: reason, Message: message, Generation: host.Generation}, true
 	}
+	seen := h.see(host, now)
 	switch {
 	case !host.Exists && host.Held == "":
 		// Nothing has run it yet, or what ran it never reported.
@@ -170,14 +200,14 @@ func (h *hosted) judge(host Host, now time.Time) (*Available, bool) {
 		return place(reasonUnresponsive, silent)
 	case reported:
 		return availableOf(held.report, host.Generation), true
-	case host.Held == "" || host.Held == reasonStarting || !host.Started.Before(h.started):
-		return place(reasonStarting, "The bot's process has not reported yet.")
-	case now.Sub(h.started) <= hosting.ReportStale:
-		// This connector started after the process, which reported to the one before it: what that one
-		// wrote stands until the process has had the time to report again.
+	case now.Sub(seen.at) > reportGrace:
+		return place(reasonUnresponsive, silent)
+	case seen.first && host.Held != "":
+		// The process may have reported to the connector before this one: what that one wrote stands
+		// until the process has had the time to report again.
 		return nil, false
 	default:
-		return place(reasonUnresponsive, silent)
+		return place(reasonStarting, "The bot's process has not reported yet.")
 	}
 }
 

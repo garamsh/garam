@@ -91,11 +91,11 @@ func (h *hosts) stays(t *testing.T, name, reason string) {
 	require.Never(t, func() bool { return h.reason(name) != reason }, 150*time.Millisecond, every)
 }
 
-// host is the Bot and Pod of p, its container started at.
-func (p *process) host(uid string, startedAt time.Time) workspaceaccess.Host {
+// host is the Bot and Pod of p, its container running.
+func (p *process) host(uid string) workspaceaccess.Host {
 	return workspaceaccess.Host{
 		Bot: workspaceaccess.Bot{Namespace: watched, Name: mira}, UID: uid, Generation: 3, Exists: true,
-		PodUID: p.pod.UID, Reports: true, Container: p.pod.Container, Started: startedAt,
+		PodUID: p.pod.UID, Reports: true, Container: p.pod.Container,
 	}
 }
 
@@ -122,7 +122,7 @@ func hostingPlace(t *testing.T) (*harness, *hosts, *process, workspaceaccess.Hos
 	h := newHarness(t, options{hosts: held})
 	declared := h.bot()
 	p := h.instanceIn(watched, declared, forHosting)
-	host := p.host(declared.UID, time.Now())
+	host := p.host(declared.UID)
 	held.set(host)
 	return h, held, p, host
 }
@@ -148,7 +148,7 @@ func TestHosting_AProcessCannotReportAnotherBot(t *testing.T) {
 	})
 	held.set(workspaceaccess.Host{
 		Bot: workspaceaccess.Bot{Namespace: watched, Name: rin}, UID: "rin-uid", Exists: true, PodUID: "rin-pod",
-		Reports: true, Container: "containerd://rin", Started: time.Now(),
+		Reports: true, Container: "containerd://rin",
 	})
 	held.becomes(t, rin, starting)
 
@@ -251,17 +251,34 @@ func TestHosting_SaysNothingOfAProcessThatWasGivenNoWayToReport(t *testing.T) {
 	held.stays(t, mira, "")
 }
 
-// A connector that starts again has heard no process yet: what the one before it wrote stands for as long
-// as a report may take, and no longer.
-func TestHosting_ARestartedConnectorKeepsAConditionOnlyUntilAReportIsDue(t *testing.T) {
+// A connector that starts again has heard no process yet, and a process whose reports failed tries again up
+// to a minute apart: what the connector before it wrote stands for longer than that, and not for ever.
+func TestHosting_ARestartedConnectorKeepsAConditionUntilAReportIsDue(t *testing.T) {
 	held := newHosts()
 	h := newHarness(t, options{hosts: held})
+	// The time before a pass first sees the Bot does not count.
+	h.advance(time.Hour)
 	declared := h.bot()
 	p := h.instanceIn(watched, declared, forHosting)
 	held.held[mira] = &workspaceaccess.Available{Reason: available, Generation: 3}
-	held.set(p.host(declared.UID, time.Now().Add(-time.Hour)))
+	held.set(p.host(declared.UID))
 
 	held.stays(t, mira, available)
-	h.advance(hosting.ReportStale + time.Second)
+	h.advance(110 * time.Second)
+	held.stays(t, mira, available)
+	h.advance(15 * time.Second)
 	held.becomes(t, mira, "Unresponsive")
+}
+
+func TestHosting_AProcessWhoseReportsAreNeverTakenDoesNotStayStarting(t *testing.T) {
+	h, held, _, host := hostingPlace(t)
+	held.becomes(t, mira, starting)
+	h.advance(110 * time.Second)
+	held.stays(t, mira, starting)
+	h.advance(15 * time.Second)
+	held.becomes(t, mira, "Unresponsive")
+
+	host.Container = "containerd://again"
+	held.set(host)
+	held.becomes(t, mira, starting)
 }

@@ -211,8 +211,8 @@ spec:
 	It("says on a Bot whose workspace no node has room for that it is queued, "+
 		"and repeats nothing of the scheduler", func() {
 		bot := botSpec("no-room-bot")
-		bot["spec"].(map[string]any)["workspaces"] = []any{map[string]any{"name": "main",
-			"template": map[string]any{"lifetime": kindBot, "resources": map[string]any{"cpu": "4000"}}}}
+		main := bot["spec"].(map[string]any)["workspaces"].([]any)[0].(map[string]any)
+		main["template"].(map[string]any)["resources"] = map[string]any{"cpu": "4000"}
 		env.declare("decl-no-room", bot)
 		eventually(5*time.Minute, func() error {
 			held, err := env.available("no-room-bot")

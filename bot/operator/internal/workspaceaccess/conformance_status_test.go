@@ -57,15 +57,14 @@ func (c connectorStatus) Status(ctx context.Context, bot botv1.Bot, running bool
 	yes := true
 	api := fake.NewClientBuilder().WithScheme(scheme).WithObjects(held).WithStatusSubresource(held).Build()
 	pods := kubefake.NewClientset(&corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: watched, Name: "mira-0", UID: types.UID(p.pod.UID), Labels: map[string]string{"app.kubernetes.io/name": "garam-bot"},
-			OwnerReferences: []metav1.OwnerReference{{APIVersion: "apps/v1", Kind: "StatefulSet", Name: mira, Controller: &yes}},
-		},
-		Spec: corev1.PodSpec{ServiceAccountName: mira, Volumes: []corev1.Volume{{VolumeSource: corev1.VolumeSource{
+		Namespace: watched, Name: "mira-0", UID: types.UID(p.pod.UID),
+		Labels:          map[string]string{"app.kubernetes.io/name": "garam-bot"},
+		OwnerReferences: []metav1.OwnerReference{{APIVersion: "apps/v1", Kind: "StatefulSet", Name: mira, Controller: &yes}},
+		Spec: corev1.PodSpec{ServiceAccountName: mira, Volumes: []corev1.Volume{{
 			Projected: &corev1.ProjectedVolumeSource{Sources: []corev1.VolumeProjection{{
 				ServiceAccountToken: &corev1.ServiceAccountTokenProjection{Audience: hosting.ClusterAudience},
 			}}},
-		}}}},
+		}}},
 		Status: corev1.PodStatus{ContainerStatuses: []corev1.ContainerStatus{container}},
 	})
 	written.kube.Store(&kube.Hosts{Reader: api, Pods: pods, Status: api})

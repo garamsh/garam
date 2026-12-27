@@ -1,6 +1,7 @@
 package kube_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	kubefake "k8s.io/client-go/kubernetes/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/kube"
@@ -23,19 +25,19 @@ import (
 func hostingPod() *corev1.Pod {
 	pod := botPod()
 	pod.Labels = map[string]string{"app.kubernetes.io/name": "garam-bot"}
-	pod.Spec.Volumes = []corev1.Volume{{Name: "credential", VolumeSource: corev1.VolumeSource{Projected: &corev1.ProjectedVolumeSource{
+	pod.Spec.Volumes = []corev1.Volume{{Name: "credential", Projected: &corev1.ProjectedVolumeSource{
 		Sources: []corev1.VolumeProjection{
 			{ServiceAccountToken: &corev1.ServiceAccountTokenProjection{Audience: "garam-workspace"}},
 			{ServiceAccountToken: &corev1.ServiceAccountTokenProjection{Audience: "garam-hosting"}},
 		},
-	}}}}
+	}}}
 	return pod
 }
 
 func hostedBot(conditions ...metav1.Condition) *botv1.Bot {
 	return &botv1.Bot{
-		ObjectMeta: metav1.ObjectMeta{Namespace: team, Name: mira, UID: botUID, Generation: 4},
-		Status:     botv1.BotStatus{ObservedGeneration: 4, Conditions: conditions},
+		Namespace: team, Name: mira, UID: botUID, Generation: 4,
+		Status: botv1.BotStatus{ObservedGeneration: 4, Conditions: conditions},
 	}
 }
 
@@ -98,6 +100,31 @@ func TestHosts_LeavesOutABotGaramDidNotDeclare(t *testing.T) {
 	got, err := h.Hosts(t.Context(), team)
 	require.NoError(t, err)
 	assert.Empty(t, got, "the manager writes its condition")
+}
+
+// Every pass asks it of every Bot, so one whose condition stands costs the API server nothing.
+func TestHosts_ReadsABotLiveOnlyWhereItsCachedConditionDiffers(t *testing.T) {
+	bot := workspaceaccess.Bot{Namespace: team, Name: mira}
+	holds := func(reason string) *botv1.Bot {
+		return hostedBot(metav1.Condition{Type: botv1.ConditionAvailable, Status: metav1.ConditionFalse, Reason: reason,
+			ObservedGeneration: 4, LastTransitionTime: metav1.Now()})
+	}
+	h := hostsOf(t, holds("Starting"))
+	live := 0
+	h.Status = interceptor.NewClient(hostsOf(t, holds("Starting")).Status.(client.WithWatch), interceptor.Funcs{
+		Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, o client.Object, opts ...client.GetOption) error {
+			live++
+			return c.Get(ctx, key, o, opts...)
+		},
+	})
+
+	require.NoError(t, h.WriteAvailable(t.Context(), bot, botUID, &workspaceaccess.Available{Reason: "Starting", Generation: 4}))
+	assert.Zero(t, live)
+	require.NoError(t, h.WriteAvailable(t.Context(), bot, botUID, &workspaceaccess.Available{Reason: "Queued", Generation: 4}))
+	assert.Equal(t, 1, live, "control: a condition that changes")
+	var got botv1.Bot
+	require.NoError(t, h.Status.Get(t.Context(), client.ObjectKey{Namespace: team, Name: mira}, &got))
+	assert.Equal(t, "Queued", apimeta.FindStatusCondition(got.Status.Conditions, botv1.ConditionAvailable).Reason)
 }
 
 func TestHosts_WritesTheAvailableConditionAloneAndKeepsTheOthers(t *testing.T) {

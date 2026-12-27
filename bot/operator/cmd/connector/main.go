@@ -317,7 +317,8 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	var beside http.Handler
 	if workspaces != nil {
 		beside = workspaces.Handler()
-		log.Info("interface 7 is served, and interface 9's report of availability", "workspaceNamespace", o.workspaces.namespace)
+		log.Info("interface 7 is served, and interface 9's report of availability",
+			"workspaceNamespace", o.workspaces.namespace)
 	}
 	// The serving certificates are published to the trust ConfigMap and its copy in each gateway's namespace.
 	trust := gatewayTrust.Stores(

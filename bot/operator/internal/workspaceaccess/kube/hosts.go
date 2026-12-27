@@ -100,7 +100,7 @@ func hostOf(bot *botv1.Bot, pod *corev1.Pod) workspaceaccess.Host {
 		case pod.DeletionTimestamp != nil:
 			host.Ended = workspaceaccess.Ended{Reason: "Stopped", Message: "The bot's process is ending."}
 		case status.State.Running != nil:
-			host.Container, host.Started = status.ContainerID, status.State.Running.StartedAt.Time
+			host.Container = status.ContainerID
 		case last != nil:
 			host.Ended = endedOf(last)
 		}
@@ -131,10 +131,17 @@ func endedOf(last *corev1.ContainerStateTerminated) workspaceaccess.Ended {
 	return workspaceaccess.Ended{Reason: reason, Message: message}
 }
 
-// WriteAvailable patches the Bot of uid where its Available condition differs from want.
+// WriteAvailable patches the Bot of uid where its Available condition differs from want, and reads it live
+// only where the cached one does, since every pass asks this of every Bot.
 func (h Hosts) WriteAvailable(ctx context.Context, bot workspaceaccess.Bot, uid string, want *workspaceaccess.Available) error {
-	var held botv1.Bot
-	err := h.Status.Get(ctx, client.ObjectKey{Namespace: bot.Namespace, Name: bot.Name}, &held)
+	key := client.ObjectKey{Namespace: bot.Namespace, Name: bot.Name}
+	var cached, held botv1.Bot
+	if err := h.Reader.Get(ctx, key, &cached); err == nil && string(cached.UID) == uid {
+		if _, changed := withAvailable(cached.Status.Conditions, want); !changed {
+			return nil
+		}
+	}
+	err := h.Status.Get(ctx, key, &held)
 	switch {
 	case apierrors.IsNotFound(err):
 		return nil

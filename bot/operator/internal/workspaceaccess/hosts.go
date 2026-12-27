@@ -1,9 +1,6 @@
 package workspaceaccess
 
-import (
-	"context"
-	"time"
-)
+import "context"
 
 // Hosts reads the Bots of a namespace with the Pod each one's process runs in, and writes a Bot's
 // Available condition (interface 9 REP-3).
@@ -29,10 +26,8 @@ type Host struct {
 	// Reports is whether the Pod was given a credential of interface 9, without which its process reports
 	// nothing (HOST-2).
 	Reports bool
-	// Container is the containerID of its runtime container while that runs, and empty otherwise, and
-	// Started when it started.
+	// Container is the containerID of its runtime container while that runs, and empty otherwise.
 	Container string
-	Started   time.Time
 	// Ended is why the container last ended, by its termination message, where it does not run now, and
 	// the zero value where it has not run.
 	Ended Ended

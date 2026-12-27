@@ -721,7 +721,7 @@ func TestGet_APendingSandboxWhosePodTheClusterHasNoNodeForWaitsForRoom(t *testin
 	}}}
 	pending := []any{condition("Ready", "False", "DependenciesNotReady", 1)}
 	pod := func(name string, status corev1.PodStatus) *corev1.Pod {
-		return &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name}, Status: status}
+		return &corev1.Pod{Namespace: testNamespace, Name: name, Status: status}
 	}
 	get := func(t *testing.T, conditions []any, annotations map[string]string, pods ...runtime.Object) v1alpha1.Status {
 		t.Helper()

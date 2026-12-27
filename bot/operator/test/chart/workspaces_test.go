@@ -190,10 +190,13 @@ func TestChart_GrantsTheConnectorThePodProvidersRightsInTheWorkspaceNamespaceAlo
 			continue
 		}
 		// The connector reads and lists the Pods of a watched namespace, to bind a credential to one and
-		// to see that a bot's process ended, and holds none of the provider's other rights there: no exec, port-forward or Pod creation that reaches
-		// a bot's process.
+		// to see that a bot's process ended, and holds none of the provider's other rights there: no exec,
+		// port-forward or Pod creation that reaches a bot's process.
 		for _, r := range rights(role.Rules) {
-			if want[r] && r != (right{"", resourcePods, verbGet}) && r != (right{"", resourcePods, verbList}) {
+			if r == (right{"", resourcePods, verbGet}) || r == (right{"", resourcePods, verbList}) {
+				continue
+			}
+			if want[r] {
 				t.Errorf("Role %s grants the Pod provider's %+v outside the workspace namespace", key, r)
 			}
 		}

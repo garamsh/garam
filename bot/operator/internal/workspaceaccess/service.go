@@ -284,7 +284,7 @@ func NewService(cfg Config) (Service, error) {
 			pins:        hostingPins,
 			limits:      newLimits("the instance's request limit", instanceEvery, instanceBurst, cfg.Now),
 		},
-		hosted:     newHosted(started),
+		hosted:     newHosted(),
 		botLimits:  newLimits("the bot's limit", botEvery, botBurst, cfg.Now),
 		instLimits: newLimits("the instance's request limit", instanceEvery, instanceBurst, cfg.Now),
 		dials:      newDials(cfg.MaxDials, cfg.Now),
@@ -430,8 +430,9 @@ func (s *service) lapsed(ctx context.Context, d *dial, r rechecked) bool {
 // next pass. A Pod of a namespace no longer watched is not read, and its pin stays: the connector may hold
 // no right there, and the namespace may be watched again.
 func (s *service) recheckPins(ctx context.Context) {
-	var failed []error
-	for _, d := range []door{{pins: s.pins, limits: s.instLimits}, s.hosting} {
+	doors := []door{{pins: s.pins, limits: s.instLimits}, s.hosting}
+	failed := make([]error, 0, 2*len(doors))
+	for _, d := range doors {
 		failed = append(failed, d.pins.openAll(ctx))
 		var gone []pinnedPod
 		for _, pinned := range d.pins.pods() {

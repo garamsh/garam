@@ -97,6 +97,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
   - **The client** then runs that Bot, reports its availability (REP-1, REP-2), and MUST NOT ask for an assignment. It reports no task, and it MUST run its Bot as it does with no hosting server where a report is refused or not answered: a server of an earlier release answers 404.
   - **The server.** One whose every host is such a host MAY answer every other call of this interface 404 `not_found`. The Bot such an instance hosts is the one its credential names, and a report under another name is answered 403 `unknown_bot` (HOST-1).
   - **A Bot whose host was given no credential of this interface,** as one a manager of an earlier release made, reports nothing, and REP-3 writes nothing for it: its silence says nothing of it.
+  - **A process whose reports are never taken.** Such a server MAY write `Unresponsive` in place of REP-3's `Starting` once a process has run for 120 seconds or more with no report taken, and leave the condition as it is for as long after its own restart.
 - **AUTH-2.** A client that is answered 401, whatever its code, MUST wait before its next request: from 1 second, doubling to 60 seconds, reset by an answer that is not 401.
 
 ## Assignment

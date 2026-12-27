@@ -52,6 +52,17 @@ type post struct {
 	over bool
 }
 
+// post keeps no marks, which bottool holds in its own tests.
+func (*post) MarkTurn(context.Context, string, string, message.Marks) error     { return nil }
+func (*post) TurnMarked(context.Context, string, string) (message.Marks, error) { return 0, nil }
+func (*post) MarkItems(context.Context, []string, message.Marks) error          { return nil }
+func (*post) ItemsMarked(context.Context, []string) (message.Marks, error)      { return 0, nil }
+func (*post) Woken(context.Context, string, string) (bool, error)               { return false, nil }
+
+func (*post) Origin(context.Context, string, string) (message.Origin, error) {
+	return message.Origin{}, nil
+}
+
 func (*post) OwnersChat(_ context.Context, _, task string) (bool, error) { return task == "chat", nil }
 
 func (p *post) ReachInTask(_ context.Context, _, to string) (bool, error) {

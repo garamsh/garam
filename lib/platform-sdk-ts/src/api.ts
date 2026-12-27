@@ -96,6 +96,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/chat-sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for the way a sign-out reaches the chat's origin.
+         * @description For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+         */
+        post: operations["beginChatSignOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/chat-sign-out/spend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Spend the value of a sign-out for one session of the chat.
+         * @description For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+         */
+        post: operations["spendChatSignOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/providers": {
         parameters: {
             query?: never;
@@ -504,6 +544,47 @@ export interface paths {
          * @description The user is the one the session names, so a person changes only their own nickname. The nickname is trimmed; it must keep at least one character and be at most 100 characters of UTF-8 text without NUL, or the answer is 400.
          */
         patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/v1/me/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the signed-in user's photo.
+         * @description The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+         */
+        put: operations["setMyPhoto"];
+        post?: never;
+        /** Delete the signed-in user's photo. */
+        delete: operations["deleteMyPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/photos/{photo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a person's photo.
+         * @description Answered to the person themself and to a signed-in user who is a member of an organization the person is a member of. Anything else, whether or not the photo exists, is one 404. The address is one a `User` or a `Member` carries; it cannot be worked out from who the person is, and each new photo has a new one.
+         */
+        get: operations["getPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/me/deletion": {
@@ -4698,6 +4779,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/iam-policies/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+         * @description Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+         */
+        post: operations["testPermissions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}": {
         parameters: {
             query?: never;
@@ -4716,7 +4817,11 @@ export interface paths {
         delete: operations["deleteIamPolicy"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename a role link, guardrail or permit.
+         * @description Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+         */
+        patch: operations["renameIamPolicy"];
         trace?: never;
     };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}/versions": {
@@ -4759,6 +4864,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop using a role link, guardrail or permit.
+         * @description Relayed to the policy service as the caller. The policy is a draft again and decides nothing until it is activated; its versions stay. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. It is recorded in the organization's audit.
+         */
+        post: operations["deactivateIamPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}/rollback": {
         parameters: {
             query?: never;
@@ -4785,7 +4910,7 @@ export interface paths {
         };
         /**
          * Read an organization's audit records, newest first.
-         * @description Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered.
+         * @description Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered. With `policy`, only the writes of that policy are read.
          */
         get: operations["listAuditRecords"];
         put?: never;
@@ -8508,6 +8633,11 @@ export interface components {
             /** @example grn:garam/iam/user/117421510527410544321 */
             grn: string;
             nickname: string;
+            /**
+             * @description The path of the person's photo (`getPhoto`), absent where they have none. Answered by `me`, `updateMe` and `setMyPhoto`.
+             * @example /v1/photos/3q2-7wEXAMPLE
+             */
+            photo?: string;
             /** @description Whether the account signs in with a password garam verifies. Answered by `GET /v1/me` alone. */
             hasPassword?: boolean;
             /** @description Every way to sign in added to the account or taken off it within the last thirty days, the newest first, on whichever sign-in it was done, this one too. A screen shows each until the person closes it there. Answered by `GET /v1/me` alone, and absent where there is none. */
@@ -8899,6 +9029,8 @@ export interface components {
             /** @example grn:garam/iam/org/acme */
             grn: string;
             name: string;
+            /** @description The caller's own role in the organization. `listOrgs` answers it. */
+            role?: components["schemas"]["Role"];
             coworkDefaultRole?: components["schemas"]["CoworkDefaultRole"];
             /** @description Whether members may have bots of their own do the tasks assigned to them (ADR-0398 decision 17). True unless an administrator turned it off, which stops what is under way with its next request. Absent from a garam that gives no errands. */
             errands?: boolean;
@@ -9148,6 +9280,8 @@ export interface components {
             userGrn: string;
             /** @description Display name from the member's user row. Omitted when that row is gone, which the client renders as it chooses; the GRN is never a substitute. */
             nickname?: string;
+            /** @description The path of the member's photo (`getPhoto`), absent where they have none. */
+            photo?: string;
             role: components["schemas"]["Role"];
             /** Format: date-time */
             since: string;
@@ -9440,7 +9574,7 @@ export interface components {
             action: string;
             /** @description The GRN asked about; for a write, the policy's. */
             resource: string;
-            /** @description `deny`, or `created`, `version-added`, `activated`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing. */
+            /** @description `deny`, or `created`, `version-added`, `activated`, `deactivated`, `renamed`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing. */
             outcome: string;
             /** @description The policies of a denial's reasons, `fault` for a reason that is an evaluation fault; for a write, the policy; for a trial, the policy the text would have replaced, if any. */
             policyIds: string[];
@@ -9648,8 +9782,66 @@ export interface components {
             status: components["schemas"]["PolicyStatus"];
             /** Format: int32 */
             defaultVersion: number;
-            /** @description What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. For display only: it changes nothing about what the policy decides or who may change or delete it. */
+            /** @description What the default version says. `listIamPolicies` answers it. */
+            body?: components["schemas"]["IamPolicyBody"];
+            /**
+             * Format: date-time
+             * @description When the policy was last changed. `listIamPolicies` answers it.
+             */
+            updatedAt?: string;
+            /** @description The GRN of who wrote the default version, empty where the service wrote it with no writer. `listIamPolicies` answers it. */
+            updatedBy?: string;
+            /** @description What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. It changes nothing about what the policy decides. A policy that carries it is refused a rename and a deactivation. */
             managedBy?: string;
+        };
+        IamPolicyRename: {
+            name: string;
+        };
+        IamPermissionTest: {
+            subject: components["schemas"]["IamPolicyEntity"];
+            resource: components["schemas"]["IamPolicyEntity"];
+            /** @description Catalogue names, as `iam:org.read`. */
+            actions: string[];
+            /** @description The values of the context keys the actions declare. */
+            context?: {
+                [key: string]: string;
+            };
+            draft?: components["schemas"]["IamPermissionTestDraft"];
+        };
+        /** @description A guardrail or a permit that is not saved. */
+        IamPermissionTestDraft: {
+            kind: components["schemas"]["IamPolicyKind"];
+            text: string;
+            /** @description The policy whose default version the text would replace. Absent, the text is added as a new policy. */
+            policy?: string;
+        };
+        IamPermissionTestResult: {
+            /** @description What a save would refuse the draft for. With any, there are no results. */
+            problems: components["schemas"]["IamPolicyProblem"][];
+            /** @description One for each action, in the order asked. */
+            results: components["schemas"]["IamPermissionTestAnswer"][];
+        };
+        IamPermissionTestAnswer: {
+            action: string;
+            /** @description Context keys the action declares and the request left out. With any, there is no decision. */
+            needs: string[];
+            now?: components["schemas"]["IamPolicyTrialDecision"];
+            /** @description With the draft in force; absent without a draft. */
+            applied?: components["schemas"]["IamPolicyTrialDecision"];
+            /** @description For a bot a user owns, what is decided where the bot acts for that user, present where it differs. */
+            forOwner?: components["schemas"]["IamPermissionTestOwner"];
+            /** @description The policies `now` rests on: none where it is a denial no policy made. Absent for a caller who does not hold `iam:policy.read`. */
+            policies?: components["schemas"]["IamPermissionTestPolicy"][];
+        };
+        IamPermissionTestOwner: {
+            now: components["schemas"]["IamPolicyTrialDecision"];
+            applied?: components["schemas"]["IamPolicyTrialDecision"];
+        };
+        IamPermissionTestPolicy: {
+            /** @description The policy's identifier, or the file name of a system policy. */
+            id: string;
+            /** @description Absent on a system policy. */
+            name?: string;
         };
         IamPolicyVersion: {
             /** Format: int32 */
@@ -11828,6 +12020,18 @@ export interface components {
             entries: components["schemas"]["PresenceEntry"][];
             /** @description The GRNs of those to be shown no longer: who left, and whom the caller may no longer read, which nothing tells apart. */
             gone: string[];
+        };
+        ChatSignOut: {
+            /**
+             * Format: uri
+             * @description Where the browser goes once it signed out: the sign-out of the chat's origin, with the value in it.
+             */
+            address: string;
+        };
+        ChatSignOutSpend: {
+            /** @description The token of the chat's session, as its cookie holds it. */
+            token: string;
+            value: string;
         };
         /** @description A document of `specs/remote-devices/spec.md` with its signature, both as base64url without padding. Which document it is follows from the route or the member. */
         RemoteSignedDocument: {
@@ -14695,6 +14899,59 @@ export interface operations {
             401: components["responses"]["Error"];
         };
     };
+    beginChatSignOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sign-in has a session of the chat's origin. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSignOut"];
+                };
+            };
+            /** @description It has none; nothing was made. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    spendChatSignOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatSignOutSpend"];
+            };
+        };
+        responses: {
+            /** @description Spent. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     listProviders: {
         parameters: {
             query?: never;
@@ -15329,6 +15586,82 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+        };
+    };
+    setMyPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description The user, with the new photo's address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteMyPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no photo now. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getMyDeletion: {
@@ -23129,6 +23462,40 @@ export interface operations {
             504: components["responses"]["Error"];
         };
     };
+    testPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamPermissionTest"];
+            };
+        };
+        responses: {
+            /** @description The decisions, or why the draft gives none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IamPermissionTestResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
     getIamPolicy: {
         parameters: {
             query?: never;
@@ -23180,6 +23547,40 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
+    renameIamPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Identifier of a role link, guardrail or permit of the policy service (the last GRN segment). */
+                iamPolicy: components["parameters"]["iamPolicy"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamPolicyRename"];
+            };
+        };
+        responses: {
+            /** @description Policy renamed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -23253,6 +23654,35 @@ export interface operations {
             504: components["responses"]["Error"];
         };
     };
+    deactivateIamPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Identifier of a role link, guardrail or permit of the policy service (the last GRN segment). */
+                iamPolicy: components["parameters"]["iamPolicy"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policy deactivated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
     rollbackIamPolicy: {
         parameters: {
             query?: never;
@@ -23294,6 +23724,8 @@ export interface operations {
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
                 pageToken?: components["parameters"]["pageToken"];
+                /** @description The identifier of the policy whose writes to read. */
+                policy?: string;
             };
             header?: never;
             path: {

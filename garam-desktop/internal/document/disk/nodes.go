@@ -77,7 +77,7 @@ func (s *Store) CreateNode(_ context.Context, author string, d document.NodeDraf
 // create makes a node, in the bots' memory only in the drawer reach;
 // the caller holds the store.
 func (s *Store) create(author string, d document.NodeDraft, reach string) (document.Node, error) {
-	return s.createAs(uuid.NewString(), author, d, reach)
+	return s.createAs(cmp.Or(d.Key, uuid.NewString()), author, d, reach)
 }
 
 // createAs is create of the node under the identifier id.

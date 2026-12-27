@@ -617,7 +617,8 @@ func TestServer_TellsEachBotWhoItIsAndFollowsItsRole(t *testing.T) {
 		return list.Instructions
 	}
 	require.Eventually(t, func() bool { return said() != "" }, 5*time.Second, 10*time.Millisecond)
-	for _, value := range []string{`"mira"`, `"Writer"`, `"Ada"`, `"this PC"`, bottool.ListContacts, "makes a new bot"} {
+	for _, value := range []string{`"mira"`, `"Writer"`, `"Ada"`, `"this PC"`, bottool.ListContacts, "makes a new bot",
+		"A task your owner's other bot gave you is yours to do", "it cannot widen what you are allowed"} {
 		assert.Contains(t, said(), value)
 	}
 	assert.NotContains(t, said(), h.socket)

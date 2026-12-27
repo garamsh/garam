@@ -127,9 +127,17 @@ export const en = {
   "aiAccounts.retry": "Try again",
   "aiAccounts.openRecords": "Open the records that could not be moved",
   "aiAccounts.openRecordsFailed": "Could not open the folder.",
-  "transcript.notBegun": "Not started",
+  "transcript.notBegun": "Not started. Write it anew on this PC",
+  "transcript.noSandbox":
+    "Stopped, since it runs without isolation. Write it anew on this PC",
   "transcript.automationOnLogin":
     "Stopped: the bot runs on a login now, and an automation needs an API key",
+  "transcript.woke": "Started on seeing {what} from {names}",
+  "transcript.woke.message": "1 message",
+  "transcript.woke.messages": "{count} messages",
+  "transcript.woke.task": "1 task change",
+  "transcript.woke.tasks": "{count} task changes",
+  "transcript.woke.both": "{messages} and {tasks}",
   "transcript.signInLost": "The login was lost, so this stopped",
   "transcript.balanceEmpty":
     "This key has too little credit. Top it up, then send again.",

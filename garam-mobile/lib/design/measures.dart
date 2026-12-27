@@ -251,8 +251,13 @@ abstract final class ButtonMeasures {
   static const double tallRadius = 15;
   static const double gap = 10;
 
+  static const double edgeWidth = 1;
+
   /// How much of the foreground an outlined button's edge takes.
   static const double edge = 0.18;
+
+  /// What is left of a button while its press is carried out.
+  static const double busy = 0.62;
 
   /// Buttons stand one over another from this text scale.
   static const double stackFrom = 1.6;
@@ -314,4 +319,97 @@ abstract final class SettingsMeasures {
   static const section = TextSpec(size: 14);
   static const name = TextSpec(size: 16.5, weight: 600);
   static const note = TextSpec(size: 14.5);
+}
+
+/// The first screen, before a session.
+abstract final class StartMeasures {
+  static const double side = 24;
+  static const double bottom = 14;
+  static const double faceLarge = 124;
+  static const double face = 92;
+  static const double faceOverlap = 6;
+  static const double markTop = 30;
+  static const double mark = 30;
+  static const double markGap = 10;
+  static const double buttonGap = 12;
+  static const word = TextSpec(size: 25, weight: 650, letterSpacing: 0.02);
+
+  // Where Sign in with Apple stands, every button is its height.
+  static const double appleButtonHeight = 48;
+  static const double appleButtonGap = 11;
+  static const appleRowLabel = TextSpec(size: 17, weight: 600);
+  static const appleRowGoogle = TextSpec(size: 20.5, weight: 500);
+  static const double providerIcon = 22;
+  static const double providerGap = 10;
+
+  /// Under what a sign-in was refused with, beside the gap of the
+  /// buttons.
+  static const double refusalBottom = 20;
+  static const refusal = TextSpec(size: 15);
+  static const double legalGap = 12;
+  static const double legalHeight = 44;
+  static const double legalWidth = 64;
+  static const legal = TextSpec(size: 14);
+
+  // garam not reached.
+  static const double offlineMarkBottom = 34;
+  static const double offlineBottom = 30;
+  static const double offlineBodyTop = 6;
+  static const offlineTitle = TextSpec(
+    size: 23,
+    weight: 650,
+    height: 1.35,
+    letterSpacing: -0.02,
+  );
+  static const offlineBody = TextSpec(size: 15.5);
+}
+
+/// The confirmation of age before an account is made.
+abstract final class AgeMeasures {
+  static const double nameTop = 6;
+  static const double boxTop = 18;
+  static const double rowHeight = 48;
+  static const double box = 24;
+  static const double boxRadius = 7;
+  static const double boxEdge = 1.6;
+  static const double boxGap = 12;
+  static const double tick = 18;
+  static const double buttonTop = 16;
+  static const double consentTop = 16;
+  static const double againTop = 12;
+  static const double againGap = 2;
+  static const double linkSide = 6;
+  static const name = TextSpec(size: 16);
+  static const age = TextSpec(size: 16.5);
+  static const error = TextSpec(size: 14);
+  static const consent = TextSpec(size: 13.5, height: 1.55);
+  static const again = TextSpec(size: 15.5);
+  static const againLink = TextSpec(size: 15.5, weight: 600);
+}
+
+/// A screen of fields to fill in.
+abstract final class FormMeasures {
+  static const double side = 24;
+  static const double top = 8;
+  static const double fieldTop = 24;
+  static const double labelGap = 8;
+  static const double fieldHeight = 54;
+  static const double fieldStart = 16;
+  static const double fieldEnd = 5;
+  static const double refusalTop = 18;
+  static const double buttonTop = 28;
+  static const double refusedButtonTop = 16;
+  static const double linkTop = 8;
+  static const double linkHeight = 44;
+  static const double reveal = 44;
+  static const title = TextSpec(
+    size: 27,
+    weight: 700,
+    height: 1.3,
+    letterSpacing: -0.02,
+  );
+  static const label = TextSpec(size: 15, weight: 600);
+  static const input = TextSpec(size: 16);
+  static const refusal = TextSpec(size: 15);
+  static const link = TextSpec(size: 15.5, weight: 500);
 }

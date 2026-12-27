@@ -13,6 +13,7 @@ import {
   SettingsService,
   StopSwitchService,
   UpdateService,
+  WakingService,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { Events } from "@wailsio/runtime";
 import { orgChatsOf } from "./orgChats";
@@ -345,6 +346,11 @@ export const hubCore = {
   },
   takeBackSender: async (bot: string, sender: string) => {
     await BotPermissionService.TakeBack(bot, sender);
+  },
+  // Whether the owner's other bots wake the bot, or why none can.
+  botWaking: async (bot: string) => await WakingService.Waking(bot),
+  setBotWaking: async (bot: string, on: boolean) => {
+    await WakingService.SetWaking(bot, on);
   },
   settings: async () => await SettingsService.Settings(),
   setSettings: async (settings: Settings) => {

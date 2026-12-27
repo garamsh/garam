@@ -87,7 +87,11 @@ func (a commentsAs) Self(ctx context.Context) (string, error) {
 
 // Title implements hubtool.Comments.
 func (a commentsAs) Title(ctx context.Context, page string) (string, error) {
-	return a.comments.Title(ctx, a.call.Bot, page)
+	title, err := a.comments.Title(ctx, a.call.Bot, page)
+	if err != nil {
+		return "", err
+	}
+	return title, a.service.took(ctx, a.call, a.limited, page)
 }
 
 func (a commentsAs) on(p hubtool.CommentedPage) document.CommentedPage {
@@ -148,7 +152,12 @@ func (a commentsAs) List(ctx context.Context, on hubtool.CommentedPage, q hubtoo
 	for _, c := range l.Comments {
 		out.Comments = append(out.Comments, a.comment(c, here))
 	}
-	return out, nil
+	// What is said on a shared copy is said under the platform's names.
+	shared := len(l.Comments) > 0 && !here
+	for _, t := range l.Threads {
+		shared = shared || !t.Unshared
+	}
+	return out, a.service.took(ctx, a.call, a.limited || shared)
 }
 
 // Blocks implements hubtool.Comments.
@@ -158,7 +167,10 @@ func (a commentsAs) Blocks(ctx context.Context, page string) ([]hubtool.Block, e
 	for _, b := range blocks {
 		out = append(out, hubtool.Block(b))
 	}
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, a.service.took(ctx, a.call, a.limited, page)
 }
 
 // Add implements hubtool.Comments: it makes the comment, or holds it for
@@ -172,6 +184,10 @@ func (a commentsAs) Add(ctx context.Context, p hubtool.CommentedPage, d hubtool.
 	}
 	r, err := a.reached(ctx, d)
 	if err != nil {
+		return hubtool.Comment{}, err
+	}
+	// A comment marks its page, one that waits for the owner too.
+	if err := a.service.left(ctx, a.call, on.Page); err != nil {
 		return hubtool.Comment{}, err
 	}
 	var c document.Comment
@@ -203,12 +219,24 @@ func (a commentsAs) Notices(ctx context.Context, unread bool) ([]hubtool.Notice,
 			ID: n.ID, Kind: n.Kind, Title: n.Title, Page: n.Page, Comment: n.Comment, Thread: n.Thread, Share: n.Share,
 			By: a.person(document.CommentPerson{ID: n.By.ID, Name: n.By.Name, Bot: n.By.Bot}, !a.limited), At: n.At, Read: n.Read,
 		}
+		if !a.limited && n.Page != "" {
+			instead, err := a.service.withheld(ctx, a.call, n.Page)
+			if err != nil {
+				return nil, false, err
+			}
+			if instead != "" {
+				one.Title, one.By.Name = instead, ""
+			}
+		}
 		if !a.limited && n.Comment != "" {
 			// This PC tells its bots of the comments it holds alone.
 			here := true
 			one.Unshared = &here
 		}
 		out = append(out, one)
+	}
+	if a.limited && len(all) > 0 {
+		return out, more, a.service.took(ctx, a.call, true)
 	}
 	return out, more, nil
 }
@@ -310,7 +338,7 @@ func (a commentsAs) hold(ctx context.Context, on document.CommentedPage, d docum
 	if a.limited {
 		k.Scope = ScopeOrganization
 	}
-	if err := a.service.held.hold(ctx, k); err != nil {
+	if _, err := a.service.held.hold(ctx, k); err != nil {
 		return err
 	}
 	return errHeld

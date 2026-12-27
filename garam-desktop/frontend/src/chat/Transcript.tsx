@@ -15,6 +15,7 @@ import type { Names } from "../lib/names";
 import { dayClock } from "../lib/dayClock";
 import { UNABLE } from "../bots/unable";
 import type { Unanswered } from "./unanswered";
+import { wokeWords } from "../core/wokeWords";
 
 // Whether a sign-in holds this message. Nothing is said under it: the
 // chat asks for the sign-in itself.
@@ -148,6 +149,11 @@ export function Transcript({
     // Where the login ended partway the task is not sent again, which
     // could do a thing twice.
     const lost = entry.task === "failed" && entry.reason === "signInLost";
+    // Sent again it would be stopped again: it still began on another
+    // device, and this bot is not for those.
+    const elsewhere =
+      entry.task === "failed" &&
+      (entry.reason === "notBegun" || entry.reason === "noSandbox");
     const spent =
       entry.task === "failed"
         ? SPENT[entry.reason as keyof typeof SPENT]
@@ -178,8 +184,11 @@ export function Transcript({
         ))}
       </ul>
     );
+    // A wake is garam's line to the bot, which the reader did not say.
+    const woke = entry.woke;
     return {
       id: entry.id,
+      note: !!woke,
       mine: !theirs,
       name: names(entry.sender),
       said: t("transcript.said", { name: names(entry.sender) }),
@@ -191,29 +200,30 @@ export function Transcript({
         sent.toDateString() === today
           ? t("transcript.today")
           : format.date(entry.sentAt, { month: "short", day: "numeric" }),
-      body:
-        theirs && files ? (
-          <div className="flex flex-col gap-2">
-            <Markdown text={entry.body} />
-            {files}
-          </div>
-        ) : entry.outside ? (
-          <div className="flex flex-col gap-1">
-            <Markdown text={entry.body} />
-            <Disclosure
-              label={t("transcript.outside")}
-              note={entry.outsideCut ? t("transcript.outsideCut") : undefined}
-            >
-              {entry.outside}
-            </Disclosure>
-          </div>
-        ) : (
+      body: woke ? (
+        wokeWords(woke, t)
+      ) : theirs && files ? (
+        <div className="flex flex-col gap-2">
           <Markdown text={entry.body} />
-        ),
+          {files}
+        </div>
+      ) : entry.outside ? (
+        <div className="flex flex-col gap-1">
+          <Markdown text={entry.body} />
+          <Disclosure
+            label={t("transcript.outside")}
+            note={entry.outsideCut ? t("transcript.outsideCut") : undefined}
+          >
+            {entry.outside}
+          </Disclosure>
+        </div>
+      ) : (
+        <Markdown text={entry.body} />
+      ),
       quote: quoted(entry),
       current: entry.id === marked,
       above: above?.(entry),
-      menu: task?.menu,
+      menu: woke ? undefined : task?.menu,
       under: (
         <>
           {!theirs && files}
@@ -230,6 +240,11 @@ export function Transcript({
           {entry.task === "failed" && entry.reason === "notBegun" && (
             <span className="text-xs text-muted-foreground">
               {t("transcript.notBegun")}
+            </span>
+          )}
+          {entry.task === "failed" && entry.reason === "noSandbox" && (
+            <span className="text-xs text-muted-foreground">
+              {t("transcript.noSandbox")}
             </span>
           )}
           {wait && (
@@ -297,8 +312,10 @@ export function Transcript({
           {/* Words alone are sent again, so none with files or a request
             from outside; nor one queued, which would then be done
             twice. */}
-          {!held &&
+          {!woke &&
+            !held &&
             !lost &&
+            !elsewhere &&
             !told &&
             mark &&
             mark !== "queued" &&
@@ -320,7 +337,7 @@ export function Transcript({
         </>
       ),
       below: under,
-      text: entry.body,
+      text: woke ? undefined : entry.body,
     };
   });
   return (

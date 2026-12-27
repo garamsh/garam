@@ -34,6 +34,12 @@ func (r *Repository) SetStopSwitch(ctx context.Context, on bool, at time.Time) e
 		if _, err := tx.ExecContext(ctx, "UPDATE stop_switch SET is_on = 1 WHERE id = 1"); err != nil {
 			return err
 		}
+		// A wake the switch cuts off is announced again once it is off.
+		if _, err := tx.ExecContext(ctx,
+			"UPDATE wake_events SET wake = '' WHERE wake IN (SELECT message FROM tasks "+
+				"WHERE state IN ('pending', 'given'))"); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx,
 			"UPDATE tasks SET stop = 1, stop_owed = 1 WHERE state IN ('pending', 'given') AND stop = 0 "+
 				"AND message IN (SELECT id FROM messages WHERE by_itself = 1)")

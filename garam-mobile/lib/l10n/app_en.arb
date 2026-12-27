@@ -132,5 +132,44 @@
   "unlockReason": "Unlock the app",
   "turnOffReason": "Turn the app lock off",
   "needScreenLock": "Set a screen lock on this phone",
-  "needScreenLockHow": "Turn on a passcode or fingerprint in the phone's settings, then open the app again."
+  "needScreenLockHow": "Turn on a passcode or fingerprint in the phone's settings, then open the app again.",
+  "signInPassword": "Sign in with a password",
+  "signInTitle": "Sign in to garam",
+  "userField": "Email or username",
+  "passwordField": "Password",
+  "signIn": "Sign in",
+  "signingIn": "Signing in…",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "wrongPassword": "The email or password is wrong.",
+  "tooManyTries": "Too many requests. Try again in a while.",
+  "accountErasing": "This account is being erased, so you cannot sign in.",
+  "unreachable": "garam cannot be reached now. Try again in a while.",
+  "account": "Account",
+  "signOut": "Sign out",
+  "signInGoogle": "Sign in with Google",
+  "signInUnfinished": "Sign-in did not finish. Try again or use another way.",
+  "offlineTitle": "Can't reach garam\nright now",
+  "offlineBody": "The sign-in screen can't open.\nTry again shortly.",
+  "retry": "Try again",
+  "createAccount": "Create account",
+  "accountName": "Account: {name}",
+  "ageLabel": "I am 14 or older",
+  "ageRefused": "Confirm that you are 14 or older to create an account.",
+  "consentBefore": "By creating an account you agree to the ",
+  "terms": "Terms of Service",
+  "consentBetween": ". Please also read the ",
+  "privacyPolicy": "Privacy Policy",
+  "consentAfter": ".",
+  "haveAccount": "Already have an account?",
+  "privacyShort": "Privacy",
+  "termsShort": "Terms",
+  "@accountName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clockWrong": "The phone's clock is off. Check the time."
 }

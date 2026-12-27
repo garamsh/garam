@@ -5,6 +5,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The store's upload key comes from the environment, never from the
+// repository. A release is signed with it or is not built.
+val keystore = providers.environmentVariable("GARAM_UPLOAD_KEYSTORE").orNull
+val keystorePassword =
+    providers.environmentVariable("GARAM_UPLOAD_KEYSTORE_PASSWORD").orNull
+val uploadKey = !keystore.isNullOrEmpty() && !keystorePassword.isNullOrEmpty()
+
 android {
     namespace = "sh.garam.mobile"
     compileSdk = flutter.compileSdkVersion
@@ -24,11 +31,24 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (uploadKey) {
+            create("upload") {
+                storeFile = file(keystore!!)
+                storePassword = keystorePassword
+                keyAlias = providers
+                    .environmentVariable("GARAM_UPLOAD_KEY_ALIAS")
+                    .orNull ?: "upload"
+                keyPassword = providers
+                    .environmentVariable("GARAM_UPLOAD_KEY_PASSWORD")
+                    .orNull ?: keystorePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Nothing is distributed yet. The debug key lets a release
-            // build run; store signing comes with the first release.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload")
         }
     }
 }
@@ -41,4 +61,14 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+gradle.taskGraph.whenReady {
+    val release = Regex("(assemble|bundle|package)Release.*")
+    if (!uploadKey && allTasks.any { it.project == project && release.matches(it.name) }) {
+        throw GradleException(
+            "A release is signed with the upload key: set " +
+                "GARAM_UPLOAD_KEYSTORE and GARAM_UPLOAD_KEYSTORE_PASSWORD.",
+        )
+    }
 }

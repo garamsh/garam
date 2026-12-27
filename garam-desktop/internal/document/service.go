@@ -92,6 +92,8 @@ type Service interface {
 	// placed in its latest content. It takes the service's lock and
 	// settles the live edits as a version first, as SuggestionsAt does.
 	Suggestions(ctx context.Context, id string) ([]Suggestion, error)
+	// Suggestion answers one suggestion.
+	Suggestion(ctx context.Context, id string) (Suggestion, error)
 	// SuggestionsAt answers the same suggestions with the version and
 	// Yjs state vector of the live text their places refer to, read
 	// together with the places.

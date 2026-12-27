@@ -5,6 +5,7 @@ import 'package:garam_mobile/app/tab_shell.dart';
 
 import 'fake_host.dart';
 import 'fake_lock.dart';
+import 'fake_session.dart';
 
 const _tab = String.fromEnvironment('GARAM_TAB', defaultValue: 'chat');
 
@@ -12,6 +13,7 @@ void main() => runApp(
   GaramApp(
     host: FakeHost(),
     lock: FakeLock(on: false),
+    session: FakeSession(),
     startTab: AppTab.values.byName(_tab),
     now: () => demoNow,
   ),

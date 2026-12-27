@@ -4124,7 +4124,7 @@ type AuditRecord struct {
 	// LastAt When a denial last occurred; a write's `firstAt`.
 	LastAt time.Time `json:"lastAt"`
 
-	// Outcome `deny`, or `created`, `version-added`, `activated`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing.
+	// Outcome `deny`, or `created`, `version-added`, `activated`, `deactivated`, `renamed`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing.
 	Outcome string `json:"outcome"`
 
 	// PolicyIds The policies of a denial's reasons, `fault` for a reason that is an evaluation fault; for a write, the policy; for a trial, the policy the text would have replaced, if any.
@@ -5414,6 +5414,19 @@ type ChatSettings struct {
 
 	// Suggest Whether the bot's answers to the caller come with what they might say next; on until turned off (ADR-0424).
 	Suggest *bool `json:"suggest,omitempty"`
+}
+
+// ChatSignOut defines model for ChatSignOut.
+type ChatSignOut struct {
+	// Address Where the browser goes once it signed out: the sign-out of the chat's origin, with the value in it.
+	Address string `json:"address"`
+}
+
+// ChatSignOutSpend defines model for ChatSignOutSpend.
+type ChatSignOutSpend struct {
+	// Token The token of the chat's session, as its cookie holds it.
+	Token string `json:"token"`
+	Value string `json:"value"`
 }
 
 // ChatStep One tool call of a work.
@@ -8520,18 +8533,96 @@ type IDTokenAddition struct {
 	IdToken string `json:"idToken"`
 }
 
+// IamPermissionTest defines model for IamPermissionTest.
+type IamPermissionTest struct {
+	// Actions Catalogue names, as `iam:org.read`.
+	Actions []string `json:"actions"`
+
+	// Context The values of the context keys the actions declare.
+	Context *map[string]string `json:"context,omitempty"`
+
+	// Draft A guardrail or a permit that is not saved.
+	Draft    *IamPermissionTestDraft `json:"draft,omitempty"`
+	Resource IamPolicyEntity         `json:"resource"`
+	Subject  IamPolicyEntity         `json:"subject"`
+}
+
+// IamPermissionTestAnswer defines model for IamPermissionTestAnswer.
+type IamPermissionTestAnswer struct {
+	Action string `json:"action"`
+
+	// Applied With the draft in force; absent without a draft.
+	Applied *IamPolicyTrialDecision `json:"applied,omitempty"`
+
+	// ForOwner For a bot a user owns, what is decided where the bot acts for that user, present where it differs.
+	ForOwner *IamPermissionTestOwner `json:"forOwner,omitempty"`
+
+	// Needs Context keys the action declares and the request left out. With any, there is no decision.
+	Needs []string `json:"needs"`
+
+	// Now `unknown` is a decision that met a condition it had no value for; it is not a denial.
+	Now *IamPolicyTrialDecision `json:"now,omitempty"`
+
+	// Policies The policies `now` rests on: none where it is a denial no policy made. Absent for a caller who does not hold `iam:policy.read`.
+	Policies *[]IamPermissionTestPolicy `json:"policies,omitempty"`
+}
+
+// IamPermissionTestDraft A guardrail or a permit that is not saved.
+type IamPermissionTestDraft struct {
+	Kind IamPolicyKind `json:"kind"`
+
+	// Policy The policy whose default version the text would replace. Absent, the text is added as a new policy.
+	Policy *string `json:"policy,omitempty"`
+	Text   string  `json:"text"`
+}
+
+// IamPermissionTestOwner defines model for IamPermissionTestOwner.
+type IamPermissionTestOwner struct {
+	// Applied `unknown` is a decision that met a condition it had no value for; it is not a denial.
+	Applied *IamPolicyTrialDecision `json:"applied,omitempty"`
+
+	// Now `unknown` is a decision that met a condition it had no value for; it is not a denial.
+	Now IamPolicyTrialDecision `json:"now"`
+}
+
+// IamPermissionTestPolicy defines model for IamPermissionTestPolicy.
+type IamPermissionTestPolicy struct {
+	// Id The policy's identifier, or the file name of a system policy.
+	Id string `json:"id"`
+
+	// Name Absent on a system policy.
+	Name *string `json:"name,omitempty"`
+}
+
+// IamPermissionTestResult defines model for IamPermissionTestResult.
+type IamPermissionTestResult struct {
+	// Problems What a save would refuse the draft for. With any, there are no results.
+	Problems []IamPolicyProblem `json:"problems"`
+
+	// Results One for each action, in the order asked.
+	Results []IamPermissionTestAnswer `json:"results"`
+}
+
 // IamPolicy defines model for IamPolicy.
 type IamPolicy struct {
-	DefaultVersion int32         `json:"defaultVersion"`
-	Id             string        `json:"id"`
-	Kind           IamPolicyKind `json:"kind"`
+	// Body What the default version says. `listIamPolicies` answers it.
+	Body           *IamPolicyBody `json:"body,omitempty"`
+	DefaultVersion int32          `json:"defaultVersion"`
+	Id             string         `json:"id"`
+	Kind           IamPolicyKind  `json:"kind"`
 
-	// ManagedBy What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. For display only: it changes nothing about what the policy decides or who may change or delete it.
+	// ManagedBy What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. It changes nothing about what the policy decides. A policy that carries it is refused a rename and a deactivation.
 	ManagedBy *string `json:"managedBy,omitempty"`
 	Name      string  `json:"name"`
 
 	// Status A policy's lifecycle state. Only an `active` policy contributes its default version to decisions.
 	Status PolicyStatus `json:"status"`
+
+	// UpdatedAt When the policy was last changed. `listIamPolicies` answers it.
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+
+	// UpdatedBy The GRN of who wrote the default version, empty where the service wrote it with no writer. `listIamPolicies` answers it.
+	UpdatedBy *string `json:"updatedBy,omitempty"`
 }
 
 // IamPolicyBody What one version says: `text` for a guardrail (one Cedar `forbid`) or a permit (one Cedar `permit`), `roleLink` for a role link. The service validates the Cedar text; the platform refuses only the role links it derives from a membership.
@@ -8613,6 +8704,11 @@ type IamPolicyProblem struct {
 
 	// Message The words a save refuses with.
 	Message string `json:"message"`
+}
+
+// IamPolicyRename defines model for IamPolicyRename.
+type IamPolicyRename struct {
+	Name string `json:"name"`
 }
 
 // IamPolicyTarget One item of who or of where: `entity` alone is that one, `within` alone is all that are in it, `kind` alone is all of that type, and `kind` with `within` is all of that type in it. No other combination is one.
@@ -9074,9 +9170,12 @@ type Member struct {
 	InvitedBy *string `json:"invitedBy,omitempty"`
 
 	// Nickname Display name from the member's user row. Omitted when that row is gone, which the client renders as it chooses; the GRN is never a substitute.
-	Nickname *string   `json:"nickname,omitempty"`
-	Role     Role      `json:"role"`
-	Since    time.Time `json:"since"`
+	Nickname *string `json:"nickname,omitempty"`
+
+	// Photo The path of the member's photo (`getPhoto`), absent where they have none.
+	Photo *string   `json:"photo,omitempty"`
+	Role  Role      `json:"role"`
+	Since time.Time `json:"since"`
 
 	// SuspendedAt When the member was suspended (`suspendOrgMember`). Omitted while they are not.
 	SuspendedAt *time.Time `json:"suspendedAt,omitempty"`
@@ -10061,6 +10160,9 @@ type Organization struct {
 	// Grn Example: grn:garam/iam/org/acme
 	Grn  string `json:"grn"`
 	Name string `json:"name"`
+
+	// Role The caller's own role in the organization. `listOrgs` answers it.
+	Role *Role `json:"role,omitempty"`
 }
 
 // OrganizationCreate defines model for OrganizationCreate.
@@ -11729,6 +11831,11 @@ type User struct {
 	HasPassword *bool  `json:"hasPassword,omitempty"`
 	Nickname    string `json:"nickname"`
 
+	// Photo The path of the person's photo (`getPhoto`), absent where they have none. Answered by `me`, `updateMe` and `setMyPhoto`.
+	//
+	// Example: /v1/photos/3q2-7wEXAMPLE
+	Photo *string `json:"photo,omitempty"`
+
 	// SignInChanges Every way to sign in added to the account or taken off it within the last thirty days, the newest first, on whichever sign-in it was done, this one too. A screen shows each until the person closes it there. Answered by `GET /v1/me` alone, and absent where there is none.
 	SignInChanges *[]SignInChange `json:"signInChanges,omitempty"`
 }
@@ -12414,6 +12521,9 @@ type ListAuditRecordsParams struct {
 
 	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+
+	// Policy The identifier of the policy whose writes to read.
+	Policy *string `form:"policy,omitempty" json:"policy,omitempty"`
 }
 
 // ListBotsParams defines parameters for ListBots.
@@ -13123,6 +13233,9 @@ type ReceiveAppleNotificationJSONRequestBody = AppleNotification
 // OauthFormCallbackFormdataRequestBody defines body for OauthFormCallback for application/x-www-form-urlencoded ContentType.
 type OauthFormCallbackFormdataRequestBody = OAuthFormCallback
 
+// SpendChatSignOutJSONRequestBody defines body for SpendChatSignOut for application/json ContentType.
+type SpendChatSignOutJSONRequestBody = ChatSignOutSpend
+
 // RequestDeviceCodeFormdataRequestBody defines body for RequestDeviceCode for application/x-www-form-urlencoded ContentType.
 type RequestDeviceCodeFormdataRequestBody = DeviceCodeRequest
 
@@ -13451,8 +13564,14 @@ type CreateIamPolicyJSONRequestBody = IamPolicyCreate
 // CheckIamPolicyJSONRequestBody defines body for CheckIamPolicy for application/json ContentType.
 type CheckIamPolicyJSONRequestBody = IamPolicyCheck
 
+// TestPermissionsJSONRequestBody defines body for TestPermissions for application/json ContentType.
+type TestPermissionsJSONRequestBody = IamPermissionTest
+
 // TryIamPolicyJSONRequestBody defines body for TryIamPolicy for application/json ContentType.
 type TryIamPolicyJSONRequestBody = IamPolicyTrial
+
+// RenameIamPolicyJSONRequestBody defines body for RenameIamPolicy for application/json ContentType.
+type RenameIamPolicyJSONRequestBody = IamPolicyRename
 
 // RollbackIamPolicyJSONRequestBody defines body for RollbackIamPolicy for application/json ContentType.
 type RollbackIamPolicyJSONRequestBody = PolicyRollback
@@ -14082,6 +14201,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/auth/callback/{provider} (the `OauthFormCallback` operationId).
 	OauthFormCallbackWithFormdataBody(ctx context.Context, provider Provider, body OauthFormCallbackFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginChatSignOut Ask for the way a sign-out reaches the chat's origin.
+	//
+	// For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out (the `BeginChatSignOut` operationId).
+	BeginChatSignOut(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SpendChatSignOutWithBody Spend the value of a sign-out for one session of the chat.
+	//
+	// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+	SpendChatSignOutWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SpendChatSignOut Spend the value of a sign-out for one session of the chat.
+	//
+	// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+	SpendChatSignOut(ctx context.Context, body SpendChatSignOutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RequestDeviceCodeWithBody Start a device sign-in for the CLI.
 	//
@@ -14879,6 +15023,20 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
 	ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteMyPhoto Delete the signed-in user's photo.
+	//
+	// Corresponds with DELETE /v1/me/photo (the `DeleteMyPhoto` operationId).
+	DeleteMyPhoto(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMyPhotoWithBody Set the signed-in user's photo.
+	//
+	// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/photo (the `SetMyPhoto` operationId).
+	SetMyPhotoWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetMyPreferences Read the signed-in user's preferences.
 	//
 	// The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -15512,7 +15670,7 @@ type ClientInterface interface {
 
 	// ListAuditRecords Read an organization's audit records, newest first.
 	//
-	// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered.
+	// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered. With `policy`, only the writes of that policy are read.
 	//
 	// Corresponds with GET /v1/orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17498,6 +17656,24 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
 	CheckIamPolicy(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// TestPermissionsWithBody Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+	//
+	// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+	TestPermissionsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestPermissions Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+	//
+	// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+	TestPermissions(ctx context.Context, org Org, body TestPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// TryIamPolicyWithBody Try a guardrail or a permit without saving it, against one question.
 	//
 	// Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
@@ -17528,12 +17704,37 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/iam-policies/{iamPolicy} (the `GetIamPolicy` operationId).
 	GetIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RenameIamPolicyWithBody Rename a role link, guardrail or permit.
+	//
+	// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+	RenameIamPolicyWithBody(ctx context.Context, org Org, iamPolicyId IamPolicyId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameIamPolicy Rename a role link, guardrail or permit.
+	//
+	// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+	RenameIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, body RenameIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ActivateIamPolicy Activate a role link, guardrail or permit.
 	//
 	// An active policy contributes its default version to decisions.
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/activate (the `ActivateIamPolicy` operationId).
 	ActivateIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeactivateIamPolicy Stop using a role link, guardrail or permit.
+	//
+	// Relayed to the policy service as the caller. The policy is a draft again and decides nothing until it is activated; its versions stay. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. It is recorded in the organization's audit.
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate (the `DeactivateIamPolicy` operationId).
+	DeactivateIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RollbackIamPolicyWithBody Point a role link, guardrail or permit at a stored version.
 	//
@@ -19826,6 +20027,13 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
 	ChangeWorkItem(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetPhoto Read a person's photo.
+	//
+	// Answered to the person themself and to a signed-in user who is a member of an organization the person is a member of. Anything else, whether or not the photo exists, is one 404. The address is one a `User` or a `Member` carries; it cannot be worked out from who the person is, and each new photo has a new one.
+	//
+	// Corresponds with GET /v1/photos/{photo} (the `GetPhoto` operationId).
+	GetPhoto(ctx context.Context, photo string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListPublicSkills List garam's public skills. Takes a person's session alone.
 	//
 	// Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
@@ -20272,6 +20480,61 @@ func (c *Client) OauthFormCallbackWithBody(ctx context.Context, provider Provide
 // Corresponds with POST /v1/auth/callback/{provider} (the `OauthFormCallback` operationId).
 func (c *Client) OauthFormCallbackWithFormdataBody(ctx context.Context, provider Provider, body OauthFormCallbackFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOauthFormCallbackRequestWithFormdataBody(c.Server, provider, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginChatSignOut Ask for the way a sign-out reaches the chat's origin.
+//
+// For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+//
+// Corresponds with POST /v1/auth/chat-sign-out (the `BeginChatSignOut` operationId).
+func (c *Client) BeginChatSignOut(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginChatSignOutRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SpendChatSignOutWithBody Spend the value of a sign-out for one session of the chat.
+//
+// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+func (c *Client) SpendChatSignOutWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSpendChatSignOutRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SpendChatSignOut Spend the value of a sign-out for one session of the chat.
+//
+// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+func (c *Client) SpendChatSignOut(ctx context.Context, body SpendChatSignOutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSpendChatSignOutRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21988,6 +22251,40 @@ func (c *Client) ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSON
 	return c.Client.Do(req)
 }
 
+// DeleteMyPhoto Delete the signed-in user's photo.
+//
+// Corresponds with DELETE /v1/me/photo (the `DeleteMyPhoto` operationId).
+func (c *Client) DeleteMyPhoto(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMyPhotoRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMyPhotoWithBody Set the signed-in user's photo.
+//
+// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/photo (the `SetMyPhoto` operationId).
+func (c *Client) SetMyPhotoWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMyPhotoRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetMyPreferences Read the signed-in user's preferences.
 //
 // The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -23311,7 +23608,7 @@ func (c *Client) DeleteAppKey(ctx context.Context, org Org, appSlug AppSlug, kid
 
 // ListAuditRecords Read an organization's audit records, newest first.
 //
-// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered.
+// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered. With `policy`, only the writes of that policy are read.
 //
 // Corresponds with GET /v1/orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 func (c *Client) ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -27525,6 +27822,44 @@ func (c *Client) CheckIamPolicy(ctx context.Context, org Org, body CheckIamPolic
 	return c.Client.Do(req)
 }
 
+// TestPermissionsWithBody Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+//
+// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+func (c *Client) TestPermissionsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestPermissionsRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestPermissions Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+//
+// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+func (c *Client) TestPermissions(ctx context.Context, org Org, body TestPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestPermissionsRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // TryIamPolicyWithBody Try a guardrail or a permit without saving it, against one question.
 //
 // Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
@@ -27595,6 +27930,44 @@ func (c *Client) GetIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolic
 	return c.Client.Do(req)
 }
 
+// RenameIamPolicyWithBody Rename a role link, guardrail or permit.
+//
+// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+func (c *Client) RenameIamPolicyWithBody(ctx context.Context, org Org, iamPolicyId IamPolicyId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameIamPolicyRequestWithBody(c.Server, org, iamPolicyId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenameIamPolicy Rename a role link, guardrail or permit.
+//
+// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+func (c *Client) RenameIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, body RenameIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameIamPolicyRequest(c.Server, org, iamPolicyId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ActivateIamPolicy Activate a role link, guardrail or permit.
 //
 // An active policy contributes its default version to decisions.
@@ -27602,6 +27975,23 @@ func (c *Client) GetIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolic
 // Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/activate (the `ActivateIamPolicy` operationId).
 func (c *Client) ActivateIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewActivateIamPolicyRequest(c.Server, org, iamPolicyId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeactivateIamPolicy Stop using a role link, guardrail or permit.
+//
+// Relayed to the policy service as the caller. The policy is a draft again and decides nothing until it is activated; its versions stay. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. It is recorded in the organization's audit.
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate (the `DeactivateIamPolicy` operationId).
+func (c *Client) DeactivateIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeactivateIamPolicyRequest(c.Server, org, iamPolicyId)
 	if err != nil {
 		return nil, err
 	}
@@ -32470,6 +32860,23 @@ func (c *Client) ChangeWorkItem(ctx context.Context, org Org, item string, body 
 	return c.Client.Do(req)
 }
 
+// GetPhoto Read a person's photo.
+//
+// Answered to the person themself and to a signed-in user who is a member of an organization the person is a member of. Anything else, whether or not the photo exists, is one 404. The address is one a `User` or a `Member` carries; it cannot be worked out from who the person is, and each new photo has a new one.
+//
+// Corresponds with GET /v1/photos/{photo} (the `GetPhoto` operationId).
+func (c *Client) GetPhoto(ctx context.Context, photo string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPhotoRequest(c.Server, photo)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListPublicSkills List garam's public skills. Takes a person's session alone.
 //
 // Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
@@ -33351,6 +33758,73 @@ func NewOauthFormCallbackRequestWithBody(server string, provider Provider, conte
 	}
 
 	operationPath := "/v1/auth/callback/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBeginChatSignOutRequest constructs an http.Request for the BeginChatSignOut method
+func NewBeginChatSignOutRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/auth/chat-sign-out"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSpendChatSignOutRequest calls the generic SpendChatSignOut builder with application/json body
+func NewSpendChatSignOutRequest(server string, body SpendChatSignOutJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSpendChatSignOutRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSpendChatSignOutRequestWithBody constructs an http.Request for the SpendChatSignOut method, with any body, and a specified content type
+func NewSpendChatSignOutRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/auth/chat-sign-out/spend"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -36447,6 +36921,62 @@ func NewChangeMyPasswordRequestWithBody(server string, contentType string, body 
 	return req, nil
 }
 
+// NewDeleteMyPhotoRequest constructs an http.Request for the DeleteMyPhoto method
+func NewDeleteMyPhotoRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/photo"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetMyPhotoRequestWithBody constructs an http.Request for the SetMyPhoto method, with any body, and a specified content type
+func NewSetMyPhotoRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/photo"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetMyPreferencesRequest constructs an http.Request for the GetMyPreferences method
 func NewGetMyPreferencesRequest(server string) (*http.Request, error) {
 	var err error
@@ -38658,6 +39188,18 @@ func NewListAuditRecordsRequest(server string, org Org, params *ListAuditRecords
 		if params.PageToken != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Policy != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "policy", *params.Policy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -47576,6 +48118,53 @@ func NewCheckIamPolicyRequestWithBody(server string, org Org, contentType string
 	return req, nil
 }
 
+// NewTestPermissionsRequest calls the generic TestPermissions builder with application/json body
+func NewTestPermissionsRequest(server string, org Org, body TestPermissionsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTestPermissionsRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewTestPermissionsRequestWithBody constructs an http.Request for the TestPermissions method, with any body, and a specified content type
+func NewTestPermissionsRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/iam-policies/test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewTryIamPolicyRequest calls the generic TryIamPolicy builder with application/json body
 func NewTryIamPolicyRequest(server string, org Org, body TryIamPolicyJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -47705,6 +48294,60 @@ func NewGetIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId) (*h
 	return req, nil
 }
 
+// NewRenameIamPolicyRequest calls the generic RenameIamPolicy builder with application/json body
+func NewRenameIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId, body RenameIamPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRenameIamPolicyRequestWithBody(server, org, iamPolicyId, "application/json", bodyReader)
+}
+
+// NewRenameIamPolicyRequestWithBody constructs an http.Request for the RenameIamPolicy method, with any body, and a specified content type
+func NewRenameIamPolicyRequestWithBody(server string, org Org, iamPolicyId IamPolicyId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "iamPolicy", iamPolicyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/iam-policies/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewActivateIamPolicyRequest constructs an http.Request for the ActivateIamPolicy method
 func NewActivateIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId) (*http.Request, error) {
 	var err error
@@ -47729,6 +48372,47 @@ func NewActivateIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId
 	}
 
 	operationPath := "/v1/orgs/" + pathParam0 + "/iam-policies/" + pathParam1 + "/activate"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeactivateIamPolicyRequest constructs an http.Request for the DeactivateIamPolicy method
+func NewDeactivateIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "iamPolicy", iamPolicyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/iam-policies/" + pathParam1 + "/deactivate"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -57197,6 +57881,40 @@ func NewChangeWorkItemRequestWithBody(server string, org Org, item string, conte
 	return req, nil
 }
 
+// NewGetPhotoRequest constructs an http.Request for the GetPhoto method
+func NewGetPhotoRequest(server string, photo string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "photo", photo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/photos/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListPublicSkillsRequest constructs an http.Request for the ListPublicSkills method
 func NewListPublicSkillsRequest(server string) (*http.Request, error) {
 	var err error
@@ -58128,6 +58846,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/auth/callback/{provider} (the `OauthFormCallback` operationId).
 	OauthFormCallbackWithFormdataBodyWithResponse(ctx context.Context, provider Provider, body OauthFormCallbackFormdataRequestBody, reqEditors ...RequestEditorFn) (*OauthFormCallbackResponse, error)
 
+	// BeginChatSignOutWithResponse Ask for the way a sign-out reaches the chat's origin.
+	//
+	// For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out (the `BeginChatSignOut` operationId).
+	BeginChatSignOutWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*BeginChatSignOutResponse, error)
+
+	// SpendChatSignOutWithBodyWithResponse Spend the value of a sign-out for one session of the chat.
+	//
+	// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+	SpendChatSignOutWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SpendChatSignOutResponse, error)
+
+	// SpendChatSignOutWithResponse Spend the value of a sign-out for one session of the chat.
+	//
+	// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+	SpendChatSignOutWithResponse(ctx context.Context, body SpendChatSignOutJSONRequestBody, reqEditors ...RequestEditorFn) (*SpendChatSignOutResponse, error)
+
 	// RequestDeviceCodeWithBodyWithResponse Start a device sign-in for the CLI.
 	//
 	// The device authorization request of RFC 8628 §3.1, which `garam login` makes (ADR-0120). It carries no credential. `client_id` is `garam-cli`, the one client garam knows; `client_name`, where given, is what the CLI runs on, shown on the session it opens.
@@ -59002,6 +59747,22 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
 	ChangeMyPasswordWithResponse(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeMyPasswordResponse, error)
 
+	// DeleteMyPhotoWithResponse Delete the signed-in user's photo.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/photo (the `DeleteMyPhoto` operationId).
+	DeleteMyPhotoWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteMyPhotoResponse, error)
+
+	// SetMyPhotoWithBodyWithResponse Set the signed-in user's photo.
+	//
+	// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/photo (the `SetMyPhoto` operationId).
+	SetMyPhotoWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMyPhotoResponse, error)
+
 	// GetMyPreferencesWithResponse Read the signed-in user's preferences.
 	//
 	// The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -59693,7 +60454,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListAuditRecordsWithResponse Read an organization's audit records, newest first.
 	//
-	// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered.
+	// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered. With `policy`, only the writes of that policy are read.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -61893,6 +62654,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
 	CheckIamPolicyWithResponse(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckIamPolicyResponse, error)
 
+	// TestPermissionsWithBodyWithResponse Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+	//
+	// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+	TestPermissionsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestPermissionsResponse, error)
+
+	// TestPermissionsWithResponse Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+	//
+	// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+	TestPermissionsWithResponse(ctx context.Context, org Org, body TestPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*TestPermissionsResponse, error)
+
 	// TryIamPolicyWithBodyWithResponse Try a guardrail or a permit without saving it, against one question.
 	//
 	// Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
@@ -61927,6 +62706,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/iam-policies/{iamPolicy} (the `GetIamPolicy` operationId).
 	GetIamPolicyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*GetIamPolicyResponse, error)
 
+	// RenameIamPolicyWithBodyWithResponse Rename a role link, guardrail or permit.
+	//
+	// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+	RenameIamPolicyWithBodyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameIamPolicyResponse, error)
+
+	// RenameIamPolicyWithResponse Rename a role link, guardrail or permit.
+	//
+	// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+	RenameIamPolicyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, body RenameIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameIamPolicyResponse, error)
+
 	// ActivateIamPolicyWithResponse Activate a role link, guardrail or permit.
 	//
 	// An active policy contributes its default version to decisions.
@@ -61935,6 +62732,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/activate (the `ActivateIamPolicy` operationId).
 	ActivateIamPolicyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*ActivateIamPolicyResponse, error)
+
+	// DeactivateIamPolicyWithResponse Stop using a role link, guardrail or permit.
+	//
+	// Relayed to the policy service as the caller. The policy is a draft again and decides nothing until it is activated; its versions stay. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. It is recorded in the organization's audit.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate (the `DeactivateIamPolicy` operationId).
+	DeactivateIamPolicyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*DeactivateIamPolicyResponse, error)
 
 	// RollbackIamPolicyWithBodyWithResponse Point a role link, guardrail or permit at a stored version.
 	//
@@ -64421,6 +65227,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
 	ChangeWorkItemWithResponse(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeWorkItemResponse, error)
 
+	// GetPhotoWithResponse Read a person's photo.
+	//
+	// Answered to the person themself and to a signed-in user who is a member of an organization the person is a member of. Anything else, whether or not the photo exists, is one 404. The address is one a `User` or a `Member` carries; it cannot be worked out from who the person is, and each new photo has a new one.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/photos/{photo} (the `GetPhoto` operationId).
+	GetPhotoWithResponse(ctx context.Context, photo string, reqEditors ...RequestEditorFn) (*GetPhotoResponse, error)
+
 	// ListPublicSkillsWithResponse List garam's public skills. Takes a person's session alone.
 	//
 	// Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
@@ -65188,6 +66003,109 @@ func (r OauthFormCallbackResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r OauthFormCallbackResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type BeginChatSignOutResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatSignOut
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginChatSignOutResponse) GetJSON200() *ChatSignOut {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r BeginChatSignOutResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r BeginChatSignOutResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginChatSignOutResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginChatSignOutResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginChatSignOutResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginChatSignOutResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SpendChatSignOutResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SpendChatSignOutResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SpendChatSignOutResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r SpendChatSignOutResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SpendChatSignOutResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SpendChatSignOutResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SpendChatSignOutResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -69540,6 +70458,130 @@ func (r ChangeMyPasswordResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangeMyPasswordResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMyPhotoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteMyPhotoResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteMyPhotoResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMyPhotoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMyPhotoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMyPhotoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMyPhotoResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetMyPhotoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *User
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *Error
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetMyPhotoResponse) GetJSON200() *User {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetMyPhotoResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetMyPhotoResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r SetMyPhotoResponse) GetApplicationproblemJSON413() *Error {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r SetMyPhotoResponse) GetApplicationproblemJSON415() *Error {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetMyPhotoResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetMyPhotoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetMyPhotoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetMyPhotoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetMyPhotoResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -85397,6 +86439,96 @@ func (r CheckIamPolicyResponse) ContentType() string {
 	return ""
 }
 
+type TestPermissionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IamPermissionTestResult
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// ApplicationproblemJSON504 the response for an HTTP 504 `application/problem+json` response
+	ApplicationproblemJSON504 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TestPermissionsResponse) GetJSON200() *IamPermissionTestResult {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetApplicationproblemJSON504 returns the response for an HTTP 504 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON504() *Error {
+	return r.ApplicationproblemJSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r TestPermissionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TestPermissionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TestPermissionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TestPermissionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type TryIamPolicyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -85639,6 +86771,89 @@ func (r GetIamPolicyResponse) ContentType() string {
 	return ""
 }
 
+type RenameIamPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// ApplicationproblemJSON504 the response for an HTTP 504 `application/problem+json` response
+	ApplicationproblemJSON504 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetApplicationproblemJSON504 returns the response for an HTTP 504 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON504() *Error {
+	return r.ApplicationproblemJSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r RenameIamPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RenameIamPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RenameIamPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RenameIamPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ActivateIamPolicyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -85709,6 +86924,82 @@ func (r ActivateIamPolicyResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ActivateIamPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeactivateIamPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// ApplicationproblemJSON504 the response for an HTTP 504 `application/problem+json` response
+	ApplicationproblemJSON504 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeactivateIamPolicyResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeactivateIamPolicyResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeactivateIamPolicyResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeactivateIamPolicyResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeactivateIamPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetApplicationproblemJSON504 returns the response for an HTTP 504 `application/problem+json` response
+func (r DeactivateIamPolicyResponse) GetApplicationproblemJSON504() *Error {
+	return r.ApplicationproblemJSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r DeactivateIamPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeactivateIamPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeactivateIamPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeactivateIamPolicyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -99047,6 +100338,61 @@ func (r ChangeWorkItemResponse) ContentType() string {
 	return ""
 }
 
+type GetPhotoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetPhotoResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetPhotoResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetPhotoResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPhotoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPhotoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPhotoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPhotoResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListPublicSkillsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -100437,6 +101783,51 @@ func (c *ClientWithResponses) OauthFormCallbackWithFormdataBodyWithResponse(ctx 
 		return nil, err
 	}
 	return ParseOauthFormCallbackResponse(rsp)
+}
+
+// BeginChatSignOutWithResponse Ask for the way a sign-out reaches the chat's origin.
+//
+// For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/chat-sign-out (the `BeginChatSignOut` operationId).
+func (c *ClientWithResponses) BeginChatSignOutWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*BeginChatSignOutResponse, error) {
+	rsp, err := c.BeginChatSignOut(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginChatSignOutResponse(rsp)
+}
+
+// SpendChatSignOutWithBodyWithResponse Spend the value of a sign-out for one session of the chat.
+//
+// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+func (c *ClientWithResponses) SpendChatSignOutWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SpendChatSignOutResponse, error) {
+	rsp, err := c.SpendChatSignOutWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSpendChatSignOutResponse(rsp)
+}
+
+// SpendChatSignOutWithResponse Spend the value of a sign-out for one session of the chat.
+//
+// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+func (c *ClientWithResponses) SpendChatSignOutWithResponse(ctx context.Context, body SpendChatSignOutJSONRequestBody, reqEditors ...RequestEditorFn) (*SpendChatSignOutResponse, error) {
+	rsp, err := c.SpendChatSignOut(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSpendChatSignOutResponse(rsp)
 }
 
 // RequestDeviceCodeWithBodyWithResponse Start a device sign-in for the CLI.
@@ -101859,6 +103250,34 @@ func (c *ClientWithResponses) ChangeMyPasswordWithResponse(ctx context.Context, 
 	return ParseChangeMyPasswordResponse(rsp)
 }
 
+// DeleteMyPhotoWithResponse Delete the signed-in user's photo.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/photo (the `DeleteMyPhoto` operationId).
+func (c *ClientWithResponses) DeleteMyPhotoWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteMyPhotoResponse, error) {
+	rsp, err := c.DeleteMyPhoto(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMyPhotoResponse(rsp)
+}
+
+// SetMyPhotoWithBodyWithResponse Set the signed-in user's photo.
+//
+// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/photo (the `SetMyPhoto` operationId).
+func (c *ClientWithResponses) SetMyPhotoWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMyPhotoResponse, error) {
+	rsp, err := c.SetMyPhotoWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMyPhotoResponse(rsp)
+}
+
 // GetMyPreferencesWithResponse Read the signed-in user's preferences.
 //
 // The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -102964,7 +104383,7 @@ func (c *ClientWithResponses) DeleteAppKeyWithResponse(ctx context.Context, org 
 
 // ListAuditRecordsWithResponse Read an organization's audit records, newest first.
 //
-// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered.
+// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered. With `policy`, only the writes of that policy are read.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -106512,6 +107931,36 @@ func (c *ClientWithResponses) CheckIamPolicyWithResponse(ctx context.Context, or
 	return ParseCheckIamPolicyResponse(rsp)
 }
 
+// TestPermissionsWithBodyWithResponse Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+//
+// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+func (c *ClientWithResponses) TestPermissionsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestPermissionsResponse, error) {
+	rsp, err := c.TestPermissionsWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestPermissionsResponse(rsp)
+}
+
+// TestPermissionsWithResponse Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+//
+// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+func (c *ClientWithResponses) TestPermissionsWithResponse(ctx context.Context, org Org, body TestPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*TestPermissionsResponse, error) {
+	rsp, err := c.TestPermissions(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestPermissionsResponse(rsp)
+}
+
 // TryIamPolicyWithBodyWithResponse Try a guardrail or a permit without saving it, against one question.
 //
 // Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
@@ -106570,6 +108019,36 @@ func (c *ClientWithResponses) GetIamPolicyWithResponse(ctx context.Context, org 
 	return ParseGetIamPolicyResponse(rsp)
 }
 
+// RenameIamPolicyWithBodyWithResponse Rename a role link, guardrail or permit.
+//
+// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+func (c *ClientWithResponses) RenameIamPolicyWithBodyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameIamPolicyResponse, error) {
+	rsp, err := c.RenameIamPolicyWithBody(ctx, org, iamPolicyId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameIamPolicyResponse(rsp)
+}
+
+// RenameIamPolicyWithResponse Rename a role link, guardrail or permit.
+//
+// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+func (c *ClientWithResponses) RenameIamPolicyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, body RenameIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameIamPolicyResponse, error) {
+	rsp, err := c.RenameIamPolicy(ctx, org, iamPolicyId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameIamPolicyResponse(rsp)
+}
+
 // ActivateIamPolicyWithResponse Activate a role link, guardrail or permit.
 //
 // An active policy contributes its default version to decisions.
@@ -106583,6 +108062,21 @@ func (c *ClientWithResponses) ActivateIamPolicyWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseActivateIamPolicyResponse(rsp)
+}
+
+// DeactivateIamPolicyWithResponse Stop using a role link, guardrail or permit.
+//
+// Relayed to the policy service as the caller. The policy is a draft again and decides nothing until it is activated; its versions stay. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. It is recorded in the organization's audit.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate (the `DeactivateIamPolicy` operationId).
+func (c *ClientWithResponses) DeactivateIamPolicyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*DeactivateIamPolicyResponse, error) {
+	rsp, err := c.DeactivateIamPolicy(ctx, org, iamPolicyId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeactivateIamPolicyResponse(rsp)
 }
 
 // RollbackIamPolicyWithBodyWithResponse Point a role link, guardrail or permit at a stored version.
@@ -110614,6 +112108,21 @@ func (c *ClientWithResponses) ChangeWorkItemWithResponse(ctx context.Context, or
 	return ParseChangeWorkItemResponse(rsp)
 }
 
+// GetPhotoWithResponse Read a person's photo.
+//
+// Answered to the person themself and to a signed-in user who is a member of an organization the person is a member of. Anything else, whether or not the photo exists, is one 404. The address is one a `User` or a `Member` carries; it cannot be worked out from who the person is, and each new photo has a new one.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/photos/{photo} (the `GetPhoto` operationId).
+func (c *ClientWithResponses) GetPhotoWithResponse(ctx context.Context, photo string, reqEditors ...RequestEditorFn) (*GetPhotoResponse, error) {
+	rsp, err := c.GetPhoto(ctx, photo, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPhotoResponse(rsp)
+}
+
 // ListPublicSkillsWithResponse List garam's public skills. Takes a person's session alone.
 //
 // Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
@@ -111447,6 +112956,85 @@ func ParseOauthFormCallbackResponse(rsp *http.Response) (*OauthFormCallbackRespo
 			headers.Location = &value
 		}
 		response.Headers303 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseBeginChatSignOutResponse parses an HTTP response from a BeginChatSignOutWithResponse call
+func ParseBeginChatSignOutResponse(rsp *http.Response) (*BeginChatSignOutResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginChatSignOutResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatSignOut
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSpendChatSignOutResponse parses an HTTP response from a SpendChatSignOutWithResponse call
+func ParseSpendChatSignOutResponse(rsp *http.Response) (*SpendChatSignOutResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SpendChatSignOutResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
 	}
 
 	return response, nil
@@ -114913,6 +116501,103 @@ func ParseChangeMyPasswordResponse(rsp *http.Response) (*ChangeMyPasswordRespons
 			return nil, err
 		}
 		response.ApplicationproblemJSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMyPhotoResponse parses an HTTP response from a DeleteMyPhotoWithResponse call
+func ParseDeleteMyPhotoResponse(rsp *http.Response) (*DeleteMyPhotoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMyPhotoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetMyPhotoResponse parses an HTTP response from a SetMyPhotoWithResponse call
+func ParseSetMyPhotoResponse(rsp *http.Response) (*SetMyPhotoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetMyPhotoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest User
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 
@@ -127668,6 +129353,81 @@ func ParseCheckIamPolicyResponse(rsp *http.Response) (*CheckIamPolicyResponse, e
 	return response, nil
 }
 
+// ParseTestPermissionsResponse parses an HTTP response from a TestPermissionsWithResponse call
+func ParseTestPermissionsResponse(rsp *http.Response) (*TestPermissionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TestPermissionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IamPermissionTestResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseTryIamPolicyResponse parses an HTTP response from a TryIamPolicyWithResponse call
 func ParseTryIamPolicyResponse(rsp *http.Response) (*TryIamPolicyResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -127868,6 +129628,77 @@ func ParseGetIamPolicyResponse(rsp *http.Response) (*GetIamPolicyResponse, error
 	return response, nil
 }
 
+// ParseRenameIamPolicyResponse parses an HTTP response from a RenameIamPolicyWithResponse call
+func ParseRenameIamPolicyResponse(rsp *http.Response) (*RenameIamPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RenameIamPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseActivateIamPolicyResponse parses an HTTP response from a ActivateIamPolicyWithResponse call
 func ParseActivateIamPolicyResponse(rsp *http.Response) (*ActivateIamPolicyResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -127877,6 +129708,70 @@ func ParseActivateIamPolicyResponse(rsp *http.Response) (*ActivateIamPolicyRespo
 	}
 
 	response := &ActivateIamPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeactivateIamPolicyResponse parses an HTTP response from a DeactivateIamPolicyWithResponse call
+func ParseDeactivateIamPolicyResponse(rsp *http.Response) (*DeactivateIamPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeactivateIamPolicyResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -138823,6 +140718,46 @@ func ParseChangeWorkItemResponse(rsp *http.Response) (*ChangeWorkItemResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPhotoResponse parses an HTTP response from a GetPhotoWithResponse call
+func ParseGetPhotoResponse(rsp *http.Response) (*GetPhotoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPhotoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error

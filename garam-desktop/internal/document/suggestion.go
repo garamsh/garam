@@ -110,6 +110,11 @@ func (s *service) placedSuggestions(ctx context.Context, id string, latest int) 
 	return all, nil
 }
 
+// Suggestion implements Service.
+func (s *service) Suggestion(ctx context.Context, id string) (Suggestion, error) {
+	return s.repository.Suggestion(ctx, id)
+}
+
 func (s *service) DecideSuggestion(ctx context.Context, decider, id string, accept bool) (Suggestion, error) {
 	sg, err := s.repository.Suggestion(ctx, id)
 	if err != nil {

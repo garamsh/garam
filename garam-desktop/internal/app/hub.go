@@ -67,8 +67,10 @@ type Hub struct {
 	Participants participant.Service
 	Permissions  permission.Service
 	Messages     message.Service
-	Automations  automation.Service
-	Documents    document.Service
+	// WakeBarrier says why a bot can neither wake nor be woken.
+	WakeBarrier WakeBarrier
+	Automations automation.Service
+	Documents   document.Service
 	// Tasks are the personal Cowork's (ADR-0377 decision 18), nil on a
 	// PC that keeps no Cowork.
 	Tasks *document.TaskService
@@ -239,9 +241,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	secretRepository := secretsqlite.New(db)
 	asking := &lateCards{}
 	cloud := &lateCloud{}
+	waking := &lateWakes{}
 	participants := participant.Service(cloudParticipants{cloud: cloud, Service: cardedParticipants{
 		Service: participant.NewService(participantsqlite.New(db), participantdaemon.New(parts.Daemon),
-			participant.WithKeyModels(keyModels(secretRepository))), cards: asking,
+			participant.WithKeyModels(keyModels(secretRepository))), cards: asking, wakes: waking,
 	}})
 	cardRepository := asksqlite.New(db)
 	if err := participants.EnsureOwner(ctx, name); err != nil {
@@ -284,8 +287,31 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	// The secrets are made after the messages, which they need, and before
 	// anything is delivered.
 	var secrets secret.Service
+	wakeBarrier := func(ctx context.Context, bot string) (string, error) {
+		standing, _, err := registrations.Standing(ctx, bot)
+		switch {
+		case err != nil:
+			return "", err
+		case standing != permission.StandingNone:
+			return WakeRegistered, nil
+		}
+		switch on, known := isolatedBots(parts.Seats)(ctx, bot); {
+		case !known:
+			return "", errWakeIsolationUnknown
+		case !on:
+			return WakeNotIsolated, nil
+		}
+		return "", nil
+	}
+	hereAlone := KeptHere(registrations.Standing, parts.Seats)
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
-		message.WithRegistrar(applications), message.WithEngines(runs),
+		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone),
+		// Only a bot of this PC that no organization registered and that
+		// runs isolated wakes and is woken (ADR-0450 decisions 6 and 8).
+		message.WithWaking(func(ctx context.Context, bot string) (bool, error) {
+			barrier, err := wakeBarrier(ctx, bot)
+			return err == nil && barrier == "", err
+		}),
 		message.WithKeySpent(func(ctx context.Context, bot string) (bool, error) {
 			spent, err := secrets.Spent(ctx)
 			return spent[bot], err
@@ -293,6 +319,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) {
 			return cardask.HasOpen(ctx, cardRepository, bot)
 		}))
+	waking.messages = messages
 	platform2 := parts.Registered
 	if platform2 == nil {
 		platform2 = signedOutPlatform{}
@@ -408,6 +435,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		bottool.WithSkillFinder(offers),
 		bottool.WithRemotes(registered.Remote),
 		bottool.WithLeftMemory(registered.LeftAtGaram),
+		bottool.WithKeptHere(hereAlone),
 	}
 	if apps != nil {
 		toolOptions = append(toolOptions, bottool.WithAppConnections(appConnections{binder: apps}))
@@ -439,6 +467,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		held = bottool.NewHeldTasks(parts.HeldTasks, coworks, restricted, func(ctx context.Context, bot, to string) error {
 			return permissions.Grant(ctx, permission.Grant{Principal: bot, Action: permission.ActionMailSend, Resource: to})
 		}, parts.Now)
+		held.OnDone(messages.Happened)
 		toolOptions = append(toolOptions, bottool.WithHeldTasks(held))
 	}
 	cards := cardask.NewService(cardRepository, messages, permissions, cardWorld{
@@ -481,6 +510,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Participants:     published,
 		Permissions:      permissions,
 		Messages:         gated,
+		WakeBarrier:      wakeBarrier,
 		Registered:       registered,
 		Applications:     applications,
 		Access:           access,

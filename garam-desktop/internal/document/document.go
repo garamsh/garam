@@ -69,6 +69,8 @@ type Document struct {
 // Draft is what a participant writes of a document. Who wrote it is the
 // caller's identity, never the draft's.
 type Draft struct {
+	// Key is the ID a new document takes, empty for one made for it.
+	Key         string `json:"-"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Content     string `json:"content"`

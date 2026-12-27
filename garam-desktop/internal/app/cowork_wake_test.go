@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -23,6 +24,15 @@ import (
 type chats struct {
 	sent []message.Draft
 	held message.StopSwitch
+	// marked are the meetings' pages that are marked.
+	marked []string
+}
+
+func (c *chats) ItemsMarked(_ context.Context, items []string) (message.Marks, error) {
+	if slices.ContainsFunc(items, func(i string) bool { return slices.Contains(c.marked, i) }) {
+		return message.MarkOutside, nil
+	}
+	return 0, nil
 }
 
 func (c *chats) StopSwitch(context.Context) (message.StopSwitch, error) { return c.held, nil }
@@ -84,6 +94,7 @@ func TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts(t *testing.T) {
 	assert.Equal(t, participant.OwnerID, sent.sent[0].Sender)
 	assert.Equal(t, "mira", sent.sent[0].Recipient)
 	assert.Contains(t, sent.sent[0].Body, `The meeting "Standup"`)
+	assert.NotContains(t, sent.sent[0].Body, "Meetings", "no drawer is named, which may be marked")
 	assert.False(t, sent.sent[0].Own, "the hub sent it, and the owner did not write it")
 	assert.False(t, sent.sent[0].ForOrganization, "a meeting of the owner's is no organization's work")
 
@@ -120,6 +131,29 @@ func TestMeetingWakes_JudgesABotsSignInWhenTheMeetingStarts(t *testing.T) {
 	require.NoError(t, wakes.Sweep(t.Context()))
 	require.Len(t, sent.sent, 1)
 	assert.Contains(t, sent.sent[0].Body, `The meeting "Second"`)
+}
+
+// TestMeetingWakes_AMarkedMeetingStartsMarked holds ADR-0450 decision
+// 13: the start of a meeting whose page is marked is outside content.
+func TestMeetingWakes_AMarkedMeetingStartsMarked(t *testing.T) {
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	s := app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {})
+	meetingsDrawer(t, s)
+	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	made, err := s.CreateCoworkNode(t.Context(), document.NodeDraft{Parent: "Meetings", Name: "Heard",
+		Schedule: &document.Schedule{Start: at.Add(time.Minute), Attendees: []string{"mira"}}})
+	require.NoError(t, err)
+
+	sent := &chats{marked: []string{made.ID}}
+	now := at
+	wakes := app.NewMeetingWakes(store, sent, mira{}, apiKeys{"mira": true}, func() time.Time { return now }, nil)
+	require.NoError(t, wakes.Sweep(t.Context()))
+	now = at.Add(2 * time.Minute)
+	require.NoError(t, wakes.Sweep(t.Context()))
+
+	require.Len(t, sent.sent, 1)
+	assert.Equal(t, message.MarkOutside, sent.sent[0].Marks)
 }
 
 // failingOnce is a hub whose bots cannot be read the first time.

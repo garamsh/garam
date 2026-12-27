@@ -2,6 +2,7 @@ package bottool
 
 import (
 	"context"
+	"slices"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 )
@@ -36,33 +37,64 @@ func WithSkillFinder(f SkillFinder) Option {
 	return func(s *service) { s.finder = f }
 }
 
-// findAs is SkillFinder as one bot.
 type findAs struct {
-	finder SkillFinder
-	bot    string
+	service *service
+	finder  SkillFinder
+	call    Call
 }
 
 var _ hubtool.SkillFinder = findAs{}
 
-// Find implements hubtool.SkillFinder.
+// Find implements hubtool.SkillFinder. What it finds is another's.
 func (a findAs) Find(ctx context.Context, work string) ([]hubtool.FoundSkill, error) {
-	return a.finder.Find(ctx, a.bot, work)
+	found, err := a.finder.Find(ctx, a.call.Bot, work)
+	if err != nil || len(found) == 0 {
+		return found, err
+	}
+	return found, a.service.took(ctx, a.call, true)
 }
 
-// skillsAs is Skills as one bot.
+// fromOrganization is who gave a skill an organization applies.
+const fromOrganization = "organization"
+
+// skillsAs is Skills as one bot. A registered bot's are all
+// garam-server's, and of the owner's bot those of an organization.
 type skillsAs struct {
-	skills Skills
-	bot    string
+	service *service
+	skills  Skills
+	call    Call
+	limited bool
 }
 
 var _ hubtool.Skills = skillsAs{}
 
 // List implements hubtool.Skills.
 func (a skillsAs) List(ctx context.Context) ([]hubtool.Skill, error) {
-	return a.skills.List(ctx, a.bot)
+	all, err := a.skills.List(ctx, a.call.Bot)
+	outside := a.limited && len(all) > 0 || slices.ContainsFunc(all, func(s hubtool.Skill) bool {
+		return s.From == fromOrganization
+	})
+	if outside {
+		if marking := a.service.took(ctx, a.call, true); marking != nil {
+			return nil, marking
+		}
+	}
+	return all, err
 }
 
 // Read implements hubtool.Skills.
 func (a skillsAs) Read(ctx context.Context, id string) (hubtool.SkillText, error) {
-	return a.skills.Read(ctx, a.bot, id)
+	text, err := a.skills.Read(ctx, a.call.Bot, id)
+	if err != nil {
+		return text, err
+	}
+	outside := a.limited
+	if !outside {
+		// Its text does not say who gave it, so the list is asked; one
+		// it cannot say of is taken for an organization's.
+		all, err := a.skills.List(ctx, a.call.Bot)
+		i := slices.IndexFunc(all, func(s hubtool.Skill) bool { return s.ID == id })
+		outside = i >= 0 && all[i].From == fromOrganization || i < 0 && err != nil
+	}
+	return text, a.service.took(ctx, a.call, outside)
 }

@@ -27,12 +27,13 @@ const (
 )
 
 // turnOfChat reports whether m is a turn of the one conversation the
-// owner's chat with a bot is: what they wrote there themselves. A mail, a
+// owner's chat with a bot is: what they wrote there themselves, and a
+// wake, which is garam's line there (ADR-0450 decision 28). A mail, a
 // task, an automation's firing, a request from outside and what the hub
 // sends in the owner's name are each a conversation of their own, so that
 // nothing from outside comes into the person's.
 func (m Message) turnOfChat() bool {
-	return m.Kind == KindChat && m.Sender == participant.OwnerID && m.Own && m.Automation == "" && m.Outside == ""
+	return m.Kind == KindChat && m.Sender == participant.OwnerID && (m.Own || m.Wake) && m.Automation == "" && m.Outside == ""
 }
 
 // converse has given continue the conversation of the chat the task is a
@@ -56,7 +57,11 @@ func (s *service) converse(ctx context.Context, task Task, given *Given) error {
 	if err != nil {
 		return err
 	}
-	earlier, cut := earlier(said)
+	now := "What the owner says now"
+	if task.Message.Woke != nil {
+		now = "What garam says now"
+	}
+	earlier, cut := earlier(said, now)
 	// Kept before the message is given: its task may begin at once.
 	if err := s.repository.TurnOf(ctx, task.Message.ID, name, cut); err != nil {
 		return err
@@ -68,7 +73,7 @@ func (s *service) converse(ctx context.Context, task Task, given *Given) error {
 // earlier is the messages said, the latest first, as a bot is given them
 // again: quoted, so that no line of one reads as the input's own, and
 // said to be material. cut says that some of the chat is left out.
-func earlier(said []Message) (text string, cut bool) {
+func earlier(said []Message, now string) (text string, cut bool) {
 	if len(said) == 0 {
 		return "", false
 	}
@@ -83,7 +88,10 @@ func earlier(said []Message) (text string, cut bool) {
 			body, cut = head(body, maxEarlierMessage)+"…", true
 		}
 		who := "You"
-		if m.Sender == participant.OwnerID {
+		switch {
+		case m.Woke != nil:
+			who = "garam, not the owner"
+		case m.Sender == participant.OwnerID:
 			who = "The owner"
 		}
 		one := who + ":\n" + Quote(body)
@@ -98,7 +106,7 @@ func earlier(said []Message) (text string, cut bool) {
 	if cut {
 		note += " " + earlierCut
 	}
-	return note + "\n" + Material + "\n\n" + strings.Join(quoted, "\n\n") + "\n\n---\n\nWhat the owner says now:", cut
+	return note + "\n" + Material + "\n\n" + strings.Join(quoted, "\n\n") + "\n\n---\n\n" + now + ":", cut
 }
 
 // head is the first bytes of text, at most size and of whole characters.

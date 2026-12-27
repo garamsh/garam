@@ -31,6 +31,16 @@ type Service interface {
 	// Following is the owner's next message after the turn asked, made and
 	// not kept: it answers the card named, with note for the bot.
 	Following(asked Message, body, card, note string) (Message, error)
+	// MarkTurn adds marks to the turn of bot that is task, as where a
+	// hub tool gave it outside content (ADR-0450 decision 13), and
+	// TurnMarked answers its marks. Both are ErrNoTask where bot has no
+	// such task.
+	MarkTurn(ctx context.Context, bot, task string, marks Marks) error
+	TurnMarked(ctx context.Context, bot, task string) (Marks, error)
+	// MarkItems adds marks to what a turn wrote that is no message, by
+	// its ID, and ItemsMarked answers the marks of items together.
+	MarkItems(ctx context.Context, items []string, marks Marks) error
+	ItemsMarked(ctx context.Context, items []string) (Marks, error)
 	// Send keeps d if the hub allows it, holding one that needs the
 	// owner's grant, and answers ErrDenied for one it refuses. A chat to
 	// a bot becomes its task. It is the one way a task starts by itself,
@@ -118,6 +128,28 @@ type Service interface {
 	// call answered counts to the bot's limit of mail in an hour, held or
 	// not, as a mail does.
 	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
+	// Woken reports whether bot's task in hand is one a wake started.
+	Woken(ctx context.Context, bot, task string) (bool, error)
+	// WakesFromBots answers whether the owner's other bots wake bot,
+	// which they do until the owner turns it off with SetWakesFromBots.
+	WakesFromBots(ctx context.Context, bot string) (bool, error)
+	SetWakesFromBots(ctx context.Context, bot string, on bool) error
+	// Origin answers where what bot writes from its task stands, and
+	// Happened keeps that from wrote to the bot to in the task of the
+	// page, which may wake it. Seen says bot read that task, so nothing
+	// waiting on it wakes it.
+	Origin(ctx context.Context, bot, task string) (Origin, error)
+	Happened(ctx context.Context, from, to, page string, o Origin) error
+	Seen(ctx context.Context, bot, page string, upTo int64) error
+	// Changes answers where the events stand, which Seen is given from
+	// before a task is read, so that a change that arrives during the
+	// read still wakes.
+	Changes(ctx context.Context) (int64, error)
+	// ForgetWakes drops what is kept of waking a bot that is gone.
+	ForgetWakes(ctx context.Context, bot string) error
+	// TellLimited calls tell once for each bot a limit newly holds back
+	// wakes of (ADR-0450 decision 20).
+	TellLimited(ctx context.Context, tell func(Limited) error) error
 	// Requests answers the grant requests waiting for the owner.
 	Requests(ctx context.Context) ([]Request, error)
 	// Grant adds the grant the request id asks for.
@@ -184,6 +216,7 @@ type Service interface {
 }
 
 type service struct {
+	waking func(ctx context.Context, bot string) (bool, error)
 	// deciding holds from a check to the record of what it allowed:
 	// permission.Check reserves neither the one reply nor a place under a
 	// limit, so two sends at once could both pass.
@@ -217,9 +250,9 @@ type service struct {
 	// keySpent says whether the bot used up a model key's tokens of the
 	// day; nil says that none did.
 	keySpent func(ctx context.Context, bot string) (bool, error)
-	// held is WithHeld's; nil holds nothing back.
-	held func(ctx context.Context, chain, bot string) (bool, error)
-	now  func() time.Time
+	// keptHere is WithKeptHere's; nil keeps nobody.
+	keptHere func(ctx context.Context, bot string) (bool, error)
+	now      func() time.Time
 }
 
 // Option sets what a service is given beyond NewService's arguments.
@@ -255,11 +288,11 @@ func WithKeySpent(spent func(ctx context.Context, bot string) (bool, error)) Opt
 	return func(s *service) { s.keySpent = spent }
 }
 
-// WithHeld has a bot given no task that held says it may not have now,
-// by the message that began the task's chain. Such a task ends without
-// having begun. Where held cannot tell, the task waits.
-func WithHeld(held func(ctx context.Context, chain, bot string) (bool, error)) Option {
-	return func(s *service) { s.held = held }
+// WithKeptHere has a bot that kept says so of given no task that began on
+// another of the owner's devices. Such a task ends without having begun.
+// Where kept cannot tell, the task waits.
+func WithKeptHere(kept func(ctx context.Context, bot string) (bool, error)) Option {
+	return func(s *service) { s.keptHere = kept }
 }
 
 // NewService returns the Service over its parts, which tells the time
@@ -331,7 +364,8 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	m.Card, m.CardNote = d.Card, d.CardNote
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
 	m.ByItself = d.Again == "" && (d.ByItself || d.Automation != "")
-	m.Marks = d.Marks
+	m.Marks, m.StatusOnly = d.Marks, d.StatusOnly
+	m.Wake = d.Wake
 	if m.Outside != "" {
 		m.Marks |= MarkOutside
 	}
@@ -366,8 +400,19 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	switch answer {
 	case permission.AnswerAllow:
 		bot = woken(m, recipient)
+		// It goes behind the sender's letters that wait.
+		if m.Kind == KindMail && sender.Kind == participant.KindBot && recipient.Kind == participant.KindBot {
+			if m.Waits, err = s.repository.Queues(ctx, sender.ID); err != nil {
+				return Message{}, err
+			}
+		}
+		if m.Waits {
+			m.State, bot = StateHeld, ""
+		}
 	case permission.AnswerNeedsGrant:
 		m.State = StateHeld
+	case permission.AnswerWait:
+		m.State, m.Waits = StateHeld, true
 	default:
 		return Message{}, errorx.Wrap(ErrDenied, fmt.Sprintf("send the %s to %q", d.Kind, recipient.ID))
 	}
@@ -397,7 +442,7 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Again: d.Again,
 		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote,
-		Marks: first.Marks,
+		Marks: first.Marks, Wake: first.Wake,
 	}, nil
 }
 
@@ -437,7 +482,26 @@ func (s *service) place(
 		return err
 	}
 	m.Chain, m.Depth = running.Message.Chain, running.Message.Depth+1
-	m.Marks |= running.Message.Marks
+	m.Marks |= running.Sends()
+	return s.answersWake(ctx, m, running.Message)
+}
+
+// answersWake puts m, sent from the wake woke and answering a message
+// it named, in that message's chain, so that no other chain of the
+// wake's gives it its depth (ADR-0450 decision 18).
+func (s *service) answersWake(ctx context.Context, m *Message, woke Message) error {
+	if !woke.Wake || m.RepliedTo == "" {
+		return nil
+	}
+	named, err := s.repository.Announced(ctx, woke.ID, m.RepliedTo)
+	if err != nil || !named {
+		return err
+	}
+	answered, err := s.repository.Message(ctx, m.RepliedTo)
+	if err != nil {
+		return err
+	}
+	m.Chain, m.Depth = answered.Chain, answered.Depth+1
 	return nil
 }
 
@@ -647,10 +711,16 @@ func (s *service) quoting(ctx context.Context, m Message) (string, error) {
 // input is a task's input: who sent the message, the message, and how
 // much mail is unread. Only the owner's chat wakes a bot, so the message
 // is the owner's, the instruction the task is for.
+// lineSender names who a wake's line is from, which no one wrote.
+const lineSender = "garam"
+
 func input(sender, body string, unread int) string {
 	who := "a bot"
-	if sender == participant.OwnerID {
+	switch sender {
+	case participant.OwnerID:
 		who = "the owner"
+	case lineSender:
+		who = "not the owner"
 	}
 	text := fmt.Sprintf("From: %s (%s)\n\n%s", sender, who, body)
 	if unread == 0 {

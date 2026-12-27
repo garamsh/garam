@@ -48,6 +48,8 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	for _, task := range untaken {
 		failed = append(failed, waits(task, s.take(ctx, task)))
 	}
+	failed = append(failed, s.sendWaiting(ctx))
+	failed = append(failed, s.wake(ctx))
 	failed = append(failed, s.repository.DropOutputs(ctx, s.now().Add(-outputKept)))
 	return replies, errors.Join(failed...)
 }
@@ -272,6 +274,12 @@ func (s *service) give(ctx context.Context, task Task, runs bool) error {
 	if !runs {
 		return s.notRun(ctx, id, ReasonAutomationOnLogin)
 	}
+	if task.Message.Woke != nil {
+		may, err := s.stillWakes(ctx, task)
+		if err != nil || !may {
+			return err
+		}
+	}
 	unread, err := s.repository.Unread(ctx, task.Bot)
 	if err != nil {
 		return err
@@ -288,17 +296,19 @@ func (s *service) give(ctx context.Context, task Task, runs bool) error {
 	if err != nil {
 		return err
 	}
-	given := Given{Content: content, Files: files, Suggest: suggest}
+	away := task.Sends().Away()
+	given := Given{Content: content, Files: files, Suggest: suggest, SandboxOnly: away}
 	if err := s.converse(ctx, task, &given); err != nil {
 		return err
 	}
-	if s.held != nil {
-		// Last, since what a bot may have at work changes meanwhile.
-		held, err := s.held(ctx, task.Message.Chain, task.Bot)
+	if away && s.keptHere != nil {
+		// Last, since what a bot may have at work changes meanwhile. The
+		// daemon holds SandboxOnly from here on.
+		kept, err := s.keptHere(ctx, task.Bot)
 		if err != nil {
 			return err
 		}
-		if held {
+		if kept {
 			return s.notRun(ctx, id, ReasonNotBegun)
 		}
 	}
@@ -308,6 +318,8 @@ func (s *service) give(ctx context.Context, task Task, runs bool) error {
 	// record.
 	case err == nil, errors.Is(err, ErrGiven):
 		return s.repository.Given(ctx, id)
+	case errors.Is(err, ErrNoSandboxOnly):
+		return s.notRun(ctx, id, ReasonNotBegun)
 	case errors.Is(err, ErrGone), errors.Is(err, ErrRefused):
 		return s.fail(ctx, id, err)
 	}
@@ -337,14 +349,18 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 			body, said = OpenCardNote+"\n\n"+body, OpenCardNote+"\n\n"+m.Body
 		}
 	}
-	content := input(m.Sender, body, unread)
+	sender := m.Sender
+	if m.Woke != nil {
+		sender = lineSender
+	}
+	content := input(sender, body, unread)
 	// A message near the longest a task takes goes without its quote,
 	// and then without garam's line.
 	if !s.bots.Fits(content) {
-		content = input(m.Sender, said, unread)
+		content = input(sender, said, unread)
 	}
 	if !s.bots.Fits(content) {
-		content = input(m.Sender, m.Body, unread)
+		content = input(sender, m.Body, unread)
 	}
 	return content, nil
 }
@@ -421,7 +437,7 @@ func (s *service) reply(ctx context.Context, task Task, result Result) (Message,
 	}
 	m := s.message(kind, task.Bot, to.ID, text, task.Message.ID)
 	m.Chain, m.Depth, m.Result = task.Message.Chain, task.Message.Depth+1, true
-	m.Marks = task.Message.Marks
+	m.Marks = task.Sends()
 	return m, nil
 }
 
@@ -438,6 +454,10 @@ func whyFailed(reason string) string {
 	if reason == ReasonKeyLimit {
 		return "[The task did not finish: the tokens a day that the bot may use of its model key are used up. " +
 			"Ask again once the next day by UTC has begun.]"
+	}
+	if reason == ReasonNoSandbox {
+		return "[The task did not finish: it began on another of the owner's devices, and the bot runs without isolation now. " +
+			"The owner can ask again at the PC.]"
 	}
 	if reason == ReasonKeyRefused {
 		return "[The task did not finish: the provider refused its model key. " +

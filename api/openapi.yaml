@@ -396,6 +396,57 @@ paths:
           description: Session revoked.
         '401':
           $ref: '#/components/responses/Error'
+  /v1/auth/chat-sign-out:
+    post:
+      operationId: beginChatSignOut
+      tags: [auth]
+      summary: Ask for the way a sign-out reaches the chat's origin.
+      description: >-
+        For a screen on garam's web, before it signs out (ADR-0457,
+        decision 7). Where the sign-in has a session of the chat's origin,
+        garam makes a value for it that is good once and for a minute,
+        and answers the address of that origin's sign-out with it. The
+        screen calls `logout` and then sends the browser there. Another
+        session than a browser's of garam's web is refused 403.
+      responses:
+        '200':
+          description: The sign-in has a session of the chat's origin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSignOut'
+        '204':
+          description: It has none; nothing was made.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /v1/auth/chat-sign-out/spend:
+    post:
+      operationId: spendChatSignOut
+      tags: [auth]
+      security: []
+      summary: Spend the value of a sign-out for one session of the chat.
+      description: >-
+        For the server of the chat's origin, with the token its cookie
+        holds. That session has ended by then, so the token is read as
+        what the value was made for, and signs nobody in. A 204 is the
+        server's word to delete what the browser holds. A value that was
+        spent, is over a minute old, is unknown or was made for another
+        session is 404, all alike, and deletes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatSignOutSpend'
+      responses:
+        '204':
+          description: Spent.
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
   /v1/auth/providers:
     get:
       operationId: listProviders
@@ -1372,6 +1423,81 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+  /v1/me/photo:
+    put:
+      operationId: setMyPhoto
+      tags: [auth]
+      summary: Set the signed-in user's photo.
+      description: >-
+        The body is one square picture, as JPEG, PNG or WebP, at most
+        2 MiB and 2048 pixels a side. The size its header states is read
+        first, and a larger one is refused without being decoded. The
+        server decodes it and stores a new 512 pixel JPEG made from its
+        pixels alone, so no metadata of the upload is kept and the bytes
+        sent are not stored. A photo already there is replaced and
+        deleted, and the new one has another address.
+      requestBody:
+        required: true
+        content:
+          image/jpeg: {schema: {type: string, format: binary}}
+          image/png: {schema: {type: string, format: binary}}
+          image/webp: {schema: {type: string, format: binary}}
+      responses:
+        '200':
+          description: The user, with the new photo's address.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteMyPhoto
+      tags: [auth]
+      summary: Delete the signed-in user's photo.
+      responses:
+        '204':
+          description: There is no photo now.
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/photos/{photo}:
+    get:
+      operationId: getPhoto
+      tags: [auth]
+      summary: Read a person's photo.
+      description: >-
+        Answered to the person themself and to a signed-in user who is a
+        member of an organization the person is a member of. Anything
+        else, whether or not the photo exists, is one 404. The address is
+        one a `User` or a `Member` carries; it cannot be worked out from
+        who the person is, and each new photo has a new one.
+      parameters:
+        - name: photo
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The picture.
+          content:
+            image/jpeg: {schema: {type: string, format: binary}}
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
           $ref: '#/components/responses/Error'
   /v1/me/deletion:
     get:
@@ -10601,7 +10727,89 @@ paths:
           $ref: '#/components/responses/Error'
         '504':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/iam-policies/test:
+    post:
+      operationId: testPermissions
+      tags: [policy]
+      summary: Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+      description: >-
+        Relayed to the policy service as the caller. It decides each
+        action by the stored policies, and, with a `draft`, also as if
+        the draft were in force, and stores no policy. Without a draft a
+        caller asks by the right that writing a guardrail asks, and with
+        one by the right a save of its kind asks. The resource and the
+        subject are held to what `tryIamPolicy` holds them to: anything
+        else, whether or not it exists, is one 404. The policies behind a
+        decision are told only to a caller who holds `iam:policy.read` on
+        the organization. Every question answered is recorded in the
+        organization's audit, and one that cannot be recorded answers
+        503. Each action counts as one against the same 60 a minute as a
+        check.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IamPermissionTest'
+      responses:
+        '200':
+          description: The decisions, or why the draft gives none.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IamPermissionTestResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/iam-policies/{iamPolicy}:
+    patch:
+      operationId: renameIamPolicy
+      tags: [policy]
+      summary: Rename a role link, guardrail or permit.
+      description: >-
+        Relayed to the policy service as the caller. The service refuses
+        a writer who may not update this kind of policy. A policy the
+        platform wrote (`managedBy`) is refused with 409. The rename is
+        recorded in the organization's audit.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/iamPolicy'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IamPolicyRename'
+      responses:
+        '204':
+          description: Policy renamed.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
     get:
       operationId: getIamPolicy
       tags: [policy]
@@ -10714,6 +10922,35 @@ paths:
           $ref: '#/components/responses/Error'
         '504':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate:
+    post:
+      operationId: deactivateIamPolicy
+      tags: [policy]
+      summary: Stop using a role link, guardrail or permit.
+      description: >-
+        Relayed to the policy service as the caller. The policy is a
+        draft again and decides nothing until it is activated; its
+        versions stay. The service refuses a writer who may not update
+        this kind of policy. A policy the platform wrote (`managedBy`) is
+        refused with 409. It is recorded in the organization's audit.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/iamPolicy'
+      responses:
+        '204':
+          description: Policy deactivated.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/iam-policies/{iamPolicy}/rollback:
     post:
       operationId: rollbackIamPolicy
@@ -10755,11 +10992,17 @@ paths:
         current, whether the caller holds `iam:audit.read` on the
         organization (ADR-0148, ADR-0176). A caller it refuses is
         answered 403. The platform keeps none of the records. A page is
-        read with the token the previous page answered.
+        read with the token the previous page answered. With `policy`,
+        only the writes of that policy are read.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/pageToken'
+        - name: policy
+          in: query
+          description: The identifier of the policy whose writes to read.
+          schema:
+            type: string
       responses:
         '200':
           description: A page of records.
@@ -19442,6 +19685,13 @@ components:
           example: grn:garam/iam/user/117421510527410544321
         nickname:
           type: string
+        photo:
+          type: string
+          description: >-
+            The path of the person's photo (`getPhoto`), absent where
+            they have none. Answered by `me`, `updateMe` and
+            `setMyPhoto`.
+          example: /v1/photos/3q2-7wEXAMPLE
         hasPassword:
           type: boolean
           description: >-
@@ -20149,6 +20399,11 @@ components:
           example: grn:garam/iam/org/acme
         name:
           type: string
+        role:
+          $ref: '#/components/schemas/Role'
+          description: >-
+            The caller's own role in the organization. `listOrgs` answers
+            it.
         coworkDefaultRole:
           $ref: '#/components/schemas/CoworkDefaultRole'
         errands:
@@ -20703,6 +20958,11 @@ components:
             Display name from the member's user row. Omitted when that
             row is gone, which the client renders as it chooses; the
             GRN is never a substitute.
+        photo:
+          type: string
+          description: >-
+            The path of the member's photo (`getPhoto`), absent where
+            they have none.
         role:
           $ref: '#/components/schemas/Role'
         since:
@@ -21311,8 +21571,8 @@ components:
           type: string
           description: >-
             `deny`, or `created`, `version-added`, `activated`,
-            `rolled-back` or `removed`; `tried` on a trial, which
-            decided nothing.
+            `deactivated`, `renamed`, `rolled-back` or `removed`;
+            `tried` on a trial, which decided nothing.
         policyIds:
           type: array
           items:
@@ -21716,6 +21976,18 @@ components:
         defaultVersion:
           type: integer
           format: int32
+        body:
+          description: What the default version says. `listIamPolicies` answers it.
+          $ref: '#/components/schemas/IamPolicyBody'
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the policy was last changed. `listIamPolicies` answers it.
+        updatedBy:
+          type: string
+          description: >-
+            The GRN of who wrote the default version, empty where the
+            service wrote it with no writer. `listIamPolicies` answers it.
         managedBy:
           type: string
           description: >-
@@ -21725,9 +21997,115 @@ components:
             grant, `bots` a bot's role or the owner role on a bot, and
             `clusters` a permit an installed connector was given. Absent
             on a policy a person made. A client treats a value it does
-            not know as a policy the platform made. For display only: it
-            changes nothing about what the policy decides or who may
-            change or delete it.
+            not know as a policy the platform made. It changes nothing
+            about what the policy decides. A policy that carries it is
+            refused a rename and a deactivation.
+    IamPolicyRename:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+    IamPermissionTest:
+      type: object
+      required: [subject, resource, actions]
+      properties:
+        subject:
+          $ref: '#/components/schemas/IamPolicyEntity'
+        resource:
+          $ref: '#/components/schemas/IamPolicyEntity'
+        actions:
+          type: array
+          description: Catalogue names, as `iam:org.read`.
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+        context:
+          type: object
+          description: The values of the context keys the actions declare.
+          additionalProperties:
+            type: string
+        draft:
+          $ref: '#/components/schemas/IamPermissionTestDraft'
+    IamPermissionTestDraft:
+      type: object
+      required: [kind, text]
+      description: A guardrail or a permit that is not saved.
+      properties:
+        kind:
+          $ref: '#/components/schemas/IamPolicyKind'
+        text:
+          type: string
+        policy:
+          type: string
+          description: >-
+            The policy whose default version the text would replace.
+            Absent, the text is added as a new policy.
+    IamPermissionTestResult:
+      type: object
+      required: [problems, results]
+      properties:
+        problems:
+          type: array
+          description: What a save would refuse the draft for. With any, there are no results.
+          items:
+            $ref: '#/components/schemas/IamPolicyProblem'
+        results:
+          type: array
+          description: One for each action, in the order asked.
+          items:
+            $ref: '#/components/schemas/IamPermissionTestAnswer'
+    IamPermissionTestAnswer:
+      type: object
+      required: [action, needs]
+      properties:
+        action:
+          type: string
+        needs:
+          type: array
+          description: >-
+            Context keys the action declares and the request left out.
+            With any, there is no decision.
+          items:
+            type: string
+        now:
+          $ref: '#/components/schemas/IamPolicyTrialDecision'
+        applied:
+          description: With the draft in force; absent without a draft.
+          $ref: '#/components/schemas/IamPolicyTrialDecision'
+        forOwner:
+          description: >-
+            For a bot a user owns, what is decided where the bot acts for
+            that user, present where it differs.
+          $ref: '#/components/schemas/IamPermissionTestOwner'
+        policies:
+          type: array
+          description: >-
+            The policies `now` rests on: none where it is a denial no
+            policy made. Absent for a caller who does not hold
+            `iam:policy.read`.
+          items:
+            $ref: '#/components/schemas/IamPermissionTestPolicy'
+    IamPermissionTestOwner:
+      type: object
+      required: [now]
+      properties:
+        now:
+          $ref: '#/components/schemas/IamPolicyTrialDecision'
+        applied:
+          $ref: '#/components/schemas/IamPolicyTrialDecision'
+    IamPermissionTestPolicy:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          description: The policy's identifier, or the file name of a system policy.
+        name:
+          type: string
+          description: Absent on a system policy.
     IamPolicyVersion:
       type: object
       required: [version, body, createdBy]
@@ -26112,6 +26490,29 @@ components:
             the caller may no longer read, which nothing tells apart.
           items:
             type: string
+    ChatSignOut:
+      type: object
+      required: [address]
+      properties:
+        address:
+          type: string
+          format: uri
+          description: >-
+            Where the browser goes once it signed out: the sign-out of the
+            chat's origin, with the value in it.
+    ChatSignOutSpend:
+      type: object
+      required: [token, value]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: The token of the chat's session, as its cookie holds it.
+        value:
+          type: string
+          minLength: 1
+          maxLength: 128
     RemoteSignedDocument:
       type: object
       description: >-

@@ -55,20 +55,30 @@ var errAsksFirst = errorx.New(errorx.KindPermissionDenied,
 
 // contactsAs is Contacts as one bot.
 type contactsAs struct {
+	service  *service
 	contacts Contacts
-	bot      string
+	call     Call
 }
 
 var _ hubtool.Contacts = contactsAs{}
 
 // List implements hubtool.Contacts.
 func (a contactsAs) List(ctx context.Context) (hubtool.ContactList, error) {
-	return a.contacts.List(ctx, a.bot)
+	// A registered bot's contacts are garam-server's.
+	out, err := a.contacts.List(ctx, a.call.Bot)
+	if err != nil {
+		return out, err
+	}
+	return out, a.service.took(ctx, a.call, true)
 }
 
 // Find implements hubtool.Contacts.
 func (a contactsAs) Find(ctx context.Context, s hubtool.ContactSearch) (hubtool.ContactsFound, error) {
-	return a.contacts.Find(ctx, a.bot, s)
+	out, err := a.contacts.Find(ctx, a.call.Bot, s)
+	if err != nil {
+		return out, err
+	}
+	return out, a.service.took(ctx, a.call, true)
 }
 
 // channel is the participant that stands for the bot's organization.

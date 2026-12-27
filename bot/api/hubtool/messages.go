@@ -23,6 +23,8 @@ type (
 		To      string `json:"to"`
 		Text    string `json:"text"`
 		ReplyTo string `json:"replyTo"`
+		// StatusOnly is Message.StatusOnly.
+		StatusOnly bool `json:"statusOnly"`
 	}
 	inboxArguments struct {
 		UnreadOnly bool `json:"unreadOnly"`
@@ -99,7 +101,7 @@ func send(ctx context.Context, m Messages, kind Kind, arguments json.RawMessage)
 	if err := tasktool.Decode(arguments, &a); err != nil {
 		return Answer{}, err
 	}
-	sent, err := m.Send(ctx, Message{Kind: kind, To: a.To, Text: a.Text, ReplyTo: a.ReplyTo})
+	sent, err := m.Send(ctx, Message{Kind: kind, To: a.To, Text: a.Text, ReplyTo: a.ReplyTo, StatusOnly: a.StatusOnly})
 	if err != nil {
 		return Answer{}, unsettled(err, "ask whom it was for, or wait for an answer")
 	}

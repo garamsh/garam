@@ -14,6 +14,7 @@ import type { Bot, FinishedTask, WorkItem } from "../core/place";
 import { dayClock } from "../lib/dayClock";
 import { clock, stateOf } from "./state";
 import { TaskSummary } from "./TaskSummary";
+import { wokeWords } from "../core/wokeWords";
 import { usePolled } from "../lib/usePolled";
 
 // What a bot works on, as its workers and subagents carry it: the task
@@ -89,7 +90,10 @@ export function BotWork({
   // What comes next: the tasks that wait in the hub for the bot, then
   // its automations by when they fire.
   const next: { id: string; text: string; at?: string }[] = [
-    ...(waiting ?? []).map((entry) => ({ id: entry.id, text: entry.body })),
+    ...(waiting ?? []).map((entry) => ({
+      id: entry.id,
+      text: entry.woke ? wokeWords(entry.woke, t) : entry.body,
+    })),
     ...(automations ?? [])
       .filter(
         (one) => one.spec.bot === bot.name && one.spec.on && one.status.nextAt,

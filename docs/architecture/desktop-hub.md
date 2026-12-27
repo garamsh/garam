@@ -309,11 +309,28 @@ The app around them is [desktop-app.md](./desktop-app.md).
     the bot has left are the same, since developer mode is fixed for a
     run. Where they are not, what is not known to be of the new run
     stays here, and so does all from before remote use was turned on.
-  - **A task that began on another device is looked at once more** as
-    the hub is to give it to a bot, through another bot too. Where the
-    bot is not shown by then it is not given, and the chat says that it
-    was not started. `message.WithHeld` asks and `BegunAwayHeld` in
-    `internal/app/` answers.
+  - **What began on another device bears a mark,** `message.MarkAway`,
+    a bit beside "began outside" that every way of that mark carries: a
+    message, a result, a letter and the wake by it, and what a turn
+    writes in the Cowork, a document or its memory. The words of a
+    device are given it as they are written into the chat, and it holds
+    back nothing for a bot that the devices are shown.
+    - **A task with the mark is looked at once more** as the hub is to
+      give it to a bot. Where the bot is not shown by then it is not
+      given, and the chat says that it was not started. `KeptHere` in
+      `internal/app/` answers, by the rule of what is shown.
+    - **The daemon holds it from there on.** It is given such a task as
+      one for a sandbox alone, and ends it where the bot's workspace has
+      none as the task is to run, also after it started anew in
+      developer mode (interface 12's MSG-17). The chat says so. An older
+      daemon, which cannot be told that, is given no such task. Where a
+      daemon from before interface 12's 0.53.0 is put back while one it
+      was given waits, that daemon does not know the mark and runs it as
+      any other.
+    - **A list gives an item with the mark, and marks the turn,** as
+      reading it does. A bot that is not shown is given none of it in
+      any turn: a list says that it is hidden, and a read and a write of
+      it fail.
   - **What waits ends with what it came through:** once the device was
     removed, the browser is served no more, remote use is off or this PC
     is another device, it does not begin and its text is deleted. The
@@ -374,9 +391,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   on its schedule alone: no message starts one. Signals are CloudEvents
   envelopes, and a file may hold the condition that says which messages
   would wake its automation, which is read and kept for a later release
-  (ADR-0320 §Errata). The subscription hold, and that no message
-  wakes a bot, are what is built; [ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
-  replaces both, webhooks apart, and is not built.
+  (ADR-0320 §Errata). The subscription hold is what is built.
+  [ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
+  replaces it, webhooks apart, and that no message wakes a bot; of it,
+  a message between the owner's bots wakes its recipient, and no
+  message starts an automation.
 - `internal/document/` holds the documents, with its SQLite code in
   `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
   the folder it is in, the participant that created it and the one
@@ -599,7 +618,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   something is replaced), or as the app's own child where the unit does
   not start. It is of the release whose `egressapi` and `sealed` modules
   the app links, which go.mod names as a tool. Every package carries it
-  at `/usr/lib/garam/sluice`, the AppImage at that path in its AppDir,
+  at `/usr/lib/garam/sluice`,
   and `FindBinary` looks there, beside the app, then on PATH, in that
   order. Its folder is `$XDG_STATE_HOME/garam/egress`
   (`bot/api/egresssocket`), mode 0700 with `keys/`, a folder for each
@@ -1028,12 +1047,12 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
 ## Chat, mail and permission
 
 - Chat is between a person and a bot, and only the owner's chat wakes a
-  bot as a task (an automation's firing being the owner's); a bot's
-  chat notifies the owner. A bot reaches another bot by a message,
-  which piles up in its Inbox and wakes nothing (decisions 10 and 11,
+  bot as a task (an automation's firing being the owner's, and a
+  wake); a bot's chat notifies the owner. A bot reaches another bot by
+  a message, which goes to its Inbox (decisions 10 and 11,
   [ADR-0321](./adr/0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)).
-- **Decided, not built: a change in a bot's Inbox or the end of a wait
-  wakes it** ([ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)). The wake is one
+- **Decided, built in part: a change in a bot's Inbox or the end of a
+  wait wakes it** ([ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)). The wake is one
   line, how many messages and from whom, or what a wait ended on.
   - The owner's other bots on the PC wake it from the start, in its
     chat and with its tools. Another person and their bots wake nothing
@@ -1063,18 +1082,86 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   - Built of it: the mark on a message. The core sets it in
     `messages.marks`, a bit for each reason, on a webhook's request, on
     what the message server carried and on all a marked task sends; a
-    card's press and sending again keep it. Only whether a wake chain
-    began outside reads it yet.
+    card's press and sending again keep it. Whether a wake chain began
+    outside reads it. What began on another of the owner's devices has a
+    bit of its own and is no outside content.
+  - A hub tool that gives a turn outside content marks the turn, in
+    `tasks.marks`, before it answers: a marked item read by its ID,
+    what garam-server or an organization's Cowork answers, a comment on
+    a page's shared copy, an organization's skill, a registered bot's
+    contacts and what a site answered a request with a secret. All the
+    turn then sends and its result carry the mark.
+  - A list or a search of what is on this PC (the Inbox, tasks,
+    documents, the Cowork's pages, memory and notices) does not give a
+    marked item's words: it answers the item's ID, says that it is
+    hidden for having come from outside, and marks nothing.
+  - What a marked turn writes that is no message is marked by its ID
+    in `marked_items` before it is written, a held one too, so that a
+    write cut short leaves a mark and nothing written rather than the
+    reverse. A new item's ID is chosen first for that. A meeting
+    starts with its page's mark, and a template and a page made from
+    one carry the mark of what they were made from.
+  - What others wrote into the owner's shared personal pages marks the
+    page as it comes in, and the pages already shared are marked once,
+    at a start of the app.
+  - A message kept with outside text or a standing and no mark, as an
+    earlier release keeps it, reads as marked. What a turn wrote before
+    marks were kept (migration 0093) has none, though the turn read
+    outside content.
+  - A connector's or a web answer is no hub tool's and marks nothing,
+    and what a shell writes is not marked.
+  - A message between the owner's bots wakes its recipient, where both
+    are of this PC, registered with no organization and isolated, and
+    the message has no mark, and the recipient's owner has not turned
+    it off in the bot's settings, where a bot that cannot be woken says
+    why. `internal/message` holds the one rule of it, and wakes nobody
+    where it cannot tell. The rule is asked again as a wake starts.
+    Where it cannot be told whether a bot is isolated, what would wake it
+    waits. A message its sender says is status alone wakes nobody.
+  - A task of the owner's Cowork wakes by the same rule: a new one its
+    assignee, a question whom it asks, an answer the asker, a return or
+    a finish who asked for it. A progress note wakes nobody, and a
+    marked page does not. An approved held write wakes as the turn that
+    wrote it would have. Waits wake nobody yet.
+  - The wake is a chat in the owner's chat with the bot that carries
+    how many messages and task changes came and from whom, a turn of
+    that conversation and not the owner's word: the turn and a later
+    replay of it name garam as the sender. A bot with an unended task
+    gets it after that one. A message or a task read before any wake
+    named it needs none. A wake that fails or the stop switch cuts off is
+    made again, whatever was read meanwhile; one whose chat was deleted
+    is not.
+  - After a wake fails the next waits a minute, doubling with each
+    further failure up to an hour. A wake that ran to its end, or an
+    answer to the owner's own words, starts the row again. The owner is
+    told once after five in a row.
+  - Depth 20 a chain, 60 wakes an hour a bot and 20 naming one sender
+    with no word of the owner's between. What a limit holds stays, and
+    the owner is told once by a notification, at most once an hour.
+  - What a task wrote and the event that wakes of it are two writes: a
+    forced end of the app between them loses that wake, and the task
+    stays on its page.
+  - A turn a wake started is not answered a read of outside content:
+    the read fails, saying that something is hidden and to ask the
+    owner. Nor does it write on, or decide about, a marked item: every
+    served tool is listed with the arguments that name what it acts on,
+    one that is not listed is refused, and the refusal comes before the
+    write. Connector tools are not held so.
+  - A marked drawer's name is in no path a hub tool answers, of the
+    drawer or of anything under it: it reads as an identifier of the
+    drawer, which the tools take back.
+  - A bot sends the owner's other bots 120 messages an hour, apart from
+    the owner's setting of mail an hour. One past it is kept, and sent
+    when the hour allows, checked again then.
 - **One switch stops all that starts by itself** (ADR-0450 decision
   23): an automation's due time, a request from outside and a meeting's
-  start.
+  start, and a wake.
   - The app's page alone reads and turns it, through
     `StopSwitchService`: Settings draws it under This computer, and a
     bot's automations say that it is on and lead there.
   - `message.Service.Send` is the one way a task starts by itself. It
     reads the switch and keeps the message under one lock, and refuses
-    with `ErrStopped`. What wakes a bot later sets the draft's
-    `ByItself` and passes there too.
+    with `ErrStopped`. No wake is made while it is on.
   - Turning it on asks each unended task that started by itself to
     stop, kept in the step that turns it, so one the daemon cannot hear
     then is sent later. What the owner said, ran again or answered on a
@@ -1093,7 +1180,7 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   connector call or a secret use is refused and the owner gets a grant
   request (decision 12, ADR-0227).
 - A bot's chat or wake to a bot is denied. Its message to another bot
-  of the owner's on the PC goes with no allow and wakes nothing
+  of the owner's on the PC goes with no allow
   ([ADR-0453](./adr/0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)),
   and is held instead where its chain holds a webhook's request, the
   recipient is not known to run isolated, or the owner once refused one

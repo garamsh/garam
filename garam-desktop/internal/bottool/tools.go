@@ -183,6 +183,9 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		// Either bot may name its work, whatever its standing.
 		return s.nameWork(ctx, c)
 	}
+	if err := s.wokenMay(ctx, c); err != nil {
+		return failed(err.Error())
+	}
 	limited, err := s.isRestricted(ctx, c.Bot)
 	if hubtool.IsMessage(c.Name) {
 		a := s.callHub(ctx, c, limited, err)
@@ -220,6 +223,16 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		return failed(fmt.Sprintf("the hub does not serve %q to a bot registered with an organization", c.Name))
 	case !limited && isBoardTool(c.Name):
 		return failed(fmt.Sprintf("the hub serves %q only to a bot registered with an organization", c.Name))
+	}
+	// A document is marked before it is written.
+	if writesDocument(c.Name) {
+		ids, err := documentsOf(c.Arguments, nil)
+		if err == nil {
+			err = s.left(ctx, c, ids...)
+		}
+		if err != nil {
+			return failed(err.Error())
+		}
 	}
 	var value any
 	switch c.Name {
@@ -268,6 +281,12 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	case ReadCanvas:
 		value, err = s.readCanvas(ctx, c)
 	case ExportCanvasPage:
+		var a idArguments
+		if json.Unmarshal(c.Arguments, &a) == nil {
+			if err := s.took(ctx, c, false, a.ID); err != nil {
+				return failed(err.Error())
+			}
+		}
 		return s.exportCanvasPage(ctx, c)
 	case ListProducts:
 		value, err = s.listProducts(ctx, c)
@@ -300,6 +319,9 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		return failed(fmt.Sprintf("the hub serves no tool %q", c.Name))
 	}
 	if err != nil {
+		return failed(err.Error())
+	}
+	if err := s.answeredBy(ctx, c, value); err != nil {
 		return failed(err.Error())
 	}
 	if c.Name == ReadDocument || c.Name == ReadDraft || c.Name == ReadItem || c.Name == ReadOrder || c.Name == SendWithSecret {

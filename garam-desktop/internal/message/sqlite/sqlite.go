@@ -4,6 +4,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sync/atomic"
@@ -29,12 +30,18 @@ func New(db *sql.DB) *Repository {
 }
 
 const insert = "INSERT INTO messages " +
-	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut, card, card_note, by_itself, marks) " +
-	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut, card, card_note, by_itself, marks, wake, status_only, woke) " +
+	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+
+// messageMarks is the marks of the message m: the ones kept with it,
+// and the outside mark, bit 1, for a request from outside or what the
+// message server carried, which a release before the marks were kept
+// kept with none.
+const messageMarks = "m.marks | (m.outside <> '' OR m.standing <> '')"
 
 const columns = "m.id, m.kind, m.sender, m.recipient, m.group_id, m.body, COALESCE(m.replied_to, ''), " +
 	"m.sent_at, m.state, m.chain, m.depth, m.result, m.automation, m.standing, m.own, m.for_organization, " +
-	"m.outside, m.outside_cut, m.card, m.card_note, m.by_itself, m.marks"
+	"m.outside, m.outside_cut, m.card, m.card_note, m.by_itself, m.wake, m.status_only, m.woke, " + messageMarks
 
 // entryColumns are what an entry says of its message's task.
 const entryColumns = "COALESCE(t.state, ''), COALESCE(t.reason, ''), COALESCE(t.moved_to, ''), " +
@@ -47,6 +54,14 @@ func (r *Repository) Add(ctx context.Context, m message.Message, bot string) err
 			return err
 		}
 		if err := addFiles(ctx, tx, m); err != nil {
+			return err
+		}
+		if m.Waits {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO queued_letters (message) VALUES (?)", m.ID); err != nil {
+				return err
+			}
+		}
+		if err := noteLetter(ctx, tx, m.ID); err != nil {
 			return err
 		}
 		return addTask(ctx, tx, m.ID, bot)
@@ -97,7 +112,8 @@ func (r *Repository) Conversation(ctx context.Context, a, b string) (all []messa
 }
 
 // Conversations implements message.Repository. A conversation's last
-// message may be a task's result to a bot, as Conversation shows it.
+// message may be a task's result to a bot, as Conversation shows it,
+// and is never a wake's line, which no one said.
 func (r *Repository) Conversations(
 	ctx context.Context, participant string,
 ) (all []message.Conversation, err error) {
@@ -111,7 +127,8 @@ func (r *Repository) Conversations(
 	}
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+" FROM messages m WHERE m.seq IN (SELECT MAX(seq) FROM messages "+
-			"WHERE (kind = 'chat' OR result = 1) AND state = 'sent' AND (sender = ?1 OR recipient = ?1) "+
+			"WHERE (kind = 'chat' OR result = 1) AND woke = '' AND state = 'sent' "+
+			"AND (sender = ?1 OR recipient = ?1) "+
 			"GROUP BY CASE WHEN sender = ?1 THEN recipient ELSE sender END) ORDER BY m.seq DESC",
 		participant)
 	if err != nil {
@@ -209,7 +226,7 @@ func (r *Repository) Untaken(ctx context.Context) ([]message.Task, error) {
 // tasks answers the tasks where holds, oldest first.
 func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all []message.Task, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL, t.reason, t.moved_to, t.restarted, t.began, t.stop, COALESCE(t.news_at, 0) FROM tasks t JOIN messages m ON m.id = t.message "+
+		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL, t.reason, t.moved_to, t.restarted, t.began, t.stop, COALESCE(t.news_at, 0), t.marks FROM tasks t JOIN messages m ON m.id = t.message "+
 			"WHERE "+where+" ORDER BY m.seq", args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the tasks: %w", err)
@@ -218,7 +235,7 @@ func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all 
 	for rows.Next() {
 		var t message.Task
 		var news int64
-		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started, &t.Reason, &t.MovedTo, &t.Restarted, &t.Began, &t.StopAsked, &news); err != nil {
+		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started, &t.Reason, &t.MovedTo, &t.Restarted, &t.Began, &t.StopAsked, &news, &t.Marks); err != nil {
 			return nil, fmt.Errorf("list the tasks: %w", err)
 		}
 		if news != 0 {
@@ -284,7 +301,13 @@ func (r *Repository) Finish(ctx context.Context, id string, state message.TaskSt
 		if err := closeSteps(ctx, tx, id); err != nil || reply == nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, insert, values(*reply)...)
+		if _, err = tx.ExecContext(ctx, insert, values(*reply)...); err != nil {
+			return err
+		}
+		// The turn may have been marked since the task was read.
+		_, err = tx.ExecContext(ctx,
+			"UPDATE messages SET marks = marks | (SELECT marks FROM tasks WHERE message = ?) WHERE id = ?",
+			id, reply.ID)
 		return err
 	})
 	if err != nil {
@@ -318,21 +341,38 @@ func values(m message.Message) []any {
 	return []any{
 		m.ID, m.Kind, m.Sender, m.Recipient, m.Group, m.Body, m.RepliedTo, m.SentAt.UnixMilli(),
 		m.State, m.Chain, m.Depth, m.Result, m.Automation, m.Standing, m.Own, m.ForOrganization,
-		m.Outside, m.OutsideCut, m.Card, m.CardNote, m.ByItself, m.Marks,
+		m.Outside, m.OutsideCut, m.Card, m.CardNote, m.ByItself, m.Marks, m.Wake, m.StatusOnly,
+		wokeText(m.Woke),
 	}
 }
 
 // scan reads the columns of one message, and then more.
 func scan(row interface{ Scan(...any) error }, m *message.Message, more ...any) error {
 	var sentAt int64
+	var woke string
 	into := append([]any{
 		&m.ID, &m.Kind, &m.Sender, &m.Recipient, &m.Group, &m.Body, &m.RepliedTo, &sentAt,
 		&m.State, &m.Chain, &m.Depth, &m.Result, &m.Automation, &m.Standing, &m.Own, &m.ForOrganization,
-		&m.Outside, &m.OutsideCut, &m.Card, &m.CardNote, &m.ByItself, &m.Marks,
+		&m.Outside, &m.OutsideCut, &m.Card, &m.CardNote, &m.ByItself, &m.Wake, &m.StatusOnly, &woke, &m.Marks,
 	}, more...)
 	if err := row.Scan(into...); err != nil {
 		return err
 	}
 	m.SentAt = time.UnixMilli(sentAt).UTC()
+	if woke != "" {
+		if err := json.Unmarshal([]byte(woke), &m.Woke); err != nil {
+			return fmt.Errorf("read what a wake was for: %w", err)
+		}
+	}
 	return nil
+}
+
+// wokeText is w as its column keeps it, empty for none.
+func wokeText(w *message.Woke) string {
+	if w == nil {
+		return ""
+	}
+	// Numbers and strings always marshal.
+	text, _ := json.Marshal(w)
+	return string(text)
 }

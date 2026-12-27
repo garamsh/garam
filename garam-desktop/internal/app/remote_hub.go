@@ -9,6 +9,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
@@ -223,7 +224,7 @@ func (h *RemoteHub) Write(ctx context.Context, words remote.Words) error {
 	}
 	_, err = h.messages.Send(ctx, message.Draft{
 		ID: words.Message, Kind: message.KindChat, Sender: participant.OwnerID, Own: true,
-		Recipient: words.Bot, Body: words.Text, RepliedTo: words.RepliesTo,
+		Recipient: words.Bot, Body: words.Text, RepliedTo: words.RepliesTo, Marks: message.MarkAway,
 	})
 	return err
 }
@@ -238,20 +239,34 @@ func (h *RemoteHub) Chains(ctx context.Context, messages []string) ([]string, er
 	return h.record.Chains(ctx, messages)
 }
 
-// BegunAwayHeld says of the message that began a chain, and of a bot,
-// whether the bot may not have a task of that chain: it began on another
-// device, and the devices may not know of the bot now (ADR-0457 decision
-// 22). It is for message.WithHeld.
-func BegunAwayHeld(devices remote.Service, hub remote.Hub) func(ctx context.Context, chain, bot string) (bool, error) {
-	return func(ctx context.Context, chain, bot string) (bool, error) {
-		away, err := devices.BegunAway(ctx, chain)
-		if err != nil || !away {
-			return false, err
-		}
-		shown, err := hub.Shown(ctx)
+// KeptHere says of a bot whether the owner's other devices may not know of
+// it now, by the rule of RemoteHub.Shown: nothing that began on one of
+// them reaches it (ADR-0457 decision 22). It is an error where that cannot
+// be told. standing is what the bot is to an organization, and daemon nil
+// on a PC that has none.
+func KeptHere(
+	standing func(ctx context.Context, bot string) (permission.Standing, string, error), daemon daemonStatus,
+) func(ctx context.Context, bot string) (bool, error) {
+	return func(ctx context.Context, bot string) (bool, error) {
+		now, _, err := standing(ctx, bot)
 		if err != nil {
 			return false, err
 		}
-		return !slices.ContainsFunc(shown.Bots, func(b remote.Bot) bool { return b.ID == bot }), nil
+		if now != permission.StandingNone && now != permission.StandingLeft {
+			return true, nil
+		}
+		if daemon == nil {
+			return false, errIsolationUnknown
+		}
+		ctx, cancel := context.WithTimeout(ctx, listWait)
+		defer cancel()
+		says, err := daemon.Daemon(ctx)
+		if err != nil {
+			return false, err
+		}
+		if !says.DeveloperModeKnown {
+			return false, errIsolationUnknown
+		}
+		return says.DeveloperMode, nil
 	}
 }

@@ -33,6 +33,20 @@ type Marks uint32
 // server carried it, or what sent it was marked.
 const MarkOutside Marks = 1 << 0
 
+// MarkAway says the message began away from this PC: another of the
+// owner's devices sent it, or what sent it was marked (ADR-0457 decision
+// 22). It holds back nothing but a bot that those devices may not know
+// of.
+const MarkAway Marks = 1 << 1
+
+// Away says whether MarkAway is among m.
+func (m Marks) Away() bool { return m&MarkAway != 0 }
+
+// Outside says whether MarkOutside is among m. What holds a message
+// back or asks the owner is asked of that reason, never of m being
+// empty: a set may hold reasons that hold back nothing.
+func (m Marks) Outside() bool { return m&MarkOutside != 0 }
+
 // Standing is the mark the message server puts on a message it hands
 // out: where its sender stands to the recipient's organization
 // (ADR-0321). It says nothing of what the message asks: a bot reads a
@@ -126,6 +140,19 @@ type Message struct {
 	// having pressed or said anything: the owner's stop switch stops it
 	// (StopSwitch).
 	ByItself bool `json:"-"`
+	// Waits says the letter is past its sender's hour and is sent when
+	// the hour allows. It stands held until then, and is not for the
+	// owner to decide. Set on what Send answers alone.
+	Waits bool `json:"-"`
+	// Wake says the message is garam's line that something waits for the
+	// bot: a turn of its chat that no one wrote (ADR-0450 decision 6).
+	Wake bool `json:"-"`
+	// Woke is what a wake's line counts and names, for a screen to say
+	// in the app's words; nil on every other message.
+	Woke *Woke `json:"woke,omitempty"`
+	// StatusOnly says a bot's letter only tells where things stand, so it
+	// wakes nobody (ADR-0450 decision 4).
+	StatusOnly bool `json:"-"`
 	// Own says the owner wrote the message themselves in the app. What
 	// the hub sends as the owner, a meeting's start, an automation's
 	// firing or the fixed words of Check tasks now among it, is not: that
@@ -213,6 +240,8 @@ type Draft struct {
 	// Files are the files the message carries; only the owner's chat to
 	// a bot carries any.
 	Files []Upload
+	// StatusOnly is Message.StatusOnly.
+	StatusOnly bool
 	// Task is the task a bot sends from, the one it has in hand: what it
 	// sends is in that task's wake chain (ADR-0219 decision 9). The
 	// owner sends from none.
@@ -237,6 +266,9 @@ type Draft struct {
 	// Marks are those of the message sent again. A send adds to what it
 	// is given and removes nothing.
 	Marks Marks
+	// Wake is that of the message sent again: what was asked in a woken
+	// turn is run again as one.
+	Wake bool `json:"-"`
 	// Again is the owner's chat to Recipient this one sends again: the
 	// new one takes that one's Body, Automation, Own and
 	// ForOrganization and replies to
@@ -303,7 +335,13 @@ type Task struct {
 	StopAsked bool
 	// NewsAt is the Result's, as the hub last kept it.
 	NewsAt time.Time
+	// Marks are what the turn took from what hub tools gave it
+	// (ADR-0450 decision 13), beside those its message came with.
+	Marks Marks
 }
+
+// Sends are the marks of all the turn writes.
+func (t Task) Sends() Marks { return t.Message.Marks | t.Marks }
 
 // Entry is one message of a conversation.
 type Entry struct {
@@ -385,6 +423,9 @@ const (
 	// the owner's asked for it, and the bot is one that those may not have
 	// at work now. The hub names it, and no daemon.
 	ReasonNotBegun = "notBegun"
+	// ReasonNoSandbox is such a task that the daemon ended, as the bot's
+	// workspace has no sandbox now. It may have begun before.
+	ReasonNoSandbox = "noSandbox"
 )
 
 // EventKind says what happened in a conversation besides a message.
@@ -486,6 +527,10 @@ var (
 	// without a name or one on a message that is not the owner's chat.
 	ErrFiles = errorx.New(errorx.KindInvalidArgument,
 		"a chat carries up to 10 named files, each up to 10 MiB and all up to 25 MiB")
+	// ErrNoSandboxOnly is a task for a sandbox alone and a daemon that
+	// cannot be told so, which is given none.
+	ErrNoSandboxOnly = errorx.New(errorx.KindFailedPrecondition,
+		"the bots' daemon is too old to keep the task in a sandbox")
 	// ErrFilesUnsupported is a message with files for a daemon older than
 	// the release that takes them; the message is not given, and the
 	// person updates the daemon or sends it without the files.

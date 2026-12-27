@@ -395,6 +395,36 @@ func TestAsk_RefusesATaskNotOfTheOwnersChatAndASecondAsk(t *testing.T) {
 	assert.ErrorIs(t, h.Ask(t.Context(), "mira", turn.ID, choose("Again?", "a")), ask.ErrAsked)
 }
 
+// TestAnswer_BearsTheMarksOfEveryTurnItTellsOf holds that an answer from
+// a turn that bore a mark brings it along with that of another turn.
+func TestAnswer_BearsTheMarksOfEveryTurnItTellsOf(t *testing.T) {
+	h := newHub(t)
+	marked := h.turn(t, "send and ask", true)
+	require.NoError(t, h.messages.MarkTurn(t.Context(), "mira", marked.ID, message.MarkAway))
+	held := h.mail(t, marked, "rumour")
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	send := h.only(t)
+	require.NoError(t, h.Ask(t.Context(), "mira", marked.ID, choose("Which?", "a")))
+	h.end(t, marked)
+	require.NoError(t, h.press(t, send, card.AllowOnce))
+	h.deliver(t)
+	_, told := h.next(t)
+	require.False(t, told, "the other card of the turn is open")
+
+	// The next turn's question takes that card back, and its answer tells
+	// of the send too.
+	plain := h.turn(t, "ask me", true)
+	require.NoError(t, h.Ask(t.Context(), "mira", plain.ID, choose("Second?", "b")))
+	h.end(t, plain)
+	require.NoError(t, h.press(t, h.only(t), "0"))
+	h.deliver(t)
+
+	next, ok := h.next(t)
+	require.True(t, ok)
+	require.Contains(t, h.input(next.ID), "They allowed the send")
+	assert.Equal(t, message.MarkAway, next.Marks)
+}
+
 func TestAsk_TakesBackTheOpenCardBeforeIt(t *testing.T) {
 	h := newHub(t)
 	first := h.turn(t, "one", true)

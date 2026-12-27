@@ -57,6 +57,9 @@ type Provider struct {
 	Name    string `json:"name"`
 	Ready   bool   `json:"ready"`
 	Message string `json:"message,omitempty"`
+	// Unlimited says why the provider's workspaces run with no limit on their memory and CPU, and is
+	// empty where they are limited or the provider limits none here (PLACE-3). Since 0.54.0.
+	Unlimited string `json:"unlimited,omitempty"`
 }
 
 // Host is the host child as the place answers it.

@@ -339,6 +339,10 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		return err
 	}
 	cfg.options = opts
+	cfg = limitBots(ctx, cfg)
+	if cfg.sandbox.limits != nil {
+		go cfg.sandbox.limits.follow(ctx)
+	}
 	cfg.progress()
 	svc, err := daemon.NewService(cfg.options)
 	if err != nil {

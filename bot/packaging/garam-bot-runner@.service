@@ -10,6 +10,9 @@ Type=exec
 Slice=garam-bots.slice
 ExecStart=/usr/bin/garam-bot workspace-runner --dir %t/garam-bot-runners/%i
 Restart=no
+# The runner divides the unit's control group: one group for the Bot's conversation and one for each command it
+# runs, each limited (garam ADR-0469).
+Delegate=yes
 # It is told to end by a signal of its own: its sandbox goes on until the engine has renewed its login, which
 # would be lost otherwise, and the end of the Bot's task is kept. That takes up to 70 seconds. What is left
 # in the unit is killed then. A program of the Bot's that the kernel ends for want of memory, such as a

@@ -1,0 +1,306 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
+)
+
+const (
+	// cgroupRoot is where the unified control group hierarchy is.
+	cgroupRoot = "/sys/fs/cgroup"
+	// sliceWeight is the Bots' CPU weight, against the 100 of the app and
+	// the person's own programs.
+	sliceWeight = 30
+	// sliceMargin is what a ceiling below what the Bots use is set above
+	// their use, so that setting it ends none of them.
+	sliceMargin = 256 << 20
+	// sliceRound is how often the ceiling of all Bots is brought down.
+	sliceRound = 30 * time.Second
+	// limitsWait is how long one call of the service manager may take.
+	limitsWait = 10 * time.Second
+)
+
+// pcLimits holds the Bots of this PC to its limits (garam ADR-0469), with
+// no root: the daemon sets the properties of their units and of the slice
+// those stand under on the person's service manager.
+type pcLimits struct {
+	limits hostworkspace.Limits
+	// unit is the template of the runners' units, slice the slice they
+	// stand under, and manager the control group of the service manager.
+	unit, slice, manager string
+	// cgroups is cgroupRoot, but for a test's.
+	cgroups string
+	log     *slog.Logger
+
+	mu sync.Mutex
+	// set is the ceiling of all Bots as last set, 0 before.
+	set uint64
+}
+
+// limitsOf is what holds the Bots whose runners are instances of unit, on a
+// PC of memory bytes and cpus CPUs. Its error says why this PC does not let
+// garam limit what Bots use.
+func limitsOf(ctx context.Context, unit, cgroups string, memory uint64, cpus int, log *slog.Logger) (*pcLimits, error) {
+	if unit == "" {
+		return nil, errors.New("a bot's work runs in the daemon's own unit and none of its own")
+	}
+	instance := strings.Replace(unit, "@", "@limits", 1)
+	delegate, err := property(ctx, "Delegate", instance)
+	if err != nil {
+		return nil, err
+	}
+	if delegate != "yes" {
+		return nil, fmt.Errorf("the unit %s is not delegated", unit)
+	}
+	slice, err := property(ctx, "Slice", instance)
+	if err != nil {
+		return nil, err
+	}
+	manager, err := property(ctx, "ControlGroup")
+	if err != nil {
+		return nil, err
+	}
+	controllers, err := os.ReadFile(filepath.Join(cgroups, manager, "cgroup.controllers")) //nolint:gosec // the kernel's file of the manager's group
+	if err != nil {
+		return nil, fmt.Errorf("the service manager's control group: %w", err)
+	}
+	if !slices.Contains(strings.Fields(string(controllers)), "memory") {
+		return nil, errors.New("the service manager is given no memory controller")
+	}
+	l := &pcLimits{
+		limits: hostworkspace.PCLimits(memory, cpus),
+		unit:   unit, slice: slice, manager: manager, cgroups: cgroups, log: log,
+	}
+	if err := l.holdSlice(ctx); err != nil {
+		return nil, err
+	}
+
+	return l, nil
+}
+
+// limitBots sets cfg to hold the Bots to this PC's numbers, or to say why
+// it does not.
+func limitBots(ctx context.Context, cfg daemonConfig) daemonConfig {
+	if cfg.options.Kind != v1alpha1.PlacePC || cfg.sandbox.off {
+		return cfg
+	}
+	memory, cpus, err := pcSize()
+	if err == nil {
+		cfg.sandbox.limits, err = limitsOf(ctx, cfg.sandbox.runnerUnit, cgroupRoot, memory, cpus, cfg.options.Logger)
+	}
+	if err != nil {
+		cfg.options.Logger.Warn("the bots run with no limit on their memory and CPU", "error", err)
+		cfg.sandbox.unlimited = err.Error()
+	}
+
+	return cfg
+}
+
+// limitedStart is start with the unit held first. One that cannot be held
+// starts all the same.
+func limitedStart(start func(context.Context, string) error, hold func(context.Context, string) error, log *slog.Logger) func(context.Context, string) error {
+	return func(ctx context.Context, id string) error {
+		if err := hold(ctx, id); err != nil {
+			log.Warn("a unit has no limit", "error", err)
+		}
+
+		return start(ctx, id)
+	}
+}
+
+// pcSize is the PC's memory and CPUs.
+func pcSize() (uint64, int, error) {
+	f, err := os.Open("/proc/meminfo")
+	if err != nil {
+		return 0, 0, err
+	}
+	defer f.Close()
+	for lines := bufio.NewScanner(f); lines.Scan(); {
+		if fields := strings.Fields(lines.Text()); len(fields) == 3 && fields[0] == "MemTotal:" {
+			kib, err := strconv.ParseUint(fields[1], 10, 64)
+			return kib << 10, runtime.NumCPU(), err
+		}
+	}
+
+	return 0, 0, errors.New("/proc/meminfo names no MemTotal")
+}
+
+// holdUnit holds the unit of the runner id to bound.
+func (l *pcLimits) holdUnit(ctx context.Context, id string, bound hostworkspace.Bound) error {
+	return l.setProperty(ctx, strings.Replace(l.unit, "@", "@"+id, 1),
+		"MemoryMax="+strconv.FormatUint(bound.Memory, 10),
+		"MemorySwapMax=0",
+		"CPUQuota="+strconv.Itoa(bound.CPUs*100)+"%",
+	)
+}
+
+// holdBrowser holds the unit of the browser's runner id.
+func (l *pcLimits) holdBrowser(ctx context.Context, id string) error {
+	return l.setProperty(ctx, strings.Replace(l.unit, "@", "@"+id, 1),
+		"MemoryMax="+strconv.FormatUint(min(hostworkspace.BrowserMemory, l.limits.All), 10),
+		"MemorySwapMax=0",
+	)
+}
+
+// holdSlice brings the ceiling of all Bots as near their limit as it can
+// without ending what runs. A unit with no limit of its own is one of
+// before, which runs to its end with none: while one does, the slice has
+// none either. A ceiling below what is in use is set above the use.
+func (l *pcLimits) holdSlice(ctx context.Context) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	group, err := property(ctx, "ControlGroup", l.slice)
+	if err != nil {
+		return err
+	}
+	ceiling := l.limits.All
+	// An empty group is a slice that nothing stands under yet.
+	if group != "" {
+		old, err := unlimitedUnit(filepath.Join(l.cgroups, group))
+		if err != nil {
+			return err
+		}
+		if old {
+			return nil
+		}
+		used, err := groupValue(filepath.Join(l.cgroups, group, "memory.current"))
+		if err != nil {
+			return err
+		}
+		if used+sliceMargin > ceiling {
+			ceiling = used + sliceMargin
+		}
+	}
+	if ceiling == l.set {
+		return nil
+	}
+	if err := l.setProperty(ctx, l.slice,
+		"MemoryMax="+strconv.FormatUint(ceiling, 10),
+		"MemorySwapMax=0",
+		"CPUWeight="+strconv.Itoa(sliceWeight),
+	); err != nil {
+		return err
+	}
+	l.set = ceiling
+
+	return nil
+}
+
+// follow brings the ceiling down as the Bots' use falls and units of before
+// end, until ctx ends.
+func (l *pcLimits) follow(ctx context.Context) {
+	ticker := time.NewTicker(sliceRound)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := l.holdSlice(ctx); err != nil && ctx.Err() == nil {
+				l.log.Warn("the limit of all bots is not set", "error", err)
+			}
+		}
+	}
+}
+
+// unlimitedUnit reports whether a running service below the slice's group at
+// dir has no memory limit.
+func unlimitedUnit(dir string) (bool, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || !strings.HasSuffix(entry.Name(), ".service") {
+			continue
+		}
+		unit := filepath.Join(dir, entry.Name())
+		events, err := os.ReadFile(filepath.Join(unit, "cgroup.events")) //nolint:gosec // the kernel's file of a unit's group
+		if errors.Is(err, fs.ErrNotExist) || err == nil && !bytes.Contains(events, []byte("populated 1")) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		limit, err := os.ReadFile(filepath.Join(unit, "memory.max")) //nolint:gosec // the kernel's file of a unit's group
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if strings.TrimSpace(string(limit)) == "max" {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
+// groupValue is the number a control group's file holds, 0 where there is
+// no such file.
+func groupValue(file string) (uint64, error) {
+	raw, err := os.ReadFile(file) //nolint:gosec // the kernel's file of the slice's group
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+
+	return strconv.ParseUint(strings.TrimSpace(string(raw)), 10, 64)
+}
+
+// property is a property of the unit, or of the service manager with none
+// named.
+func property(ctx context.Context, name string, unit ...string) (string, error) {
+	args := []string{"--user", "show", "--property=" + name, "--value"}
+	if len(unit) > 0 {
+		args = append(append(args, "--"), unit...)
+	}
+	out, err := systemctl(ctx, args...)
+
+	return strings.TrimSpace(out), err
+}
+
+// setProperty sets the properties of a unit until the person's service
+// manager ends, started or not.
+func (l *pcLimits) setProperty(ctx context.Context, unit string, properties ...string) error {
+	_, err := systemctl(ctx, append([]string{"--user", "set-property", "--runtime", "--", unit}, properties...)...)
+
+	return err
+}
+
+func systemctl(ctx context.Context, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, limitsWait)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "systemctl", args...) //nolint:gosec // the unit is the daemon's flag's
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("systemctl %s: %w: %s", strings.Join(args, " "), err, bytes.TrimSpace(stderr.Bytes()))
+	}
+
+	return string(out), nil
+}

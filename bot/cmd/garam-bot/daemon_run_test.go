@@ -208,7 +208,8 @@ func inService(t *testing.T, unit string, names ...string) []string {
 func TestUnits_ARunnersHardeningIsTheDaemons(t *testing.T) {
 	daemons := inService(t, "garam-bot-daemon.service", "Type", "TimeoutStartSec", "WatchdogSec", "Environment", "EnvironmentFile", "ExecStart",
 		"Restart", "RestartSec", "StateDirectory", "StateDirectoryMode", "RuntimeDirectory", "RuntimeDirectoryMode")
-	assert.Equal(t, daemons, inService(t, "garam-bot-runner@.service", "Type", "Slice", "ExecStart", "Restart"))
+	assert.Equal(t, daemons, inService(t, "garam-bot-runner@.service", "Type", "Slice", "ExecStart", "Restart", "Delegate"))
+	assert.Contains(t, inService(t, "garam-bot-runner@.service"), "Delegate=yes", "the runner divides its control group (garam ADR-0469)")
 	assert.Contains(t, daemons, "NoNewPrivileges=yes")
 	assert.Contains(t, daemons, "KillMode=mixed", "a signal of systemd's to the sandbox would cut a login's renewal")
 	assert.Contains(t, daemons, "OOMPolicy=continue", "a build that takes too much memory would end the Bot's runner")

@@ -9800,6 +9800,8 @@ export interface components {
             body?: components["schemas"]["IamPolicyBody"];
             /** @description The default version of a guardrail or a permit as choices, where writing them again gives that same policy, as `checkIamPolicy` reads a text (garam-server ADR-0427). `listIamPolicies` and `getIamPolicy` answer it: a guardrail or a permit answered with its text, `body` in a list and the default one of `versions` from a get, and no `choices` is written as code. A list answers a document's or a folder's access policy its `choices` and no `body`, and counts both against the 3 MiB it holds: a policy past it has neither. With neither, what it says is not known from the list. A role link has none. */
             choices?: components["schemas"]["IamPolicyChoices"];
+            /** @description What a sharing setting's rule says, for one that `choices` cannot say (garam-server ADR-0427): a share of one page alone, a page shared only to those listed, and a bot's home. It is answered only where the rule's name and text are exactly what the platform writes for that setting, and to whoever is answered the rule's text. It is for reading: the rule is still written as code, and nothing sends it back. `listIamPolicies` answers it. */
+            documentRule?: components["schemas"]["IamPolicyDocumentRule"];
             /** @description The GRN of the one resource the default version's text names in its head, by `resource ==` or `resource in`. Absent where the head names none or the whole organization, and for a role link. It says nothing of what the conditions narrow or except. `listIamPolicies` and `getIamPolicy` answer it, whether or not `body` and `choices` are answered. It is no right to read the resource. */
             resource?: string;
             /**
@@ -9811,6 +9813,14 @@ export interface components {
             updatedBy?: string;
             /** @description What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. It changes nothing about what the policy decides. A policy that carries it is refused every change a person asks for: a new version, an activation, a deactivation, a rollback, a rename and a deletion. */
             managedBy?: string;
+        };
+        IamPolicyDocumentRule: {
+            /** @description `page-share` permits the principals the actions on the page `resource` names and not on what is under it. `listed-only` forbids, on the page and what is under it, whatever the page's list does not give: it falls on everyone who is not listed, and on those listed beyond their role. `bot-home` forbids the actions on the page and what is under it to everyone but the principals. More values may be added: a client reads a value it does not know as no `documentRule`. */
+            kind: string;
+            /** @description GRNs. For `page-share` the user, bot or team the page is shared with, for `bot-home` the bot and, where a member registered it, that member. Empty for `listed-only`, whose rule names no one it falls on. */
+            principals: string[];
+            /** @description The actions permitted or forbidden, by the names the policy gives them (`document.read`), not words for a screen. */
+            actions: string[];
         };
         IamPolicyRename: {
             /** @description 1 to 100 characters once trimmed, none of them a control character. */

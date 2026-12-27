@@ -367,3 +367,45 @@ test("lists an installed engine with no host and offers no bot on it", async () 
   });
   expect(pi.disabled).toBe(true);
 });
+
+// A PC whose catalog holds these engines alone as installed.
+const holding = (...ids: string[]) =>
+  catalog.map((each) => ({ ...each, installed: ids.includes(each.id) }));
+const claudeInstall = "curl -fsSL https://claude.ai/install.sh | bash";
+
+test("names the one engine a bot is made on, and says Claude Code is lacked", async () => {
+  codexCard(stubCore({ engines: async () => holding("codex") }));
+
+  expect(await screen.findByText("AI: Codex")).toBeDefined();
+  expect(
+    screen.getByText("Claude Code isn’t installed on this PC."),
+  ).toBeDefined();
+  expect(screen.getByText(claudeInstall)).toBeDefined();
+  expect(screen.queryByText(/npm install/)).toBeNull();
+});
+
+test("makes no bot on a PC with no engine, until one is installed", async () => {
+  let held: string[] = [];
+  codexCard(stubCore({ engines: async () => holding(...held) }));
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "Loa" },
+  });
+  fireEvent.change(screen.getByLabelText("What is it for?"), {
+    target: { value: "Plans my week" },
+  });
+  const create = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Create bot",
+  });
+
+  expect(await screen.findByText(claudeInstall)).toBeDefined();
+  expect(screen.getByText(/sudo npm install -g/)).toBeDefined();
+  expect(screen.getByText("Install an AI to create a bot.")).toBeDefined();
+  expect(screen.queryByText(/^AI:/)).toBeNull();
+  expect(create.disabled).toBe(true);
+
+  held = ["claude-code"];
+  fireEvent.click(screen.getAllByRole("button", { name: "Check again" })[0]!);
+
+  expect(await screen.findByText("AI: Claude Code")).toBeDefined();
+  expect(screen.queryByText(claudeInstall)).toBeNull();
+});

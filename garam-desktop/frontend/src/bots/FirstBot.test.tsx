@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -59,5 +60,52 @@ test("makes the first bot on an engine a bot can be made on", async () => {
   await waitFor(() => expect(createBot).toHaveBeenCalledOnce());
   expect(createBot).toHaveBeenCalledWith(
     expect.objectContaining({ harness: "codex" }),
+  );
+});
+
+const holding = (...ids: string[]) =>
+  catalog.map((each) => ({ ...each, installed: ids.includes(each.id) }));
+
+test("names the engine the first bot is made on", async () => {
+  const core = stubCore({
+    engines: async () => holding("codex"),
+    workspaceDefault: async () => undefined as never,
+  });
+  render(<FirstBot core={core} created={() => {}} />);
+
+  expect(await screen.findByText("AI: Codex")).toBeDefined();
+  expect(
+    screen.getByText("Claude Code isn’t installed on this PC."),
+  ).toBeDefined();
+});
+
+test("makes no first bot on a PC with no engine, until one is installed", async () => {
+  let held: string[] = [];
+  const createBot = vi.fn(async () => ({ id: "b", name: "Sol" }) as never);
+  const core = stubCore({
+    engines: async () => holding(...held),
+    workspaceDefault: async () => undefined as never,
+    createBot,
+  });
+  render(<FirstBot core={core} created={() => {}} />);
+  const name = screen.getByRole("textbox");
+  fireEvent.change(name, { target: { value: "Sol" } });
+  await screen.findByText(/sudo npm install -g/);
+  await act(async () => {
+    fireEvent.submit(name.closest("form")!);
+  });
+  expect(createBot).not.toHaveBeenCalled();
+
+  held = ["claude-code"];
+  await act(async () => {
+    fireEvent.click(screen.getAllByRole("button", { name: "Check again" })[0]!);
+  });
+  await act(async () => {
+    fireEvent.submit(name.closest("form")!);
+  });
+
+  await waitFor(() => expect(createBot).toHaveBeenCalledOnce());
+  expect(createBot).toHaveBeenCalledWith(
+    expect.objectContaining({ harness: "claude-code" }),
   );
 });

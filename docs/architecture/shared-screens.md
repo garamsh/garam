@@ -41,6 +41,11 @@ console draw, and how one drawing serves both.
   it is sent or thrown away, and all of it as the person signs out. No
   screen is kept up for it
   ([ADR-0404](./adr/0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)).
+- **The Teams and skill screens come back drawn as last read** and are
+  read again behind. It is held where a person's place is
+  (`hooks/use-held.ts`), by account and in memory alone, and a read that
+  fails drops it, since the account may have lost what it showed. An app
+  that says no account holds nothing.
 - **What a bot is doing is one drawing in both apps**
   ([ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)):
   the card of steps at the foot of a chat, the line above an answer, the

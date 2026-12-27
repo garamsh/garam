@@ -104,8 +104,10 @@ abstract interface class SessionPort implements Listenable {
   Future<MailedCode> mailCode(String email);
 
   /// Signs in with [way]. Answers null once signed in, and where the
-  /// person gave up at the provider. Throws [SignInRefused].
-  Future<NewAccount?> signInWith(SignInWith way);
+  /// person gave up at the provider. Throws [SignInRefused]. [aged] says
+  /// the age for a first sign-in, where the person has confirmed it and the
+  /// terms already.
+  Future<NewAccount?> signInWith(SignInWith way, {bool aged = false});
 
   /// Shows [page] of the deployment, in Korean where [korean].
   Future<void> read(LegalPage page, {required bool korean});

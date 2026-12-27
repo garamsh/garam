@@ -152,6 +152,97 @@ void main() {
     expect(vault.kept, isNotNull);
   });
 
+  test('a refresh given up on never reaches garam afterwards', () async {
+    final phone = await signedIn();
+    now = now.add(const Duration(hours: 2));
+    key.held = Completer<void>();
+
+    await expectLater(phone.accessToken(), throwsA(isA<TimeoutException>()));
+    key.held!.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+
+    expect(issuer.received, isEmpty);
+  });
+
+  test('a username already taken is said as such', () async {
+    issuer.refused = (409, null);
+    final phone = account();
+    await phone.open(firstRun: false);
+
+    await expectLater(
+      phone.register('sam', 'a long password'),
+      throwsA(
+        isA<SignInRefused>().having(
+          (e) => e.why,
+          'why',
+          SignInRefusal.nameTaken,
+        ),
+      ),
+    );
+    expect(issuer.received.last.json['register'], {
+      'username': 'sam',
+      'password': 'a long password',
+      'ageConfirmed': true,
+    });
+  });
+
+  test(
+    'a code is asked naming the sign-ins known, and makes the account',
+    () async {
+      vault.known = 'known-0';
+      final phone = account();
+      await phone.open(firstRun: false);
+
+      final code = await phone.mailCode('sam@example.com');
+      expect(issuer.received.last.json, {
+        'email': 'sam@example.com',
+        'known': 'known-0',
+      });
+      await code.use('12345678', password: 'a long password', name: 'Sam');
+
+      expect(phone.signedIn, isTrue);
+      expect(issuer.received.last.json['emailCode'], {
+        'email': 'sam@example.com',
+        'flow': 'flow-1',
+        'code': '12345678',
+        'password': 'a long password',
+        'nickname': 'Sam',
+        'ageConfirmed': true,
+      });
+    },
+  );
+
+  for (final (status, reason, why) in [
+    (401, 'code_rejected', SignInRefusal.codeRejected),
+    (409, 'account_exists', SignInRefusal.accountExists),
+    (409, 'account_elsewhere', SignInRefusal.accountExists),
+  ]) {
+    test('a code answered $reason is said so', () async {
+      final phone = account();
+      await phone.open(firstRun: false);
+      final code = await phone.mailCode('sam@example.com');
+      issuer.refused = (status, reason);
+
+      await expectLater(
+        code.use('12345678', password: 'a long password', name: 'Sam'),
+        throwsA(isA<SignInRefused>().having((e) => e.why, 'why', why)),
+      );
+      expect(phone.signedIn, isFalse);
+    });
+  }
+
+  test('the age is said with a provider only where it was confirmed', () async {
+    final phone = account();
+    await phone.open(firstRun: false);
+
+    await phone.signInWith(SignInWith.google, aged: true);
+
+    expect(issuer.received.last.json['google'], {
+      'idToken': 'id-token',
+      'ageConfirmed': true,
+    });
+  });
+
   test('a refusal that answers late ends no later session', () async {
     final phone = await signedIn();
     now = now.add(const Duration(minutes: 59, seconds: 30));
@@ -345,13 +436,13 @@ void main() {
   test('the ways offered are what garam and the phone both have', () async {
     final phone = account();
 
-    expect(await phone.offers(), {SignInWith.google, SignInWith.apple});
+    expect((await phone.offers()).ways, {SignInWith.google, SignInWith.apple});
 
     identity.supported = {SignInWith.google};
-    expect(await phone.offers(), {SignInWith.google});
+    expect((await phone.offers()).ways, {SignInWith.google});
 
     issuer.providers = <String>[];
-    expect(await phone.offers(), isEmpty);
+    expect((await phone.offers()).ways, isEmpty);
   });
 
   test('a list of ways that is none is garam not reached', () async {

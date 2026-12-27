@@ -143,7 +143,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _busy = true;
       _refused = null;
     });
-    final refused = await signInWithProvider(context, widget.session, way);
+    final refused = await signInWithProvider(
+      context,
+      widget.session,
+      way,
+      // Both boxes or neither: the age alone makes no account.
+      aged: _aged && _agreed,
+    );
     if (!mounted) return;
     setState(() {
       _busy = false;

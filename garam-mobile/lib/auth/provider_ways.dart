@@ -51,10 +51,11 @@ class GoogleButton extends StatelessWidget {
 Future<SignInRefusal?> signInWithProvider(
   BuildContext context,
   SessionPort session,
-  SignInWith way,
-) async {
+  SignInWith way, {
+  bool aged = false,
+}) async {
   try {
-    final unmade = await session.signInWith(way);
+    final unmade = await session.signInWith(way, aged: aged);
     if (unmade == null || !context.mounted) return null;
     return await Navigator.of(context).push(
       MaterialPageRoute<SignInRefusal>(

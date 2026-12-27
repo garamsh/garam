@@ -12,13 +12,18 @@ import 'package:garam_mobile/auth/token_vault.dart';
 class FakeKey implements DeviceKey {
   bool deleted = false;
 
+  /// Set, nothing is signed until it is completed.
+  Completer<void>? held;
+
   @override
   Future<Uint8List> publicPoint() async =>
       Uint8List.fromList([4, ...List.filled(32, 1), ...List.filled(32, 2)]);
 
   @override
-  Future<Uint8List> sign(Uint8List message) async =>
-      Uint8List.fromList([0x30, 6, 2, 1, 1, 2, 1, 2]);
+  Future<Uint8List> sign(Uint8List message) async {
+    await held?.future;
+    return Uint8List.fromList([0x30, 6, 2, 1, 1, 2, 1, 2]);
+  }
 
   @override
   Future<void> delete() async => deleted = true;
@@ -166,6 +171,9 @@ class FakeIssuer {
       response.statusCode = HttpStatus.noContent;
     } else if (got.path == '/api/v1/auth/providers') {
       response.write(jsonEncode(providers));
+    } else if (got.path == '/api/v1/auth/email/code') {
+      response.statusCode = HttpStatus.accepted;
+      response.write(jsonEncode({'flow': 'flow-1'}));
     } else if (got.path == '/api/v1/auth/app/session') {
       _appSession(got, response);
     } else if (got.proof['nonce'] != nonce) {

@@ -1,0 +1,95 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/auth/session_port.dart';
+import 'package:garam_mobile/auth/tick_row.dart';
+
+import '../demo/fake_session.dart';
+import 'pumped_app.dart';
+
+void main() {
+  Future<void> press(WidgetTester tester, Finder found) async {
+    await tester.ensureVisible(found);
+    await tester.tap(found);
+    // A busy button moves for ever, so the screens are not waited to rest.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> openRegister(WidgetTester tester, FakeSession session) async {
+    usePhone(tester);
+    await pumpApp(tester, session: session);
+    await press(tester, find.text('계정 만들기'));
+  }
+
+  Future<void> type(WidgetTester tester, List<String> values) async {
+    for (final (at, value) in values.indexed) {
+      await tester.enterText(find.byType(TextField).at(at), value);
+    }
+    await tester.pump();
+  }
+
+  Future<void> tickBoth(WidgetTester tester) async {
+    for (var at = 0; at < 2; at++) {
+      final box = find.byType(TickRow).at(at);
+      await tester.ensureVisible(box);
+      // The row's start, clear of the link in its words.
+      await tester.tapAt(tester.getTopLeft(box) + const Offset(10, 10));
+      await tester.pump();
+    }
+  }
+
+  Future<void> create(WidgetTester tester) =>
+      press(tester, find.widgetWithText(InkWell, '계정 만들기').last);
+
+  testWidgets('no account is made without both boxes', (tester) async {
+    final session = FakeSession(signedIn: false);
+    await openRegister(tester, session);
+    await type(tester, ['sam', 'a password long enough']);
+
+    await create(tester);
+
+    expect(session.asked, isEmpty);
+    expect(find.text('이용약관에 동의해야 계정을 만들 수 있습니다.'), findsOneWidget);
+
+    await tickBoth(tester);
+    await create(tester);
+
+    expect(session.asked.single, contains('register sam'));
+  });
+
+  testWidgets('a short password is refused before garam is asked', (
+    tester,
+  ) async {
+    final session = FakeSession(signedIn: false);
+    await openRegister(tester, session);
+    await type(tester, ['sam', 'short']);
+    await tickBoth(tester);
+
+    await create(tester);
+
+    expect(session.asked, isEmpty);
+    expect(find.text('비밀번호는 15자 이상이어야 합니다.'), findsOneWidget);
+  });
+
+  testWidgets('an address with an account asks before its password changes', (
+    tester,
+  ) async {
+    final session = FakeSession(signedIn: false, email: true)
+      ..codeRefusal = SignInRefusal.accountExists;
+    await openRegister(tester, session);
+    await type(tester, ['sam@example.com', 'a password long enough', 'Sam']);
+    await tickBoth(tester);
+    await create(tester);
+
+    await tester.enterText(find.byType(TextField), '1234 5678');
+    await press(tester, find.text('확인'));
+
+    expect(session.asked.last, contains('use code 12345678 naming'));
+    expect(find.text('이미 계정이 있습니다'), findsOneWidget);
+    session.codeRefusal = null;
+    await press(tester, find.text('비밀번호 바꾸고 로그인'));
+
+    expect(session.asked.last, contains('use code 12345678 replacing'));
+    expect(session.signedIn, isTrue);
+  });
+}

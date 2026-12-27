@@ -191,7 +191,9 @@ class Account extends ChangeNotifier implements SessionPort {
       debugPrint('no code asked: ${error.runtimeType}');
       throw const SignInRefused(SignInRefusal.unreachable);
     }
-    final body = json is Map<String, Object?> ? json : const <String, Object?>{};
+    final body = json is Map<String, Object?>
+        ? json
+        : const <String, Object?>{};
     final flow = body['flow'];
     if (status == HttpStatus.accepted && flow is String) {
       return _Mailed((code, password, name) async {
@@ -217,18 +219,24 @@ class Account extends ChangeNotifier implements SessionPort {
   }
 
   Future<(int, Object?)> _askCode(String email) async {
+    String? known;
+    try {
+      known = await vault.readKnown();
+    } on Exception catch (error) {
+      debugPrint('known mark not read: ${error.runtimeType}');
+    }
     final request = await _http.postUrl(
       Uri.parse('$_issuer/v1/auth/email/code'),
     );
     request.followRedirects = false;
     request.headers.contentType = ContentType.json;
-    request.add(utf8.encode(jsonEncode({'email': email})));
+    request.add(utf8.encode(jsonEncode({'email': email, 'known': ?known})));
     final response = await request.close();
     return (response.statusCode, jsonDecode(await utf8.decodeStream(response)));
   }
 
   @override
-  Future<NewAccount?> signInWith(SignInWith way) async {
+  Future<NewAccount?> signInWith(SignInWith way, {bool aged = false}) async {
     final IdCredential? given;
     try {
       given = await identity.ask(
@@ -246,7 +254,9 @@ class Account extends ChangeNotifier implements SessionPort {
       // garam reads a Google name from the token and takes Apple's here.
       if (way == SignInWith.apple) 'nickname': ?given.name,
     };
-    final refused = await _open({way.name: sent});
+    final refused = await _open({
+      way.name: {...sent, if (aged) 'ageConfirmed': true},
+    });
     if (refused == null) return null;
     if (refused.reason != 'age_unconfirmed') {
       throw SignInRefused(refused.why);
@@ -298,7 +308,8 @@ class Account extends ChangeNotifier implements SessionPort {
         HttpStatus.tooManyRequests => SignInRefusal.tooMany,
         HttpStatus.conflict when reason == 'account_erasing' =>
           SignInRefusal.erasing,
-        HttpStatus.conflict when reason == 'account_exists' =>
+        HttpStatus.conflict
+            when reason == 'account_exists' || reason == 'account_elsewhere' =>
           SignInRefusal.accountExists,
         _ => SignInRefusal.unreachable,
       },
@@ -336,11 +347,14 @@ class Account extends ChangeNotifier implements SessionPort {
   }
 
   Future<String?> _refresh(Tokens tokens, int session) async {
+    // Cut where it is given up on: one that reaches garam after the next
+    // try would end the pair that try was answered.
+    final attempt = _Attempt();
     final (status, body) = await _token({
       'grant_type': 'refresh_token',
       'client_id': clientId,
       'refresh_token': tokens.refresh,
-    }).timeout(patience);
+    }, attempt).timeout(patience, onTimeout: () => attempt.giveUp());
     // Signed out, or in again, while garam was asked.
     if (session != _session) return null;
     if (status == HttpStatus.ok) {
@@ -465,13 +479,16 @@ class Account extends ChangeNotifier implements SessionPort {
     }
   }
 
-  Future<(int, Map<String, Object?>)> _token(Map<String, String> form) =>
-      _proved(
-        '/oauth/token',
-        ContentType('application', 'x-www-form-urlencoded'),
-        utf8.encode(Uri(queryParameters: form).query),
-        (json) => json['error'],
-      );
+  Future<(int, Map<String, Object?>)> _token(
+    Map<String, String> form,
+    _Attempt attempt,
+  ) => _proved(
+    '/oauth/token',
+    ContentType('application', 'x-www-form-urlencoded'),
+    utf8.encode(Uri(queryParameters: form).query),
+    (json) => json['error'],
+    attempt,
+  );
 
   /// Posts [body] to [path] with a DPoP proof. [refusal] reads the code
   /// an answer refuses a proof with, which the token endpoint and the
@@ -480,8 +497,9 @@ class Account extends ChangeNotifier implements SessionPort {
     String path,
     ContentType type,
     List<int> body,
-    Object? Function(Map<String, Object?> json) refusal,
-  ) async {
+    Object? Function(Map<String, Object?> json) refusal, [
+    _Attempt? attempt,
+  ]) async {
     final target = Uri.parse('$_issuer$path');
     var nonced = false;
     var reproved = false;
@@ -494,6 +512,7 @@ class Account extends ChangeNotifier implements SessionPort {
         nonce: _nonce,
       );
       final request = await _http.postUrl(target);
+      attempt?.take(request);
       request.followRedirects = false;
       request.headers
         ..contentType = type
@@ -525,6 +544,24 @@ class Account extends ChangeNotifier implements SessionPort {
         return (response.statusCode, json);
       }
     }
+  }
+}
+
+/// The request a call is on, so that giving the call up cuts it.
+class _Attempt {
+  HttpClientRequest? _request;
+  var _givenUp = false;
+
+  /// Throws, and cuts [request], where the call was given up on already.
+  void take(HttpClientRequest request) {
+    _request = request;
+    if (_givenUp) giveUp();
+  }
+
+  Never giveUp() {
+    _givenUp = true;
+    _request?.abort();
+    throw TimeoutException('given up');
   }
 }
 

@@ -63,7 +63,7 @@ class FakeSession with ChangeNotifier implements SessionPort {
   }
 
   @override
-  Future<NewAccount?> signInWith(SignInWith way) async {
+  Future<NewAccount?> signInWith(SignInWith way, {bool aged = false}) async {
     asked.add('$demoMarker sign in with ${way.name}');
     if (unmade case final name?) return _DemoAccount(this, name);
     _open();

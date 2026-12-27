@@ -7,12 +7,14 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:garam_remote/garam_remote.dart' show EnvelopeClass, Hash, Json;
+import 'package:garam_remote/garam_remote.dart'
+    show EnvelopeClass, Hash, Json, RandomId;
 import 'package:garam_remote/garam_remote.dart' as remote;
 
 import '../host_port.dart';
 import '../bot_look.dart';
 import 'exchange.dart';
+import 'pages.dart';
 
 /// How often a PC is told that its lists are on the screen. It counts for
 /// 60 seconds.
@@ -30,7 +32,7 @@ class HostViews {
   HostViews({required this.say, this.again = _again});
 
   /// Sends a word that is worth something now.
-  final Future<void> Function(Hash host, String name, Json data) say;
+  final Future<RandomId> Function(Hash host, String name, Json data) say;
   final Duration again;
 
   final _hosts = <Hash, _Host>{};
@@ -38,12 +40,21 @@ class HostViews {
   var _watching = 0;
   Timer? _timer;
 
+  /// The chats that were opened, kept so that one opened again asks only
+  /// what changed.
+  final _read = <String, _Reading>{};
+
   /// The PCs of the list by their names. What was held of another is
   /// dropped.
   void pcs(Map<Hash, String> names) {
     _hosts.removeWhere((id, host) {
       final dropped = !names.containsKey(id);
       if (dropped) host.drop();
+      return dropped;
+    });
+    _read.removeWhere((_, reading) {
+      final dropped = !names.containsKey(reading.host);
+      if (dropped) reading.timer?.cancel();
       return dropped;
     });
     for (final MapEntry(key: id, value: name) in names.entries) {
@@ -67,6 +78,7 @@ class HostViews {
       host.live = null;
       host.stale = false;
       _ask(id, _watching > 0 ? 'view.open' : 'view.get');
+      _catchUp(id);
     }
   }
 
@@ -75,7 +87,10 @@ class HostViews {
     final host = _hosts[id];
     if (host == null || host.on == on) return;
     host.on = on;
-    if (on) _ask(id, _watching > 0 ? 'view.open' : 'view.get');
+    if (on) {
+      _ask(id, _watching > 0 ? 'view.open' : 'view.get');
+      _catchUp(id);
+    }
     _changed.add(null);
   }
 
@@ -97,9 +112,11 @@ class HostViews {
         if (whole) host.answered();
         host.stale = true;
         _settle(heard.from);
+        _catchUp(heard.from);
       }
     }
     if (data != null && host.take(data)) _changed.add(null);
+    if (heard.word.name == 'chat.page') _page(heard);
   }
 
   /// Asks for the whole where something was lost and the lists are shown.
@@ -119,12 +136,110 @@ class HostViews {
 
   Stream<Home> watchHome() => _watch(_home);
 
+  /// The chat [chatId] as far as it is held, and again as it changes.
+  /// Nothing comes before its PC has answered, unless the PC is off.
+  Stream<Chat> watchChat(String chatId) => Stream.multi((listener) {
+    void give() {
+      if (_chat(chatId) case final chat?) listener.add(chat);
+    }
+
+    final reading = _reading(chatId);
+    give();
+    final changes = _changed.stream.listen((_) => give());
+    if (reading != null && reading.watching++ == 0) {
+      _get(reading);
+      _openChat(reading);
+      reading.timer = Timer.periodic(again, (_) {
+        // The latest page is asked for until it came.
+        if (reading.pages.held == null) _get(reading);
+        _openChat(reading);
+      });
+    }
+    listener.onCancel = () {
+      changes.cancel();
+      if (reading != null && --reading.watching == 0) reading.timer?.cancel();
+    };
+  });
+
+  _Reading? _reading(String chatId) {
+    final cut = chatId.indexOf('/');
+    if (cut < 0) return null;
+    final at = chatId.substring(0, cut);
+    final host = _hosts.keys.where((id) => id.text == at).firstOrNull;
+    if (host == null) return null;
+    return _read[chatId] ??= _Reading(host, chatId.substring(cut + 1));
+  }
+
+  Chat? _chat(String chatId) {
+    final reading = _read[chatId];
+    if (reading == null) return null;
+    final host = _hosts[reading.host];
+    final chat = host?.chats[reading.chat];
+    if (host == null || chat == null) return null;
+    if (reading.pages.held == null && host.on) return null;
+    final in_ = chat['bots'] as List<Object?>? ?? const [];
+    final bot = in_.isEmpty ? null : host.bots[in_.first! as String];
+    return Chat(
+      botName: bot?['name'] as String? ?? chat['title']! as String,
+      look: _look(bot?['look']),
+      state: host._state(bot),
+      space: _space(bot?['space']),
+      pc: host.name,
+      pcOn: host.on,
+      entries: reading.pages.entries,
+    );
+  }
+
+  void _page(Heard heard) {
+    final page = heard.word.data!;
+    final reading = _read['${heard.from.text}/${page['chat']}'];
+    if (reading == null) return;
+    final more = reading.pages.take(page, answers: heard.word.answers);
+    if (more) _get(reading);
+    _changed.add(null);
+  }
+
+  /// Asks the chats on the screen for what a lost word may have held.
+  void _catchUp(Hash host) {
+    for (final reading in _read.values) {
+      if (reading.host == host && reading.watching > 0) _get(reading);
+    }
+  }
+
+  void _get(_Reading reading) => unawaited(() async {
+    try {
+      reading.pages.asked(
+        await say(reading.host, 'chat.get', {
+          'chat': reading.chat,
+          'after': ?reading.pages.held,
+        }),
+      );
+    } on Object catch (error) {
+      debugPrint('chat.get not said: ${error.runtimeType}');
+    }
+  }());
+
+  void _openChat(_Reading reading) => unawaited(() async {
+    try {
+      await say(reading.host, 'chat.open', {
+        'chat': reading.chat,
+        'after': ?reading.pages.held,
+      });
+    } on Object catch (error) {
+      debugPrint('chat.open not said: ${error.runtimeType}');
+    }
+  }());
+
   /// Drops everything, as the phone is forgotten.
   void clear() {
     for (final host in _hosts.values) {
       host.drop();
     }
     _hosts.clear();
+    for (final reading in _read.values) {
+      reading.timer?.cancel();
+    }
+    _read.clear();
     _changed.add(null);
   }
 
@@ -158,13 +273,15 @@ class HostViews {
         _settle(id);
       });
     }
-    unawaited(
-      say(id, name, {'after': ?number}).catchError((Object error) {
+    unawaited(() async {
+      try {
+        await say(id, name, {'after': ?number});
+      } on Object catch (error) {
         // It is said again, or the PC is asked as it comes.
         debugPrint('$name not said: ${error.runtimeType}');
         if (number == null) host.answered();
-      }),
-    );
+      }
+    }());
   }
 
   ChatList _chats() {
@@ -189,6 +306,19 @@ class HostViews {
       ],
     );
   }
+}
+
+/// One chat that was opened.
+class _Reading {
+  _Reading(this.host, this.chat);
+
+  final Hash host;
+
+  /// Its ID at the PC.
+  final String chat;
+  final pages = ChatPages();
+  var watching = 0;
+  Timer? timer;
 }
 
 /// What is held of one PC, as its words had it.

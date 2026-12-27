@@ -34,6 +34,11 @@ sealed class ChatEntry {
   final String id;
 }
 
+/// Something was said here that is read on the PC alone.
+final class StaysOnHost extends ChatEntry {
+  const StaysOnHost(super.id);
+}
+
 /// What the owner wrote.
 final class OwnerWords extends ChatEntry {
   const OwnerWords(super.id, this.text, {this.delivery = Delivery.received});

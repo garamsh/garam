@@ -117,6 +117,9 @@ abstract final class ConversationMeasures {
 
   /// The action row of a reply hangs this far into the gap under it.
   static const double actionsHang = 8;
+
+  /// The line that says part of a chat is read on the PC alone.
+  static const double keptLine = 36;
   static const double bubbleWidth = 0.86;
   static const double bubbleRadius = 18;
   static const double bubbleSide = 16;

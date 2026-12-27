@@ -305,5 +305,6 @@
   "@added": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
   "addedThen": "Now choose Connect on the new PC.",
   "confirmed": "OK",
-  "addFailed": "Could not allow it. Show the QR code on the new PC again."
+  "addFailed": "Could not allow it. Show the QR code on the new PC again.",
+  "staysOnHost": "Part of this is read on the PC alone"
 }

@@ -882,3 +882,22 @@ final closingTexts = <(String, double, int, int)>[
   ('title', 27, 700, _foreground),
   ('account', 16, 400, _muted),
 ];
+
+// A chat that holds something read on the PC alone (b-chat-kept).
+const keptIos = <Drawn>[
+  ('earlier bubble', 293.5, 438.8, 190.5, 46.8),
+  ('earlier time', 16, 537.9, null, 20.9),
+  ('line', 16, 578.4, 468, 36),
+  ('later bubble', 220.4, 630.4, 263.6, 46.8),
+  ('later time', 16, 729.5, null, 20.9),
+];
+
+const keptAndroid = <Drawn>[
+  ('earlier bubble', 293.5, 448.8, 190.5, 46.8),
+  ('earlier time', 16, 547.9, null, 20.9),
+  ('line', 16, 588.4, 468, 36),
+  ('later bubble', 220.4, 640.4, 263.6, 46.8),
+  ('later time', 16, 739.5, null, 20.9),
+];
+
+final keptTexts = <(String, double, int, int)>[('line', 13.5, 400, _muted)];

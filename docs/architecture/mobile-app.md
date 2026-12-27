@@ -237,8 +237,10 @@ so on each screen.
   phone connects. While a screen watches them each PC is told every 30
   seconds. A view with a page missing deletes nothing, and a gap
   in a PC's live numbers asks it for the whole. A space the PC
-  does not say is shown as none, never as the owner's own. Nothing
-  starts it yet.
+  does not say is shown as none, never as the owner's own. An open chat
+  is put together from its `chat.page` words (`pages.dart`), and asks
+  only for what changed where it was read before. Nothing starts it
+  yet.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from

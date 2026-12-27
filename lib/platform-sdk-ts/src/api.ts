@@ -4658,6 +4658,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/iam-policies/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+         * @description Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+         */
+        post: operations["testPermissions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}": {
         parameters: {
             query?: never;
@@ -4676,7 +4696,11 @@ export interface paths {
         delete: operations["deleteIamPolicy"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename a role link, guardrail or permit.
+         * @description Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+         */
+        patch: operations["renameIamPolicy"];
         trace?: never;
     };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}/versions": {
@@ -4719,6 +4743,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop using a role link, guardrail or permit.
+         * @description Relayed to the policy service as the caller. The policy is a draft again and decides nothing until it is activated; its versions stay. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. It is recorded in the organization's audit.
+         */
+        post: operations["deactivateIamPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}/rollback": {
         parameters: {
             query?: never;
@@ -4745,7 +4789,7 @@ export interface paths {
         };
         /**
          * Read an organization's audit records, newest first.
-         * @description Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered.
+         * @description Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered. With `policy`, only the writes of that policy are read.
          */
         get: operations["listAuditRecords"];
         put?: never;
@@ -8859,6 +8903,8 @@ export interface components {
             /** @example grn:garam/iam/org/acme */
             grn: string;
             name: string;
+            /** @description The caller's own role in the organization. `listOrgs` answers it. */
+            role?: components["schemas"]["Role"];
             coworkDefaultRole?: components["schemas"]["CoworkDefaultRole"];
             /** @description Whether members may have bots of their own do the tasks assigned to them (ADR-0398 decision 17). True unless an administrator turned it off, which stops what is under way with its next request. Absent from a garam that gives no errands. */
             errands?: boolean;
@@ -9400,7 +9446,7 @@ export interface components {
             action: string;
             /** @description The GRN asked about; for a write, the policy's. */
             resource: string;
-            /** @description `deny`, or `created`, `version-added`, `activated`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing. */
+            /** @description `deny`, or `created`, `version-added`, `activated`, `deactivated`, `renamed`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing. */
             outcome: string;
             /** @description The policies of a denial's reasons, `fault` for a reason that is an evaluation fault; for a write, the policy; for a trial, the policy the text would have replaced, if any. */
             policyIds: string[];
@@ -9608,8 +9654,66 @@ export interface components {
             status: components["schemas"]["PolicyStatus"];
             /** Format: int32 */
             defaultVersion: number;
+            /** @description What the default version says. `listIamPolicies` answers it. */
+            body?: components["schemas"]["IamPolicyBody"];
+            /**
+             * Format: date-time
+             * @description When the policy was last changed. `listIamPolicies` answers it.
+             */
+            updatedAt?: string;
+            /** @description The GRN of who wrote the default version, empty where the service wrote it with no writer. `listIamPolicies` answers it. */
+            updatedBy?: string;
             /** @description What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. For display only: it changes nothing about what the policy decides or who may change or delete it. */
             managedBy?: string;
+        };
+        IamPolicyRename: {
+            name: string;
+        };
+        IamPermissionTest: {
+            subject: components["schemas"]["IamPolicyEntity"];
+            resource: components["schemas"]["IamPolicyEntity"];
+            /** @description Catalogue names, as `iam:org.read`. */
+            actions: string[];
+            /** @description The values of the context keys the actions declare. */
+            context?: {
+                [key: string]: string;
+            };
+            draft?: components["schemas"]["IamPermissionTestDraft"];
+        };
+        /** @description A guardrail or a permit that is not saved. */
+        IamPermissionTestDraft: {
+            kind: components["schemas"]["IamPolicyKind"];
+            text: string;
+            /** @description The policy whose default version the text would replace. Absent, the text is added as a new policy. */
+            policy?: string;
+        };
+        IamPermissionTestResult: {
+            /** @description What a save would refuse the draft for. With any, there are no results. */
+            problems: components["schemas"]["IamPolicyProblem"][];
+            /** @description One for each action, in the order asked. */
+            results: components["schemas"]["IamPermissionTestAnswer"][];
+        };
+        IamPermissionTestAnswer: {
+            action: string;
+            /** @description Context keys the action declares and the request left out. With any, there is no decision. */
+            needs: string[];
+            now?: components["schemas"]["IamPolicyTrialDecision"];
+            /** @description With the draft in force; absent without a draft. */
+            applied?: components["schemas"]["IamPolicyTrialDecision"];
+            /** @description For a bot a user owns, what is decided where the bot acts for that user, present where it differs. */
+            forOwner?: components["schemas"]["IamPermissionTestOwner"];
+            /** @description The policies `now` rests on: none where it is a denial no policy made. Absent for a caller who does not hold `iam:policy.read`. */
+            policies?: components["schemas"]["IamPermissionTestPolicy"][];
+        };
+        IamPermissionTestOwner: {
+            now: components["schemas"]["IamPolicyTrialDecision"];
+            applied?: components["schemas"]["IamPolicyTrialDecision"];
+        };
+        IamPermissionTestPolicy: {
+            /** @description The policy's identifier, or the file name of a system policy. */
+            id: string;
+            /** @description Absent on a system policy. */
+            name?: string;
         };
         IamPolicyVersion: {
             /** Format: int32 */
@@ -23025,6 +23129,40 @@ export interface operations {
             504: components["responses"]["Error"];
         };
     };
+    testPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamPermissionTest"];
+            };
+        };
+        responses: {
+            /** @description The decisions, or why the draft gives none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IamPermissionTestResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
     getIamPolicy: {
         parameters: {
             query?: never;
@@ -23076,6 +23214,40 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
+    renameIamPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Identifier of a role link, guardrail or permit of the policy service (the last GRN segment). */
+                iamPolicy: components["parameters"]["iamPolicy"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamPolicyRename"];
+            };
+        };
+        responses: {
+            /** @description Policy renamed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -23149,6 +23321,35 @@ export interface operations {
             504: components["responses"]["Error"];
         };
     };
+    deactivateIamPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Identifier of a role link, guardrail or permit of the policy service (the last GRN segment). */
+                iamPolicy: components["parameters"]["iamPolicy"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policy deactivated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
     rollbackIamPolicy: {
         parameters: {
             query?: never;
@@ -23190,6 +23391,8 @@ export interface operations {
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
                 pageToken?: components["parameters"]["pageToken"];
+                /** @description The identifier of the policy whose writes to read. */
+                policy?: string;
             };
             header?: never;
             path: {

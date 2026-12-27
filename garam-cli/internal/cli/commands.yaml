@@ -172,6 +172,9 @@ pending:
   - createIamPolicyVersion
   - activateIamPolicy
   - rollbackIamPolicy
+  - deactivateIamPolicy
+  - renameIamPolicy
+  - testPermissions
   - listProviders
   - listMySessions
   - listMySignIns

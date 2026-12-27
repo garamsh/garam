@@ -161,6 +161,8 @@ sensitive() {
 	# What the phone app signs and seals, and the hash of the library that
 	# does it.
 	garam-mobile/remote/lib/* | garam-mobile/remote/device/* | garam-mobile/remote/pubspec.yaml | garam-mobile/pubspec.lock) return 0 ;;
+	# Where the phone's device keys are kept, and the check of it.
+	*/phonekeys.* | */phone_keys.dart | garam-mobile/device/*) return 0 ;;
 	# What the owner's devices say to each other, and the keys they say it by.
 	lib/remote/* | lib/remote-ts/* | */internal/remote/* | */internal/app/remote*) return 0 ;;
 	# Isolation.

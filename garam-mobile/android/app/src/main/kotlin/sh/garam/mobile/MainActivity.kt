@@ -18,6 +18,8 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sh.garam.mobile/key")
             .setMethodCallHandler(DeviceKey)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sh.garam.mobile/device-keys")
+            .setMethodCallHandler(PhoneKeys(this))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sh.garam.mobile/recents")
             .setMethodCallHandler { call, result ->
                 if (call.method == "pictured") {

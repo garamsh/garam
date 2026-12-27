@@ -12,8 +12,15 @@ NO_UPLOAD_KEY := env -u GARAM_UPLOAD_KEYSTORE -u GARAM_UPLOAD_KEYSTORE_PASSWORD
 DEMO_MARKER := garam-demo-data
 AAB := build/app/outputs/bundle/release/app-release.aab
 
+# Every build starts without what Flutter kept of the one before. A
+# release or profile build links only the BoringSSL functions its entry
+# point calls (ADR-0461), and Flutter does not link again for another
+# one, so a build after it would miss functions and fail on the phone.
+FLUTTER_BUILD := rm -rf .dart_tool/flutter_build && flutter build
+
 .PHONY: ci assets install format lint test build gen check-gen
 .PHONY: build-android check-android build-ios build-ios-demo shots shots-ios
+.PHONY: check-keys-android check-keys-ios
 
 ci: install format lint check-gen test
 
@@ -51,12 +58,12 @@ check-gen:
 	dart run tool/tokens.dart --check
 
 build: install
-	flutter build apk --profile
+	$(FLUTTER_BUILD) apk --profile
 
 # The release, signed with the upload key from the environment
 # (android/app/build.gradle.kts); it fails without one.
 build-android: install
-	flutter build appbundle --release
+	$(FLUTTER_BUILD) appbundle --release
 	@ls -l $(AAB)
 	@test -n "$$(unzip -Z1 $(AAB) 'base/lib/*/libapp.so')" \
 		|| { echo 'build-android: the bundle holds no libapp.so' >&2; exit 1; }
@@ -67,16 +74,16 @@ build-android: install
 # first, so that a search finding nothing is known to be able to find.
 # Then a release asked for without the upload key is refused.
 check-android: install
-	flutter build apk --profile --target-platform android-arm64 -t demo/main.dart
+	$(FLUTTER_BUILD) apk --profile --target-platform android-arm64 -t demo/main.dart
 	@unzip -p $(APK) lib/arm64-v8a/libapp.so | grep -aqF $(DEMO_MARKER) \
 		|| { echo 'check-android: the demo build holds no $(DEMO_MARKER), so this check proves nothing' >&2; exit 1; }
-	flutter build apk --profile --target-platform android-arm64
+	$(FLUTTER_BUILD) apk --profile --target-platform android-arm64
 	@unzip -p $(APK) lib/arm64-v8a/libapp.so >build/libapp.so
 	@test -s build/libapp.so || { echo 'check-android: the build holds no libapp.so' >&2; exit 1; }
 	@! grep -aqF $(DEMO_MARKER) build/libapp.so \
 		|| { echo 'check-android: the app holds the demo data' >&2; exit 1; }
 	@echo "check-android: $$(wc -c <build/libapp.so) bytes of app code, none of them $(DEMO_MARKER)"
-	@if $(NO_UPLOAD_KEY) flutter build apk --release --target-platform android-arm64 >build/unsigned.log 2>&1; \
+	@if $(NO_UPLOAD_KEY) sh -c '$(FLUTTER_BUILD) apk --release --target-platform android-arm64' >build/unsigned.log 2>&1; \
 		then echo 'check-android: a release was built without the upload key' >&2; exit 1; fi
 	@grep -qF 'signed with the upload key' build/unsigned.log \
 		|| { cat build/unsigned.log >&2; echo 'check-android: the release failed for another reason' >&2; exit 1; }
@@ -84,14 +91,25 @@ check-android: install
 
 # Unsigned: it shows the app compiles for a phone, and installs on none.
 build-ios: install
-	flutter build ios --release --no-codesign
+	$(FLUTTER_BUILD) ios --release --no-codesign
 	@test -z "$$(git status --porcelain -- '*Package.resolved')" \
 		&& test -n "$$(git ls-files -- '*Package.resolved')" \
 		|| { find ios -name Package.resolved -print -exec cat {} \; ; \
 			echo 'build-ios: the Swift packages are not the ones committed' >&2; exit 1; }
 
 build-ios-demo: install
-	flutter build ios --simulator --debug -t demo/main.dart
+	$(FLUTTER_BUILD) ios --simulator --debug -t demo/main.dart
+
+# The device keys in the places of the system (lib/devices), which no test
+# on a computer reaches: on the emulator adb reaches, and on an iPhone
+# simulator.
+check-keys-android: install
+	$(FLUTTER_BUILD) apk --profile --target-platform android-x64 -t device/main.dart
+	device/android.sh $(APK)
+
+check-keys-ios: install
+	$(FLUTTER_BUILD) ios --simulator --debug -t device/main.dart
+	device/ios.sh build/ios/iphonesimulator/Runner.app
 
 # Pictures of the screens and their sizes beside the drawing's, into
 # build/shots/.

@@ -18,7 +18,8 @@ export 'src/keys.dart'
         ReadAgreementKey,
         SigningKey,
         WipeBytes,
-        newAgreementKey;
+        newAgreementKey,
+        provesItself;
 export 'src/numbers.dart' hide isPast;
 export 'src/offer.dart' show ListPlace;
 export 'src/refusal.dart';

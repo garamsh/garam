@@ -215,7 +215,15 @@ jobs:
         with:
           api-level: 30
           arch: x86_64
-          script: make -C garam-mobile/remote check-android
+          script: |
+            make -C garam-mobile/remote check-android
+            make -C garam-mobile check-keys-android
+      # The first Android that keeps the receiving key itself.
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 33
+          arch: x86_64
+          script: make -C garam-mobile check-keys-android
 
   # The unsigned build for a phone, pictures of the app on made-up data in
   # an iPhone simulator, and what the app seals with, run there.
@@ -231,6 +239,7 @@ jobs:
       - run: make -C garam-mobile build-ios
       - run: make -C garam-mobile shots-ios
       - run: make -C garam-mobile/remote check-ios
+      - run: make -C garam-mobile check-keys-ios
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mobile-simulator

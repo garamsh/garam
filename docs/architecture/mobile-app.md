@@ -132,8 +132,22 @@ so on each screen.
   What garam or a host alone does is in `lib/remote`. Its tests read the
   specification's vectors in their place, open what `lib/remote` sealed,
   and seal what `lib/remote` then opens. The private keys come in
-  through two ports. The app does not use it yet, and the keys' places
-  in the two systems are not built.
+  through two ports. No screen of the app uses it yet.
+- **The phone's device keys are in the system's places**
+  (`lib/devices/phone_keys.dart`, `PhoneKeys.swift`, `PhoneKeys.kt`).
+  The identity and approval keys are P-256 keys of the Secure Enclave or
+  the Keystore, and the approval key has the system ask for the person at
+  each signature, so a phone without a screen lock gets no keys.
+  A receiving key is held by the Keystore where it can, and is otherwise
+  stored sealed and read per use (ADR-0461 decision 7, ADR-0470); it is
+  looked for where it was put, whatever the system has become since.
+  A locked phone is an error that keeps what waits for the key, and only
+  a bad peer gives no agreement. The keys are one account's: beginning
+  destroys what there was and names the account last, and signing out
+  and a first run must destroy them when a screen uses them.
+  `garam-mobile/device/` runs them on Android 11 and 13 emulators and in
+  an iPhone simulator. A simulator has no Secure Enclave and asks for
+  nobody, so that the iPhone asks is seen on a phone alone.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from

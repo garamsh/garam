@@ -14,7 +14,10 @@ adb shell locksettings set-pin 1111
 trap 'adb shell locksettings clear --old 1111' EXIT
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
-adb install -r "$1"
+# A build signed by another key, as the run before may have left, is not
+# replaced by this one.
+adb uninstall sh.garam.mobile || true
+adb install "$1"
 adb logcat -c
 adb shell am start -W -n sh.garam.mobile/.MainActivity
 tries=90

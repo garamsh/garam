@@ -95,8 +95,7 @@ class PhoneKeys {
     }
     return ReadAgreementKey(
       public,
-      () async =>
-          (await _call<Uint8List>('receivingPrivate', {'number': number}))!,
+      () => _secret('receivingPrivate', {'number': number}),
     );
   }
 
@@ -144,6 +143,12 @@ class PhoneKeys {
     return point;
   }
 }
+
+/// A secret the system answers, as bytes that can be wiped. What a
+/// channel hands over cannot be written, so the message's own are left
+/// to be collected.
+Future<Uint8List> _secret(String method, Map<String, Object?> arguments) async =>
+    Uint8List.fromList((await _call<Uint8List>(method, arguments))!);
 
 Future<T?> _call<T>(String method, [Map<String, Object?>? arguments]) async {
   try {
@@ -195,6 +200,6 @@ final class _HeldAgreementKey implements AgreementKey {
     ).agree(peer);
     if (probe == null) return null;
     probe.wipe();
-    return _call<Uint8List>('agree', {'number': _number, 'peer': peer});
+    return _secret('agree', {'number': _number, 'peer': peer});
   }
 }

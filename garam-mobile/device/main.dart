@@ -108,6 +108,8 @@ Future<void> _agrees(AgreementKey key) async {
     ours != null && same != null && toBase64(ours) == toBase64(same),
     'the receiving key agrees on other bytes',
   );
+  // What opens an envelope wipes what was agreed.
+  ours!.wipe();
 }
 
 Future<void> _gone(Future<Object> Function() read) async {

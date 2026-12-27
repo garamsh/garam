@@ -12,7 +12,7 @@ class _System {
     this.fail = const {},
   }) {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(PhoneKeys.channel, answer);
+        .setMockMessageHandler(PhoneKeys.channel.name, _handle);
   }
 
   /// Whether it makes and keeps a receiving key itself, and whether the
@@ -21,6 +21,20 @@ class _System {
   final String account;
   final Map<String, String> fail;
   final asked = <String>[];
+
+  /// Answers as a platform does, in bytes that cannot be written.
+  Future<ByteData?> _handle(ByteData? message) async {
+    const codec = StandardMethodCodec();
+    ByteData reply;
+    try {
+      reply = codec.encodeSuccessEnvelope(
+        await answer(codec.decodeMethodCall(message)),
+      );
+    } on PlatformException catch (error) {
+      reply = codec.encodeErrorEnvelope(code: error.code);
+    }
+    return reply.asUnmodifiableView();
+  }
 
   /// The private key as the system was handed it.
   List<int>? handed;
@@ -39,6 +53,7 @@ class _System {
       'makeReceiving' => makes,
       'receiving' => {'public': Uint8List(32), 'held': held},
       'agree' => Uint8List(32)..[0] = 1,
+      'receivingPrivate' => newAgreementKey().privateKey,
       _ => null,
     };
   }
@@ -105,6 +120,15 @@ void main() {
       refused(KeyRefusal.locked),
     );
     expect(kept.asked.last, 'receivingPrivate');
+  });
+
+  test('what the system answers in secret can be wiped', () async {
+    _System(held: true);
+    final held = await keys.receiving(1);
+    (await held.agree(_peer()))!.wipe();
+
+    _System();
+    expect(await (await keys.receiving(1)).agree(_peer()), isNotNull);
   });
 
   test('a locked key is raised, and no peer is taken for bad', () async {

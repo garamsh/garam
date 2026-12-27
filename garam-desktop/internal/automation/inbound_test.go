@@ -682,3 +682,54 @@ func TestAScheduledAutomationsFileSaysNothingOfWebhooks(t *testing.T) {
 	assert.Equal(t, string(before), string(after))
 	assert.NotContains(t, in.files(), "webhook")
 }
+
+func TestWebhook_StopSwitchLeavesRequestsAtGaramAndTheLatestStartsOnce(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	b, err := in.Create(t.Context(), webhookDraft())
+	require.NoError(t, err)
+	_, err = in.Hook(t.Context(), b.ID)
+	require.NoError(t, err)
+	in.sender.held.On = true
+	for i, r := range []automation.Request{
+		{ID: "a-1", Automation: a.ID}, {ID: "a-3", Automation: a.ID}, {ID: "a-2", Automation: a.ID}, {ID: "b-1", Automation: b.ID},
+	} {
+		r.Body = r.ID
+		r.ReceivedAt = in.clock.now.Add([]time.Duration{1, 3, 2, 1}[i] * time.Minute)
+		in.garam.requests = append(in.garam.requests, r)
+	}
+	in.clock.now = in.clock.now.Add(time.Hour)
+
+	assert.True(t, in.fetch(), "it looks again soon")
+	assert.Empty(t, in.sender.sent)
+	assert.Empty(t, in.garam.taken, "garam keeps them")
+
+	in.sender.held = message.StopSwitch{ReleasedAt: in.clock.now}
+	for _, id := range []string{"a-4", "a-5"} {
+		in.garam.requests = append(in.garam.requests, automation.Request{
+			ID: id, Automation: a.ID, Body: id, ReceivedAt: in.clock.now.Add(time.Second),
+		})
+	}
+	in.fetch()
+
+	var started []string
+	for _, d := range in.sender.sent {
+		started = append(started, d.Outside)
+	}
+	assert.Equal(t, []string{"a-3", "b-1", "a-4", "a-5"}, started, "one for each automation, and all that came since")
+	assert.ElementsMatch(t, []string{"a-1", "a-2", "a-3", "a-4", "a-5", "b-1"}, in.garam.taken)
+}
+
+func TestWebhook_ARequestTheStopSwitchRefusedAsItWasSentStaysAtGaram(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	in.request(a)
+	in.sender.refuses = true
+	in.fetch()
+	assert.Empty(t, in.garam.taken)
+	assert.Empty(t, in.status(a.ID).Error)
+
+	in.sender.refuses = false
+	in.fetch()
+	assert.Len(t, in.sender.sent, 1)
+}

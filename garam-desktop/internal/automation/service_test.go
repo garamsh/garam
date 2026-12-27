@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/automation/filestore"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -32,11 +35,20 @@ type sender struct {
 	mu   sync.Mutex
 	sent []message.Draft
 	err  error
+	// held is the owner's stop switch as it is read, and refuses is one
+	// turned on since.
+	held    message.StopSwitch
+	refuses bool
 }
+
+func (s *sender) StopSwitch(context.Context) (message.StopSwitch, error) { return s.held, nil }
 
 func (s *sender) Send(_ context.Context, d message.Draft) (message.Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.held.On || s.refuses {
+		return message.Message{}, message.ErrStopped
+	}
 	s.sent = append(s.sent, d)
 	return message.Message{}, s.err
 }
@@ -704,4 +716,36 @@ func TestAFileWithAConditionFiresOnItsSchedule(t *testing.T) {
 	if !reflect.DeepEqual(got.Spec.When, want) {
 		t.Fatalf("the condition reads %+v, want %+v", got.Spec.When, want)
 	}
+}
+
+func TestFire_FiresOnceForWhatTheStopSwitchHeld(t *testing.T) {
+	h := newHub(t)
+	a := h.create(automation.Schedule{Every: automation.EveryMinutes, Interval: 30})
+	h.sender.held.On = true
+	for _, now := range []time.Time{at(11, 10, 30), at(11, 11, 0), at(11, 11, 30)} {
+		assert.Zero(t, h.fireAt(now))
+	}
+	h.open()
+
+	h.sender.held = message.StopSwitch{ReleasedAt: at(11, 11, 40)}
+
+	assert.Equal(t, 1, h.fireAt(at(11, 11, 40)), "three due times are one firing")
+	assert.Zero(t, h.fireAt(at(11, 11, 41)))
+	fired, err := h.Get(t.Context(), a.ID)
+	require.NoError(t, err)
+	assert.Empty(t, fired.Status.Error)
+}
+
+func TestFire_KeepsDueWhatTheStopSwitchRefusedAsItWasSent(t *testing.T) {
+	h := newHub(t)
+	a := h.create(automation.Schedule{Every: automation.EveryDay, At: "11:00"})
+	h.sender.refuses = true
+	assert.Zero(t, h.fireAt(at(11, 11, 0)))
+	fired, err := h.Get(t.Context(), a.ID)
+	require.NoError(t, err)
+	assert.Empty(t, fired.Status.Error)
+	assert.Nil(t, fired.Status.LastFiredAt)
+
+	h.sender.refuses = false
+	assert.Equal(t, 1, h.fireAt(at(11, 11, 1)))
 }

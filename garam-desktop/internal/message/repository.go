@@ -96,6 +96,13 @@ type Repository interface {
 	// outside.
 	BegunOutside(ctx context.Context, chain string) (bool, error)
 
+	// StopSwitch answers the owner's stop switch.
+	StopSwitch(ctx context.Context) (StopSwitch, error)
+	// SetStopSwitch turns the stop switch on or off at at. Turning it on
+	// keeps in the same step that each unended task that started by
+	// itself is asked to stop, as AskStop does.
+	SetStopSwitch(ctx context.Context, on bool, at time.Time) error
+
 	// Ask keeps r, unless one for the same grant is open.
 	Ask(ctx context.Context, r Request) error
 	// Requests answers the open grant requests, oldest first.

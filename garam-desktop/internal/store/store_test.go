@@ -135,6 +135,7 @@ UPDATE a SET b = 1;`), 3, "control")
 var mayBeRead = map[string]string{
 	"0077_organizations_followed.sql": "it writes a column and tables that version reads none of, " +
 		"and drops seat choices, which that version reads as none made",
+	"0090_stop_switch.sql": "it fills a column and a table that version reads none of",
 }
 
 // unnoticedNot are the statements that do more than add a table, an

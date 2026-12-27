@@ -159,6 +159,7 @@ describe("the record of unsaved writing", () => {
     const { result } = await open(at.window());
     at.hold();
     act(() => result.current.setBlocks(added("typed")));
+    act(() => void result.current.saved());
     // As the write goes out, not only when the next record is due.
     await waitFor(() => expect(store.records.size).toBe(1), { timeout: 200 });
     expect(texts(only(store)[0])).toEqual(["typed"]);
@@ -223,6 +224,7 @@ describe("the record of unsaved writing", () => {
     const { result } = await open(at.window());
     at.hold();
     act(() => result.current.setTitle("Renamed"));
+    act(() => void result.current.saved());
     act(() => result.current.setBlocks([first.blocks[0], line("b", "mine")]));
     await waitFor(() => expect(only(store)[0]?.draft.title).toBeDefined());
     at.set({ blocks: [first.blocks[0], line("b", "theirs")] });
@@ -252,6 +254,7 @@ describe("the record of unsaved writing", () => {
     const { result } = await open(at.window());
     at.hold();
     act(() => result.current.setBlocks(added("typed")));
+    act(() => void result.current.saved());
     await waitFor(() => expect(result.current.kept).toBe("off"));
     await act(async () => at.release());
     expect(at.lines()).toContain("typed");
@@ -288,6 +291,7 @@ describe("putting a record back", () => {
     const { result } = await open(at.window());
     at.hold();
     act(() => result.current.setBlocks(added("one")));
+    act(() => void result.current.saved());
     act(() => result.current.setBlocks(added("one", "two")));
     await waitFor(() =>
       expect(
@@ -551,7 +555,10 @@ describe("access to what is kept", () => {
     at.refuse(403);
     store.access.mockClear();
     await act(() => result.current.retry());
-    expect(store.access.mock.calls).toEqual([["p", false]]);
+    // Told after the record that is being written.
+    await waitFor(() =>
+      expect(store.access.mock.calls).toEqual([["p", false]]),
+    );
     store.access.mockClear();
     act(() => at.lose());
     expect(store.access.mock.calls).toEqual([["p", false]]);

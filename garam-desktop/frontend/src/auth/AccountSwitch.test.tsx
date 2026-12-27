@@ -57,12 +57,15 @@ const openReadme = async () =>
       name: /^Readme/,
     }),
   );
+// Past the pause that typing waits for before it is sent.
+const SENT = { timeout: 3000 };
+
 const title = async () => screen.findByRole("textbox", { name: "Title" });
 const write = async (words: string) => {
   const box = await title();
   box.textContent = words;
   fireEvent.input(box);
-  await screen.findByText("Not saved: the server cannot be reached");
+  await screen.findByText("Not saved: the server cannot be reached", {}, SENT);
 };
 
 const screenOf = (

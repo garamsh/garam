@@ -7,7 +7,9 @@ is for and what a viewer may do are in
 **Built in part, and released to nobody.** The app opens, shows its
 bottom menu of Home, Chat and Cowork, draws what waits for the owner,
 the list of chats and one chat, takes answers and words written there,
-and has the app lock. It links to no PC, and says so on each screen.
+and has the app lock. It signs a person in with Google, Apple or a
+password and out again, and has no screen that makes an account with a
+password. It links to no PC, and says so on each screen.
 
 ## Current decisions
 
@@ -21,6 +23,31 @@ and has the app lock. It links to no PC, and says so on each screen.
   `HostPort` (`lib/host/`). `lib/main.dart` is the composition site and
   gives it the implementation of a phone that no PC has approved.
   `demo/main.dart` gives it made-up data, for development and pictures.
+- **A person signs in on the app's own screens** (ADR-0452 of
+  garam-server), and nothing of the app is shown before. The password is
+  sent once and kept nowhere. The session is bound to a P-256 key that
+  stays in the Secure Enclave or the Android Keystore; its tokens are in
+  the Keychain or sealed under a Keystore key, and move to no other
+  phone. The first run after an install forgets what an earlier one left.
+  A build names one deployment (`GARAM_ENDPOINT`), over https.
+- **The session is given up only on an answer.** Storage that cannot be
+  read is read again and otherwise left for a later launch; only what is
+  read and is no session is deleted. Signing out waits ten seconds for
+  garam and forgets the session whatever came of it, and what answers
+  late changes nothing of a later session. A proof refused for its time
+  is made again by the answer's `Date`, and a clock that cannot be set
+  right that way is named to the person. A password shown is hidden once
+  the app is not in front.
+- **The first screen offers what the deployment turned on**, read from
+  it each time (`listProviders`). Google is asked through the phone's own
+  sign-in and Apple, on iPhone alone, with Apple's own button. Each is
+  reached through one port, `IdentityProviders` (`lib/auth/`), and the
+  token it returns carries a nonce made from the phone's key, so it opens
+  a session for that phone alone.
+- **A new account is made only once the person says they are 14 or
+  older.** The token is held in memory while they are asked, and dropped
+  when they leave the app or go back; reading the terms or the privacy
+  policy does not count as leaving.
 - **The app lock is on from the first start**
   ([ADR-0457](./adr/0457-garam-is-trusted-for-who-signed-in-and-a-pc-or-a-phone-says-which-browser-reaches-it.md)
   §24) and reached through one port, `LockPort` (`lib/auth/`). Nothing
@@ -44,7 +71,7 @@ and has the app lock. It links to no PC, and says so on each screen.
   button is offered, and nothing of it is held for a PC that is off.
 - **A release holds nothing of `demo/`.** `test/` walks what
   `lib/main.dart` reaches, and `make check-android` searches the built
-  release.
+  app, as `make build-android` searches the bundle to be handed out.
 - **What it signs and seals is a package of its own,**
   `garam-mobile/remote/`, which draws, stores and connects nothing
   ([ADR-0461](./adr/0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)).
@@ -63,8 +90,16 @@ and has the app lock. It links to no PC, and says so on each screen.
   the approved drawings, which `lib/design`'s scale does not hold, each
   named in `lib/design/measures.dart`.
   The font is Pretendard.
+- **An Android release is signed with the store's upload key**, taken
+  from the environment at build time, and is not built without it. CI
+  reads a profile build, which is handed to nobody. The versions of the
+  iPhone's Swift packages are committed, and `make build-ios` fails on
+  others.
+- **A saved password of garam.sh fills the app's screen**: the app and
+  `garam.sh` name each other, through asset links on Android and
+  associated domains on iPhone.
 - **CI checks and builds it** (`.github/workflows/ci.yml`): the module
-  gate, pictures of the screens measured against the drawing, a release
+  gate, pictures of the screens measured against the drawing, a profile
   build for Android, an unsigned one for iPhone and pictures from an
   iPhone simulator. It runs what the app seals with on an Android 11
   emulator and in the simulator. It keeps pictures and no build.
@@ -79,7 +114,7 @@ The list of what a viewer may do and what the phone shows are
 
 ## Open questions
 
-- How it is signed and handed to the two stores.
+- How the iPhone app is signed, and how each is handed to its store.
 - Its own app icon.
 - Whether the cover alone is in time for the picture that Android 11 and
   12 keep of a recent app: not yet seen on a device.

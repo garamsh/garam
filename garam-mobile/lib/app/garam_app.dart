@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../auth/lock_gate.dart';
 import '../auth/lock_port.dart';
+import '../auth/session_port.dart';
+import '../auth/session_gate.dart';
 import '../design/theme.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
@@ -12,6 +14,7 @@ class GaramApp extends StatelessWidget {
     super.key,
     required this.host,
     required this.lock,
+    required this.session,
     this.startTab = AppTab.home,
     this.now = DateTime.now,
     this.locale,
@@ -20,6 +23,7 @@ class GaramApp extends StatelessWidget {
 
   final HostPort host;
   final LockPort lock;
+  final SessionPort session;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -40,6 +44,15 @@ class GaramApp extends StatelessWidget {
     // Over the navigator, so no screen is shown past the lock.
     builder: (context, navigator) =>
         LockGate(lock: lock, now: now, child: navigator!),
-    home: TabShell(host: host, lock: lock, startTab: startTab, now: now),
+    home: SessionGate(
+      session: session,
+      child: TabShell(
+        host: host,
+        lock: lock,
+        session: session,
+        startTab: startTab,
+        now: now,
+      ),
+    ),
   );
 }

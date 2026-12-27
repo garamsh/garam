@@ -1,7 +1,37 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/garam_app.dart';
+import 'auth/account.dart';
+import 'auth/device_key.dart';
 import 'auth/device_lock.dart';
+import 'auth/platform_identity.dart';
+import 'auth/token_vault.dart';
 import 'host/unlinked_host.dart';
 
-void main() => runApp(GaramApp(host: const UnlinkedHost(), lock: DeviceLock()));
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final account = Account(
+    endpoint: builtEndpoint,
+    vault: SecureVault(),
+    key: HardwareKey(),
+    identity: PlatformIdentity(),
+    deviceName: Platform.isIOS ? 'iPhone' : 'Android',
+  );
+  unawaited(_open(account));
+  runApp(
+    GaramApp(host: const UnlinkedHost(), lock: DeviceLock(), session: account),
+  );
+}
+
+/// An iPhone keeps its key store past the app, so the first run after an
+/// install forgets what an earlier one left there.
+Future<void> _open(Account account) async {
+  final preferences = SharedPreferencesAsync();
+  final ran = await preferences.getBool('ran') ?? false;
+  await account.open(firstRun: !ran);
+  if (!ran) await preferences.setBool('ran', true);
+}

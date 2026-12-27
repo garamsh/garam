@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/session"
 	"github.com/garamsh/garam/lib/session/issuertest"
 )
@@ -35,6 +38,8 @@ func signingIn(t *testing.T) *account.Client {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := strings.TrimPrefix(r.URL.Path, "/api")
 		switch {
+		case path == "/v1/auth/logout":
+			w.WriteHeader(http.StatusNoContent)
 		case issuertest.Handles(path):
 			issuer.ServeHTTP(w, r)
 		case path == "/v1/me":
@@ -113,5 +118,115 @@ func TestFinishSignInAs_DoesWhatASignInDoes(t *testing.T) {
 		}
 		require.NoError(t, err)
 		assert.Equal(t, []int{1, 1, 1}, []int{in, out, len(decisions.forgot)})
+	}
+}
+
+// What is kept for the account alone goes as the person signs out or
+// disconnects, and at no sign-in.
+func TestAccountHooks_LeftRunsOnlyWhereThePersonLeaves(t *testing.T) {
+	for name, leave := range map[string]func(*app.AccountService) error{
+		"sign out": func(s *app.AccountService) error { return s.SignOut(t.Context()) },
+		"disconnect": func(s *app.AccountService) error {
+			_, err := s.DisconnectDevice(t.Context())
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
+			left := 0
+			service := app.NewAccountServiceWith(signingIn(t), gate, app.NewSpeech(nil, ""), &forgetting{}, app.AccountHooks{
+				Left: func(context.Context) error { left++; return nil },
+			})
+			require.NoError(t, service.FinishSignIn(t.Context()))
+			require.Zero(t, left, "a sign-in leaves it kept")
+
+			require.NoError(t, leave(service))
+
+			assert.Equal(t, 1, left)
+		})
+	}
+}
+
+// lockable is a keyring the screen can lock.
+type lockable struct {
+	locked atomic.Bool
+	mu     sync.Mutex
+	values map[string][]byte
+}
+
+func (l *lockable) Get(name string) ([]byte, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.locked.Load() {
+		return nil, secret.ErrKeyringLocked
+	}
+	if v, ok := l.values[name]; ok {
+		return v, nil
+	}
+	return nil, session.ErrNoValue
+}
+
+func (l *lockable) Set(name string, value []byte) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.locked.Load() {
+		return secret.ErrKeyringLocked
+	}
+	l.values[name] = value
+	return nil
+}
+
+func (l *lockable) Delete(name string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.locked.Load() {
+		return secret.ErrKeyringLocked
+	}
+	delete(l.values, name)
+	return nil
+}
+
+// A session that is still held behind a locked keyring keeps what is
+// kept for it.
+func TestAccountHooks_LeftWaitsWhereTheKeyringLockedWhileSigningOutFailed(t *testing.T) {
+	for name, leave := range map[string]func(*app.AccountService) error{
+		"sign out": func(s *app.AccountService) error { return s.SignOut(t.Context()) },
+		"disconnect": func(s *app.AccountService) error {
+			_, err := s.DisconnectDevice(t.Context())
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			keyring := &lockable{values: map[string][]byte{}}
+			issuer := issuertest.New()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				path := strings.TrimPrefix(r.URL.Path, "/api")
+				if path == "/v1/auth/logout" {
+					keyring.locked.Store(true)
+					w.WriteHeader(http.StatusInternalServerError)
+					return
+				}
+				issuer.ServeHTTP(w, r)
+			}))
+			t.Cleanup(srv.Close)
+			held := session.New(account.App, srv.URL, "", srv.Client())
+			held.Store = session.Store{Vault: keyring}
+			client := account.New(held)
+			shown, err := client.StartSignIn(t.Context())
+			require.NoError(t, err)
+			_, err = issuertest.Approve(srv.Client(), shown.URL)
+			require.NoError(t, err)
+			gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
+			left := 0
+			service := app.NewAccountServiceWith(client, gate, app.NewSpeech(nil, ""), &forgetting{}, app.AccountHooks{
+				Left: func(context.Context) error { left++; return nil },
+			})
+			require.NoError(t, service.FinishSignIn(t.Context()))
+
+			// What it answers is beside the point here: the session stays.
+			_ = leave(service)
+
+			assert.Zero(t, left)
+		})
 	}
 }

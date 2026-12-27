@@ -1203,3 +1203,26 @@ func TestHub_IsReachedThroughWhatIsShownAlone(t *testing.T) {
 		"entries": 1, "waits": 1, "card": 1, "answer": 1,
 	}, in)
 }
+
+// A screen lock takes the keyring along on some PCs: what comes
+// meanwhile stays with garam until the keys can be read.
+func TestReceive_WhatComesWhileTheKeyringIsLockedIsKept(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		bot, _ := v.of("Mira")
+		sealed := v.seal(format.ClassKept, 1, v.word(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "while locked", WrittenAt: 1}))
+		a.ring.refuseWith(remote.ErrKeyringLocked)
+
+		v.give(sealed)
+		later(time.Minute)
+
+		assert.Empty(t, a.hub.wrote())
+		g.set(func() { assert.Len(t, g.waiting[a.self(t)], 1, "garam still has it") })
+
+		a.ring.refuseWith(nil)
+		later(time.Minute)
+
+		require.Len(t, a.hub.wrote(), 1)
+		assert.Equal(t, "while locked", a.hub.wrote()[0].Text)
+		g.set(func() { assert.Empty(t, g.waiting[a.self(t)]) })
+	})
+}

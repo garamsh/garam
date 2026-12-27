@@ -57,7 +57,15 @@ class _Store implements ListStore {
   }
 
   @override
-  Future<void> clear() async => kept = null;
+  Future<void> clear() async => kept = named = null;
+
+  String? named;
+  @override
+  Future<String?> confirmed() async => named;
+  @override
+  Future<void> confirm(String account) async => named = account;
+  @override
+  Future<void> unconfirm() async => named = null;
 }
 
 /// Where a list of [entries] stands. Where they keep no rule it is a hash
@@ -354,9 +362,21 @@ void main() {
       expect(store.kept!.forked, isTrue);
       garam.asked.clear();
       expect((await follower().follow())!.standing, Standing.forked);
-      expect(garam.asked, isEmpty);
+      expect(garam.asked, ['GET /v1/me/remote']);
+      // Whose the list is comes before that it parted.
+      garam.account = 'grn:example/iam/user/2';
+      expect((await follower().follow())!.standing, Standing.otherAccount);
+      expect(store.named, 'grn:example/iam/user/2');
     });
   }
+
+  test('the account that garam names is written down', () async {
+    keep(_entries.length);
+
+    await follower().follow();
+
+    expect(store.named, _account);
+  });
 
   test('a claim is signed by the identity key of the phone', () async {
     keep(_entries.length);

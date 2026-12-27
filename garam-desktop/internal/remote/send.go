@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/garamsh/garam/lib/errorx"
 	format "github.com/garamsh/garam/lib/remote"
 )
 
@@ -273,22 +274,23 @@ func (s *service) tellUntold(ctx context.Context, d device, v served) error {
 	if err != nil {
 		return err
 	}
+	var failed error
 	for _, one := range all {
 		if waits[one.Send.Key] {
 			err = s.repository.DropUntold(ctx, one.ID)
 		} else {
 			err = s.tellOfSend(ctx, d, v, one)
 		}
-		if err != nil {
-			return err
-		}
+		// One that fails keeps none of the others from being told.
+		failed = errors.Join(failed, err)
 	}
-	return nil
+	return failed
 }
 
 // tellOfSend tells the person, at this PC and on their phones, that a
 // browser had a send go (Section 10.7). The phones are told of it only
-// where they may know of the card now.
+// where they may know of the card now. It is kept, and told at this PC
+// again, until this PC could raise it.
 func (s *service) tellOfSend(ctx context.Context, d device, v served, one Untold) error {
 	recipient := ""
 	for _, f := range one.Send.Facts {
@@ -296,11 +298,26 @@ func (s *service) tellOfSend(ctx context.Context, d device, v served, one Untold
 			recipient = f.Value
 		}
 	}
-	if err := s.notices.SendApproved(ctx, SendApproved{
+	unraised := s.notices.SendApproved(ctx, SendApproved{
 		Browser: one.Browser, Device: one.Device, Bot: one.Name, Recipient: recipient, At: time.UnixMilli(one.At),
-	}); err != nil {
-		s.log.WarnContext(ctx, "the person was not told at this PC of a send that a browser approved", "err", err)
+	})
+	if unraised != nil {
+		unraised = errorx.Wrap(unraised, "tell the person at this PC")
 	}
+	if !s.phonesTold[one.ID] {
+		if err := s.tellPhonesOfSend(ctx, d, v, one); err != nil {
+			return errors.Join(unraised, err)
+		}
+		s.phonesTold[one.ID] = true
+	}
+	if unraised != nil {
+		return unraised
+	}
+	delete(s.phonesTold, one.ID)
+	return s.repository.DropUntold(ctx, one.ID)
+}
+
+func (s *service) tellPhonesOfSend(ctx context.Context, d device, v served, one Untold) error {
 	cards, err := v.told(ctx, []Waiting{one.Send})
 	if err != nil {
 		return err
@@ -317,5 +334,5 @@ func (s *service) tellOfSend(ctx context.Context, d device, v served, one Untold
 			return err
 		}
 	}
-	return s.repository.DropUntold(ctx, one.ID)
+	return nil
 }

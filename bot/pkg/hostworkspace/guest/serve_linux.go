@@ -96,9 +96,15 @@ func serve(args []string) error {
 		}
 		go g.forward(forward)
 	}
+	// Where commands have groups, the runner's socket is there.
+	if _, err := os.Stat(MoveDir + "/move.sock"); err == nil {
+		g.grouped = true
+	}
 	var entrypoint *exec.Cmd
 	ended := make(chan error, 1)
 	if len(cfg.entrypoint) > 0 {
+		// Outside the conversation's group, as this program is: the
+		// workspace ends where either does (garam ADR-0472).
 		entrypoint = g.command(context.Background(), cfg.entrypoint)
 		entrypoint.Stdout, entrypoint.Stderr = stdio, stdio
 		if err := entrypoint.Start(); err != nil {
@@ -144,6 +150,8 @@ func entrypointEnded(err error) error {
 // helper is the serve stage's state: the processes it started, which a stop ends.
 type helper struct {
 	cfg serveConfig
+	// grouped has what an exec starts join the conversation's group.
+	grouped bool
 
 	mu        sync.Mutex
 	processes map[int]*os.Process

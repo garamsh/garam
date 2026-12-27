@@ -37,6 +37,9 @@ type Entry struct {
 	RefreshToken     string    `json:"refreshToken,omitempty"`
 	RefreshExpiresAt time.Time `json:"refreshExpiresAt,omitzero"`
 	Org              string    `json:"org,omitempty"`
+	// Person is the GRN of who signed in by the browser, so that it is
+	// read where the issuer is not reached. A device grant keeps none.
+	Person string `json:"person,omitempty"`
 	// DeviceKey is the PKCS #8 private key of the P-256 key a native
 	// client's session is bound to (ADR-0370): it proves the session's
 	// code redemption and each refresh. Only a Vault or an owner's file

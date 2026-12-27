@@ -24,6 +24,8 @@ func Named(name string, args []string, stderr io.Writer) (int, bool) {
 		return Shell(args, stderr), true
 	case name == MovedName:
 		return Moved(args, stderr), true
+	case name == JoinName:
+		return Joined(args, stderr), true
 	case name == BigMovedName:
 		return MovedBig(args, stderr), true
 	case filepath.Base(name) == BigName:
@@ -139,6 +141,21 @@ func Moved(args []string, stderr io.Writer) int {
 	return moved(kind, args, stderr, execLine)
 }
 
+// Joined asks the runner, on a socket of its own, to move this process to
+// the conversation's group and then becomes the command args name. It runs
+// the command where it is if it is not heard.
+func Joined(args []string, stderr io.Writer) int {
+	if len(args) == 0 {
+		return 2
+	}
+	if fd, err := unix.Socket(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0); err == nil {
+		move(fd, MoveDir+"/move.sock", AskJoin, stderr)
+		_ = unix.Close(fd)
+	}
+
+	return execWords(args, stderr)
+}
+
 // MovedBig is Moved of a command asked to be big.
 func MovedBig(args []string, stderr io.Writer) int {
 	return moved(AskBig, args, stderr, execWords)
@@ -218,7 +235,7 @@ func move(fd int, socket, kind string, stderr io.Writer) bool {
 	wait := unix.NsecToTimeval(moveWait.Nanoseconds())
 	// The send's bound holds the connect too.
 	_ = unix.SetsockoptTimeval(fd, unix.SOL_SOCKET, unix.SO_SNDTIMEO, &wait)
-	if kind != AskNow {
+	if kind != AskNow && kind != AskJoin {
 		wait = unix.NsecToTimeval(roomWait[kind].Nanoseconds())
 	}
 	_ = unix.SetsockoptTimeval(fd, unix.SOL_SOCKET, unix.SO_RCVTIMEO, &wait)

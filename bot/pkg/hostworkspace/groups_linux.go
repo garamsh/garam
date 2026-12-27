@@ -24,6 +24,9 @@ import (
 // The groups a runner makes in its own control group (garam ADR-0469
 // decision 1), each below the unit's.
 const (
+	// sandboxGroup holds what keeps the workspace, which no limit of a
+	// group below the unit's ends (garam ADR-0472).
+	sandboxGroup      = "sandbox"
 	conversationGroup = "conversation"
 	commandGroup      = "command-"
 	// restGroup holds the commands past maxCommandGroups together.
@@ -51,9 +54,9 @@ const (
 type groups struct {
 	log    *slog.Logger
 	limits runnerGroups
-	// dir is the unit's group as a path of the file system, and
-	// conversation the conversation's as /proc names it.
-	dir, conversation string
+	// dir is the unit's group as a path of the file system, and sandbox
+	// and conversation those two groups as /proc names them.
+	dir, sandbox, conversation string
 	// made counts the command groups made so far, for their names.
 	made     int
 	listener net.Listener
@@ -70,9 +73,9 @@ type groups struct {
 	moving sync.Mutex
 }
 
-// startGroups makes the conversation's group, puts this process in it, so
-// that what it starts is in it, and serves the moves of commands at
-// socketDir. Where the groups cannot be made, the socket still answers
+// startGroups makes the sandbox's and the conversation's groups, puts this
+// process in the sandbox's, so that what it starts is in it, and serves the
+// moves into the other groups at socketDir. Where the groups cannot be made, the socket still answers
 // and moves nothing: the unit's own limit holds all of it.
 func startGroups(limits runnerGroups, socketDir, stops string, log *slog.Logger) (*groups, error) {
 	g := &groups{
@@ -95,7 +98,7 @@ func startGroups(limits runnerGroups, socketDir, stops string, log *slog.Logger)
 	return g, nil
 }
 
-// make makes the conversation's group in this process's own, which has to
+// make makes the two groups in this process's own, which has to
 // hold this process alone, as a unit's that just started does: one that
 // holds more is not this runner's to divide.
 func (g *groups) make() error {
@@ -112,14 +115,16 @@ func (g *groups) make() error {
 	if held := strings.Fields(string(procs)); len(held) != 1 || held[0] != strconv.Itoa(self) {
 		return errors.New("the runner is not alone in its control group")
 	}
-	conversation := filepath.Join(g.dir, conversationGroup)
-	if err := os.Mkdir(conversation, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+	sandbox, conversation := filepath.Join(g.dir, sandboxGroup), filepath.Join(g.dir, conversationGroup)
+	for _, dir := range []string{sandbox, conversation} {
+		if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+			return err
+		}
+	}
+	if err := writeGroup(sandbox, "cgroup.procs", strconv.Itoa(self)); err != nil {
 		return err
 	}
-	if err := writeGroup(conversation, "cgroup.procs", strconv.Itoa(self)); err != nil {
-		return err
-	}
-	g.conversation = filepath.Join(own, conversationGroup)
+	g.sandbox, g.conversation = filepath.Join(own, sandboxGroup), filepath.Join(own, conversationGroup)
 	if err := writeGroup(g.dir, "cgroup.subtree_control", "+memory"); err != nil {
 		return err
 	}
@@ -158,7 +163,7 @@ func (g *groups) serve() {
 }
 
 // request is what a caller says of its command.
-type request struct{ big, waits bool }
+type request struct{ big, waits, joins bool }
 
 // answer serves one command: it waits for room where the command is one
 // that does, moves the process that connected and tells it to go on. Where
@@ -178,6 +183,15 @@ func (g *groups) answer(conn net.Conn, kept bool) {
 		return
 	}
 	defer func() { _ = unix.Close(peer.pidfd) }()
+
+	if asked.joins {
+		if err := g.join(peer); err != nil {
+			g.log.Warn("what starts is not held to the conversation's limit", "error", err)
+		}
+		_ = conn.SetWriteDeadline(time.Now().Add(moveAnswer))
+		_, _ = io.WriteString(conn, guest.SayGo+"\n")
+		return
+	}
 
 	// The first byte a caller sends after its request says its command is
 	// over. said is read once gone is closed.
@@ -256,6 +270,8 @@ func readRequest(conn net.Conn) (request, bool) {
 			return request{waits: true}, true
 		case guest.AskBig:
 			return request{waits: true, big: true}, true
+		case guest.AskJoin:
+			return request{joins: true}, true
 		}
 		break
 	}
@@ -329,6 +345,21 @@ func (g *groups) askRoom(peer peer, big bool, gone <-chan struct{}, say func(str
 			return nil, strings.TrimPrefix(line, roomNo), false
 		}
 	}
+}
+
+// join puts the peer in the conversation's group, where it is in the
+// sandbox's: one anywhere else would leave a command's limit by it.
+func (g *groups) join(peer peer) error {
+	if g.conversation == "" {
+		return nil
+	}
+	from, err := groupOf(peer.pid)
+	// The group read is the peer's only where it has not ended since.
+	if err != nil || from != g.sandbox || ended(peer.pidfd) {
+		return err
+	}
+
+	return writeGroup(filepath.Join(g.dir, conversationGroup), "cgroup.procs", strconv.Itoa(peer.pid))
 }
 
 // move puts the peer in a new command group, where it is in the

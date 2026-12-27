@@ -161,6 +161,11 @@ func (c *Client) Me(ctx context.Context) (Person, error) {
 	if err != nil {
 		return Person{}, err
 	}
+	// A sign-in that did not keep who it was of, as one of an earlier
+	// build, has it from here on. Who is signed in is answered either way.
+	if err := c.session.KnownAs(resp.JSON200.Grn); err != nil {
+		slog.WarnContext(ctx, "who is signed in was not kept", "err", err)
+	}
 	return Person{ID: resp.JSON200.Grn, Name: resp.JSON200.Nickname, Orgs: orgs}, nil
 }
 

@@ -23,6 +23,7 @@ void main() {
     identity: PlatformIdentity(),
     deviceName: Platform.isIOS ? 'iPhone' : 'Android',
     forgetDevice: remoteBuilt ? forgetPhone : null,
+    sessionChanged: remoteBuilt ? forgetConfirmed : null,
   );
   unawaited(_open(account));
   if (remoteBuilt) registerScannerLicences();
@@ -34,6 +35,7 @@ void main() {
       link: remoteBuilt
           ? PhoneLink(call: account.callApi, name: account.deviceName)
           : null,
+      devices: remoteBuilt ? phoneDevices(account.callApi) : null,
     ),
   );
 }

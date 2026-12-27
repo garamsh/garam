@@ -122,11 +122,24 @@ so on each screen.
 - **Android libraries are pinned by version**, with no file of their
   hashes.
 - **The settings list the account's devices and allow a new PC**: each
-  device but this phone can be taken away once the person says so, and
-  stays listed until the PC with the bots has said it knows. Allowing a
-  PC reads its code, says what it will get, and signs only after the
-  phone's own check. All of it goes through one port, `DevicesPort`,
-  which a release has no implementation of.
+  device but this phone can be taken away once the person says so.
+  Allowing a PC reads its code, says what it is for and what it will
+  get, and signs only after the phone's own check; there is no way back
+  while that runs. All of it goes through one port, `DevicesPort`, which
+  only a build with remote use has an implementation of (`PhoneDevices`).
+- **The device list is read off the kept list.** Names, kinds and when
+  each was added come from its entries, and from garam only which are
+  connected. The list says where it is behind garam's, and where the two
+  have parted nothing is added or taken away. A device taken away since
+  this phone joined stays listed until each PC that was in the list then
+  has said it knows.
+- **A kept list is shown only to its account.** The phone writes down the
+  account garam last named and forgets it as any session begins or ends,
+  so where garam is not reached and none was named, nothing is shown.
+- **The list decides whether a change was made.** An entry given to
+  garam is looked for in the list that is followed after it, whether
+  garam answered or not. Where the list cannot be read the screen says so
+  and can look again.
 - **The phone trusts the list it took itself** (`lib/devices/`,
   `specs/remote-devices` §5): entries and browsers' leavings are kept in
   the Keychain or the Keystore's storage, and only ones that go on from

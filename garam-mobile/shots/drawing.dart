@@ -713,24 +713,33 @@ final sheetTexts = <(String, double, int, int)>[
 ];
 
 // Allowing a new PC (b-add-confirm, b-add-done).
+// The new device's role is a line the drawing of allowing a PC (b-add-confirm)
+// lacks and specs/remote-devices §6.1 has the screen say. A line is 23.25
+// high and 6 under the one before, and the block is centred, so what is above
+// it is drawn half of the 29.25 higher and what is below that much lower.
+// The other numbers are the drawing's.
+const _half = 14.6;
+
 const addConfirmIos = <Drawn>[
   ('back', 4, 57, 44, 44),
-  ('tile', 206, 310.6, 88, 88),
-  ('icon', 230, 334.6, 40, 40),
-  ('title', null, 424.6, null, 62.1),
-  ('gives', null, 492.7, null, 46.5),
-  ('unasked', null, 545.2, null, 23.3),
+  ('tile', 206, 310.6 - _half, 88, 88),
+  ('icon', 230, 334.6 - _half, 40, 40),
+  ('title', null, 424.6 - _half, null, 62.1),
+  ('role', null, 492.7 - _half, null, 23.3),
+  ('gives', null, 492.7 + _half, null, 46.5),
+  ('unasked', null, 545.2 + _half, null, 23.3),
   ('cancel', 24, 798, 220, 54),
   ('allow', 256, 798, 220, 54),
 ];
 
 const addConfirmAndroid = <Drawn>[
   ('back', 4, 50, 44, 44),
-  ('tile', 206, 312.1, 88, 88),
-  ('icon', 230, 336.1, 40, 40),
-  ('title', null, 426.1, null, 62.1),
-  ('gives', null, 494.2, null, 46.5),
-  ('unasked', null, 546.7, null, 23.3),
+  ('tile', 206, 312.1 - _half, 88, 88),
+  ('icon', 230, 336.1 - _half, 40, 40),
+  ('title', null, 426.1 - _half, null, 62.1),
+  ('role', null, 494.2 - _half, null, 23.3),
+  ('gives', null, 494.2 + _half, null, 46.5),
+  ('unasked', null, 546.7 + _half, null, 23.3),
   ('cancel', 24, 808, 220, 54),
   ('allow', 256, 808, 220, 54),
 ];
@@ -753,6 +762,7 @@ const addDoneAndroid = <Drawn>[
 
 final addConfirmTexts = <(String, double, int, int)>[
   ('title', 23, 650, _foreground),
+  ('role', 15.5, 400, _muted),
   ('gives', 15.5, 400, _muted),
   ('cancel', 16, 600, _foreground),
   ('allow', 16, 600, _primaryInk),

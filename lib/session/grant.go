@@ -68,6 +68,8 @@ func (s *Session) Wait(ctx context.Context, code *platformsdk.DeviceCode) error 
 			f.Endpoints[s.Endpoint] = e
 		}
 		keep(e, tokens, now)
+		// Who granted it is not told.
+		e.Person = ""
 		return true, nil
 	})
 }

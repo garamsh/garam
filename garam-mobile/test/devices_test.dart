@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
@@ -5,6 +7,7 @@ import 'package:garam_mobile/design/back_arrow.dart';
 import 'package:garam_mobile/design/icons.dart';
 import 'package:garam_mobile/design/mix.dart';
 import 'package:garam_mobile/design/tokens.g.dart';
+import 'package:garam_mobile/devices/devices_port.dart';
 import 'package:garam_mobile/devices/pc_words.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
@@ -110,6 +113,7 @@ void main() {
     await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
     expect(find.text('기기 더하기'), findsOneWidget);
+    expect(devices.cancelled, 0);
   });
 
   testWidgets('cancelling allows nothing', (tester) async {
@@ -119,6 +123,7 @@ void main() {
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(devices.asked, hasLength(1));
+    expect(devices.cancelled, 1);
     expect(find.text('기기 더하기'), findsOneWidget);
     expect(find.textContaining('허용하지 못했습니다'), findsNothing);
   });
@@ -152,6 +157,87 @@ void main() {
       expect(tester.takeException(), isFormatException);
     });
   }
+
+  testWidgets('what the new PC is for is said', (tester) async {
+    final devices = FakeDevices();
+    await open(tester, devices);
+    await reach(tester, devices);
+    expect(find.text('봇이 도는 PC입니다.'), findsOneWidget);
+  });
+
+  testWidgets('there is no way back while it is allowed', (tester) async {
+    final answer = Completer<bool>();
+    final devices = FakeDevices()..held = answer.future;
+    await open(tester, devices);
+    await reach(tester, devices);
+    await tester.tap(find.text('허용'));
+    await tester.pump();
+
+    await tester.tap(find.byType(BackArrow));
+    await tester.pumpAndSettle();
+    expect(find.text(_ask), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(_ask), findsOneWidget);
+    expect(devices.cancelled, 0);
+
+    answer.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text(_added), findsOneWidget);
+  });
+
+  testWidgets('an allowing that is not read yet is looked at again', (
+    tester,
+  ) async {
+    final devices = FakeDevices()..known = false;
+    await open(tester, devices);
+    await reach(tester, devices);
+    await tester.tap(find.text('허용'));
+    await tester.pumpAndSettle();
+    expect(find.text('아직 확인하지 못했습니다.'), findsOneWidget);
+    expect(find.textContaining('허용하지 못했습니다'), findsNothing);
+    expect(devices.cancelled, 0);
+
+    await tester.tap(find.text('다시 확인'));
+    await tester.pumpAndSettle();
+    expect(find.text('아직 확인하지 못했습니다.'), findsOneWidget);
+
+    devices.later = true;
+    await tester.tap(find.text('다시 확인'));
+    await tester.pumpAndSettle();
+    expect(find.text(_added), findsOneWidget);
+  });
+
+  testWidgets('a removal that is not read yet is looked at again', (
+    tester,
+  ) async {
+    final devices = FakeDevices()..known = false;
+    await open(tester, devices);
+    await tester.tap(find.text('빼기').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('빼기').last);
+    await tester.pumpAndSettle();
+    expect(find.text('아직 확인하지 못했습니다.'), findsOneWidget);
+
+    devices.later = false;
+    await tester.tap(find.text('다시 확인'));
+    await tester.pumpAndSettle();
+    expect(find.text('아직 확인하지 못했습니다.'), findsNothing);
+    expect(find.text('빼지 못했습니다. 다시 시도해 주세요.'), findsOneWidget);
+  });
+
+  testWidgets('a list that is not the latest is said so', (tester) async {
+    await open(tester, FakeDevices()..state = ListState.behind);
+    expect(find.text('최신 목록이 아닙니다.'), findsOneWidget);
+    expect(find.text('빼기'), findsWidgets);
+  });
+
+  testWidgets('a list that parted takes nothing in or out', (tester) async {
+    await open(tester, FakeDevices()..state = ListState.forked);
+    expect(find.textContaining('갈라져'), findsOneWidget);
+    expect(find.text('빼기'), findsNothing);
+    expect(find.text('기기 더하기'), findsNothing);
+  });
 
   test('the particles follow the last syllable', () {
     expect(objectParticle('샘의 노트북'), '을');

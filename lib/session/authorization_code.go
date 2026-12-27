@@ -281,6 +281,7 @@ func (s *Session) complete(ctx context.Context, a *Authorization, may func(subje
 		}
 		keepClient(e, tokens, now)
 		e.DeviceKey = DeviceKey(a.keyDER)
+		e.Person = subject
 		return true, nil
 	})
 }

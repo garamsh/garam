@@ -301,7 +301,15 @@ class _Store implements ListStore {
   Future<void> write(KeptList list) async => kept = list;
 
   @override
-  Future<void> clear() async => kept = null;
+  Future<void> clear() async => kept = named = null;
+
+  String? named;
+  @override
+  Future<String?> confirmed() async => named;
+  @override
+  Future<void> confirm(String account) async => named = account;
+  @override
+  Future<void> unconfirm() async => named = null;
 }
 
 KeptList _keptOf(_Pc pc) => (

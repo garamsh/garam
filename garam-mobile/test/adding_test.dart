@@ -1,0 +1,277 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/devices/adding.dart';
+import 'package:garam_mobile/devices/devices_port.dart' show ResultUnknown;
+import 'package:garam_mobile/devices/kept_list.dart';
+import 'package:garam_remote/garam_remote.dart';
+
+import 'device_world.dart';
+
+void main() {
+  late World world;
+  setUp(() async => await (world = World()).start());
+
+  test('the new PC that scanned is added by an entry it takes', () async {
+    world.late = 2;
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+
+    expect(ask.pcName, '새 PC');
+    expect(world.appended, isNull);
+    // What the phone gave is what the new PC takes.
+    final sponsor = world.showing!.offer(
+      Signed.of((world.parts['listed-offer']! as Map)['document']),
+      Hash.read((world.parts['proof']! as Map)['value']),
+      world.moment(),
+    );
+    expect(sponsor.device.id, world.self.id);
+
+    expect(await ask.allow(), isTrue);
+    expect(world.keys.reason, '새 PC를 허용합니다');
+    expect(world.list.devices.map((one) => one.name), contains('새 PC'));
+  });
+
+  test('a list that is not garam\'s latest begins no approval', () async {
+    world.standing = Standing.forked;
+
+    await expectLater(world.begin(), throwsA(isA<AddRefused>()));
+    expect(world.open, isNull);
+  });
+
+  test('a list that parted since adds nothing', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    world.standing = Standing.behind;
+
+    await expectLater(ask.allow(), throwsA(isA<AddRefused>()));
+    expect(world.appended, isNull);
+  });
+
+  test('turning back from the phone\'s check gives garam no entry', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    world.keys.held.refuses = true;
+
+    expect(await ask.allow(), isFalse);
+    expect(world.appended, isNull);
+
+    world.keys.held.refuses = false;
+    expect(await ask.allow(), isTrue);
+  });
+
+  for (final (name, spend) in <(String, void Function(World))>[
+    ('before the person says yes', (world) => world.running = approvalLasts),
+    (
+      'while the prompt is up',
+      (world) => world.keys.held.asking = () => world.running = approvalLasts,
+    ),
+  ]) {
+    test('a time that ends $name gives garam no entry', () async {
+      final scan = await world.begin();
+      final ask = await scan.read(await world.show());
+      spend(world);
+
+      await expectLater(ask.allow(), throwsA(anything));
+      expect(world.appended, isNull);
+    });
+  }
+
+  test('an approval that was ended takes no offer', () async {
+    final scan = await world.begin();
+    final code = await world.show();
+    world.open = 'another';
+
+    await expectLater(scan.read(code), throwsA(isA<AddRefused>()));
+    expect(world.parts, isEmpty);
+  });
+
+  test('a cancelled approval is ended and adds nothing', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+
+    await scan.cancel();
+
+    expect(world.open, isNull);
+    await expectLater(ask.allow(), throwsA(isA<AddRefused>()));
+    expect(world.appended, isNull);
+  });
+
+  test('an error that passes is asked through', () async {
+    final scan = await world.begin();
+    final code = await world.show();
+    world.fails['GET /v1/me/remote/approvals'] = 1;
+    world.fails['PUT'] = 1;
+    final ask = await scan.read(code);
+    world.fails['POST /v1/me/remote/lists'] = 1;
+
+    expect(await ask.allow(), isTrue);
+    expect(world.appended, isNotNull);
+  });
+
+  test('an entry that garam kept counts where its answer is lost', () async {
+    world.answers = Answers.lost;
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    // The phone stops asking where the time ends.
+    world.appending = () => world.running = approvalLasts;
+
+    expect(await ask.allow(), isTrue);
+  });
+
+  test('an entry that the list does not hold is not allowed', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    // garam says so, and the list it gives out does not have it.
+    world.answers = Answers.kept;
+    final before = world.list;
+    final self = world.self;
+    world.appending = () =>
+        world.list = DeviceList.read(account, before.entries);
+    world.following = () {
+      if (world.appended != null) {
+        world.list = DeviceList.read(account, before.entries.take(1).toList());
+        world.self = self;
+      }
+    };
+
+    await expectLater(ask.allow(), throwsA(isA<AddRefused>()));
+  });
+
+  test('a refused entry is said as refused', () async {
+    world.answers = Answers.refused;
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    world.appending = () => world.running = approvalLasts;
+
+    await expectLater(ask.allow(), throwsA(isNot(isA<ResultUnknown>())));
+    expect(world.appended, isNull);
+  });
+
+  test('an entry whose list is not read is looked for again', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    final old = world.store.kept;
+    world.answers = Answers.lost;
+    world.appending = () {
+      world.running = approvalLasts;
+      world.reached = false;
+    };
+
+    Object? thrown;
+    try {
+      // The phone has not written the entry down.
+      world.following = () => world.store.kept = old;
+      await ask.allow();
+    } on ResultUnknown catch (unknown) {
+      thrown = unknown;
+    }
+    final unknown = thrown! as ResultUnknown;
+    await expectLater(unknown.check(), throwsA(isA<ResultUnknown>()));
+
+    world
+      ..following = null
+      ..reached = true;
+    expect(await unknown.check(), isTrue);
+  });
+
+  test('what the phone wrote down counts where following fails', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    world.appending = () => world.reached = false;
+
+    expect(await ask.allow(), isTrue);
+  });
+
+  test('a list begun anew since the scan takes no entry', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    world.list = await DeviceList.begin(
+      account,
+      wall + 1,
+      world.self,
+      world.keys.held.key,
+    );
+
+    await expectLater(ask.allow(), throwsA(isA<AddRefused>()));
+    expect(world.appended, isNull);
+  });
+
+  test('a cancel while the list is followed asks for nobody', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    var prompts = 0;
+    world.keys.held.asking = () => prompts++;
+    world.following = () => unawaited(scan.cancel());
+
+    await expectLater(ask.allow(), throwsA(isA<AddRefused>()));
+    expect(prompts, 0);
+  });
+
+  test('a cancel as the key is taken asks for nobody', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    var prompts = 0;
+    world.keys.held.asking = () => prompts++;
+    world.keys.taking = () => unawaited(scan.cancel());
+
+    await expectLater(ask.allow(), throwsA(isA<AddRefused>()));
+    expect(prompts, 0);
+  });
+
+  test('a cancel while the prompt is up gives garam no entry', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    world.keys.held.asking = () => unawaited(scan.cancel());
+
+    await expectLater(ask.allow(), throwsA(isA<AddRefused>()));
+    expect(world.appended, isNull);
+  });
+
+  test('a cancel while the entry is given stops the asking', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    world.answers = Answers.refused;
+    var given = 0;
+    world.appending = () {
+      given++;
+      unawaited(scan.cancel());
+    };
+
+    await expectLater(ask.allow(), throwsA(anything));
+    expect(given, 1);
+  });
+
+  test('signing out while the prompt is up gives garam no entry', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+    world.keys.held.asking = () => unawaited(world.store.clear());
+
+    await expectLater(ask.allow(), throwsA(isA<AddRefused>()));
+    expect(world.appended, isNull);
+  });
+
+  test('a code that is no code gives garam nothing', () async {
+    final scan = await world.begin();
+    await world.show();
+
+    await expectLater(scan.read('https://example.com'), throwsA(anything));
+    expect(world.parts, isEmpty);
+  });
+
+  test('an offer that is not the shown code\'s gives garam nothing', () async {
+    final scan = await world.begin();
+    final code = await world.show();
+    await world.show('다른 PC');
+
+    await expectLater(scan.read(code), throwsA(anything));
+    expect(world.parts, isEmpty);
+  });
+
+  test('the new PC is said to run bots', () async {
+    final scan = await world.begin();
+    final ask = await scan.read(await world.show());
+
+    expect(ask.hostsBots, isTrue);
+  });
+}

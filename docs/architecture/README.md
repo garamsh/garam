@@ -3360,9 +3360,14 @@ ADRs:
   — on a PC, a bot's conversation and each command of its engine have
   limits of their own on memory and CPU, held by the user manager; a new
   command waits for room, and short of memory a command is ended first;
-  superseded in part by 0471; accepted, built in part
+  superseded in part by 0471 and 0472; accepted, built in part
 - [0471](./adr/0471-a-wrapped-commands-connection-also-says-its-end-and-a-command-whose-wrapper-is-gone-is-ended-whole.md)
   — the runner's socket also answers which limit ended a command, and
   ends what is left of one whose wrapper is gone without saying its end;
   a command has a process group of its own; supersedes 0469 in part;
   accepted, built
+- [0472](./adr/0472-what-keeps-a-workspace-runs-outside-the-conversations-group-and-the-engine-joins-it.md)
+  — the sandbox, its helper and the adapter are in a group of their own
+  with no limit, and the engine joins the conversation's before it
+  starts, so that what the conversation's limit ends never ends the
+  workspace; supersedes 0469 in part; accepted, built

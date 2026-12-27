@@ -52,8 +52,7 @@ func (s *service) converse(ctx context.Context, task Task, given *Given) error {
 	if err != nil {
 		return err
 	}
-	// One more than is given says that there are more.
-	said, err := s.repository.Turns(ctx, task.Bot, task.Message.ID, maxEarlier+1)
+	said, err := s.turnsHere(ctx, task)
 	if err != nil {
 		return err
 	}
@@ -68,6 +67,36 @@ func (s *service) converse(ctx context.Context, task Task, given *Given) error {
 	}
 	given.Conversation, given.Earlier = name, earlier
 	return nil
+}
+
+// turnsHere are the turns before task that its bot is given, the latest
+// first: one more than is given where there are more, which says so.
+func (s *service) turnsHere(ctx context.Context, task Task) ([]Message, error) {
+	for limit := maxEarlier + 1; ; limit *= 2 {
+		said, err := s.repository.Turns(ctx, task.Bot, task.Message.ID, limit)
+		if err != nil {
+			return nil, err
+		}
+		all := len(said) < limit
+		here, err := s.hereOf(ctx, task.Bot, said)
+		if err != nil || all || len(here) > maxEarlier {
+			return here, err
+		}
+	}
+}
+
+// hereOf is said without what began away from this PC, where bot is
+// kept here: it is given none of that again either.
+func (s *service) hereOf(ctx context.Context, bot string, said []Message) ([]Message, error) {
+	away := func(m Message) bool { return m.Marks.Away() }
+	if s.keptHere == nil || !slices.ContainsFunc(said, away) {
+		return said, nil
+	}
+	kept, err := s.keptHere(ctx, bot)
+	if err != nil || !kept {
+		return said, err
+	}
+	return slices.DeleteFunc(said, away), nil
 }
 
 // earlier is the messages said, the latest first, as a bot is given them

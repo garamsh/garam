@@ -14,6 +14,8 @@ export type Word =
   | "rules.col.name"
   | "rules.col.effect"
   | "rules.col.origin"
+  | "rules.col.changed"
+  | "rules.changed.now"
   | "rules.allow"
   | "rules.block"
   | "rules.draft"

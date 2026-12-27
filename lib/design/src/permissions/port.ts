@@ -16,6 +16,9 @@ export interface Rule {
   // Whether the caller may delete it. A rule with an origin is changed
   // where it was made, and is not.
   removable: boolean;
+  // When it was last changed and, where a person wrote what it says, who
+  // by name. Absent where the app is not told.
+  changed?: { at: string; by?: string };
 }
 
 export type RuleBody =

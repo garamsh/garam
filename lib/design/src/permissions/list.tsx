@@ -12,6 +12,7 @@ import {
 import { useCallback, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
+import { edited } from "../cowork/home/edited";
 import { cn } from "../lib/class-names";
 import { useRead } from "../skills/env";
 import {
@@ -53,7 +54,7 @@ function originWord(origin: string | undefined): Word {
   return ORIGINS[origin ?? ""] ?? "rules.origin.auto";
 }
 
-type Column = "name" | "effect" | "origin";
+type Column = "name" | "effect" | "origin" | "changed";
 
 // One of the filters over the list, which says what is chosen.
 function Filter({
@@ -112,7 +113,7 @@ export function RuleList({
   show: (rule: string) => void;
   create: () => void;
 }) {
-  const { t, why } = useEnv();
+  const { t, why, locale } = useEnv();
   const load = useCallback(() => port.rules(org), [port, org]);
   const read = useRead(load, undefined, {
     org,
@@ -123,10 +124,9 @@ export function RuleList({
   const [origin, setOrigin] = useState("");
   const [effect, setEffect] = useState("");
   const [state, setState] = useState("");
-  const [sort, setSort] = useState<{ by: Column; down: boolean }>({
-    by: "name",
-    down: false,
-  });
+  // Unchosen, the list stands with what changed last on top, and by name
+  // where the app is not told when.
+  const [sorted, setSort] = useState<{ by: Column; down: boolean }>();
   const [page, setPage] = useState(0);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState(false);
@@ -137,12 +137,31 @@ export function RuleList({
   }>();
 
   const rules = read.data?.items;
+  const dated = !!rules?.some((rule) => rule.changed);
+  const sort = sorted ?? {
+    by: dated ? "changed" : "name",
+    down: dated,
+  };
+  const now = new Date();
+  const changed = ({ changed: last }: Rule) => {
+    if (!last) return "";
+    const when = edited(
+      last.at,
+      now,
+      locale ?? navigator.language,
+      t("rules.changed.now"),
+    );
+    return last.by ? `${when}, ${last.by}` : when;
+  };
   const word = (rule: Rule, by: Column) =>
-    by === "name"
-      ? rule.name
-      : by === "effect"
-        ? t(rule.effect === "allow" ? "rules.allow" : "rules.block")
-        : t(originWord(rule.origin));
+    by === "changed"
+      ? // An ISO time sorts as it reads.
+        (rule.changed?.at ?? "")
+      : by === "name"
+        ? rule.name
+        : by === "effect"
+          ? t(rule.effect === "allow" ? "rules.allow" : "rules.block")
+          : t(originWord(rule.origin));
   const needle = search.trim().toLowerCase();
   const shown = (rules ?? [])
     .filter(
@@ -426,6 +445,7 @@ export function RuleList({
                   {head("name", "rules.col.name")}
                   {head("effect", "rules.col.effect", "w-32")}
                   {head("origin", "rules.col.origin", "w-48")}
+                  {dated && head("changed", "rules.col.changed", "w-48")}
                 </tr>
               </thead>
               <tbody>
@@ -471,6 +491,11 @@ export function RuleList({
                     <td className="truncate px-3 text-muted-foreground max-md:px-0">
                       {t(originWord(rule.origin))}
                     </td>
+                    {dated && (
+                      <td className="truncate px-3 text-muted-foreground max-md:hidden">
+                        {changed(rule)}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

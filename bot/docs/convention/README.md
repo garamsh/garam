@@ -64,7 +64,7 @@ Each convention file is self-contained: reading it alone is enough to apply its 
 
 ## Stage
 
-The project is in its **development stage** (owner decision, 2026-11-21: https://github.com/garamsh/discussions/discussions/6#discussioncomment-19780300; this line replaces the `-rc.` tag as the stage marker, decided for the owner by cupa under https://github.com/garamsh/discussions/discussions/6#discussioncomment-19780208). `review.md` §Submitting a review and `ci.md` §Run the checks before pushing state what the stage relaxes and what it never does. The owner, or cupa recording the decision for the owner, ends it by changing this line.
+The project is in its **development stage** (owner decision, 2026-11-21: https://github.com/garamsh/discussions/discussions/6#discussioncomment-19780300; this line replaces the `-rc.` tag as the stage marker, decided for the owner by cupa under https://github.com/garamsh/discussions/discussions/6#discussioncomment-19780208). The stage relaxes no check: what waits for the run after the merge is the same in every stage. The owner, or cupa recording the decision for the owner, ends it by changing this line.
 
 ## Precedence
 

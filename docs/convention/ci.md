@@ -187,8 +187,7 @@ is the whole set over both toolchains. The rest:
   `test-packages` install the built packages in unprivileged
   containers (ADR-0217, `packaging/README.md`).
 - `template-diff` compares this repository with the conventions
-  template, and `search Q=<phrase>` finds a phrase in every tracked
-  text file, across the hard wraps grep misses.
+  template.
 
 `bot/` keeps its own `Makefile` and its own workflows (ADR-0218). CI
 runs `make -C <module> ci` for each module `make affected` selects, and

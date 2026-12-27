@@ -63,7 +63,11 @@ func TestService_AsksWithACardAsTheBot(t *testing.T) {
 			require.Contains(t, garam.took[0], route)
 			assert.JSONEq(t, sent[i], garam.took[0][len(route):])
 			require.Len(t, d.exchanges(), 1)
-			assert.Equal(t, []string{"iam:message.send"}, d.exchanges()[0].scope)
+			want := []string{sendScope}
+			if example.Draft.Task != nil {
+				want = []string{sendScope, "iam:document.write"}
+			}
+			assert.ElementsMatch(t, want, d.exchanges()[0].scope)
 		})
 	}
 }

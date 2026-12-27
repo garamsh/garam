@@ -94,7 +94,7 @@ Governs the runtime that runs one Bot or hosts several: what `garam-bot run` rea
   - `EgressLimit`, while interface 7's acquire answers the workspace `stopped` with interface 3's reason `egress-limit`: its place stopped it for its egress and keeps it stopped until someone answerable for it starts it, and the runtime keeps acquiring with its back-off until then (interface 1 release 0.11.0, garam#2902);
   - `NoWorkspace`, for a bot the process runs with no workspace;
   - `NoMessageSource`, for one with neither a mailbox nor an inbox;
-  - `WaitingForGateway`, where the session's reason is `waitingForWorkspace` and the workspace waits for the place's gateway, otherwise `WaitingForWorkspace`, `HarnessMismatch`, `AdapterUnavailable` or `MessageSourceUnavailable` for the session's reason of that name;
+  - `WaitingForGateway`, where the session's reason is `waitingForWorkspace` and the workspace waits for the place's gateway, otherwise `WaitingForWorkspace`, `HarnessMismatch`, `AdapterUnavailable` or `MessageSourceUnavailable` for the session's reason of that name, and `AdapterUnavailable` also where the session waits for a workspace the connector refuses `unsupported` (ADR 0140);
   - `Starting`, while the session has no state yet;
   - `Available`, while the session is open and no reason is set, working on a task included.
 

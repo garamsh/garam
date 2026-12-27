@@ -529,7 +529,9 @@ function Row({ row }: { row: MenuRow }) {
             <span
               aria-hidden
               className={
-                action.buttons === 2 ? "w-13 max-md:w-23" : "w-6 max-md:w-11"
+                action.buttons === 2
+                  ? "w-13 max-md:w-23 md:touch:w-16"
+                  : "w-6 max-md:w-11"
               }
             />
           )}
@@ -551,7 +553,9 @@ function Row({ row }: { row: MenuRow }) {
         {action && (
           <div
             className={cn(
-              "absolute top-1/2 flex -translate-y-1/2 items-center gap-1",
+              // Two 24px buttons are pressed 40px wide under a finger,
+              // so they stand that much further apart.
+              "absolute top-1/2 flex -translate-y-1/2 items-center gap-1 md:touch:gap-4",
               arrow ? "right-7" : "right-1",
               // Under a finger it opens by holding the row instead.
               action.quiet &&

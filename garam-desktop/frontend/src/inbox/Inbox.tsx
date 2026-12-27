@@ -1,12 +1,8 @@
-import { InboxCardPane } from "@garam/design/inbox/card";
 import { useHanded } from "@garam/design/hooks/use-handed";
 import { InboxGroupHeading, InboxRule } from "@garam/design/components/inbox";
-import { SeatApplication } from "@garam/design/seats/application";
-import { SeatSkills } from "@garam/design/skills/accept";
-import { SkillsProvider } from "@garam/design/skills/env";
 import { InboxTabs } from "@garam/design/inbox/heading";
 import { InboxEmpty, NoticeList } from "@garam/design/inbox/notice-list";
-import { InboxChoose, InboxReading } from "@garam/design/inbox/reading";
+import { InboxChoose } from "@garam/design/inbox/reading";
 import type { RowAction } from "@garam/design/inbox/row";
 import { Button } from "@garam/design/ui/button";
 import {
@@ -15,97 +11,43 @@ import {
   MessageCircleIcon,
   PencilIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { CoworkCore } from "../core/coworkCore";
-import { GrantAsk, grantAsk } from "./GrantAsk";
-import { HeldCommentRequest } from "./HeldComment";
-import { HeldMessage, HeldTaskRequest } from "./HeldMessage";
 import type { OrgMailPage } from "../core/orgMail";
-import {
-  filled,
-  filledTasks,
-  latestDone,
-  latestMail,
-  latestMove,
-  latestNotice,
-  type OrgPart,
-  useKept,
-  useOrgsAlone,
-} from "../orgs/orgAlone";
 import { OrgFilter, OrgUnread } from "./OrgFilter";
-import { joinReads, unreadOrg } from "../core/orgReads";
-import { type HubCore, Kind, OWNER } from "../core/hub";
-import { Avatar, PartyFace } from "./InboxRow";
-import { waitsInInbox } from "../chat/cardsPort";
-import { ORG_REFRESH_MS } from "../core/orgChats";
-import { useOrgPresence } from "../orgs/orgPresence";
+import { type HubCore, OWNER } from "../core/hub";
+import { Avatar } from "./InboxRow";
 import type { Core } from "../core/place";
 import { useT } from "../i18n";
-import { InboxSeat, type SeatCore, seatKey, seatWaits } from "./InboxSeat";
-import { readApplications, SEATS_CHANGED } from "./applications";
-import { seatsPort, useSeatsEnv } from "../teams/seatsPort";
-import { seatSkillsPort, useSkillsEnv } from "../skills/skillsPort";
-import { ChatRow, DetailHead, InboxThread } from "./InboxThread";
-import {
-  taskKey,
-  TaskPane,
-  TaskRows,
-  useInboxTasks,
-  useSpaceName,
-} from "./InboxTasks";
+import { type SeatCore, seatWaits } from "./InboxSeat";
+import { DetailHead, InboxThread } from "./InboxThread";
+import { taskKey, TaskPane, TaskRows } from "./InboxTasks";
 import { InColumn } from "../menu/ListColumn";
 import { RowsLoading } from "../components/Loading";
 import { message } from "../lib/message";
 import type { Word } from "../messages.en";
-import { nameOf } from "../lib/names";
-import { OwnerAsk } from "./OwnerAsk";
 import {
   NO_ORGANIZATIONS,
   tagNames,
-  useTags,
   type OrganizationNames,
 } from "./organizationTags";
 import { type Registration, type SeatView } from "../core/registeredBots";
-import { answeredInTime, type InboxNotices, TASK_CHANGED } from "../core/tasks";
-import { SiteAddressNotice, waits } from "./SiteAddress";
-import { useOwnLock } from "../cowork/useOwnLock";
+import { answeredInTime } from "../core/tasks";
 import type * as document from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type { SeatLink } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
-import { usePolled } from "../lib/usePolled";
-import {
-  needsYou,
-  type Notice,
-  type NoticeFrom,
-  noticeKey,
-  noticeSender,
-  type Thread,
-  threadsOf,
-} from "./inboxNotices";
-import { Answer, OrgMailRead } from "./Letters";
+import { needsYou, type Notice, noticeKey, type Thread } from "./inboxNotices";
 import { MessageThreads } from "./MessageThreads";
 import { NewMessage } from "./NewMessage";
 import { NoticeRow } from "./NoticeRow";
 import { OtherInboxes } from "./OtherInboxes";
 import { useHeldNames } from "./useHeldNames";
-import { useOrgMail } from "./useOrgMail";
 import { useSenders } from "./useSenders";
-import { useWaitingReads } from "./useWaitingReads";
-
-// Without a read of the registrations no bot is an organization's.
-const noRegistrations = async (): Promise<Registration[]> => [];
-const noSeats = async (): Promise<SeatView[]> => [];
-const noApplications = async (): ReturnType<typeof readApplications> => ({
-  list: [],
-});
-
-// Without a read of the organizations' mail there is none.
-const noOrgMail = async (): Promise<OrgMailPage> => ({ mail: [] });
+import { useInboxReads } from "./useInboxReads";
+import { useNoticeFrom } from "./useNoticeFrom";
+import { NoticePane } from "./NoticePane";
 
 type Tab = "tasks" | "notifications";
-
-// Where no presence is read, no face says how its party stands.
-const noPresence: Pick<Core, "presence"> = { presence: async () => [] };
 
 // Whether a task counts in the person's number, as garam's `counts.yours`
 // does: their turn, not put off, and not one they gave themselves, have
@@ -116,9 +58,6 @@ const counted = (task: document.Task) =>
   (task.questions > 0 ||
     task.status !== "planned" ||
     task.requestedBy.id !== task.assignee.id);
-
-// Without tasks there are no notices of a page.
-const noNotices = async (): Promise<InboxNotices | undefined> => undefined;
 
 // The Inbox: the tasks that name the person, and notifications, what
 // needs the owner pinned on top, with the messages under them, one
@@ -137,15 +76,15 @@ function InboxOf({
   composing = false,
   setComposing = () => {},
   openChat,
-  orgMail = noOrgMail,
-  olderOrgMail = noOrgMail,
+  orgMail,
+  olderOrgMail,
   orgMailOf,
   seats,
   keeper,
   linked,
   onLinked,
   review = false,
-  registrations = noRegistrations,
+  registrations,
   cowork,
   account,
   openCowork,
@@ -194,143 +133,60 @@ function InboxOf({
   openChat?: (participant: string, message: string) => void;
 }) {
   const t = useT();
-  const participants = usePolled(core.participants).data;
-  const names = nameOf(participants);
-  const bots = useMemo(
-    () => participants?.filter((one) => one.kind === Kind.KindBot) ?? [],
-    [participants],
-  );
-  const isBot = (id: string) => bots.some((one) => one.id === id);
   // Whose Inbox is shown: the owner's, or a bot's.
   const [box, setBox] = useHanded<string>("inbox.box", OWNER);
   const mine = box === OWNER;
-  const read = useCallback(() => core.exchanged(box), [core, box]);
-  const { data: mails, failure, refresh } = usePolled(read);
+  const inbox = useInboxReads({
+    core,
+    box,
+    organizations,
+    keeper,
+    account,
+    cowork,
+    seats,
+    orgMail,
+    olderOrgMail,
+    orgMailOf,
+    registrations,
+  });
   const {
-    held,
+    participants,
+    names,
+    bots,
+    isBot,
+    mails,
+    failure,
+    refresh,
     heldTasks,
     heldComments,
-    addresses,
-    grants,
-    asks,
-    cards,
     orgCards,
-    cardPort,
-  } = useWaitingReads(core);
+    seatsRead,
+    calls,
+    skillsEnv,
+    alone,
+    heldMails,
+    nextToken,
+    olderFailure,
+    showOlder,
+    reread,
+    tags,
+    registered,
+    ownBots,
+    connectorName,
+    tasks,
+    lock,
+    pageNotices,
+    threads,
+    notices,
+    failedOrgs,
+    partial,
+    reads,
+    standingOf,
+    readFailure,
+    noticesRead,
+  } = inbox;
   // What came of the last decision of a held task or comment.
   const [taskSaid, setTaskSaid] = useState<string>();
-  const chats = usePolled(useCallback(() => core.conversations(OWNER), [core]));
-  const connectors = usePolled(core.connectors).data;
-  const orgMailRead = usePolled(orgMail);
-  const seatsRead = usePolled(seats ? seats.seats : noSeats);
-  const keptOrgs = [...organizations.keys()].join(" ");
-  const applications = usePolled(
-    useCallback(
-      () =>
-        keeper
-          ? readApplications(
-              keeper,
-              account ?? "",
-              keptOrgs ? keptOrgs.split(" ") : [],
-            )
-          : noApplications(),
-      [keeper, keptOrgs, account],
-    ),
-  );
-  const seatsEnv = useSeatsEnv();
-  const seatPort = useMemo(
-    () => keeper && seatsPort(keeper, account),
-    [keeper, account],
-  );
-  const calls = cowork?.tasks;
-  const skillsEnv = useSkillsEnv();
-  const seatSkills = useMemo(
-    () =>
-      cowork?.skills && account
-        ? seatSkillsPort(cowork.skills, account)
-        : undefined,
-    [cowork, account],
-  );
-  const alone = useOrgsAlone(
-    useCallback(
-      async (org: string): Promise<OrgPart> => {
-        // A part that fails leaves its list's line standing.
-        const [lists, mail] = await Promise.all([
-          calls && answeredInTime(calls.ofOrg(org)).catch(() => undefined),
-          orgMailOf && answeredInTime(orgMailOf(org)).catch(() => undefined),
-        ]);
-        return { ...lists, mail };
-      },
-      [calls, orgMailOf],
-    ),
-  );
-  const orgMails = {
-    ...orgMailRead,
-    data: filled(
-      orgMailRead.data,
-      alone.parts.map((one) => one.mail),
-      "mail",
-      latestMail,
-    ),
-  };
-  const { heldMails, nextToken, olderReads, olderFailure, showOlder, reread } =
-    useOrgMail(orgMails.data, olderOrgMail);
-  const tags = useTags(core.mailOrganizations);
-  const registered = usePolled(registrations).data;
-  // The bots that are not an organization's, which a seat's bot may be
-  // shown as one with.
-  const ownBots = bots.filter(
-    (one) => !registered?.some((of) => of.bot === one.id),
-  );
-  const connectorName = (id: string) =>
-    connectors?.find((one) => one.id === id)?.name ?? id;
-  const tasksRead = useInboxTasks(
-    calls,
-    cowork,
-    alone.parts.flatMap((one) => one.tasks?.tasks ?? []),
-  );
-  const tasks = {
-    ...tasksRead,
-    open: {
-      ...tasksRead.open,
-      data: filledTasks(
-        tasksRead.open.data,
-        alone.parts.map((one) => one.tasks),
-        latestMove,
-      ),
-    },
-    done: {
-      ...tasksRead.done,
-      data: filledTasks(
-        tasksRead.done.data,
-        alone.parts.map((one) => one.done),
-        latestDone,
-      ),
-    },
-  };
-  const lock = useOwnLock(cowork);
-  const noticesRaw = usePolled(
-    useCallback(() => (calls ? calls.notices() : noNotices()), [calls]),
-  );
-  const pageNotices = {
-    ...noticesRaw,
-    data: filled(
-      noticesRaw.data,
-      alone.parts.map((one) => one.notices),
-      "notices",
-      latestNotice,
-    ),
-  };
-  useKept(
-    alone.keep,
-    joinReads(
-      tasksRead.open.data?.orgs,
-      tasksRead.done.data?.orgs,
-      noticesRaw.data?.orgs,
-      orgMailRead.data?.orgs,
-    ),
-  );
-  const spaceName = useSpaceName();
   const [tab, setTab] = useHanded<Tab>(
     "inbox.tab",
     calls && !review ? "tasks" : "notifications",
@@ -350,52 +206,6 @@ function InboxOf({
     [],
   );
 
-  const threads = useMemo(() => threadsOf(mails ?? [], box), [mails, box]);
-  const notices: Notice[] = mine
-    ? [
-        ...(asks.data ?? []).map((one) => ({ ask: one })),
-        ...[...(cards.data ?? []), ...(orgCards.data ?? [])]
-          .filter(waitsInInbox)
-          .map((one) => ({ card: one })),
-        ...(grants.data ?? []).map((one) => ({ grant: one })),
-        ...(held.data ?? []).map((one) => ({ held: one })),
-        ...(heldTasks.data ?? []).map((one) => ({ heldTask: one })),
-        ...(heldComments.data ?? []).map((one) => ({ heldComment: one })),
-        ...(addresses.data ?? [])
-          .filter(waits)
-          .map((one) => ({ address: one })),
-        ...(seatsRead.data ?? [])
-          .filter(seatWaits)
-          .map((one) => ({ seat: one })),
-        ...(seatSkills
-          ? (seatsRead.data ?? [])
-              .filter((one) => one.skillsWaiting > 0)
-              .map((one) => ({ skills: one }))
-          : []),
-        ...(applications.data?.list ?? []).map((one) => ({
-          application: one,
-        })),
-        // A bot's answer in Chat: the chat's last word is the bot's.
-        ...(chats.data ?? [])
-          .filter((one) => isBot(one.with) && one.last.sender === one.with)
-          .map((one) => ({ answer: one })),
-        ...(pageNotices.data?.notices ?? []).map((one) => ({ cowork: one })),
-        ...heldMails.map((one) => ({ orgMail: one })),
-      ]
-    : [];
-  const reads = joinReads(
-    tasks.open.data?.orgs,
-    tasks.done.data?.orgs,
-    pageNotices.data?.orgs,
-    orgMails.data?.orgs,
-    olderReads,
-  );
-  const failedOrgs = reads.filter(unreadOrg);
-  // Something is missing, so no count is shown as the whole of it.
-  const partial =
-    failedOrgs.length > 0 ||
-    !!tasks.open.data?.orgsUnread ||
-    !!pageNotices.data?.orgsUnread;
   const orgsOfTasks = tasks.open.data?.tasks ?? [];
   // The organizations to narrow to: those garam names, or those of
   // what is listed where it names none.
@@ -431,30 +241,6 @@ function InboxOf({
           },
         }
       : list;
-  // How the members and bots of each organization listed stand.
-  const presence = useOrgPresence(
-    core.presence ? (core as Pick<Core, "presence">) : noPresence,
-    [
-      ...new Set([
-        ...(tasks.open.data?.tasks ?? []).map((one) => one.org),
-        ...notices.map((one) => ("cowork" in one ? one.cowork.org : undefined)),
-      ]),
-    ]
-      .filter(Boolean)
-      .sort()
-      .join(" "),
-    ORG_REFRESH_MS,
-  );
-  // Only what was reported is said: one nothing is known of has no
-  // status. With no organization named, any of those read may say it.
-  const standingOf = (org: string | undefined, who: string) => {
-    if (org) return presence.get(org)?.get(who)?.status;
-    for (const read of presence.values()) {
-      const said = read.get(who)?.status;
-      if (said) return said;
-    }
-    return undefined;
-  };
   const listedTasks = {
     ...tasks,
     narrowed: !!only,
@@ -490,79 +276,22 @@ function InboxOf({
     isBot,
   });
 
-  const {
-    nameHeld,
-    hasLeft,
-    noName,
-    toName,
-    mentioned,
-    unmentionable,
-    spaceOf,
-  } = useHeldNames({
+  const heldNames = useHeldNames({
     cowork,
     registered,
     participants,
     heldTasks: heldTasks.data,
     heldComments: heldComments.data,
   });
+  const { noName, toName, mentioned } = heldNames;
 
-  const noticeFrom = (one: Notice): NoticeFrom => {
-    const id = noticeSender(one);
-    if ("cowork" in one) {
-      const { by } = one.cowork;
-      const name = by.name || t("inbox.unknownSender");
-      return {
-        sender: name,
-        organization: spaceName(one.cowork),
-        note: undefined,
-        avatar: (
-          <PartyFace status={standingOf(one.cowork.org, by.id)} bot={by.bot}>
-            <Avatar id={id} bot={by.bot} name={name} look={by.look} />
-          </PartyFace>
-        ),
-      };
-    }
-    if ("address" in one)
-      return {
-        sender: id,
-        organization: undefined,
-        note: undefined,
-        avatar: <Avatar id={id} bot={false} name={id} />,
-      };
-    // A cluster bot is named by the platform, which lists its cards.
-    if ("card" in one && one.card.org) {
-      const name = one.card.botName || names(id);
-      return {
-        sender: name,
-        organization: one.card.orgName || one.card.org,
-        note: undefined,
-        avatar: <Avatar id={id} bot name={name} />,
-      };
-    }
-    if ("seat" in one || "skills" in one || "application" in one) {
-      const name = organizations.get(id) ?? id;
-      return {
-        sender: name,
-        organization: undefined,
-        note: undefined,
-        avatar: <Avatar id={id} bot={false} name={name} />,
-      };
-    }
-    const who: ReturnType<typeof from> =
-      "orgMail" in one
-        ? {
-            sender: one.orgMail.senderName,
-            organization: one.orgMail.organizationName,
-          }
-        : from(id, "answer" in one ? one.answer.last.id : undefined);
-    const name = who.sender ?? who.organization ?? "?";
-    const avatar = (
-      <PartyFace status={standingOf(undefined, id)} bot={isBot(id)}>
-        <Avatar id={id} bot={isBot(id)} name={name} />
-      </PartyFace>
-    );
-    return { ...who, avatar };
-  };
+  const noticeFrom = useNoticeFrom({
+    organizations,
+    names,
+    isBot,
+    from,
+    standingOf,
+  });
   const threadHead = (of: Thread) => {
     const received = [...of.mails].reverse().find((one) => one.sender !== box);
     const who = from(
@@ -743,45 +472,7 @@ function InboxOf({
   const unread = tasks.open.data?.orgsUnread || tasks.done.data?.orgsUnread;
   const task =
     found ?? (unread && seen && selected === taskKey(seen) ? seen : undefined);
-  const applicationsFailure =
-    applications.failure ??
-    (applications.data?.failure === undefined
-      ? undefined
-      : message(applications.data.failure, t));
-  const readFailure =
-    failure ??
-    (mine
-      ? (tasks.open.failure ??
-        tasks.done.failure ??
-        pageNotices.failure ??
-        asks.failure ??
-        cards.failure ??
-        held.failure ??
-        heldTasks.failure ??
-        heldComments.failure ??
-        addresses.failure ??
-        grants.failure ??
-        chats.failure ??
-        orgMails.failure ??
-        seatsRead.failure ??
-        applicationsFailure)
-      : undefined);
   const shown: Tab = mine ? tab : "notifications";
-  const noticesRead = !!(
-    asks.data &&
-    cards.data &&
-    grants.data &&
-    held.data &&
-    heldTasks.data &&
-    heldComments.data &&
-    addresses.data &&
-    chats.data &&
-    orgMails.data &&
-    // Seats that cannot be read hold back nothing else.
-    (seatsRead.data || seatsRead.failure) &&
-    (applications.data || applications.failure) &&
-    (!calls || pageNotices.data)
-  );
   // A list not yet read has no number: its none is not known.
   const tabOf = (key: Tab, label: string, count: number, read: boolean) => ({
     key,
@@ -1105,217 +796,25 @@ function InboxOf({
                 : undefined
             }
           />
-        ) : notice && "card" in notice ? (
-          <div className="flex h-full min-h-0 flex-col">
-            <InboxCardPane
-              key={notice.card.id}
-              card={notice.card}
-              bot={noticeFrom(notice).sender ?? names(notice.card.bot)}
-              avatar={noticeFrom(notice).avatar}
-              organization={noticeFrom(notice).organization}
-              port={cardPort}
-              openChat={() => openChat?.(notice.card.bot, "")}
-            />
-          </div>
         ) : notice ? (
-          <div className="flex h-full min-h-0 flex-col">
-            <DetailHead
-              avatar={noticeFrom(notice).avatar}
-              name={
-                noticeFrom(notice).sender ??
-                noticeFrom(notice).organization ??
-                ""
-              }
-              organization={
-                noticeFrom(notice).sender
-                  ? noticeFrom(notice).organization
-                  : undefined
-              }
-              note={noticeFrom(notice).note}
-            />
-            <InboxReading>
-              {"ask" in notice && (
-                <OwnerAsk
-                  key={notice.ask.id}
-                  core={core}
-                  ask={notice.ask}
-                  name={names(notice.ask.bot)}
-                  done={asks.refresh}
-                  reply={openChat && ((bot) => openChat(bot, ""))}
-                />
-              )}
-              {"grant" in notice && (
-                <GrantAsk
-                  key={notice.grant.id}
-                  core={core}
-                  request={notice.grant}
-                  title={grantAsk(notice.grant, names, connectorName, t)}
-                  done={grants.refresh}
-                />
-              )}
-              {"held" in notice && (
-                <HeldMessage
-                  key={notice.held.id}
-                  core={core}
-                  held={notice.held}
-                  names={names}
-                  done={held.refresh}
-                  leave={() => setSelected(undefined)}
-                />
-              )}
-              {"heldTask" in notice && (
-                <HeldTaskRequest
-                  key={notice.heldTask.id}
-                  core={core}
-                  held={notice.heldTask}
-                  bot={names(notice.heldTask.bot)}
-                  to={toName(notice.heldTask)}
-                  noName={noName(
-                    notice.heldTask.organization,
-                    notice.heldTask.to,
-                  )}
-                  left={hasLeft(
-                    notice.heldTask.organization,
-                    notice.heldTask.to,
-                  )}
-                  said={setTaskSaid}
-                  done={heldTasks.refresh}
-                  leave={() => setSelected(undefined)}
-                />
-              )}
-              {"heldComment" in notice && (
-                <HeldCommentRequest
-                  key={notice.heldComment.id}
-                  core={core}
-                  comments={cowork?.comments}
-                  space={spaceOf(notice.heldComment)}
-                  held={notice.heldComment}
-                  bot={names(notice.heldComment.bot)}
-                  to={mentioned(notice.heldComment)}
-                  unsendable={unmentionable(notice.heldComment)}
-                  mention={(id) =>
-                    nameHeld(notice.heldComment.organization, id) ??
-                    noName(notice.heldComment.organization, id)
-                  }
-                  said={setTaskSaid}
-                  done={heldComments.refresh}
-                  leave={() => setSelected(undefined)}
-                />
-              )}
-              {"address" in notice && (
-                <SiteAddressNotice
-                  key={notice.address.host}
-                  core={core}
-                  one={notice.address}
-                  head="h1"
-                  done={addresses.refresh}
-                />
-              )}
-              {"orgMail" in notice && <OrgMailRead mail={notice.orgMail} />}
-              {"application" in notice && seatPort && (
-                <SeatApplication
-                  key={noticeKey(notice)}
-                  env={seatsEnv}
-                  port={seatPort}
-                  org={notice.application.org}
-                  organization={
-                    organizations.get(notice.application.org) ??
-                    notice.application.org
-                  }
-                  seat={notice.application.seat}
-                  done={() => {
-                    applications.refresh();
-                    dispatchEvent(new Event(SEATS_CHANGED));
-                  }}
-                />
-              )}
-              {"seat" in notice && seats && (
-                <InboxSeat
-                  key={seatKey(notice.seat)}
-                  core={seats}
-                  seat={notice.seat}
-                  organization={
-                    organizations.get(notice.seat.organization) ??
-                    notice.seat.organization
-                  }
-                  bots={ownBots}
-                  addAccount={openAccounts}
-                  done={() => {
-                    seatsRead.refresh();
-                    dispatchEvent(new Event(SEATS_CHANGED));
-                    // The count beside the menu is read again with it.
-                    dispatchEvent(new Event(TASK_CHANGED));
-                  }}
-                />
-              )}
-              {"skills" in notice && seatSkills && (
-                <SkillsProvider env={skillsEnv}>
-                  <SeatSkills
-                    key={noticeKey(notice)}
-                    port={seatSkills}
-                    org={notice.skills.organization}
-                    seat={notice.skills.id}
-                    bot={botAt(notice.skills)}
-                    done={() => {
-                      seatsRead.refresh();
-                      dispatchEvent(new Event(SEATS_CHANGED));
-                      // The count beside the menu is read again with
-                      // it.
-                      dispatchEvent(new Event(TASK_CHANGED));
-                    }}
-                  />
-                </SkillsProvider>
-              )}
-              {"answer" in notice && <Answer last={notice.answer.last} />}
-              {"cowork" in notice && (
-                <>
-                  <h1 className="screen-title wrap-anywhere">
-                    {notice.cowork.title || t("inbox.untitled")}
-                  </h1>
-                  {openCowork && notice.cowork.page && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="self-start"
-                      onClick={() => {
-                        if (notice.cowork.thread) openConversation(notice);
-                        else
-                          openCowork(
-                            notice.cowork.org ?? "",
-                            notice.cowork.page ?? "",
-                          );
-                      }}
-                    >
-                      {t("inbox.openInCowork")}
-                    </Button>
-                  )}
-                  {notice.cowork.share && (
-                    <p className="text-sm text-muted-foreground">
-                      {t("inbox.sharedElsewhere")}
-                    </p>
-                  )}
-                  {unopened && (
-                    <p role="alert" className="text-xs text-danger">
-                      {unopened}
-                    </p>
-                  )}
-                </>
-              )}
-              {"answer" in notice && openChat && (
-                <ChatRow
-                  name={names(notice.answer.with)}
-                  open={() =>
-                    openChat(notice.answer.with, notice.answer.last.id)
-                  }
-                />
-              )}
-              {"answer" in notice && (
-                <p className="text-xs text-muted-foreground">
-                  {t("inbox.pointsThere")}
-                </p>
-              )}
-            </InboxReading>
-          </div>
+          <NoticePane
+            notice={notice}
+            core={core}
+            inbox={inbox}
+            heldNames={heldNames}
+            shownAs={noticeFrom(notice)}
+            cowork={cowork}
+            seats={seats}
+            organizations={organizations}
+            openChat={openChat}
+            openCowork={openCowork}
+            openAccounts={openAccounts}
+            botAt={botAt}
+            openConversation={openConversation}
+            unopened={unopened}
+            said={setTaskSaid}
+            leave={() => setSelected(undefined)}
+          />
         ) : nothing ? null : (
           <InboxChoose
             line={t(shown === "tasks" ? "inbox.chooseTask" : "inbox.choose")}

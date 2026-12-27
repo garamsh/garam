@@ -1,11 +1,13 @@
 # Remote devices
 
-How an owner talks with the bots of their PC from another PC's app and
-from the phone app.
+How an owner talks with the bots of their PC from another PC's app, from
+the phone app and from a browser they approved.
 
-**Nothing here is built.** It is the direction
+**Nothing here is built.** It is the direction these two give:
 [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
-gives. Today the bots of a PC are talked to in the app on that PC.
+and, for the browser and for bots without isolation,
+[ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md).
+Today the bots of a PC are talked to in the app on that PC.
 
 ## Current decisions
 
@@ -37,8 +39,28 @@ gives. Today the bots of a PC are talked to in the app on that PC.
   bots do come from the PC's Inbox and states, sealed, and an
   organization's from garam. A question is answered there, and the first
   answer stands. No list of it is kept elsewhere.
+  With a PC off, the number of what waits is shown with the time it was
+  read.
 - **A push says nothing of what was said.** The phone opens the words
-  itself, once its owner turned that on.
+  itself, once its owner turned that on. It is answered from the
+  notification after unlocking, but for a message a bot wants to send.
+- **The phone's app lock is on from the first start.** A phone without a
+  screen lock cannot be approved.
+- **A browser is a device of a weaker kind.** A phone or a PC approves
+  it. It approves nobody, reads only PCs where "Use on the web" is on,
+  and is released after 30 days without use, which each host counts, or
+  as its web session ends. Its keys cannot be exported by a script. It
+  is served in small amounts and only while its page is open.
+- **The browser's page has an origin of its own** and loads nothing from
+  outside. Its code still comes from garam's server, so the web does not
+  say that garam cannot read the chats.
+- **A bot without isolation is known at its PC alone.** The host tells
+  no device of it, answers a request that names it as one for a bot that
+  never was, and withdraws its chats from the devices as isolation is
+  turned off. garam's record of it is deleted. Isolation is turned off
+  and on at that PC alone.
+- **A PC takes from another of the owner's PCs one thing,** a letter for
+  a bot's Inbox.
 - **The owner's personal bots are reached first,** and no bot with a
   seat in an organization.
 - **A PC with remote use on tells garam no names of its bots' works,**
@@ -53,6 +75,11 @@ device, repair no copy and recover no chat. In exchange the owner need
 not trust it with their words. The protocols compared, what garam sees,
 the data missing today and the order of the work are in
 [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md).
+
+A page is given by the server it should be protected from, and no way in
+released browsers closes that. What bounds it, what a hostile page can
+do and what a PC tells garam of a bot are in
+[ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md).
 
 ## Open questions
 

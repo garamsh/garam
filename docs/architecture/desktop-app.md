@@ -1579,6 +1579,9 @@ account's places and bots are is the platform's.
   — accepted, not built: the app as the
   host of the owner's other devices, or as one of them
   ([remote-devices.md](./remote-devices.md))
+- [ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)
+  — accepted, not built: "Use on the web" in Settings, and a bot without
+  isolation that no other device is told of
 - [0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)
   — a web page opens a seat request by a garam address that only moves
   the screen; the app is one to a session bus; accepted

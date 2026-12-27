@@ -12,7 +12,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.51.0"
+const SpecRelease = "0.53.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -282,6 +282,9 @@ const (
 	ReasonEngineManaged   = "engineManaged"
 	// ReasonEngineNotConfined is that of a confined Bot whose engine confines none. Since 0.36.0.
 	ReasonEngineNotConfined = "engineNotConfined"
+	// ReasonNoSandbox is that of a message for a sandbox alone whose Bot's workspace has none (MSG-17).
+	// Since 0.53.0.
+	ReasonNoSandbox = "noSandbox"
 )
 
 // The auth kinds of a Bot (OBJ-9). The enumeration is open (VER-5).

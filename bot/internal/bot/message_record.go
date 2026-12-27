@@ -43,6 +43,10 @@ type MessageRecord struct {
 	Earlier string `json:"earlier,omitempty"`
 	// ConversationStarted is set where Conversation began with the message's task.
 	ConversationStarted bool `json:"conversationStarted,omitempty"`
+	// SandboxOnly is set where the message's task runs in no workspace without a sandbox (MSG-17).
+	SandboxOnly bool `json:"sandboxOnly,omitempty"`
+	// NoSandbox is set where the message ended for SandboxOnly.
+	NoSandbox bool `json:"noSandbox,omitempty"`
 	// LoginEnded is set where the end of its engine's login cut the task short after it called a tool.
 	LoginEnded bool `json:"loginEnded,omitempty"`
 	// MovedTo is the engine account the Bot had gone on to by itself when the message's task ran (MSG-13).
@@ -113,6 +117,11 @@ func (r *MessageRecords) Create(id string, givenAt time.Time) error {
 // AsksSuggestion records that the client of the message id asked for a suggestion.
 func (r *MessageRecords) AsksSuggestion(id string) error {
 	return r.change(id, func(record *MessageRecord) { record.Suggest = true })
+}
+
+// ForSandboxAlone records that the task of the message id runs in no workspace without a sandbox.
+func (r *MessageRecords) ForSandboxAlone(id string) error {
+	return r.change(id, func(record *MessageRecord) { record.SandboxOnly = true })
 }
 
 // TurnOf records that the message id is a turn of conversation, before which earlier was said.
@@ -219,6 +228,15 @@ func (r *MessageRecords) setAside(id string, why error) (MessageRecord, error) {
 // of it. An id with no record, a message no daemon gave, is left without one, and a record already done is left
 // as it is.
 func (r *MessageRecords) Finish(id string, outcome agent.Outcome, result string, doneAt time.Time) error {
+	return r.finish(id, outcome, result, doneAt, false)
+}
+
+// FinishNoSandbox is Finish of a message for a sandbox alone whose Bot's workspace has none.
+func (r *MessageRecords) FinishNoSandbox(id string, doneAt time.Time) error {
+	return r.finish(id, agent.OutcomeFailed, "", doneAt, true)
+}
+
+func (r *MessageRecords) finish(id string, outcome agent.Outcome, result string, doneAt time.Time, noSandbox bool) error {
 	record, err := r.Get(id)
 	if errors.Is(err, ErrNoMessage) {
 		return r.noteTold(r.RunsOf(id)...)
@@ -227,6 +245,7 @@ func (r *MessageRecords) Finish(id string, outcome agent.Outcome, result string,
 		return err
 	}
 	record.Outcome, record.Result, record.DoneAt = outcome, cut(result), &doneAt
+	record.NoSandbox = noSandbox
 	record.Retry, record.Said, record.Earlier = "", "", ""
 	if err := r.replace(record); err != nil {
 		return fmt.Errorf("keep the result of the message %s: %w", id, err)

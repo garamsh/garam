@@ -1,6 +1,8 @@
 package daemon
 
 import (
+	"context"
+	"fmt"
 	"maps"
 	"runtime/debug"
 	"slices"
@@ -36,10 +38,37 @@ func (s *service) placeLocked() v1alpha1.Place {
 	for _, name := range slices.Sorted(maps.Keys(s.providers)) {
 		providers = append(providers, s.providers[name])
 	}
+	var memory *v1alpha1.BotsMemory
+	if s.opts.BotsMemory != nil {
+		memory = s.opts.BotsMemory.BotsMemory()
+	}
 	return v1alpha1.Place{
 		ID: s.placeID, Kind: s.opts.Kind, Namespace: s.opts.Namespace,
 		Providers: providers, Host: s.host, DeveloperMode: s.opts.UnsandboxedProvider != "",
+		BotsMemory: memory,
 	}
+}
+
+// SetBotsMemory sets the limit of all Bots' memory together (PLACE-4).
+func (s *service) SetBotsMemory(ctx context.Context, limit uint64) error {
+	var memory *v1alpha1.BotsMemory
+	if s.opts.BotsMemory != nil {
+		memory = s.opts.BotsMemory.BotsMemory()
+	}
+	if memory == nil {
+		return fmt.Errorf("%w: this place holds its bots to no limit of memory together", ErrNotFound)
+	}
+	if limit != 0 && (limit < memory.MinBytes || limit > memory.MaxBytes) {
+		return fmt.Errorf("%w: limitBytes is from %d to %d", ErrInvalidRequest, memory.MinBytes, memory.MaxBytes)
+	}
+	// The change is not left half made where the client goes.
+	if err := s.opts.BotsMemory.SetBotsMemory(context.WithoutCancel(ctx), limit); err != nil {
+		return fmt.Errorf("%w: %w", ErrNotKept, err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.changed(v1alpha1.ChangePlace, v1alpha1.ChangePlace)
+	return nil
 }
 
 func (s *service) SetHost(state, instance, message string) {

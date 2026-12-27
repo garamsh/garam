@@ -211,6 +211,23 @@ export const en = {
     "The service is older than this app. Update the garam bot service.",
   "advanced.daemonNewer": "This app is older than the service. Update garam.",
   "advanced.daemonRefresh": "Read again",
+  "advanced.botsMemory": "Memory limit of all bots",
+  "advanced.botsMemoryDetail":
+    "The memory bots use together. A lower limit than what is in use takes hold as the use falls.",
+  "advanced.botsMemorySize": "{size} GiB",
+  "advanced.botsMemoryDefault": "{size} (default)",
+  "advanced.botsMemoryFailed": "The limit was not changed: {reason}",
+  "advanced.unlimitedNoRunnerUnit":
+    "This PC does not let garam limit bots: their work has no unit of its own.",
+  "advanced.unlimitedNotDelegated":
+    "This PC does not let garam limit bots: their units are given no control group.",
+  "advanced.unlimitedNoMemoryController":
+    "This PC does not let garam limit bots: your services have no memory controller.",
+  "advanced.unlimitedNotInBotsSlice":
+    "All bots together have no limit: their units stand outside garam’s slice.",
+  "advanced.unlimitedRefused":
+    "Some limits are not set: the system did not take them.",
+  "advanced.unlimitedOther": "This PC does not let garam limit bots: {reason}",
   "advanced.developer": "Developer mode",
   "advanced.developerOn":
     "Developer mode is on: bots’ work runs with no sandbox.",

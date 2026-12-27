@@ -27,6 +27,7 @@ export function Advanced({
     | "daemonStatus"
     | "participants"
     | "startService"
+    | "setBotsMemory"
     | "setDeveloperMode"
     | "leftFolders"
     | "leftFolderSize"

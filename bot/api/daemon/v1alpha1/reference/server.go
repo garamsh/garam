@@ -91,6 +91,8 @@ type Server struct {
 	accounts []v1alpha1.Account
 	// switching is whether a Bot goes on with another account at a limit (ACCT-11).
 	switching v1alpha1.AccountSwitching
+	// botsMemory is the limit of all Bots' memory together (PLACE-4).
+	botsMemory v1alpha1.BotsMemory
 	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
 	messages map[string]map[string]*v1alpha1.Message
 	// steps holds each message's steps, by Bot and message, which a restart keeps (STEPS-5).
@@ -141,6 +143,7 @@ func New(opts Options) *Server {
 	}
 	s := &Server{
 		switching:  v1alpha1.AccountSwitching{Claude: v1alpha1.ClaudeOn},
+		botsMemory: v1alpha1.BotsMemory{LimitBytes: 16 << 30, DefaultBytes: 16 << 30, MinBytes: 1 << 30, MaxBytes: 32 << 30},
 		opts:       opts,
 		placeID:    newUUID(),
 		objects:    map[string]*object{},
@@ -284,6 +287,7 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/accounts/{harness}/records", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listLeftRecords)})
 	route(p+"/accounts/{harness}/order", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountOrder)})
 	route(p+"/accounts/{harness}/in-use", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountInUse)})
+	route(p+"/place/memory", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putBotsMemory)})
 	route(p+"/account-switching", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.getAccountSwitching), http.MethodPut: ownerOnly(owners, s.putAccountSwitching)})
 	route(p+"/accounts/{harness}/{id}", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountLabel), http.MethodDelete: ownerOnly(owners, s.deleteAccount)})
 	route(p+"/credentials/jwks", map[string]http.HandlerFunc{http.MethodGet: s.jwks})
@@ -329,7 +333,7 @@ func (s *Server) versions(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) placeLocked() v1alpha1.Place {
 	return v1alpha1.Place{
 		ID: s.placeID, Kind: s.opts.Kind, Namespace: s.opts.Namespace,
-		Providers: []v1alpha1.Provider{}, Host: s.host,
+		Providers: []v1alpha1.Provider{}, Host: s.host, BotsMemory: new(s.botsMemory),
 	}
 }
 
@@ -337,6 +341,37 @@ func (s *Server) place(w http.ResponseWriter, _ *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	answer(w, http.StatusOK, s.placeLocked())
+}
+
+// putBotsMemory sets the limit of all Bots' memory together (PLACE-4).
+func (s *Server) putBotsMemory(w http.ResponseWriter, r *http.Request) {
+	var body v1alpha1.BotsMemoryWrite
+	if err := decode(r, &body); err != nil {
+		failWith(w, err)
+		return
+	}
+	if err := s.setBotsMemory(body.LimitBytes); err != nil {
+		failWith(w, err)
+		return
+	}
+	s.place(w, r)
+}
+
+func (s *Server) setBotsMemory(limit *uint64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := &s.botsMemory
+	switch {
+	case limit == nil:
+		return refuse(http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "limitBytes is required")
+	case *limit == 0:
+		m.LimitBytes = m.DefaultBytes
+	case *limit < m.MinBytes || *limit > m.MaxBytes:
+		return refuse(http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "limitBytes is from %d to %d", m.MinBytes, m.MaxBytes)
+	default:
+		m.LimitBytes = *limit
+	}
+	return nil
 }
 
 // entry is an object's answer (OBJ-1). s.mu is held.

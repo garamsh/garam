@@ -96,6 +96,10 @@ func NewPlaceService(client *place.Client, personal personalRecord,
 // socket counts as not answering.
 const listWait = 5 * time.Second
 
+// limitWait is how long the daemon has to set a limit, which asks the
+// service manager twice.
+const limitWait = 30 * time.Second
+
 // ListingState says what reading the place came to.
 type ListingState string
 
@@ -180,6 +184,14 @@ type DaemonStatus struct {
 	// DaemonOlder says the daemon, not the app, is behind, where State
 	// is unsupported.
 	DaemonOlder bool `json:"daemonOlder"`
+}
+
+// SetBotsMemory sets the limit of all bots' memory together, 0 being
+// the PC's own number again.
+func (s *PlaceService) SetBotsMemory(ctx context.Context, limit uint64) error {
+	ctx, cancel := context.WithTimeout(ctx, limitWait)
+	defer cancel()
+	return s.client.SetBotsMemory(ctx, limit)
 }
 
 // Daemon reads what the PC's daemon says of itself.

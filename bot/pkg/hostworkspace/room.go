@@ -64,9 +64,9 @@ type RoomReadings struct {
 // tool starts: it admits one that fits beside what the Bots use and what
 // the commands just started have yet to take.
 type Room struct {
-	all, reserve uint64
-	read         RoomReadings
-	log          *slog.Logger
+	limits func() Limits
+	read   RoomReadings
+	log    *slog.Logger
 
 	usualWaits, bigWaits, look time.Duration
 	now                        func() time.Time
@@ -87,10 +87,11 @@ type asking struct {
 	since       time.Time
 }
 
-// NewRoom is the wait for room of a PC held to limits.
-func NewRoom(limits Limits, read RoomReadings, log *slog.Logger) *Room {
+// NewRoom is the wait for room of a PC held to what limits answers,
+// which is asked at each look.
+func NewRoom(limits func() Limits, read RoomReadings, log *slog.Logger) *Room {
 	return &Room{
-		all: limits.All, reserve: limits.Reserve, read: read, log: log,
+		limits: limits, read: read, log: log,
 		usualWaits: usualWaits, bigWaits: bigWaits, look: roomLook, now: time.Now,
 		running: map[*asking]struct{}{},
 	}
@@ -266,16 +267,17 @@ func (r *Room) fits(need uint64) (string, bool) {
 	if err != nil {
 		return "", true
 	}
+	limits := r.limits()
 	var coming uint64
 	for a := range r.running {
 		coming += r.coming(a)
 	}
 	free := uint64(0)
-	if taken := used + coming; taken < r.all {
-		free = r.all - taken
+	if taken := used + coming; taken < limits.All {
+		free = limits.All - taken
 	}
 	pc := uint64(0)
-	if held := coming + r.reserve; held < available {
+	if held := coming + limits.Reserve; held < available {
 		pc = available - held
 	}
 	// The PC keeps more than its reserve; the Bots may use all of theirs.

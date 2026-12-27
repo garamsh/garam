@@ -1,16 +1,27 @@
 package daemon
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/netip"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 )
 
+// BotsMemory is what holds all Bots' memory together. Its BotsMemory answers nil while it holds them to
+// no limit.
+type BotsMemory interface {
+	BotsMemory() *v1alpha1.BotsMemory
+	SetBotsMemory(ctx context.Context, limit uint64) error
+}
+
 // Options configure a Service.
 type Options struct {
+	// BotsMemory holds the limit of all Bots' memory together (PLACE-4), nil where the place has none.
+	BotsMemory BotsMemory
 	// Namespace is the one namespace the place holds, a DNS label; "default" where empty.
 	Namespace string
 	// Kind is the place's kind, v1alpha1.PlacePC, which is also the default where empty.

@@ -60,6 +60,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/versions/discovery-names-v1alpha1", versionsDiscovery)
 	t.Run("server/place/answers-the-place", placeAnswers)
 	t.Run("server/place/answers-developer-mode", sinceDeveloperMode(placeAnswersDeveloperMode))
+	t.Run("server/place/the-owner-sets-the-bots-memory", placeSetsBotsMemory)
 	t.Run("server/objects/put-creates-then-replaces", objectsPutCreatesThenReplaces)
 	t.Run("server/objects/lists-sorted-by-kind-then-name", objectsListSorted)
 	t.Run("server/objects/refuses-a-body-the-path-does-not-name", objectsRefusesPathMismatch)
@@ -1373,6 +1374,35 @@ func sinceDeveloperMode(test func(t *testing.T)) func(*testing.T) {
 		}
 		test(t)
 	}
+}
+
+// placeSetsBotsMemory holds PLACE-4, of a place that limits its Bots together.
+func placeSetsBotsMemory(t *testing.T) {
+	const path = "/place/memory"
+	before := place(t).BotsMemory
+	if before == nil {
+		assert.Equal(t, http.StatusNotFound, putJSON(t, path, v1alpha1.BotsMemoryWrite{LimitBytes: new(uint64(0))}).status)
+		return
+	}
+	t.Cleanup(func() {
+		putJSON(t, path, v1alpha1.BotsMemoryWrite{LimitBytes: &before.LimitBytes})
+	})
+	set := func(limit uint64) uint64 {
+		got := putJSON(t, path, v1alpha1.BotsMemoryWrite{LimitBytes: &limit})
+		require.Equal(t, http.StatusOK, got.status, got.raw)
+		var p v1alpha1.Place
+		got.unmarshal(t, &p)
+		require.NotNil(t, p.BotsMemory)
+		return p.BotsMemory.LimitBytes
+	}
+	assert.Equal(t, before.MinBytes, set(before.MinBytes))
+	assert.Equal(t, before.MinBytes, place(t).BotsMemory.LimitBytes)
+	for _, limit := range []uint64{before.MinBytes - 1, before.MaxBytes + 1} {
+		assert.Equal(t, http.StatusBadRequest, putJSON(t, path, v1alpha1.BotsMemoryWrite{LimitBytes: &limit}).status)
+	}
+	assert.Equal(t, http.StatusBadRequest, putJSON(t, path, map[string]any{}).status)
+	assert.Equal(t, before.MinBytes, place(t).BotsMemory.LimitBytes, "a refused body changes nothing")
+	assert.Equal(t, before.DefaultBytes, set(0))
 }
 
 func placeAnswersDeveloperMode(t *testing.T) {

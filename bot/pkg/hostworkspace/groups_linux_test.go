@@ -145,7 +145,7 @@ func limitedConfig(t *testing.T, limits Limits) (Config, *limitedUnits) {
 	cfg := testConfig(t)
 	u := &limitedUnits{prefix: "garam-test-" + strings.ToLower(rand.Text()[:8]) + "-", names: map[string]string{}}
 	helper, runners, properties := cfg.Helper, cfg.RunnersDir, runnerProperties(t)
-	cfg.Limits = &limits
+	cfg.Limits = fixed(limits)
 	// As the daemon does, on a unit that started.
 	cfg.LimitUnit = func(ctx context.Context, id string, bound Bound) error {
 		u.mu.Lock()
@@ -393,7 +393,7 @@ func TestGroups_WhereNothingIsDividedACommandStaysInTheEnginesGroup(t *testing.T
 	requireSandbox(t)
 	cfg := testConfig(t)
 	limits := smallLimits()
-	cfg.Limits = &limits
+	cfg.Limits = fixed(limits)
 	// A runner that is no unit's, and so not alone in its control group.
 	helper, runners := cfg.Helper, cfg.RunnersDir
 	cfg.StartRunner = func(_ context.Context, id string) error {
@@ -571,7 +571,7 @@ func TestGroups_ARunnerOfBeforeRunsOnAndTheNextStartHasGroups(t *testing.T) {
 	processes := sandboxProcesses(t, runOf(before, "one"))
 	require.NoError(t, before.Close())
 	limits, held := smallLimits(), []string{}
-	cfg.Limits = &limits
+	cfg.Limits = fixed(limits)
 	cfg.LimitUnit = func(_ context.Context, id string, _ Bound) error {
 		held = append(held, id)
 		return nil
@@ -630,7 +630,7 @@ func roomFor(t *testing.T, used *atomic.Uint64) *Provider {
 	t.Helper()
 	limits := roomLimits()
 	cfg, _ := limitedConfig(t, limits)
-	room := NewRoom(limits, RoomReadings{
+	room := NewRoom(fixed(limits), RoomReadings{
 		Used:      func() (uint64, error) { return used.Load(), nil },
 		Available: func() (uint64, error) { return 1 << 40, nil },
 	}, slog.New(slog.DiscardHandler))

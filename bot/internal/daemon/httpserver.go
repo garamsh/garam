@@ -43,6 +43,7 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	p := v1alpha1.Prefix
 	route(v1alpha1.VersionsPath, map[string]http.HandlerFunc{http.MethodGet: h.versions})
 	route(p+"/place", map[string]http.HandlerFunc{http.MethodGet: h.place})
+	route(p+"/place/memory", map[string]http.HandlerFunc{http.MethodPut: h.ownerOnly(owners, h.putBotsMemory)})
 	route(p+"/objects", map[string]http.HandlerFunc{http.MethodGet: h.listObjects})
 	route(p+"/objects/{kind}", map[string]http.HandlerFunc{http.MethodGet: h.listObjects})
 	route(p+"/objects/{kind}/{name}", map[string]http.HandlerFunc{
@@ -807,6 +808,23 @@ func (h *handler) putAccountInUse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.listAccounts(w, r)
+}
+
+// putBotsMemory sets the limit of all Bots' memory together (PLACE-4).
+func (h *handler) putBotsMemory(w http.ResponseWriter, r *http.Request) {
+	var body v1alpha1.BotsMemoryWrite
+	err := decode(r, &body)
+	if err == nil && body.LimitBytes == nil {
+		err = fmt.Errorf("%w: limitBytes is required", ErrInvalidRequest)
+	}
+	if err == nil {
+		err = h.svc.SetBotsMemory(r.Context(), *body.LimitBytes)
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.place(w, r)
 }
 
 func (h *handler) getAccountSwitching(w http.ResponseWriter, _ *http.Request) {

@@ -110,6 +110,17 @@ export interface Activity {
 }
 
 /**
+ * BotsMemory is the limit of the memory of all Bots together and what it may be set to (PLACE-4).
+ * Since 0.56.0.
+ */
+export interface BotsMemory {
+    "limitBytes": number;
+    "defaultBytes": number;
+    "minBytes": number;
+    "maxBytes": number;
+}
+
+/**
  * CurrentTask is the task in hand.
  */
 export interface CurrentTask {

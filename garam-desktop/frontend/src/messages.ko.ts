@@ -211,6 +211,23 @@ export const ko: Record<Word, string> = {
   "advanced.daemonNewer":
     "이 앱이 서비스보다 오래되었습니다. garam을 업데이트하세요.",
   "advanced.daemonRefresh": "다시 읽기",
+  "advanced.botsMemory": "모든 봇의 메모리 상한",
+  "advanced.botsMemoryDetail":
+    "봇이 함께 쓰는 메모리입니다. 지금보다 낮추면 쓰는 양이 줄면서 적용됩니다.",
+  "advanced.botsMemorySize": "{size} GiB",
+  "advanced.botsMemoryDefault": "{size} (기본값)",
+  "advanced.botsMemoryFailed": "상한을 바꾸지 못했습니다: {reason}",
+  "advanced.unlimitedNoRunnerUnit":
+    "이 PC에서는 상한을 걸지 못합니다. 봇의 작업을 따로 나눌 유닛이 없습니다.",
+  "advanced.unlimitedNotDelegated":
+    "이 PC에서는 상한을 걸지 못합니다. 봇의 유닛에 제어 그룹이 위임되지 않았습니다.",
+  "advanced.unlimitedNoMemoryController":
+    "이 PC에서는 상한을 걸지 못합니다. 사용자 서비스에 메모리 컨트롤러가 없습니다.",
+  "advanced.unlimitedNotInBotsSlice":
+    "모든 봇을 합한 상한은 걸지 못합니다. 봇의 유닛이 garam의 묶음 밖에 있습니다.",
+  "advanced.unlimitedRefused":
+    "일부 상한을 걸지 못합니다. 시스템이 받아들이지 않았습니다.",
+  "advanced.unlimitedOther": "이 PC에서는 상한을 걸지 못합니다: {reason}",
   "advanced.developer": "개발자 모드",
   "advanced.developerOn":
     "개발자 모드가 켜져 있습니다. 봇의 작업이 샌드박스 없이 실행됩니다.",

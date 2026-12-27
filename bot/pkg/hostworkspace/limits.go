@@ -62,10 +62,17 @@ type Limits struct {
 	Reserve uint64
 }
 
+// LeastAll is as low as the limit of all Bots is set.
+const LeastAll = leastMemory
+
 // PCLimits are the limits of a PC of memory bytes and cpus CPUs.
 func PCLimits(memory uint64, cpus int) Limits {
-	all := memory / 2
+	return PCLimitsOf(memory, cpus, memory/2)
+}
 
+// PCLimitsOf are those limits where all Bots together have all bytes,
+// which no other ceiling passes.
+func PCLimitsOf(memory uint64, cpus int, all uint64) Limits {
 	return Limits{
 		All:          all,
 		Bot:          Bound{Memory: min(botMemory, all), CPUs: min(botCPUs, cpus)},
@@ -106,5 +113,5 @@ func (p *Provider) limitsOf(spec v1alpha1.Spec) Limits {
 		resources = p.cfg.Chosen(spec)
 	}
 
-	return p.cfg.Limits.Of(resources)
+	return p.cfg.Limits().Of(resources)
 }

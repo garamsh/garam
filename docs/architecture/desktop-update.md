@@ -102,15 +102,24 @@ variable.
   daemon stops its unit, which ends every process in its control group.
 - **Stopping all bots by hand** is two commands, in this order:
   `systemctl --user stop garam-bot-daemon.service`, then
-  `systemctl --user stop garam-bots.slice`. A daemon that runs starts
-  the bots of a stopped slice again. Stopping the daemon alone ends
+  `systemctl --user stop 'garam-bot-runner@*' garam-bots.slice`. A
+  daemon that runs starts the bots of stopped units again. Stopping the daemon alone ends
   them through the lease below.
 
-**The bots run under limits, built in part**
+**The bots run under limits**
 ([ADR-0469](./adr/0469-a-bots-conversation-and-its-commands-are-limited-apart-each-command-in-a-group-of-its-own-that-is-ended-first.md)).
 The two groups and their ceilings are built, with what ends first by
 score, the lines to the bot and the person, the wait for room and
-`garam-big`. Not built: the line in Settings and the named slice.
+`garam-big`, the line in Settings and the named slice. The owner's
+limit of all bots is the daemon's, kept in its state folder and set
+through interface 12 (PLACE-4): the wait for room and each new unit
+read it at once, a lower one takes hold as use falls, and a standing
+ceiling is raised by the owner's change alone. A named slice holds the
+bots in a slice of their own below it, `<name>-garambots.slice`, put
+there by a drop-in of the runner template, so that only theirs is read
+and set. The wrapper leaves no command line of garam's own where it is:
+garam gives the engine its tool servers over HTTP, so it starts none
+through the shell prefix.
 
 - A bot's unit is delegated. Its runner keeps the sandbox, its helper
   and the adapter in a group with no limit of its own, has the engine
@@ -901,8 +910,8 @@ was cut off before it does anything else.
   well. The app then downloads nothing and says
   updates come with the system's.
 - **Removing the package** stops the units of everyone signed in: the
-  daemon first, which would start a bot's unit again, and then
-  `garam-bots.slice`, which holds every bot's. What is left in a
+  daemon first, which would start a bot's unit again, and then the
+  bots' units and `garam-bots.slice`. What is left in a
   person's folder is started by nothing.
 - **A package from before the runners put back** takes no runner over,
   and would run each bot a second time beside one that goes on. The

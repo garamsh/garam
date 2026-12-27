@@ -137,6 +137,7 @@ func TestDaemon_AnswersTheDaemonsOwnReleaseAndProviders(t *testing.T) {
 		DeveloperModeKnown: true,
 		KeepsSandboxed:     true,
 		Behind:             []string{},
+		BotsMemory:         &v1alpha1.BotsMemory{LimitBytes: 16 << 30, DefaultBytes: 16 << 30, MinBytes: 1 << 30, MaxBytes: 32 << 30},
 	}, status)
 }
 

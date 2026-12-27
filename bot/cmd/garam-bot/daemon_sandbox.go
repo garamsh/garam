@@ -345,10 +345,10 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			}
 		}
 	}
-	var ceilings *hostworkspace.Limits
+	var ceilings func() hostworkspace.Limits
 	var limitUnit func(context.Context, string, hostworkspace.Bound) error
 	if sb.limits != nil {
-		ceilings, limitUnit = &sb.limits.limits, sb.limits.holdUnit
+		ceilings, limitUnit = sb.limits.current, sb.limits.holdUnit
 	}
 	link := func(place string, network bool) (*hostworkspace.Provider, error) {
 		return hostworkspace.New(hostworkspace.Config{

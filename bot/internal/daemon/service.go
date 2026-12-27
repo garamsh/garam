@@ -199,6 +199,8 @@ type Service interface {
 	// UseAccount has the harness's Bots run on the account (ACCT-10).
 	UseAccount(harness, id string) error
 	// AccountAuto reports whether a Bot goes on with another account at a usage limit (ACCT-11).
+	// SetBotsMemory sets the limit of all Bots' memory together (PLACE-4).
+	SetBotsMemory(ctx context.Context, limit uint64) error
 	AccountAuto() v1alpha1.AccountSwitching
 	// SetAccountAuto sets AccountAuto.
 	SetAccountAuto(w v1alpha1.AccountSwitchingWrite) error

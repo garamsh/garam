@@ -26,6 +26,9 @@ type DaemonStatus struct {
 	// DeveloperMode is whether the host sandbox's workspaces run with
 	// no sandbox (PLACE-2), where DeveloperModeKnown.
 	DeveloperMode bool `json:"developerMode"`
+	// BotsMemory is the limit of all Bots' memory together, nil where
+	// the daemon holds them to none or serves no such release (PLACE-4).
+	BotsMemory *v1alpha1.BotsMemory `json:"botsMemory,omitempty"`
 	// KeepsSandboxed says the daemon runs a Bot that requires a sandbox
 	// in no workspace without one (OBJ-10).
 	KeepsSandboxed bool `json:"-"`
@@ -69,7 +72,8 @@ func (c *Client) Daemon(ctx context.Context) (DaemonStatus, error) {
 		providers = []v1alpha1.Provider{}
 	}
 	status := DaemonStatus{Version: versions.Daemon.Version, Kind: held.Kind, Providers: providers, Behind: []string{},
-		Run: held.Host.Instance, Since: held.Host.Since}
+		BotsMemory: held.BotsMemory,
+		Run:        held.Host.Instance, Since: held.Host.Since}
 	for _, v := range versions.Versions {
 		if v.Version == v1alpha1.Version && covers(v.SpecRelease, developerModeSince) {
 			status.DeveloperModeKnown, status.DeveloperMode = true, held.DeveloperMode
@@ -84,6 +88,31 @@ func (c *Client) Daemon(ctx context.Context) (DaemonStatus, error) {
 		}
 	}
 	return status, nil
+}
+
+// botsMemorySince is the release whose place takes a limit of all
+// Bots' memory (PLACE-4).
+const botsMemorySince = "0.56.0"
+
+// SetBotsMemory sets the limit of all Bots' memory together to limit
+// bytes, 0 being the PC's own number again (PLACE-4).
+func (c *Client) SetBotsMemory(ctx context.Context, limit uint64) error {
+	if err := c.requires(ctx, botsMemorySince); err != nil {
+		return err
+	}
+	body, err := json.Marshal(v1alpha1.BotsMemoryWrite{LimitBytes: &limit})
+	if err != nil {
+		return fmt.Errorf("write the limit: %w", err)
+	}
+	path := v1alpha1.Prefix + "/place/memory"
+	a, err := sendBody(ctx, http.MethodPut, path, nil, nil, body)
+	if err != nil {
+		return err
+	}
+	if a.status != http.StatusOK {
+		return a.failure(http.MethodPut, path)
+	}
+	return nil
 }
 
 // behind are the Bots that a version other than version still runs.

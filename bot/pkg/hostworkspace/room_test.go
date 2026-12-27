@@ -29,7 +29,7 @@ func newTestRoom(t *testing.T, set func(*Room)) *testRoom {
 	t.Helper()
 	r := &testRoom{path: filepath.Join(t.TempDir(), "room.sock")}
 	r.available.Store(32 * gib)
-	r.Room = NewRoom(PCLimits(32*gib, 12), RoomReadings{
+	r.Room = NewRoom(fixed(PCLimits(32*gib, 12)), RoomReadings{
 		Used:      func() (uint64, error) { return r.used.Load(), nil },
 		Available: func() (uint64, error) { return r.available.Load(), nil },
 	}, slog.New(slog.DiscardHandler))
@@ -209,4 +209,35 @@ func TestRoom_ACommandThatAsksForABigOneDoesNotKeepItWaiting(t *testing.T) {
 			return
 		}
 	}
+}
+
+// fixed are limits nobody changes.
+func fixed(limits Limits) func() Limits { return func() Limits { return limits } }
+
+// Every look asks the limits, so that one the owner set is followed at once
+// (PLACE-4).
+func TestRoom_ALimitSetIsFollowedAtTheNextLook(t *testing.T) {
+	var all atomic.Uint64
+	all.Store(16 * gib)
+	room := NewRoom(func() Limits { return PCLimitsOf(32*gib, 12, all.Load()) }, RoomReadings{
+		Used:      func() (uint64, error) { return 3 * gib, nil },
+		Available: func() (uint64, error) { return 32 * gib, nil },
+	}, slog.New(slog.DiscardHandler))
+
+	_, ok := room.fits(gib)
+	assert.True(t, ok)
+
+	all.Store(3 * gib)
+	_, ok = room.fits(gib)
+	assert.False(t, ok)
+}
+
+func TestPCLimitsOf_NoCeilingPassesThatOfAllBots(t *testing.T) {
+	got := PCLimitsOf(32*gib, 12, 2*gib)
+
+	assert.Equal(t, 2*gib, got.Bot.Memory)
+	assert.Equal(t, 2*gib, got.Command.Memory)
+	assert.Equal(t, 2*gib, got.Big.Memory)
+	assert.Equal(t, gib, got.Conversation)
+	assert.Equal(t, PCLimits(32*gib, 12).Reserve, got.Reserve)
 }

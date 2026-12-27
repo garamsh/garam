@@ -45,6 +45,24 @@ type Place struct {
 	// written whatever it is, so a client that reads false from a daemon that serves an earlier
 	// release has to require 0.14.0 first. Since 0.14.0.
 	DeveloperMode bool `json:"developerMode"`
+	// BotsMemory is the limit of the memory of all Bots together, absent where the place holds them
+	// to none (PLACE-4). Since 0.56.0.
+	BotsMemory *BotsMemory `json:"botsMemory,omitempty"`
+}
+
+// BotsMemory is the limit of the memory of all Bots together and what it may be set to (PLACE-4).
+// Since 0.56.0.
+type BotsMemory struct {
+	LimitBytes   uint64 `json:"limitBytes"`
+	DefaultBytes uint64 `json:"defaultBytes"`
+	MinBytes     uint64 `json:"minBytes"`
+	MaxBytes     uint64 `json:"maxBytes"`
+}
+
+// BotsMemoryWrite is the body that sets BotsMemory (PLACE-4). Since 0.56.0.
+type BotsMemoryWrite struct {
+	// LimitBytes is the new limit, 0 for the place's own number again.
+	LimitBytes *uint64 `json:"limitBytes"`
 }
 
 // The place kinds. The enumeration is open (VER-5).

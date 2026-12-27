@@ -138,6 +138,12 @@ export interface DaemonStatus {
     "developerMode": boolean;
 
     /**
+     * BotsMemory is the limit of all Bots' memory together, nil where
+     * the daemon holds them to none or serves no such release (PLACE-4).
+     */
+    "botsMemory"?: v1alpha1$0.BotsMemory | null;
+
+    /**
      * Behind are the Bots whose workspaces another version than the
      * daemon's still runs, in order: each moves once its task has ended
      * (WS-3).

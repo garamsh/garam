@@ -194,6 +194,9 @@ func (h *hub) start(t *testing.T) {
 			return h.holds == chain+" for "+bot, h.holdsUnknown
 		}),
 		message.WithEngines(h),
+		message.WithMeetings(func(_ context.Context, bot string) (bool, error) {
+			return !h.unwakeable[bot], nil
+		}),
 		message.WithWaking(func(_ context.Context, bot string) (bool, error) {
 			if h.unsure {
 				return false, message.ErrUnreachable

@@ -1283,8 +1283,9 @@ keyring, and calls the connectors' servers itself.
   person and the bots they run. The room screen draws the talk and,
   beside it, the meeting on now, whose page holds the notes
   ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
-  A meeting wakes no bot signed in with a subscription, and the meeting's
-  screen says so in one line where a bot attends.
+  A meeting of the owner's wakes the bots it names when it starts,
+  whatever their engines sign in with
+  ([desktop-hub.md](./desktop-hub.md), ADR-0450 decisions 24 and 25).
 - A page's body is written in `lib/design`'s line editor and saved
   whole over the version it was read at. There, and in the one textarea
   a room's composer and a meeting's notes are edited in, `#` links a

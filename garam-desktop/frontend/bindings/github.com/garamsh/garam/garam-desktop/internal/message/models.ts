@@ -700,6 +700,11 @@ export interface Woke {
      * Meeting is the title of the meeting that started, where one did.
      */
     "meeting"?: string;
+
+    /**
+     * Page is that meeting's page.
+     */
+    "page"?: string;
 }
 
 /**

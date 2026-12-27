@@ -36,12 +36,11 @@ func (s *service) Fire(ctx context.Context) error {
 
 // fire claims the automation's due time, where it has one, and then
 // sends it. The claim reads the automation again, so a change made since the
-// list counts, and another process claims no due time twice. One whose
-// bot has yet to start on its model key is not claimed: a daemon that
-// just started knows what the bot runs on once its workspace is asked
-// for.
+// list counts, and another process claims no due time twice. One that
+// must wait is not claimed, so the due times that pass meanwhile are one
+// firing (ADR-0450 decision 3).
 func (s *service) fire(ctx context.Context, listed Resource) error {
-	if waits, err := s.startsOnKey(ctx, listed); err != nil || waits {
+	if waits, err := s.mustWait(ctx, listed); err != nil || waits {
 		return err
 	}
 	id, claimed := listed.ID, false
@@ -86,19 +85,26 @@ func (s *service) fire(ctx context.Context, listed Resource) error {
 	return err
 }
 
-// startsOnKey says whether r is due and its bot was given a model key
-// its engine does not run on yet. A sign-in that cannot be read is
-// left to send.
-func (s *service) startsOnKey(ctx context.Context, r Resource) (bool, error) {
+// mustWait says whether r is due and may not be sent yet: the task of
+// an earlier firing has not ended, or its bot was given a model key its
+// engine does not run on yet, as a daemon that just started knows once
+// the bot's workspace is asked for.
+func (s *service) mustWait(ctx context.Context, r Resource) (bool, error) {
 	if r.Spec.Schedule == nil {
 		return false, nil
 	}
 	if _, due := r.Spec.Schedule.due(r.Since, s.now()); !due {
 		return false, nil
 	}
-	waits, err := s.waitsForKey(ctx, r.Spec.Bot)
-	// A sign-in that cannot be read is left to send.
-	return waits && err == nil, nil
+	unended, err := s.sender.Unended(ctx, r.ID)
+	if err != nil || unended {
+		return unended, err
+	}
+	// A sign-in that cannot be read is left to send, which records it.
+	if runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot); err != nil || runs {
+		return false, nil
+	}
+	return s.engines.GivenKey(ctx, r.Spec.Bot)
 }
 
 // waitsForKey says whether bot was given a model key its engine does

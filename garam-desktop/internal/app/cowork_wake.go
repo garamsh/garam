@@ -18,6 +18,10 @@ import (
 // at for one that started.
 const meetingEvery = 30 * time.Second
 
+// meetingLate is how long after its start a meeting still wakes, as when
+// the PC slept through it.
+const meetingLate = 10 * time.Minute
+
 // Meetings reads the meetings of the personal Cowork by their pages.
 type Meetings interface {
 	Meetings(ctx context.Context) ([]disk.Meeting, error)
@@ -40,8 +44,9 @@ type Chatter interface {
 // changed last, and that bears no mark, wakes them: any other is
 // outside content, which wakes nobody. A meeting that started while the
 // app was closed, or while the owner's stop switch was on (decision
-// 23), wakes nobody late, and nothing is kept of what was woken: the
-// sweeps follow each other.
+// 23), wakes nobody late, nor does one that started over meetingLate
+// ago, and nothing is kept of what was woken: the sweeps follow each
+// other.
 type MeetingWakes struct {
 	meetings     Meetings
 	chats        Chatter
@@ -95,7 +100,8 @@ func (m *MeetingWakes) Sweep(ctx context.Context) error {
 	}
 	var failed []error
 	for _, mt := range meetings {
-		if !mt.Starts.After(m.since) || mt.Starts.After(now) || !owners(mt) {
+		if !mt.Starts.After(m.since) || mt.Starts.After(now) ||
+			now.Sub(mt.Starts) > meetingLate || !owners(mt) {
 			continue
 		}
 		for _, who := range mt.Calls {
@@ -152,14 +158,16 @@ func (m *MeetingWakes) wake(ctx context.Context, mt disk.Meeting, bot string) er
 	if marks.Outside() {
 		return nil
 	}
+	title := message.OneLine(mt.Title)
 	_, err = m.chats.Send(ctx, message.Draft{
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot,
 		// No path: it names the drawers above, which may be marked.
-		Body:     fmt.Sprintf("The meeting %q, Cowork node %s, starts now.", mt.Title, mt.ID),
+		Body: fmt.Sprintf("[From garam, not the owner] The meeting %q, Cowork node %s, starts now.",
+			title, mt.ID),
 		ByItself: true,
 		Marks:    marks,
 		Wake:     true,
-		Woke:     &message.Woke{Meeting: mt.Title},
+		Woke:     &message.Woke{Meeting: title, Page: mt.ID},
 	})
 	// The switch was turned on since the sweep read it.
 	if errors.Is(err, message.ErrStopped) {

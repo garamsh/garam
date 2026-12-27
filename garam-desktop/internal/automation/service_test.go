@@ -39,6 +39,12 @@ type sender struct {
 	// turned on since.
 	held    message.StopSwitch
 	refuses bool
+	// queued are the automations with a task that has not ended.
+	queued map[string]bool
+}
+
+func (s *sender) Unended(_ context.Context, automation string) (bool, error) {
+	return s.queued[automation], nil
 }
 
 func (s *sender) StopSwitch(context.Context) (message.StopSwitch, error) { return s.held, nil }
@@ -71,6 +77,8 @@ type engines struct {
 	broken bool
 	// givenLater gives the key just after it was first asked about.
 	givenLater bool
+	// unread fails reading whether a key was given.
+	unread error
 	// lacks are the bots whose model their key does not allow.
 	lacks map[string]bool
 	err   error
@@ -83,6 +91,9 @@ func (e *engines) LacksModel(_ context.Context, bot string) (bool, error) {
 func (e *engines) KeyWorks(context.Context, string) (bool, error) { return !e.broken, nil }
 
 func (e *engines) GivenKey(_ context.Context, bot string) (bool, error) {
+	if e.unread != nil {
+		return false, e.unread
+	}
 	given := e.given[bot]
 	if e.givenLater {
 		e.givenLater, e.given = false, map[string]bool{bot: true}
@@ -632,6 +643,47 @@ func TestFireRunsABotOnALogin(t *testing.T) {
 	}
 	if got.Status.Held || got.Status.LastFiredAt == nil {
 		t.Fatalf("held %v, last fired %v", got.Status.Held, got.Status.LastFiredAt)
+	}
+}
+
+// The due times that pass while an earlier firing's task has not ended
+// are one firing once it has.
+func TestFire_SendsNoneWhileAnEarlierTaskHasNotEnded(t *testing.T) {
+	h := newHub(t)
+	a := h.create(automation.Schedule{Every: automation.EveryMinutes, Interval: 15})
+	h.sender.queued = map[string]bool{a.ID: true}
+	for _, after := range []time.Duration{16, 31, 46} {
+		if sent := h.fireAt(start.Add(after * time.Minute)); sent != 0 {
+			t.Fatalf("sent %d with a task waiting", sent)
+		}
+	}
+
+	h.sender.queued = nil
+
+	if sent := h.fireAt(start.Add(47 * time.Minute)); sent != 1 {
+		t.Fatalf("sent %d once the task ended", sent)
+	}
+	if sent := h.fireAt(start.Add(48 * time.Minute)); sent != 0 {
+		t.Fatalf("sent %d for the times missed", sent)
+	}
+}
+
+// A due time is kept where whether the bot was given a key cannot be
+// read, so that one of a day is not lost.
+func TestFire_KeepsTheDueTimeWhereTheKeyCannotBeRead(t *testing.T) {
+	h := newHub(t)
+	h.engines.apiKey["mira"] = false
+	h.create(automation.Schedule{Every: automation.EveryMinutes, Interval: 15})
+	h.engines.unread = errors.New("unread")
+	h.clock.now = start.Add(16 * time.Minute)
+	if err := h.Fire(context.Background()); err == nil {
+		t.Fatal("no error")
+	}
+
+	h.engines.unread = nil
+
+	if sent := h.fireAt(start.Add(17 * time.Minute)); sent != 1 {
+		t.Fatalf("sent %d", sent)
 	}
 }
 

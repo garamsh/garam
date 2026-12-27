@@ -311,6 +311,15 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			barrier, err := wakeBarrier(ctx, bot)
 			return err == nil && barrier == "", err
 		}),
+		// A meeting of the owner's wakes a bot that runs without isolation
+		// too, and no registered one.
+		message.WithMeetings(func(ctx context.Context, bot string) (bool, error) {
+			barrier, err := wakeBarrier(ctx, bot)
+			if errors.Is(err, errWakeIsolationUnknown) {
+				return true, nil
+			}
+			return err == nil && barrier != WakeRegistered, err
+		}),
 		message.WithKeySpent(func(ctx context.Context, bot string) (bool, error) {
 			spent, err := secrets.Spent(ctx)
 			return spent[bot], err

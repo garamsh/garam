@@ -263,7 +263,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   tool, and an empty list holds none. A schedule is every N minutes or
   hours, daily at a time, or weekly on chosen days at a time, in the
   computer's local time. Due times missed while the app was closed fire
-  once for each automation. A due time is recorded as fired before it
+  once for each automation. While the task of an earlier firing waits or
+  runs, none is sent, and the due times that pass are one firing once it
+  has ended (ADR-0450 decision 3). A firing's instruction is the owner's
+  words and no wake of decision 2: its task reads marked content, which
+  marks its turn. A due time is recorded as fired before it
   is sent, so a crash, a restart or a second process sends none twice,
   and one whose send fails is not sent again. A schedule newly set or
   turned on is due only from then. A firing sends to a bot whatever its
@@ -988,8 +992,8 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     in `marked_items` before it is written, a held one too, so that a
     write cut short leaves a mark and nothing written rather than the
     reverse. A new item's ID is chosen first for that. A meeting
-    starts with its page's mark, and a template and a page made from
-    one carry the mark of what they were made from.
+    whose page is marked wakes nobody, and a template and a page made
+    from one carry the mark of what they were made from.
   - What others wrote into the owner's shared personal pages marks the
     page as it comes in, and the pages already shared are marked once,
     at a start of the app.
@@ -1015,7 +1019,10 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   - A meeting of the owner's wakes the bots it names when it starts, by
     the same line naming the meeting. A registered bot is not woken, and
     isolation is not asked, a meeting of the owner's being no outside
-    content.
+    content. Its title is cut as a sender's name is, and the
+    registration and the page's mark are judged again as the wake is
+    given. One that started over 10 minutes before it is looked at, as
+    after the PC slept, wakes nobody.
   - The wake is a chat in the owner's chat with the bot that carries
     how many messages and task changes came and from whom, a turn of
     that conversation and not the owner's word: the turn and a later

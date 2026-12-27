@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -96,7 +97,9 @@ func TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts(t *testing.T) {
 	assert.False(t, sent.sent[0].Own, "the hub sent it, and the owner did not write it")
 	assert.False(t, sent.sent[0].ForOrganization, "a meeting of the owner's is no organization's work")
 	assert.True(t, sent.sent[0].Wake, "it starts a woken turn")
-	assert.Equal(t, &message.Woke{Meeting: "Standup"}, sent.sent[0].Woke)
+	assert.Equal(t, "Standup", sent.sent[0].Woke.Meeting)
+	assert.NotEmpty(t, sent.sent[0].Woke.Page, "what is judged again as the wake is given")
+	assert.True(t, strings.HasPrefix(sent.sent[0].Body, "[From garam, not the owner] "))
 
 	now = at.Add(3 * time.Minute)
 	require.NoError(t, wakes.Sweep(t.Context()))
@@ -146,6 +149,32 @@ func TestMeetingWakes_WakesNoRegisteredBot(t *testing.T) {
 
 		assert.Len(t, sent.sent, woken, barrier)
 	}
+}
+
+// TestMeetingWakes_WakesNobodyLate holds that a meeting that started
+// over 10 minutes before a sweep wakes nobody, and that a title is cut
+// to the length a sender's name is.
+func TestMeetingWakes_WakesNobodyLate(t *testing.T) {
+	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	long := strings.Repeat("a", 80)
+	for name, after := range map[string]time.Duration{"Slept through": time.Minute, long: 20 * time.Minute} {
+		_, err = store.CreateNode(t.Context(), participant.OwnerID, document.NodeDraft{
+			Name: name, Type: document.NodeSchedule,
+			Schedule: &document.Schedule{Start: at.Add(after), Attendees: []string{"mira"}}})
+		require.NoError(t, err)
+	}
+	sent := &chats{}
+	now := at
+	wakes := app.NewMeetingWakes(store, sent, mira{}, free, func() time.Time { return now }, nil)
+
+	now = at.Add(25 * time.Minute)
+	require.NoError(t, wakes.Sweep(t.Context()))
+
+	require.Len(t, sent.sent, 1)
+	assert.Equal(t, message.OneLine(long), sent.sent[0].Woke.Meeting)
+	assert.NotContains(t, sent.sent[0].Body, long)
 }
 
 // failingOnce is a hub whose bots cannot be read the first time.

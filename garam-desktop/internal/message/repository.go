@@ -237,6 +237,9 @@ type Repository interface {
 	// WakeFailures answers how many wakes of bot failed in a row, and
 	// when the last of them ended.
 	WakeFailures(ctx context.Context, bot string) (int, time.Time, error)
+	// Unended says whether a task of a message of the automation's is
+	// pending or given.
+	Unended(ctx context.Context, automation string) (bool, error)
 	// ForgetWakes drops what is kept of waking a bot that is gone.
 	ForgetWakes(ctx context.Context, bot string) error
 	// WakeEvents answers what waits to be announced to a bot with no

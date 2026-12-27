@@ -24,6 +24,8 @@ type Sender interface {
 	Send(ctx context.Context, d message.Draft) (message.Message, error)
 	// StopSwitch answers the owner's switch over what starts by itself.
 	StopSwitch(ctx context.Context) (message.StopSwitch, error)
+	// Unended says whether a task the automation id gave waits or runs.
+	Unended(ctx context.Context, automation string) (bool, error)
 	// Fits says whether Send takes body as a message's text.
 	Fits(body string) bool
 }
@@ -66,8 +68,10 @@ type Service interface {
 	// engine signs in with (ADR-0450 decision 24). A due time is
 	// recorded as claimed before it is sent, so it is sent once at most,
 	// and one that fails to send is not sent again. One whose bot was
-	// given a model key and has not started on it stays due, and so does
-	// every one while the owner's stop switch is on.
+	// given a model key and has not started on it stays due, as does one
+	// whose earlier task has not ended, and every one while the owner's
+	// stop switch is on. One that stays due is sent once for all the
+	// times it missed.
 	Fire(ctx context.Context) error
 	// Permits says whether the task a firing of the automation id gave
 	// may call the tool named tool: what its allow list says, and

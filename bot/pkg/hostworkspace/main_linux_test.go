@@ -50,6 +50,8 @@ func TestMain(m *testing.M) {
 			os.Exit(countSignals(os.Args[2]))
 		case "end-me":
 			os.Exit(endMe(os.Args[2]))
+		case "join-me":
+			os.Exit(joinMe(os.Args[2]))
 		case "move-me":
 			os.Exit(moveMe(os.Args[2]))
 		case "unix-connect":

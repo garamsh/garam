@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io/fs"
 	"math/big"
 	"net"
@@ -19,6 +20,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -42,10 +44,51 @@ func TestMain(m *testing.M) {
 	if os.Args[0] == guest.MovedName {
 		os.Exit(guest.Moved(os.Args[1:], os.Stderr))
 	}
+	// The place's program, joining the conversation's group: it says it was
+	// asked, and becomes the command.
+	if os.Args[0] == guest.JoinName {
+		err := os.WriteFile(os.Getenv(joinedEnv), []byte(os.Args[1]), 0o600)
+		if err == nil {
+			err = syscall.Exec(os.Args[1], os.Args[1:], os.Environ()) //nolint:gosec // the test's own binary
+		}
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	if os.Getenv(fakeEnv) == "1" {
 		os.Exit(fakeClaude(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}
 	os.Exit(m.Run())
+}
+
+// joinedEnv names to the join above the file it writes its command to.
+const joinedEnv = "GARAM_BOT_TEST_JOINED"
+
+// Where the place has groups, what keeps the workspace stays out of the
+// conversation's and the engine joins it (garam ADR-0472).
+func TestEngine_JoinsTheConversationsGroupWhereThePlaceHasGroups(t *testing.T) {
+	for name, grouped := range map[string]bool{"with a shell prefix": true, "without one": false} {
+		t.Run(name, func(t *testing.T) {
+			joined := filepath.Join(t.TempDir(), "joined")
+			if grouped {
+				self, err := os.Executable()
+				require.NoError(t, err)
+				t.Setenv("GARAM_BOT_SHELL_PREFIX", self)
+			}
+			r := newRig(t, joinedEnv+"="+joined)
+			r.start("s")
+
+			events := r.run("s", "t", "hello")
+
+			require.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome, "%+v", events)
+			raw, err := os.ReadFile(joined)
+			if !grouped {
+				assert.ErrorIs(t, err, fs.ErrNotExist)
+				return
+			}
+			require.NoError(t, err, "the engine did not join")
+			assert.Equal(t, os.Args[0], string(raw))
+		})
+	}
 }
 
 // rig is an adapter running the fake harness, with stand-ins for its gateway and tool server.

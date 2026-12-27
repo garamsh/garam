@@ -95,7 +95,7 @@ describe("trying a draft", () => {
     expect(port.ask).toHaveBeenCalledWith(
       expect.any(String),
       { rule: "b", effect: "block", text: "text of b" },
-      expect.objectContaining({ action: "iam:org.read" }),
+      expect.objectContaining({ actions: ["iam:org.read"] }),
     );
   });
 

@@ -103,7 +103,7 @@ describe("this app's permissions port", () => {
       { effect: "block", text: "forbid;" },
       {
         subject: { type: "user", grn: "s" },
-        action: "a",
+        actions: ["a"],
         resource: { type: "org", grn: "r" },
       },
     );

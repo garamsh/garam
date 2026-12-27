@@ -18,6 +18,17 @@ import { NameForm, useNameDraft } from "./name-row";
 import { ProfilePhoto, type ProfilePhotoPort } from "./photo";
 import { PROFILE_BUTTON, ProfileBlock, ProfileLine } from "./profile-parts";
 
+export type ProfileOrganization = {
+  // What the organization's tint is picked from.
+  id: string;
+  name: string;
+  // The person's role there, in words.
+  role?: string;
+  // Takes the person out, where they may leave. Where it rejects, its
+  // message is shown.
+  leave?: () => Promise<void>;
+};
+
 export type ProfileAccount =
   | {
       signedIn: false;
@@ -32,7 +43,7 @@ export type ProfileAccount =
       // The person's picture, where the app keeps one.
       photo?: ProfilePhotoPort;
       // The organizations the person is in.
-      organizations?: readonly { id: string; name: string }[];
+      organizations?: readonly ProfileOrganization[];
       signOut: () => void;
       // Ends this device's session and empties its keychain.
       disconnect?: () => void;
@@ -96,21 +107,7 @@ export function ProfileSettings({
         {organizations?.length ? (
           <ProfileBlock id="organizations" title={t("prefs.organizations")}>
             {organizations.map((org) => (
-              <ProfileLine
-                key={org.id}
-                mark={
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "grid size-6 place-items-center rounded-md text-caption font-semibold",
-                      orgColor(org.id),
-                    )}
-                  >
-                    {orgInitial(org.name)}
-                  </span>
-                }
-                name={org.name}
-              />
+              <OrganizationLine key={org.id} org={org} />
             ))}
           </ProfileBlock>
         ) : null}
@@ -118,6 +115,78 @@ export function ProfileSettings({
         {deleteAccount && <DeleteLink open={deleteAccount} />}
       </div>
     </SettingsPage>
+  );
+}
+
+function OrganizationLine({ org }: { org: ProfileOrganization }) {
+  const { t } = useEnv();
+  // Leaving waits for the person to say yes.
+  const [asking, setAsking] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const { leave } = org;
+
+  function go() {
+    if (!leave) return;
+    setAsking(false);
+    setLeaving(true);
+    setFailure(undefined);
+    leave()
+      .catch((error: unknown) =>
+        setFailure(error instanceof Error ? error.message : String(error)),
+      )
+      .finally(() => setLeaving(false));
+  }
+
+  return (
+    <ProfileLine
+      mark={
+        <span
+          aria-hidden
+          className={cn(
+            "grid size-6 place-items-center rounded-md text-caption font-semibold",
+            orgColor(org.id),
+          )}
+        >
+          {orgInitial(org.name)}
+        </span>
+      }
+      name={org.name}
+      detail={
+        failure ? (
+          <SettingsFailure>{failure}</SettingsFailure>
+        ) : asking ? (
+          t("prefs.leaveAsk")
+        ) : (
+          org.role
+        )
+      }
+    >
+      {leave &&
+        (asking ? (
+          <>
+            <Button variant="ghost" onClick={() => setAsking(false)}>
+              {t("prefs.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              aria-label={t("prefs.leaveNamed", { name: org.name })}
+              onClick={go}
+            >
+              {t("prefs.leave")}
+            </Button>
+          </>
+        ) : (
+          <SettingsButton
+            className={PROFILE_BUTTON}
+            aria-label={t("prefs.leaveNamed", { name: org.name })}
+            disabled={leaving}
+            onClick={() => setAsking(true)}
+          >
+            {t("prefs.leave")}
+          </SettingsButton>
+        ))}
+    </ProfileLine>
   );
 }
 
@@ -139,12 +208,12 @@ function Identity({ account }: { account: SignedIn }) {
         data-setting="name"
         tabIndex={-1}
         className={cn(
-          "flex flex-wrap items-center gap-x-5.5 gap-y-3 pb-7",
+          "flex flex-wrap items-center gap-x-5.5 gap-y-3 pb-7 max-md:gap-x-3.5",
           SHOWN,
         )}
       >
         <ProfilePhoto name={name ?? ""} photo={photo} notice={notice} />
-        <div className="min-w-0 flex-1 basis-48">
+        <div className="min-w-0 flex-1 basis-48 max-md:basis-24">
           {draft !== undefined ? (
             <NameForm
               label={t("prefs.name")}

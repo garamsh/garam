@@ -130,3 +130,38 @@ describe("the profile", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("no browser");
   });
 });
+
+describe("the organizations", () => {
+  const mount = (leave?: () => Promise<void>) =>
+    show(
+      <ProfileSettings
+        account={{
+          signedIn: true,
+          name: "Sam",
+          signOut: () => {},
+          organizations: [{ id: "a", name: "Acme", role: "owner", leave }],
+        }}
+      />,
+    );
+  const line = () =>
+    within(screen.getByRole("region", { name: "prefs.organizations" }));
+
+  it("says the person's role and offers no way out unless they may leave", () => {
+    mount();
+    expect(line().getByText("owner")).toBeDefined();
+    expect(line().queryByRole("button")).toBeNull();
+  });
+
+  it("leaves only after the person says so, and says a refusal", async () => {
+    const leave = vi.fn(async () => {
+      throw new Error("refused");
+    });
+    mount(leave);
+    const out = { name: "prefs.leaveNamed Acme" };
+    await userEvent.click(line().getByRole("button", out));
+    expect(leave).not.toHaveBeenCalled();
+    await userEvent.click(line().getByRole("button", out));
+    expect(leave).toHaveBeenCalledOnce();
+    expect(await line().findByText("refused")).toBeDefined();
+  });
+});

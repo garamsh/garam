@@ -163,7 +163,8 @@ export function PhotoCrop({
         showCloseButton={false}
         aria-describedby={undefined}
         overlayClassName="bg-black/45 dark:bg-black/60"
-        className="gap-0 rounded-2xl px-6 pt-4.5 pb-5.5 sm:max-w-md"
+        // A phone draws it up from the bottom.
+        className="gap-0 rounded-2xl px-6 pt-4.5 pb-5.5 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:px-4 sm:max-w-md"
       >
         <div className="mb-3.5 flex items-center">
           <DialogTitle className="flex-1 text-lg leading-7 font-[650]">

@@ -41,11 +41,15 @@ export function SettingsEntries({
   to,
 }: SettingsNav) {
   const { t } = useEnv();
-  const group = (label: string, keys: readonly SettingsKey[]) => {
+  const group = (
+    label: string,
+    keys: readonly SettingsKey[],
+    spacing = "pb-2",
+  ) => {
     const drawn = keys.filter((key) => screens.includes(key));
     if (drawn.length === 0) return null;
     return (
-      <div className="pb-2">
+      <div className={spacing}>
         <MenuGroup label={label} spaced>
           {drawn.map((key) => (
             <MenuEntry
@@ -62,7 +66,8 @@ export function SettingsEntries({
   };
   return (
     <>
-      {group(t("prefs.mine"), MINE)}
+      {/* The organization's screens stand apart from one's own. */}
+      {group(t("prefs.mine"), MINE, "pb-4")}
       {reading ? (
         <MenuGroup label={t("prefs.organization")}>
           <li className="px-2">

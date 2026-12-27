@@ -1,8 +1,9 @@
 package tests
 
 import (
+	"bytes"
 	"context"
-	"net"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -100,11 +101,6 @@ func startWorkspaceBinary(t *testing.T, binary, workspaceDir, configPath string)
 func startWorkspaceBinaryAs(t *testing.T, binary, workspaceDir, configPath string, execUID int) (*exec.Cmd, string, <-chan error) {
 	t.Helper()
 
-	listen, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	addr := listen.Addr().String()
-	require.NoError(t, listen.Close())
-
 	aux := t.TempDir()
 	logPath := filepath.Join(aux, "workspace.log")
 	logFile, err := os.Create(logPath)
@@ -112,7 +108,7 @@ func startWorkspaceBinaryAs(t *testing.T, binary, workspaceDir, configPath strin
 	t.Cleanup(func() { logFile.Close() })
 
 	cmd := exec.Command(binary, "workspace",
-		"--config", configPath, "--addr", addr, "--workspace", workspaceDir,
+		"--config", configPath, "--addr", "127.0.0.1:0", "--workspace", workspaceDir,
 		"--exec-uid", strconv.Itoa(execUID))
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
@@ -136,8 +132,10 @@ func startWorkspaceBinaryAs(t *testing.T, binary, workspaceDir, configPath strin
 			t.Fatalf("workspace exited before serving: %v\nlogs:\n%s", err, logs)
 		default:
 		}
+		logs, _ := os.ReadFile(logPath)
+		addr := listeningAt(logs)
 		conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-		if err == nil {
+		if addr != "" && err == nil {
 			ws := workspace.NewWorkspaceClient(conn)
 			ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 			_, err = ws.List(ctx, &workspace.ListRequest{Path: "."})
@@ -153,6 +151,17 @@ func startWorkspaceBinaryAs(t *testing.T, binary, workspaceDir, configPath strin
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+}
+
+// listeningAt is the address the workspace's log says it listens at, and empty until it does.
+func listeningAt(logs []byte) string {
+	for line := range bytes.SplitSeq(logs, []byte("\n")) {
+		var record struct{ Msg, Addr string }
+		if json.Unmarshal(line, &record) == nil && record.Msg == "workspace listening" {
+			return record.Addr
+		}
+	}
+	return ""
 }
 
 // dialWorkspace dials addr over plaintext gRPC and returns the

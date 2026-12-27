@@ -8,7 +8,7 @@ import {
 } from "@garam/design/ui/alert-dialog";
 import { Button } from "@garam/design/ui/button";
 
-import type { Written } from "../cowork/Cowork";
+import type { Written } from "../cowork/coworkKept";
 import { useT } from "../i18n";
 import type { Word } from "../messages.en";
 

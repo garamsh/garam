@@ -14,6 +14,7 @@ enum LineIcon {
   copy,
   clock,
   computer,
+  check,
 }
 
 class Line extends StatelessWidget {
@@ -138,6 +139,11 @@ class _LinePainter extends CustomPainter {
           ..lineTo(16, 21)
           ..moveTo(12, 17)
           ..lineTo(12, 21);
+      case LineIcon.check:
+        path
+          ..moveTo(5, 12.5)
+          ..lineTo(9.5, 17)
+          ..lineTo(19, 7.5);
     }
     canvas.drawPath(path, line);
   }

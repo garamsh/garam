@@ -435,14 +435,23 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 	t.Run("codex in the person's browser", func(t *testing.T) {
 		t.Parallel()
 		p := hostworkspace.NewEnginePlace(t, "codex")
-		l, err := net.Listen("tcp4", "127.0.0.1:0")
-		require.NoError(t, err)
-		require.NoError(t, l.Close())
-		address := l.Addr().String()
-		engines := &loginrun.Engines{Provider: p.Provider, Callback: address}
-		with := hooks
-		run, err := engines.SignIn(asTheUser(t), "codex", hostworkspace.DefaultAccount, daemonv1.MethodBrowser, with)
-		require.NoError(t, err)
+		engines := &loginrun.Engines{Provider: p.Provider}
+		var address string
+		var run daemon.LoginSignIn
+		// As browserRun: a port taken since it was free is chosen again.
+		for left := 4; ; left-- {
+			l, err := net.Listen("tcp4", "127.0.0.1:0")
+			require.NoError(t, err)
+			require.NoError(t, l.Close())
+			address = l.Addr().String()
+			engines.Callback = address
+			run, err = engines.SignIn(asTheUser(t), "codex", hostworkspace.DefaultAccount, daemonv1.MethodBrowser, hooks)
+			require.NoError(t, err)
+			if left == 0 || signsIn(t, run).UserCode() == "" || !taken(address) {
+				break
+			}
+			run.End()
+		}
 		device := signsIn(t, run)
 		require.Empty(t, device.UserCode(), "the engine names the address the daemon listens at")
 		state := signInState.FindStringSubmatch(run.URL())
@@ -456,7 +465,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 		// Every token of the stand-in's starts as this JWT header does.
 		assert.NotContains(t, body, "eyJhbGciOi")
 		require.NoError(t, device.Wait(func() {}))
-		_, err = engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
+		_, err := engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
 		assert.NoError(t, err)
 	})
 }

@@ -8,7 +8,7 @@ import {
   keepCowork,
   strandedCowork,
   type Written,
-} from "../cowork/Cowork";
+} from "../cowork/coworkKept";
 import { useLanguage, useT } from "../i18n";
 import { message } from "../lib/message";
 import { moveStored } from "../lib/stored";

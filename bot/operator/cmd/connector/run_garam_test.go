@@ -2,12 +2,10 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/json"
 	"encoding/pem"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -198,11 +196,10 @@ func TestRun_TheTokenBrokerAsksGaramForNoAudienceOfTheClustersOwn(t *testing.T) 
 	gateway := accountToken(t, kube, gatewayNamespace, gatewayAccount, tokenbroker.DefaultAudience)
 
 	const llmURL, toolsURL = "https://gateway.invalid", "https://tools.invalid"
-	address := freeAddress(t)
 	o := options{
 		releaseNamespace: offRelease, releaseName: offReleaseName, watchNamespaces: offWatched,
 		rotationPeriod: time.Hour, identitySecret: identitySecret,
-		botTokenAddress: address, botTokenService: offService, botTokenAudience: bottoken.DefaultAudience,
+		botTokenService: offService, botTokenAudience: bottoken.DefaultAudience,
 		trustConfigMap: trustName, keyPinsSecrets: pinsSecretOne + "," + pinsSecretTwo,
 		garamURL: garam.server.URL, rootFile: written(t, "root", root),
 		tokenFile:     written(t, "registration", []byte(registration)),
@@ -221,15 +218,8 @@ func TestRun_TheTokenBrokerAsksGaramForNoAudienceOfTheClustersOwn(t *testing.T) 
 	}
 	o.workspaces.sandboxNodeCredentialFile = written(t, "node", []byte("token"))
 	o.workspaces.sandboxNodeCAFile = o.rootFile
-	ctx, cancel := context.WithCancel(context.Background())
-	done, log := make(chan error, 1), &lockedLog{}
-	go func() { done <- run(ctx, o, slog.New(slog.NewTextHandler(log, nil))) }()
-	t.Cleanup(func() {
-		cancel()
-		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
-			t.Errorf("run = %v", err)
-		}
-	})
+	log := &lockedLog{}
+	address := running(t, kube, o, slog.New(slog.NewTextHandler(log, nil)))
 
 	audiences := map[string]string{
 		"own-garam": garamIssuer, "own-broker": tokenbroker.DefaultAudience, "own-usage": usage.DefaultAudience,

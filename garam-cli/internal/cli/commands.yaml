@@ -31,6 +31,22 @@ exclude:
   followChatWork: a server-sent event stream the apps draw, not an answer a command prints
   reportMyWorkNames: a PC's word for the works its bots named, which only the app that runs them knows
   reportMyRunner: a PC's word for the bots it runs, which only the app that runs them knows
+  getMyRemote: what a device signs into its documents, which only an app with the device's keys does (ADR-0459)
+  beginMyRemoteList: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  listMyRemoteEntries: signed entries an app checks before it shows a device (ADR-0459)
+  appendMyRemoteEntry: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  listMyRemoteDevices: what an app shows beside the entries it checked (ADR-0459)
+  putMyRemoteKeyDocument: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  claimMyRemoteDevice: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  putMyRemoteLeaving: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  leaveRemote: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  streamMyRemoteDevice: a server-sent event stream of sealed envelopes, which only the device opens (ADR-0459)
+  tookMyRemoteEnvelopes: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  sendMyRemoteEnvelope: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  beginMyRemoteApproval: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  getMyOpenRemoteApproval: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  endMyRemoteApproval: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  putMyRemoteApprovalPart: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
   listMyWebhooks: the webhooks of a PC's automations, by the ID the app drew for it (ADR-0428)
   putMyWebhook: an automation is a file of the app, which names it by the ID it drew (ADR-0428)
   deleteMyWebhook: the app deletes a webhook with the automation it is of (ADR-0428)

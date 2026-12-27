@@ -1,0 +1,93 @@
+# Conformance
+
+These are the checkable statements for each role in [spec.md](spec.md). IDs are stable. A statement that changes meaning gets a new ID, and a removed ID is not reused.
+
+## Every device (DEV)
+
+- **DEV-1.** A document whose bytes are not the form of Section 3.1, or that has a missing, unknown or repeated member, is refused.
+- **DEV-2.** Two implementations given the same values write the same bytes.
+- **DEV-3.** A signature made for one purpose is refused for every other.
+- **DEV-4.** A document with `v` other than 1 is refused with `version`.
+- **DEV-5.** Base64url with padding, or with unused bits that are not zero, is refused.
+- **DEV-6.** A name with a character of Section 3.2's list is refused.
+- **DEV-7.** Each rule of Section 5.2, broken alone, refuses the entry and leaves the list as it was.
+- **DEV-8.** An entry signed by a browser is refused, whatever its signature.
+- **DEV-9.** A list that ends before the last entry the device took is refused, also after a restart.
+- **DEV-10.** A key document with a lower `sequence`, or the same one with other bytes, is refused.
+- **DEV-11.** An envelope that breaks one check of Section 8.4 is refused with that check's reason, and none of checks 1 to 9 is preceded by opening it.
+- **DEV-12.** An envelope of a suite the recipient's entry does not name is refused unopened, also where the device could open it.
+- **DEV-13.** A `live` or `latest` number that is not higher than the last is dropped.
+- **DEV-14.** The same `kept` word sealed again, to a new key too, gets the same receipt and is done once. Another word under a used number is refused.
+- **DEV-15.** A `kept` number is not used up by an envelope that could not be opened.
+- **DEV-16.** No number is given to two words, also when the app stops between giving the number and sending.
+- **DEV-17.** A leaving of a browser removes it, and one of any other kind is refused.
+- **DEV-18.** The plaintext is padded to the smallest size that holds it, and a body with a padding byte that is not zero is refused.
+- **DEV-19.** A `kept` word that is refused after it was opened uses its number, and what follows is not held up. An unknown word is refused with `unknown_word`, and one the sender may not say with `word`.
+- **DEV-20.** A list in which a browser left, or was voided at one host, is the same list for every device, and an entry that removes that browser is taken.
+- **DEV-21.** A public key that is not on the curve, is the point at infinity or is not in strict DER is refused with `device`. An X25519 key that gives zeros opens and seals nothing.
+- **DEV-22.** `at` rises with each envelope to one recipient, also after a restart and with a clock that went back by 5 minutes or less.
+- **DEV-23.** An envelope sealed again has its first `until`, but in the case of DEV-28, and one that ended is refused however late it comes.
+- **DEV-24.** A lower `received` or `oldest` than one seen before changes nothing.
+- **DEV-25.** The highest `live` and `latest` numbers hold across restarts.
+- **DEV-26.** A device does not act by an entry of its own before the relay took it.
+- **DEV-27.** Each device tells of a device that was added, by a notice that stays.
+- **DEV-28.** A sender whose last `at` is more than 5 minutes ahead of its clock counts from the clock again, and seals anew the `kept` envelopes that were not taken, under their numbers, and its last `erase`. After a clock that was a year ahead for one envelope, the next one is taken.
+
+## Approval (APP)
+
+- **APP-1.** An approval that is over 2 minutes old, or was used, is refused.
+- **APP-2.** By QR code: a changed offer, a changed proof and a code of the same side are each refused.
+- **APP-3.** By numbers: an offer that does not match the commitment, a second commitment and a wrong number are each refused.
+- **APP-4.** Both devices work out the same two numbers, and either differs where any member of either offer does.
+- **APP-5.** The fifth wrong number within an hour ends approvals by numbers for an hour, also after a restart.
+- **APP-6.** A new device refuses a list that does not hold the hash it was told, and one in which its own entry is signed by another device or holds another object.
+- **APP-7.** A new device of another kind than the person chose is refused.
+
+## Host (HST)
+
+- **HST-1.** A fork, and an envelope that names an unknown entry, each stop all remote use.
+- **HST-2.** From a removal on nothing is opened from the device or sealed to it.
+- **HST-3.** A word that is not in the table, or from a device that may not say it, is refused.
+- **HST-4.** A request that names a thing the host does not serve gets the same answer as one that names a thing that never was.
+- **HST-5.** No count, number or gap differs by what is left out.
+- **HST-6.** A send approval is refused for another card, digest, button, device, host or value, a second time, and after 2 minutes.
+- **HST-7.** A passkey's assertion is refused for another origin or site, and with the flag UV not set.
+- **HST-8.** A browser is refused on the 30th day after its last `opened` and not before, and is not taken back.
+- **HST-9.** The limits of Section 10.7 hold across restarts.
+- **HST-10.** Nothing but `erase` and `taken_back` is sealed to a browser more than 5 minutes after its last request.
+- **HST-11.** `erase` is sent at each connection until `erased` names it.
+- **HST-12.** No word of a viewer whose earlier number is missing begins by itself.
+- **HST-13.** A browser that never said `opened` is voided 30 days after the host took its entry.
+- **HST-14.** An unknown `list` hash stops remote use, and the host names the device that sent it. Removing that device ends the stop where the relay's list has no such entry.
+- **HST-15.** A word whose `chat.take_back` came first is not done.
+- **HST-16.** No ID of a host shows an order or a count.
+- **HST-17.** Every turn that a word from another device started is marked as begun away.
+- **HST-18.** The limits of a browser count any 60 minutes and any 24 hours, and not the calendar's.
+- **HST-19.** Each send a browser approved is told at the host and on the phones.
+- **HST-20.** An `erase` that does not fit in one word has `all`, with `undelivered` still given.
+- **HST-21.** A thing that is served again is not in the next `erase`.
+- **HST-22.** What has the form of a secret is not in a command or an output that leaves the host.
+
+## Viewer (VWR)
+
+- **VWR-1.** Once every page of a whole view came, what `have` does not name is deleted. With a page missing nothing is.
+- **VWR-2.** Words are shown as received only after the host's receipt.
+- **VWR-3.** A removal is shown as done at a host only after `list.confirmed`.
+- **VWR-4.** A card that cannot be shown whole has no button.
+- **VWR-5.** A value the reader does not know is read as Section 10 and the schema say, and an unknown member is passed over.
+- **VWR-6.** What was sealed at or before an `erase` and is about a thing it names is passed over when it comes later. An `erase` that comes late does not delete what was sealed after it.
+- **VWR-7.** Words that `undelivered` names are set apart before anything is deleted, also with `all`.
+- **VWR-8.** An item of an unknown kind is passed over alone, and the rest of its list is read.
+- **VWR-9.** An entry whose text is cut has no button.
+
+## Relay (REL)
+
+- **REL-1.** An entry that does not name the last one is refused, and the list stays as it was.
+- **REL-2.** An envelope of an unknown version, form or size is refused, and nothing of it is logged.
+- **REL-3.** An envelope from a session that did not claim the sending device is refused.
+- **REL-4.** Of `latest` one is held for each sender and recipient.
+- **REL-5.** The head of a `kept` envelope that ended is given out for 30 days without its ciphertext.
+- **REL-6.** A removal, a sign-out and a leaving each end the device's session and connection and delete what waits for it.
+- **REL-7.** A part of an approval that was given cannot be changed.
+- **REL-8.** The word it gives a push service is the same for every envelope.
+- **REL-9.** The first entry of a new list is refused from a session signed in more than 10 minutes ago, and where the last entry of the present list is not named.

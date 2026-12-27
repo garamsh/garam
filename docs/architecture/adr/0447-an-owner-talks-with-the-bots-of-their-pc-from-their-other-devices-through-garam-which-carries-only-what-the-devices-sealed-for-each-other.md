@@ -8,7 +8,9 @@
 > [ADR-0457](./0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)
 > (an approved browser may be a viewer; a bot without isolation is told
 > to no other device; the app lock, the number of what waits, a reply
-> from a notification and letters between the owner's PCs)
+> from a notification and letters between the owner's PCs) and by
+> [ADR-0459](./0459-what-an-owners-devices-exchange-is-fixed-in-a-public-spec-as-one-form-of-json-that-gives-the-same-bytes-in-every-language.md)
+> (the form of what is signed, and a third kind of envelope)
 > Date: 2026-12-27
 
 §What was settled with the draft holds the choices the owner made. Facts

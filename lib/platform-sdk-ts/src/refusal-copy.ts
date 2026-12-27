@@ -200,6 +200,15 @@ const BY_REASON: Record<string, () => string> = {
     "This organization is being deleted, so nobody joins it and nothing is added to it.",
   plugins_unsupported: () =>
     "This bot's cluster doesn't take workspace plugins yet: its definitions are older than interface 1 release 0.15.0, or garam can't tell which they are. Whoever runs the cluster upgrades them.",
+  "remote.approval_over": () =>
+    "The two minutes for approving a device are over. Start again on a device you already use.",
+  "remote.box_full": () =>
+    "Too much is waiting for that device already. This stays here until that device has taken some of it.",
+  "remote.list_moved": () =>
+    "Your devices changed meanwhile. Look at what changed, then confirm again.",
+  "remote.no_approval": () =>
+    "No device is being approved right now. Start on a device you already use.",
+  "remote.unlisted": () => "That device is no longer one of your devices.",
   sign_in_again: () => "Sign in again to do this.",
   "skill.changed": () =>
     "The skill or its page changed meanwhile. Read what's there now.",
@@ -222,11 +231,30 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * and `chat.asked` refuse a bot's card, and no screen is told.
  * `other_site` refuses a cookie's write made from another origin, which
  * a screen of garam's own does not make.
+ *
+ * The `remote.` ones are between garam and an app that signs for its
+ * device, and a person can do nothing about them. `remote.claim`,
+ * `remote.entry`, `remote.envelope` and `remote.leaving` refuse a
+ * document the app made wrongly. `remote.other_device` refuses an app
+ * that asks for another device than its session is, and `remote.sequence`
+ * a key document older than the last. `remote.part_given` and
+ * `remote.part_order` refuse a step of an approval that the app takes
+ * twice or too early. `remote.other_list` tells of a newer device list,
+ * for which a device shows nothing on garam's word alone.
  */
 export const UNMAPPED_REASONS: readonly string[] = [
   "chat.asked",
   "chat.no_turn",
   "other_site",
+  "remote.claim",
+  "remote.entry",
+  "remote.envelope",
+  "remote.leaving",
+  "remote.other_device",
+  "remote.other_list",
+  "remote.part_given",
+  "remote.part_order",
+  "remote.sequence",
 ];
 
 /** The sentence for a refusal garam answered with. */

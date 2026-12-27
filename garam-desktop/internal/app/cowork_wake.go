@@ -153,7 +153,8 @@ func (m *MeetingWakes) wake(ctx context.Context, mt disk.Meeting, bot string) er
 	}
 	_, err = m.chats.Send(ctx, message.Draft{
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot,
-		Body:     fmt.Sprintf("The meeting %q (%s), Cowork node %s, starts now.", mt.Title, mt.Path, mt.ID),
+		// No path: it names the drawers above, which may be marked.
+		Body:     fmt.Sprintf("The meeting %q, Cowork node %s, starts now.", mt.Title, mt.ID),
 		ByItself: true,
 		Marks:    marks,
 	})

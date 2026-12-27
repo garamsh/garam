@@ -73,6 +73,8 @@ export const stubHub: HubCore = {
     wakes: 32,
   }),
   setSettings: async () => {},
+  stopSwitch: async () => ({ on: false }),
+  setStopSwitch: async () => {},
   automations: async () => [],
   automationFolder: async () => "",
   createAutomation: async () => {

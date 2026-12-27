@@ -73,7 +73,7 @@ func TestCheck_Letter(t *testing.T) {
 			checker := permission.NewService(sqlite.New(db), h.participants, h.history,
 				func() time.Time { return now },
 				permission.WithRegistrations(tc.at),
-				permission.WithIsolation(func(context.Context, string) bool { return tc.isolated }))
+				permission.WithIsolation(func(context.Context, string) (bool, bool) { return tc.isolated, true }))
 
 			answer, err := checker.Check(t.Context(), "ann", mail, "bob", tc.about)
 
@@ -129,7 +129,7 @@ func TestCheck_Letter_BetweenBotsHasItsOwnHour(t *testing.T) {
 			t.Cleanup(func() { _ = db.Close() })
 			checker := permission.NewService(sqlite.New(db), h.participants, h.history,
 				func() time.Time { return now },
-				permission.WithIsolation(func(context.Context, string) bool { return tc.isolated }))
+				permission.WithIsolation(func(context.Context, string) (bool, bool) { return tc.isolated, true }))
 
 			answer, err := checker.Check(t.Context(), "ann", mail, tc.to, tc.about)
 

@@ -138,7 +138,7 @@ func main() {
 	}
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
 	var window *application.WebviewWindow
-	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), speech: speech, open: func(event string, data any) {
+	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, participants: hub.Participants, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), speech: speech, open: func(event string, data any) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()
@@ -289,6 +289,7 @@ func main() {
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),
+			app.Bound(app.NewStopSwitchService(hub.Messages)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{

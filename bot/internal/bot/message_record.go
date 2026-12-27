@@ -49,6 +49,8 @@ type MessageRecord struct {
 	NoSandbox bool `json:"noSandbox,omitempty"`
 	// LoginEnded is set where the end of its engine's login cut the task short after it called a tool.
 	LoginEnded bool `json:"loginEnded,omitempty"`
+	// CredentialRefused is set where the task failed because the provider refused its credential.
+	CredentialRefused bool `json:"credentialRefused,omitempty"`
 	// MovedTo is the engine account the Bot had gone on to by itself when the message's task ran (MSG-13).
 	MovedTo string `json:"movedTo,omitempty"`
 	// Restarted is set where the task ran again from its start, for the session its run was in is gone (MSG-15).
@@ -690,6 +692,23 @@ func (r *MessageRecords) EndedByLogin(id string) error {
 		return err
 	}
 	record.LoginEnded = true
+	if err := r.replace(record); err != nil {
+		return fmt.Errorf("keep why the message %s failed: %w", id, err)
+	}
+	return nil
+}
+
+// RefusedCredential records, before the task of id is finished, that the provider refused its
+// credential. An id with no record is left without one.
+func (r *MessageRecords) RefusedCredential(id string) error {
+	record, err := r.Get(id)
+	if errors.Is(err, ErrNoMessage) {
+		return nil
+	}
+	if err != nil || record.Outcome != "" {
+		return err
+	}
+	record.CredentialRefused = true
 	if err := r.replace(record); err != nil {
 		return fmt.Errorf("keep why the message %s failed: %w", id, err)
 	}

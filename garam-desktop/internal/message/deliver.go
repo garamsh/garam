@@ -180,6 +180,20 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	if stopped {
 		result.Failed, result.Reason = false, ""
 	}
+	// The daemon says this of a login's credential too, which the bot's
+	// engine words as it should: only a given key is the hub's to say.
+	if result.Reason == reasonCredentialRefused {
+		given := false
+		if s.engines != nil {
+			if given, err = s.engines.GivenKey(ctx, task.Bot); err != nil {
+				return nil, err
+			}
+		}
+		result.Reason = ""
+		if given {
+			result.Reason, result.Text = ReasonKeyRefused, ""
+		}
+	}
 	if result.Failed && !result.Cancelled && result.Reason == "" && s.keySpent != nil {
 		spent, err := s.keySpent(ctx, task.Bot)
 		if err != nil {
@@ -260,6 +274,12 @@ func (s *service) give(ctx context.Context, task Task, runs bool) error {
 	if !runs {
 		return s.notRun(ctx, id, ReasonAutomationOnLogin)
 	}
+	if task.Message.Woke != nil {
+		may, err := s.stillWakes(ctx, task)
+		if err != nil || !may {
+			return err
+		}
+	}
 	unread, err := s.repository.Unread(ctx, task.Bot)
 	if err != nil {
 		return err
@@ -329,14 +349,18 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 			body, said = OpenCardNote+"\n\n"+body, OpenCardNote+"\n\n"+m.Body
 		}
 	}
-	content := input(m.Sender, body, unread)
+	sender := m.Sender
+	if m.Woke != nil {
+		sender = lineSender
+	}
+	content := input(sender, body, unread)
 	// A message near the longest a task takes goes without its quote,
 	// and then without garam's line.
 	if !s.bots.Fits(content) {
-		content = input(m.Sender, said, unread)
+		content = input(sender, said, unread)
 	}
 	if !s.bots.Fits(content) {
-		content = input(m.Sender, m.Body, unread)
+		content = input(sender, m.Body, unread)
 	}
 	return content, nil
 }
@@ -434,6 +458,10 @@ func whyFailed(reason string) string {
 	if reason == ReasonNoSandbox {
 		return "[The task did not finish: it began on another of the owner's devices, and the bot runs without isolation now. " +
 			"The owner can ask again at the PC.]"
+	}
+	if reason == ReasonKeyRefused {
+		return "[The task did not finish: the provider refused its model key. " +
+			"Ask again once the person has given it a key that works.]"
 	}
 	return "[The task failed: " + reason + ".]"
 }

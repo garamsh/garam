@@ -8,8 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
@@ -93,6 +95,43 @@ func TestCall_ABotKeptHereIsGivenNothingThatBeganAway(t *testing.T) {
 	unknown = errors.New("not known now")
 	for _, name := range []string{bottool.ListInbox, bottool.ListDocuments} {
 		assert.True(t, s.Call(t.Context(), in("t1", name, `{}`)).Failed, name)
+	}
+}
+
+// TestCall_ADrawerThatBeganAwayIsNamedAsItsItemsAreGiven holds that the
+// path of what it holds gives a kept bot no name of it, and marks the turn
+// of a bot that it gives the name to.
+func TestCall_ADrawerThatBeganAwayIsNamedAsItsItemsAreGiven(t *testing.T) {
+	for _, kept := range []bool{true, false} {
+		s, store, sent := personalCowork(t,
+			bottool.WithKeptHere(func(context.Context, string) (bool, error) { return kept, nil }))
+		ctx := t.Context()
+		drawer, err := store.CreateNode(ctx, "owner", document.NodeDraft{Name: "Rumour", Type: document.NodeDrawer})
+		require.NoError(t, err)
+		body := "tea"
+		page, err := store.CreateNode(ctx, "owner",
+			document.NodeDraft{Name: "Plan", Parent: "Rumour", Type: document.NodePage, Body: &body})
+		require.NoError(t, err)
+		require.NoError(t, sent.MarkItems(ctx, []string{drawer.ID}, message.MarkAway))
+
+		for name, arguments := range map[string]string{
+			hubtool.ReadNode: `{"id":"` + page.ID + `"}`, hubtool.FindInCowork: `{"query":"tea"}`,
+			hubtool.EditNode: `{"id":"` + page.ID + `","version":1,"body":"green tea"}`,
+		} {
+			a := s.Call(ctx, in(name, name, arguments))
+
+			succeeded(t, a)
+			marks, err := sent.TurnMarked(ctx, "mira", name)
+			require.NoError(t, err)
+			if kept {
+				assert.NotContains(t, a.Text, "Rumour", name)
+				assert.Contains(t, a.Text, "~"+drawer.ID+"/Plan", name)
+				assert.Zero(t, marks, name)
+				continue
+			}
+			assert.Contains(t, a.Text, "Rumour/Plan", name)
+			assert.Equal(t, message.MarkAway, marks, name)
+		}
 	}
 }
 

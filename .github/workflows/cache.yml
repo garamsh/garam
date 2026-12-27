@@ -18,6 +18,7 @@ on:
       - .github/actions/restore-cache/action.yml
       - tooling/ci/cache-key.sh
       - tooling/ci/warm.sh
+      - tooling/ci/modules
 
 permissions: read-all
 

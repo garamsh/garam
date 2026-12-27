@@ -43,6 +43,7 @@ import { Permissions } from "../orgs/Permissions";
 import { type Core, ListingState } from "../core/place";
 import { Profile } from "../auth/Profile";
 import { Secrets } from "./Secrets";
+import { StopSwitch } from "./StopSwitch";
 import { skillsPort, useSkills, useSkillsEnv } from "../skills/skillsPort";
 import { useRead } from "../lib/useRead";
 import { WorkspaceDefault } from "../bots/WorkspaceDefault";
@@ -109,6 +110,8 @@ export function Settings({
   finding,
   setFinding,
   openPage,
+  sought,
+  reached,
 }: {
   core: Core;
   section: SettingsSection;
@@ -137,6 +140,9 @@ export function Settings({
   setFinding: (finding: boolean) => void;
   // Opens a page in the organization's Cowork.
   openPage: (org: string, page: string) => void;
+  // A line another screen leads to, told of once it is on the screen.
+  sought?: string;
+  reached?: () => void;
 }) {
   const t = useT();
   const env = useMemo(() => ({ t }), [t]);
@@ -159,8 +165,11 @@ export function Settings({
   const scrolled = useHeldScroll({ org: "", screen: "settings", id: shown });
   // The row looked for, until it is on the screen.
   const [row, setRow] = useState<string>();
-  const found = useCallback(() => setRow(undefined), []);
-  const page = useShownRow(row, found);
+  const found = useCallback(() => {
+    setRow(undefined);
+    reached?.();
+  }, [reached]);
+  const page = useShownRow(row ?? sought, found);
   // Developer mode is a row only where the bot service answers.
   const [developer, setDeveloper] = useState(false);
   useEffect(() => {
@@ -321,6 +330,7 @@ function Page({
         <SettingsPage title={t(SECTION_WORDS.computer)}>
           <Advanced core={core} />
           <WorkspaceDefault core={core} />
+          <StopSwitch core={core} />
           <Automations core={core} />
           <HubSettings core={core} />
           <Groups core={core} />

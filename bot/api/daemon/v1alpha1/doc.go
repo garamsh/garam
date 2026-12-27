@@ -276,6 +276,9 @@ const (
 	// ReasonBalanceEmpty is that of a task that failed as its engine said the key's balance is spent.
 	// Since 0.42.0.
 	ReasonBalanceEmpty = "balanceEmpty"
+	// ReasonCredentialRefused is that of a task that failed as the provider refused the credential its
+	// engine runs on, a model key's or a login's. Since 0.52.0.
+	ReasonCredentialRefused = "credentialRefused"
 	// ReasonPlanNotPersonal is that of a confined Bot none of whose accounts is on a personal plan, and
 	// ReasonEngineManaged that of one at a PC whose administrator set its engine up. Since 0.36.0.
 	ReasonPlanNotPersonal = "planNotPersonal"

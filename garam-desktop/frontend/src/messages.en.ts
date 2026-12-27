@@ -132,9 +132,17 @@ export const en = {
     "Stopped, since it runs without isolation. Write it anew on this PC",
   "transcript.automationOnLogin":
     "Stopped: the bot runs on a login now, and an automation needs an API key",
+  "transcript.woke": "Started on seeing {what} from {names}",
+  "transcript.woke.message": "1 message",
+  "transcript.woke.messages": "{count} messages",
+  "transcript.woke.task": "1 task change",
+  "transcript.woke.tasks": "{count} task changes",
+  "transcript.woke.both": "{messages} and {tasks}",
   "transcript.signInLost": "The login was lost, so this stopped",
   "transcript.balanceEmpty":
     "This key has too little credit. Top it up, then send again.",
+  "transcript.keyRefused": "This key can’t be used.",
+  "transcript.changeKey": "Change the key",
   "transcript.keyLimit":
     "The bot could not answer: its key’s limit for the day was used up",
   "transcript.keysUnread": "Waiting: the keys can’t be read yet",

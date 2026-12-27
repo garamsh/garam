@@ -163,6 +163,12 @@ export interface Entry {
     "state": State;
 
     /**
+     * Woke is what a wake's line counts and names, for a screen to say
+     * in the app's words; nil on every other message.
+     */
+    "woke"?: Woke | null;
+
+    /**
      * Standing is where the sender stands to the recipient's
      * organization, as the message server marked mail it carried here:
      * one of the Standing values, and empty for a message no server
@@ -372,6 +378,12 @@ export interface Mail {
     "state": State;
 
     /**
+     * Woke is what a wake's line counts and names, for a screen to say
+     * in the app's words; nil on every other message.
+     */
+    "woke"?: Woke | null;
+
+    /**
      * Standing is where the sender stands to the recipient's
      * organization, as the message server marked mail it carried here:
      * one of the Standing values, and empty for a message no server
@@ -439,6 +451,12 @@ export interface Message {
      */
     "quoted"?: Quoted | null;
     "state": State;
+
+    /**
+     * Woke is what a wake's line counts and names, for a screen to say
+     * in the app's words; nil on every other message.
+     */
+    "woke"?: Woke | null;
 
     /**
      * Standing is where the sender stands to the recipient's
@@ -668,6 +686,15 @@ export interface Upload {
      * and not what crosses the page's IPC.
      */
     "data": string | null;
+}
+
+/**
+ * Woke is what one wake was for.
+ */
+export interface Woke {
+    "messages": number;
+    "tasks": number;
+    "names": string[] | null;
 }
 
 /**

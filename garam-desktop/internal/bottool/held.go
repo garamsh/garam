@@ -545,7 +545,13 @@ func (h *HeldTasks) do(ctx context.Context, k keptTask) error {
 	if err != nil || k.Organization || h.happened == nil {
 		return err
 	}
-	return h.happened(ctx, k.Bot, k.To, page, k.Origin)
+	// The work is done and must not be answered as failed, which would
+	// have the owner do it twice.
+	if err := h.happened(context.WithoutCancel(ctx), k.Bot, k.To, page, k.Origin); err != nil {
+		slog.WarnContext(ctx, "an approved task was done, and its bot will not be woken by it",
+			"task", k.ID, "bot", k.To, "error", err)
+	}
+	return nil
 }
 
 // OnDone has f told of each approved task that was written, which may

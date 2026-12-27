@@ -242,10 +242,15 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * twice or too early. `remote.push` refuses a push token for a device
  * that is no phone. `remote.other_list` tells of a newer device list,
  * for which a device shows nothing on garam's word alone.
+ *
+ * `id_token_rejected`, `invalid_dpop_proof` and `use_dpop_nonce` answer
+ * garam's own app's sign-in, which no web screen calls.
  */
 export const UNMAPPED_REASONS: readonly string[] = [
   "chat.asked",
   "chat.no_turn",
+  "id_token_rejected",
+  "invalid_dpop_proof",
   "other_site",
   "remote.claim",
   "remote.entry",
@@ -257,6 +262,7 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "remote.part_order",
   "remote.push",
   "remote.sequence",
+  "use_dpop_nonce",
 ];
 
 /** The sentence for a refusal garam answered with. */

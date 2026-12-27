@@ -147,6 +147,9 @@ type Message struct {
 	// Wake says the message is garam's line that something waits for the
 	// bot: a turn of its chat that no one wrote (ADR-0450 decision 6).
 	Wake bool `json:"-"`
+	// Woke is what a wake's line counts and names, for a screen to say
+	// in the app's words; nil on every other message.
+	Woke *Woke `json:"woke,omitempty"`
 	// StatusOnly says a bot's letter only tells where things stand, so it
 	// wakes nobody (ADR-0450 decision 4).
 	StatusOnly bool `json:"-"`
@@ -263,6 +266,9 @@ type Draft struct {
 	// Marks are those of the message sent again. A send adds to what it
 	// is given and removes nothing.
 	Marks Marks
+	// Wake is that of the message sent again: what was asked in a woken
+	// turn is run again as one.
+	Wake bool `json:"-"`
 	// Again is the owner's chat to Recipient this one sends again: the
 	// new one takes that one's Body, Automation, Own and
 	// ForOrganization and replies to
@@ -377,6 +383,13 @@ const (
 	// owner lets the bot use of its model key were used up. The hub names
 	// it, not the daemon.
 	ReasonKeyLimit = "keyLimit"
+	// ReasonKeyRefused is a task that failed because the provider
+	// refused the model key the owner gave the bot. The hub names it, in
+	// place of the daemon's credentialRefused.
+	ReasonKeyRefused = "keyRefused"
+	// reasonCredentialRefused is the daemon's word for a refused
+	// credential, a key's or a login's.
+	reasonCredentialRefused = "credentialRefused"
 	// ReasonModelKeysUnlisted is a task that waits until the hub has
 	// told the daemon of every bot's model key: the egress gateway does
 	// not run, or the keyring is locked.

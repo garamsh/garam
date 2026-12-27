@@ -190,7 +190,9 @@ func (s *service) answeredBy(ctx context.Context, c Call, value any) error {
 	// The list withholds what is marked.
 	case ListDocuments:
 		return nil
-	// A skill's words and what a site answered are another's.
+	// A skill's words and what a site answered are another's. A woken
+	// turn is given it, since the call is its own reach to that site, and
+	// bears the mark from then on.
 	case SendWithSecret:
 		return s.echoed(ctx, c, true)
 	case ReadDocument, ListSuggestions, ReadDraft, ListVersions, ReadCanvas:
@@ -298,6 +300,11 @@ func (t markedTasks) List(ctx context.Context, done bool) (tasktool.List, error)
 
 // Read implements tasktool.Tasks.
 func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Page, error) {
+	// Taken before the read: a change made meanwhile still wakes.
+	upTo, err := t.service.messages.Changes(ctx)
+	if err != nil {
+		return tasktool.Page{}, err
+	}
 	p, err := t.Tasks.Read(ctx, id)
 	if err != nil {
 		return p, err
@@ -305,7 +312,7 @@ func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Page, error)
 	if err := t.service.took(ctx, t.call, t.limited, p.Task.ID); err != nil {
 		return p, err
 	}
-	return p, t.service.messages.Seen(ctx, t.call.Bot, id)
+	return p, t.service.messages.Seen(ctx, t.call.Bot, id, upTo)
 }
 
 // Give implements tasktool.Tasks.
@@ -356,6 +363,9 @@ func (t markedTasks) tell(ctx context.Context, to, page string) error {
 	if t.limited || to == "" || to == t.call.Bot {
 		return nil
 	}
+	// The write is done, so what it wakes is kept though the call, or the
+	// app, is ending.
+	ctx = context.WithoutCancel(ctx)
 	o, err := t.service.messages.Origin(ctx, t.call.Bot, t.call.Task)
 	if err != nil {
 		return err

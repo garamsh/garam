@@ -552,7 +552,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   back where the bot did not hold the secret before (`GiveWhole`), so
   that no grant said to have failed takes effect later. A new key is
   given before the one it replaces is taken back, and nothing changes
-  what a bot runs on by itself. No route gives a bot the value: the hub
+  what a bot runs on by itself. A model key
+  given to a bot puts it on the one model the key allows, where it
+  allows one and the bot's engine takes its provider. Where the key
+  allows more and the bot's model is none of them, its chat sends
+  nothing until one is chosen, and no automation runs: the
+  automation's row says why. A task the provider refused the key of
+  ends with the reason `keyRefused` in place of the engine's words,
+  and its chat offers the bot's settings. No route gives a bot the value: the hub
   keeps no environment variable and gives a daemon's message none
   (ADR-0324), so a bot holds the stand-in the egress gateway swaps, or
   sends through the hub. A secret of another kind reaches no bot: `Add`,
@@ -1108,8 +1115,9 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     the message has no mark, and the recipient's owner has not turned
     it off in the bot's settings, where a bot that cannot be woken says
     why. `internal/message` holds the one rule of it, and wakes nobody
-    where it cannot tell. A message its sender
-    says is status alone wakes nobody.
+    where it cannot tell. The rule is asked again as a wake starts.
+    Where it cannot be told whether a bot is isolated, what would wake it
+    waits. A message its sender says is status alone wakes nobody.
   - A task of the owner's Cowork wakes by the same rule: a new one its
     assignee, a question whom it asks, an answer the asker, a return or
     a finish who asked for it. A progress note wakes nobody, and a
@@ -1117,21 +1125,40 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     wrote it would have. Waits wake nobody yet.
   - The wake is a chat in the owner's chat with the bot that carries
     how many messages and task changes came and from whom, a turn of
-    that conversation and not the owner's word. A bot with an unended
-    task gets it after that one. One that fails or the stop switch cuts
-    off is made again; a message or a task read meanwhile needs none.
+    that conversation and not the owner's word: the turn and a later
+    replay of it name garam as the sender. A bot with an unended task
+    gets it after that one. A message or a task read before any wake
+    named it needs none. A wake that fails or the stop switch cuts off is
+    made again, whatever was read meanwhile; one whose chat was deleted
+    is not.
+  - After a wake fails the next waits a minute, doubling with each
+    further failure up to an hour. A wake that ran to its end, or an
+    answer to the owner's own words, starts the row again. The owner is
+    told once after five in a row.
   - Depth 20 a chain, 60 wakes an hour a bot and 20 naming one sender
     with no word of the owner's between. What a limit holds stays, and
-    the owner is told once by a notification.
+    the owner is told once by a notification, at most once an hour.
+  - What a task wrote and the event that wakes of it are two writes: a
+    forced end of the app between them loses that wake, and the task
+    stays on its page.
   - A turn a wake started is not answered a read of outside content:
     the read fails, saying that something is hidden and to ask the
-    owner.
+    owner. Nor does it write on, or decide about, a marked item: every
+    served tool is listed with the arguments that name what it acts on,
+    one that is not listed is refused, and the refusal comes before the
+    write. Connector tools are not held so.
+  - A marked drawer's name is in no path a hub tool answers, of the
+    drawer or of anything under it: it reads as an identifier of the
+    drawer, which the tools take back.
   - A bot sends the owner's other bots 120 messages an hour, apart from
     the owner's setting of mail an hour. One past it is kept, and sent
     when the hour allows, checked again then.
 - **One switch stops all that starts by itself** (ADR-0450 decision
   23): an automation's due time, a request from outside and a meeting's
-  start, and a wake. The core has it and no screen turns it yet.
+  start, and a wake.
+  - The app's page alone reads and turns it, through
+    `StopSwitchService`: Settings draws it under This computer, and a
+    bot's automations say that it is on and lead there.
   - `message.Service.Send` is the one way a task starts by itself. It
     reads the switch and keeps the message under one lock, and refuses
     with `ErrStopped`. No wake is made while it is on.

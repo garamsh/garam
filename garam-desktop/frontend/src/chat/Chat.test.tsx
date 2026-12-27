@@ -41,6 +41,7 @@ import {
   SignInKind,
 } from "../core/place";
 import { stubCore } from "../testing/stubCore";
+import { botSettings, catalog } from "../testing/stubSettings";
 import { fakeCowork } from "../testing/stubCowork";
 import { stubHub } from "../testing/stubHub";
 import { stubOrganization } from "../testing/stubOrganization";
@@ -290,6 +291,28 @@ const profileOf = (
   </aside>
 );
 
+test("says a refused key cannot be used, and leads to the bot's settings to change it", async () => {
+  const conversation = async () => [
+    entry({ task: TaskState.TaskFailed, reason: "keyRefused" }),
+  ];
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => <p>The bot’s engine</p>}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({ conversation })}
+    />,
+  );
+
+  expect(await screen.findByText("This key can’t be used.")).toBeDefined();
+  expect(screen.queryByText("Ada couldn’t answer this.")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Change the key" }));
+
+  expect(await screen.findByText("The bot’s engine")).toBeDefined();
+});
+
 test("the bot's name opens its profile beside the chat, which quotes into the box and closes", async () => {
   render(
     <Chat
@@ -402,6 +425,64 @@ test("sends the draft as a chat, with no other way, and names the AI it runs on"
 
   await waitFor(() => expect(send).toHaveBeenCalledWith("ada", "Later"));
   expect(sendMail).not.toHaveBeenCalled();
+});
+
+test("sends nothing to a bot on a model its key does not allow, until one is chosen", async () => {
+  const send = vi.fn(async () => {});
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({
+        send,
+        conversations: said(),
+        listBots: async () => ({
+          ...(await stubCore().listBots()),
+          bots: [placeBot("ada", false)],
+        }),
+        readBot: async () => {
+          const bot = botSettings("claude-code");
+          return {
+            ...bot,
+            settings: {
+              ...bot.settings,
+              definition: {
+                ...bot.settings.definition,
+                model: "claude-opus-5-5",
+              },
+            },
+          };
+        },
+        engines: async () => catalog,
+        secrets: async () => [
+          {
+            id: "claude",
+            name: "Claude key",
+            kind: SecretKind.KindModel,
+            provider: SecretProvider.ProviderAnthropic,
+            allowedModels: ["claude-sonnet-5-5", "claude-haiku-5-5"],
+            limits: { tokensPerDay: 0 },
+            sites: [],
+            uses: [{ bot: "ada", usage: [], spent: false }],
+            unread: false,
+          },
+        ],
+      })}
+    />,
+  );
+  const box = await screen.findByRole("textbox");
+  fireEvent.change(box, { target: { value: "hi" } });
+  const button = screen.getByRole("button", { name: "Send" });
+
+  await waitFor(() =>
+    expect(button.getAttribute("aria-disabled")).toBe("true"),
+  );
+  fireEvent.keyDown(box, { key: "Enter" });
+
+  expect(send).not.toHaveBeenCalled();
 });
 
 test("folds what a bot did for a message above its answer", async () => {

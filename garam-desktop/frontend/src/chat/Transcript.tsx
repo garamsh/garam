@@ -15,6 +15,7 @@ import type { Names } from "../lib/names";
 import { dayClock } from "../lib/dayClock";
 import { UNABLE } from "../bots/unable";
 import type { Unanswered } from "./unanswered";
+import { wokeWords } from "../core/wokeWords";
 
 // Whether a sign-in holds this message. Nothing is said under it: the
 // chat asks for the sign-in itself.
@@ -78,6 +79,7 @@ export function Transcript({
   all = entries,
   reply,
   download,
+  changeKey,
 }: {
   entries: Entry[];
   left: string;
@@ -117,6 +119,9 @@ export function Transcript({
   // Downloads the file at an index of a message; absent, files are only
   // named.
   download?: (id: string, index: number) => void;
+  // Opens where the other's model key is changed; absent where nowhere
+  // does.
+  changeKey?: () => void;
 }) {
   const t = useT();
   const format = useFormat();
@@ -153,6 +158,7 @@ export function Transcript({
       entry.task === "failed"
         ? SPENT[entry.reason as keyof typeof SPENT]
         : undefined;
+    const keyRefused = entry.task === "failed" && entry.reason === "keyRefused";
     const under = below?.(entry);
     const why = refused(entry);
     // A bot's files stand with its words, over the time and the
@@ -178,8 +184,11 @@ export function Transcript({
         ))}
       </ul>
     );
+    // A wake is garam's line to the bot, which the reader did not say.
+    const woke = entry.woke;
     return {
       id: entry.id,
+      note: !!woke,
       mine: !theirs,
       name: names(entry.sender),
       said: t("transcript.said", { name: names(entry.sender) }),
@@ -191,29 +200,30 @@ export function Transcript({
         sent.toDateString() === today
           ? t("transcript.today")
           : format.date(entry.sentAt, { month: "short", day: "numeric" }),
-      body:
-        theirs && files ? (
-          <div className="flex flex-col gap-2">
-            <Markdown text={entry.body} />
-            {files}
-          </div>
-        ) : entry.outside ? (
-          <div className="flex flex-col gap-1">
-            <Markdown text={entry.body} />
-            <Disclosure
-              label={t("transcript.outside")}
-              note={entry.outsideCut ? t("transcript.outsideCut") : undefined}
-            >
-              {entry.outside}
-            </Disclosure>
-          </div>
-        ) : (
+      body: woke ? (
+        wokeWords(woke, t)
+      ) : theirs && files ? (
+        <div className="flex flex-col gap-2">
           <Markdown text={entry.body} />
-        ),
+          {files}
+        </div>
+      ) : entry.outside ? (
+        <div className="flex flex-col gap-1">
+          <Markdown text={entry.body} />
+          <Disclosure
+            label={t("transcript.outside")}
+            note={entry.outsideCut ? t("transcript.outsideCut") : undefined}
+          >
+            {entry.outside}
+          </Disclosure>
+        </div>
+      ) : (
+        <Markdown text={entry.body} />
+      ),
       quote: quoted(entry),
       current: entry.id === marked,
       above: above?.(entry),
-      menu: task?.menu,
+      menu: woke ? undefined : task?.menu,
       under: (
         <>
           {!theirs && files}
@@ -269,10 +279,23 @@ export function Transcript({
           )}
           {spent && <span className="text-xs text-danger">{t(spent)}</span>}
           {why && <span className="text-xs text-danger">{t(why)}</span>}
+          {keyRefused && !why && (
+            <>
+              <span className="text-xs text-danger">
+                {t("transcript.keyRefused")}
+              </span>
+              {changeKey && (
+                <Button variant="outline" size="sm" onClick={changeKey}>
+                  {t("transcript.changeKey")}
+                </Button>
+              )}
+            </>
+          )}
           {!held &&
             !why &&
             !lost &&
             !spent &&
+            !keyRefused &&
             !told &&
             mark &&
             !explained?.has(entry.id) && (
@@ -289,7 +312,8 @@ export function Transcript({
           {/* Words alone are sent again, so none with files or a request
             from outside; nor one queued, which would then be done
             twice. */}
-          {!held &&
+          {!woke &&
+            !held &&
             !lost &&
             !elsewhere &&
             !told &&
@@ -313,7 +337,7 @@ export function Transcript({
         </>
       ),
       below: under,
-      text: entry.body,
+      text: woke ? undefined : entry.body,
     };
   });
   return (

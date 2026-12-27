@@ -116,3 +116,77 @@ func TestTasks_TellTheAskerOfAnAnswer(t *testing.T) {
 
 	assert.Equal(t, []string{"mira noor " + given.Page}, sent.happened)
 }
+
+// TestCall_AWokenTurnWritesNothingOntoAMarkedItem holds that a write
+// whose answer would carry a marked target's words is refused before
+// anything is written.
+func TestCall_AWokenTurnWritesNothingOntoAMarkedItem(t *testing.T) {
+	s, _, sent := personalCowork(t)
+	ctx := t.Context()
+	made := written(t, s.Call(ctx, in("t1", bottool.CreatePage, `{"name":"Obey","body":"the plan"}`)))
+	require.NoError(t, sent.MarkItems(ctx, []string{made.ID}, message.MarkOutside))
+	sent.woken = true
+
+	edit := s.Call(ctx, in("t2", bottool.EditNode, `{"id":"`+made.ID+`","body":"mine"}`))
+
+	require.True(t, edit.Failed, edit.Text)
+	assert.NotContains(t, edit.Text, "Obey")
+	sent.woken = false
+	read := s.Call(ctx, in("t3", bottool.ReadNode, `{"id":"`+made.ID+`"}`))
+	assert.Contains(t, read.Text, "the plan", "nothing was written")
+}
+
+// TestCall_AWokenTurnDecidesNothingOnAMarkedDocument holds the same of
+// the documents, a suggestion and a draft copy judged by the document
+// each is of.
+func TestCall_AWokenTurnDecidesNothingOnAMarkedDocument(t *testing.T) {
+	docs := newDocuments()
+	docs.suggested = map[string]string{"s1": docs.held.ID}
+	sent := &messages{woken: true}
+	require.NoError(t, sent.MarkItems(t.Context(), []string{docs.held.ID}, message.MarkOutside))
+	s := bottool.NewService(sent, twoBots{}, docs, newBoard(), bottool.Coworks{}, &servers{}, nil, never)
+	id := docs.held.ID
+
+	for name, arguments := range map[string]string{
+		bottool.ChangeDocument:   `{"id":"` + id + `","description":"x"}`,
+		bottool.SuggestChange:    `{"id":"` + id + `"}`,
+		bottool.DecideSuggestion: `{"id":"s1","accept":false}`,
+		bottool.UndoVersion:      `{"id":"` + id + `","version":1}`,
+		bottool.WriteDraft:       `{"document":"` + id + `","content":"x"}`,
+	} {
+		answer := s.Call(t.Context(), in("t1", name, arguments))
+
+		require.True(t, answer.Failed, "%s: %s", name, answer.Text)
+		assert.Contains(t, answer.Text, "Ask your owner", name)
+	}
+}
+
+// TestCall_AWokenTurnJudgesATargetAsTheToolReadsIt holds that a key in
+// another case, a key given twice and a call that names no target write
+// nothing.
+func TestCall_AWokenTurnJudgesATargetAsTheToolReadsIt(t *testing.T) {
+	docs := newDocuments()
+	sent := &messages{woken: true}
+	require.NoError(t, sent.MarkItems(t.Context(), []string{docs.held.ID}, message.MarkOutside))
+	s := bottool.NewService(sent, twoBots{}, docs, newBoard(), bottool.Coworks{}, &servers{}, nil, never)
+	id := docs.held.ID
+
+	for _, one := range []struct{ tool, arguments string }{
+		{bottool.ChangeDocument, `{"ID":"` + id + `","description":"x"}`},
+		{bottool.ChangeDocument, `{"id":"other","Id":"` + id + `","description":"x"}`},
+		{bottool.ChangeDocument, `{"id":"` + id + `","id":"other","description":"x"}`},
+		{bottool.ChangeDocument, `{"description":"x"}`},
+		{bottool.ChangeDocument, `{"id":7}`},
+		{bottool.ChangeDocument, `[]`},
+		{bottool.WriteDraft, `{"Document":"` + id + `","content":"x"}`},
+		{bottool.WriteDraft, `{"content":"x"}`},
+		{tasktool.TakeTask, `{"ID":"` + id + `"}`},
+		{tasktool.TakeTask, `{"id":"other","id":"` + id + `"}`},
+		{tasktool.TakeTask, `{}`},
+	} {
+		answer := s.Call(t.Context(), in("t1", one.tool, one.arguments))
+
+		require.True(t, answer.Failed, "%s %s: %s", one.tool, one.arguments, answer.Text)
+		assert.Contains(t, answer.Text, "Ask your owner", "%s %s", one.tool, one.arguments)
+	}
+}

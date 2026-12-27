@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../auth/lock_port.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
 import '../cowork/cowork_screen.dart';
@@ -11,6 +12,7 @@ import '../home/home_screen.dart';
 import '../home/send_screen.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
+import '../settings/settings_screen.dart';
 import 'bottom_menu.dart';
 
 enum AppTab { home, chat, cowork }
@@ -21,11 +23,13 @@ class TabShell extends StatefulWidget {
   const TabShell({
     super.key,
     required this.host,
+    required this.lock,
     required this.startTab,
     required this.now,
   });
 
   final HostPort host;
+  final LockPort lock;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -74,6 +78,8 @@ class _TabShellState extends State<TabShell> {
   void _openSend(String cardId) =>
       _push(SendScreen(host: widget.host, cardId: cardId, now: widget.now));
 
+  void _openSettings() => _push(SettingsScreen(lock: widget.lock));
+
   void _push(Widget screen) =>
       Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -115,6 +121,7 @@ class _TabShellState extends State<TabShell> {
                       scroll: _scrolls[AppTab.home]!,
                       onOpenChat: _open,
                       onOpenSend: _openSend,
+                      onOpenSettings: _openSettings,
                     ),
                     ChatListScreen(
                       chats: chats,

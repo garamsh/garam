@@ -80,6 +80,7 @@ test("Automations is in Korean, with its schedule in Korean words", async () => 
     <Automations
       core={
         {
+          stopSwitch: async () => ({ on: false }),
           participants: async () => [{ id: "b", name: "Ada", kind: "bot" }],
           automations: async () => [
             {
@@ -192,6 +193,7 @@ test("the model and engine settings are in Korean", async () => {
       <ModelSetting
         core={settingsCore as never}
         bot={{ name: "ada" } as never}
+        called="Ada"
         now={0}
         changed={() => {}}
       />

@@ -172,7 +172,8 @@ func (m *messages) Happened(_ context.Context, from, to, page string, _ message.
 	return nil
 }
 
-func (m *messages) Seen(context.Context, string, string) error { return nil }
+func (m *messages) Seen(context.Context, string, string, int64) error { return nil }
+func (m *messages) Changes(context.Context) (int64, error)            { return 0, nil }
 
 func (m *messages) Inbox(context.Context, string) ([]message.Mail, error) { return m.inbox, nil }
 
@@ -278,6 +279,8 @@ var coworkTools = []string{
 // only suggest changes to, records who writes what, and refuses as it
 // is told.
 type documents struct {
+	// suggested is the document each suggestion is of.
+	suggested map[string]string
 	document.Service
 	held    document.Document
 	writers []string
@@ -302,6 +305,13 @@ func (d *documents) List(context.Context) ([]document.Summary, error) {
 
 func (d *documents) Images(context.Context, string) ([]document.Image, error) {
 	return d.images, nil
+}
+
+func (d *documents) Suggestion(_ context.Context, id string) (document.Suggestion, error) {
+	if of, ok := d.suggested[id]; ok {
+		return document.Suggestion{ID: id, Document: of}, nil
+	}
+	return document.Suggestion{}, document.ErrUnknown
 }
 
 func (d *documents) Suggestions(context.Context, string) ([]document.Suggestion, error) {

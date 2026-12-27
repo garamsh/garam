@@ -94,6 +94,7 @@ func TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts(t *testing.T) {
 	assert.Equal(t, participant.OwnerID, sent.sent[0].Sender)
 	assert.Equal(t, "mira", sent.sent[0].Recipient)
 	assert.Contains(t, sent.sent[0].Body, `The meeting "Standup"`)
+	assert.NotContains(t, sent.sent[0].Body, "Meetings", "no drawer is named, which may be marked")
 	assert.False(t, sent.sent[0].Own, "the hub sent it, and the owner did not write it")
 	assert.False(t, sent.sent[0].ForOrganization, "a meeting of the owner's is no organization's work")
 

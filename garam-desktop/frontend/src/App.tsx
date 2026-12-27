@@ -107,6 +107,7 @@ import { useSearchFinds } from "./menu/useSearchFinds";
 import { ofOrganization, type Target, useWayBack } from "./menu/useWayBack";
 import { LinkOpener } from "./lib/linkOpener";
 import { ConnectorsOpener } from "./lib/connectorsOpener";
+import { StopSwitchOpener } from "./lib/stopSwitchOpener";
 import { Toast, type Undoable } from "./components/Toast";
 import { MessageToasts } from "./chat/MessageToasts";
 import { UpdateNotice } from "./computer/UpdateNotice";
@@ -172,6 +173,9 @@ function Screens({ core }: { core: Core }) {
   const [offering, setOffering] = useHanded("app.offering", false);
   // The search of Settings' lines is open.
   const [settingsFinding, setSettingsFinding] = useState(false);
+  // The line of Settings another screen led to, until it is shown.
+  const [sought, setSought] = useState<string>();
+  const reached = useCallback(() => setSought(undefined), []);
   // The part of the Teams screen shown.
   // Which of the dashboard and the list the person chose, kept on this
   // PC.
@@ -479,6 +483,10 @@ function Screens({ core }: { core: Core }) {
   };
   const openAccounts = () =>
     enter(screenOf("settings"), { drill: true, section: "ai" });
+  const openStopSwitch = () => {
+    enter(screenOf("settings"), { drill: true, section: "computer" });
+    setSought("stop-switch");
+  };
   const openConnectors = () =>
     enter(screenOf("settings"), { drill: true, section: "connectors" });
   // Inside the chosen organization's Cowork the menu is Cowork's own
@@ -1173,6 +1181,8 @@ function Screens({ core }: { core: Core }) {
                       finding={settingsFinding}
                       setFinding={setSettingsFinding}
                       openPage={openCowork}
+                      sought={sought}
+                      reached={reached}
                       overview={overview}
                       changed={readOrganizations}
                       account={{
@@ -1248,7 +1258,9 @@ function Screens({ core }: { core: Core }) {
   );
   return (
     <ConnectorsOpener.Provider value={openConnectors}>
-      {screens}
+      <StopSwitchOpener.Provider value={openStopSwitch}>
+        {screens}
+      </StopSwitchOpener.Provider>
     </ConnectorsOpener.Provider>
   );
 }

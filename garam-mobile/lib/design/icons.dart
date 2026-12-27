@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'measures.dart';
+
 /// The line icons of the approved drawings, on their 24px grid.
 enum LineIcon { home, chat, cowork, question }
 
@@ -9,7 +11,7 @@ class Line extends StatelessWidget {
     super.key,
     required this.size,
     required this.color,
-    this.stroke = 1.7,
+    this.stroke = MenuMeasures.stroke,
   });
 
   final LineIcon icon;

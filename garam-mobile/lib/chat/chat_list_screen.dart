@@ -5,6 +5,7 @@ import '../design/screen_header.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
 import 'chat_row.dart';
+import '../design/measures.dart';
 
 class ChatListScreen extends StatelessWidget {
   const ChatListScreen({
@@ -33,7 +34,9 @@ class ChatListScreen extends StatelessWidget {
             HostChats(chats: []) => Notice(words.noChats),
             HostChats(:final chats) => ListView.builder(
               controller: scroll,
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(
+                bottom: ChatRowMeasures.listBottom,
+              ),
               itemCount: chats.length,
               itemBuilder: (context, index) => ChatRow(
                 chats[index],

@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import '../design/bot_avatar.dart';
 import '../design/icons.dart';
 import '../design/theme.dart';
-import '../design/type.dart';
+import '../design/measures.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
 import 'space_mark.dart';
@@ -53,19 +53,25 @@ class ChatRow extends StatelessWidget {
         chat.latest.text,
       ].join(', '),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 70),
+        constraints: const BoxConstraints(minHeight: ChatRowMeasures.minHeight),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: ChatRowMeasures.side),
           child: Row(
             children: [
-              BotAvatar(look: chat.look, state: chat.state, size: 48),
-              const SizedBox(width: 14),
+              BotAvatar(
+                look: chat.look,
+                state: chat.state,
+                size: ChatRowMeasures.face,
+              ),
+              const SizedBox(width: ChatRowMeasures.faceGap),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 24),
+                      constraints: const BoxConstraints(
+                        minHeight: ChatRowMeasures.nameLine,
+                      ),
                       child: Row(
                         children: [
                           Expanded(
@@ -73,40 +79,39 @@ class ChatRow extends StatelessWidget {
                               chat.botName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: textStyle(
-                                size: 16.5,
-                                weight: 600,
-                                color: palette.foreground,
+                              style: ChatRowMeasures.name.style(
+                                palette.foreground,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Text(time, style: textStyle(size: 13, color: muted)),
+                          const SizedBox(width: ChatRowMeasures.timeGap),
+                          Text(time, style: ChatRowMeasures.time.style(muted)),
                         ],
                       ),
                     ),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 23),
+                      constraints: const BoxConstraints(
+                        minHeight: ChatRowMeasures.previewLine,
+                      ),
                       child: Row(
                         children: [
                           SpaceMark(chat.space),
-                          const SizedBox(width: 7),
+                          const SizedBox(width: ChatRowMeasures.markGap),
                           if (question) ...[
                             Line(
                               LineIcon.question,
-                              size: 17,
+                              size: ChatRowMeasures.questionIcon,
                               color: palette.warn,
                             ),
-                            const SizedBox(width: 5),
+                            const SizedBox(width: ChatRowMeasures.questionGap),
                           ],
                           Expanded(
                             child: Text(
                               chat.latest.text,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: textStyle(
-                                size: 14.5,
-                                color: question ? palette.foreground : muted,
+                              style: ChatRowMeasures.preview.style(
+                                question ? palette.foreground : muted,
                               ),
                             ),
                           ),

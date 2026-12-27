@@ -25,7 +25,8 @@ links to no PC, and says so on each screen.
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from
   `lib/design` at build time. The text sizes and spacing are those of
-  the approved drawings, which `lib/design`'s scale does not hold.
+  the approved drawings, which `lib/design`'s scale does not hold, each
+  named in `lib/design/measures.dart`.
   The font is Pretendard.
 - **CI checks and builds it** (`.github/workflows/ci.yml`): the module
   gate, pictures of the screens measured against the drawing, a release

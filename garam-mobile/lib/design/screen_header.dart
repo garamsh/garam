@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'measures.dart';
 import 'theme.dart';
-import 'type.dart';
 
 /// The title row of a screen of the bottom menu.
 class ScreenHeader extends StatelessWidget {
@@ -11,9 +11,12 @@ class ScreenHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: 60),
+    constraints: const BoxConstraints(minHeight: HeaderMeasures.minHeight),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+      padding: const EdgeInsets.only(
+        left: HeaderMeasures.start,
+        right: HeaderMeasures.end,
+      ),
       child: Align(
         alignment: Alignment.centerLeft,
         heightFactor: 1,
@@ -22,14 +25,8 @@ class ScreenHeader extends StatelessWidget {
           child: Text(
             title,
             textScaler: MediaQuery.textScalerOf(context)
-                .clamp(maxScaleFactor: 1.6),
-            style: textStyle(
-              size: 27,
-              weight: 700,
-              height: 1,
-              letterSpacing: -0.02,
-              color: paletteOf(context).foreground,
-            ),
+                .clamp(maxScaleFactor: HeaderMeasures.maxTextScale),
+            style: HeaderMeasures.title.style(paletteOf(context).foreground),
           ),
         ),
       ),

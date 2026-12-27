@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../design/icons.dart';
 import '../design/theme.dart';
-import '../design/type.dart';
+import '../design/measures.dart';
 import 'tab_shell.dart';
 
 const _icons = {
@@ -31,12 +31,16 @@ class BottomMenu extends StatelessWidget {
     return ColoredBox(
       color: palette.background,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(6, 0, 6, inset),
-        // As the system's own bars, the labels grow only so far.
+        padding: EdgeInsets.fromLTRB(
+          MenuMeasures.side,
+          0,
+          MenuMeasures.side,
+          inset,
+        ),
         child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.3,
+          maxScaleFactor: MenuMeasures.maxTextScale,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60),
+            constraints: const BoxConstraints(minHeight: MenuMeasures.height),
             child: Row(
               children: [
                 for (final tab in AppTab.values)
@@ -85,22 +89,26 @@ class _Tab extends StatelessWidget {
       child: InkResponse(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
+          constraints: const BoxConstraints(minHeight: MenuMeasures.tabHeight),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Line(icon, size: 24, color: color, stroke: selected ? 2.1 : 1.7),
-              const SizedBox(height: 3),
+              Line(
+                icon,
+                size: MenuMeasures.icon,
+                color: color,
+                stroke: selected
+                    ? MenuMeasures.selectedStroke
+                    : MenuMeasures.stroke,
+              ),
+              const SizedBox(height: MenuMeasures.labelGap),
               Text(
                 label,
                 maxLines: 1,
-                style: textStyle(
-                  size: 11.5,
-                  weight: selected ? 650 : 500,
-                  height: 1.2,
-                  color: color,
-                ),
+                style:
+                    (selected ? MenuMeasures.selectedLabel : MenuMeasures.label)
+                        .style(color),
               ),
             ],
           ),

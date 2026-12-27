@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
-import 'type.dart';
+import 'measures.dart';
 
 /// One line saying why a screen holds nothing.
 class Notice extends StatelessWidget {
@@ -12,11 +12,11 @@ class Notice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(NoticeMeasures.padding),
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: textStyle(size: 15, color: paletteOf(context).mutedForeground),
+        style: NoticeMeasures.text.style(paletteOf(context).mutedForeground),
       ),
     ),
   );

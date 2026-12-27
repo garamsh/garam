@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'measures.dart';
 import 'tokens.g.dart';
 import 'type.dart';
 
@@ -30,7 +31,7 @@ ThemeData garamTheme(Brightness brightness) {
       onSurface: palette.foreground,
     ),
     textTheme: TextTheme(
-      bodyMedium: textStyle(size: 16, color: palette.foreground),
+      bodyMedium: BodyMeasures.text.style(palette.foreground),
     ),
   );
 }

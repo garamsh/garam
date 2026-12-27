@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../host/bot_look.dart';
 import '../host/host_port.dart';
+import 'measures.dart';
 import 'theme.dart';
 
 /// The character kit's layers for [look], from the back.
@@ -41,7 +42,11 @@ class BotAvatar extends StatelessWidget {
         children: [
           for (final layer in botLayers(look))
             Image.asset(layer, width: size, height: size, cacheWidth: pixels),
-          Positioned(right: -1, bottom: -1, child: _StateDot(state)),
+          Positioned(
+            right: -StateDotMeasures.outset,
+            bottom: -StateDotMeasures.outset,
+            child: _StateDot(state),
+          ),
         ],
       ),
     );
@@ -57,13 +62,13 @@ class _StateDot extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
     Widget dot(Color color) => Container(
-      width: 10,
-      height: 10,
+      width: StateDotMeasures.dot,
+      height: StateDotMeasures.dot,
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
     return Container(
-      width: 16,
-      height: 16,
+      width: StateDotMeasures.side,
+      height: StateDotMeasures.side,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: palette.background,
@@ -92,7 +97,7 @@ class _SpinnerState extends State<_Spinner>
     with SingleTickerProviderStateMixin {
   late final _turn = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: StateDotMeasures.turn,
   );
 
   @override
@@ -111,7 +116,7 @@ class _SpinnerState extends State<_Spinner>
   Widget build(BuildContext context) => RotationTransition(
     turns: _turn,
     child: CustomPaint(
-      size: const Size.square(12),
+      size: const Size.square(StateDotMeasures.ring),
       painter: _RingPainter(widget.color),
     ),
   );
@@ -124,11 +129,11 @@ class _RingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final ring = (Offset.zero & size).deflate(1.1);
+    final ring = (Offset.zero & size).deflate(StateDotMeasures.ringWidth / 2);
     final stroke = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..color = color.withValues(alpha: 0.28);
+      ..strokeWidth = StateDotMeasures.ringWidth
+      ..color = color.withValues(alpha: StateDotMeasures.ringTrack);
     canvas.drawArc(ring, 0, 2 * pi, false, stroke);
     canvas.drawArc(ring, -3 * pi / 4, pi, false, stroke..color = color);
   }

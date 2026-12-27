@@ -38,8 +38,9 @@
    the first whose CryptoKit holds the HPKE that devices seal with
    (ADR-0447). Android 11 is the first whose Keystore lets a key ask for
    the screen lock or a biometric at each use.
-5. **It is `sh.garam.mobile` on both stores**, beside the desktop app's
-   `sh.garam.desktop`.
+5. **It is `sh.garam.mobile` on both stores**, under the `sh.garam`
+   prefix that the desktop app's `sh.garam.desktop` carries. A store
+   keeps an identifier for good, so this one does not change.
 6. **A package from outside is one that is widely used and
    maintained**, under a licence that lets the app be distributed, at an
    exact version with its hash in `pubspec.lock`.

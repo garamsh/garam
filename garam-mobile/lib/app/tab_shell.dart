@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../chat/chat_list_screen.dart';
 import '../cowork/cowork_screen.dart';
+import '../design/measures.dart';
 import '../home/home_screen.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
@@ -114,13 +115,11 @@ class _TabShellState extends State<TabShell> {
     );
   }
 
-  /// The drawings leave 26px under the menu on an iPhone, inside the
-  /// 34px the system reports for its home bar. Android's inset may hold
-  /// buttons and is kept whole.
+  /// Android's inset may hold buttons and is kept whole.
   double _inset(BuildContext context) {
     final inset = MediaQuery.viewPaddingOf(context).bottom;
     return Theme.of(context).platform == TargetPlatform.iOS
-        ? min(inset, 26)
+        ? min(inset, MenuMeasures.iosBottom)
         : inset;
   }
 }

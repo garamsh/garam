@@ -226,8 +226,9 @@ func (p Profile) HostLogin(home string) string {
 }
 
 // WorkConfig are the entries of a work folder that hold configuration an engine or a tool would run
-// later: the sandbox binds each that exists read-only, so the person's own next run there runs
-// nothing the Bot wrote (bot ADR 0099 decision 3). Those of git are there at every start (readyWork).
+// later: the sandbox binds each that exists read-only (bot ADR 0099 decision 3). Those of git are there at
+// every start (readyWork). They are the work folder's own alone: another repository the Bot makes in it, a
+// submodule among them, and the object stores it borrows from (alternates) are not kept.
 var WorkConfig = []string{
 	".claude/", ".mcp.json", ".codex/", "opencode.json", ".opencode/", ".agents/",
 	".git/hooks/", ".git/config", ".git/commondir",

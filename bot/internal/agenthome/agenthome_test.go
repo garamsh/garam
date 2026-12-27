@@ -115,6 +115,24 @@ func TestPrepare_BeginsTheRepositoryAPlaceMade(t *testing.T) {
 	assert.Equal(t, string(before), string(after))
 }
 
+func TestPrepare_SaysThatTheGitSettingsStayOnlyWhereThePlaceKeepsThem(t *testing.T) {
+	root, cfg := t.TempDir(), filepath.Join(t.TempDir(), "cfg")
+	open, err := agenthome.Prepare(root, folder(cfg), home(), "t1")
+	require.NoError(t, err)
+	config := filepath.Join(root, "repo", ".git", "config")
+	require.NoError(t, os.Chmod(config, 0o444))
+	if f, err := os.OpenFile(config, os.O_WRONLY, 0); err == nil {
+		_ = f.Close()
+		t.Skip("this account writes a read-only file")
+	}
+
+	kept, err := agenthome.Prepare(root, folder(cfg), home(), "t2")
+
+	require.NoError(t, err)
+	assert.NotContains(t, open.Prompt, "git remote add")
+	assert.Contains(t, kept.Prompt, "git remote add and another git init fail there")
+}
+
 // The repository is the Bot's to write, and git runs as the adapter does.
 func TestPrepare_RunsNoHookNorMonitorOfTheBotsRepository(t *testing.T) {
 	root, cfg, ran := filepath.Join(t.TempDir(), "w"), filepath.Join(t.TempDir(), "cfg"), filepath.Join(t.TempDir(), "ran")

@@ -79,20 +79,8 @@ func (w work) make() error {
 	if err := w.folder(gitFolder); err != nil {
 		return err
 	}
-	common := gitFolder + "/commondir"
-	if raw, err := w.read(common); err != nil || string(raw) != gitItself {
-		if !errors.Is(err, fs.ErrNotExist) {
-			// It is no repository of its own: what it names is not the Bot's to say.
-			if err := w.aside(gitFolder); err != nil {
-				return err
-			}
-			if err := w.root.Mkdir(gitFolder, 0o755); err != nil {
-				return err
-			}
-		}
-		if err := w.write(common, gitItself); err != nil {
-			return err
-		}
+	if err := w.commondir(); err != nil {
+		return err
 	}
 	if _, err := w.root.Lstat(gitFolder + "/HEAD"); errors.Is(err, fs.ErrNotExist) {
 		for _, dir := range []string{"objects/info", "objects/pack", "refs/heads", "refs/tags", "info"} {
@@ -109,6 +97,32 @@ func (w work) make() error {
 	}
 
 	return w.hooks()
+}
+
+// commondir leaves a repository of its own. One that is a part of another is moved aside whole: what it
+// names is not the Bot's to say.
+func (w work) commondir() error {
+	name := gitFolder + "/commondir"
+	raw, err := w.read(name)
+	itself := err == nil && string(raw) == gitItself
+	switch {
+	case itself && w.ready:
+		return nil
+	case itself:
+		// The file is a new one: the Bot may hold the old one by another name.
+		err = w.root.Remove(name)
+	case errors.Is(err, fs.ErrNotExist):
+		err = nil
+	default:
+		if err = w.aside(gitFolder); err == nil {
+			err = w.root.Mkdir(gitFolder, 0o755)
+		}
+	}
+	if err != nil {
+		return err
+	}
+
+	return w.write(name, gitItself)
 }
 
 // folder makes name a folder, and moves anything else there aside.
@@ -210,7 +224,8 @@ func (w work) write(name, content string) error {
 }
 
 // The settings keptConfig keeps, each with what its value may be: where remotes are, which branch follows
-// which, who commits, and how the objects are written. None names a program or another file.
+// which, who commits, and how the objects are written. None names a program or another file. Those of a
+// partial clone are left out: they have git connect to an address by itself, on a read of the repository.
 var keptSettings = []struct{ key, value *regexp.Regexp }{
 	{regexp.MustCompile(`^remote\.[A-Za-z0-9._/-]+\.url$`), regexp.MustCompile(`^((https?|ssh|git)://|[A-Za-z0-9][A-Za-z0-9._-]*@)[A-Za-z0-9\[][^\s"\\]*$`)},
 	{regexp.MustCompile(`^remote\.[A-Za-z0-9._/-]+\.fetch$`), regexp.MustCompile(`^\+?refs/[^\s"\\]+$`)},

@@ -197,3 +197,25 @@ func TestReadyWork_IsABotsAloneAndTrustsNoRunWithoutASandbox(t *testing.T) {
 	m.git("status")
 	assert.NoFileExists(t, m.ran)
 }
+
+func TestReadyWork_LeavesTheBotNoOtherNameOfWhatItKeeps(t *testing.T) {
+	m := newMadeReady(t)
+	require.NoError(t, os.MkdirAll(m.repo, 0o755))
+	m.git("init", "--initial-branch=main")
+	m.write(filepath.Join(m.repo, ".git", "commondir"), gitItself)
+	for _, entry := range []string{"config", "commondir"} {
+		other := filepath.Join(m.l.data, entry)
+		require.NoError(t, os.Link(filepath.Join(m.repo, ".git", entry), other))
+	}
+
+	m.ready()
+
+	for _, entry := range []string{"config", "commondir"} {
+		held, err := os.Stat(filepath.Join(m.l.data, entry))
+		require.NoError(t, err)
+		kept, err := os.Stat(filepath.Join(m.repo, ".git", entry))
+		require.NoError(t, err)
+		assert.False(t, os.SameFile(held, kept), entry)
+	}
+	m.git("status")
+}

@@ -11,7 +11,8 @@ links to no PC, and says so on each screen.
 ## Current decisions
 
 - **Flutter, one code base for both systems** (ADR-0458). Oldest
-  supported: iOS 17 and Android 11. Identifier `sh.garam.mobile`.
+  supported: iOS 17 and Android 11. Identifier `sh.garam.mobile`, and
+  the name a person reads is `garam`.
 - **Folders by subject under `lib/`**: `app`, `home`, `chat`, `cowork`,
   `host`, `design`, and `l10n` for the Korean and English words.
 - **Every screen reaches a PC's data through one port,**

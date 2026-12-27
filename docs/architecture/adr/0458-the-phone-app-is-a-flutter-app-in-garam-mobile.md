@@ -40,7 +40,8 @@
    the screen lock or a biometric at each use.
 5. **It is `sh.garam.mobile` on both stores**, under the `sh.garam`
    prefix that the desktop app's `sh.garam.desktop` carries. A store
-   keeps an identifier for good, so this one does not change.
+   keeps an identifier for good, so this one does not change. The
+   name a person reads is `garam` everywhere, with nothing after it.
 6. **A package from outside is one that is widely used and
    maintained**, under a licence that lets the app be distributed, at an
    exact version with its hash in `pubspec.lock`.

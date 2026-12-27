@@ -22,14 +22,15 @@ Device _device(
   SoftwareKey approval,
   Signed keys,
   Kind kind,
-  String name,
-) => Device(
+  String name, [
+  Role? role,
+]) => Device(
   approvalKey: ApprovalKey.p256(approval.publicKey),
   identityKey: identity.publicKey,
   keyDocument: keys,
   kind: kind,
   name: name,
-  role: kind == Kind.phone ? Role.viewer : Role.both,
+  role: role ?? (kind == Kind.phone ? Role.viewer : Role.both),
   suites: kind == Kind.pc ? const [1, 2] : const [1],
 );
 
@@ -37,14 +38,16 @@ Future<Device> madeDevice(
   SoftwareKey identity,
   SoftwareKey approval,
   Kind kind,
-  String name,
-) async {
+  String name, [
+  Role? role,
+]) async {
   final unsigned = _device(
     identity,
     approval,
     Signed(Uint8List(0), Uint8List(0)),
     kind,
     name,
+    role,
   );
   return _device(
     identity,
@@ -70,6 +73,7 @@ Future<Device> madeDevice(
     ).sign(identity),
     kind,
     name,
+    role,
   );
 }
 
@@ -198,9 +202,15 @@ class World {
   Moment moment() => Moment(wall: wall, running: running);
 
   /// The PC finds the approval and shows its code.
-  Future<String> show([String name = '새 PC']) async {
+  Future<String> show([String name = '새 PC', Role? role]) async {
     final identity = SoftwareKey();
-    final device = await madeDevice(identity, SoftwareKey(), Kind.pc, name);
+    final device = await madeDevice(
+      identity,
+      SoftwareKey(),
+      Kind.pc,
+      name,
+      role,
+    );
     final answer = await AsNew(
       account: account,
       device: device,

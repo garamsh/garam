@@ -65,6 +65,7 @@ class Joining {
     required this.relay,
     required this.store,
     required this.keys,
+    required this.forgetPeers,
     required this.name,
     required this.now,
     this.pause = const Duration(seconds: 1),
@@ -74,6 +75,10 @@ class Joining {
   final Relay relay;
   final ListStore store;
   final JoiningKeys keys;
+
+  /// Deletes what was kept of each PC: new keys make a new device, which
+  /// takes up none of the old one's numbers or words.
+  final Future<void> Function() forgetPeers;
 
   /// What the owner's other devices call this phone.
   final String name;
@@ -140,6 +145,7 @@ class Joining {
   Future<NewKeys> _anew(String account, Hash list) => inListTurn(() async {
     await _refuseListed(account, list);
     await keys.destroy(account);
+    await forgetPeers();
     await store.clear();
     return keys.make(account);
   });

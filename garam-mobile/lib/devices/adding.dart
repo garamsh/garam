@@ -250,5 +250,8 @@ class _Ask implements AddAsk {
   bool get hostsBots => _newcomer.device.role != Role.viewer;
 
   @override
+  bool get seesChats => _newcomer.device.role.views;
+
+  @override
   Future<bool> allow() => _scan._allow(_newcomer);
 }

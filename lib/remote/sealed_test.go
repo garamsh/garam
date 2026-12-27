@@ -27,10 +27,14 @@ func TestOpen_WhatAnotherImplementationSealed(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &file))
 	require.NotEmpty(t, file.Cases)
 
-	l, err := remote.ReadList(file.Account, file.Entries, []remote.Signed{file.Leaving})
-	require.NoError(t, err)
-	require.Len(t, l.Leavings(), 1)
-	l, err = remote.ReadList(file.Account, file.Entries, nil)
+	// A file of envelopes between a phone and a PC has no browser to
+	// leave.
+	if len(file.Leaving.Document) > 0 {
+		l, err := remote.ReadList(file.Account, file.Entries, []remote.Signed{file.Leaving})
+		require.NoError(t, err)
+		require.Len(t, l.Leavings(), 1)
+	}
+	l, err := remote.ReadList(file.Account, file.Entries, nil)
 	require.NoError(t, err)
 	for _, tc := range file.Cases {
 		t.Run(tc.Name, func(t *testing.T) {

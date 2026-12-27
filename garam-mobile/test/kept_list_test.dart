@@ -161,6 +161,7 @@ void main() {
   late _Store store;
   late _Garam garam;
   late List<String> destroyed;
+  late int peersForgotten;
   final identity = _Watched();
 
   ListFollower follower() => ListFollower(
@@ -168,12 +169,14 @@ void main() {
     store: store,
     identity: (_) async => identity,
     destroyKeys: (account) async => destroyed.add(account),
+    forgetPeers: () async => peersForgotten++,
   );
 
   setUp(() {
     store = _Store();
     garam = _Garam(_entries);
     destroyed = [];
+    peersForgotten = 0;
   });
 
   void keep(int entries, [Hash? own]) => store.kept = (
@@ -249,6 +252,7 @@ void main() {
     expect(await follower().follow(), isNull);
 
     expect(destroyed, [_account]);
+    expect(peersForgotten, 1);
     expect(store.kept, isNull);
     expect(garam.claimed, isNull);
   });
@@ -294,6 +298,7 @@ void main() {
       store: store,
       identity: (_) async => identity,
       destroyKeys: (_) async => throw StateError('no keystore'),
+      forgetPeers: () async {},
     );
 
     await expectLater(failing.follow(), throwsStateError);

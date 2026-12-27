@@ -147,6 +147,7 @@ class ListFollower {
     required this.store,
     required this.identity,
     required this.destroyKeys,
+    required this.forgetPeers,
     this.now = DateTime.now,
   });
 
@@ -158,6 +159,9 @@ class ListFollower {
 
   /// Destroys the keys made for [account].
   final Future<void> Function(String account) destroyKeys;
+
+  /// Deletes what was kept of each PC.
+  final Future<void> Function() forgetPeers;
   final DateTime Function() now;
 
   /// Takes what was added to the list since, and tells garam which device
@@ -235,6 +239,7 @@ class ListFollower {
   /// The keys first: a list left over is read again and ends here.
   Future<Null> _removed(String account) async {
     await destroyKeys(account);
+    await forgetPeers();
     await store.clear();
   }
 

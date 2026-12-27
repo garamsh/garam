@@ -11,6 +11,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
+import 'package:garam_mobile/design/crew.dart';
+import 'package:garam_mobile/devices/link_confirm_screen.dart';
+import 'package:garam_mobile/devices/link_port.dart';
+import 'package:garam_mobile/devices/pc_drawing.dart';
 import 'package:garam_mobile/auth/password_screen.dart';
 import 'package:garam_mobile/auth/code_screen.dart';
 import 'package:garam_mobile/auth/register_screen.dart';
@@ -43,6 +47,7 @@ import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
 import '../demo/fake_host.dart';
+import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
 import '../demo/fake_session.dart';
 import 'drawing.dart' as drawing;
@@ -87,6 +92,7 @@ Future<void> _show(
   HostPort? host,
   LockPort? lock,
   DeletionPort? session,
+  LinkPort? link,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -102,6 +108,7 @@ Future<void> _show(
         host: host ?? FakeHost(),
         lock: lock ?? FakeLock(on: false),
         session: session ?? FakeSession(),
+        link: link,
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -803,6 +810,94 @@ Map<String, Finder> _chatParts() {
   };
 }
 
+/// A step of linking a phone to a PC, by its place in the order they
+/// come: start, scan, confirm and done.
+Future<void> _showLink(
+  WidgetTester tester,
+  Phone phone,
+  int step, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final link = FakeLink();
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    host: const UnlinkedHost(),
+    link: link,
+  );
+  await tester.pumpAndSettle();
+  if (step > 0) await _press(tester, find.text('QR 찍기'));
+  if (step > 1) {
+    link.see!('code');
+    await tester.pumpAndSettle();
+  }
+  if (step > 2) await _press(tester, find.text('연결'));
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate().toList()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pump();
+}
+
+Finder _wideButton(String said) =>
+    find.ancestor(of: find.text(said), matching: find.byType(Ink)).first;
+
+Map<String, Finder> _linkStartParts() => {
+  'back': find.byType(BackArrow),
+  'screen': _within(find.byType(PcDrawing), find.byType(Container)),
+  'says': find.text('휴대폰으로 찍어 주세요'),
+  'code': _within(find.byType(PcDrawing), find.byType(CustomPaint)),
+  'title': find.textContaining('찍어 주세요').last,
+  'line': find.text('PC의 설정, 기기에 있습니다.'),
+  'scan': _wideButton('QR 찍기'),
+};
+
+Map<String, Finder> _linkConfirmParts() {
+  final screen = find.byType(LinkConfirmScreen);
+  final icon = _within(screen, find.byType(Line).last);
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
+    'icon': icon,
+    'title': find.text('샘의 PC와 연결할까요?'),
+    'line': find.text('PC에서도 허용을 눌러 주세요.'),
+    'cancel': _wideButton('취소'),
+    'connect': _wideButton('연결'),
+  };
+}
+
+Map<String, Finder> _linkDoneParts() {
+  Finder face(int at) =>
+      _within(find.byType(Crew), find.byType(OverflowBox).at(at));
+  return {
+    'side face': _within(face(0), find.byType(Image)),
+    'large face': _within(face(1), find.byType(Image)),
+    'title': find.text('샘의 PC와 연결했습니다'),
+    'begin': _wideButton('시작하기'),
+  };
+}
+
+Map<String, Finder> _linkScanParts() => {
+  'close': find
+      .ancestor(
+        of: find.byWidgetPredicate(
+          (w) => w is Line && w.icon == LineIcon.close,
+        ),
+        matching: find.byType(SizedBox),
+      )
+      .first,
+  'frame': find.byWidgetPredicate(
+    (w) => w is CustomPaint && w.size == const Size.square(220),
+  ),
+  'aim': find.text('PC의 QR을 맞춰 주세요'),
+};
+
 String _n(double? value) =>
     value == null ? '–' : value.toStringAsFixed(1).replaceAll('.0', '');
 
@@ -943,6 +1038,25 @@ void main() {
             );
             expect(tester.takeException(), isNull);
             await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
+        }
+      }
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          const steps = ['start', 'scan', 'confirm', 'done'];
+          for (var step = 0; step < steps.length; step++) {
+            await _showLink(
+              tester,
+              phone,
+              step,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(
+              tester,
+              '${phone.name}-link-${steps[step]}-${theme.name}$size',
+            );
           }
         }
       }
@@ -1311,6 +1425,37 @@ void main() {
       drawing.settingsTexts,
       (phone) => _showSettings(tester, phone, size: framed),
       _settingsParts,
+    );
+    await measure(
+      'link start',
+      [(_iphone, drawing.linkStartIos), (_android, drawing.linkStartAndroid)],
+      drawing.linkStartTexts,
+      (phone) => _showLink(tester, phone, 0, size: framed),
+      _linkStartParts,
+    );
+    await measure(
+      'link scan',
+      [(_iphone, drawing.linkScanIos), (_android, drawing.linkScanAndroid)],
+      drawing.linkScanTexts,
+      (phone) => _showLink(tester, phone, 1, size: framed),
+      _linkScanParts,
+    );
+    await measure(
+      'link confirm',
+      [
+        (_iphone, drawing.linkConfirmIos),
+        (_android, drawing.linkConfirmAndroid),
+      ],
+      drawing.linkConfirmTexts,
+      (phone) => _showLink(tester, phone, 2, size: framed),
+      _linkConfirmParts,
+    );
+    await measure(
+      'link done',
+      [(_iphone, drawing.linkDoneIos), (_android, drawing.linkDoneAndroid)],
+      drawing.linkDoneTexts,
+      (phone) => _showLink(tester, phone, 3, size: framed),
+      _linkDoneParts,
     );
     debugDefaultTargetPlatformOverride = null;
     tester.view.reset();

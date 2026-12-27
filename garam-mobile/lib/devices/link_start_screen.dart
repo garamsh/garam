@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+
+import '../design/measures.dart';
+import '../design/theme.dart';
+import '../design/wide_button.dart';
+import '../l10n/app_localizations.dart';
+import 'link_confirm_screen.dart';
+import 'link_done_screen.dart';
+import 'link_page.dart';
+import 'link_port.dart';
+import 'link_scan_screen.dart';
+import 'pc_drawing.dart';
+
+/// Where a phone that no PC has approved is led: scan the PC's code,
+/// confirm which PC it is, and wait for the PC to allow it too.
+class LinkStartScreen extends StatefulWidget {
+  const LinkStartScreen({super.key, required this.link});
+
+  final LinkPort link;
+
+  @override
+  State<LinkStartScreen> createState() => _LinkStartScreenState();
+}
+
+class _LinkStartScreenState extends State<LinkStartScreen> {
+  var _busy = false;
+  var _failed = false;
+
+  Future<void> _scan() async {
+    final navigator = Navigator.of(context);
+    final code = await navigator.push<String>(
+      MaterialPageRoute(builder: (_) => LinkScanScreen(link: widget.link)),
+    );
+    if (code == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    try {
+      final ask = await widget.link.read(code);
+      if (!mounted) return;
+      // True where it is linked, false where it failed, and null where
+      // the person turned back.
+      final linked = await navigator.push<bool>(
+        MaterialPageRoute(builder: (_) => LinkConfirmScreen(ask: ask)),
+      );
+      if (!mounted) return;
+      if (linked == true) {
+        await navigator.pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => LinkDoneScreen(pcName: ask.pcName),
+          ),
+        );
+        return;
+      }
+      setState(() => _failed = linked == false);
+    } on Exception catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),
+      );
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    return LinkPage(
+      middle: const PcDrawing(),
+      title: words.linkStartTitle,
+      lines: [words.linkStartWhere],
+      foot: [
+        if (_failed)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              words.linkFailed,
+              textAlign: TextAlign.center,
+              style: LinkMeasures.line.style(paletteOf(context).danger),
+            ),
+          ),
+        WideButton(
+          label: words.linkScan,
+          primary: true,
+          busy: _busy,
+          onPressed: _scan,
+        ),
+      ],
+    );
+  }
+}

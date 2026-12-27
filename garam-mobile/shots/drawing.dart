@@ -541,6 +541,98 @@ final elsewhereTexts = <(String, double, int, int)>[
   ('separate', 16, 600, _foreground),
 ];
 
+// Linking a phone to a PC (b-qr-*). The first screen is drawn with a way
+// to start over under its button, which is not built: the button stands
+// its 56px lower, and what is in the middle 28px.
+const linkStartIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('screen', 132, 289.8, 236, 154),
+  ('says', null, 311.4, null, 15.8),
+  ('code', 207, 336.2, 86, 86),
+  ('title', null, 497.8, null, 62.1),
+  ('line', null, 565.9, null, 23.3),
+  ('scan', 24, 798, 452, 54),
+];
+
+const linkStartAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('screen', 132, 291.3, 236, 154),
+  ('says', null, 312.9, null, 15.8),
+  ('code', 207, 337.7, 86, 86),
+  ('title', null, 499.3, null, 62.1),
+  ('line', null, 567.4, null, 23.3),
+  ('scan', 24, 808, 452, 54),
+];
+
+const linkConfirmIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('tile', 206, 352.4, 88, 88),
+  ('icon', 230, 376.4, 40, 40),
+  ('title', null, 466.4, null, 31),
+  ('line', null, 503.4, null, 23.3),
+  ('cancel', 24, 798, 220, 54),
+  ('connect', 256, 798, 220, 54),
+];
+
+const linkConfirmAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('tile', 206, 353.9, 88, 88),
+  ('icon', 230, 377.9, 40, 40),
+  ('title', null, 467.9, null, 31),
+  ('line', null, 504.9, null, 23.3),
+  ('cancel', 24, 808, 220, 54),
+  ('connect', 256, 808, 220, 54),
+];
+
+const linkDoneIos = <Drawn>[
+  ('side face', 108, 347, 92, 92),
+  ('large face', 188, 315, 124, 124),
+  ('title', null, 469, null, 31.1),
+  ('begin', 24, 798, 452, 54),
+];
+
+const linkDoneAndroid = <Drawn>[
+  ('side face', 108, 348.5, 92, 92),
+  ('large face', 188, 316.5, 124, 124),
+  ('title', null, 470.5, null, 31.1),
+  ('begin', 24, 808, 452, 54),
+];
+
+const linkScanIos = <Drawn>[
+  ('close', 4, 57, 44, 44),
+  ('frame', 140, 292.3, 220, 220),
+  ('aim', null, 783, null, 27),
+];
+
+const linkScanAndroid = <Drawn>[
+  ('close', 4, 50, 44, 44),
+  ('frame', 140, 292.3, 220, 220),
+  ('aim', null, 793, null, 27),
+];
+
+const _white = 0xffffffff;
+final _primaryInk = argb(0.99, 0.003, 264, 1);
+
+final linkStartTexts = <(String, double, int, int)>[
+  ('says', 10.5, 650, 0xff17181c),
+  ('title', 23, 650, _foreground),
+  ('line', 15.5, 400, _muted),
+];
+
+final linkConfirmTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('line', 15.5, 400, _muted),
+  ('cancel', 16, 600, _foreground),
+  ('connect', 16, 600, _primaryInk),
+];
+
+final linkDoneTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('begin', 16, 600, _primaryInk),
+];
+
+const linkScanTexts = <(String, double, int, int)>[('aim', 18, 600, _white)];
+
 // Deleting the account (b-delete-login, b-delete-confirm, b-delete-org,
 // b-closing and b-closing-held). The sign-in's Apple button is the
 // system's own view and is not measured.

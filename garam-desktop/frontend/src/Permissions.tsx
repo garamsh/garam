@@ -6,7 +6,7 @@ import { useT } from "./i18n";
 import { InSettings } from "./InSettings";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
-import { useRead } from "./useRead";
+import { useKeptRead } from "./useRead";
 
 // What the person is asked about the organization itself, each in its
 // words.
@@ -50,8 +50,12 @@ export function Permissions({
   org: string;
 }) {
   const t = useT();
-  const rules = useRead(useCallback(() => core.policies(org), [core, org]));
-  const may = useRead(
+  const rules = useKeptRead(
+    { org, screen: "permissions", id: "rules" },
+    useCallback(() => core.policies(org), [core, org]),
+  );
+  const may = useKeptRead(
+    { org, screen: "permissions", id: "may" },
     useCallback(() => core.checkPermissions(org, CHECKS), [core, org]),
   );
   const reload = () => {

@@ -51,6 +51,8 @@ type Service interface {
 	// BotAccess answers every time a registered bot of id was opened,
 	// newest first, at most AccessLimit.
 	BotAccess(ctx context.Context, id string) (AccessLog, error)
+	// RuleHistory answers a page of the records of one rule's writes.
+	RuleHistory(ctx context.Context, org, rule, token string) (AuditPage, error)
 	// Audit answers a page of the organization's audit records.
 	Audit(ctx context.Context, id, token string) (AuditPage, error)
 	// Invitations answers the invitations to id nobody used, newest

@@ -38,7 +38,7 @@ func (c *Client) Rule(ctx context.Context, org, rule string) (administration.Rul
 			}
 		}
 		out.Versions = append(out.Versions, administration.RuleVersion{
-			Version: int(v.Version), CreatedBy: v.CreatedBy, Body: body,
+			Version: int(v.Version), CreatedBy: v.CreatedBy, Body: body, CreatedAt: v.CreatedAt,
 		})
 	}
 	return out, nil

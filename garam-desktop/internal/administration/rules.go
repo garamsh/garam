@@ -1,6 +1,9 @@
 package administration
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // The statuses a check or a trial of a rule's text ends in. Only StatusOK
 // carries an answer.
@@ -35,6 +38,8 @@ type RuleVersion struct {
 	Version   int      `json:"version"`
 	CreatedBy string   `json:"createdBy"`
 	Body      RuleBody `json:"body"`
+	// CreatedAt is when it was stored, absent where the service does not say.
+	CreatedAt *time.Time `json:"createdAt"`
 }
 
 // Rule is one permission rule with its versions.
@@ -218,4 +223,11 @@ func (s *service) DeleteRule(ctx context.Context, org, rule string) error {
 		return ErrSignedOut
 	}
 	return s.account.DeleteRule(ctx, org, rule)
+}
+
+func (s *service) RuleHistory(ctx context.Context, org, rule, token string) (AuditPage, error) {
+	if !s.account.SignedIn(ctx) {
+		return AuditPage{}, ErrSignedOut
+	}
+	return s.account.RuleHistory(ctx, org, rule, token)
 }

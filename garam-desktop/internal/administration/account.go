@@ -25,6 +25,9 @@ type Account interface {
 type Rules interface {
 	// Rule reads one rule with its versions.
 	Rule(ctx context.Context, org, rule string) (Rule, error)
+	// RuleHistory answers one page of the audit records of one rule's
+	// writes, newest first; token is the previous page's Next.
+	RuleHistory(ctx context.Context, org, rule, token string) (AuditPage, error)
 	// RuleNames reads what a rule can be written from.
 	RuleNames(ctx context.Context, org string) (Names, error)
 	// CheckRule checks a draft and stores nothing.

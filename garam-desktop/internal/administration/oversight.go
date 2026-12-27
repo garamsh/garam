@@ -54,6 +54,13 @@ type AuditRecord struct {
 	Kind    string    `json:"kind"`
 	Count   int64     `json:"count"`
 	LastAt  time.Time `json:"lastAt"`
+	FirstAt time.Time `json:"firstAt"`
+	// The versions a write moved between and the names a rename did,
+	// zero and empty on any other record.
+	VersionFrom int    `json:"versionFrom"`
+	VersionTo   int    `json:"versionTo"`
+	NameFrom    string `json:"nameFrom"`
+	NameTo      string `json:"nameTo"`
 }
 
 // AuditPage is a page of audit records, newest first.

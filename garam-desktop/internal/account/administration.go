@@ -4,24 +4,13 @@ import (
 	"context"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/administration"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
 // Policy is one IAM policy of an organization, as the list names it.
-type Policy struct {
-	ID   string
-	Name string
-	// Kind is permit, guardrail or role-link.
-	Kind string
-	// Status is active or draft.
-	Status string
-	// Version is the version in force.
-	Version int
-	// ManagedBy names what the platform wrote the policy for, empty on
-	// one a person made.
-	ManagedBy string
-}
+type Policy = administration.Policy
 
 // BotRecord is a bot's record in an organization, with the two reports its
 // state is derived from.
@@ -89,6 +78,23 @@ func (c *Client) Policies(ctx context.Context, org string) ([]Policy, error) {
 		if p.ManagedBy != nil {
 			policy.ManagedBy = *p.ManagedBy
 		}
+		if p.Choices != nil {
+			policy.Choices = readChoices(*p.Choices)
+		}
+		if p.Body != nil {
+			policy.Text = text(p.Body.Text)
+			if l := p.Body.RoleLink; l != nil {
+				policy.Link = &administration.RoleLink{
+					Principal: l.Principal, Role: string(l.Role), Resource: l.Resource, Scope: string(l.Scope),
+				}
+			}
+		}
+		if d := p.DocumentRule; d != nil {
+			policy.DocumentRule = &administration.DocumentRule{
+				Kind: d.Kind, Principals: d.Principals, Actions: d.Actions,
+			}
+		}
+		policy.Resource, policy.UpdatedAt, policy.UpdatedBy = text(p.Resource), p.UpdatedAt, text(p.UpdatedBy)
 		policies = append(policies, policy)
 	}
 	return policies, nil

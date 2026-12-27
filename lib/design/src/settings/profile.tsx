@@ -120,7 +120,8 @@ export function ProfileSettings({
 
 function OrganizationLine({ org }: { org: ProfileOrganization }) {
   const { t } = useEnv();
-  // Leaving waits for the person to say yes.
+  // Leaving waits for the person to say yes. Cancelling stands where
+  // the asking button was, so a second press cannot say it.
   const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -165,15 +166,15 @@ function OrganizationLine({ org }: { org: ProfileOrganization }) {
       {leave &&
         (asking ? (
           <>
-            <Button variant="ghost" onClick={() => setAsking(false)}>
-              {t("prefs.cancel")}
-            </Button>
             <Button
               variant="destructive"
               aria-label={t("prefs.leaveNamed", { name: org.name })}
               onClick={go}
             >
               {t("prefs.leave")}
+            </Button>
+            <Button variant="ghost" onClick={() => setAsking(false)}>
+              {t("prefs.cancel")}
             </Button>
           </>
         ) : (
@@ -251,7 +252,8 @@ function Identity({ account }: { account: SignedIn }) {
 // This device alone, where the app lists no others.
 function ThisDevice({ account }: { account: SignedIn }) {
   const { t } = useEnv();
-  // Disconnecting waits for the person to say yes.
+  // Disconnecting waits for the person to say yes, with cancelling
+  // where the asking button was.
   const [asking, setAsking] = useState(false);
   const { signOut, disconnect } = account;
   return (
@@ -273,9 +275,6 @@ function ThisDevice({ account }: { account: SignedIn }) {
         >
           {asking ? (
             <>
-              <Button variant="ghost" onClick={() => setAsking(false)}>
-                {t("prefs.cancel")}
-              </Button>
               <Button
                 variant="destructive"
                 onClick={() => {
@@ -285,6 +284,9 @@ function ThisDevice({ account }: { account: SignedIn }) {
                 aria-label={t("prefs.disconnect")}
               >
                 {t("prefs.disconnectShort")}
+              </Button>
+              <Button variant="ghost" onClick={() => setAsking(false)}>
+                {t("prefs.cancel")}
               </Button>
             </>
           ) : (

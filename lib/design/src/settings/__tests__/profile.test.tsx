@@ -164,4 +164,31 @@ describe("the organizations", () => {
     expect(leave).toHaveBeenCalledOnce();
     expect(await line().findByText("refused")).toBeDefined();
   });
+
+  it("is not left by pressing twice where the button was", async () => {
+    const leave = vi.fn(async () => {});
+    mount(leave);
+    const atTheEnd = () => line().getAllByRole("button").at(-1)!;
+    await userEvent.click(atTheEnd());
+    await userEvent.click(atTheEnd());
+    expect(leave).not.toHaveBeenCalled();
+  });
+});
+
+describe("this device", () => {
+  it("is not disconnected by pressing twice where the button was", async () => {
+    const disconnect = vi.fn();
+    show(
+      <ProfileSettings
+        account={{ signedIn: true, signOut: () => {}, disconnect }}
+      />,
+    );
+    const atTheEnd = () =>
+      within(screen.getByRole("region", { name: "prefs.devices" }))
+        .getAllByRole("button")
+        .at(-1)!;
+    await userEvent.click(atTheEnd());
+    await userEvent.click(atTheEnd());
+    expect(disconnect).not.toHaveBeenCalled();
+  });
 });

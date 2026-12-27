@@ -136,6 +136,9 @@ func (r *Repository) Conversations(
 	return all, rows.Err()
 }
 
+// unreadChat is a chat's message that its recipient has not read.
+const unreadChat = "kind = 'chat' AND state = 'sent' AND read = 0"
+
 // unreadChats counts, by sender, the chats recipient has not read. It
 // is read before the conversations: the database has one connection,
 // which their open rows hold.
@@ -143,8 +146,7 @@ func (r *Repository) unreadChats(
 	ctx context.Context, recipient string,
 ) (unread map[string]int, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT sender, COUNT(*) FROM messages "+
-			"WHERE kind = 'chat' AND state = 'sent' AND read = 0 AND recipient = ? GROUP BY sender",
+		"SELECT sender, COUNT(*) FROM messages WHERE recipient = ? AND "+unreadChat+" GROUP BY sender",
 		recipient)
 	if err != nil {
 		return nil, fmt.Errorf("count the unread chats: %w", err)

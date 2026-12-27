@@ -130,6 +130,13 @@ type Service interface {
 	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
 	// Woken reports whether bot's task in hand is one a wake started.
 	Woken(ctx context.Context, bot, task string) (bool, error)
+	// Origin answers where what bot writes from its task stands, and
+	// Happened keeps that from wrote to the bot to in the task of the
+	// page, which may wake it. Seen says bot read that task, so nothing
+	// waiting on it wakes it.
+	Origin(ctx context.Context, bot, task string) (Origin, error)
+	Happened(ctx context.Context, from, to, page string, o Origin) error
+	Seen(ctx context.Context, bot, page string) error
 	// TellLimited calls tell once for each bot a limit newly holds back
 	// wakes of (ADR-0450 decision 20).
 	TellLimited(ctx context.Context, tell func(bot string) error) error

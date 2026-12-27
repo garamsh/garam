@@ -59,6 +59,10 @@ func (*post) MarkItems(context.Context, []string, message.Marks) error          
 func (*post) ItemsMarked(context.Context, []string) (message.Marks, error)      { return 0, nil }
 func (*post) Woken(context.Context, string, string) (bool, error)               { return false, nil }
 
+func (*post) Origin(context.Context, string, string) (message.Origin, error) {
+	return message.Origin{}, nil
+}
+
 func (*post) OwnersChat(_ context.Context, _, task string) (bool, error) { return task == "chat", nil }
 
 func (p *post) ReachInTask(_ context.Context, _, to string) (bool, error) {

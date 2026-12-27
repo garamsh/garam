@@ -979,13 +979,18 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   - A message between the owner's bots wakes its recipient, where both
     are of this PC, registered with no organization and isolated, and
     the message has no mark. `internal/message` holds the one rule of
-    it, and wakes nobody where it cannot tell. Task changes and waits
-    wake nobody yet.
+    it, and wakes nobody where it cannot tell. A message its sender
+    says is status alone wakes nobody.
+  - A task of the owner's Cowork wakes by the same rule: a new one its
+    assignee, a question whom it asks, an answer the asker, a return or
+    a finish who asked for it. A progress note wakes nobody, and a
+    marked page does not. An approved held write wakes as the turn that
+    wrote it would have. Waits wake nobody yet.
   - The wake is a chat in the owner's chat with the bot that carries
-    how many messages came and from whom, a turn of that conversation
-    and not the owner's word. A bot with an unended task gets it after
-    that one. One that fails or the stop switch cuts off is made
-    again; a message read meanwhile needs none.
+    how many messages and task changes came and from whom, a turn of
+    that conversation and not the owner's word. A bot with an unended
+    task gets it after that one. One that fails or the stop switch cuts
+    off is made again; a message or a task read meanwhile needs none.
   - Depth 20 a chain, 60 wakes an hour a bot and 20 naming one sender
     with no word of the owner's between. What a limit holds stays, and
     the owner is told once by a notification.

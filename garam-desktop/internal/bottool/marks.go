@@ -230,7 +230,10 @@ func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Page, error)
 	if err != nil {
 		return p, err
 	}
-	return p, t.service.took(ctx, t.call, t.limited, p.Task.ID)
+	if err := t.service.took(ctx, t.call, t.limited, p.Task.ID); err != nil {
+		return p, err
+	}
+	return p, t.service.messages.Seen(ctx, t.call.Bot, id)
 }
 
 // Give implements tasktool.Tasks.
@@ -246,7 +249,10 @@ func (t markedTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task,
 		}
 	}
 	made, err := tasks.Give(ctx, d)
-	return t.wrote(ctx, made, err)
+	if made, err = t.wrote(ctx, made, err); err != nil {
+		return made, err
+	}
+	return made, t.tell(ctx, made.Assignee.ID, made.ID)
 }
 
 // Move implements tasktool.Tasks.
@@ -255,7 +261,34 @@ func (t markedTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) 
 		return tasktool.Task{}, err
 	}
 	moved, err := t.Tasks.Move(ctx, id, d)
-	return t.wrote(ctx, moved, err)
+	made, err := t.wrote(ctx, moved, err)
+	if err != nil {
+		return made, err
+	}
+	var to string
+	switch d.Move {
+	case tasktool.MoveAsk:
+		to = d.To
+	case tasktool.MoveAssign:
+		to = made.Assignee.ID
+	case tasktool.MoveReturn, tasktool.MoveFinish:
+		to = made.RequestedBy.ID
+	}
+	return made, t.tell(ctx, to, made.ID)
+}
+
+// tell keeps that the call's bot wrote to the bot to in the task of the
+// page, which may wake it (ADR-0450 decision 4). An organization's bots
+// are not woken.
+func (t markedTasks) tell(ctx context.Context, to, page string) error {
+	if t.limited || to == "" || to == t.call.Bot {
+		return nil
+	}
+	o, err := t.service.messages.Origin(ctx, t.call.Bot, t.call.Task)
+	if err != nil {
+		return err
+	}
+	return t.service.messages.Happened(ctx, t.call.Bot, to, page, o)
 }
 
 // Answer implements tasktool.Tasks.
@@ -266,7 +299,19 @@ func (t markedTasks) Answer(
 		return tasktool.Task{}, err
 	}
 	answered, err := t.Tasks.Answer(ctx, id, question, d)
-	return t.wrote(ctx, answered, err)
+	if answered, err = t.wrote(ctx, answered, err); err != nil || t.limited {
+		return answered, err
+	}
+	asked, err := t.service.coworks.PersonalTasks.Questions(ctx, t.call.Bot, id)
+	if err != nil {
+		return answered, err
+	}
+	for _, q := range asked {
+		if q.ID == question {
+			return answered, t.tell(ctx, q.By.ID, id)
+		}
+	}
+	return answered, nil
 }
 
 // wrote marks the page of a task that was written, which the answer

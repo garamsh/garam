@@ -215,6 +215,10 @@ type Repository interface {
 	// SettleWakes drops what a wake whose turn ended announced and what
 	// was read, and has one that did not end its turn announced again.
 	SettleWakes(ctx context.Context) error
+	// AddTaskEvent keeps a task's event, and SeenTask drops those of
+	// the page that wait to wake bot.
+	AddTaskEvent(ctx context.Context, e WakeEvent) error
+	SeenTask(ctx context.Context, bot, page string) error
 	// WakeEvents answers what waits to be announced to a bot with no
 	// task, the oldest first.
 	WakeEvents(ctx context.Context) ([]WakeEvent, error)

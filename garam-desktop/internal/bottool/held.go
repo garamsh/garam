@@ -15,6 +15,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
@@ -92,6 +93,8 @@ type keptTask struct {
 	// Comment is set where a comment waits and no task, with the page's
 	// ID and title as the task's.
 	Comment *keptComment `json:"comment,omitempty"`
+	// Origin is where the turn that wrote this stood.
+	Origin message.Origin `json:"origin"`
 }
 
 // HeldStore keeps the held tasks sealed: what they say is a Cowork's
@@ -151,6 +154,8 @@ type HeldTasks struct {
 	// over are the approved ones that ended and could not be dropped,
 	// which deciding holds.
 	over map[string]bool
+	// happened is OnDone's.
+	happened func(ctx context.Context, from, to, page string, o message.Origin) error
 	// notice is told of each new one kept, nil for none.
 	notice func(ctx context.Context, bot, id string, comment bool)
 }
@@ -527,14 +532,26 @@ func (h *HeldTasks) do(ctx context.Context, k keptTask) error {
 		}
 	}
 	ask := askOf(k.Question)
-	if k.Page == "" {
-		return all.GiveApproved(ctx, k.Bot, k.ID, tasktool.Draft{
+	page := k.Page
+	if page == "" {
+		page, err = k.ID, all.GiveApproved(ctx, k.Bot, k.ID, tasktool.Draft{
 			Title: k.Title, Body: k.Body, Assignee: k.To, Due: k.Due, Parent: k.Parent, Ask: ask,
 		})
+	} else {
+		err = all.MoveApproved(ctx, k.Bot, k.ID, k.Page,
+			document.TaskSeen{Version: k.Version, Title: k.Title, Body: k.Body},
+			tasktool.MoveDraft{Move: string(k.Move), Over: k.Over, To: k.To, Ask: ask})
 	}
-	return all.MoveApproved(ctx, k.Bot, k.ID, k.Page,
-		document.TaskSeen{Version: k.Version, Title: k.Title, Body: k.Body},
-		tasktool.MoveDraft{Move: string(k.Move), Over: k.Over, To: k.To, Ask: ask})
+	if err != nil || k.Organization || h.happened == nil {
+		return err
+	}
+	return h.happened(ctx, k.Bot, k.To, page, k.Origin)
+}
+
+// OnDone has f told of each approved task that was written, which may
+// wake whom it goes to.
+func (h *HeldTasks) OnDone(f func(ctx context.Context, from, to, page string, o message.Origin) error) {
+	h.happened = f
 }
 
 // reasons are the owner's errors of what is held, a task's or a

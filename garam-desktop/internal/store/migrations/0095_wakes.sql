@@ -10,7 +10,13 @@ CREATE TABLE wake_events (
     bot    TEXT NOT NULL,
     sender TEXT NOT NULL,
     ref    TEXT NOT NULL,
-    wake   TEXT NOT NULL DEFAULT ''
+    wake   TEXT NOT NULL DEFAULT '',
+    -- A task's event names its page in ref, and keeps the chain, depth
+    -- and marks of what wrote it, which a message keeps itself.
+    task   INTEGER NOT NULL DEFAULT 0,
+    chain  TEXT NOT NULL DEFAULT '',
+    depth  INTEGER NOT NULL DEFAULT 0,
+    marks  INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX wake_events_waiting ON wake_events (wake, bot);
 

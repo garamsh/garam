@@ -28,6 +28,7 @@ import (
 // told. It allows a connector's call to the bots given it, and asks the
 // owner for any other.
 type messages struct {
+	happened []string
 	// woken says the turn is one a wake started.
 	woken bool
 	// turns are the turns marked, by bot and task, and items what was.
@@ -161,6 +162,17 @@ func (m *messages) Send(_ context.Context, d message.Draft) (message.Message, er
 	}
 	return message.Message{ID: "m1", State: cmp.Or(m.state, message.StateSent)}, nil
 }
+
+func (m *messages) Origin(context.Context, string, string) (message.Origin, error) {
+	return message.Origin{}, nil
+}
+
+func (m *messages) Happened(_ context.Context, from, to, page string, _ message.Origin) error {
+	m.happened = append(m.happened, from+" "+to+" "+page)
+	return nil
+}
+
+func (m *messages) Seen(context.Context, string, string) error { return nil }
 
 func (m *messages) Inbox(context.Context, string) ([]message.Mail, error) { return m.inbox, nil }
 

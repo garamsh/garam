@@ -336,3 +336,48 @@ func TestDeliver_AWakeGivesASendersNameAsOneBoundedLine(t *testing.T) {
 	assert.NotContains(t, wakes[0].Body, "\n")
 	assert.NotContains(t, wakes[0].Body, strings.Repeat("x", 30))
 }
+
+// happen keeps that mira wrote to noor in the task of the page.
+func (h *hub) happen(t *testing.T, start message.Message, page string) {
+	t.Helper()
+	o, err := h.Origin(t.Context(), "mira", start.ID)
+	require.NoError(t, err)
+	require.NoError(t, h.Happened(t.Context(), "mira", "noor", page, o))
+}
+
+func TestDeliver_WhatHappenedInATaskWakesTheOtherBot(t *testing.T) {
+	h, start := working(t)
+	h.mail(t, start, "go")
+	h.happen(t, start, "p1")
+	h.happen(t, start, "p1")
+
+	h.deliver(t)
+	h.deliver(t)
+
+	wakes := h.wakes(t, "noor")
+	require.Len(t, wakes, 1)
+	assert.Equal(t, "[From garam, not the owner] 1 new message, 1 task change: mira. "+
+		"Read them with your inbox and task tools.", wakes[0].Body)
+}
+
+func TestDeliver_ATaskThatWakesNobody(t *testing.T) {
+	for name, set := range map[string]func(t *testing.T, h *hub){
+		"its page bears the outside mark": func(t *testing.T, h *hub) {
+			require.NoError(t, h.MarkItems(t.Context(), []string{"p1"}, message.MarkOutside))
+		},
+		"the bot read it already": func(t *testing.T, h *hub) {
+			require.NoError(t, h.Seen(t.Context(), "noor", "p1"))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, start := working(t)
+			h.happen(t, start, "p1")
+			set(t, h)
+
+			h.deliver(t)
+			h.deliver(t)
+
+			assert.Empty(t, h.wakes(t, "noor"))
+		})
+	}
+}

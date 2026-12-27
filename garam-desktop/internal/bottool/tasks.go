@@ -251,6 +251,9 @@ func (t checkedTasks) hold(ctx context.Context, k keptTask) (tasktool.Task, erro
 	if err := t.service.left(ctx, t.call, k.Page); err != nil {
 		return tasktool.Task{}, err
 	}
+	if k.Origin, err = t.service.messages.Origin(ctx, t.bot, t.call.Task); err != nil {
+		return tasktool.Task{}, err
+	}
 	if _, err := t.service.held.hold(ctx, k); err != nil {
 		return tasktool.Task{}, err
 	}

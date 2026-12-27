@@ -82,6 +82,11 @@ type Messages interface {
 	TurnMarked(ctx context.Context, bot, task string) (message.Marks, error)
 	MarkItems(ctx context.Context, items []string, marks message.Marks) error
 	ItemsMarked(ctx context.Context, items []string) (message.Marks, error)
+	// Origin, Happened and Seen are message.Service's: what a bot writes
+	// in a task, which may wake whom it goes to.
+	Origin(ctx context.Context, bot, task string) (message.Origin, error)
+	Happened(ctx context.Context, from, to, page string, o message.Origin) error
+	Seen(ctx context.Context, bot, page string) error
 	Woken(ctx context.Context, bot, task string) (bool, error)
 }
 

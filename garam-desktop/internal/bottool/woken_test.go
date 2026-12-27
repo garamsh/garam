@@ -1,12 +1,15 @@
 package bottool_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
@@ -57,4 +60,59 @@ func TestCall_SendMailCarriesStatusAlone(t *testing.T) {
 	require.False(t, answer.Failed, answer.Text)
 	require.Len(t, sent.drafts, 1)
 	assert.True(t, sent.drafts[0].StatusOnly)
+}
+
+// TestTasks_TellWhomAWriteWaitsOn holds ADR-0450 decision 4: a new
+// task, a question, a return and a finish tell the other, and a
+// progress note tells nobody.
+func TestTasks_TellWhomAWriteWaitsOn(t *testing.T) {
+	s, tasks, _, sent := tasksOfMira(t)
+	sent.owners = "t1"
+	given, err := tasks.Give(t.Context(), "noor", document.TaskDraft{Title: "Check", Assignee: "mira"})
+	require.NoError(t, err)
+
+	id, over := answered(t, s.Call(t.Context(), call(tasktool.GiveTask, `{"to":"noor","title":"Ship"}`)))
+	require.Equal(t, []string{"mira noor " + id}, sent.happened)
+
+	sent.happened = nil
+	_, over = answered(t, s.Call(t.Context(), call(tasktool.TakeTask, on(given.Page, given.Last.ID, ""))))
+	_, over = answered(t, s.Call(t.Context(), call(tasktool.UpdateTask,
+		on(given.Page, over, `,"state":"progress","note":"half"`))))
+	assert.Empty(t, sent.happened)
+
+	_, over = answered(t, s.Call(t.Context(), call(tasktool.AskAboutTask,
+		on(given.Page, over, `,"question":"Which?","to":"noor"`))))
+	require.Equal(t, []string{"mira noor " + given.Page}, sent.happened)
+
+	sent.happened = nil
+	answered(t, s.Call(t.Context(), call(tasktool.FinishTask, on(given.Page, over, ""))))
+	assert.Equal(t, []string{"mira noor " + given.Page}, sent.happened)
+}
+
+func TestHeldTasks_TellWhomAnApprovedTaskGoesTo(t *testing.T) {
+	s, _, _, sent := tasksOfMira(t)
+	sent.hold = true
+	sent.held.OnDone(sent.Happened)
+	assertHeld(t, s.Call(t.Context(), call(tasktool.GiveTask, `{"to":"noor","title":"Ship"}`)))
+	assert.Empty(t, sent.happened)
+
+	held := heldTasks(t, sent)
+	require.NoError(t, sent.held.Approve(t.Context(), held[0].ID, false))
+
+	assert.Equal(t, []string{"mira noor " + held[0].ID}, sent.happened)
+}
+
+func TestTasks_TellTheAskerOfAnAnswer(t *testing.T) {
+	s, tasks, _, sent := tasksOfMira(t)
+	given, err := tasks.Give(t.Context(), "noor", document.TaskDraft{
+		Title: "Check", Assignee: "mira", Ask: &document.TaskQuestionDraft{Text: "Which?"},
+	})
+	require.NoError(t, err)
+	asked, err := tasks.Questions(t.Context(), "mira", given.Page)
+	require.NoError(t, err)
+
+	answered(t, s.Call(t.Context(), call(tasktool.AnswerTask, on(given.Page, given.Last.ID,
+		fmt.Sprintf(`,"question":%q,"words":"this one"`, asked[0].ID)))))
+
+	assert.Equal(t, []string{"mira noor " + given.Page}, sent.happened)
 }

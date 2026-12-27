@@ -30,10 +30,22 @@ const (
 )
 
 // WakeEvent is something that happened to Bot and may wake it: Sender
-// sent it the message Ref.
+// sent it the message Ref, or wrote to it in the task of the page Ref
+// where Task.
 type WakeEvent struct {
 	ID               int64
 	Bot, Sender, Ref string
+	Task             bool
+	// Origin is a task's alone: a message keeps its own.
+	Origin Origin
+}
+
+// Origin is where what a bot writes in a task stands: its wake chain and
+// depth, and the marks it passes on.
+type Origin struct {
+	Chain string `json:"chain"`
+	Depth int    `json:"depth"`
+	Marks Marks  `json:"marks"`
 }
 
 // WithWaking has a message between bots wake its recipient. may says
@@ -80,6 +92,35 @@ func (s *service) wake(ctx context.Context) error {
 		}
 	}
 	return errors.Join(failed...)
+}
+
+// Origin implements Service.
+func (s *service) Origin(ctx context.Context, bot, task string) (Origin, error) {
+	sender, err := s.participants.Resolve(ctx, bot)
+	if err != nil {
+		return Origin{}, errorx.Wrap(err, fmt.Sprintf("find the sender %q", bot))
+	}
+	s.deciding.Lock()
+	defer s.deciding.Unlock()
+
+	m := s.message(KindMail, sender.ID, sender.ID, "", "")
+	if err := s.place(ctx, &m, sender, task); err != nil {
+		return Origin{}, err
+	}
+	return Origin{Chain: m.Chain, Depth: m.Depth, Marks: m.Marks}, nil
+}
+
+// Happened implements Service.
+func (s *service) Happened(ctx context.Context, from, to, page string, o Origin) error {
+	if from == to || to == participant.OwnerID {
+		return nil
+	}
+	return s.repository.AddTaskEvent(ctx, WakeEvent{Bot: to, Sender: from, Ref: page, Task: true, Origin: o})
+}
+
+// Seen implements Service.
+func (s *service) Seen(ctx context.Context, bot, page string) error {
+	return s.repository.SeenTask(ctx, bot, page)
 }
 
 // announced is an event a wake may name, with the message it is of.
@@ -142,19 +183,13 @@ func (s *service) wakeBot(ctx context.Context, bot string, events []WakeEvent) e
 }
 
 // mayWake is the one rule of who wakes whom (decisions 4 to 8). It
-// answers the message of the event, and false for every case it does
-// not know: a sender or a bot it cannot vouch for, a message with a
-// mark, and a bot that is registered or not isolated.
+// answers where the event stands, and false for every case it does not
+// know: a sender or a bot it cannot vouch for, a message or a task with
+// a mark, and a bot that is registered or not isolated.
 func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, error) {
-	m, err := s.repository.Message(ctx, e.Ref)
-	if errors.Is(err, ErrUnknown) {
-		return Message{}, false, nil
-	}
-	if err != nil {
-		return Message{}, false, err
-	}
-	if m.Sender != e.Sender || m.Recipient != e.Bot || e.Sender == e.Bot || m.Marks.Outside() {
-		return m, false, nil
+	m, known, err := s.happened(ctx, e)
+	if err != nil || !known || e.Sender == e.Bot || m.Marks.Outside() {
+		return m, false, err
 	}
 	for _, id := range []string{e.Sender, e.Bot} {
 		p, err := s.participants.Resolve(ctx, id)
@@ -175,14 +210,32 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 	return m, true, nil
 }
 
+// happened answers where e stands: the message it is of, or for a task
+// its origin with what the task's page is marked.
+func (s *service) happened(ctx context.Context, e WakeEvent) (Message, bool, error) {
+	if e.Task {
+		marks, err := s.repository.ItemsMarked(ctx, []string{e.Ref})
+		return Message{Chain: e.Origin.Chain, Depth: e.Origin.Depth, Marks: e.Origin.Marks | marks}, true, err
+	}
+	m, err := s.repository.Message(ctx, e.Ref)
+	if errors.Is(err, ErrUnknown) {
+		return Message{}, false, nil
+	}
+	return m, err == nil && m.Sender == e.Sender && m.Recipient == e.Bot, err
+}
+
 // announce gives bot one wake for all of named: a turn of its chat with
 // the owner, in the deepest chain among them (decisions 6 and 18).
 func (s *service) announce(ctx context.Context, bot string, named []announced) error {
 	deepest := named[0].message
 	var senders []string
 	var ids []int64
+	tasks := 0
 	for _, a := range named {
 		ids = append(ids, a.event.ID)
+		if a.event.Task {
+			tasks++
+		}
 		if !slices.Contains(senders, a.event.Sender) {
 			senders = append(senders, a.event.Sender)
 		}
@@ -198,20 +251,36 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 		}
 		names[i] = senderName(p.Name)
 	}
-	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(len(named), names), "")
+	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(len(named)-tasks, tasks, names), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
 	m.ByItself, m.Wake = true, true
 	return s.repository.AddWake(ctx, m, ids, senders)
 }
 
-// wakeLine is all a wake says: how many messages came and from whom.
-func wakeLine(count int, names []string) string {
-	noun := "messages"
-	if count == 1 {
-		noun = "message"
+// wakeLine is all a wake says: how many messages and task changes came,
+// and from whom.
+func wakeLine(messages, tasks int, names []string) string {
+	var came []string
+	tools := "inbox"
+	if messages > 0 {
+		came = append(came, counted(messages, "new message"))
 	}
-	return fmt.Sprintf("[From garam, not the owner] %d new %s: %s. Read them with your inbox tools.",
-		count, noun, strings.Join(names, ", "))
+	if tasks > 0 {
+		came = append(came, counted(tasks, "task change"))
+		tools = "task"
+		if messages > 0 {
+			tools = "inbox and task"
+		}
+	}
+	return fmt.Sprintf("[From garam, not the owner] %s: %s. Read them with your %s tools.",
+		strings.Join(came, ", "), strings.Join(names, ", "), tools)
+}
+
+func counted(n int, noun string) string {
+	if n != 1 {
+		noun += "s"
+	}
+	return fmt.Sprintf("%d %s", n, noun)
 }
 
 // senderName is name as a wake's line gives it: a name is another's

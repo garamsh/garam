@@ -45,7 +45,7 @@ func (r *Repository) SettleWakes(ctx context.Context) error {
 // WakeEvents implements message.Repository.
 func (r *Repository) WakeEvents(ctx context.Context) (all []message.WakeEvent, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT id, bot, sender, ref FROM wake_events WHERE wake = '' AND bot NOT IN "+
+		"SELECT id, bot, sender, ref, task, chain, depth, marks FROM wake_events WHERE wake = '' AND bot NOT IN "+
 			"(SELECT bot FROM tasks WHERE state IN ('pending', 'given')) ORDER BY id")
 	if err != nil {
 		return nil, errorx.Wrap(err, "list what may wake")
@@ -53,12 +53,42 @@ func (r *Repository) WakeEvents(ctx context.Context) (all []message.WakeEvent, e
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var e message.WakeEvent
-		if err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref); err != nil {
+		if err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref, &e.Task,
+			&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks); err != nil {
 			return nil, errorx.Wrap(err, "list what may wake")
 		}
 		all = append(all, e)
 	}
 	return all, rows.Err()
+}
+
+// AddTaskEvent implements message.Repository. A change that waits for
+// the same bot, sender and task stands for the one before.
+func (r *Repository) AddTaskEvent(ctx context.Context, e message.WakeEvent) error {
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			"DELETE FROM wake_events WHERE wake = '' AND task = 1 AND bot = ? AND sender = ? AND ref = ?",
+			e.Bot, e.Sender, e.Ref); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			"INSERT INTO wake_events (bot, sender, ref, task, chain, depth, marks) VALUES (?, ?, ?, 1, ?, ?, ?)",
+			e.Bot, e.Sender, e.Ref, e.Origin.Chain, e.Origin.Depth, e.Origin.Marks)
+		return err
+	})
+	if err != nil {
+		return errorx.Wrap(err, "keep what happened in a task")
+	}
+	return nil
+}
+
+// SeenTask implements message.Repository.
+func (r *Repository) SeenTask(ctx context.Context, bot, page string) error {
+	if _, err := r.db.ExecContext(ctx,
+		"DELETE FROM wake_events WHERE wake = '' AND task = 1 AND bot = ? AND ref = ?", bot, page); err != nil {
+		return errorx.Wrap(err, "keep that a task was read")
+	}
+	return nil
 }
 
 // DropWakeEvents implements message.Repository.

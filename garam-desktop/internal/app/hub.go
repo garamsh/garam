@@ -440,6 +440,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		held = bottool.NewHeldTasks(parts.HeldTasks, coworks, restricted, func(ctx context.Context, bot, to string) error {
 			return permissions.Grant(ctx, permission.Grant{Principal: bot, Action: permission.ActionMailSend, Resource: to})
 		}, parts.Now)
+		held.OnDone(messages.Happened)
 		toolOptions = append(toolOptions, bottool.WithHeldTasks(held))
 	}
 	cards := cardask.NewService(cardRepository, messages, permissions, cardWorld{

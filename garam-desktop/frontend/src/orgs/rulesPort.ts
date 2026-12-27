@@ -377,7 +377,7 @@ function didOf(record: administration.AuditRecord): RuleDid | undefined {
 
 // The rules a decision rests on, by the names the list calls them. A
 // stored name of the platform's is never shown, and a rule of the
-// system's has none.
+// system's has none. A list that cannot be read costs the names alone.
 async function called(
   core: RulesCore,
   t: Say,
@@ -385,13 +385,18 @@ async function called(
   results: administration.TriedAction[],
 ) {
   if (!results.some((one) => one.rules?.length)) return () => "";
-  const policies = await core.policies(org);
-  const reads = new Map(policies.map((one) => [one.id, namedRule(one)]));
-  const named = await namedIn(core, t, org, [...reads.values()]);
-  return (id: string) => {
-    const read = reads.get(id);
-    return read ? ruleName(read, named) : t("permissions.link.name.automatic");
-  };
+  const automatic = () => t("permissions.link.name.automatic");
+  try {
+    const policies = await core.policies(org);
+    const reads = new Map(policies.map((one) => [one.id, namedRule(one)]));
+    const named = await namedIn(core, t, org, [...reads.values()]);
+    return (id: string) => {
+      const read = reads.get(id);
+      return read ? ruleName(read, named) : automatic();
+    };
+  } catch {
+    return automatic;
+  }
 }
 
 /** This app's answers to the permissions screens. */

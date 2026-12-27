@@ -143,6 +143,48 @@ describe("this app's permissions port", () => {
     );
   });
 
+  test("answers a trial where the list of rules cannot be read", async () => {
+    const asked = await port(
+      coreOf({
+        policies: async () => {
+          throw new Error("unreachable");
+        },
+        tryRule: async () => ({
+          status: "ok",
+          problems: null,
+          results: [
+            {
+              action: "a",
+              needs: null,
+              now: "allow",
+              applied: "",
+              forOwner: null,
+              rules: [{ id: "r1", name: "Members may read" }],
+            },
+          ],
+        }),
+      }),
+    ).ask(
+      "acme",
+      { effect: "allow", text: "permit;" },
+      {
+        subject: { type: "user", grn: "s" },
+        actions: ["a"],
+        resource: { type: "org", grn: "r" },
+      },
+    );
+
+    expect(asked).toMatchObject({
+      status: "ok",
+      results: [
+        {
+          now: "allow",
+          rules: [{ id: "r1", name: "said permissions.link.name.automatic" }],
+        },
+      ],
+    });
+  });
+
   test("calls the rules a decision rests on as the list does", async () => {
     const answer = (action: string, rules: { id: string; name: string }[]) => ({
       action,

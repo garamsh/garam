@@ -35,6 +35,22 @@ export function Change(id: string, c: secret$0.Change): $CancellablePromise<$mod
 }
 
 /**
+ * CheckSites looks up the names of sites, and answers those with an
+ * address the owner has yet to confirm, or none that can be.
+ */
+export function CheckSites(sites: string[] | null): $CancellablePromise<$models.SiteAddress[] | null> {
+    return $Call.ByID(2408285149, sites);
+}
+
+/**
+ * ConfirmSite has the name host go to addresses, which the owner read,
+ * and to no other inside a network.
+ */
+export function ConfirmSite(host: string, addresses: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1335399956, host, addresses);
+}
+
+/**
  * Give gives a bot a secret, which it holds a stand-in of and never the
  * value (ADR-0324).
  */
@@ -55,6 +71,21 @@ export function Remove(id: string): $CancellablePromise<$models.SecretAnswer> {
  */
 export function Secrets(): $CancellablePromise<secret$0.Secret[] | null> {
     return $Call.ByID(2283005238);
+}
+
+/**
+ * SiteAddresses lists the names with an address inside a network.
+ */
+export function SiteAddresses(): $CancellablePromise<$models.SiteAddress[] | null> {
+    return $Call.ByID(1016812846);
+}
+
+/**
+ * SiteTold keeps that the owner read what was taken as confirmed for the
+ * name host.
+ */
+export function SiteTold(host: string): $CancellablePromise<void> {
+    return $Call.ByID(410528155, host);
 }
 
 /**

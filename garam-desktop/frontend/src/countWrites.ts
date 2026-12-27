@@ -104,6 +104,8 @@ export const NOT_WRITES: Uncounted<Calls> = {
   connectorTools: true,
   connectorSignInProgress: true,
   secrets: true,
+  siteAddresses: true,
+  checkSites: true,
   orgKeys: true,
   groups: true,
   // The update itself, which goes on or begins again on its own.

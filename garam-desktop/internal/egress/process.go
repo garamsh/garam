@@ -120,7 +120,8 @@ func (p *Process) Run(ctx context.Context) (done <-chan struct{}, err error) {
 		}
 		close(exited)
 	}()
-	gateway := New(p.dir)
+	// It is asked whether it answers, and is given no table.
+	gateway := New(p.dir, func(context.Context, string) (bool, error) { return false, nil })
 	wait, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()
 	tick := time.NewTicker(50 * time.Millisecond)

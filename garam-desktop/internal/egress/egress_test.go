@@ -1,6 +1,7 @@
 package egress_test
 
 import (
+	"context"
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/json"
@@ -35,6 +36,9 @@ type control struct {
 	// cas are the CA of each workspace the gateway holds one for.
 	cas map[string]string
 }
+
+// confirmed is an owner who confirmed the addresses of every name.
+func confirmed(context.Context, string) (bool, error) { return true, nil }
 
 func serve(t *testing.T, dir string, key *ecdh.PrivateKey) *control {
 	t.Helper()
@@ -115,7 +119,7 @@ func TestSet_WritesWhatTheGatewayMayGrantBeforeItTakesTheTable(t *testing.T) {
 	}
 	var then string
 	c.taking = func() { then = granted() }
-	g := egress.New(dir)
+	g := egress.New(dir, confirmed)
 	setAll(t, g, []secret.Copy{ann})
 	assert.Contains(t, then, ann.Binding.Gateway)
 	setAll(t, g, []secret.Copy{bob})
@@ -130,7 +134,7 @@ func TestSet_SealsEachCopyAndSetsEachBotsWorkspaceAndDestinations(t *testing.T) 
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	c := serve(t, dir, key)
-	g := egress.New(dir)
+	g := egress.New(dir, confirmed)
 	ready, err := g.Ready(t.Context())
 	require.NoError(t, err)
 	require.True(t, ready)
@@ -203,7 +207,7 @@ func TestSet_RemovesTheCAOfABotTheGatewayHoldsNoneFor(t *testing.T) {
 	serve(t, dir, key)
 	require.NoError(t, egresssocket.WriteCA(dir, "ann", "an earlier CA"))
 
-	setAll(t, egress.New(dir), []secret.Copy{{Bot: "ann", Value: "v",
+	setAll(t, egress.New(dir, confirmed), []secret.Copy{{Bot: "ann", Value: "v",
 		Binding: secret.Binding{Gateway: "g1", Placeholder: "p1", Sites: []string{"api.github.com"}}}})
 
 	assert.NoFileExists(t, egresssocket.CAFile(dir, "ann"))
@@ -242,7 +246,7 @@ func TestSet_LeavesOutACopyTheGatewayWouldRefuseAndSetsTheRest(t *testing.T) {
 			key, err := ecdh.X25519().GenerateKey(rand.Reader)
 			require.NoError(t, err)
 			c := serve(t, dir, key)
-			g := egress.New(dir)
+			g := egress.New(dir, confirmed)
 			good := http("good", "v", "api.github.com")
 			good.Bot = "bob"
 
@@ -277,7 +281,7 @@ func TestUsage_ReadsTheModelRecordsOfGaramsSecretsAndForgets(t *testing.T) {
 		{Seq: 6, SecretUse: &egressapi.SecretUse{Workspace: "w", Secret: ref, Host: "api.github.com", Minute: minute, Count: 1}},
 		{Seq: 7, LLMUsage: &egressapi.LLMUsage{Workspace: "w", Secret: egressapi.SecretRef{Caller: "other", Name: "g1"}, Model: "m", Requests: 9}},
 	}}
-	g := egress.New(dir)
+	g := egress.New(dir, confirmed)
 
 	page, err := g.Usage(t.Context(), dir, "", 0)
 	require.NoError(t, err)
@@ -305,7 +309,7 @@ func TestUsage_ReadsEveryGatewayABotMayUse(t *testing.T) {
 			{Seq: 1, LLMUsage: &egressapi.LLMUsage{Secret: egressapi.SecretRef{Caller: egress.Caller, Name: "g1"}, Model: "m", Requests: 1}},
 		}}
 	}
-	g := egress.New(now)
+	g := egress.New(now, confirmed)
 
 	require.Equal(t, []string{now, before, gone}, g.Sources())
 	for source, epoch := range map[string]string{now: "e1", before: "e0", gone: ""} {
@@ -314,7 +318,7 @@ func TestUsage_ReadsEveryGatewayABotMayUse(t *testing.T) {
 		assert.Equal(t, epoch, page.Epoch)
 		assert.Equal(t, epoch != "", page.More, "a gateway that ended holds no record")
 	}
-	assert.Equal(t, []string{home}, egress.New(home).Sources(), "a gateway with no generations is the one there is")
+	assert.Equal(t, []string{home}, egress.New(home, confirmed).Sources(), "a gateway with no generations is the one there is")
 }
 
 // What may be on the owner's own network is what the owner named, each
@@ -324,7 +328,7 @@ func TestSet_ListsAsInternalWhatTheOwnerNamedExactly(t *testing.T) {
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	c := serve(t, dir, key)
-	g := egress.New(dir)
+	g := egress.New(dir, confirmed)
 	require.NoError(t, g.SetApps(t.Context(), []egress.App{
 		{Bot: "ann", Registration: "R", Organization: "root", Connection: "garam", Hosts: []string{"api.garam.example"}, OwnersHosts: true},
 		{Bot: "ann", Registration: "R", Organization: "acme", Connection: "mail", Hosts: []string{"mail.example"}},
@@ -351,7 +355,7 @@ func TestSetApps_BindsABrokerSecretToEachRegisteredBotsWorkspaceUnderItsSandbox(
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	c := serve(t, dir, key)
-	g := egress.New(dir)
+	g := egress.New(dir, confirmed)
 	mail := egress.App{Bot: "ann", Registration: "REG1", Organization: "acme", Connection: "mail", Hosts: []string{"gmail.googleapis.com"}}
 	shared := egress.App{Bot: "ann", Registration: "REG1", Organization: "acme", Connection: "drive",
 		Hosts: []string{"www.googleapis.com", "api.github.com"}}
@@ -402,7 +406,7 @@ func TestSetApps_BindsAPersonalBotsServiceUnderItsGRNAsTheSandboxUid(t *testing.
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	c := serve(t, dir, key)
-	g := egress.New(dir)
+	g := egress.New(dir, confirmed)
 	pat := egress.App{Bot: "pat", Registration: "grn:root/iam/bot/p1", Organization: "root", Connection: "garam",
 		Hosts: []string{"api.garam.example"}}
 	gh := secret.Binding{Secret: "github", Gateway: secret.GatewayName("github", "pat"), Placeholder: secret.StandIn("github", "pat"),
@@ -425,7 +429,7 @@ func TestSetApps_LeavesOutAnAppTheGatewayWouldRefuseAndKeepsTheRest(t *testing.T
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	c := serve(t, dir, key)
-	g := egress.New(dir)
+	g := egress.New(dir, confirmed)
 	setAll(t, g, nil)
 
 	require.NoError(t, g.SetApps(t.Context(), []egress.App{
@@ -444,7 +448,7 @@ func TestSet_MarksTheModelKeysListedOnceEveryListIsWritten(t *testing.T) {
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	serve(t, dir, key)
-	g := egress.New(dir)
+	g := egress.New(dir, confirmed)
 	listed := func() bool {
 		ok, err := egresssocket.ModelsListed(dir)
 		require.NoError(t, err)
@@ -465,7 +469,7 @@ func TestSet_MarksTheModelKeysListedOnceEveryListIsWritten(t *testing.T) {
 
 func TestHoldNoModelKeys_MarksThemListedWhereTheGatewayNeverRan(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "egress")
-	require.NoError(t, egress.New(dir).HoldNoModelKeys(t.Context()))
+	require.NoError(t, egress.New(dir, confirmed).HoldNoModelKeys(t.Context()))
 	listed, err := egresssocket.ModelsListed(dir)
 	require.NoError(t, err)
 	assert.True(t, listed)
@@ -474,7 +478,7 @@ func TestHoldNoModelKeys_MarksThemListedWhereTheGatewayNeverRan(t *testing.T) {
 	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
 
 	require.NoError(t, egresssocket.WriteModels(dir, "ann", []egresssocket.Model{{Provider: "anthropic", Secret: "g", Placeholder: "p"}}))
-	require.NoError(t, egress.New(dir).HoldNoModelKeys(t.Context()))
+	require.NoError(t, egress.New(dir, confirmed).HoldNoModelKeys(t.Context()))
 	models, err := egresssocket.ReadModels(dir, "ann")
 	require.NoError(t, err)
 	assert.Empty(t, models, "a key taken back while the gateway did not run")
@@ -499,7 +503,7 @@ func TestSetApps_PutsNoCopyBackThatWasTakenOut(t *testing.T) {
 			key, err := ecdh.X25519().GenerateKey(rand.Reader)
 			require.NoError(t, err)
 			c := serve(t, dir, key)
-			g := egress.New(dir)
+			g := egress.New(dir, confirmed)
 			setAll(t, g, []secret.Copy{copyOf("ann"), copyOf("bob")})
 			require.Len(t, c.table.Secrets, 2)
 
@@ -522,7 +526,7 @@ func TestReady_ASocketNobodyListensOnIsNoGateway(t *testing.T) {
 	require.NoError(t, err)
 	l.SetUnlinkOnClose(false)
 	require.NoError(t, l.Close())
-	g := egress.New(dir)
+	g := egress.New(dir, confirmed)
 
 	ready, err := g.Ready(t.Context())
 	require.NoError(t, err)
@@ -539,7 +543,7 @@ func TestSet_AnErrandsBotReachesTheModelByItsBotsSocketAlone(t *testing.T) {
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	c := serve(t, dir, key)
-	g := egress.New(dir)
+	g := egress.New(dir, confirmed)
 	copies := []secret.Copy{
 		{Bot: "ann", Value: "ghp", Binding: secret.Binding{Secret: "gh", Gateway: secret.GatewayName("gh", "ann"),
 			Placeholder: secret.StandIn("gh", "ann"), Sites: []string{"api.github.com"}}},

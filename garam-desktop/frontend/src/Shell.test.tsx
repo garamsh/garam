@@ -387,20 +387,35 @@ test("opens the Store from Ctrl+K in an organization's space", async () => {
     await screen.findByRole("heading", { level: 1, name: "Store" }),
   ).toBeDefined();
 });
+// An address the owner confirmed, which asks nothing of them.
+const KNOWN = {
+  host: "nas.example",
+  confirmed: ["10.1.0.5"],
+  found: [],
+  barred: [],
+  taken: false,
+};
+
 test("shows beside Inbox how much waits for the person", async () => {
   const counts = { yours: 3, delivered: 0, doing: 0, waiting: 0, done: 0 };
   await show({
-    ...stubCore({ heldComments: async () => [{ id: "c1" }] as never }),
+    ...stubCore({
+      heldComments: async () => [{ id: "c1" }] as never,
+      siteAddresses: async () => [
+        { ...KNOWN, found: ["10.1.0.6"] },
+        { ...KNOWN, host: "other.example" },
+      ],
+    }),
     tasks: {
       ...taskCalls,
       inbox: async () => ({ tasks: [], counts, orgsUnread: false }),
     },
   });
 
-  // Three tasks and a held comment.
+  // Three tasks, a held comment and an address that waits.
   expect(
-    (await screen.findByText("4 waiting for you")).previousSibling?.textContent,
-  ).toBe("4");
+    (await screen.findByText("5 waiting for you")).previousSibling?.textContent,
+  ).toBe("5");
 });
 
 test("opens the Store with no organization", async () => {

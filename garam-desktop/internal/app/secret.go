@@ -5,18 +5,21 @@ import (
 	"errors"
 
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
+	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
 )
 
 // SecretService is the owner's secrets. A value goes in with Add or
 // Change and never comes back out.
 type SecretService struct {
 	keyringAsker
-	secrets secret.Service
+	secrets   secret.Service
+	addresses siteaddress.Service
 }
 
-// NewSecretService returns the service over kept.
-func NewSecretService(kept secret.Service) *SecretService {
-	return &SecretService{secrets: kept}
+// NewSecretService returns the service over kept, whose sites' addresses
+// are addresses.
+func NewSecretService(kept secret.Service, addresses siteaddress.Service) *SecretService {
+	return &SecretService{secrets: kept, addresses: addresses}
 }
 
 // SecretState says what a step on a secret came to.

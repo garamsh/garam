@@ -9,6 +9,7 @@ export type DeviceKeys = {
   receiving: CryptoKeyPair;
 };
 
+/** A new device's keys; neither private key can be exported. */
 export async function generateDeviceKeys(): Promise<DeviceKeys> {
   const identity = await crypto.subtle.generateKey(
     { name: "ECDSA", namedCurve: "P-256" },

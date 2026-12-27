@@ -28,6 +28,7 @@ const approvalKey = obj({
   rpId: opt(filled),
 });
 
+/** The shape of a device as an entry adds it. */
 export const device = obj({
   approvalKey: opt(approvalKey),
   identityKey: bytes,

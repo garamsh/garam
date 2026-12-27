@@ -26,6 +26,7 @@ export type Purpose =
 /** A document and its signature, both base64url as they travel. */
 export type Signed = { document: string; signature: string };
 
+/** The shape of a signed document. */
 export const signed: Shape<Signed> = obj({
   document: bytes,
   signature: bytes,
@@ -77,8 +78,8 @@ function write(value: unknown): string {
 
 /**
  * Reads a document. Writing what was parsed again has to give the same
- * bytes, which refuses white space, another order, a repeated member and
- * every other writing.
+ * bytes, which refuses white space, another order, a repeated member
+ * and every other writing.
  */
 export function decode<T>(document: Uint8Array, shape: Shape<T>): T {
   if (document.length > MAX_DOCUMENT) refuse("size");
@@ -131,8 +132,8 @@ export async function sign(
 }
 
 /**
- * Reads a P-256 public key of 65 bytes, or answers null where that is no
- * point of the curve.
+ * Reads a P-256 public key of 65 bytes, or answers null where that is
+ * no point of the curve.
  */
 export async function readPoint(key: string): Promise<CryptoKey | null> {
   try {

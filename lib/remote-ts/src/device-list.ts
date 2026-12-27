@@ -26,8 +26,8 @@ function readEntry(given: Signed): Entry {
   return decode(fromBase64(given.document), entry);
 }
 
-// The member `device` of an entry has a type by its op. The document was
-// compared with its one form as a whole, so only the shape is left.
+// The member `device` of an entry has a type by its op. The document
+// was compared with its one form as a whole, so only the shape is left.
 function inner<T>(value: unknown, shape: Shape<T>): T {
   return shape(value);
 }
@@ -38,7 +38,8 @@ function validAccount(account: string): boolean {
 
 /**
  * Signs the leaving a browser gives garam as it is approved, for the
- * time it is signed out. `entry` is the hash of the entry that added it.
+ * time it is signed out. `entry` is the hash of the entry that added
+ * it.
  */
 export function signLeaving(
   account: string,
@@ -76,9 +77,9 @@ type State = {
 };
 
 /**
- * The signed list of an owner's devices, as far as it was taken. A value
- * never changes: taking something answers a new one, and what is refused
- * leaves the old one as it was.
+ * The signed list of an owner's devices, as far as it was taken. A
+ * value never changes: taking something answers a new one, and what is
+ * refused leaves the old one as it was.
  *
  * This library approves nobody, so it signs no entry.
  */
@@ -90,8 +91,8 @@ export class DeviceList {
 
   /**
    * Takes the entries, the first one first, and then the leavings that
-   * were stored beside them. A leaving of a browser that an entry removed
-   * since is passed over.
+   * were stored beside them. A leaving of a browser that an entry
+   * removed since is passed over.
    */
   static async read(
     account: string,
@@ -181,8 +182,10 @@ export class DeviceList {
     }
     const signer = this.state.listed.get(e.signer);
     if (!signer) return refuse("signer");
-    if (signer.kind === "browser") refuse("signer_kind");
-    await verify("list-entry", given, signer.approvalKey!.key);
+    if (signer.kind === "browser" || !signer.approvalKey) {
+      return refuse("signer_kind");
+    }
+    await verify("list-entry", given, signer.approvalKey.key);
     if (e.op === "add") {
       const added = inner(e.device, device);
       await checkDevice(added, this.account);
@@ -207,8 +210,10 @@ export class DeviceList {
     const first = inner(e.device, device);
     await checkDevice(first, this.account);
     if (e.signer !== (await deviceId(first.identityKey))) refuse("first");
-    if (first.kind === "browser") refuse("signer_kind");
-    await verify("list-entry", given, first.approvalKey!.key);
+    if (first.kind === "browser" || !first.approvalKey) {
+      return refuse("signer_kind");
+    }
+    await verify("list-entry", given, first.approvalKey.key);
   }
 
   // Whether an entry that does not go on from the last one would have
@@ -268,8 +273,8 @@ export class DeviceList {
 
   /**
    * The listed device of that ID, to show it. A browser that left is
-   * listed until an entry removes it: ask `reachable` before anything is
-   * sealed to a device or opened from it.
+   * listed until an entry removes it: ask `reachable` before anything
+   * is sealed to a device or opened from it.
    */
   device(id: string): Device | undefined {
     const found = this.state.listed.get(id);

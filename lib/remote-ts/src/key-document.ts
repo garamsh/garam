@@ -24,12 +24,15 @@ const keyDocument = obj({
   v: int,
 });
 
+/** One receiving key and until when it is used. */
 export type ReceivingKey = Of<typeof receivingKey>;
+/** A device's signed receiving keys. */
 export type KeyDocument = Of<typeof keyDocument>;
 
-/** Whose key document is read: a device's ID and its two public parts. */
+/** Whose key document is read: its ID and its two public parts. */
 export type KeyOwner = { id: string; identityKey: string; suites: number[] };
 
+/** Whether a number stands twice. */
 export function repeated(numbers: number[]): boolean {
   return new Set(numbers).size !== numbers.length;
 }

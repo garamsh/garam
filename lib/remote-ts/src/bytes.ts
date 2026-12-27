@@ -30,10 +30,12 @@ export function fromBase64(text: string): Bytes {
   return bytes;
 }
 
+/** The UTF-8 bytes of a string. */
 export function utf8(text: string): Bytes {
   return new TextEncoder().encode(text);
 }
 
+/** The parts one after another, in a buffer of its own. */
 export function concat(...parts: Uint8Array[]): Bytes {
   const all = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
   let at = 0;
@@ -44,6 +46,7 @@ export function concat(...parts: Uint8Array[]): Bytes {
   return all;
 }
 
+/** Whether two byte strings are equal. Not constant time. */
 export function same(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, i) => byte === b[i]);
 }

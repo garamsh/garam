@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { deviceId, type Device } from "./device";
+import { toBase64 } from "./bytes";
+import { checkDevice, deviceId, type Device } from "./device";
 import { DeviceList, signClaim, signLeaving } from "./device-list";
-import { verify, type Signed } from "./document";
+import { sign, verify, VERSION, type Signed } from "./document";
 import { nextKeyDocument, signKeyDocument } from "./key-document";
 import { generateDeviceKeys, publicKey } from "./keys";
 import { reasonOf, vectors } from "./testing";
@@ -185,5 +186,98 @@ describe("what a browser signs", () => {
       keys.identity.privateKey,
     );
     await verify("leaving", leaving, identityKey);
+  });
+});
+
+describe("what no vector holds", () => {
+  it("refuses a list without entries", async () => {
+    expect(await reasonOf(() => DeviceList.read("a", []))).toBe("first");
+  });
+
+  it("refuses an identity key that is no point", async () => {
+    const { identity, receiving } = await generateDeviceKeys();
+    const owner = {
+      id: await deviceId(await publicKey(identity)),
+      identityKey: await publicKey(identity),
+      suites: [2],
+    };
+    const browser: Device = {
+      identityKey: owner.identityKey,
+      keyDocument: await signKeyDocument(
+        {
+          account: "a",
+          at: 0,
+          device: owner.id,
+          keys: [{ key: await publicKey(receiving), number: 1, suites: [2] }],
+          sequence: 1,
+        },
+        identity.privateKey,
+      ),
+      kind: "browser",
+      name: "Firefox",
+      role: "viewer",
+      suites: [2],
+    };
+    await checkDevice(browser, "a");
+    const off = { ...browser, identityKey: toBase64(new Uint8Array(65)) };
+    expect(await reasonOf(() => checkDevice(off, "a"))).toBe("device");
+  });
+});
+
+describe("an entry of an unknown op", () => {
+  it("is refused beside the add that is taken", async () => {
+    const { identity, receiving } = await generateDeviceKeys();
+    const approval = await generateDeviceKeys();
+    const identityKey = await publicKey(identity);
+    const id = await deviceId(identityKey);
+    const host: Device = {
+      approvalKey: { alg: "p256", key: await publicKey(approval.identity) },
+      identityKey,
+      keyDocument: await signKeyDocument(
+        {
+          account: "a",
+          at: 0,
+          device: id,
+          keys: [
+            { key: await publicKey(receiving), number: 1, suites: [1, 2] },
+          ],
+          sequence: 1,
+        },
+        identity.privateKey,
+      ),
+      kind: "pc",
+      name: "PC",
+      role: "host",
+      suites: [1, 2],
+    };
+    const first = await sign(
+      "list-entry",
+      {
+        account: "a",
+        at: 0,
+        device: host,
+        op: "add",
+        sequence: 1,
+        signer: id,
+        v: VERSION,
+      },
+      approval.identity.privateKey,
+    );
+    const list = await DeviceList.read("a", [first]);
+    const next = await sign(
+      "list-entry",
+      {
+        account: "a",
+        at: 0,
+        device: id,
+        op: "rename",
+        previous: list.newest.hash,
+        sequence: 2,
+        signer: id,
+        v: VERSION,
+      },
+      approval.identity.privateKey,
+    );
+    expect(await reasonOf(() => list.take(next))).toBe("form");
   });
 });

@@ -4,6 +4,7 @@ import { refuse } from "./refusal";
 /** Checks a parsed value and answers it, or refuses with `form`. */
 export type Shape<T> = (value: unknown) => T;
 
+/** The type a shape reads. */
 export type Of<S> = S extends Shape<infer T> ? T : never;
 
 /** Says whether a string holds no half of a pair. */
@@ -11,6 +12,7 @@ export function wellFormed(text: string): boolean {
   return !/\p{Surrogate}/u.test(text);
 }
 
+/** A string of well-formed Unicode. */
 export const str: Shape<string> = (v) =>
   typeof v === "string" && wellFormed(v) ? v : refuse("form");
 
@@ -23,6 +25,7 @@ export const int: Shape<number> = (v) =>
     ? v
     : refuse("form");
 
+/** Bytes as canonical base64url. */
 export const bytes: Shape<string> = (v) => {
   fromBase64(str(v));
   return v as string;
@@ -32,14 +35,17 @@ export const bytes: Shape<string> = (v) => {
 export const hash: Shape<string> = (v) =>
   fromBase64(str(v)).length === 32 ? (v as string) : refuse("form");
 
+/** Any value, for a member whose shape another member decides. */
 export const any: Shape<unknown> = (v) => v;
 
+/** A list of one shape. */
 export function list<T>(one: Shape<T>): Shape<T[]> {
   return (v) => (Array.isArray(v) ? v.map(one) : refuse("form"));
 }
 
 type Member<T> = Shape<T> & { optional?: true };
 
+/** A member an object may leave out. */
 export function opt<T>(shape: Shape<T>): Member<T> & { optional: true } {
   return Object.assign((v: unknown) => shape(v), { optional: true as const });
 }

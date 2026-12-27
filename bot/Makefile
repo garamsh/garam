@@ -85,11 +85,14 @@ lint: $(GOLANGCI_LINT)
 		(cd $$module && echo "golangci-lint $(GOLANGCI_LINT_VERSION) run ./... under $$PWD" && $(GOLANGCI_LINT) run ./...) || exit $$?; \
 	done
 
-# A look at some packages of one module, which tooling/ci/lint-changed.sh
-# picks from a change: `lint` above stays the check a change lands on.
-# MODULE is one of go_modules, PACKAGES its folders.
+# A look at some packages of one module, which lint-changed picks from a
+# change (tooling/make/go.mk): `lint` above stays the check a change
+# lands on. MODULE is one of go_modules, PACKAGES its folders.
 lint-changed:
-	@cd .. && tooling/ci/lint-changed.sh bot bot/api
+	@for module in $(go_modules); do \
+		$(MAKE) --no-print-directory -C $$module -f $(go_mk) lint-changed \
+			LINT_CHANGED='$(MAKE) --no-print-directory -C $(CURDIR) lint-packages MODULE='$$module' PACKAGES="$$$$dirs"' || exit $$?; \
+	done
 
 lint-packages: $(GOLANGCI_LINT)
 	@test -n '$(MODULE)' && test -n '$(PACKAGES)' || { echo 'lint-packages: name MODULE and PACKAGES'; exit 1; }

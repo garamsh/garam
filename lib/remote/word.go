@@ -164,7 +164,8 @@ func (w Word) Read(data any) error {
 // readWord reads a word as Section 10.1 says: a member that is not
 // known is passed over, and one that is repeated at any depth, or
 // written in other capitals, does not count as the one it looks like.
-// id is answered beside an error too, where it could be read.
+// The decoder refuses what nests deeper than the section's 10,000
+// levels. id is answered beside an error too, where it could be read.
 func readWord(b []byte) (w Word, id *RandomID, err error) {
 	var members map[string]jsontext.Value
 	if json.Unmarshal(b, &members) != nil {

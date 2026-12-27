@@ -40,6 +40,9 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **DEV-34.** Where the app stops before what an envelope changed was stored, the same envelope is taken anew, and once.
 - **DEV-35.** Of two checks that both fail, the earlier one of Section 8.4 gives the reason.
 - **DEV-36.** A device that is told that a key is gone sends again its last `latest` word that is not known to be carried out, sealed to the new key and under a new number. It sends nothing where its newest key for the device is the one that is gone.
+- **DEV-37.** An unknown member beside `document` and `signature`, or beside `head`, `signature` and `ciphertext`, is passed over. One in the `keyDocument` of a device object is refused with `form`.
+- **DEV-38.** A word that nests 10,000 deep is read, and one that nests deeper, or has a byte order mark before it, is refused with `word`.
+- **DEV-39.** Of two envelopes of one sender that come at once, the second is opened after what the first changed is stored. The same one twice is done once.
 
 ## Approval (APP)
 
@@ -95,6 +98,8 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **VWR-9.** An entry whose text is cut has no button.
 - **VWR-10.** A `send.value` without `recipientSpace`, and one whose space is of a kind that is not known, is shown as going to a space that is not known, and never as to the owner's own. The name beside an unknown kind is not shown.
 - **VWR-11.** An organization named as the viewer names the owner's own space is told apart from it.
+- **VWR-12.** A send is approved by a button that its `send.value` named, and for the card, digest and value that were shown.
+- **VWR-13.** A name with a character that turns the direction of a text leaves the text around it as it was. The word is read.
 
 ## Relay (REL)
 

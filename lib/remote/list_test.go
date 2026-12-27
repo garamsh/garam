@@ -256,6 +256,8 @@ func TestList_Vectors(t *testing.T) {
 		refuse(bad.name, good, add(good, device, c.pc), "device")
 	}
 
+	refuse("a device whose key document has an unknown member beside its two", good, resign(t, "list-entry", fine, c.pc.approval, `"keyDocument":{`, `"keyDocument":{"a":1,`), "form")
+
 	shorter, err := remote.ReadList(account, good.Entries()[:3], nil)
 	require.NoError(t, err)
 	third, _ := shorter.Newest()

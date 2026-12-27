@@ -1,0 +1,16 @@
+name: garam_remote
+description: What an owner's devices sign and seal, for the phone app (ADR-0461).
+publish_to: "none"
+version: 0.0.0
+resolution: workspace
+
+environment:
+  sdk: ^3.13.5
+
+# Exact, as every version of the app's (ADR-0458 decision 6). boring is
+# BoringSSL, and lib/src/boringssl.dart alone calls it (ADR-0461).
+dependencies:
+  boring: 0.6.0
+
+dev_dependencies:
+  test: any

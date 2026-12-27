@@ -176,6 +176,9 @@ the pull request shows.
   `make -C tooling check-bot-boundary` over the go.mod files): code under
   `bot/` imports no garam package outside `bot/`, and garam outside
   `bot/` imports `bot/api` alone.
+- On a shared development machine, lint what you changed
+  (`make lint-changed`) and leave the whole lint to CI; `make lint` and
+  CI still read every package.
 - Secrets never enter a commit. `ci.md` covers them once they reach a
   pipeline; before that, the `.gitignore` and your own attention are the
   whole defence.

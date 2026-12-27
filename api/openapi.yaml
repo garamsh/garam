@@ -596,7 +596,11 @@ paths:
         `nickname` or without: the person signs in to theirs and adds
         the address with `addMySignIn`, or sends the code again with a
         `nickname` and `separate` true to make another account
-        (ADR-0462). With a right code and no other, an address
+        (ADR-0462). With a right code and no `nickname`, an address
+        added less than seven days ago to an account that had a username
+        before it is 403 `way_added_recently`: the password is the
+        username's as well. Nothing has changed and the code is still
+        good. With a right code and no other, an address
         whose account's erasing has begun is 409 `account_erasing`, with
         a `nickname` or without: nothing has changed and the code is not
         spent. A wrong code says nothing of the account.
@@ -1476,8 +1480,8 @@ paths:
         Adds what the request proves (ADR-0462): the sign-in held for
         this browser, an address with the code `requestEmailCode` mailed
         to it, or an ID token a provider gave garam's own app. It ends
-        no sign-in, is recorded, and is told on the account's other
-        sign-ins (`User.signInChanges`).
+        no sign-in, is recorded, and is told on every sign-in of the
+        account, this one too (`User.signInChanges`).
 
         A browser's session may ask, and one of a client registered with
         `inApp`; any other is refused 403. The person signed in within
@@ -19372,9 +19376,9 @@ components:
         signInChanges:
           type: array
           description: >-
-            Every way to sign in that another sign-in of the account
-            added or took off within the last thirty days, the newest
-            first. A screen shows each until the person closes it there.
+            Every way to sign in added to the account or taken off it
+            within the last thirty days, the newest first, on whichever
+            sign-in it was done, this one too. A screen shows each until the person closes it there.
             Answered by `GET /v1/me` alone, and absent where there is
             none.
           items:
@@ -25727,8 +25731,10 @@ components:
             account or that the account has, and taking off its only one
             (ADR-0462); `sign_in_other_way`, on the 403 that refuses
             taking off the way the sign-in came by, and
-            `way_added_recently`, on the 403 that refuses taking off an
-            older way than the one it came by, for seven days;
+            `way_added_recently`, on the 403s that refuse, for seven days
+            after a way was added, taking off an older one on a sign-in
+            by it, and replacing the password of an older username by
+            its address;
             `sign_in_again`, on the 403 that refuses deleting an account,
             changing its ways to sign in or beginning a new list of remote devices in place of one,
             to a sign-in older than ten minutes; `account_closing`, on

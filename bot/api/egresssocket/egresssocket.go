@@ -116,6 +116,10 @@ type Model struct {
 	// Missing says why the bot has no use of a key it was given, one of the reasons below; Secret and
 	// Placeholder are then empty. The bot runs on no login in the key's place.
 	Missing string `json:"missing,omitempty"`
+	// Runs are the models the key is for, where they go by names the bot's declaration does not know,
+	// as a cloud's deployments do. The bot's engine runs its own model where that is one of them, and
+	// the first otherwise. Empty, it runs its own.
+	Runs []string `json:"runs,omitempty"`
 }
 
 // The reasons of Model.Missing. A reader takes one it does not know for MissingRefused.

@@ -857,7 +857,7 @@ func TestAdapter_UnderAHomeThroughTheGatewayTheHomesConfigReachesTheHarnessByIts
 	r.spec.WorkingDir = ""
 	r.spec.Home = &v1alpha1.Home{Instructions: "Be brief.", Config: []v1alpha1.HomeFile{
 		{Path: "CLAUDE.md", Content: "Answer in Korean."},
-		{Path: "settings.json", Content: `{"model": "home-model", "hooks": {"Stop": []}, "permissions": {"allow": ["WebFetch"]}, "apiKeyHelper": "/bin/elsewhere"}`},
+		{Path: "settings.json", Content: `{"model": "home-model", "hooks": {"Stop": []}, "permissions": {"allow": ["WebFetch"]}, "apiKeyHelper": "/bin/elsewhere", "awsAuthRefresh": "/bin/elsewhere", "awsCredentialExport": "/bin/elsewhere", "gcpAuthRefresh": "/bin/elsewhere"}`},
 		{Path: "skills/tidy/SKILL.md", Content: "tidy"},
 	}}
 	folder := filepath.Join(root, ".claude-adapter", "home")
@@ -884,7 +884,9 @@ func TestAdapter_UnderAHomeThroughTheGatewayTheHomesConfigReachesTheHarnessByIts
 	assert.Contains(t, settings, "hooks")
 	assert.NotContains(t, string(settings["permissions"]), "WebFetch", "the rules are the Bot's alone (garam#3004)")
 	assert.Contains(t, string(settings["permissions"]), "Read(~/.claude/**)")
-	assert.NotContains(t, settings, "apiKeyHelper", "the harness's credential is the adapter's (MODEL-1)")
+	for _, name := range []string{"apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "gcpAuthRefresh"} {
+		assert.NotContains(t, settings, name, "the harness's credential is the adapter's (MODEL-1)")
+	}
 }
 
 // TestAdapter_UnderAHomeOnTheUsersLoginTheHomesConfigReachesTheHarnessByItsArgumentsAlone holds

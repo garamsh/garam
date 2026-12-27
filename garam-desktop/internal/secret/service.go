@@ -49,6 +49,22 @@ type Service interface {
 	// is granted and allowed, whose copy the gateway keeps (ADR-0296).
 	Bindings(ctx context.Context) (map[string][]Binding, error)
 
+	// Foundry answers the owner's Microsoft Foundry resource, as their
+	// settings of Claude Code name it now, and whether the bots run on it.
+	// Settings that changed since the gateway was given the key bring it in
+	// step.
+	Foundry(ctx context.Context) (Foundry, error)
+	// UseFoundry has bots run on that resource, in place of one they ran
+	// on before. ErrNoFoundry is settings that name none.
+	UseFoundry(ctx context.Context, bots []string) error
+	// GiveFoundry has the bot run on the resource the others do, and does
+	// nothing where they run on none.
+	GiveFoundry(ctx context.Context, bot string) error
+	// TakeFoundry has the bot run on it no more.
+	TakeFoundry(ctx context.Context, bot string) error
+	// LeaveFoundry has every bot run on it no more.
+	LeaveFoundry(ctx context.Context) error
+
 	// Send sends r as bot. It asks the hub's permission check whether
 	// the bot may use the secret, asking the owner for the grant it
 	// lacks, sends r only to one of the secret's sites with the value
@@ -147,6 +163,11 @@ type service struct {
 	// usage is the model usage the LLM gateway reported, nil where the
 	// hub reads none.
 	usage *Ledger
+	// foundry reads the owner's settings, nil where the hub reads none, and
+	// foundryRead is what the last sync read of them. step guards the
+	// latter.
+	foundry     func() (*FoundrySettings, error)
+	foundryRead *FoundrySettings
 	// spent are the uses whose bot used up its key's tokens of the day,
 	// with when that day ends, as the last sync held them. step guards it.
 	spent map[use]time.Time

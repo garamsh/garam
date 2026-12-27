@@ -847,6 +847,35 @@ setting, and the menu orders the accounts. One older than release 0.34.0
 answers no account in use either: the screen then shows no badge and no
 "Switch", and such a daemon moves on by itself in that order.
 
+Under the accounts of `claude-code`, a row names the Microsoft Foundry
+resource that the person's own `~/.claude/settings.json` sets Claude
+Code up with (bot ADR 0137): "Microsoft Foundry" and the resource, with
+"API key". `internal/claudesettings/` reads the settings it names from
+that file, writes nothing, and says of a file it cannot read only that;
+there is then no row. `CloudService` lists it, and the page reads it
+with the accounts. "Switch" on the row has every bot on Claude Code run
+on it, also one made or moved to Claude Code later; the accounts then
+show none in use, and "Switch" on one of them, or "Stop using" on the
+row, has the bots run on the logins again. No bot goes to it or leaves
+it by itself. A bot moved to another engine is on it no more, and one
+given a model key of its own runs on that alone. While it is in use and
+the settings no longer name the resource, the row says so and the bots
+wait. Beside a daemon older than 0.49.0, which has a bot ask for a model
+the resource does not have, the row has no "Switch". Models the settings
+name anew reach a bot whose session is open within 10 minutes, before
+its next message.
+
+What the person sets up themselves is a resource, its API key and at
+least one model's deployment, by the names Claude Code documents for
+Foundry. A sign-in with Microsoft Entra ID is not read. None of this was
+tried with a real Foundry resource.
+
+No bot can run on Amazon Bedrock or Google Vertex AI yet. Where those
+settings have Claude Code run on one, a line under Claude Code's name in
+AI accounts, and where a login is asked for a new bot, says so and that
+bots run only on an account signed in to in the app or a key they were
+given (`CloudService.Coming`). Until there is one, the bots wait.
+
 A bot's profile shows, under its model, the account the bot runs on,
 where its engine has more than one. A bot whose own list
 (`spec.agent.accounts`) leaves the account in use out stays on its own;

@@ -20,5 +20,6 @@ use (
 	./lib/skilltext
 	./lib/tracing
 	./lib/versions
+	./specs/remote-devices
 	./tooling
 )

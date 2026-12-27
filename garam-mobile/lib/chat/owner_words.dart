@@ -103,24 +103,35 @@ class _Status extends StatelessWidget {
             top: ConversationMeasures.statusTop,
             bottom: onTap == null ? 0 : ConversationMeasures.gap,
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Line(
-                LineIcon.clock,
-                size: ConversationMeasures.statusIcon,
-                color: palette.mutedForeground,
-              ),
-              const SizedBox(width: ConversationMeasures.statusGap),
-              Flexible(child: Text(text, style: muted)),
-              if (action case final action?) ...[
-                const SizedBox(width: ConversationMeasures.statusGap),
-                Text(
-                  action,
-                  style: ConversationMeasures.status.style(palette.foreground),
+          // At large text the action goes under the line.
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: ConversationMeasures.statusGap,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Line(
+                      LineIcon.clock,
+                      size: ConversationMeasures.statusIcon,
+                      color: palette.mutedForeground,
+                    ),
+                    const SizedBox(width: ConversationMeasures.statusGap),
+                    Flexible(child: Text(text, style: muted)),
+                  ],
                 ),
+                if (action case final action?)
+                  Text(
+                    action,
+                    style: ConversationMeasures.status.style(
+                      palette.foreground,
+                    ),
+                  ),
               ],
-            ],
+            ),
           ),
         ),
       ),

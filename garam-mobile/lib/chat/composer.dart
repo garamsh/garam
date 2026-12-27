@@ -33,9 +33,11 @@ class _ComposerState extends State<Composer> {
     _draft.clear();
     try {
       await widget.onSend(text);
-    } catch (_) {
+    } catch (error, stack) {
       if (mounted && _draft.text.isEmpty) _draft.text = text;
-      rethrow;
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),
+      );
     }
   }
 

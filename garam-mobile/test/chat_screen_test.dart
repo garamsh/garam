@@ -12,10 +12,14 @@ import '../demo/fake_host.dart';
 import 'pumped_app.dart';
 import 'scripted_host.dart';
 
-Future<void> _open(WidgetTester tester, HostPort host) async {
+Future<void> _open(
+  WidgetTester tester,
+  HostPort host, {
+  String chatId = 'c',
+}) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(
-    appOn(ChatScreen(host: host, chatId: 'c', now: () => demoNow)),
+    appOn(ChatScreen(host: host, chatId: chatId, now: () => demoNow)),
   );
   await tester.pump();
   await tester.pump();
@@ -194,7 +198,7 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 672);
     final host = FakeHost(pcOn: false);
     await host.send(demoChats.first.id, '네');
-    await _open(tester, host);
+    await _open(tester, host, chatId: demoChats.first.id);
     await tester.enterText(find.byType(TextField), '여러 줄\n' * 8);
     await tester.pump();
     expect(tester.takeException(), isNull);

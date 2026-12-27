@@ -350,12 +350,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
     bears `message.MarkAway`, also where a press on the PC starts it and
     it is told of the other device's answer. Only a `choose` or a
     `contact` card that the device was given whole has buttons there,
-    and a task's question and every other kind are answered on the PC.
+    with nothing cut or covered as a secret, and a task's question and
+    every other kind are answered on the PC.
     - An answer waits for all that the PC was not given yet, and for
       each number of that device before its own. Until then garam keeps
-      it, so nothing is done of one whose connection ended.
+      it, so nothing is done of one whose connection ended. The PC holds
+      64 words of a device so, and leaves any other at garam.
     - A card is told of only where the message whose turn asked it is,
-      and where no bot that it offers by name stays on this PC.
+      where it was itself made while the bot was shown, and where no bot
+      that it offers by name stays on this PC. A receipt that names such
+      a bot is taken back with it.
+  - **A word waits for the bots' daemon** where that does not answer yet,
+    and the later ones of its device wait for it. A request is answered
+    as unavailable meanwhile.
   - **Served so far:** the lists, a chat, one message, the owner's words,
     what they read and an answer to a choice. A letter, taking words
     back, the steps of a work, stopping one and approving a send are

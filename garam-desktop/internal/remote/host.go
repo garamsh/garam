@@ -86,6 +86,10 @@ func (d device) added(id format.Hash) int64 {
 	return devices[at].Added.UnixMilli()
 }
 
+// errLater is a word that this PC cannot do yet, as the bots' daemon does
+// not answer.
+var errLater = errors.New("the word waits")
+
 // keptWord does what a kept word asks and writes its receipt into h. All
 // of it is stored at once.
 func (s *service) keptWord(ctx context.Context, h *heard, id format.RandomID) error {
@@ -99,17 +103,28 @@ func (s *service) keptWord(ctx context.Context, h *heard, id format.RandomID) er
 		return nil
 	case format.SayChatWrite:
 		answer, err := s.write(ctx, h, id)
+		if away(err) {
+			h.took.Said = nil
+			return errLater
+		}
 		if err != nil {
 			h.took.Said = nil
 			answer = format.ReceiptData{Outcome: format.OutcomeRefused, Reason: refusedFor(err)}
 		}
 		return h.receipt(id, answer)
 	case format.SayCardAnswer:
-		answer, err := s.press(ctx, h, id)
+		answer, names, err := s.press(ctx, h, id)
+		if away(err) {
+			return errLater
+		}
 		if err != nil {
 			answer.Outcome, answer.Reason = format.OutcomeRefused, refusedFor(err)
 		}
-		return h.receipt(id, answer)
+		if err := h.receipt(id, answer); err != nil {
+			return err
+		}
+		h.took.Receipt.Names = names
+		return nil
 	case format.SayChatTakeBack, format.SayLetter:
 		return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeRefused, Reason: format.ReasonUnavailable})
 	}
@@ -150,46 +165,48 @@ func (s *service) write(ctx context.Context, h *heard, id format.RandomID) (form
 // press answers a card as the device says, and tells how the card then
 // stands, also where the answer is refused as the card is another by now.
 // An answer that was given and whose receipt was not stored comes again
-// and is told by its press.
-func (s *service) press(ctx context.Context, h *heard, id format.RandomID) (format.ReceiptData, error) {
+// and is told by its press. names are the bots that the answer tells of
+// besides the card's own.
+func (s *service) press(ctx context.Context, h *heard, id format.RandomID) (answer format.ReceiptData, names []string, err error) {
 	v, err := s.serve(ctx, h.d)
 	if err != nil {
-		return format.ReceiptData{}, err
+		return format.ReceiptData{}, nil, err
 	}
 	var data format.CardAnswerData
 	if err := h.word.Read(&data); err != nil {
-		return format.ReceiptData{}, err
+		return format.ReceiptData{}, nil, err
 	}
 	card, err := v.card(ctx, data.Card)
 	if err != nil {
-		return format.ReceiptData{}, err
+		return format.ReceiptData{}, nil, err
 	}
 	press := Press{
 		Card: card.of.Key, Bot: card.of.Bot, Digest: data.Digest, Action: data.Action, Pick: data.Pick, Words: data.Words,
 		Device: h.from.Name, ID: fmt.Sprintf("%s %x", h.from.ID(), id[:]),
 	}
-	// The chat has a receipt that still waits taken back with the bot.
-	stands := func(card entry) format.ReceiptData {
-		return format.ReceiptData{Outcome: format.OutcomeReceived, Chat: v.names.Chat[card.of.Bot], Entry: &card.data}
+	// The chat and the names have a receipt that still waits taken back
+	// with each bot it tells of.
+	stands := func(card entry, err error) (format.ReceiptData, []string, error) {
+		return format.ReceiptData{Outcome: format.OutcomeReceived, Chat: v.names.Chat[card.of.Bot], Entry: &card.data}, card.of.Also, err
 	}
 	switch {
 	case !slices.Contains(answered, card.of.Kind):
-		return format.ReceiptData{}, ErrAnswerHere
+		return format.ReceiptData{}, nil, ErrAnswerHere
 	case card.of.Press == press.ID:
-		return stands(card), nil
+		return stands(card, nil)
 	case card.data.State != EntryOpen || card.data.Digest != data.Digest:
-		return stands(card), ErrCardChanged
+		return stands(card, ErrCardChanged)
 	case !card.data.Here:
-		return format.ReceiptData{}, ErrAnswerHere
+		return format.ReceiptData{}, nil, ErrAnswerHere
 	}
 	refused := v.answer(ctx, press)
 	if refused != nil && !errors.Is(refused, ErrCardChanged) {
-		return format.ReceiptData{}, refused
+		return format.ReceiptData{}, nil, refused
 	}
 	if card, err = v.card(ctx, data.Card); err != nil {
-		return format.ReceiptData{Outcome: format.OutcomeReceived}, refused
+		return format.ReceiptData{Outcome: format.OutcomeReceived}, nil, refused
 	}
-	return stands(card), refused
+	return stands(card, refused)
 }
 
 // told is a message of a chat that the device was told of.

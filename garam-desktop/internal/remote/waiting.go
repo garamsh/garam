@@ -61,20 +61,22 @@ func (v served) told(ctx context.Context, all []Waiting) ([]entry, error) {
 		}
 		return false
 	})
-	shown := map[string]bool{}
+	places := map[string]int64{}
 	for bot, ids := range turns {
 		found, err := v.messages(ctx, bot, ids)
 		if err != nil {
 			return nil, err
 		}
 		for id, m := range found {
-			is, _ := stands(v.names.Spans[bot], m.Place, m.At, v.at)
-			shown[id] = is == standsShown
+			if is, _ := stands(v.names.Spans[bot], m.Place, m.At, v.at); is == standsShown {
+				places[id] = m.Place
+			}
 		}
 	}
 	var told []entry
 	for _, one := range all {
-		if one.Turn == "" || shown[one.Turn] {
+		place, shown := places[one.Turn]
+		if one.Turn == "" || shown && madeShown(v.names.Spans[one.Bot], place, one.At, v.at) {
 			told = append(told, v.entry(one))
 		}
 	}
@@ -113,7 +115,7 @@ func (v served) card(ctx context.Context, id string) (entry, error) {
 var answered = []string{"choose", "contact"}
 
 // entry is one as a device is given it. The device answers it where it
-// was given the whole.
+// was given the whole, with nothing of it cut or concealed.
 func (v served) entry(one Waiting) entry {
 	data := format.WaitingEntry{
 		ID: v.entryID(one), Kind: one.Kind, Bot: v.names.Bot[one.Bot], At: one.At.UnixMilli(),
@@ -127,9 +129,9 @@ func (v served) entry(one Waiting) entry {
 	}
 	all := len(one.Buttons) <= entryFacts && len(one.Facts) <= entryFacts
 	short := func(s string, size int) string {
-		s, whole := cut(conceal(s), size)
-		all = all && whole
-		return s
+		text, whole := cut(conceal(s), size)
+		all = all && whole && text == s
+		return text
 	}
 	data.Title = short(one.Title, entryTitleBytes)
 	text := conceal(one.Text)

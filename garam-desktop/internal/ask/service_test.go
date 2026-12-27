@@ -2,6 +2,7 @@ package ask_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"os"
@@ -175,6 +176,8 @@ type hub struct {
 	api      *reference.Server
 	given    sync.Map
 	login    atomic.Bool
+	db       *sql.DB
+	people   participant.Service
 }
 
 func newHub(t *testing.T) *hub {
@@ -205,15 +208,21 @@ func newHub(t *testing.T) *hub {
 		_, err = participants.CreateBot(t.Context(), participant.NewBot{Name: name, Role: "Lead", Harness: "claude-code"})
 		require.NoError(t, err)
 	}
-	kept := messagesqlite.New(db)
-	h.granted = &permissions{Service: permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)}
+	h.db, h.people = db, participants
+	h.start()
 	require.NoError(t, h.granted.SetSettings(t.Context(), permission.Settings{MailsPerHour: 30, WakeDepth: 8, Wakes: 32}))
+	return h
+}
+
+// start starts the app on what its database holds.
+func (h *hub) start() {
+	kept := messagesqlite.New(h.db)
+	h.granted = &permissions{Service: permission.NewService(permissionsqlite.New(h.db), h.people, kept, time.Now)}
 	bots := daemonBots{Bots: messagedaemon.New(place.New(nil)), given: &h.given, login: &h.login}
-	cards := asksqlite.New(db)
-	h.messages = message.NewService(kept, participants, h.granted, bots, time.Now, message.WithEngines(bots),
+	cards := asksqlite.New(h.db)
+	h.messages = message.NewService(kept, h.people, h.granted, bots, time.Now, message.WithEngines(bots),
 		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) { return ask.HasOpen(ctx, cards, bot) }))
 	h.Service = ask.NewService(cards, h.messages, h.granted, h.world, time.Now)
-	return h
 }
 
 func (h *hub) deliver(t *testing.T) {
@@ -908,6 +917,61 @@ func TestAnswerAway_StartsATurnThatBeganAway(t *testing.T) {
 		assert.Equal(t, away, kept.Device == "My phone" && kept.Press == "phone 1")
 		assert.Contains(t, h.input(next.ID), "They pressed the button in place 1")
 		assert.Equal(t, next.Own, turn.Own, "bound as the asking one")
+	}
+}
+
+// TestAnswerAway_IsMarkedAlsoAfterTheAppEnded holds that the mark is
+// kept with the answer until the turn that is told of it.
+func TestAnswerAway_IsMarkedAlsoAfterTheAppEnded(t *testing.T) {
+	for _, away := range []bool{true, false} {
+		h := newHub(t)
+		turn := h.turn(t, "ask me", true)
+		require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a", "b")))
+		c := h.only(t)
+		if away {
+			_, err := h.pressAway(t, c, card.Answer{Action: card.Accept, Pick: "1"})
+			require.NoError(t, err)
+		} else {
+			require.NoError(t, h.press(t, c, "1"))
+		}
+		_, told := h.next(t)
+		require.False(t, told, "the asking turn runs")
+
+		h.start()
+		h.end(t, turn)
+
+		next, ok := h.next(t)
+		require.True(t, ok)
+		assert.Equal(t, away, next.Marks.Away())
+	}
+}
+
+// TestAnswerAway_IsRefusedForWhatThePCAloneAnswers holds that the core
+// itself takes no answer from another device to a card that has the bot
+// given something, or to a question of a task.
+func TestAnswerAway_IsRefusedForWhatThePCAloneAnswers(t *testing.T) {
+	for name, asks := range map[string]func(t *testing.T, h *hub, turn string) error{
+		"skill": func(t *testing.T, h *hub, turn string) error {
+			h.world.skills = map[string]ask.Offer{"tidy": {Pin: ask.SkillPin{ID: "tidy", SHA256: "sum"}, Name: "Tidy"}}
+			return h.Ask(t.Context(), "mira", turn, card.Draft{Kind: card.KindSkill, Message: "Add it?", Refs: []string{"tidy"}})
+		},
+		"connector": func(t *testing.T, h *hub, turn string) error { return h.Ask(t.Context(), "mira", turn, connector) },
+		"a task's question": func(t *testing.T, h *hub, turn string) error {
+			h.world.asking = true
+			return h.Question(t.Context(), "mira", turn, "page", "q", "Which?", []card.Choice{{Title: "a"}})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			require.NoError(t, asks(t, h, h.turn(t, "ask", true).ID))
+			c := h.only(t)
+			for _, a := range []card.Answer{{Action: card.Accept, Pick: "0"}, {Action: card.Accept, Pick: card.AllowOnce}, {Action: card.Decline}} {
+				_, err := h.pressAway(t, c, a)
+				require.ErrorIs(t, err, ask.ErrHere)
+			}
+			assert.Equal(t, card.StateOpen, h.only(t).State)
+			assert.Empty(t, h.world.done)
+		})
 	}
 }
 

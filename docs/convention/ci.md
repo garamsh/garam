@@ -207,6 +207,12 @@ holds only documents, tests and test data.
 - **Checks**: run `make -C <module> ci` — the target, not the commands
   inside it.
 - **Artifacts**: use the artifact action.
+- **Drafts**: a draft pull request runs no job, the gate job included,
+  so it shows no failure. A skipped required check counts as passed, so
+  the gate job's name is an expression that reads a context, which
+  GitHub leaves unevaluated on a skipped job, and no check of the
+  required name is on a draft.
+  Marking the pull request ready for review starts the run.
 - **Permissions**: `permissions: read-all` at the workflow top; `write`
   granted per job.
 - **Secrets**: repo or environment secrets, OIDC for cloud deploys,

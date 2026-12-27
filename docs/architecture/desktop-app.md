@@ -1024,14 +1024,24 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   same, and so does the Claude card of Settings > AI accounts.
 - Codex and opencode count as installed where every command a bot of
   theirs runs is on the system's paths, `codex` and `codex-acp` or
-  `opencode`: a bot's workspace finds nothing in the home folder. The
-  catalog and the daemon read one list for it (`bot/api/engineprograms/`),
-  which looks for the files and runs none. Where Codex is lacked, its
-  card shows the npm command for what is lacked alone, OpenAI's guide and
-  "Check again" in place of its accounts, and says whether the command is
-  in a folder of the person's that bots cannot use. The engine choice of
-  a bot says the same, and a sign-in the daemon refuses for it answers
-  `notInstalled`.
+  `opencode`: a bot's workspace finds nothing else in the home folder.
+  Claude Code is the system's `claude`, else the one its official
+  installer links at `~/.local/bin/claude`, whether or not that folder
+  is on the app's `PATH`; a bot reads that one file and cannot change
+  it (bot ADR 0099 decision 1). The catalog and the daemon read one list
+  for it (`bot/api/engineprograms/`), which looks for the files and
+  runs none.
+- Where the catalog holds Codex as lacked, its card shows the npm
+  command for what is lacked alone, OpenAI's guide and "Check again" in
+  place of its accounts, and says whether the command is in a folder of
+  the person's that bots cannot use. The engine choice of a bot says the
+  same, and a sign-in the daemon refuses for it answers `notInstalled`.
+  Where it holds Claude Code as lacked, the Claude card shows the
+  installer's command in the same way, before the daemon is asked.
+- A card that makes a bot names the engine the bot is made on, one
+  engine or several. It shows how to install Claude Code where the PC
+  lacks it, and Codex too where it has no engine, and then makes no bot
+  that would work on this PC.
 - The step is in Settings > AI accounts, where the daemon keeps no
   Claude accounts, and in the card that makes a bot. The list of bots
   and a Bot's profile show none, since a chat and Settings do.

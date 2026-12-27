@@ -6,9 +6,17 @@ import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { type FormEvent, useContext, useEffect, useId, useState } from "react";
+import {
+  type FormEvent,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useState,
+} from "react";
 
 import { botModels, usableWith, useModelWords } from "./botModels";
+import { NewBotEngine, noEngine } from "./NewBotEngine";
 import { BotWorkspaceSignIn } from "./BotWorkspaceSignIn";
 import { ClaudeLogin } from "../auth/ClaudeLogin";
 import { useT } from "../i18n";
@@ -61,7 +69,7 @@ export function NewBotCard({
   const [more, setMore] = useHanded("newBot.more", false);
   const [sites, setSites] = useHanded("newBot.sites", "");
   const [keepsFiles, setKeepsFiles] = useHanded("newBot.keepsFiles", true);
-  const [engines, setEngines] = useState<Engine[]>([]);
+  const [catalog, setCatalog] = useState<Engine[]>([]);
   const [picked, setPicked] = useHanded<string>("newBot.picked");
   // The model chosen; empty is the engine's own.
   const [model, setModel] = useHanded("newBot.model", "");
@@ -81,14 +89,16 @@ export function NewBotCard({
   // The fields name their form rather than sit in it: the Claude
   // sign-in between them has a form of its own.
   const form = useId();
+  const readCatalog = useCallback(
+    () => core.engines().then(setCatalog, () => setCatalog([])),
+    [core],
+  );
+  useEffect(() => {
+    void readCatalog();
+  }, [readCatalog]);
   // Only an engine this PC holds is listed; with one, there is no
   // choice.
-  useEffect(() => {
-    core.engines().then(
-      (all) => setEngines(all.filter((each) => each.installed)),
-      () => setEngines([]),
-    );
-  }, [core]);
+  const engines = catalog.filter((each) => each.installed);
   // The engine picked, else the first a bot can be made on, which the
   // catalog lists the core's default before. With none, the core
   // decides.
@@ -106,17 +116,20 @@ export function NewBotCard({
   // its own workspace signs in there.
   const signsInWorkspace =
     signsInHere && inWorkspace && engine?.id === "claude-code";
+  const lacksEngine = !inWorkspace && noEngine(catalog);
   // Why Create is off, absent where it is on.
   const missing =
     place === ListingState.ListingDown
       ? t("newBot.needsService")
-      : !name.trim() || !purpose.trim()
-        ? t("newBot.needsName")
-        : signsInHere && !signsInWorkspace && needsSignIn
-          ? t("newBot.needsSignIn")
-          : named && !model
-            ? t("newBot.needsModel")
-            : undefined;
+      : lacksEngine
+        ? t("newBot.needsEngine")
+        : !name.trim() || !purpose.trim()
+          ? t("newBot.needsName")
+          : signsInHere && !signsInWorkspace && needsSignIn
+            ? t("newBot.needsSignIn")
+            : named && !model
+              ? t("newBot.needsModel")
+              : undefined;
   const ready = missing === undefined;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -212,7 +225,14 @@ export function NewBotCard({
           className="min-h-20 font-normal"
         />
       </label>
-      {signsInWorkspace ? (
+      <NewBotEngine
+        catalog={catalog}
+        engine={engine}
+        apart={inWorkspace}
+        openLink={core.openLink}
+        onCheck={readCatalog}
+      />
+      {lacksEngine ? null : signsInWorkspace ? (
         <p className="text-sm text-muted-foreground">{t("botSignIn.after")}</p>
       ) : signsInHere ? (
         <ClaudeLogin core={core} choose={setNeedsSignIn} />

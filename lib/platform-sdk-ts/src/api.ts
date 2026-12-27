@@ -556,7 +556,7 @@ export interface paths {
         get?: never;
         /**
          * Set the signed-in user's photo.
-         * @description The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+         * @description The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address. A deployment that takes no photo (`User.photoUploads`) answers 403.
          */
         put: operations["setMyPhoto"];
         post?: never;
@@ -4812,7 +4812,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a role link, guardrail or permit.
-         * @description Relayed to the policy service as the caller. The service refuses a writer who may not delete this kind of policy.
+         * @description Relayed to the policy service as the caller. The service refuses a writer who may not delete this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409.
          */
         delete: operations["deleteIamPolicy"];
         options?: never;
@@ -4835,7 +4835,7 @@ export interface paths {
         put?: never;
         /**
          * Append a version to a role link, guardrail or permit.
-         * @description The body must be of the kind the policy's first version was. A new version is stored and not yet the default.
+         * @description The body must be of the kind the policy's first version was. A new version is stored and not yet the default. A policy the platform wrote (`managedBy`) is refused with 409.
          */
         post: operations["createIamPolicyVersion"];
         delete?: never;
@@ -4855,7 +4855,7 @@ export interface paths {
         put?: never;
         /**
          * Activate a role link, guardrail or permit.
-         * @description An active policy contributes its default version to decisions.
+         * @description An active policy contributes its default version to decisions. A policy the platform wrote (`managedBy`) is refused with 409.
          */
         post: operations["activateIamPolicy"];
         delete?: never;
@@ -4893,7 +4893,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Point a role link, guardrail or permit at a stored version. */
+        /**
+         * Point a role link, guardrail or permit at a stored version.
+         * @description A policy the platform wrote (`managedBy`) is refused with 409.
+         */
         post: operations["rollbackIamPolicy"];
         delete?: never;
         options?: never;
@@ -8638,6 +8641,8 @@ export interface components {
              * @example /v1/photos/3q2-7wEXAMPLE
              */
             photo?: string;
+            /** @description Whether this deployment takes a new photo (`setMyPhoto`). A screen offers no upload where it is false or absent. Answered by `GET /v1/me` alone. */
+            photoUploads?: boolean;
             /** @description Whether the account signs in with a password garam verifies. Answered by `GET /v1/me` alone. */
             hasPassword?: boolean;
             /** @description Every way to sign in added to the account or taken off it within the last thirty days, the newest first, on whichever sign-in it was done, this one too. A screen shows each until the person closes it there. Answered by `GET /v1/me` alone, and absent where there is none. */
@@ -9592,6 +9597,10 @@ export interface components {
              * @description The version a write wrote or moved to, or 0.
              */
             versionTo: number;
+            /** @description The name a `renamed` record moved from, cut at 100 characters; absent on other records and on one that holds no names. */
+            nameFrom?: string;
+            /** @description The name a `renamed` record moved to; absent where `nameFrom` is. */
+            nameTo?: string;
             /**
              * Format: date-time
              * @description The first second of the UTC day an overflow record holds.
@@ -9687,6 +9696,7 @@ export interface components {
             roleLink?: components["schemas"]["IamRoleLink"];
         };
         IamPolicyCreate: {
+            /** @description 1 to 100 characters once trimmed, none of them a control character. */
             name: string;
             body: components["schemas"]["IamPolicyBody"];
         };
@@ -9786,7 +9796,7 @@ export interface components {
             status: components["schemas"]["PolicyStatus"];
             /** Format: int32 */
             defaultVersion: number;
-            /** @description What the default version says. `listIamPolicies` answers it. */
+            /** @description What the default version says. `listIamPolicies` answers it, except for a document's or a folder's access policy and past the 3 MiB a list holds; `getIamPolicy` answers one left out. */
             body?: components["schemas"]["IamPolicyBody"];
             /**
              * Format: date-time
@@ -9795,10 +9805,11 @@ export interface components {
             updatedAt?: string;
             /** @description The GRN of who wrote the default version, empty where the service wrote it with no writer. `listIamPolicies` answers it. */
             updatedBy?: string;
-            /** @description What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. It changes nothing about what the policy decides. A policy that carries it is refused a rename and a deactivation. */
+            /** @description What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. It changes nothing about what the policy decides. A policy that carries it is refused every change a person asks for: a new version, an activation, a deactivation, a rollback, a rename and a deletion. */
             managedBy?: string;
         };
         IamPolicyRename: {
+            /** @description 1 to 100 characters once trimmed, none of them a control character. */
             name: string;
         };
         IamPermissionTest: {
@@ -15618,6 +15629,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             413: components["responses"]["Error"];
             415: components["responses"]["Error"];
             503: components["responses"]["Error"];

@@ -61,6 +61,9 @@ export interface PermissionsPort {
   rule: (org: string, rule: string) => Promise<RuleDetail>;
   // Puts a draft in use.
   activate: (org: string, rule: string) => Promise<void>;
+  // Makes a rule in use a draft again, which decides nothing until it is
+  // activated. Absent where the app cannot.
+  stop?: (org: string, rule: string) => Promise<void>;
   // Makes a stored version the current one.
   use: (org: string, rule: string, version: number) => Promise<void>;
   rules: (org: string) => Promise<{ items: Rule[]; mayCreate: boolean }>;

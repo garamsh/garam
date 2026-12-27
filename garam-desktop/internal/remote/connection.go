@@ -223,7 +223,8 @@ func (s *service) begun(ctx context.Context) (device, error) {
 	defer s.change.Unlock()
 	s.tidy(ctx)
 	// What was not taken garam gives once more.
-	s.deferred, s.settled = nil, false
+	s.deferred, s.settled, s.held = nil, false, nil
+	clear(s.beyond)
 	clear(s.sent)
 	d, err := s.active(ctx)
 	if err != nil {
@@ -267,7 +268,10 @@ func (s *service) lookOnce(ctx context.Context) error {
 	if !s.settled {
 		return nil
 	}
-	return s.beginSaid(ctx, d, "")
+	if err := s.beginSaid(ctx, d, ""); err != nil {
+		return err
+	}
+	return s.answerHeld(ctx)
 }
 
 // keepTurning changes and deletes receiving keys as they come due. It

@@ -18,7 +18,10 @@ import (
 )
 
 // noneBeside is a PC where nothing waits but its Cowork tasks.
-type noneBeside struct{ tasks []document.Task }
+type noneBeside struct {
+	app.WaitCards
+	tasks []document.Task
+}
 
 func (noneBeside) OpenCards(context.Context) ([]cardask.Card, error)           { return nil, nil }
 func (noneBeside) HeldMessages(context.Context) ([]message.Message, error)     { return nil, nil }

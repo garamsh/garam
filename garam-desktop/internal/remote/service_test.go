@@ -156,6 +156,8 @@ type pc struct {
 	ring   *ring
 	person *person
 	hub    *hub
+	// serves is another hub in its place.
+	serves remote.Hub
 	relay  sessionOf
 	log    *bytes.Buffer
 	stop   func()
@@ -179,8 +181,12 @@ func newPC(t *testing.T, g *garam, name string) *pc {
 
 // start starts the app on what the PC holds.
 func (p *pc) start() {
+	served := p.serves
+	if served == nil {
+		served = p.hub
+	}
 	p.Service = remote.NewService(remote.Config{
-		Repository: sqlite.New(p.db), Keyring: p.ring, Relay: p.relay, Confirmer: p.person, Hub: p.hub,
+		Repository: sqlite.New(p.db), Keyring: p.ring, Relay: p.relay, Confirmer: p.person, Hub: served,
 		Now: func() time.Time { return time.Now().Add(time.Duration(p.ahead.Load())) },
 		// A test that lasts weeks looks thousands of times else.
 		LookEvery: time.Hour,

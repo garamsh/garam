@@ -2,6 +2,7 @@ package ask_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"os"
@@ -176,6 +177,8 @@ type hub struct {
 	api      *reference.Server
 	given    sync.Map
 	login    atomic.Bool
+	db       *sql.DB
+	people   participant.Service
 	// wakes says the bots are woken.
 	wakes atomic.Bool
 }
@@ -208,16 +211,22 @@ func newHub(t *testing.T) *hub {
 		_, err = participants.CreateBot(t.Context(), participant.NewBot{Name: name, Role: "Lead", Harness: "claude-code"})
 		require.NoError(t, err)
 	}
-	kept := messagesqlite.New(db)
-	h.granted = &permissions{Service: permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)}
+	h.db, h.people = db, participants
+	h.start()
 	require.NoError(t, h.granted.SetSettings(t.Context(), permission.Settings{MailsPerHour: 30, WakeDepth: 8, Wakes: 32}))
+	return h
+}
+
+// start starts the app on what its database holds.
+func (h *hub) start() {
+	kept := messagesqlite.New(h.db)
+	h.granted = &permissions{Service: permission.NewService(permissionsqlite.New(h.db), h.people, kept, time.Now)}
 	bots := daemonBots{Bots: messagedaemon.New(place.New(nil)), given: &h.given, login: &h.login}
-	cards := asksqlite.New(db)
-	h.messages = message.NewService(kept, participants, h.granted, bots, time.Now, message.WithEngines(bots),
+	cards := asksqlite.New(h.db)
+	h.messages = message.NewService(kept, h.people, h.granted, bots, time.Now, message.WithEngines(bots),
 		message.WithWaking(func(context.Context, string) (bool, error) { return h.wakes.Load(), nil }),
 		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) { return ask.HasOpen(ctx, cards, bot) }))
 	h.Service = ask.NewService(cards, h.messages, h.granted, h.world, time.Now)
-	return h
 }
 
 func (h *hub) deliver(t *testing.T) {
@@ -909,4 +918,164 @@ func TestAnswer_APressThatEndedWhatWasHeldTellsTheBotWhatHappened(t *testing.T) 
 			assert.Contains(t, h.input(next.ID), tc.says)
 		})
 	}
+}
+
+// pressAway is press on another device of the owner's.
+func (h *hub) pressAway(t *testing.T, c ask.Card, a card.Answer) (ask.Card, error) {
+	t.Helper()
+	return h.AnswerAway(t.Context(), c.ID, c.Revision, a, "picked", ask.Away{Device: "My phone", Press: "phone 1"})
+}
+
+// TestAnswerAway_StartsATurnThatBeganAway holds that the turn an answer
+// from another device starts, and what that turn writes, bears the mark.
+func TestAnswerAway_StartsATurnThatBeganAway(t *testing.T) {
+	for _, away := range []bool{true, false} {
+		h := newHub(t)
+		turn := h.turn(t, "ask me", true)
+		require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a", "b")))
+		h.end(t, turn)
+		card1 := h.only(t)
+		if away {
+			answered, err := h.pressAway(t, card1, card.Answer{Action: card.Accept, Pick: "1"})
+			require.NoError(t, err)
+			assert.Equal(t, "My phone", answered.Device)
+		} else {
+			require.NoError(t, h.press(t, card1, "1"))
+		}
+		h.deliver(t)
+
+		kept := h.card(t, card1.ID)
+		next, ok := h.next(t)
+		require.True(t, ok)
+		assert.Equal(t, away, next.Marks.Away())
+		assert.Equal(t, away, h.mail(t, next, "from it").Marks.Away(), "and what it writes")
+		assert.Equal(t, away, kept.Device == "My phone" && kept.Press == "phone 1")
+		assert.Contains(t, h.input(next.ID), "They pressed the button in place 1")
+		assert.Equal(t, next.Own, turn.Own, "bound as the asking one")
+	}
+}
+
+// TestAnswerAway_IsMarkedAlsoAfterTheAppEnded holds that the mark is
+// kept with the answer until the turn that is told of it.
+func TestAnswerAway_IsMarkedAlsoAfterTheAppEnded(t *testing.T) {
+	for _, away := range []bool{true, false} {
+		h := newHub(t)
+		turn := h.turn(t, "ask me", true)
+		require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a", "b")))
+		c := h.only(t)
+		if away {
+			_, err := h.pressAway(t, c, card.Answer{Action: card.Accept, Pick: "1"})
+			require.NoError(t, err)
+		} else {
+			require.NoError(t, h.press(t, c, "1"))
+		}
+		_, told := h.next(t)
+		require.False(t, told, "the asking turn runs")
+
+		h.start()
+		h.end(t, turn)
+
+		next, ok := h.next(t)
+		require.True(t, ok)
+		assert.Equal(t, away, next.Marks.Away())
+	}
+}
+
+// TestAnswerAway_IsRefusedForWhatThePCAloneAnswers holds that the core
+// itself takes no answer from another device to a card that has the bot
+// given something, or to a question of a task.
+func TestAnswerAway_IsRefusedForWhatThePCAloneAnswers(t *testing.T) {
+	for name, asks := range map[string]func(t *testing.T, h *hub, turn string) error{
+		"skill": func(t *testing.T, h *hub, turn string) error {
+			h.world.skills = map[string]ask.Offer{"tidy": {Pin: ask.SkillPin{ID: "tidy", SHA256: "sum"}, Name: "Tidy"}}
+			return h.Ask(t.Context(), "mira", turn, card.Draft{Kind: card.KindSkill, Message: "Add it?", Refs: []string{"tidy"}})
+		},
+		"connector": func(t *testing.T, h *hub, turn string) error { return h.Ask(t.Context(), "mira", turn, connector) },
+		"a task's question": func(t *testing.T, h *hub, turn string) error {
+			h.world.asking = true
+			return h.Question(t.Context(), "mira", turn, "page", "q", "Which?", []card.Choice{{Title: "a"}})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			require.NoError(t, asks(t, h, h.turn(t, "ask", true).ID))
+			c := h.only(t)
+			for _, a := range []card.Answer{{Action: card.Accept, Pick: "0"}, {Action: card.Accept, Pick: card.AllowOnce}, {Action: card.Decline}} {
+				_, err := h.pressAway(t, c, a)
+				require.ErrorIs(t, err, ask.ErrHere)
+			}
+			assert.Equal(t, card.StateOpen, h.only(t).State)
+			assert.Empty(t, h.world.done)
+		})
+	}
+}
+
+// TestAnswerAway_IsToldOfByALaterTurnOfThePC holds that the answer of
+// another device brings the mark along, also where a press on the PC
+// starts the turn that is told of it.
+func TestAnswerAway_IsToldOfByALaterTurnOfThePC(t *testing.T) {
+	h := newHub(t)
+	turn := h.turn(t, "send and ask", true)
+	held := h.mail(t, turn, "rumour")
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	send := h.only(t)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")))
+	h.end(t, turn)
+	open, err := h.OpenCards(t.Context())
+	require.NoError(t, err)
+	require.Len(t, open, 2)
+	_, err = h.pressAway(t, open[1], card.Answer{Action: card.Accept, Words: "neither"})
+	require.NoError(t, err)
+	h.deliver(t)
+	_, told := h.next(t)
+	require.False(t, told, "the send of the turn is open")
+
+	require.NoError(t, h.press(t, send, card.RejectOnce))
+	h.deliver(t)
+	next, ok := h.next(t)
+	require.True(t, ok)
+	assert.True(t, next.Marks.Away())
+}
+
+func TestAnswerAway_IsOfAChoiceAlone(t *testing.T) {
+	h := newHub(t)
+	turn := h.turn(t, "send", true)
+	held := h.mail(t, turn, "rumour")
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	_, err := h.pressAway(t, h.only(t), card.Answer{Action: card.Accept, Pick: card.AllowAlways})
+	assert.ErrorIs(t, err, ask.ErrHere)
+	assert.Equal(t, card.StateOpen, h.only(t).State)
+	assert.Len(t, mustHeld(t, h), 1)
+
+	_, err = h.AnswerAway(t.Context(), h.only(t).ID, h.only(t).Revision, card.Answer{Action: card.Decline}, "no", ask.Away{})
+	assert.ErrorIs(t, err, ask.ErrHere, "one that names no press")
+}
+
+// TestAnswerAway_TakesOnlyTheFirstOfTwo holds that a card is answered
+// once, whichever device was first, and only as it was shown.
+func TestAnswerAway_TakesOnlyTheFirstOfTwo(t *testing.T) {
+	h := newHub(t)
+	turn := h.turn(t, "ask me", true)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a", "b")))
+	h.end(t, turn)
+	c := h.only(t)
+	other := c
+	other.Revision = "of another card"
+	_, err := h.pressAway(t, other, card.Answer{Action: card.Accept, Pick: "0"})
+	require.ErrorIs(t, err, card.ErrChanged)
+	require.NoError(t, h.press(t, c, "0"))
+	_, err = h.pressAway(t, c, card.Answer{Action: card.Accept, Pick: "1"})
+	require.ErrorIs(t, err, card.ErrAnswered)
+	kept := h.card(t, c.ID)
+	assert.Equal(t, "0", kept.Answer.Pick)
+	assert.Empty(t, kept.Device)
+}
+
+func TestCards_SayWhomAContactCardOffers(t *testing.T) {
+	h := newHub(t)
+	h.world.contacts = map[string]string{"noor": "Noor"}
+	turn := h.turn(t, "ask me", true)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, contact("noor")))
+	assert.Equal(t, []string{"noor"}, h.only(t).Contacts)
+	assert.Equal(t, []string{"noor"}, h.card(t, h.only(t).ID).Contacts)
 }

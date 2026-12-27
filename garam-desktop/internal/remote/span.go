@@ -48,6 +48,24 @@ func (now Look) Sees(b Bot, last *Span, before *Look) Span {
 	return Span{After: last.Through, Through: max(last.Through, now.Place), Began: since, Till: now.At, Run: b.Run}
 }
 
+// madeShown says whether a device may be told of what was made at a time by
+// the turn at a place, where it may be of that turn: a turn can go on
+// after its bot runs isolated no more.
+func madeShown(spans []Span, place int64, at time.Time, now int64) bool {
+	said := at.UnixMilli()
+	for i, one := range spans {
+		switch {
+		case said < one.Began:
+			return false
+		case one.Began == 0 && place <= one.After:
+			// It is not known when this one began.
+		case said <= one.Till || i == len(spans)-1 && said > now:
+			return true
+		}
+	}
+	return false
+}
+
 // standing is what a chat's message is to the devices.
 type standing int
 

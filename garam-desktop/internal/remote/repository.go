@@ -183,6 +183,9 @@ type Queued struct {
 	Name    string           `json:"name"`
 	Answers *format.RandomID `json:"answers,omitempty"`
 	Data    json.RawMessage  `json:"data,omitempty"`
+	// Names are the bots that Data names besides that of its chat. The
+	// word is taken back with any of them.
+	Names []string `json:"names,omitempty"`
 	// Until is when it ends, 0 for one that was never sealed.
 	Until int64 `json:"-"`
 }

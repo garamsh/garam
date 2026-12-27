@@ -345,9 +345,31 @@ The app around them is [desktop-app.md](./desktop-app.md).
     phones are given `news` of it and woken, once in any hour, and the
     status of remote use says when a limit was last met and which browser
     this PC released.
-  - **Served so far:** the lists, a chat, one message, the owner's words
-    and what they read. A card, a letter, the steps of a work, stopping
-    one and approving a send are answered as unavailable.
+  - **A choice is answered on another device as on this PC's screen,**
+    once and only as it was shown: the device names the digest of what
+    it was given, and the first answer stands. `internal/ask/` keeps
+    which device answered, and the press, so that an answer that comes
+    again after a crash is told from a second one. The turn that goes on
+    bears `message.MarkAway`, also where a press on the PC starts it and
+    it is told of the other device's answer. Only a `choose` or a
+    `contact` card that the device was given whole has buttons there,
+    with nothing cut or covered as a secret, and a task's question and
+    every other kind are answered on the PC.
+    - An answer waits for all that the PC was not given yet, and for
+      each number of that device before its own. Until then garam keeps
+      it, so nothing is done of one whose connection ended. The PC holds
+      64 words of a device so, and leaves any other at garam.
+    - A card is told of only where the message whose turn asked it is,
+      where it was itself made while the bot was shown, and where no bot
+      that it offers by name stays on this PC. A receipt that names such
+      a bot is taken back with it.
+  - **A word waits for the bots' daemon** where that does not answer yet,
+    and the later ones of its device wait for it. A request is answered
+    as unavailable meanwhile.
+  - **Served so far:** the lists, a chat, one message, the owner's words,
+    what they read and an answer to a choice. A letter, taking words
+    back, the steps of a work, stopping one and approving a send are
+    answered as unavailable.
   - A test holds that the package reaches none of those that hold a
     login ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
     §What keeps a login on its PC).

@@ -23,7 +23,11 @@ import (
 
 type waitingCards []cardask.Card
 
-func (c waitingCards) OpenCards(context.Context) ([]cardask.Card, error) { return c, nil }
+func (c waitingCards) OpenCards(context.Context) ([]cardask.Card, error)     { return c, nil }
+func (c waitingCards) Cards(context.Context, string) ([]cardask.Card, error) { return c, nil }
+func (waitingCards) AnswerAway(context.Context, string, string, card.Answer, string, cardask.Away) (cardask.Card, error) {
+	return cardask.Card{}, cardask.ErrUnknown
+}
 
 type waitingInbox struct {
 	messages []message.Message

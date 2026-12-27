@@ -408,6 +408,12 @@ export interface OrgCard {
      * just now, so what it points at is listed where it waits too.
      */
     "unread": boolean;
+
+    /**
+     * Device names the other device of the owner's that the card was
+     * answered on, empty for this PC.
+     */
+    "device"?: string;
     "orgName": string;
     "botName": string;
 }

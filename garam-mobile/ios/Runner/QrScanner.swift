@@ -39,6 +39,8 @@ private final class QrView: NSObject, FlutterPlatformView, AVCaptureMetadataOutp
     super.init()
     preview.video.session = session
     preview.video.videoGravity = .resizeAspectFill
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(broke), name: .AVCaptureSessionRuntimeError, object: session)
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
       case "start": self?.start()
@@ -62,6 +64,8 @@ private final class QrView: NSObject, FlutterPlatformView, AVCaptureMetadataOutp
   }
 
   func view() -> UIView { preview }
+
+  @objc private func broke() { failed() }
 
   private func start() {
     wanted = true
@@ -97,7 +101,15 @@ private final class QrView: NSObject, FlutterPlatformView, AVCaptureMetadataOutp
     queue.async { [weak self] in
       guard let self else { return }
       if self.session.inputs.isEmpty { self.prepare() }
-      self.session.startRunning()
+      if !self.session.inputs.isEmpty { self.session.startRunning() }
+      if !self.session.isRunning { self.failed() }
+    }
+  }
+
+  private func failed() {
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.wanted else { return }
+      self.channel.invokeMethod("failed", arguments: nil)
     }
   }
 

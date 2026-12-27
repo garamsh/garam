@@ -251,6 +251,7 @@
   "linkPcSays": "Scan with your phone",
   "scanOtherCode": "This is not a garam code",
   "scanDenied": "Allow the camera to scan the QR code",
+  "scanFailed": "The camera cannot be opened",
   "scanSettings": "Open Settings",
   "linkScan": "Scan QR code",
   "linkAim": "Point at the PC's QR code",

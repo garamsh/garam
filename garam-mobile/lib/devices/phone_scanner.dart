@@ -96,8 +96,13 @@ class _PhoneScannerState extends State<PhoneScanner> {
         widget.onCode(text);
       case 'denied':
         _notice?.value = CameraDenied(() => _ask('settings'));
+      case 'failed':
+        _notice?.value = const CameraFailed();
       case 'allowed':
-        if (_notice?.value is CameraDenied) _notice?.value = null;
+        // What was said of another code stays.
+        if (_notice?.value case CameraDenied() || CameraFailed()) {
+          _notice?.value = null;
+        }
     }
   }
 

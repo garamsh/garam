@@ -138,4 +138,28 @@ void main() {
     expect(find.text(_denied), findsNothing);
     expect(find.text('맞춰 주세요'), findsOneWidget);
   });
+
+  testWidgets('a camera that does not open is said and tried on the way back', (
+    tester,
+  ) async {
+    await open(tester);
+
+    await say(tester, 'failed');
+
+    expect(find.text('카메라를 열 수 없습니다'), findsOneWidget);
+    expect(find.text('맞춰 주세요'), findsNothing);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    expect(asked, ['start', 'stop', 'start']);
+
+    await say(tester, 'allowed');
+    expect(find.text('카메라를 열 수 없습니다'), findsNothing);
+    expect(find.text('맞춰 주세요'), findsOneWidget);
+  });
 }

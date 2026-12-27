@@ -23,6 +23,11 @@ final class CameraDenied extends ScanNotice {
   final VoidCallback openSettings;
 }
 
+/// There is no camera, or it does not open.
+final class CameraFailed extends ScanNotice {
+  const CameraFailed();
+}
+
 /// Where the camera's view, below it, says its notice.
 class ScanNotices extends InheritedWidget {
   const ScanNotices({super.key, required this.notice, required super.child});
@@ -80,7 +85,7 @@ class _ScanScreenState extends State<ScanScreen> {
               fit: StackFit.expand,
               children: [
                 ScanNotices(notice: _notice, child: widget.scanner(_code)),
-                if (notice is! CameraDenied)
+                if (notice is! CameraDenied && notice is! CameraFailed)
                   const Align(
                     alignment: Alignment.topCenter,
                     child: FractionallySizedBox(
@@ -153,9 +158,11 @@ class _ScanScreenState extends State<ScanScreen> {
                             ScanMeasures.aimBottom,
                           ),
                           child: Text(
-                            notice is OtherCode
-                                ? words.scanOtherCode
-                                : widget.aim,
+                            switch (notice) {
+                              OtherCode() => words.scanOtherCode,
+                              CameraFailed() => words.scanFailed,
+                              _ => widget.aim,
+                            },
                             textAlign: TextAlign.center,
                             style: ScanMeasures.aim.style(ScanColours.ink),
                           ),

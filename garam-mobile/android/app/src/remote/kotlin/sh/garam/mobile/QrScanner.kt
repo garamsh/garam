@@ -9,7 +9,9 @@ import android.provider.Settings
 import android.view.View
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -123,17 +125,40 @@ private class QrView(
         val provider = ProcessCameraProvider.getInstance(activity)
         provider.addListener({
             if (!wanted) return@addListener
-            val bound = provider.get()
-            camera = bound
-            val shown = Preview.Builder().build()
-            shown.setSurfaceProvider(preview.surfaceProvider)
-            val frames = ImageAnalysis.Builder()
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .build()
-            frames.setAnalyzer(analyzer, ::read)
-            bound.unbindAll()
-            bound.bindToLifecycle(activity, CameraSelector.DEFAULT_BACK_CAMERA, shown, frames)
+            // A phone without a back camera, or one that will not start.
+            try {
+                val bound = provider.get()
+                camera = bound
+                val shown = Preview.Builder().build()
+                shown.setSurfaceProvider(preview.surfaceProvider)
+                val frames = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                frames.setAnalyzer(analyzer, ::read)
+                bound.unbindAll()
+                watch(
+                    bound.bindToLifecycle(
+                        activity, CameraSelector.DEFAULT_BACK_CAMERA, shown, frames,
+                    ),
+                )
+            } catch (error: Exception) {
+                channel.invokeMethod("failed", null)
+            }
         }, ContextCompat.getMainExecutor(activity))
+    }
+
+    // A camera that is bound may still not open, and may open later.
+    private fun watch(bound: Camera) {
+        val state = bound.cameraInfo.cameraState
+        state.removeObservers(activity)
+        state.observe(activity) {
+            if (!wanted) return@observe
+            if (it.error != null) {
+                channel.invokeMethod("failed", null)
+            } else if (it.type == CameraState.Type.OPEN) {
+                channel.invokeMethod("allowed", null)
+            }
+        }
     }
 
     // The first plane of a frame is its brightness, which is all a code needs.

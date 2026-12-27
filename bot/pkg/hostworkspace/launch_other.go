@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"net"
+	"os"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -19,6 +20,8 @@ import (
 func supported() error {
 	return errors.New("hostworkspace: the host sandbox runs on Linux alone")
 }
+
+func removeFolder(dir string) error { return os.RemoveAll(dir) }
 
 func (p *Provider) layOut(v1alpha1.Name, v1alpha1.Spec) (func(), error) {
 	return func() {}, supported()

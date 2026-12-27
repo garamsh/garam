@@ -18,6 +18,10 @@ import (
 // supported reports whether the host can run the sandbox: Linux can.
 func supported() error { return nil }
 
+// removeFolder removes dir and all below it, whatever access a Bot left on a
+// folder there, and follows no link.
+func removeFolder(dir string) error { return guest.TakeOut(dir) }
+
 // layOut makes the workspace's folders ready for a run of spec. It is called with p.mu released, since
 // a Bot that filled a folder makes it take long, and by one caller at a time for a workspace.
 // The function it answers is never nil, and is called once the workspace runs or did not start.

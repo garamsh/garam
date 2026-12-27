@@ -6,7 +6,8 @@
 > supersedes in part
 > [ADR-0041](./0041-a-password-is-garams-own-credential-verified-by-argon2id.md)
 > (the identifier made from a username, and signing up with a username
-> where garam sends mail)
+> where garam sends mail); decision 21 superseded in part by
+> [ADR-0463](./0463-sign-up-asks-the-address-password-and-name-together-with-a-box-for-the-age-and-one-for-the-terms.md)
 > Date: 2026-12-25
 
 This is the whole decision, garam-server's part included (garam#2510).

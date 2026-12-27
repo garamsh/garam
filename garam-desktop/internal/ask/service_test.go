@@ -514,34 +514,42 @@ func TestContact_APickApprovesNoSend(t *testing.T) {
 }
 
 func TestSend_ALetterApprovedOnItsCardWakesTheRecipientOnce(t *testing.T) {
-	h := newHub(t)
-	h.wakes.Store(true)
-	turn := h.turn(t, "send it", true)
-	held := h.mail(t, turn, "hello")
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
-	h.end(t, turn)
-	wakes := func() (all []message.Entry) {
-		chat, err := h.messages.Conversation(t.Context(), participant.OwnerID, "noor")
-		require.NoError(t, err)
-		for _, e := range chat {
-			if strings.HasPrefix(e.Body, "[From garam, not the owner]") {
-				all = append(all, e)
+	for _, away := range []bool{false, true} {
+		h := newHub(t)
+		h.wakes.Store(true)
+		turn := h.turn(t, "send it", true)
+		held := h.mail(t, turn, "hello")
+		require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+		h.end(t, turn)
+		wakes := func() (all []message.Entry) {
+			chat, err := h.messages.Conversation(t.Context(), participant.OwnerID, "noor")
+			require.NoError(t, err)
+			for _, e := range chat {
+				if strings.HasPrefix(e.Body, "[From garam, not the owner]") {
+					all = append(all, e)
+				}
 			}
+			return all
 		}
-		return all
+		h.deliver(t)
+		require.Empty(t, wakes(), "a held letter wakes nobody")
+
+		if away {
+			_, err := h.pressAway(t, h.only(t), card.Answer{Action: card.Accept, Pick: card.AllowOnce})
+			require.NoError(t, err)
+		} else {
+			require.NoError(t, h.press(t, h.only(t), card.AllowOnce))
+		}
+		h.deliver(t)
+
+		require.Len(t, wakes(), 1)
+		assert.Equal(t, away, wakes()[0].Marks.Away(), "a turn begun where the letter was let go")
+		h.deliver(t)
+		require.NoError(t, h.api.FinishMessage("noor", wakes()[0].ID, v1alpha1.OutcomeDone, ""))
+		h.deliver(t)
+		h.deliver(t)
+		assert.Len(t, wakes(), 1)
 	}
-	h.deliver(t)
-	require.Empty(t, wakes(), "a held letter wakes nobody")
-
-	require.NoError(t, h.press(t, h.only(t), card.AllowOnce))
-	h.deliver(t)
-
-	require.Len(t, wakes(), 1)
-	h.deliver(t)
-	require.NoError(t, h.api.FinishMessage("noor", wakes()[0].ID, v1alpha1.OutcomeDone, ""))
-	h.deliver(t)
-	h.deliver(t)
-	assert.Len(t, wakes(), 1)
 }
 
 func TestSend_PressingDoesWhatApprovingElsewhereDoes(t *testing.T) {

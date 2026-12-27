@@ -65,88 +65,188 @@
    the first opening on therefore proposes to hold that bot to named
    sites (`permissions.egress`), chosen already, and the owner may
    decline. The line shown says which of the two holds. The hosts of the
-   bot's engine stay open in both.
+   bot's engine stay open in both. Where the bot may read logs, taking
+   the sites away shows one more line there: "Passwords printed in the
+   logs can leave this PC."
 
 ### A cluster
 
 7. **Kubernetes holds the bot, and garam narrows it further.** The wall
-   to rely on is a ServiceAccount of the bot's own whose Role allows
-   only what the level needs. garam's own check is a second wall and is
-   never the only one: a request Kubernetes would allow and the level
-   does not is a fault of the level, and the opening is refused.
-   - garam writes the ServiceAccount, Roles and bindings as text. The
-     owner reads and applies them. garam changes no permission of a
-     cluster.
-   - Outside the sandbox, garam has the owner's own `kubectl` ask for a
-     token of that ServiceAccount, by the context the owner chose, for
-     one hour. The token is in memory alone. The owner's login is used
-     for that and for no request of a bot's.
-   - With each new token garam asks the cluster what it may do
-     (`SelfSubjectAccessReview`) for every row of decision 9. One that
-     is allowed closes the opening and says which.
-   - A cluster whose certificate is not checked is refused.
+   to rely on is a ServiceAccount of the bot's own that may do only what
+   its switches need. garam's own check is a second wall.
+   - **One Role for each switch in each namespace, shared by the bots
+     that have it there.** A bot adds a ServiceAccount and a RoleBinding
+     for each switch, and nothing else. Names a Role lists are the
+     switch's, the same for each bot that has it there.
+   - The bots' accounts are in one namespace that holds nothing else and
+     runs nothing, since whoever may make a Pod beside an account can
+     act as it.
+   - garam writes all of it as text, and changes no permission of a
+     cluster. The owner applies it, or puts it where the cluster is
+     deployed from, or both.
+   - **Turning a switch off closes it in garam at once,** without
+     waiting for the cluster: the next request is refused and the token
+     is dropped. The binding that is left is shown until it is gone.
    - The Roles are listed out by garam. The cluster's `view` is not
-     used, since what is installed in a cluster can add to it.
-8. **Four levels, each a switch of its own.**
+     used, since what is installed in a cluster can add to it. Nodes are
+     of no namespace, so seeing them is one ClusterRole of its own.
+   - A cluster whose certificate is not checked is refused.
+8. **garam holds one credential of the cluster, which can only ask for a
+   bot's token.** The owner's own login is never used, to set up or
+   after: with an administrator's login beside it, a narrow account
+   narrows nothing.
+   - It is a ServiceAccount of its own, the issuer. Its one Role is in
+     the namespace of the bots' accounts and allows `create` on
+     `serviceaccounts/token` for the accounts it names. Its own name is
+     not among them, so it cannot renew itself.
+   - **Made:** the owner applies the issuer's text, runs the one command
+     garam shows, which asks for a token of the issuer for 90 days, and
+     gives garam that token with the cluster's address and certificate
+     authority. A cluster may answer a shorter time, and garam goes by
+     the time in the answer.
+   - **Kept:** in the PC's keychain alone, as a secret's value is
+     (ADR-0324). It is in no text garam writes.
+   - **Changed:** garam says so 14 days before it ends, and the same
+     command makes the next. To end one at once the owner deletes the
+     issuer's ServiceAccount, which voids its tokens, and applies the
+     text again.
+   - With it garam asks for a token of the one bot's account for one
+     hour, held in memory. No request of a bot's is made with the
+     issuer's.
+   - **garam asks the cluster what each may do**
+     (`SelfSubjectAccessReview`): the issuer when it is given, and a
+     bot's account with each new token, for every row of decision 11. An
+     issuer that may do more than its Role is not taken, so an
+     administrator's token is not. A bot's account that may closes the
+     opening and says which.
+   - Whoever takes the issuer's token has what all the bots' switches
+     allow together, and no more.
+9. **What Kubernetes cannot hold is named, and garam's check is the only
+   wall there.** Kubernetes allows or refuses a whole object and not a
+   field.
+   - **Environment values.** The right to read a Pod or a workload
+     always carries the values written in it. Only garam keeps them from
+     the bot, and the same goes for every other field decision 10 leaves
+     out.
+   - **The body of an object the bot may make**, in "Make one set
+     object" and in its own namespace, but for what admission in the
+     cluster refuses.
 
-   | Level | What the bot can do | Where |
-   |---|---|---|
-   | See state | names, images, counts, conditions and events of workloads, Services and, where chosen, nodes | namespaces the owner lists |
-   | Read logs | the logs of Pods | the same |
-   | Restart and scale | evict a Pod so that its controller makes another; set a named workload's count within bounds the owner set | workloads the owner lists |
-   | Work in its own namespace | make, change and delete workloads, ConfigMaps and Services | one namespace set apart for bots |
+   So these tools answer a list of fields that are allowed, never the
+   object with some taken out. A test holds each: an object with a value
+   in every field answers the listed ones alone. A value that must not
+   be read by a fault of garam's belongs in a Secret, which the account
+   cannot read.
+10. **Five switches.** A namespace that is not on a switch's list is
+    closed to it, one made later included. Reading logs has a list of
+    its own, empty at first, and takes nothing from the list of seeing
+    state.
 
-   - **See state** answers fields garam chose and not the object.
-     Environment values, arguments and annotations are left out, since
-     people keep passwords there. ConfigMaps and custom resources are
-     not read.
-   - **Restart and scale** gives the account `pods/eviction` in the
-     namespace and `deployments/scale` or `statefulsets/scale` by name.
-     It gives no `patch` of a workload: whoever may change a workload
-     may have it mount any Secret of its namespace and run as any
-     ServiceAccount there. Kubernetes' guide says so of creating one
-     ([RBAC good practices, v1.36](https://v1-36.docs.kubernetes.io/docs/concepts/security/rbac-good-practices/)).
-   - **Its own namespace** is for that reason one that holds nothing
-     else. garam refuses to turn the level on unless the namespace
-     enforces the `restricted` Pod Security Standard, has a quota that
-     allows no NodePort and no load balancer, denies traffic to private
-     addresses but for name lookup by a NetworkPolicy, and has no
-     ServiceAccount with rights. The owner is told that a cluster whose
-     network plugin ignores NetworkPolicy does not hold the last.
-     A program there has the cluster's way to the internet, so holding
-     the bot to named sites does not hold it, and the switch says so.
-   - A change to what runs elsewhere goes through a pull request to
-     whatever deploys it, which a person merges.
-9. **Never, at any level and with no card:**
+    | Switch | What the bot can do | Where |
+    |---|---|---|
+    | See state | names, images, counts, conditions and events of workloads, Services and, where chosen, nodes; and the two below | its list of namespaces |
+    | Read logs | the logs of Pods | a list of its own |
+    | Restart and scale | evict a Pod so that its controller makes another; set a named workload's count within bounds the owner set | workloads the owner lists |
+    | Make one set object | make one object of one kind, from a body the owner fixed | one kind in one namespace |
+    | Work in its own namespace | make, change and delete workloads, ConfigMaps and Services | one namespace set apart for the bot |
 
-   | Refused | Why |
-   |---|---|
-   | reading a Secret: `get`, `list` or `watch` | a list answers the contents too |
-   | `exec`, `attach`, `cp`, ephemeral containers | a shell with that Pod's files, keys and network |
-   | port-forward, and `proxy` of a Pod, Service or node | a way round decision 13; `get` on `nodes/proxy` runs commands |
-   | a token of any ServiceAccount, `impersonate` | acting as someone else |
-   | Roles, bindings, `escalate`, `bind` | widening itself |
-   | namespaces, nodes, webhooks, resource definitions, certificate requests, volumes of the cluster | cluster-wide effect |
-   | `*` as a verb, resource or group | what it holds grows by itself |
+    - **See state** leaves out environment values, arguments and
+      annotations. ConfigMaps are not read.
+      - **An item of a deployment tool**, such as an Argo CD
+        `Application`, is chosen by name. The Role allows `get` on those
+        names alone, with no `list` and no `watch`, and the namespace
+        they are in is not opened. Of an `Application` the bot is
+        answered whether it is in sync, its health, the commit, and the
+        state and message of the last run and of its conditions, which
+        say why it failed (`status.sync`, `status.health`,
+        `status.operationState` and `status.conditions` of Argo CD
+        v3.6.7). Its source and its parameters are not answered.
+      - **A custom resource** is chosen by kind, in the listed
+        namespaces. The bot is answered its name and
+        `status.conditions`, and nothing else.
+      - A message is the tool's own words and can hold what the tool put
+        in it. The screen says so where one is chosen.
+    - **Restart and scale** gives the account `pods/eviction` in the
+      namespace and `deployments/scale` or `statefulsets/scale` by name.
+      It gives no `patch` of a workload: whoever may change a workload
+      may have it mount any Secret of its namespace and run as any
+      ServiceAccount there. Kubernetes' guide says so of creating one
+      ([RBAC good practices, v1.36](https://v1-36.docs.kubernetes.io/docs/concepts/security/rbac-good-practices/)).
+    - **Make one set object** is for a step a person takes before a
+      change, such as one backup of a database before a deployment.
+      - The Role allows `create` on that kind in that namespace. There
+        is no `patch`, `update` or `delete`, so what was made is cleared
+        by the tool it belongs to, or by the owner.
+      - The owner fixes the whole body, and garam gives the name. The
+        bot writes no field.
+      - Kubernetes' own kinds are refused, a Job among them, and so is
+        any kind of decision 11. The owner is told not to choose a kind
+        whose body names a program, an image or an account.
+      - garam also writes a `ValidatingAdmissionPolicy` (Kubernetes
+        1.30) that holds this account to that body, so that the cluster
+        holds it too where the policy is applied.
+      - The owner sets how many a day, one at first. How it ended is
+        read by "See state", where the kind is chosen there.
+    - A change to what runs elsewhere goes through a pull request to
+      whatever deploys it, which a person merges.
+11. **Never, with any switch and with no card:**
 
-10. **Tools first, `kubectl` for the bot's own namespace alone.**
-    - The first three levels are tools of `hub` with typed arguments.
-      The hub makes the request, so there is no path or header of the
-      bot's to misread, and it can leave fields out of an answer.
+    | Refused | Why |
+    |---|---|
+    | reading a Secret: `get`, `list` or `watch` | a list answers the contents too |
+    | `exec`, `attach`, `cp`, ephemeral containers | a shell with that Pod's files, keys and network |
+    | port-forward, and `proxy` of a Pod, Service or node | a way round decision 16; `get` on `nodes/proxy` runs commands |
+    | a token of any ServiceAccount, `impersonate` | acting as someone else; the issuer alone has the first, for the names in its Role |
+    | Roles, bindings, `escalate`, `bind` | widening itself |
+    | a change to a namespace, its quota or its network policies, nodes, webhooks, admission policies, resource definitions, certificate requests or volumes of the cluster | taking a wall away, or an effect on the whole cluster |
+    | `*` as a verb, resource or group | what it holds grows by itself |
+
+12. **A bot's own namespace has its walls before the bot has it.** It
+    holds nothing else, no Secret and no account with rights, since a
+    bot that makes a workload can use all of them.
+    - **Three walls come together in one text, with the namespace:**
+      - a NetworkPolicy that selects every Pod and lets nothing in or
+        out. What the bot needs is a further policy the owner adds from
+        garam's text: name lookup, the Pods of this namespace, public
+        addresses;
+      - the `restricted` Pod Security Standard, enforced by the
+        namespace's label;
+      - a quota of processors, memory, storage and Pods that allows no
+        Service of type LoadBalancer and no node port.
+    - None is enough without the others. A NetworkPolicy holds the Pods
+      it selects and is not to be relied on for a Pod on the node's own
+      network (`hostNetwork`), which `restricted` refuses.
+    - **The bot cannot change them.** Its Role has no right on
+      NetworkPolicies, quotas, limits or the namespace and its labels,
+      but to read them. It has none on Ingresses or on the Gateway API's
+      Gateways and routes, so nothing there is reached from outside. The
+      admission policy in the same text refuses a Service with external
+      addresses.
+    - garam reads the three with each new token, and closes the opening
+      where one is missing or weaker. Whether the cluster's network
+      plugin keeps to NetworkPolicy is not something garam can read, so
+      the owner is told to check it.
+    - Where the owner opens public addresses, a program there has the
+      cluster's way to the internet, and holding the bot to named sites
+      does not hold it. The switch says so.
+13. **Tools first, `kubectl` for the bot's own namespace alone.**
+    - The other switches are tools of `hub` with typed arguments. The
+      hub makes the request, so there is no path or header of the bot's
+      to misread, and it can leave fields out of an answer.
     - In its own namespace a bot needs the usual programs. There garam
       serves the cluster's API at a reserved name of the bot's proxy.
       The connection file in the sandbox names that address and holds no
       credential. garam drops any credential or impersonation header the
       bot sends, puts the token in and refuses an upgraded connection.
-      Kubernetes' Role is what holds it.
+      The Role and the three walls are what hold it.
 
 ### Containers
 
-11. **What needs a container engine is building an image, and running
+14. **What needs a container engine is building an image, and running
     services and tests in containers.** Seeing what runs on the owner's
     own engine is not part of this, and nothing here reaches that
     engine.
-12. **They run in a small virtual machine of the bot's own, made by
+15. **They run in a small virtual machine of the bot's own, made by
     [MICA](https://github.com/garamsh/mica), and the bot works in it
     through tools.** The bot stays in the host sandbox.
     - Four tools: start it, copy files between `/workspace` and it, run
@@ -169,6 +269,9 @@
       bot at a time.
     - A PC without MICA is told what to install, by the owner. garam
       installs none and asks for no administrator's password for it.
+    - **It waits for MICA.** Until then a bot has images built and
+      end-to-end tests run by the repository's CI, through its pull
+      request. On the PC itself no container is privileged in any case.
 
     | Way | Folders of the PC, privileged, host network | Verdict |
     |---|---|---|
@@ -192,15 +295,11 @@
 
 ### The home network
 
-13. **One opening is one web service: a scheme, a name or address, one
+16. **One opening is one web service: a scheme, a name or address, one
     port, and "read" or "read and change".** Never a range, a wildcard
     or a network, and no raw connection: one could carry a shell or a
     database, which garam could neither check nor describe.
-    - The PC's egress gateway makes the connection. It already reaches a
-      named destination at an internal address for a secret's site
-      ([ADR-0442](./0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)
-      decision 13). The fixed address, the methods and the check of the
-      network below are new in it.
+    - The PC's egress gateway makes the connection.
     - "Read" passes `GET` and `HEAD`. A service that changes something
       on a `GET` is one the owner is told not to open.
     - **The address is fixed when the owner turns it on.** garam looks
@@ -208,18 +307,25 @@
       names exactly this service goes to that address, and no name is
       looked up for it again, so a name that comes to answer another
       address leads nowhere. A new address is the owner's to confirm.
-    - For `https` the certificate's key is kept too, and another one
-      closes the opening until the owner looks. For `http` nothing
-      proves which device answers, and the screen says so.
-    - **It holds on the network it was made on.** On another network the
-      same private address is somebody else's device. garam keeps what
-      identifies the network's router and closes the opening elsewhere.
-      This stops a mistake, and not someone who copies that router.
+    - **The way there is fixed too.** The same private address is
+      another device on another network, and also when a VPN that led to
+      it goes down and the address is then looked for beside the PC.
+      garam keeps the interface the connection leaves by, the route's
+      next hop and, where there is one, what identifies that router. It
+      connects by that interface alone, and closes the opening where any
+      of them differs.
+    - **For `https` the certificate's key is kept as well,** and another
+      one closes the opening until the owner looks. It is what tells the
+      device itself. The way alone tells no two devices apart that
+      answer there in turn, nor a router someone copied.
+    - For `http` only the way is held. The screen says: "This service
+      cannot prove which device it is. If another device has this
+      address, the bot reads that one."
     - A redirect is answered to the bot and not followed. What it names
       is a new request, checked as any other.
     - A login of the service is a secret given to the bot by its
       stand-in and is not part of the opening.
-14. **Refused whatever the owner writes,** checked when it is turned on
+17. **Refused whatever the owner writes,** checked when it is turned on
     and at each connection:
     - loopback, every address of the PC, and the networks that exist
       only inside it, such as its container bridges;
@@ -235,7 +341,7 @@
 
 ### Asking
 
-15. **An act that reaches what people rely on is asked, and the rest is
+18. **An act that reaches what people rely on is asked, and the rest is
     not.**
 
     | Act | Asked |
@@ -243,8 +349,9 @@
     | See state, read logs, "read" at home | no |
     | Anything in the bot's own namespace or machine | no |
     | Restart and scale | each time |
+    | Make one set object | each time |
     | A change at a home service | each time |
-    | Decision 9 and 14 | refused, never asked |
+    | Decision 11 and 17 | refused, never asked |
 
     - The question is a card of ADR-0432 of a new kind, `act`. garam
       draws the target, the act and the state it read; the bot's reason
@@ -253,7 +360,7 @@
     - garam reads the target again at the press. Where it changed, the
       card is drawn anew.
     - Ten acts an hour for a bot at most, asked ones included.
-16. **When the owner is away, nothing more is allowed.**
+19. **When the owner is away, nothing more is allowed.**
     - A card waits, and no time answers it. After 24 hours it lapses as
       not done. The bot goes on with other work.
     - A turn no person started (an automation, or a message, task or
@@ -264,7 +371,7 @@
 
 ### The record
 
-17. **Every request is recorded, before it is sent.** Where it cannot be
+20. **Every request is recorded, before it is sent.** Where it cannot be
     recorded it is refused.
     - Kept: when, which bot, which conversation or automation, which
       opening, the act and its target, whether it was allowed, refused
@@ -285,30 +392,35 @@ access (decision 6).
 
 | Opening | The most |
 |---|---|
-| Cluster, see state | It can send out what runs in these namespaces, and change nothing. |
+| Cluster, see state | It can send out what runs in these namespaces and the state of the items you chose, and change nothing. |
 | Cluster, read logs | It can send out everything these logs hold, passwords printed there included. |
+| Cluster, make one set object | It can ask you to make this one object, up to the number you set a day, and does so only when you press. |
 | Cluster, restart and scale | It can ask you to restart or resize these workloads, and does so only when you press. |
-| Cluster, its own namespace | It can run any program there within the quota, with the internet, and delete all that is in it. |
+| Cluster, its own namespace | It can run any program there within the quota, reach what your policies let out, and delete all that is in it. |
 | Containers | It can run any program in a throwaway machine that reaches the internet and nothing of yours. |
 | Home, read | It can send out everything this one service shows. |
 | Home, read and change | It can also ask you for a change at this service, and makes it only when you press. |
 
-What no opening changes: a bot can write a false reason on a card, and
-two openings of one bot add up. A fault in the kernel, in MICA, in
-Kubernetes or in garam itself is outside these lines.
+What no opening changes: "see state" keeps environment values back by
+garam's check alone (decision 9), so a fault there shows them. A bot can
+write a false reason on a card, and two openings of one bot add up. A
+fault in the kernel, in MICA, in Kubernetes or in garam itself is
+outside these lines.
 
 ## Order
 
 Each step is of use alone, and the next is not promised by it.
 
 1. **See the state of one cluster**, from the owner's chat alone: the
-   opening and its screen row, the record, the three tools, the
-   ServiceAccount's text, the token and its check. It changes nothing
-   anywhere, answers no log and no environment value, and needs no
-   card. Everything later stands on its parts.
-2. Logs, and openings named by an automation.
+   opening and its screen row, the record, the tools, the text of the
+   accounts and Roles, the issuer and the check of both tokens, and the
+   items of a deployment tool. It changes nothing anywhere, answers no
+   log and no environment value, and needs no card. Everything later
+   stands on its parts.
+2. Logs, custom resources, and openings named by an automation.
 3. Home, read.
-4. The card `act`, with restart and scale, and then changes at home.
+4. The card `act`, with restart and scale and one set object, and then
+   changes at home.
    ADR-0432's cards come first.
 5. The container machine, once MICA releases a machine garam can make on
    one host. At
@@ -319,23 +431,22 @@ Each step is of use alone, and the next is not promised by it.
 
 ## For the owner to decide
 
-- Which of the openings are wanted at all, and whether step 1 is the
-  first.
-- Whether holding a bot with an opening to named sites is proposed, as
-  here, or required.
-- Whether restart and scale is asked each time. ADR-0393 turned such
-  cards down for what a bot does to other bots. The draft asks here
-  because the effect is outside garam and garam cannot put it back.
-- Whether an owner's PC may be asked to carry MICA for containers, or
-  that work waits until a whole bot runs in a microVM.
+Which of the openings are wanted at all, and whether step 1 is the
+first.
+
+Settled since the first draft: named sites are chosen already and the
+owner may take them away (decision 6); restart, scale and one set object
+are asked each time, which is another matter than what ADR-0393 left
+unasked, since garam cannot put these back; and containers wait for MICA
+(decision 15).
 
 ## Consequences
 
 - The work that needed developer mode is cut into parts that each have a
   bound. Some of it stays out: an interactive shell in a Pod, a raw
   connection at home, and anything that needs the PC's own engine.
-- The owner has to apply a text to the cluster once for each bot, and
-  again for each level.
+- The owner has to apply a text to the cluster for each switch and each
+  bot, and give garam a new issuer's token every 90 days.
 - A bot's own namespace and its machine cost the owner's resources.
 - The hub, the egress gateway and MICA each gain a duty. The first
   security review is due at each step and not at the end.
@@ -360,6 +471,14 @@ Each step is of use alone, and the next is not promised by it.
 - **The owner's own cluster login behind a filter of garam's.**
   Rejected: each miss of the filter would be an administrator's request.
   With an account of the bot's own a miss reaches what its Role allows.
+- **The owner's own login to ask for the bots' tokens.** It was this
+  ADR's first draft. Rejected: garam would hold an administrator's
+  rights to hand out narrow ones.
+- **An issuer that renews itself, or a token that does not end.**
+  Rejected: a copy that got out would be good for as long as anyone kept
+  it.
+- **A Role for each bot.** Rejected: the owner would read the same rules
+  again for each bot, and two that differ by a mistake look alike.
 - **`kubectl` everywhere, by a proxy.** Rejected for what others' work
   runs in: an answer is then the whole object, environment values
   included.

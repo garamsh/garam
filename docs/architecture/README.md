@@ -3241,5 +3241,6 @@ ADRs:
   and root keeps the entry; such a bot reaches all the person can, other
   bots' folders and the keyring among it; no outside content wakes it,
   and only bots the owner chose may ask it; no bot in an organization
-  runs so, and no seat's bot beside one; developer mode goes; supersedes
+  runs so, and no seat's bot beside one unless its organization allowed
+  that PC; developer mode goes; supersedes
   0220 decision 4, amends 0351, 0393, 0394 and 0450; accepted, not built

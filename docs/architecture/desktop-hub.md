@@ -843,9 +843,18 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   daemon's socket and the keyring, and garam cannot prevent it.
 - The owner's words, its own waits and due times wake it, and those of
   the owner's bots chosen for it, each request started by the owner
-  until they say otherwise. Outside content and webhooks never do.
+  until they say otherwise. A chosen bot's request that began outside
+  waits for the owner's press each time. Other outside content and
+  webhooks never wake it. Its Inbox, task and search tools give it
+  nothing of what may not wake it; shared pages, comments and meetings
+  are not held.
+- It has an engine sign-in of its own, since the isolated bots can write
+  in the one they share.
 - A bot registered with an organization, an errand's and a confined Bot
-  never run so. A PC with one such bot runs no seat's bot.
+  never run so. A PC with one such bot runs no seat's bot, unless the
+  seat's organization allowed that PC, named by its sign-in's key; with
+  no word from garam for 15 minutes they stop. No switch and no update
+  deletes a work folder.
 - It carries "Not isolated" wherever it is shown, and the PC's other
   bots show that it can reach their files.
 - A PC in developer mode comes up with every bot isolated, and the app

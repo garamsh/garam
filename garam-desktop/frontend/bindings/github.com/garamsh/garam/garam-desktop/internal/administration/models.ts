@@ -252,6 +252,12 @@ export interface Names {
     "operators": Named[] | null;
     "clusters": Named[] | null;
     "catalogue": CatalogueAction[] | null;
+
+    /**
+     * Unread is the lists that could not be read, whole or in part,
+     * by their member's name, so one is not taken for empty.
+     */
+    "unread": string[] | null;
 }
 
 /**

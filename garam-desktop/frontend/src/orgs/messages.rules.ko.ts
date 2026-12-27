@@ -310,4 +310,7 @@ export const rulesKo: Record<keyof typeof rulesEn, string> = {
   "permissions.link.role.member": "구성원",
   "permissions.link.role.worker": "봇",
   "permissions.why.notEditable": "이 규칙은 편집할 수 없습니다.",
+  "permissions.rules.unread": "불러오지 못했습니다: {lists}",
+  "permissions.rules.unread.clusters": "클러스터",
+  "permissions.rules.unread.catalogue": "권한",
 };

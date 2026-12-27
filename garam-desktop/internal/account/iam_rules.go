@@ -205,9 +205,9 @@ func succeeded(resp *http.Response, body []byte) error {
 	return refusal(resp, body)
 }
 
-// RuleNames reads what a rule of org can be written from. Each list the
-// person may not read, or that does not answer, is empty; only a read of
-// the organization itself refused is an error.
+// RuleNames reads what a rule of org can be written from. A list the
+// person may not read, or that does not answer, is named in Unread; only
+// a read of the organization itself refused is an error.
 func (c *Client) RuleNames(ctx context.Context, org string) (administration.Names, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
@@ -225,28 +225,43 @@ func (c *Client) RuleNames(ctx context.Context, org string) (administration.Name
 		Members: []administration.Named{}, Teams: []administration.Named{}, Projects: []administration.Named{},
 		Bots: []administration.Named{}, Installations: []administration.Named{}, Operators: []administration.Named{},
 		Clusters: []administration.Named{}, Catalogue: []administration.CatalogueAction{},
+		Unread: []string{},
 	}
-	if members, err := c.Members(ctx, org); err == nil {
-		for _, m := range members {
-			out.Members = append(out.Members, named(m.ID, m.Name))
+	unread := func(read bool, lists ...string) {
+		if !read {
+			out.Unread = append(out.Unread, lists...)
 		}
 	}
-	if teams, err := c.Teams(ctx, org); err == nil {
-		for _, t := range teams {
-			out.Teams = append(out.Teams, named(t.GRN, t.Name))
-		}
+	members, err := c.Members(ctx, org)
+	unread(err == nil, "members")
+	for _, m := range members {
+		out.Members = append(out.Members, named(m.ID, m.Name))
 	}
-	out.Projects = append(out.Projects, projectNames(ctx, api, org)...)
-	out.Bots = append(out.Bots, c.botNames(ctx, api, org)...)
-	if operators, err := api.ListOperatorsWithResponse(ctx, org); err == nil && operators.JSON200 != nil {
+	teams, err := c.Teams(ctx, org)
+	unread(err == nil, "teams")
+	for _, t := range teams {
+		out.Teams = append(out.Teams, named(t.GRN, t.Name))
+	}
+	projects, read := projectNames(ctx, api, org)
+	unread(read, "projects")
+	out.Projects = append(out.Projects, projects...)
+	bots, read := c.botNames(ctx, api, org)
+	unread(read, "bots")
+	out.Bots = append(out.Bots, bots...)
+	operators, err := api.ListOperatorsWithResponse(ctx, org)
+	if read = err == nil && operators.JSON200 != nil; read {
 		for _, o := range *operators.JSON200 {
 			out.Operators = append(out.Operators, named(o.Grn, o.Name))
 		}
 	}
-	installations, clusters := connectorNames(ctx, api, org)
+	unread(read, "operators")
+	installations, clusters, installed, clustered := connectorNames(ctx, api, org)
+	unread(installed, "installations")
+	unread(clustered, "clusters")
 	out.Installations = append(out.Installations, installations...)
 	out.Clusters = append(out.Clusters, clusters...)
-	if registry, err := api.GetRegistryWithResponse(ctx); err == nil && registry.JSON200 != nil {
+	registry, err := api.GetRegistryWithResponse(ctx)
+	if read = err == nil && registry.JSON200 != nil; read {
 		for _, s := range registry.JSON200.Services {
 			for _, a := range s.Actions {
 				out.Catalogue = append(out.Catalogue, administration.CatalogueAction{
@@ -255,6 +270,7 @@ func (c *Client) RuleNames(ctx context.Context, org string) (administration.Name
 			}
 		}
 	}
+	unread(read, "catalogue")
 	return out, nil
 }
 
@@ -271,19 +287,19 @@ func named(grn, name string) administration.Named {
 	return administration.Named{GRN: grn, Name: name}
 }
 
-func projectNames(ctx context.Context, api *platformsdk.ClientWithResponses, org string) []administration.Named {
+func projectNames(ctx context.Context, api *platformsdk.ClientWithResponses, org string) ([]administration.Named, bool) {
 	var out []administration.Named
 	params := &platformsdk.ListProjectsParams{}
 	for {
 		resp, err := api.ListProjectsWithResponse(ctx, org, params)
 		if err != nil || resp.JSON200 == nil {
-			return out
+			return out, false
 		}
 		for _, p := range resp.JSON200.Projects {
 			out = append(out, named(p.Grn, p.Name))
 		}
 		if resp.JSON200.NextPageToken == nil {
-			return out
+			return out, true
 		}
 		params.PageToken = resp.JSON200.NextPageToken
 	}
@@ -291,10 +307,11 @@ func projectNames(ctx context.Context, api *platformsdk.ClientWithResponses, org
 
 // botNames is the organization's bots from the three places they are
 // read: the records, the ones registered from a PC and the ones declared
-// on clusters, each once.
-func (c *Client) botNames(ctx context.Context, api *platformsdk.ClientWithResponses, org string) []administration.Named {
+// on clusters, each once, and whether all three were read.
+func (c *Client) botNames(ctx context.Context, api *platformsdk.ClientWithResponses, org string) ([]administration.Named, bool) {
 	var out []administration.Named
 	listed := map[string]bool{}
+	read := true
 	add := func(grn, name string) {
 		if !listed[grn] {
 			listed[grn] = true
@@ -305,6 +322,7 @@ func (c *Client) botNames(ctx context.Context, api *platformsdk.ClientWithRespon
 	for {
 		resp, err := api.ListBotsWithResponse(ctx, org, params)
 		if err != nil || resp.JSON200 == nil {
+			read = false
 			break
 		}
 		for _, b := range resp.JSON200.Bots {
@@ -315,26 +333,30 @@ func (c *Client) botNames(ctx context.Context, api *platformsdk.ClientWithRespon
 		}
 		params.PageToken = resp.JSON200.NextPageToken
 	}
-	if resp, err := api.ListRegisteredBotsWithResponse(ctx, org); err == nil && resp.JSON200 != nil {
-		for _, b := range resp.JSON200.Bots {
+	registered, err := api.ListRegisteredBotsWithResponse(ctx, org)
+	if err == nil && registered.JSON200 != nil {
+		for _, b := range registered.JSON200.Bots {
 			add(b.Grn, b.Name)
 		}
+	} else {
+		read = false
 	}
-	if bots, err := c.ChatBots(ctx, org); err == nil {
-		for _, b := range bots {
-			add(b.GRN, b.Name)
-		}
+	declared, err := c.ChatBots(ctx, org)
+	read = read && err == nil
+	for _, b := range declared {
+		add(b.GRN, b.Name)
 	}
-	return out
+	return out, read
 }
 
 // connectorNames is the installed connectors, by the name of the app
-// installed, and their clusters.
-func connectorNames(ctx context.Context, api *platformsdk.ClientWithResponses, org string) (installations, clusters []administration.Named) {
+// installed, and their clusters, and whether each list was read.
+func connectorNames(ctx context.Context, api *platformsdk.ClientWithResponses, org string) (installations, clusters []administration.Named, installed, clustered bool) {
 	found, err := api.ListInstallationsWithResponse(ctx, org)
 	if err != nil || found.JSON200 == nil {
-		return nil, nil
+		return nil, nil, false, false
 	}
+	clustered = true
 	apps := map[string]string{}
 	if resp, err := api.ListAppsWithResponse(ctx, org); err == nil && resp.JSON200 != nil {
 		for _, a := range *resp.JSON200 {
@@ -345,17 +367,19 @@ func connectorNames(ctx context.Context, api *platformsdk.ClientWithResponses, o
 		installations = append(installations, named(in.Grn, apps[in.AppGrn]))
 		slug, err := identifier(in.Grn)
 		if err != nil {
+			clustered = false
 			continue
 		}
 		resp, err := api.ListInstancesWithResponse(ctx, org, slug)
 		if err != nil || resp.JSON200 == nil {
+			clustered = false
 			continue
 		}
 		for _, one := range *resp.JSON200 {
 			clusters = append(clusters, named(one.Grn, one.Name))
 		}
 	}
-	return installations, clusters
+	return installations, clusters, true, clustered
 }
 
 func sentChoices(c administration.Choices) *platformsdk.IamPolicyChoices {

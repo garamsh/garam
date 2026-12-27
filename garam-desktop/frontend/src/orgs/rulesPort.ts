@@ -4,6 +4,7 @@ import type {
   CheckOutcome,
   Choices,
   EditorNames,
+  NameList,
   PolicyDraft,
   Target,
 } from "@garam/design/permissions/model";
@@ -167,6 +168,7 @@ async function namesOf(core: RulesCore, org: string): Promise<EditorNames> {
     clusters: read.clusters ?? [],
     actions: catalogue.map((action) => action.name),
     catalogue,
+    unread: (read.unread ?? []) as NameList[],
   };
 }
 

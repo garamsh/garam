@@ -55,6 +55,7 @@ export const stubAdministration: Pick<
     operators: [],
     clusters: [],
     catalogue: [],
+    unread: [],
   }),
   checkRule: async () => ({
     status: "ok",

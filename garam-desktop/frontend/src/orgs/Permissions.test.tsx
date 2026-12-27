@@ -226,4 +226,19 @@ describe("a rule of the permissions screen", () => {
       ),
     );
   });
+
+  test("says which lists could not be read, so none is taken as empty", async () => {
+    const names = await stubAdministration.ruleNames("acme");
+    render(
+      drawn({
+        ...answering,
+        ruleNames: async () => ({ ...names, unread: ["teams", "clusters"] }),
+      }),
+    );
+    fireEvent.click(await screen.findByText(rule.name));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Could not load: Teams, Clusters",
+    );
+  });
 });

@@ -309,4 +309,7 @@ export const rulesEn = {
   "permissions.link.role.member": "Member",
   "permissions.link.role.worker": "Bot",
   "permissions.why.notEditable": "This rule cannot be edited.",
+  "permissions.rules.unread": "Could not load: {lists}",
+  "permissions.rules.unread.clusters": "Clusters",
+  "permissions.rules.unread.catalogue": "Permissions",
 } as const;

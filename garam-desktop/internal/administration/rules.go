@@ -152,6 +152,9 @@ type Names struct {
 	Operators     []Named           `json:"operators"`
 	Clusters      []Named           `json:"clusters"`
 	Catalogue     []CatalogueAction `json:"catalogue"`
+	// Unread is the lists that could not be read, whole or in part,
+	// by their member's name, so one is not taken for empty.
+	Unread []string `json:"unread"`
 }
 
 func (s *service) Rule(ctx context.Context, org, rule string) (Rule, error) {

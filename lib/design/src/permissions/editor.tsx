@@ -8,6 +8,7 @@ import { Actions } from "./actions";
 import { CheckLine, type CheckState, CodePanel } from "./code-panel";
 import { EffectMark } from "./effect";
 import { useEnv } from "./env";
+import { Unread } from "./unread";
 import { Trial, type TrialOutcome, type TrialQuestion } from "./trial";
 import {
   type CheckOutcome,
@@ -198,6 +199,7 @@ export function RuleEditor({
               : t("rules.save.version", { version: String(next) })}
         </Button>
       </header>
+      <Unread names={names} />
       <div className="divide-y rounded-xl border bg-card">
         <Row title={t("rules.edit.name")}>
           {rule ? (

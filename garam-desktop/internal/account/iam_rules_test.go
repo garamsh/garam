@@ -143,7 +143,7 @@ func TestRuleWrites_ARefusalIsTheError(t *testing.T) {
 	assert.ErrorContains(t, client.DeleteRule(t.Context(), "acme", "p9"), "you may not")
 }
 
-func TestRuleNames_OffersWhatItCouldReadAndNothingForTheRest(t *testing.T) {
+func TestRuleNames_NamesEachListItCouldNotRead(t *testing.T) {
 	garam := newFake()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -179,5 +179,6 @@ func TestRuleNames_OffersWhatItCouldReadAndNothingForTheRest(t *testing.T) {
 	assert.Equal(t, []administration.Named{{GRN: "grn:root/iam/user/u2", Name: "u2"}}, names.Members)
 	assert.Equal(t, []administration.Named{{GRN: "grn:acme/iam/bot/b1", Name: "Roa"}, {GRN: "grn:acme/iam/bot/b2", Name: "Lee"}}, names.Bots)
 	assert.Empty(t, names.Teams)
+	assert.Equal(t, []string{"teams", "projects", "bots", "operators", "installations", "clusters"}, names.Unread)
 	assert.Equal(t, []administration.CatalogueAction{{Name: "iam:org.read", Principals: []string{"User"}, Resources: []string{"Org"}}}, names.Catalogue)
 }

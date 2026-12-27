@@ -16,7 +16,7 @@ import type { CoworkCore, MoveEffect } from "../core/coworkCore";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
 import type { Undoable } from "../components/Toast";
-import { follows } from "./CoworkPageScreen";
+import { follows } from "./coworkModel";
 import type { Port } from "./coworkPort";
 
 // A move of a page, which is asked about first where it changes who

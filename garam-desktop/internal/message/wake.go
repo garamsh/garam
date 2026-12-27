@@ -39,6 +39,10 @@ type Woke struct {
 	Messages int      `json:"messages"`
 	Tasks    int      `json:"tasks"`
 	Names    []string `json:"names"`
+	// Meeting is the title of the meeting that started, where one did.
+	Meeting string `json:"meeting,omitempty"`
+	// Page is that meeting's page.
+	Page string `json:"page,omitempty"`
 }
 
 // WakeEvent is something that happened to Bot and may wake it: Sender
@@ -82,6 +86,12 @@ type Origin struct {
 // wakes.
 func WithWaking(may func(ctx context.Context, bot string) (bool, error)) Option {
 	return func(s *service) { s.waking = may }
+}
+
+// WithMeetings says whether a meeting's start may still wake a bot,
+// asked as its wake is given.
+func WithMeetings(may func(ctx context.Context, bot string) (bool, error)) Option {
+	return func(s *service) { s.meeting = may }
 }
 
 // wake announces to each bot with nothing to do what waits for it, in
@@ -257,6 +267,9 @@ func backoff(failed int) time.Duration {
 // longer holds is taken back: what may still wake waits to be announced
 // again, the rest wakes nobody, and every message stays in the inbox.
 func (s *service) stillWakes(ctx context.Context, task Task) (bool, error) {
+	if woke := task.Message.Woke; woke.Page != "" {
+		return s.stillMeets(ctx, task)
+	}
 	events, err := s.repository.EventsOf(ctx, task.Message.ID)
 	if err != nil {
 		return false, err
@@ -276,6 +289,24 @@ func (s *service) stillWakes(ctx context.Context, task Task) (bool, error) {
 	}
 	if err := s.repository.DropWakeEvents(ctx, dropped); err != nil {
 		return false, err
+	}
+	return false, s.repository.TakeBackWake(ctx, task.Message.ID)
+}
+
+// stillMeets judges a meeting's pending wake again, which no event
+// made: the bot may have been registered, or the meeting's page marked,
+// since. One that no longer holds is taken back and not made again.
+func (s *service) stillMeets(ctx context.Context, task Task) (bool, error) {
+	may := s.waking != nil
+	if s.meeting != nil {
+		var err error
+		if may, err = s.meeting(ctx, task.Bot); err != nil {
+			return false, err
+		}
+	}
+	marks, err := s.repository.ItemsMarked(ctx, []string{task.Message.Woke.Page})
+	if err != nil || (may && !marks.Outside()) {
+		return err == nil, err
 	}
 	return false, s.repository.TakeBackWake(ctx, task.Message.ID)
 }
@@ -352,7 +383,7 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 		if err != nil {
 			return err
 		}
-		names[i] = senderName(p.Name)
+		names[i] = OneLine(p.Name)
 	}
 	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(len(named)-tasks, tasks, names), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
@@ -387,10 +418,10 @@ func counted(n int, noun string) string {
 	return fmt.Sprintf("%d %s", n, noun)
 }
 
-// senderName is name as a wake's line gives it: a name is another's
-// text, so it is one line, of bounded length, with no control character
-// (decision 2).
-func senderName(name string) string {
+// OneLine is name as a wake's line gives it, a sender's or a meeting's:
+// it is another's text, so it is one line, of bounded length, with no
+// control character (decision 2).
+func OneLine(name string) string {
 	name = strings.Join(strings.FieldsFunc(name, func(r rune) bool {
 		return unicode.IsSpace(r) || unicode.In(r, unicode.Cc, unicode.Cf)
 	}), " ")

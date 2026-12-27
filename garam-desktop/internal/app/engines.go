@@ -50,7 +50,13 @@ func (e engines) RunsUnattended(ctx context.Context, bot string) (bool, error) {
 // GivenKey implements message.Engines and automation.Engines.
 func (e engines) GivenKey(ctx context.Context, bot string) (bool, error) {
 	given, _, err := e.key(ctx, bot)
-	return given, err
+	if err != nil || !given {
+		return false, err
+	}
+	// A bot declared to sign in with a subscription runs on that whatever
+	// keys it was given, and has none to start on.
+	subscription, err := e.DeclaresSubscription(ctx, bot)
+	return !subscription, err
 }
 
 // KeyWorks implements automation.Engines.

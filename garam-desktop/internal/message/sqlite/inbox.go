@@ -269,6 +269,14 @@ func (r *Repository) Running(ctx context.Context, bot string) (message.Task, boo
 	return all[0], true, nil
 }
 
+// Unended implements message.Repository.
+func (r *Repository) Unended(ctx context.Context, automation string) (bool, error) {
+	n, err := r.count(ctx,
+		"SELECT COUNT(*) FROM tasks t JOIN messages m ON m.id = t.message "+
+			"WHERE m.automation = ? AND t.state IN ('pending', 'given')", automation)
+	return n > 0, err
+}
+
 // Wakes implements message.Repository.
 func (r *Repository) Wakes(ctx context.Context, chain string) (int, error) {
 	return r.count(ctx,

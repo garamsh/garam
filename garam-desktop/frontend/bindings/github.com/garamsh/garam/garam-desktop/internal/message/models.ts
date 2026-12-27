@@ -695,6 +695,16 @@ export interface Woke {
     "messages": number;
     "tasks": number;
     "names": string[] | null;
+
+    /**
+     * Meeting is the title of the meeting that started, where one did.
+     */
+    "meeting"?: string;
+
+    /**
+     * Page is that meeting's page.
+     */
+    "page"?: string;
 }
 
 /**

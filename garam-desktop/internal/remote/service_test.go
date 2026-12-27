@@ -164,6 +164,8 @@ type pc struct {
 	stop   func()
 	// ahead is how far the PC's clock is from the test's.
 	ahead atomic.Int64
+	// who is signed in, the account where nil.
+	who atomic.Pointer[string]
 }
 
 // newPC is a PC of the account's owner, with the app running.
@@ -188,6 +190,12 @@ func (p *pc) start() {
 	}
 	p.Service = remote.NewService(remote.Config{
 		Repository: sqlite.New(p.db), Keyring: p.ring, Relay: p.relay, Confirmer: p.person, Hub: served, Notices: p.notes,
+		Person: func() (string, error) {
+			if who := p.who.Load(); who != nil {
+				return *who, nil
+			}
+			return account, nil
+		},
 		Now: func() time.Time { return time.Now().Add(time.Duration(p.ahead.Load())) },
 		// A test that lasts weeks looks thousands of times else.
 		LookEvery: time.Hour,
@@ -1397,6 +1405,43 @@ func TestJoin_LeavesTheListItFollowed(t *testing.T) {
 		assert.NotEqual(t, was, a.self(t))
 		assert.Equal(t, refsOf(1), a.ring.refs(), "the old keys are gone")
 		assert.True(t, a.status(t).Connected)
+	})
+}
+
+func TestDiscard_DeletesKeysAndListWithoutAskingThePerson(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		a.person.refuse = errorx.New(errorx.KindPermissionDenied, "no")
+
+		require.NoError(t, a.Discard(t.Context()))
+
+		synctest.Wait()
+		status := a.status(t)
+		assert.False(t, status.On)
+		assert.Empty(t, status.Devices)
+		assert.Empty(t, a.ring.refs())
+		assert.Zero(t, g.connected())
+	})
+}
+
+// What is kept of an account is told to nobody else, asked of garam or
+// not.
+func TestStatus_TellsAnotherAccountNothingOfTheList(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		require.Equal(t, []string{"Studio"}, a.names(t))
+		for _, who := range []string{"grn:user/eve", ""} {
+			a.who.Store(&who)
+			asked := g.count()
+
+			assert.Empty(t, a.status(t).Devices, "signed in as %q", who)
+			waiting, err := a.Waiting(t.Context())
+			require.NoError(t, err)
+			assert.Empty(t, waiting)
+			assert.Equal(t, asked, g.count())
+		}
+		a.who.Store(nil)
+		assert.Equal(t, []string{"Studio"}, a.names(t), "and is its owner's again")
 	})
 }
 

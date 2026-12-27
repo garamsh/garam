@@ -56,6 +56,53 @@ func TestDeliver_ABotKeptHereIsGivenNoTaskThatBeganAway(t *testing.T) {
 	assert.False(t, got.SandboxOnly)
 }
 
+func TestDeliver_ABotKeptHereIsNotGivenAgainWhatBeganAway(t *testing.T) {
+	h := team(t)
+	h.turn(t, "mira", "said here", "answered here")
+	h.answer(t, h.away(t, "said on the phone"), "answered to the phone")
+
+	alone := h.turn(t, "mira", "and isolated", "yes")
+	h.keptHere = "mira"
+	kept := h.turn(t, "mira", "and not", "yes")
+
+	assert.Contains(t, alone.Earlier, "said on the phone", "as long as the bot is isolated")
+	assert.Contains(t, alone.Earlier, "answered to the phone")
+	assert.Contains(t, kept.Earlier, "said here")
+	assert.NotContains(t, kept.Earlier, "said on the phone")
+	assert.NotContains(t, kept.Earlier, "answered to the phone")
+}
+
+// However much was said away since, what was said here is still given.
+func TestDeliver_ABotKeptHereIsGivenWhatWasSaidHereBeforeMuchSaidAway(t *testing.T) {
+	h := newHub(t)
+	h.turn(t, "mira", "said here first", "answered here")
+	for range 45 {
+		h.answer(t, h.away(t, "said on the phone"), "answered to the phone")
+	}
+	h.keptHere = "mira"
+
+	kept := h.turn(t, "mira", "and here", "yes")
+
+	assert.Contains(t, kept.Earlier, "said here first")
+	assert.NotContains(t, kept.Earlier, "phone")
+}
+
+func TestDeliver_ABotKeptHereIsNotQuotedWhatBeganAway(t *testing.T) {
+	h := newHub(t)
+	said := h.away(t, "said on the phone")
+	h.answer(t, said, "yes")
+	reply := func(body string) message.Given {
+		m, err := h.post(t, message.KindChat, participant.OwnerID, "mira", body, said.ID)
+		require.NoError(t, err)
+		return h.answer(t, m, "yes")
+	}
+	assert.Contains(t, reply("as long as isolated").Content, "said on the phone")
+
+	h.keptHere = "mira"
+
+	assert.NotContains(t, reply("and not").Content, "said on the phone")
+}
+
 // What a turn that began away sends begins away too, by a letter's wake,
 // a result and the owner's saying it again.
 func TestDeliver_WhatBeganAwayIsForASandboxAloneAsIsAllThatComesOfIt(t *testing.T) {

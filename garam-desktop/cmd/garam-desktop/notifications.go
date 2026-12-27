@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"log"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
@@ -57,8 +58,31 @@ type botNotifications struct {
 	// speech picks the language a notification is worded in.
 	speech *app.Speech
 	// open raises the window and emits event with data.
-	open   func(event string, data any)
-	system *notifications.NotificationService
+	open func(event string, data any)
+	// system is nil until this service started, and where the desktop
+	// has no notification bus.
+	system atomic.Pointer[notifications.NotificationService]
+}
+
+// errNoNotifications is a notification with nothing to raise it by.
+var errNoNotifications = errorx.New(errorx.KindUnavailable, "this desktop raises no notifications")
+
+// sendAlways raises n whatever kinds the person turned off.
+func (b *botNotifications) sendAlways(n app.Notification) error {
+	system := b.system.Load()
+	if system == nil {
+		return errNoNotifications
+	}
+	return raise(system, n)
+}
+
+func raise(system *notifications.NotificationService, n app.Notification) error {
+	return system.SendNotification(notifications.NotificationOptions{
+		ID:    cmp.Or(n.ID, n.Bot),
+		Title: n.Title,
+		Body:  n.Body,
+		Data:  data(n),
+	})
 }
 
 // ServiceStartup implements application.ServiceStartup. ctx ends when
@@ -69,7 +93,7 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 		log.Printf("no notifications: %v", err)
 		return nil
 	}
-	b.system = system
+	b.system.Store(system)
 	system.OnNotificationResponse(func(result notifications.NotificationResult) {
 		if event, data, ok := opened(result.Response.UserInfo); ok {
 			b.open(event, data)
@@ -85,12 +109,7 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 		if !b.gate.Allows(n) {
 			return nil
 		}
-		return system.SendNotification(notifications.NotificationOptions{
-			ID:    cmp.Or(n.ID, n.Bot),
-			Title: n.Title,
-			Body:  n.Body,
-			Data:  data(n),
-		})
+		return raise(system, n)
 	}
 	go b.gate.Run(ctx, place.ClockSleep, func(err error) {
 		log.Printf("notify: %v", err)
@@ -112,10 +131,11 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 
 // ServiceShutdown implements application.ServiceShutdown.
 func (b *botNotifications) ServiceShutdown() error {
-	if b.system == nil {
+	system := b.system.Load()
+	if system == nil {
 		return nil
 	}
-	return b.system.ServiceShutdown()
+	return system.ServiceShutdown()
 }
 
 // data is what a click on n carries back: the chat and message it

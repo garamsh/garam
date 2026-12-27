@@ -280,4 +280,13 @@ func TestCompleteAs_KeepsThatPersonsSignInAlone(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEqual(t, first, next)
 	assert.Equal(t, 1, loggedOut)
+	person := func() string {
+		who, err := s.Person()
+		require.NoError(t, err)
+		return who
+	}
+	assert.Equal(t, issuertest.Subject, person(), "kept, so that no issuer is asked")
+	_, err = s.Logout(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, person())
 }

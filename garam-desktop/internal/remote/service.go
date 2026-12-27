@@ -48,6 +48,9 @@ type Service interface {
 	// Forget turns remote use off and deletes this PC's keys and what it
 	// followed. The list still names it until a device removes it.
 	Forget(ctx context.Context) error
+	// Discard is Forget with nothing to confirm, for a person who signed
+	// out of this PC or disconnected it.
+	Discard(ctx context.Context) error
 	// Remove removes a device from the list, this PC too.
 	Remove(ctx context.Context, id format.Hash) error
 	// ServeWeb has this PC serve the browsers of the list, or not.
@@ -84,6 +87,7 @@ type service struct {
 	confirmer  Confirmer
 	hub        Hub
 	notices    Notices
+	person     func() (string, error)
 	now        func() time.Time
 	lookEvery  time.Duration
 	log        *slog.Logger
@@ -106,10 +110,13 @@ type service struct {
 	// sent are the kept words that garam took on this connection, resent
 	// is when a device was last sent again what it missed, and dropped when
 	// this PC last looked for words to forget.
-	sent    map[sentWord]bool
-	resent  map[format.Hash]time.Time
-	dropped time.Time
-	wake    chan struct{}
+	sent   map[sentWord]bool
+	resent map[format.Hash]time.Time
+	// phonesTold are the approved sends that the phones know of and that
+	// this PC could not raise yet. A restart tells the phones once more.
+	phonesTold map[int64]bool
+	dropped    time.Time
+	wake       chan struct{}
 
 	mu        sync.Mutex
 	hangUp    context.CancelFunc
@@ -128,6 +135,10 @@ type Config struct {
 	Confirmer  Confirmer
 	Hub        Hub
 	Notices    Notices
+	// Person says who is signed in, without reaching garam, "" for
+	// nobody known. What was kept of another's devices is then not told.
+	// Nil tells it whoever is signed in.
+	Person func() (string, error)
 	// Now is the clock, nil for the system's.
 	Now func() time.Time
 	// LookEvery is how often the PC looks which bots its devices may know
@@ -140,9 +151,9 @@ type Config struct {
 // before Run or a step of the person's.
 func NewService(c Config) Service {
 	s := &service{
-		beyond: map[format.Hash]int64{}, values: map[opened]sendValue{}, sent: map[sentWord]bool{}, resent: map[format.Hash]time.Time{},
+		beyond: map[format.Hash]int64{}, values: map[opened]sendValue{}, sent: map[sentWord]bool{}, resent: map[format.Hash]time.Time{}, phonesTold: map[int64]bool{},
 		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub, notices: c.Notices,
-		now: c.Now, lookEvery: cmp.Or(c.LookEvery, lookEvery), log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
+		person: c.Person, now: c.Now, lookEvery: cmp.Or(c.LookEvery, lookEvery), log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
 	}
 	now := s.now
 	if now == nil {
@@ -154,8 +165,27 @@ func NewService(c Config) Service {
 	return s
 }
 
-// load reads the device this PC is. It answers ErrOff where it is none.
+// load is kept where the device is of who is signed in. It answers
+// ErrOtherAccount where it is another's, so that nothing of theirs is
+// told, changed or sent for.
 func (s *service) load(ctx context.Context) (device, error) {
+	d, err := s.kept(ctx)
+	if err != nil {
+		return device{}, err
+	}
+	own, err := s.own(d.Account)
+	if err != nil {
+		return device{}, err
+	}
+	if !own {
+		return device{}, ErrOtherAccount
+	}
+	return d, nil
+}
+
+// kept reads the device this PC is, whoever's. It answers ErrOff where it
+// is none.
+func (s *service) kept(ctx context.Context) (device, error) {
 	listed, err := s.repository.Devices(ctx, StateListed)
 	if err != nil {
 		return device{}, err
@@ -224,12 +254,16 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 		status.Connected, status.Problem, status.ClockWrong = s.connected, s.problem, s.connected && s.apart
 		s.mu.Unlock()
 	}
-	d, err := s.load(ctx)
+	d, err := s.kept(ctx)
 	if errors.Is(err, ErrOff) {
 		return status, nil
 	}
 	if err != nil {
 		return Status{}, err
+	}
+	if own, err := s.own(d.Account); err != nil || !own {
+		// Nothing of another's list, nor what was said of it.
+		return Status{Use: Use{On: use.On}, Problem: status.Problem}, err
 	}
 	if status.Devices, err = d.listed(); err != nil {
 		return Status{}, err
@@ -259,12 +293,38 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 	return status, nil
 }
 
+// own says whether account is who is signed in.
+func (s *service) own(account string) (bool, error) {
+	if s.person == nil {
+		return true, nil
+	}
+	who, err := s.person()
+	return who == account, err
+}
+
+// known has garam asked who is signed in where their sign-in did not keep
+// it, as one made by an earlier build did not. The relay keeps the answer.
+func (s *service) known(ctx context.Context) error {
+	if s.person == nil {
+		return nil
+	}
+	who, err := s.person()
+	if err != nil || who != "" {
+		return err
+	}
+	_, err = s.relay.Standing(ctx)
+	return err
+}
+
+// none says whether err leaves who is signed in without a device here.
+func none(err error) bool {
+	return errors.Is(err, ErrOff) || errors.Is(err, ErrOtherAccount)
+}
+
 // ServeWeb implements Service.
 func (s *service) ServeWeb(ctx context.Context, on bool) error {
-	if on {
-		if _, err := s.load(ctx); err != nil {
-			return err
-		}
+	if _, err := s.load(ctx); err != nil && (on || !errors.Is(err, ErrOff)) {
+		return err
 	}
 	return s.repository.SetWeb(ctx, on)
 }
@@ -299,7 +359,7 @@ func (s *service) ready(ctx context.Context) error {
 // follows none.
 func (s *service) leaves(ctx context.Context) ([]format.Device, error) {
 	d, err := s.load(ctx)
-	if errors.Is(err, ErrOff) {
+	if none(err) {
 		return nil, nil
 	}
 	if err != nil {
@@ -322,7 +382,10 @@ func (s *service) Wake() {
 }
 
 // AccountChanged implements Service.
-func (s *service) AccountChanged() { s.look() }
+func (s *service) AccountChanged() {
+	s.forgetApproval()
+	s.look()
+}
 
 // TurnOn implements Service.
 func (s *service) TurnOn(ctx context.Context, b Begin) error {
@@ -330,6 +393,9 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 		return err
 	}
 	if err := s.ready(ctx); err != nil {
+		return err
+	}
+	if err := s.known(ctx); err != nil {
 		return err
 	}
 	act := Act{Kind: ActTurnOn}
@@ -343,12 +409,12 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	if err := s.confirmer.Confirm(ctx, act); err != nil {
 		return err
 	}
-	listed, err := s.repository.Devices(ctx, StateListed)
-	if err != nil {
+	_, err := s.load(ctx)
+	if err != nil && !none(err) {
 		return err
 	}
 	account := ""
-	if len(listed) == 0 || b.Anew {
+	if err != nil || b.Anew {
 		// Without a new list it answers ErrHasList where there is one, for
 		// which nobody signs in.
 		if account, err = s.freshly(ctx, func(at Standing, same bool) bool { return b.Anew || same && at.List == nil }); err != nil {
@@ -358,10 +424,11 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	s.drop()
 	s.change.Lock()
 	defer s.change.Unlock()
-	if listed, err = s.repository.Devices(ctx, StateListed); err != nil {
+	_, err = s.load(ctx)
+	if err != nil && !none(err) {
 		return err
 	}
-	if len(listed) == 0 || b.Anew {
+	if err != nil || b.Anew {
 		if err := s.begin(ctx, b, account); err != nil {
 			return err
 		}
@@ -511,6 +578,9 @@ func (s *service) TurnOff(ctx context.Context) error {
 
 // GoOn implements Service.
 func (s *service) GoOn(ctx context.Context) error {
+	if _, err := s.load(ctx); err != nil && !errors.Is(err, ErrOff) {
+		return err
+	}
 	from, err := s.repository.Use(ctx)
 	if err != nil {
 		return err
@@ -530,14 +600,23 @@ func (s *service) Forget(ctx context.Context) error {
 	if err := s.confirmer.Confirm(ctx, Act{Kind: ActForget}); err != nil {
 		return err
 	}
-	s.drop()
+	return s.Discard(ctx)
+}
+
+// Discard implements Service.
+func (s *service) Discard(ctx context.Context) error {
+	s.forgetApproval()
 	s.change.Lock()
 	defer s.change.Unlock()
 	listed, err := s.repository.Devices(ctx, StateListed)
 	if err != nil {
 		return err
 	}
-	for _, one := range listed {
+	made, err := s.repository.Devices(ctx, StateMade)
+	if err != nil {
+		return err
+	}
+	for _, one := range append(listed, made...) {
 		if err := s.end(ctx, one.Folder, time.Time{}); err != nil {
 			return err
 		}

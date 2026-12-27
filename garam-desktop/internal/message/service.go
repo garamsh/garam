@@ -305,8 +305,9 @@ func WithKeySpent(spent func(ctx context.Context, bot string) (bool, error)) Opt
 }
 
 // WithKeptHere has a bot that kept says so of given no task that began on
-// another of the owner's devices. Such a task ends without having begun.
-// Where kept cannot tell, the task waits.
+// another of the owner's devices, and none of those words as what was
+// said before. Such a task ends without having begun. Where kept cannot
+// tell, the task waits.
 func WithKeptHere(kept func(ctx context.Context, bot string) (bool, error)) Option {
 	return func(s *service) { s.keptHere = kept }
 }
@@ -706,6 +707,11 @@ func (s *service) quoting(ctx context.Context, m Message) (string, error) {
 	}
 	if err != nil {
 		return "", err
+	}
+	// A bot kept here is given nothing that began away, quoted either.
+	here, err := s.hereOf(ctx, m.Recipient, []Message{said})
+	if err != nil || len(here) == 0 {
+		return m.Body, err
 	}
 	own := said.Sender == m.Sender && said.Recipient == m.Recipient
 	answer := said.Sender == m.Recipient && said.Recipient == m.Sender

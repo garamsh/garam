@@ -207,6 +207,9 @@ func (r Remote) Standing(ctx context.Context) (devices.Standing, error) {
 	if got == nil {
 		return devices.Standing{}, unread("where the list of devices stands", errNoBody)
 	}
+	if err := r.Client.session.KnownAs(got.Account); err != nil {
+		return devices.Standing{}, err
+	}
 	list, err := placeOf(got.List)
 	return devices.Standing{Account: got.Account, Session: got.Session, List: list}, err
 }

@@ -38,6 +38,12 @@ type Profile struct {
 	// so is not the volume's, which the Bot keeps. Nil, the agent has no folder of the Bot's own, and
 	// a session with config files is refused (ADR 0074 decision 4).
 	ConfigDir func(home string) string
+	// Fenced answers the variables that have the agent leave its own
+	// sandbox off, writing what it needs under home as Gateway does. It
+	// is asked for only where the place says the agent runs inside a
+	// sandbox of its own (guest.FencedVariable), which the agent's cannot
+	// be made inside. Nil, the agent is left as it is.
+	Fenced func(home string) ([]string, error)
 	// Records is the folder the agent keeps its sessions in, relative to the session's own folder, where
 	// that is the folder Gateway points it at. Under a home it is the volume's, so a conversation
 	// outlives the session (interface 2's CONV-1). Empty, the agent keeps them in its HOME.
@@ -91,6 +97,7 @@ var codex = Profile{
 	Kinds:     codexKinds,
 	ConfigDir: codexHome,
 	Records:   ".codex/sessions",
+	Fenced:    codexFenced,
 	Gateway: func(home, base, _ string) ([]string, error) {
 		dir := codexHome(home)
 		if err := os.MkdirAll(dir, 0o700); err != nil {

@@ -25,8 +25,8 @@
 #
 # `package` says whether the package jobs have to run (ADR-0392). They
 # run unless every changed file is one known to reach no package:
-# documents, tests and test data. A file not known to be one of those
-# counts as an input. AFFECTED_EVERY packages whatever changed.
+# documents, tests, test data and the phone app, which no package holds.
+# A file not known to be one of those counts as an input. AFFECTED_EVERY packages whatever changed.
 
 set -eu
 
@@ -49,7 +49,7 @@ test -f "$table" || { echo "affected: $table not found — run from the reposito
 WORKSPACE_EXCLUDE='bot bot/api bot/operator'
 BOT_API=github.com/garamsh/garam/bot/api
 
-own_job=${AFFECTED_OWN_JOB:-garam-desktop}
+own_job=${AFFECTED_OWN_JOB:-garam-desktop garam-mobile}
 
 fail() { echo "affected: $*" >&2; exit 1; }
 
@@ -132,6 +132,7 @@ reaches_no_package() {
 	docs/* | *.md | skills/*) return 0 ;;
 	*_test.go | *.test.ts | *.test.tsx) return 0 ;;
 	testdata/* | */testdata/*) return 0 ;;
+	garam-mobile/*) return 0 ;;
 	esac
 	return 1
 }
@@ -167,6 +168,12 @@ else
 				grep -Eq "^([[:space:]]|require[[:space:]]+)$BOT_API[[:space:]]+v" "$n/go.mod" \
 					&& select_module "$n" "requires bot/api, changed ($f)"
 			done
+			;;
+		esac
+		# The files of other modules the phone app is built from.
+		case $f in
+		lib/design/src/styles/globals.css | lib/design/src/assets/bot-characters/* | garam-desktop/frontend/src/primary.css)
+			listed garam-mobile && select_module garam-mobile "reads $f"
 			;;
 		esac
 		# The public skills are no module; tooling builds and checks

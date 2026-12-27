@@ -1,0 +1,17 @@
+{
+  "@@locale": "ko",
+  "tabHome": "홈",
+  "tabChat": "채팅",
+  "tabCowork": "Cowork",
+  "titleYourTurn": "내 차례",
+  "titleChats": "채팅",
+  "noHost": "연결한 PC가 없습니다.",
+  "noChats": "아직 채팅이 없습니다.",
+  "yesterday": "어제",
+  "personalMark": "나",
+  "personalSpace": "개인",
+  "botIdle": "켜짐",
+  "botWorking": "작업 중",
+  "botOff": "꺼짐",
+  "questionWaiting": "답을 기다립니다"
+}

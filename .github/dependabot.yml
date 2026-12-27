@@ -12,16 +12,18 @@
 # propose. The server's pins went to garam-server with its folders
 # (ADR-0334).
 #
-# Nine pins meet both tests. Six record the absence at their own site,
+# Eleven pins meet both tests. Eight record the absence at their own site,
 # so the list is checked against the tree rather than trusted:
 #
 #   - NFPM, linuxdeploy and the AppImage runtime, the last two with a
 #     digest, in garam-desktop/Makefile, and the Arch, Debian and Fedora
 #     test images, each with a digest, in tooling/make/test-images.mk
+#   - the Flutter SDK and the committed Pretendard font, in
+#     garam-mobile/pubspec.yaml
 #
 # Each says at the pin that no bot proposes a bump and no scheduled
 # review is named, so it is the PM's to move under AGENTS.md §Roles. A
-# seventh such record, or a pin without one, is what this list going
+# ninth such record, or a pin without one, is what this list going
 # stale looks like.
 #
 # Three record it here instead: tooling/go.mod's `go` directive, which
@@ -180,5 +182,28 @@ updates:
       interval: "weekly"
     groups:
       go-modules:
+        patterns:
+          - "*"
+
+  # The phone app's Dart packages (ADR-0458), each exact in
+  # pubspec.yaml with its hash in pubspec.lock. Does not cover the
+  # Flutter SDK or the packages the SDK pins.
+  - package-ecosystem: "pub"
+    directory: "/garam-mobile"
+    schedule:
+      interval: "weekly"
+    groups:
+      pub-packages:
+        patterns:
+          - "*"
+
+  # The phone app's Android build plugins, in
+  # garam-mobile/android/settings.gradle.kts.
+  - package-ecosystem: "gradle"
+    directory: "/garam-mobile/android"
+    schedule:
+      interval: "weekly"
+    groups:
+      gradle-plugins:
         patterns:
           - "*"

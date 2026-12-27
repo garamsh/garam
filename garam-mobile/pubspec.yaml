@@ -1,0 +1,38 @@
+name: garam_mobile
+description: The garam app for iPhone and Android (ADR-0458).
+publish_to: "none"
+version: 0.0.0+1
+
+environment:
+  sdk: ^3.13.5
+  # The one SDK version; CI installs what this line names. No bot
+  # proposes a bump of it and no scheduled review is named, so it is the
+  # PM's to move.
+  flutter: 3.47.7
+
+# Each version is exact (ADR-0458 decision 6); pubspec.lock records the
+# content hashes.
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: 0.20.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 6.0.0
+
+flutter:
+  generate: true
+  assets:
+    - assets/bot-characters/body/
+    - assets/bot-characters/parts/
+    - assets/fonts/OFL.txt
+  # Pretendard 1.3.9, its variable TTF, the version the desktop page
+  # pins. A committed file no bot moves: the PM's.
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: assets/fonts/PretendardVariable.ttf

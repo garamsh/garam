@@ -411,6 +411,9 @@ Responsibility documents:
 - [remote-devices.md](./remote-devices.md) — how an owner talks with
   the bots of their PC from another PC, a phone and a browser: the devices, what
   they seal for each other and what garam carries; not yet built
+- [mobile-app.md](./mobile-app.md) — the app for iPhone and Android in
+  `garam-mobile/`: how it is built, checked and kept free of made-up
+  data; built in part
 
 ADRs:
 
@@ -3283,3 +3286,7 @@ ADRs:
   that it protects less than the app; a bot without isolation is told to
   no other device and not to garam; the phone's app lock is on from the
   start; supersedes 0398, 0447 and 0451 in part; accepted, not built
+- [0458](./adr/0458-the-phone-app-is-a-flutter-app-in-garam-mobile.md)
+  — the phone app is a Flutter app in `garam-mobile/`, for iOS 17 and
+  Android 11, as `sh.garam.mobile`; made-up data stays outside `lib/`;
+  accepted, built in part

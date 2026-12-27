@@ -1,0 +1,138 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../host/bot_look.dart';
+import '../host/host_port.dart';
+import 'theme.dart';
+
+/// The character kit's layers for [look], from the back.
+List<String> botLayers(BotLook look) {
+  const kit = 'assets/bot-characters';
+  return [
+    '$kit/body/body-${look.color.name}.webp',
+    if (look.face case final face?) '$kit/parts/face-${face.name}.webp',
+    if (look.head case final head?) '$kit/parts/head-${head.name}.webp',
+    if (look.tool case final tool?) '$kit/parts/hand-${tool.name}.webp',
+  ];
+}
+
+/// A bot drawn from the character kit with its state at the corner. The
+/// row around it says both, so it has no label of its own.
+class BotAvatar extends StatelessWidget {
+  const BotAvatar({
+    super.key,
+    required this.look,
+    required this.state,
+    required this.size,
+  });
+
+  final BotLook look;
+  final BotState state;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final pixels = (size * MediaQuery.devicePixelRatioOf(context)).round();
+    return SizedBox.square(
+      dimension: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (final layer in botLayers(look))
+            Image.asset(layer, width: size, height: size, cacheWidth: pixels),
+          Positioned(right: -1, bottom: -1, child: _StateDot(state)),
+        ],
+      ),
+    );
+  }
+}
+
+class _StateDot extends StatelessWidget {
+  const _StateDot(this.state);
+
+  final BotState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    Widget dot(Color color) => Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+    return Container(
+      width: 16,
+      height: 16,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: palette.background,
+        shape: BoxShape.circle,
+      ),
+      child: switch (state) {
+        BotState.idle => dot(palette.ok),
+        BotState.off => dot(palette.input),
+        BotState.working => _Spinner(palette.info),
+      },
+    );
+  }
+}
+
+/// A turning half ring, still where the phone asks for less motion.
+class _Spinner extends StatefulWidget {
+  const _Spinner(this.color);
+
+  final Color color;
+
+  @override
+  State<_Spinner> createState() => _SpinnerState();
+}
+
+class _SpinnerState extends State<_Spinner>
+    with SingleTickerProviderStateMixin {
+  late final _turn = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    MediaQuery.disableAnimationsOf(context) ? _turn.stop() : _turn.repeat();
+  }
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(
+    turns: _turn,
+    child: CustomPaint(
+      size: const Size.square(12),
+      painter: _RingPainter(widget.color),
+    ),
+  );
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ring = (Offset.zero & size).deflate(1.1);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..color = color.withValues(alpha: 0.28);
+    canvas.drawArc(ring, 0, 2 * pi, false, stroke);
+    canvas.drawArc(ring, -3 * pi / 4, pi, false, stroke..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.color != color;
+}

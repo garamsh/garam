@@ -115,6 +115,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      - if: matrix.modules == 'garam-mobile'
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version-file: garam-mobile/pubspec.yaml
       - uses: ./.github/actions/restore-cache
         with:
           name: go-root
@@ -166,6 +170,47 @@ jobs:
           VERSION: 0.0.0-pr.${{ github.event.pull_request.number }}
         run: make -j4 -O packages-check VERSION="$VERSION"
 
+  # The phone app's pictures and its release build for Android
+  # (ADR-0458): the screens drawn on made-up data and measured against
+  # the drawing, then a release that holds none of that data. It uploads
+  # the pictures and no build, a build being a distribution.
+  mobile-android:
+    needs: changes
+    if: contains(needs.changes.outputs.ci, 'garam-mobile')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: tooling/record-runner-image.sh
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version-file: garam-mobile/pubspec.yaml
+      - run: make -C garam-mobile shots
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-screens
+          path: garam-mobile/build/shots
+      - run: make -C garam-mobile check-android
+
+  # The unsigned build for a phone, then pictures of the app on made-up
+  # data in an iPhone simulator.
+  mobile-ios:
+    needs: changes
+    if: contains(needs.changes.outputs.ci, 'garam-mobile')
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: tooling/record-runner-image.sh
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version-file: garam-mobile/pubspec.yaml
+      - run: make -C garam-mobile build-ios
+      - run: make -C garam-mobile shots-ios
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-simulator
+          path: garam-mobile/build/simulator
+
   # The one check branch protection needs (#1661). It fails when a job
   # above failed or was cancelled, and when one was skipped although
   # `changes` selected it; a job is skipped rightly only when its list
@@ -177,10 +222,10 @@ jobs:
   # this one waits for that.
   ci-ok:
     if: ${{ !cancelled() }}
-    needs: [changes, ci, packages]
+    needs: [changes, ci, packages, mobile-android, mobile-ios]
     runs-on: ubuntu-24.04
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ needs.changes.outputs.ci == '[]' && 'ci,' || '' }}${{ needs.changes.outputs.package == 'false' && 'packages' || '' }}
+          allowed-skips: ${{ !contains(needs.changes.outputs.ci, 'garam-mobile') && 'mobile-android,mobile-ios,' || '' }}${{ needs.changes.outputs.ci == '[]' && 'ci,' || '' }}${{ needs.changes.outputs.package == 'false' && 'packages' || '' }}
           jobs: ${{ toJSON(needs) }}

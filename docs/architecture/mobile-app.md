@@ -1,0 +1,46 @@
+# The phone app
+
+How `garam-mobile/`, the app for iPhone and Android, is built. What it
+is for and what a viewer may do are in
+[remote-devices.md](./remote-devices.md).
+
+**Built in part, and released to nobody.** The app opens, shows its
+bottom menu of Home, Chat and Cowork, and draws the list of chats. It
+links to no PC, and says so on each screen.
+
+## Current decisions
+
+- **Flutter, one code base for both systems** (ADR-0458). Oldest
+  supported: iOS 17 and Android 11. Identifier `sh.garam.mobile`.
+- **Folders by subject under `lib/`**: `app`, `home`, `chat`, `cowork`,
+  `host`, `design`, and `l10n` for the Korean and English words.
+- **Every screen reaches a PC's data through one port,**
+  `HostPort` (`lib/host/`). `lib/main.dart` is the composition site and
+  gives it the implementation of a phone that no PC has approved.
+  `demo/main.dart` gives it made-up data, for development and pictures.
+- **A release holds nothing of `demo/`.** `test/` walks what
+  `lib/main.dart` reaches, and `make check-android` searches the built
+  release.
+- **Colours are generated** from `lib/design`'s stylesheet and the
+  desktop's primary colour into `lib/design/tokens.g.dart`, and
+  `check-gen` keeps it current. Bot characters are copied from
+  `lib/design` at build time. The text sizes and spacing are those of
+  the approved drawings, which `lib/design`'s scale does not hold.
+  The font is Pretendard.
+- **CI checks and builds it** (`.github/workflows/ci.yml`): the module
+  gate, pictures of the screens measured against the drawing, a release
+  build for Android, an unsigned one for iPhone and pictures from an
+  iPhone simulator. It keeps pictures and no build.
+
+## Rationale
+
+A trial of three toolkits chose Flutter on what a person notices: input
+delay, memory, selection and the keyboard
+([ADR-0458](./adr/0458-the-phone-app-is-a-flutter-app-in-garam-mobile.md)).
+The list of what a viewer may do and what the phone shows are
+[ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)'s.
+
+## Open questions
+
+- How it is signed and handed to the two stores.
+- Its own app icon.

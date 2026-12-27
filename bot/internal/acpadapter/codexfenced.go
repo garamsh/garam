@@ -1,11 +1,14 @@
 package acpadapter
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -15,6 +18,14 @@ const fencedVariable = "GARAM_BOT_FENCED"
 
 // codexProfile names the permission profile the fenced Codex runs under.
 const codexProfile = "garam"
+
+// codexChecked is the Codex codexOverrides were checked with. An older
+// one may know no permission profile or reviewer and fail to start.
+var codexChecked = []int{0, 172, 0}
+
+// errUnfenced is a Fenced that cannot do its work on what is installed:
+// the agent is started as it is.
+var errUnfenced = errors.New("the agent keeps its own sandbox")
 
 // codexOverrides are the configuration that has Codex run its commands
 // with no sandbox of its own and go on asking. Its modes without a
@@ -37,7 +48,7 @@ var codexOverrides = []string{
 func codexFenced(home string) ([]string, error) {
 	codex, err := bundledCodex()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", errUnfenced, err)
 	}
 	script := "#!/bin/sh\nexec " + shellQuote(codex)
 	for _, override := range codexOverrides {
@@ -59,7 +70,8 @@ func codexFenced(home string) ([]string, error) {
 }
 
 // bundledCodex is the Codex that codex-acp runs where nothing names
-// another: the @openai/codex package Node resolves from codex-acp.
+// another: the @openai/codex package Node resolves from codex-acp, where
+// it can be run and is no older than codexChecked.
 func bundledCodex() (string, error) {
 	acp, err := exec.LookPath("codex-acp")
 	if err == nil {
@@ -69,14 +81,50 @@ func bundledCodex() (string, error) {
 		return "", fmt.Errorf("find codex-acp: %w", err)
 	}
 	for dir := filepath.Dir(acp); ; dir = filepath.Dir(dir) {
-		codex := filepath.Join(dir, "node_modules/@openai/codex/bin/codex.js")
+		pkg := filepath.Join(dir, "node_modules/@openai/codex")
+		codex := filepath.Join(pkg, "bin/codex.js")
 		if _, err := os.Stat(codex); err == nil {
-			return codex, nil
+			if _, err := exec.LookPath(codex); err != nil {
+				return "", fmt.Errorf("run Codex: %w", err)
+			}
+
+			return codex, checkCodexVersion(pkg)
 		}
 		if dir == filepath.Dir(dir) {
 			return "", errors.New("codex-acp has no @openai/codex beside it")
 		}
 	}
+}
+
+// checkCodexVersion refuses the package in dir where its version is
+// older than codexChecked or cannot be read. A prerelease of
+// codexChecked is older than it.
+func checkCodexVersion(dir string) error {
+	raw, err := os.ReadFile(filepath.Join(dir, "package.json"))
+	if err != nil {
+		return fmt.Errorf("read Codex's version: %w", err)
+	}
+	var manifest struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		return fmt.Errorf("read Codex's version: %w", err)
+	}
+	core, _, prerelease := strings.Cut(manifest.Version, "-")
+	var version []int
+	for _, part := range strings.Split(core, ".") {
+		n, err := strconv.Atoi(part)
+		if err != nil {
+			return fmt.Errorf("Codex's version %q is not a version", manifest.Version)
+		}
+		version = append(version, n)
+	}
+	order := slices.Compare(version, codexChecked)
+	if order < 0 || order == 0 && prerelease {
+		return fmt.Errorf("Codex %s is older than the one checked", manifest.Version)
+	}
+
+	return nil
 }
 
 // shellQuote is s as one word of a shell's.

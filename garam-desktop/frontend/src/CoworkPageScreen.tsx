@@ -945,6 +945,8 @@ export function PageScreen({
         orgDefault={owner ? undefined : "edit"}
         owner={owner}
         save={p.save}
+        kept={p.kept}
+        unplaced={p.unplaced}
         here={[]}
         chats={0}
         chatOpen={false}

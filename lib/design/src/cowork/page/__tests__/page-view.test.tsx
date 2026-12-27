@@ -188,6 +188,29 @@ describe("the page header", () => {
     },
   );
 
+  it("says what became of the writing that is not saved", () => {
+    const failed = view({ save: "offline", more: { kept: "kept" } });
+    expect(screen.getByRole("status")).toHaveTextContent("draft.kept");
+    failed.unmount();
+    view({ save: "saved", more: { kept: "kept" } });
+    expect(screen.getByRole("status")).not.toHaveTextContent("draft.kept");
+  });
+
+  it("shows the writing that has no place, to copy or discard", async () => {
+    const discard = vi.fn();
+    view({
+      more: { unplaced: [{ title: "Mine", lines: ["one", "two"], discard }] },
+    });
+    expect(screen.getByRole("textbox", { name: "draft.left" })).toHaveValue(
+      "Mine\none\ntwo",
+    );
+    expect(screen.getByRole("button", { name: "draft.copy" })).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "draft.discard" }),
+    );
+    expect(discard).toHaveBeenCalled();
+  });
+
   it("opens the page's conversation from the header", async () => {
     const { a } = view();
     const chat = screen.getByRole("button", { name: /chat.aboutPage/ });

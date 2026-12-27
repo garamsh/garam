@@ -60,6 +60,7 @@ lint: check-case-names check-names
 # tooling/skills-catalog-publish-test.sh (ADR-0431),
 # tooling/registry-config-test.sh (ADR-0232),
 # tooling/ci/affected-test.sh (#1661),
+# tooling/ci/lint-changed-test.sh,
 # tooling/ci/apt-install-test.sh,
 # tooling/ci/case-names-test.sh,
 # tooling/ci/warm-test.sh and
@@ -76,6 +77,7 @@ test:
 	@cd $(REPO_ROOT) && tooling/browser-pin-test.sh
 	@cd $(REPO_ROOT) && tooling/registry-config-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/affected-test.sh
+	@cd $(REPO_ROOT) && tooling/ci/lint-changed-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/apt-install-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/case-names-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/warm-test.sh

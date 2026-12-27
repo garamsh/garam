@@ -10,6 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { forgetHeld, HeldFor } from "../../hooks/use-held";
 import { type SkillsEnv, SkillsProvider } from "../env";
 import type { Skill, SkillDetail, SkillsPort } from "../port";
 import { SkillsSettings } from "../screen";
@@ -654,5 +655,52 @@ describe("after a step", () => {
     expect(
       screen.getByRole("region", { name: "skills.versions" }),
     ).toHaveFocus();
+  });
+});
+
+describe("the skills come back to", () => {
+  const open = (of: SkillsPort) =>
+    render(
+      <HeldFor account="sam">
+        <SkillsProvider env={env}>
+          <SkillsSettings
+            port={of}
+            org="o1"
+            show={vi.fn()}
+            openPage={vi.fn()}
+          />
+        </SkillsProvider>
+      </HeldFor>,
+    );
+  const silent = () => port([], { skills: () => new Promise(() => {}) });
+  afterEach(forgetHeld);
+
+  test("are drawn as they were read before the port answers", async () => {
+    const first = open(port([skill()]));
+    await screen.findByText("refunds");
+    first.unmount();
+
+    open(silent());
+
+    expect(screen.getByText("refunds")).toBeTruthy();
+  });
+
+  test("are not held once a read of them fails", async () => {
+    const first = open(port([skill()]));
+    await screen.findByText("refunds");
+    first.unmount();
+    const second = open(
+      port([], {
+        skills: async () => {
+          throw new Error("forbidden");
+        },
+      }),
+    );
+    await screen.findByText(/forbidden/);
+    second.unmount();
+
+    open(silent());
+
+    expect(screen.queryByText("refunds")).toBeNull();
   });
 });

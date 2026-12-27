@@ -12,14 +12,21 @@ import type { components } from "./api";
  * `kind` its error body named (`api/openapi.yaml` `Error`, an
  * RFC 9457 problem). The two are what a refusal is told apart by;
  * `message` is the problem's `detail`, the server's English, which a
- * person reads only through `refusal`.
+ * person reads only through `refusal`. `reason.accounts` is how the
+ * accounts with a proven address are signed in to, which
+ * `account_elsewhere` names.
  */
 export class GaramApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
     readonly kind: string = "unknown",
-    readonly reason?: { code: string; path?: string; line?: number },
+    readonly reason?: {
+      code: string;
+      path?: string;
+      line?: number;
+      accounts?: components["schemas"]["SignInKind"][];
+    },
   ) {
     super(message);
     this.name = "GaramApiError";
@@ -189,7 +196,8 @@ export function garamClient(config: GaramClientConfig) {
     // the one the connection failure arrives as, with the reason where
     // its body names one.
     if (!response.ok) {
-      const { detail, kind, reason, path, line } = await errorBody(response);
+      const { detail, kind, reason, path, line, accounts } =
+        await errorBody(response);
       if (response.status === 503) {
         throw new GaramUnreachableError(
           reason === undefined ? {} : { reason: { code: reason, path } },
@@ -199,7 +207,9 @@ export function garamClient(config: GaramClientConfig) {
         response.status,
         detail ?? `${response.status} ${response.statusText}`,
         kind,
-        reason === undefined ? undefined : { code: reason, path, line },
+        reason === undefined
+          ? undefined
+          : { code: reason, path, line, accounts },
       );
     }
     return response;
@@ -291,6 +301,12 @@ export function garamClient(config: GaramClientConfig) {
  */
 export const API_VERSION = "/v1";
 
+// Any string is a kind: a page of an older release names one added
+// later in general terms rather than losing the whole list.
+const SignInKindParser = z.custom<components["schemas"]["SignInKind"]>(
+  (kind) => typeof kind === "string",
+);
+
 const ErrorBodyParser = parserFor<components["schemas"]["Error"]>()(
   z.object({
     type: z.string(),
@@ -301,8 +317,9 @@ const ErrorBodyParser = parserFor<components["schemas"]["Error"]>()(
     kind: z.string(),
     reason: z.string().optional(),
     path: z.string().optional(),
-    // A line that is no number is left out, not the whole problem.
+    // One that is not as described is left out, not the whole problem.
     line: z.number().optional().catch(undefined),
+    accounts: z.array(SignInKindParser).optional().catch(undefined),
     resource: z.string().optional(),
   }),
 );

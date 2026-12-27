@@ -57,4 +57,15 @@ describe("refusal reasons", () => {
       expect(refusalCopy(answer)).toMatch(/invitation|link/i);
     },
   );
+
+  it("says way_added_recently of a password to reset, and not of a way to remove", () => {
+    const answer = {
+      status: 403,
+      kind: "permission_denied",
+      message: "server text",
+      reason: "way_added_recently",
+    };
+    expect(refusalCopy(answer, "verifyEmailCode")).toMatch(/password/);
+    expect(refusalCopy(answer)).toMatch(/remove/);
+  });
 });

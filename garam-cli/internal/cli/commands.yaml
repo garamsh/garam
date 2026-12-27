@@ -19,6 +19,11 @@ exclude:
   changeMyPassword: the CLI never sees a password, and only a browser session may call it
   requestEmailCode: the first step of a browser's sign-in; the CLI signs in by the device grant (ADR-0120, ADR-0421)
   verifyEmailCode: the CLI never sees a password (ADR-0120)
+  receiveAppleNotification: Apple calls it (ADR-0462)
+  getHeldSignIn: what a browser's sign-in with a provider left for it (ADR-0462)
+  createAccountOfHeldSignIn: the end of that browser's sign-in (ADR-0462)
+  addMySignIn: only a sign-in of the last ten minutes may call it, and the CLI's is one approved in a browser (ADR-0462)
+  removeMySignIn: only a sign-in of the last ten minutes may call it, and the CLI's is one approved in a browser (ADR-0462)
   getMyDeletion: only a browser session may call it (ADR-0420)
   requestMyDeletion: only a browser session may call it (ADR-0420)
   cancelMyDeletion: only a browser session may call it (ADR-0420)
@@ -41,6 +46,8 @@ exclude:
   claimMyRemoteDevice: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
   putMyRemotePushToken: a phone's own app says where it is woken (ADR-0447)
   deleteMyRemotePushToken: a phone's own app says where it is woken (ADR-0447)
+  openMyRemoteReader: a phone's own app gives its notification extension a token (ADR-0447)
+  listRemoteWaiting: a phone's notification extension reads with a token of its own (ADR-0447)
   putMyRemoteLeaving: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
   leaveRemote: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
   streamMyRemoteDevice: a server-sent event stream of sealed envelopes, which only the device opens (ADR-0459)
@@ -101,6 +108,7 @@ names:
   getOrgDeletionPreview: orgs deletion-preview
   listOrgMembers: members list
   listMySessions: sessions list
+  listMySignIns: sign-ins list
   revokeMySession: sessions revoke
   decideDeviceCode: device decide
   listProviders: providers list
@@ -168,5 +176,6 @@ pending:
   - rollbackIamPolicy
   - listProviders
   - listMySessions
+  - listMySignIns
   - revokeMySession
   - decideDeviceCode

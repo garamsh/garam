@@ -33,7 +33,7 @@ import { skillsPort, useSkills, useSkillsEnv } from "../skills/skillsPort";
 import { FilesPane, HomePane } from "./CoworkHomePane";
 import { type OfferViews, PageScreen } from "./CoworkPageScreen";
 import { kindIcon, TypePicker } from "./CoworkPicker";
-import { withoutFiles, withoutTasks } from "./coworkPort";
+import { withoutFiles, withoutTasks } from "./coworkModel";
 import { useT } from "../i18n";
 import { InColumn } from "../menu/ListColumn";
 import { Toast, type Undoable } from "../components/Toast";

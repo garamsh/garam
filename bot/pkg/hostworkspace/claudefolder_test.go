@@ -151,3 +151,15 @@ func TestNew_RefusesAClaudeCommandThatIsNoCleanAbsolutePath(t *testing.T) {
 	_, err := New(cfg)
 	assert.NotContains(t, errString(err), "claude command", "control: a clean absolute path is taken")
 }
+
+func TestSandbox_NamesTheWorkspacesBotToItsAdapter(t *testing.T) {
+	p := aClaudePlace(t)
+	named := v1alpha1.Spec{Labels: map[string]string{
+		LabelAccount: DefaultAccount, LabelBotName: "dodam",
+	}}
+
+	sb := p.sandbox("w", named, p.layout("w", false), p.release())
+
+	require.NoError(t, sb.err)
+	assert.Equal(t, "dodam", sb.environment()[GitNameVariable])
+}

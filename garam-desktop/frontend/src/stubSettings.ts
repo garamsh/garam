@@ -50,6 +50,8 @@ const engine = (
   company,
   command,
   installed,
+  missing: [],
+  elsewhere: false,
   signIn: signIn
     ? { kind: SignInKind.SignInCommand, command: signIn }
     : { kind: SignInKind.SignInPlace, command: "" },

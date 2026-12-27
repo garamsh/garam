@@ -41,6 +41,13 @@ type received struct {
 type history struct {
 	received map[[2]string]received
 	mails    map[string][]time.Time
+	// refused holds the directions, sender and recipient, the owner
+	// refused a mail in.
+	refused map[[2]string]bool
+}
+
+func (h *history) RefusedMail(_ context.Context, sender, recipient string) (bool, error) {
+	return h.refused[[2]string{sender, recipient}], nil
 }
 
 func (h *history) Received(_ context.Context, recipient, id string) (string, bool, error) {

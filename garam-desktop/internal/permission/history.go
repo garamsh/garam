@@ -14,4 +14,7 @@ type History interface {
 	Received(ctx context.Context, recipient, id string) (sender string, replied bool, err error)
 	// MailsSince counts the mails sender has sent after since.
 	MailsSince(ctx context.Context, sender string, since time.Time) (int, error)
+	// RefusedMail answers whether the owner ever refused a mail held
+	// between sender and recipient, in that direction.
+	RefusedMail(ctx context.Context, sender, recipient string) (bool, error)
 }

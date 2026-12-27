@@ -56,6 +56,7 @@ export function CoworkHome({
   more,
   again,
   create,
+  unsaved,
   open,
 }: {
   title: string;
@@ -84,6 +85,16 @@ export function CoworkHome({
    * narrow screen where the list holds anything.
    */
   create?: { label: string; run: () => void };
+  /**
+   * The pages with writing on this computer that is not saved, each to
+   * open or discard (`useUnsaved`).
+   */
+  unsaved?: {
+    title: string;
+    discard: string;
+    rows: { id: string; title: string }[];
+    drop: (id: string) => void;
+  };
   open: HomeOpen;
 }) {
   const [clock, setClock] = useState(read);
@@ -128,6 +139,37 @@ export function CoworkHome({
           </ScreenAction>
         )}
       </ScreenHead>
+      {unsaved && unsaved.rows.length > 0 && (
+        <section aria-label={unsaved.title}>
+          <h2 className="pb-0.5 text-xs font-normal text-muted-foreground">
+            {unsaved.title}
+          </h2>
+          <ul className="flex flex-col">
+            {unsaved.rows.map((row) => (
+              <li
+                key={row.id}
+                className="flex h-11 items-center gap-2 border-b max-md:h-13"
+              >
+                {open(
+                  row.id,
+                  "flex h-full min-w-0 flex-1 items-center text-left text-sm hover:bg-muted/40",
+                  <span className="truncate">
+                    {row.title || words.untitled}
+                  </span>,
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="touch:h-11"
+                  onClick={() => unsaved.drop(row.id)}
+                >
+                  {unsaved.discard}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {rows === undefined ? (
         !failed && <Rows label={words.reading} avatar={false} />
       ) : rows.length === 0 ? (

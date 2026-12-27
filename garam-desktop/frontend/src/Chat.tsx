@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 
-import { ClaudeInstall } from "./ClaudeInstall";
+import { EngineInstall } from "./EngineInstall";
 import type { CoworkCore } from "./coworkCore";
 import { useT } from "./i18n";
 import { type ChatRow, ChatList } from "./ChatList";
@@ -871,7 +871,7 @@ export function Chat({
             ) : (
               claude === "install" && (
                 <div className="rounded-lg border bg-muted/50 py-2 pr-2 pl-3">
-                  <ClaudeInstall
+                  <EngineInstall
                     openLink={openLink}
                     about={t("chat.noClaudeCode", { name: open.name })}
                     onCheck={readClaude}

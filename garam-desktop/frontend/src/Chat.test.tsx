@@ -384,6 +384,8 @@ test("sends the draft as a chat, with no other way, and names the AI it runs on"
             hosts: null,
             models: [{ id: "claude-opus-5-5", name: "Opus 5.5" }],
             keylessKnown: false,
+            missing: [],
+            elsewhere: false,
           },
         ],
       })}

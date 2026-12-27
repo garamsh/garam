@@ -269,6 +269,11 @@ func (s *session) prepare() (err error) {
 		return err
 	}
 	env = append(env, services...)
+	identity, err := agenthome.GitIdentity(s.dir, os.Getenv(agenthome.GitNameVariable))
+	if err != nil {
+		return err
+	}
+	env = append(env, identity...)
 	s.post = append(append(env, harnessproxy.EgressEnv()...), s.cfg.Env...)
 
 	return nil

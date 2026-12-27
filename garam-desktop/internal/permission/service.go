@@ -33,9 +33,11 @@ type Service interface {
 }
 
 type service struct {
-	repository    Repository
-	participants  Participants
-	history       History
+	repository   Repository
+	participants Participants
+	history      History
+	// isolated says whether a bot runs isolated; nil says none does.
+	isolated      func(ctx context.Context, bot string) bool
 	now           func() time.Time
 	organizations orgpolicy.Service
 	registrations Registrations

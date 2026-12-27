@@ -38,6 +38,9 @@ type hub struct {
 	api          *reference.Server
 	socket       string
 	path         string
+	// isolated says the PC's bots run isolated, which lets a letter
+	// between them go with no allow; false holds it for the owner.
+	isolated bool
 	// lost drops the answer of that many gives, which the daemon took.
 	lost int
 	// cut fails every stop before it reaches the daemon, and lostStops
@@ -171,7 +174,8 @@ func (h *hub) start(t *testing.T) {
 	kept := sqlite.New(db)
 	h.kept = kept
 	h.participants = participants
-	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)
+	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, time.Now,
+		permission.WithIsolation(func(context.Context, string) bool { return h.isolated }))
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, time.Now, message.WithRegistrar(&h.applications),
 		message.WithEngines(h), message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }))
 	all, err := participants.List(t.Context())

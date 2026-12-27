@@ -457,9 +457,14 @@ func (s *service) about(ctx context.Context, m Message) (permission.About, error
 	if err != nil {
 		return permission.About{}, err
 	}
+	outside, err := s.repository.BegunOutside(ctx, m.Chain)
+	if err != nil {
+		return permission.About{}, err
+	}
 	return permission.About{
 		RepliedTo: m.RepliedTo,
-		Chain:     permission.Chain{Depth: m.Depth, Wakes: wakes},
+		Chain:     permission.Chain{Depth: m.Depth, Wakes: wakes, BegunOutside: outside},
+		Letter:    m.Kind == KindMail,
 	}, nil
 }
 

@@ -1,0 +1,52 @@
+package engineprograms_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/engineprograms"
+)
+
+// put writes a command of name into dir with mode.
+func put(t *testing.T, dir, name string, mode os.FileMode) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nexit 1\n"), mode))
+}
+
+func TestMissingNamesEachProgramThePathDoesNotHold(t *testing.T) {
+	dir := t.TempDir()
+	assert.Equal(t, []string{"codex", "codex-acp"}, engineprograms.Missing("codex", dir))
+
+	put(t, dir, "codex", 0o700)
+	assert.Equal(t, []string{"codex-acp"}, engineprograms.Missing("codex", dir))
+
+	// A file nobody can run is no program.
+	put(t, dir, "codex-acp", 0o600)
+	assert.Equal(t, []string{"codex-acp"}, engineprograms.Missing("codex", dir))
+
+	put(t, t.TempDir(), "codex-acp", 0o700)
+	require.NoError(t, os.Chmod(filepath.Join(dir, "codex-acp"), 0o700))
+	assert.Empty(t, engineprograms.Missing("codex", dir))
+	assert.Equal(t, []string{"opencode"}, engineprograms.Missing("opencode", dir))
+	assert.Empty(t, engineprograms.Missing("claude-code", dir))
+}
+
+func TestElsewhereSeesThePersonsOwnFolders(t *testing.T) {
+	for _, below := range []string{".local/bin", ".npm-global/bin", ".nvm/versions/node/v26.0.0/bin"} {
+		home := t.TempDir()
+		assert.False(t, engineprograms.Elsewhere([]string{"codex"}, home, ""), below)
+		put(t, filepath.Join(home, below), "codex", 0o700)
+		assert.True(t, engineprograms.Elsewhere([]string{"codex"}, home, ""), below)
+		assert.False(t, engineprograms.Elsewhere([]string{"codex-acp"}, home, ""), below)
+	}
+	own := t.TempDir()
+	put(t, own, "codex", 0o700)
+	assert.True(t, engineprograms.Elsewhere([]string{"codex"}, t.TempDir(), own))
+	// A system folder of the PATH is not the person's own.
+	assert.False(t, engineprograms.Elsewhere([]string{"sh"}, t.TempDir(), "/usr/bin:/bin"))
+}

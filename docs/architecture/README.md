@@ -3259,6 +3259,11 @@ ADRs:
   garam started opens only what its rule names; the first step, a
   cluster by a tunnel the PC has, is what is built now; adds to 0220,
   0324 and 0366; accepted, not built
+- [0453](./adr/0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)
+  — a message between the owner's bots on one PC goes with no allow and
+  wakes nothing; what began outside, goes to a bot not isolated or was
+  once refused still waits, as do tasks and mentions; supersedes 0321's
+  hold for messages, builds part of 0393, amends 0450; accepted
 - [0454](./adr/0454-the-egress-gateway-is-given-the-addresses-the-owner-confirmed-for-each-name-and-for-the-host-of-a-model-key.md)
   — the gateway's table has the addresses the owner confirmed for each
   name, and for the host of a model key, with an empty list where there

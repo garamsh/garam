@@ -56,8 +56,16 @@ type Engine struct {
 	Company string `json:"company"`
 	// Command is the program the engine runs as on the host.
 	Command string `json:"command"`
-	// Installed reports whether Command is found on this PC.
-	Installed bool   `json:"installed"`
+	// Installed reports whether a bot on the engine finds its programs
+	// on this PC: Command, or every one of engineprograms' for the
+	// engine where it names them.
+	Installed bool `json:"installed"`
+	// Missing are the programs of engineprograms' that a bot does not
+	// find, empty where Installed and for an engine it names none of.
+	Missing []string `json:"missing"`
+	// Elsewhere reports whether one of Missing is in a folder of the
+	// person's own, where no bot reaches it.
+	Elsewhere bool   `json:"elsewhere"`
 	SignIn    SignIn `json:"signIn"`
 	// Hosts are the hosts the engine reaches its model at, which a bot
 	// on it may reach when it is given none. Empty is an engine whose
@@ -143,6 +151,9 @@ var catalog = []Engine{
 	{
 		ID: "codex", Name: "Codex", Company: "OpenAI", Command: "codex",
 		SignIn: SignIn{Kind: SignInCommand, Command: "codex login"},
+		// Codex 0.179.0 talks to chatgpt.com on a ChatGPT login, which
+		// it renews at auth.openai.com, and to api.openai.com on a key.
+		Hosts: []string{"api.openai.com", "auth.openai.com", "chatgpt.com"},
 	},
 	{
 		ID: "opencode", Name: "opencode", Command: "opencode",
@@ -176,6 +187,7 @@ func clone(e Engine) Engine {
 	if e.Hosts == nil {
 		e.Hosts = []string{}
 	}
+	e.Missing = []string{}
 	e.Models = slices.Clone(e.Models)
 	if e.Models == nil {
 		e.Models = []Model{}

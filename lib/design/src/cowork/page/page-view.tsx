@@ -40,6 +40,7 @@ import type {
   Version,
   ViewType,
 } from "../port/model";
+import type { Keeping } from "../port/port";
 import {
   ancestors,
   canEdit,
@@ -57,6 +58,7 @@ import { droppedFiles, sendToFolder } from "../files/folder-uploads";
 import { ToolsSlot } from "../folder/tools";
 import { useKeeps } from "../files/use-keeps";
 import { type SaveState, PageHeader } from "./header";
+import { LeftWords } from "../window/left-words";
 import { MarkdownView } from "./markdown-view";
 import { type MoreItem, moreItems } from "./more";
 import { sameLines } from "./rebase";
@@ -161,6 +163,8 @@ export function PageView({
   managers,
   restrictionUnread,
   save,
+  kept,
+  unplaced,
   here,
   chats,
   chatOpen,
@@ -202,6 +206,10 @@ export function PageView({
   managers?: { read: () => Promise<Managers | null>; of: unknown };
   restrictionUnread?: boolean;
   save: SaveState;
+  // Of an app that keeps unsaved writing: what usePage answers as
+  // `kept` and `unplaced`.
+  kept?: Keeping | null;
+  unplaced?: { title?: string; lines?: string[]; discard: () => void }[];
   // Who else has the page open now, bots writing in it included.
   here: string[];
   // How many lines its conversation holds.
@@ -724,6 +732,7 @@ export function PageView({
         trail={ancestors(pages, page)}
         here={visitors}
         save={save}
+        kept={kept}
         retrySave={actions.retrySave}
         resolveSave={actions.resolveSave}
         chats={comments ? comments.open : chats}
@@ -774,6 +783,19 @@ export function PageView({
         )}
       >
         {notice}
+        {unplaced?.map((u, i) => (
+          <div key={i} className="mb-4">
+            <LeftWords
+              text={[u.title, ...(u.lines ?? [])]
+                .filter((x) => x !== undefined)
+                .join("\n")}
+              label={t("draft.left")}
+              copy={t("draft.copy")}
+              discard={t("draft.discard")}
+              drop={u.discard}
+            />
+          </div>
+        ))}
         {preview && (
           <p
             role="status"

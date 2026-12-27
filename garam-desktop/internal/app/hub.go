@@ -265,6 +265,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	secretRepository := secretsqlite.New(db)
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now,
 		permission.WithOrganizations(decisions), permission.WithRegistrations(registrations),
+		permission.WithIsolation(isolatedBots(parts.Seats)),
 		permission.WithModelKeys(func(ctx context.Context, id string) (bool, error) {
 			k, err := secretRepository.Get(ctx, id)
 			return err == nil && k.Kind == secret.KindModel, err

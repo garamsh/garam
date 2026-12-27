@@ -11,7 +11,7 @@ import {
 import { cn } from "../../lib/utils";
 import { Face, useDesign, useName, useT } from "../env/env";
 import type { Page } from "../port/model";
-import type { Refusal } from "../port/port";
+import type { Keeping, Refusal } from "../port/port";
 import { MenuEntries } from "./menu-entries";
 import { keyLabel, type MoreItem, trashEntry } from "./more";
 
@@ -25,6 +25,7 @@ export function PageHeader({
   trail,
   here,
   save,
+  kept,
   retrySave,
   resolveSave,
   chats,
@@ -47,6 +48,8 @@ export function PageHeader({
   // Who else has the page open now.
   here: string[];
   save: SaveState;
+  // Whether what is not saved is on this computer.
+  kept?: Keeping | null;
   retrySave: () => void;
   // Which of two changes to the same words the person keeps.
   resolveSave: (keep: "mine" | "theirs") => void;
@@ -120,6 +123,7 @@ export function PageHeader({
         )}
       >
         {t(`save.${save}`)}
+        {save !== "saved" && kept && ` · ${t(`draft.${kept}`)}`}
         {unkept && save !== "conflict" && (
           <button
             type="button"

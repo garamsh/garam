@@ -281,3 +281,32 @@ test("cannot be changed while the bot is pausing, and says why", async () => {
     "The bot is pausing, so it can’t be changed now.",
   );
 });
+
+test.each([
+  [false, "not installed", "Codex isn’t installed on this PC."],
+  [
+    true,
+    "bots can’t use it",
+    "Codex isn’t where garam’s bots can use it on this PC.",
+  ],
+])(
+  "says what a bot's engine lacks on this PC (elsewhere %s)",
+  async (elsewhere, option, note) => {
+    const engines = async () =>
+      catalog.map((each) =>
+        each.id === "codex"
+          ? { ...each, installed: false, missing: ["codex"], elsewhere }
+          : each,
+      );
+
+    await open(fake(botSettings(), { engines }).core);
+    expect(
+      screen.getByRole("option", { name: `Codex (${option})` }),
+    ).toBeDefined();
+    expect(screen.queryByText(note)).toBeNull();
+    cleanup();
+
+    await open(fake(botSettings("codex"), { engines }).core);
+    expect(screen.getByRole("status").textContent).toBe(note);
+  },
+);

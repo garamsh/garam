@@ -1,6 +1,7 @@
 package hostworkspace
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/garamsh/garam/bot/api/engineprograms"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
@@ -28,7 +30,7 @@ const (
 	// workspace's alone.
 	agentRunDir = "/run/garam-bot"
 	// workspacePath is the PATH a workspace starts with.
-	workspacePath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+	workspacePath = engineprograms.SystemPath
 )
 
 // systemPaths are the host's paths a workspace sees read-only, or as the links they are.
@@ -101,7 +103,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 	s := sandboxSpec{
 		hostname:  string(name),
 		home:      homePath,
-		env:       []map[string]string{p.cfg.Env, spec.Env},
+		env:       []map[string]string{p.cfg.Env, gitName(spec), spec.Env},
 		egressDir: l.egress,
 		folders: []string{
 			"--bind", l.data, v1alpha1.DataPath,
@@ -158,6 +160,11 @@ func (p *Provider) adapterMount(s *sandboxSpec) {
 // claudeCommandVariable names the claude command to the claude-code adapter (cmd/claude-adapter).
 const claudeCommandVariable = "CLAUDE_COMMAND"
 
+// GitNameVariable is the variable in which a workspace on a person's
+// PC names its Bot to the adapter, which writes the Bot's git identity
+// of it. The adapters spell it for themselves.
+const GitNameVariable = "GARAM_BOT_GIT_NAME"
+
 // claudeCommand gives a claude-code workspace the person's own claude command where the system's
 // paths hold none: the file Config.ClaudeCommand names or links to, bound read-only at its own path
 // and named to the adapter beneath what the spec sets. The link is followed at each start, so a
@@ -183,6 +190,20 @@ func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
 
 	return nil
 }
+
+// MissingPrograms answers those of harness's programs that a workspace
+// finds no command of, none where the place names the engine's own
+// program (Engine.Command).
+func (p *Provider) MissingPrograms(harness string) []string {
+	if e, ok := p.cfg.Engines[harness]; ok && len(e.Command) > 0 {
+		return nil
+	}
+
+	return engineprograms.Missing(harness, p.searchPath())
+}
+
+// searchPath is the host's paths a workspace looks its commands up on.
+func (p *Provider) searchPath() string { return cmp.Or(p.commandPath, workspacePath) }
 
 // ClaudeProgram is the file a claude-code workspace runs Claude Code from, its links followed, and
 // ErrNoProgram where it has none.
@@ -212,11 +233,7 @@ var ErrNoProgram = errors.New("the engine's program is not on this PC")
 // onCommandPath is the executable file of that name on the host's paths a workspace looks its commands
 // up on, empty where they hold none.
 func (p *Provider) onCommandPath(name string) string {
-	path := p.commandPath
-	if path == "" {
-		path = workspacePath
-	}
-	for _, dir := range filepath.SplitList(path) {
+	for _, dir := range filepath.SplitList(p.searchPath()) {
 		file := filepath.Join(dir, name)
 		if info, err := os.Stat(file); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
 			return file
@@ -319,4 +336,14 @@ func (p *Provider) entrypoint(spec v1alpha1.Spec) []string {
 	}
 
 	return p.cfg.Entrypoint
+}
+
+// gitName names the spec's Bot to its adapter, for the git identity of
+// what it commits.
+func gitName(spec v1alpha1.Spec) map[string]string {
+	if name := spec.Labels[LabelBotName]; name != "" {
+		return map[string]string{GitNameVariable: name}
+	}
+
+	return nil
 }

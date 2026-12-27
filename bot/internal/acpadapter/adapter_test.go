@@ -24,6 +24,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/llmfake"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
 	"github.com/garamsh/garam/bot/internal/acpadapter"
+	"github.com/garamsh/garam/bot/internal/agenthome"
 	"github.com/garamsh/garam/bot/internal/loginrenewal"
 )
 
@@ -956,4 +957,20 @@ func TestAdapter_RefusesToConfineAHarnessNotKnownToWorkWithItsToolServersAlone(t
 
 	assert.Equal(t, http.StatusBadRequest, status)
 	assert.Contains(t, string(body), "confined")
+}
+
+func TestAdapter_NamesTheBotToGitWhereThePlaceNamesIt(t *testing.T) {
+	t.Setenv(agenthome.GitNameVariable, "dodam")
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+
+	var seen agentSeen
+	task := v1alpha1.TaskRequest{ID: "one", Input: []v1alpha1.Input{{Text: askEnv}}}
+	require.NoError(t, json.Unmarshal([]byte(said(t, r.runWith("s", task))), &seen))
+
+	path, ok := envOf(seen.Env, "GIT_CONFIG_SYSTEM")
+	require.True(t, ok)
+	written, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Contains(t, string(written), `email = "dodam@users.noreply.garam.sh"`)
 }

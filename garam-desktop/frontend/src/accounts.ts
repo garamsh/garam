@@ -175,6 +175,8 @@ export interface SigningIn {
   wrong: boolean;
   // The sign-in did not happen, for a reason that is not a code.
   failed: boolean;
+  // It failed for want of the engine on this PC.
+  notInstalled?: boolean;
   // The code did not reach the session.
   unsent?: boolean;
   // A wrong code's session is being replaced, so its address is stale.

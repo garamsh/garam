@@ -279,6 +279,35 @@ func TestCreateBot_RefusesABotOnAnEngineWithNoHostsWhenGivenNone(t *testing.T) {
 	assert.Equal(t, "pi", all[0].Harness, "the hub keeps the engine with the bot")
 }
 
+// The page sends no hosts where the owner named none, so an engine the
+// catalog gives none cannot make a bot.
+func TestCreateBot_EveryEngineMakesABotWithNoHostsNamed(t *testing.T) {
+	// The engines whose hosts nothing here can name: the daemon runs
+	// no pi, and antigravity's login is in a keyring no workspace sees
+	// (garam#2635).
+	unnamed := map[string]bool{"pi": true, "antigravity": true}
+	for _, one := range engine.NewService(noCommands{}, nil).List(t.Context()) {
+		t.Run(one.ID, func(t *testing.T) {
+			daemon := &bots{held: map[string]bool{}}
+			s := serviceOver(t, daemon)
+
+			_, err := s.CreateBot(t.Context(),
+				participant.NewBot{Name: "Mira", Harness: one.ID})
+
+			if unnamed[one.ID] {
+				assert.ErrorIs(t, err, participant.ErrNoHosts)
+				return
+			}
+			require.NoError(t, err)
+			assert.NotEmpty(t, daemon.declared[0].Internet)
+		})
+	}
+}
+
+type noCommands struct{}
+
+func (noCommands) Find(string) bool { return false }
+
 func TestRetire_RemovesTheBotAndKeepsTheParticipant(t *testing.T) {
 	daemon := &bots{held: map[string]bool{}}
 	s := serviceOver(t, daemon)

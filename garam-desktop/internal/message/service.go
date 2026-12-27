@@ -155,7 +155,7 @@ type Service interface {
 	// Watches lists the waits for something watched that have not ended,
 	// Watching keeps what reads one, and EndWatch ends one.
 	Watches(ctx context.Context) ([]Watch, error)
-	Watching(ctx context.Context, id, data string) error
+	Watching(ctx context.Context, id, data string, seen time.Time) error
 	EndWatch(ctx context.Context, id, how string) error
 	// ForgetWakes drops what is kept of waking a bot that is gone.
 	ForgetWakes(ctx context.Context, bot string) error

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -91,10 +92,17 @@ func (w *githubWaits) ServiceStartup(ctx context.Context, _ application.ServiceO
 	return nil
 }
 
+// closeWait is how long the app's closing waits for the sweep in hand,
+// over the time a token's renewal may take.
+const closeWait = 15 * time.Second
+
 // ServiceShutdown waits for the sweep in hand.
 func (w *githubWaits) ServiceShutdown() error {
 	if w.done != nil {
-		<-w.done
+		select {
+		case <-w.done:
+		case <-time.After(closeWait):
+		}
 	}
 	return nil
 }

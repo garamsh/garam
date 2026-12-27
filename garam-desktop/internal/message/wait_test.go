@@ -117,13 +117,20 @@ func TestDeliver_AWaitOfABotNoLongerWokenWakesNobody(t *testing.T) {
 }
 
 func TestEndWatch_WakesTheBotWithHowItsWaitEnded(t *testing.T) {
-	cases := []struct{ name, how, line string }{
+	cases := []struct {
+		name, how, line string
+		read            bool
+	}{
 		{name: "changed", how: message.EndChanged, line: "The state of pull request o/r#1 changed."},
 		{name: "no longer given", how: message.EndUngiven,
 			line: "Your wait for pull request o/r#1 ended: you are no longer given the GitHub connector."},
 		{name: "unreadable", how: message.EndUnreadable,
 			line: "Your wait for pull request o/r#1 ended: it can no longer be read."},
-		{name: "its deadline came", line: "Your wait for pull request o/r#1 ended with its state unchanged."},
+		{name: "its deadline came, never read",
+			line: "Your wait for pull request o/r#1 ended at its time, and garam never read it: read it now."},
+		{name: "its deadline came", read: true,
+			line: "Your wait for pull request o/r#1 ended at its time. It had not changed when garam last read it, " +
+				"at 2027-01-02T03:04:05Z."},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -135,10 +142,15 @@ func TestEndWatch_WakesTheBotWithHowItsWaitEnded(t *testing.T) {
 			watches, err := h.Watches(t.Context())
 			require.NoError(t, err)
 			assert.Equal(t, []message.Watch{{ID: wait.ID, Bot: "mira", Data: "kept"}}, watches)
-			require.NoError(t, h.Watching(t.Context(), wait.ID, "read"))
+			require.NoError(t, h.Watching(t.Context(), wait.ID, "read", time.Time{}))
 			watches, err = h.Watches(t.Context())
 			require.NoError(t, err)
 			assert.Equal(t, "read", watches[0].Data)
+			if tc.read {
+				read := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
+				require.NoError(t, h.Watching(t.Context(), wait.ID, "read", read))
+				require.NoError(t, h.Watching(t.Context(), wait.ID, "read", time.Time{}), "a failed read keeps it")
+			}
 			h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
 
 			if tc.how != "" {

@@ -141,8 +141,8 @@ func (s *service) Watches(ctx context.Context) ([]Watch, error) {
 }
 
 // Watching implements Service.
-func (s *service) Watching(ctx context.Context, id, data string) error {
-	return s.repository.Watching(ctx, id, data)
+func (s *service) Watching(ctx context.Context, id, data string, seen time.Time) error {
+	return s.repository.Watching(ctx, id, data, seen)
 }
 
 // EndWatch implements Service.

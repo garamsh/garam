@@ -456,7 +456,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	awaited := githubwait.New(messages, connected, func(ctx context.Context, bot, id string) (bool, error) {
 		answer, err := permissions.Check(ctx, bot, permission.ActionToolCall, id, permission.About{})
 		return answer == permission.AnswerAllow, err
-	}, githubwait.API, parts.Now)
+	}, automationTasks{messages: kept, automations: automations}.PermitsConnector, githubwait.API, parts.Now)
 	toolOptions = append(toolOptions, bottool.WithGitHubWaits(awaited))
 	board := boardOf(platform2, registered)
 	coworks := bottool.Coworks{
@@ -599,6 +599,21 @@ func (a automationTasks) Permits(ctx context.Context, task, tool string) (bool, 
 		return true, nil
 	}
 	return a.automations.Permits(ctx, m.Automation, tool)
+}
+
+// PermitsConnector is Permits of any tool of a connector.
+func (a automationTasks) PermitsConnector(ctx context.Context, task, connector string) (bool, error) {
+	m, err := a.messages.Message(ctx, task)
+	if errors.Is(err, message.ErrUnknown) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if m.Automation == "" {
+		return true, nil
+	}
+	return a.automations.PermitsConnector(ctx, m.Automation, connector)
 }
 
 // llmUsageOf is the reading of gateway's records into ledger, which

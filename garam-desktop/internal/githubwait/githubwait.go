@@ -15,7 +15,9 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
@@ -36,9 +38,14 @@ const (
 	// answerWait and answerLimit bound one answer of GitHub's.
 	answerWait  = 30 * time.Second
 	answerLimit = 4 << 20
-	// checksRead is the most check runs of one commit that are watched,
+	// suitesRead is the most check suites of one commit that are watched,
 	// which is one page of GitHub's.
-	checksRead = 100
+	suitesRead = 100
+	// atOnce is how many waits one sweep asks about together, so that one
+	// slow answer holds up no other.
+	atOnce = 4
+	// actions is GitHub's own CI, whose suite holds no run between jobs.
+	actions = "github-actions"
 )
 
 // The states a wait ends from. A pull request or a CI run already in a
@@ -62,10 +69,12 @@ var (
 		"GitHub does not show that to the owner's sign-in, or there is nothing there")
 	// errLater is an answer that asking again may change.
 	errLater = errorx.New(errorx.KindUnavailable, "GitHub did not answer; try again later")
+	// errStopped is a request not made while the stop switch is on.
+	errStopped = errorx.New(errorx.KindFailedPrecondition, "everything is stopped")
 )
 
 // Target is what a wait is for: the pull request PullRequest of
-// Repository, or the check runs of its commit Ref.
+// Repository, or the CI of its commit Ref.
 type Target struct {
 	Repository  string
 	PullRequest int
@@ -116,7 +125,7 @@ type Messages interface {
 	AddWait(ctx context.Context, bot, task string, when message.When) (message.Wait, error)
 	CancelWait(ctx context.Context, bot, task, id string) error
 	Watches(ctx context.Context) ([]message.Watch, error)
-	Watching(ctx context.Context, id, data string) error
+	Watching(ctx context.Context, id, data string, seen time.Time) error
 	EndWatch(ctx context.Context, id, how string) error
 	StopSwitch(ctx context.Context) (message.StopSwitch, error)
 }
@@ -130,20 +139,44 @@ type Connectors interface {
 // Allowed says whether bot may call the connector id now.
 type Allowed func(ctx context.Context, bot, id string) (bool, error)
 
+// PermitsInTask says whether the task may use the connector id: true for
+// a task no automation gave, and else whether that automation allows one
+// of its tools.
+type PermitsInTask func(ctx context.Context, task, id string) (bool, error)
+
+// reading is the last answer about one thing, which every wait for it
+// shares, so that it is asked about once a minute whoever waits.
+type reading struct {
+	mu          sync.Mutex
+	at          time.Time
+	state, etag string
+	err         error
+}
+
 // Service makes and watches the waits for GitHub.
 type Service struct {
 	messages   Messages
 	connectors Connectors
 	allowed    Allowed
+	inTask     PermitsInTask
 	api        string
 	client     *http.Client
 	now        func() time.Time
+
+	// guard holds readings and blocked: until when GitHub asked not to be
+	// asked again with a connector's sign-in.
+	guard    sync.Mutex
+	readings map[string]*reading
+	blocked  map[string]time.Time
 }
 
 // New returns a Service that asks api, which is API outside tests.
-func New(messages Messages, held Connectors, allowed Allowed, api string, now func() time.Time) *Service {
+func New(
+	messages Messages, held Connectors, allowed Allowed, inTask PermitsInTask, api string, now func() time.Time,
+) *Service {
 	return &Service{
-		messages: messages, connectors: held, allowed: allowed, api: api, now: now,
+		messages: messages, connectors: held, allowed: allowed, inTask: inTask, api: api, now: now,
+		readings: map[string]*reading{}, blocked: map[string]time.Time{},
 		// A redirect is not followed, so the token goes to api alone.
 		client: &http.Client{
 			Timeout:       answerWait,
@@ -166,6 +199,13 @@ func (s *Service) Wait(
 	if err != nil {
 		return message.Wait{}, err
 	}
+	if may, err := s.inTask(ctx, task, connector); err != nil || !may {
+		if err == nil {
+			err = errorx.New(errorx.KindPermissionDenied,
+				"the automation that gave this task allows no tool of the GitHub connector")
+		}
+		return message.Wait{}, err
+	}
 	if when.At.IsZero() && when.After == 0 {
 		when.After = DefaultDeadline
 	}
@@ -178,15 +218,24 @@ func (s *Service) Wait(
 	if err != nil {
 		return message.Wait{}, err
 	}
-	w.State, w.ETag, err = s.read(ctx, connector, w)
-	if err == nil && (w.State == stateClosed || w.State == stateMerged || w.State == stateFinished) {
+	at, state, etag, err := s.ask(ctx, connector, w)
+	if err == nil && final(state) {
 		err = errorx.New(errorx.KindFailedPrecondition,
-			fmt.Sprintf("%s is %s already: read it now", target.about(), w.State))
+			fmt.Sprintf("%s is %s already: read it now", target.about(), state))
 	}
+	// What follows holds although the call is cut off: a wait left with
+	// nothing read would watch from whatever it found later.
+	ctx = context.WithoutCancel(ctx)
 	if err != nil {
 		return message.Wait{}, errors.Join(err, s.messages.CancelWait(ctx, bot, task, made.ID))
 	}
-	return made, s.messages.Watching(ctx, made.ID, w.String())
+	w.State, w.ETag = state, etag
+	return made, s.messages.Watching(ctx, made.ID, w.String(), at)
+}
+
+// final says whether state is one nothing is waited for past.
+func final(state string) bool {
+	return state == stateClosed || state == stateMerged || state == stateFinished
 }
 
 // Run sweeps every sweepEvery until ctx ends.
@@ -201,8 +250,8 @@ func (s *Service) Run(
 }
 
 // Sweep looks over the waits: one whose bot is no longer given the
-// connector ends, and one not asked about for a minute is asked about.
-// Nothing is asked while the stop switch is on.
+// connector ends, and one not asked about for a minute is asked about,
+// atOnce of them together. Nothing is asked while the stop switch is on.
 func (s *Service) Sweep(ctx context.Context) error {
 	stop, err := s.messages.StopSwitch(ctx)
 	if err != nil || stop.On {
@@ -212,12 +261,25 @@ func (s *Service) Sweep(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var failed []error
+	s.prune()
+	var (
+		running sync.WaitGroup
+		guard   sync.Mutex
+		failed  []error
+		turns   = make(chan struct{}, atOnce)
+	)
 	for _, one := range all {
-		if err := s.look(ctx, one); err != nil {
-			failed = append(failed, fmt.Errorf("watch the wait %s: %w", one.ID, err))
-		}
+		turns <- struct{}{}
+		running.Go(func() {
+			defer func() { <-turns }()
+			if err := s.look(ctx, one); err != nil {
+				guard.Lock()
+				defer guard.Unlock()
+				failed = append(failed, fmt.Errorf("watch the wait %s: %w", one.ID, err))
+			}
+		})
 	}
+	running.Wait()
 	return errors.Join(failed...)
 }
 
@@ -238,18 +300,102 @@ func (s *Service) look(ctx context.Context, one message.Watch) error {
 		return nil
 	}
 	w.Read = now.UnixMilli()
-	state, etag, err := s.read(ctx, connector, w)
+	at, state, etag, err := s.ask(ctx, connector, w)
 	switch {
+	case errors.Is(err, errStopped):
+		return nil
 	case errors.Is(err, errUnreadable), errors.Is(err, connectors.ErrSignInAgain):
 		return s.messages.EndWatch(ctx, one.ID, message.EndUnreadable)
 	case err != nil:
-		return errors.Join(err, s.messages.Watching(ctx, one.ID, w.String()))
-	// No state is kept where the first read never finished.
-	case w.State != "" && state != w.State:
+		return errors.Join(err, s.messages.Watching(ctx, one.ID, w.String(), time.Time{}))
+	// Where the first read never finished, only a final state says that
+	// something came of it.
+	case (w.State != "" && state != w.State) || (w.State == "" && final(state)):
 		return s.messages.EndWatch(ctx, one.ID, message.EndChanged)
 	}
 	w.State, w.ETag = state, etag
-	return s.messages.Watching(ctx, one.ID, w.String())
+	return s.messages.Watching(ctx, one.ID, w.String(), at)
+}
+
+// prune drops the readings old enough to hold back no request.
+func (s *Service) prune() {
+	s.guard.Lock()
+	defer s.guard.Unlock()
+	for key, r := range s.readings {
+		if r.mu.TryLock() {
+			if s.now().Sub(r.at) >= between {
+				delete(s.readings, key)
+			}
+			r.mu.Unlock()
+		}
+	}
+}
+
+// ask answers the state of w and when GitHub gave it: what was answered
+// within the last minute, and else what it answers now.
+func (s *Service) ask(
+	ctx context.Context, connector string, w watched,
+) (at time.Time, state, etag string, err error) {
+	key := fmt.Sprintf("%s %s %d %s", connector, w.Repository, w.PullRequest, w.Ref)
+	s.guard.Lock()
+	r := s.readings[key]
+	if r == nil {
+		r = &reading{}
+		s.readings[key] = r
+	}
+	until := s.blocked[connector]
+	s.guard.Unlock()
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := s.now()
+	if !r.at.IsZero() && now.Sub(r.at) < between {
+		return r.at, r.state, r.etag, r.err
+	}
+	if now.Before(until) {
+		return time.Time{}, "", "", errLater
+	}
+	stop, err := s.messages.StopSwitch(ctx)
+	if err != nil {
+		return time.Time{}, "", "", err
+	}
+	if stop.On {
+		return time.Time{}, "", "", errStopped
+	}
+	if r.etag != "" {
+		w.State, w.ETag = r.state, r.etag
+	}
+	r.at = now
+	state, etag, r.err = s.read(ctx, connector, w)
+	if r.err == nil {
+		r.state, r.etag = state, etag
+	}
+	return r.at, r.state, r.etag, r.err
+}
+
+// block keeps GitHub from being asked with connector's sign-in until the
+// time its answer named.
+func (s *Service) block(connector string, answer http.Header) {
+	var until time.Time
+	if after := answer.Get("Retry-After"); after != "" {
+		if seconds, err := strconv.Atoi(after); err == nil {
+			until = s.now().Add(time.Duration(seconds) * time.Second)
+		} else if at, err := http.ParseTime(after); err == nil {
+			until = at
+		}
+	}
+	if answer.Get("X-RateLimit-Remaining") == "0" {
+		if reset, err := strconv.ParseInt(answer.Get("X-RateLimit-Reset"), 10, 64); err == nil {
+			if at := time.Unix(reset, 0); at.After(until) {
+				until = at
+			}
+		}
+	}
+	s.guard.Lock()
+	defer s.guard.Unlock()
+	if until.After(s.blocked[connector]) {
+		s.blocked[connector] = until
+	}
 }
 
 // given answers the GitHub connector bot may call now.
@@ -281,8 +427,8 @@ func (s *Service) read(ctx context.Context, connector string, w watched) (state,
 		return "", "", errorx.Wrap(err, "read GitHub's address")
 	}
 	if w.Ref != "" {
-		at = at.JoinPath("repos", w.Repository, "commits", w.Ref, "check-runs")
-		at.RawQuery = fmt.Sprintf("per_page=%d", checksRead)
+		at = at.JoinPath("repos", w.Repository, "commits", w.Ref, "check-suites")
+		at.RawQuery = fmt.Sprintf("per_page=%d", suitesRead)
 	} else {
 		at = at.JoinPath("repos", w.Repository, "pulls", fmt.Sprint(w.PullRequest))
 	}
@@ -301,6 +447,7 @@ func (s *Service) read(ctx context.Context, connector string, w watched) (state,
 			return errLater
 		}
 		defer func() { _ = answer.Body.Close() }()
+		s.block(connector, answer.Header)
 		switch {
 		case answer.StatusCode == http.StatusNotModified && w.ETag != "":
 			state, etag = w.State, w.ETag
@@ -326,30 +473,20 @@ func (s *Service) read(ctx context.Context, connector string, w watched) (state,
 // stateOf takes the state of w out of body and leaves the rest.
 func stateOf(w watched, body io.Reader) (string, error) {
 	var a struct {
-		State  string `json:"state"`
-		Merged bool   `json:"merged"`
-		Draft  bool   `json:"draft"`
-		Total  int    `json:"total_count"`
-		Runs   []struct {
-			Status string `json:"status"`
-		} `json:"check_runs"`
+		State  string  `json:"state"`
+		Merged bool    `json:"merged"`
+		Draft  bool    `json:"draft"`
+		Total  int     `json:"total_count"`
+		Suites []suite `json:"check_suites"`
 	}
 	if err := json.NewDecoder(body).Decode(&a); err != nil {
 		return "", errLater
 	}
 	if w.Ref != "" {
-		if a.Total > checksRead {
+		if a.Total > suitesRead {
 			return "", errUnreadable
 		}
-		if a.Total == 0 {
-			return stateRunning, nil
-		}
-		for _, run := range a.Runs {
-			if run.Status != "completed" {
-				return stateRunning, nil
-			}
-		}
-		return stateFinished, nil
+		return stateOfChecks(a.Suites), nil
 	}
 	switch {
 	case a.Merged:
@@ -362,4 +499,31 @@ func stateOf(w watched, body io.Reader) (string, error) {
 		return stateDraft, nil
 	}
 	return stateOpen, nil
+}
+
+// suite is one app's check suite of a commit.
+type suite struct {
+	Status string `json:"status"`
+	Runs   int    `json:"latest_check_runs_count"`
+	App    struct {
+		Slug string `json:"slug"`
+	} `json:"app"`
+}
+
+// stateOfChecks is finished once every suite that counts has completed,
+// which a suite has not while a later job of it is still to be made. A
+// suite with no run counts for GitHub's own CI alone: another app is
+// given one for every commit, and may leave it queued for good.
+func stateOfChecks(suites []suite) string {
+	state := stateRunning
+	for _, s := range suites {
+		if s.Runs == 0 && s.App.Slug != actions {
+			continue
+		}
+		if s.Status != "completed" {
+			return stateRunning
+		}
+		state = stateFinished
+	}
+	return state
 }

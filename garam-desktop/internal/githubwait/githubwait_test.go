@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,6 +20,9 @@ import (
 
 // kept is the waits, one bot's.
 type kept struct {
+	mu      sync.Mutex
+	seen    map[string]time.Time
+	ctxs    []error
 	refuse  error
 	stopped bool
 	data    map[string]string
@@ -33,12 +38,17 @@ func (k *kept) AddWait(_ context.Context, _, _ string, when message.When) (messa
 	return message.Wait{ID: "w1", For: when.Watch.About}, nil
 }
 
-func (k *kept) CancelWait(_ context.Context, _, _, id string) error {
+func (k *kept) CancelWait(ctx context.Context, _, _, id string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	delete(k.data, id)
 	return nil
 }
 
 func (k *kept) Watches(context.Context) ([]message.Watch, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
 	var all []message.Watch
 	for id, data := range k.data {
 		if k.ended[id] == "" {
@@ -48,12 +58,19 @@ func (k *kept) Watches(context.Context) ([]message.Watch, error) {
 	return all, nil
 }
 
-func (k *kept) Watching(_ context.Context, id, data string) error {
+func (k *kept) Watching(_ context.Context, id, data string, seen time.Time) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
 	k.data[id] = data
+	if !seen.IsZero() {
+		k.seen[id] = seen
+	}
 	return nil
 }
 
 func (k *kept) EndWatch(_ context.Context, id, how string) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
 	k.ended[id] = how
 	return nil
 }
@@ -85,16 +102,25 @@ type hub struct {
 	body    string
 	headers map[string]string
 	asked   []*http.Request
+	guard   sync.Mutex
+	inTask  bool
+	// slow holds back the answer about pull request 1 until it is closed.
+	slow chan struct{}
 }
 
 func newHub(t *testing.T) *hub {
 	t.Helper()
 	h := &hub{
-		kept:  &kept{data: map[string]string{}, ended: map[string]string{}},
-		given: true, now: time.Unix(1000, 0), status: http.StatusOK,
+		kept:  &kept{data: map[string]string{}, ended: map[string]string{}, seen: map[string]time.Time{}},
+		given: true, inTask: true, now: time.Unix(1000, 0), status: http.StatusOK,
 		body: `{"state":"open","title":"do not keep","body":"do not keep"}`,
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if h.slow != nil && strings.HasSuffix(r.URL.Path, "/pulls/1") {
+			<-h.slow
+		}
+		h.guard.Lock()
+		defer h.guard.Unlock()
 		h.asked = append(h.asked, r.Clone(context.Background()))
 		for k, v := range h.headers {
 			w.Header().Set(k, v)
@@ -113,7 +139,8 @@ func newHub(t *testing.T) *hub {
 	t.Cleanup(server.Close)
 	h.Service = githubwait.New(h.kept, signedIn{}, func(_ context.Context, bot, id string) (bool, error) {
 		return h.given && bot == "mira" && id == "gh", nil
-	}, server.URL, func() time.Time { return h.now })
+	}, func(context.Context, string, string) (bool, error) { return h.inTask, nil },
+		server.URL, func() time.Time { return h.now })
 	return h
 }
 
@@ -156,19 +183,36 @@ func TestSweep_AsksOnceAMinuteAndEndsTheWaitOnAChange(t *testing.T) {
 	assert.Equal(t, message.EndChanged, h.kept.ended["w1"])
 }
 
-func TestSweep_EndsAWaitForACIRunWhenEveryCheckHasFinished(t *testing.T) {
-	h := newHub(t)
-	h.body = `{"total_count":0,"check_runs":[]}`
-	h.wait(t, githubwait.Target{Repository: "o/r", Ref: "feat/x"})
-	assert.Equal(t, "/repos/o/r/commits/feat/x/check-runs", h.asked[0].URL.Path)
+func TestSweep_EndsAWaitForACIRunWhenEverySuiteHasFinished(t *testing.T) {
+	const (
+		never  = `{"status":"queued","latest_check_runs_count":0,"app":{"slug":"vercel"}}`
+		done   = `{"status":"completed","latest_check_runs_count":2,"app":{"slug":"github-actions"}}`
+		going  = `{"status":"in_progress","latest_check_runs_count":1,"app":{"slug":"github-actions"}}`
+		toMake = `{"status":"queued","latest_check_runs_count":0,"app":{"slug":"github-actions"}}`
+	)
+	cases := []struct {
+		name, suites string
+		ended        string
+	}{
+		{name: "no suite yet", suites: ``},
+		{name: "none that counts", suites: never},
+		{name: "a later job still to be made", suites: done + "," + going},
+		{name: "our own CI with no run yet", suites: done + "," + toMake},
+		{name: "all done, beside an app that never runs", suites: done + "," + never, ended: message.EndChanged},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHub(t)
+			h.body = `{"total_count":0,"check_suites":[]}`
+			h.wait(t, githubwait.Target{Repository: "o/r", Ref: "feat/x"})
+			assert.Equal(t, "/repos/o/r/commits/feat/x/check-suites", h.asked[0].URL.Path)
 
-	h.body = `{"total_count":2,"check_runs":[{"status":"completed"},{"status":"in_progress"}]}`
-	h.sweep(t, time.Minute)
-	assert.Empty(t, h.kept.ended)
+			h.body = `{"total_count":2,"check_suites":[` + tc.suites + `]}`
+			h.sweep(t, time.Minute)
 
-	h.body = `{"total_count":2,"check_runs":[{"status":"completed"},{"status":"completed"}]}`
-	h.sweep(t, time.Minute)
-	assert.Equal(t, message.EndChanged, h.kept.ended["w1"])
+			assert.Equal(t, tc.ended, h.kept.ended["w1"])
+		})
+	}
 }
 
 func TestSweep_EndsWhatCanNoLongerBeReadAndKeepsWhatMay(t *testing.T) {
@@ -182,7 +226,7 @@ func TestSweep_EndsWhatCanNoLongerBeReadAndKeepsWhatMay(t *testing.T) {
 		{name: "gone", status: http.StatusNotFound, ended: message.EndUnreadable},
 		{name: "refused", status: http.StatusForbidden, ended: message.EndUnreadable},
 		{name: "a sign-in refused", status: http.StatusUnauthorized, ended: message.EndUnreadable},
-		{name: "more checks than are read", status: http.StatusOK, body: `{"total_count":101}`,
+		{name: "more suites than are read", status: http.StatusOK, body: `{"total_count":101}`,
 			ended: message.EndUnreadable},
 		{name: "a rate limit", status: http.StatusForbidden,
 			headers: map[string]string{"X-RateLimit-Remaining": "0"}},
@@ -194,7 +238,7 @@ func TestSweep_EndsWhatCanNoLongerBeReadAndKeepsWhatMay(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHub(t)
-			h.body = `{"total_count":0,"check_runs":[]}`
+			h.body = `{"total_count":0,"check_suites":[]}`
 			h.wait(t, githubwait.Target{Repository: "o/r", Ref: "main"})
 			h.status, h.headers = tc.status, tc.headers
 			if tc.body != "" {
@@ -240,6 +284,7 @@ func TestWait_KeepsNoWaitItCannotWatch(t *testing.T) {
 		asked int
 	}{
 		{name: "a bot not given the connector", set: func(h *hub) { h.given = false }},
+		{name: "an automation that allows none of its tools", set: func(h *hub) { h.inTask = false }},
 		{name: "a turn that may make none", set: func(h *hub) {
 			h.kept.refuse = errorx.New(errorx.KindPermissionDenied, "no")
 		}},
@@ -296,4 +341,79 @@ func TestWait_SendsTheTokenNowhereAGitHubRedirects(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Empty(t, elsewhere)
+}
+
+func TestSweep_AsksNotAgainBeforeTheTimeGitHubNamed(t *testing.T) {
+	for name, headers := range map[string]map[string]string{
+		"retry after": {"Retry-After": "600"},
+		"reset":       {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1660"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			h.wait(t, pull)
+			h.status, h.headers = http.StatusForbidden, headers
+			h.now = h.now.Add(time.Minute)
+			require.Error(t, h.Sweep(t.Context()))
+			h.status, h.headers = http.StatusOK, nil
+
+			h.now = h.now.Add(2 * time.Minute)
+			require.Error(t, h.Sweep(t.Context()))
+			assert.Len(t, h.asked, 2)
+
+			h.sweep(t, 10*time.Minute)
+			assert.Len(t, h.asked, 3)
+		})
+	}
+}
+
+func TestWait_AsksAboutOneThingOnceAMinuteWhoeverWaits(t *testing.T) {
+	h := newHub(t)
+	for range 3 {
+		h.wait(t, pull)
+		delete(h.kept.data, "w1")
+	}
+	assert.Len(t, h.asked, 1)
+
+	h.now = h.now.Add(time.Minute)
+	h.wait(t, pull)
+	assert.Len(t, h.asked, 2)
+}
+
+func TestWait_CutOffKeepsNoWaitWithNothingRead(t *testing.T) {
+	h := newHub(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := h.Wait(ctx, "mira", "task", pull, message.When{})
+
+	require.Error(t, err)
+	assert.Empty(t, h.kept.data)
+}
+
+func TestSweep_EndsAWaitNeverReadOnceWhatItIsForIsFinal(t *testing.T) {
+	h := newHub(t)
+	h.kept.data["w1"] = `{"repository":"o/r","pullRequest":7,"read":0}`
+	h.body = `{"state":"closed","merged":true}`
+
+	h.sweep(t, time.Minute)
+
+	assert.Equal(t, message.EndChanged, h.kept.ended["w1"])
+}
+
+func TestSweep_IsNotHeldUpByOneSlowAnswer(t *testing.T) {
+	h := newHub(t)
+	h.kept.data["slow"] = `{"repository":"o/r","pullRequest":1,"state":"open","read":0}`
+	h.kept.data["quick"] = `{"repository":"o/r","pullRequest":2,"state":"open","read":0}`
+	h.slow, h.body = make(chan struct{}), `{"state":"closed"}`
+	swept := make(chan error)
+	go func() { swept <- h.Sweep(context.Background()) }()
+
+	assert.Eventually(t, func() bool {
+		h.kept.mu.Lock()
+		defer h.kept.mu.Unlock()
+		return h.kept.ended["quick"] == message.EndChanged
+	}, 5*time.Second, time.Millisecond)
+
+	close(h.slow)
+	require.NoError(t, <-swept)
 }

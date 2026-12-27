@@ -27,7 +27,7 @@ var waitTools = [...]Tool{
 		Description: "Have garam wake you once, in your chat with your owner. For a time, give after_minutes " +
 			"or at, at least 1 minute and at most 30 days ahead. For a GitHub pull request or CI run, give " +
 			"repository and pull_request or checks_of: you are woken when the pull request is closed, merged " +
-			"or leaves or becomes a draft, or when every check run has finished, and at after_minutes or at " +
+			"or leaves or becomes a draft, or when every check of the commit has finished, and at after_minutes or at " +
 			"at the latest, 7 days where you give neither. This needs the GitHub connector. The wake says only " +
 			"that the state changed, so say in your answer what you will do then, and read it when woken. " +
 			"You hold at most 30 waits.",
@@ -36,7 +36,7 @@ var waitTools = [...]Tool{
 			`"at":{"type":"string","description":"The time in RFC 3339, with its zone, such as 2027-01-02T09:00:00+09:00"},` +
 			`"repository":{"type":"string","description":"A GitHub repository as owner/name"},` +
 			`"pull_request":{"type":"integer","minimum":1,"description":"The number of a pull request of repository"},` +
-			`"checks_of":{"type":"string","description":"A commit, branch or tag of repository whose check runs to wait for"}},` +
+			`"checks_of":{"type":"string","description":"A commit, branch or tag of repository whose checks to wait for"}},` +
 			`"additionalProperties":false}`),
 	},
 	{

@@ -59,6 +59,8 @@ type WakeEvent struct {
 	Due    time.Time
 	// Watch, About and Ended are a watched wait's (Watched).
 	Watch, About, Ended string
+	// Seen is when what is watched was last read, zero where never.
+	Seen time.Time
 }
 
 // LimitKind is what holds a bot's wakes back.
@@ -461,7 +463,12 @@ func waitLine(e WakeEvent) string {
 	case e.Ended == EndUnreadable:
 		return fmt.Sprintf("Your wait for %s ended: it can no longer be read.", e.About)
 	}
-	return fmt.Sprintf("Your wait for %s ended with its state unchanged.", e.About)
+	// The deadline: what happened since the last read is not known here.
+	if e.Seen.IsZero() {
+		return fmt.Sprintf("Your wait for %s ended at its time, and garam never read it: read it now.", e.About)
+	}
+	return fmt.Sprintf("Your wait for %s ended at its time. It had not changed when garam last read it, at %s.",
+		e.About, e.Seen.UTC().Format(time.RFC3339))
 }
 
 func counted(n int, noun string) string {

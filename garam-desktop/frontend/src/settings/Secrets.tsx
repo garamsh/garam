@@ -66,7 +66,7 @@ const unanswered = (t: ReturnType<typeof useT>, answer: SecretAnswer) => {
     case SecretState.SecretKeyringRefused:
       return t("secrets.refused", { detail: answer.detail });
     case SecretState.SecretGatewayRefused:
-      return t("secrets.gatewayRefused", { detail: answer.detail });
+      return t("secrets.gatewayRefused", { detail: message(answer.detail, t) });
     case SecretState.SecretDone:
       return "";
     default:
@@ -943,7 +943,7 @@ function OrganizationKeys({ read }: { read: () => Promise<OrgKeys[]> }) {
             <h3 className="text-sm font-medium">{org.orgName || org.org}</h3>
             {org.failure ? (
               <p role="alert" className="text-xs text-danger">
-                {t("orgKeys.unreadable", { reason: org.failure })}
+                {t("orgKeys.unreadable", { reason: message(org.failure, t) })}
               </p>
             ) : keys.length === 0 ? (
               <p className="text-xs text-muted-foreground">

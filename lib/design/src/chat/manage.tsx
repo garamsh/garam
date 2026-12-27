@@ -7,6 +7,7 @@ import {
   PencilIcon,
   StarIcon,
   Trash2Icon,
+  XIcon,
 } from "lucide-react";
 import {
   type PointerEvent,
@@ -107,7 +108,10 @@ export function ManagedChatRow({
     // background gives way to, so the two are told apart.
     return (
       <li className="relative rounded-md hover:bg-sidebar-accent/60 has-[[aria-checked=true]]:bg-primary/10 has-[[aria-checked=true]]:**:aria-[current]:bg-transparent">
-        <div inert>{children}</div>
+        {/* The row gives the box 8px before its face. */}
+        <div inert className="pl-2">
+          {children}
+        </div>
         <button
           type="button"
           role="checkbox"
@@ -231,7 +235,11 @@ export function ArchiveFilter({
   );
 }
 
-/** What is done with the chats picked, above their list. */
+/**
+ * What is done with the chats picked, held at the foot of their list.
+ * It is one line whatever the count and the language, so its actions
+ * are icons, which a narrow sidebar has room for.
+ */
 export function ChatSelectionBar({
   count,
   words,
@@ -255,39 +263,51 @@ export function ChatSelectionBar({
   cancel: () => void;
 }) {
   return (
-    <div className="mx-1 flex min-h-11 flex-wrap items-center gap-1 rounded-xl border bg-muted py-1 pr-1 pl-3">
-      <span role="status" className="mr-auto text-sm font-semibold">
-        {words.count(count)}
-      </span>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={count === 0}
-        onClick={archive}
-        className="max-md:h-11"
-      >
-        {archived ? words.unarchive : words.archive}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={count === 0}
-        onClick={remove}
-        className="text-destructive max-md:h-11"
-      >
-        {words.remove}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={cancel}
-        className="max-md:h-11"
-      >
-        {words.cancel}
-      </Button>
+    <div className="sticky bottom-0 z-20 bg-sidebar px-1 py-1">
+      <div className="flex h-11 items-center gap-1 rounded-xl border bg-muted pr-1 pl-3 max-md:h-13">
+        <span role="status" className="mr-auto truncate text-sm font-semibold">
+          {words.count(count)}
+        </span>
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="outline"
+          aria-label={archived ? words.unarchive : words.archive}
+          title={archived ? words.unarchive : words.archive}
+          disabled={count === 0}
+          onClick={archive}
+          className="max-md:size-11"
+        >
+          {archived ? (
+            <ArchiveRestoreIcon aria-hidden />
+          ) : (
+            <ArchiveIcon aria-hidden />
+          )}
+        </Button>
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="outline"
+          aria-label={words.remove}
+          title={words.remove}
+          disabled={count === 0}
+          onClick={remove}
+          className="text-destructive max-md:size-11"
+        >
+          <Trash2Icon aria-hidden />
+        </Button>
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="outline"
+          aria-label={words.cancel}
+          title={words.cancel}
+          onClick={cancel}
+          className="max-md:size-11"
+        >
+          <XIcon aria-hidden />
+        </Button>
+      </div>
     </div>
   );
 }

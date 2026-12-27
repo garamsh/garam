@@ -22,7 +22,7 @@ export const coworkWordsKo: Record<Word, string> = {
   "kind.people": "사람 여럿",
   "kind.relation": "관계",
   "kind.unknown": "알 수 없음",
-  "draft.kept": "이 컴퓨터에 보관됨",
+  "draft.kept": "이 컴퓨터에 있음",
   "draft.full": "너무 커서 이 컴퓨터에 보관할 수 없음",
   "draft.off": "이 컴퓨터에 보관되지 않음",
   "draft.left": "이 페이지에 넣을 자리가 없는 글",

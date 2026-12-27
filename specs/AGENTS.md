@@ -2,7 +2,7 @@
 
 Every spec here is public. Changing one is a promise to every party that follows it.
 
-- English Markdown, plain and short. No code, and no CI beyond the YAML lint.
+- English Markdown, plain and short. No code but a Go module that embeds a spec's test vectors, so that tests in Go can take them at a pinned version, and no CI beyond the YAML lint and that module's build.
 - Normative words: MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, NOT RECOMMENDED, MAY and OPTIONAL mean what BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) says, and only when they are in capitals. Do not use them in lower case to mean something weaker.
 - Cite primary sources: the RFC, the Internet-Draft or the specification itself, not a blog post about it. Give the exact name and status. For an Internet-Draft, give its revision, its working group or individual status and its date, and say that it may change. Put each source in the spec's `references.md` with URL, title, status and the date you checked it. When you edit, check the status again.
 - Do not include product-internal details. That means no internal ADR numbers, repository paths, session names, private hosts or past internal decisions. A product may appear only as an example, or in a "Known implementations" note.

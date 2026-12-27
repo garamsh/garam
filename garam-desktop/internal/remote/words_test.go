@@ -448,8 +448,15 @@ func TestWrite_IsDoneOnce(t *testing.T) {
 		v.give(v.seal(format.ClassKept, 1, word))
 		first := receiptOf(t, v.hears(), word.ID)
 		assert.Equal(t, format.OutcomeReceived, first.Outcome)
+		from := len(g.sent)
 		v.give(v.seal(format.ClassKept, 1, word))
-		assert.Equal(t, first, receiptOf(t, v.hears(), word.ID))
+		assert.Contains(t, strings.Join(v.opened(from), ""), first.Message, "while the device may not have it")
+		for _, w := range v.hears() {
+			assert.NotEqual(t, format.SayReceipt, w.Name, "it is the same receipt")
+		}
+		word.Received = v.marks.Through
+		v.give(v.seal(format.ClassKept, 1, word))
+		assert.Equal(t, first, receiptOf(t, v.hears(), word.ID), "and once it had it")
 		a.restart()
 		v.give(v.seal(format.ClassKept, 1, word))
 		require.Len(t, a.hub.wrote(), 1)
@@ -802,12 +809,16 @@ func TestSend_TimesAndNumbersRise(t *testing.T) {
 		}
 
 		// The clock was a year ahead as the last ones were sealed.
+		v.hears()
+		early := v.word(format.SayViewGet, format.ViewGetData{})
+		v.keeps(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "y", WrittenAt: 1})
 		_, err := a.db.Exec("UPDATE remote_peers SET sent_at = sent_at + ?", (365 * 24 * time.Hour).Milliseconds())
 		require.NoError(t, err)
 		_, err = a.db.Exec("UPDATE remote_outbox SET until = until + ?", (365 * 24 * time.Hour).Milliseconds())
 		require.NoError(t, err)
 		from := len(g.sent)
-		v.asks(format.SayViewGet, format.ViewGetData{})
+		v.numbers[format.ClassLive]++
+		v.give(v.seal(format.ClassLive, v.numbers[format.ClassLive], early))
 		kept := 0
 		for _, e := range g.sent[from+1:] {
 			head, _ := format.ReadHead(e)

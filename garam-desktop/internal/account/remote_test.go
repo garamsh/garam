@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -200,17 +201,18 @@ func TestRemote_FollowsTheStream(t *testing.T) {
 	device := hashOf(2)
 	at := remote.Place{ID: hashOf(1), Hash: hashOf(3), Sequence: 2}
 	leaving, leavingText := signedText(`{"leaving":1}`)
+	now, leaver := time.Date(2027, 1, 15, 8, 0, 0, 0, time.UTC), hashOf(5)
 	stream := "GET /v1/me/remote/devices/" + device.String() + "/stream"
 	r, _ := newRemote(t, map[string]remoteAnswer{stream: {200, "event: list\ndata: " + placeText(at) + "\n\n: still here\n\n" +
 		"event: later\ndata: a kind of event this app does not know\n\n" +
-		"event: ready\ndata: {\"now\":\"2027-01-15T08:00:00Z\",\"kept\":[]}\n\n" +
+		"event: ready\ndata: {\"now\":\"2027-01-15T08:00:00Z\",\"kept\":[{\"from\":\"" + leaver.String() + "\",\"number\":4}]}\n\n" +
 		"event: keys\ndata: {\"device\":\"" + device.String() + "\"}\n\nevent: leaving\ndata: " + leavingText + "\n\n"}})
 	var got []remote.Event
 	require.NoError(t, r.Follow(t.Context(), device, func(e remote.Event) error {
 		got = append(got, e)
 		return nil
 	}))
-	assert.Equal(t, []remote.Event{{Moved: &at}, {Ready: true}, {Keys: true}, {Leaving: &leaving}}, got)
+	assert.Equal(t, []remote.Event{{Moved: &at}, {Ready: &remote.Ready{Now: now, Kept: map[format.Hash]int64{leaver: 4}}}, {Keys: true}, {Leaving: &leaving}}, got)
 
 	stop := errorx.New(errorx.KindAborted, "stop")
 	assert.ErrorIs(t, r.Follow(t.Context(), device, func(remote.Event) error { return stop }), stop)

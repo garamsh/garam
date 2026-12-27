@@ -86,7 +86,10 @@ func (s *service) keepWord(ctx context.Context, h *heard, id *format.RandomID, r
 		if err != nil {
 			return err
 		}
-		if given != nil && !slices.ContainsFunc(waiting, func(q Queued) bool { return q.Answers != nil && *q.Answers == *given.Answers }) {
+		waits := func(q Queued) bool {
+			return q.Number > h.took.Change.Marks.Received && q.Answers != nil && *q.Answers == *given.Answers
+		}
+		if given != nil && !slices.ContainsFunc(waiting, waits) {
 			given.ID = format.NewRandomID()
 			h.took.Receipt = given
 			h.took.Number = 0

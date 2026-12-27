@@ -18,7 +18,8 @@ func conceal(text string) string {
 	var out strings.Builder
 	block := false
 	for line := range strings.Lines(text) {
-		spans := secretform.Find(line)
+		// A block of several lines leaves one mark.
+		within, spans := block, secretform.Find(line)
 		for from := 0; from < len(line); {
 			start := from
 			if !block {
@@ -38,7 +39,8 @@ func conceal(text string) string {
 		slices.SortFunc(spans, func(a, b secretform.Span) int { return cmp.Compare(a.Start, b.Start) })
 		done := 0
 		for _, one := range spans {
-			if one.Start > done || one.Start == 0 && done == 0 {
+			goesOn := one.Start == 0 && within
+			if !goesOn && (one.Start > done || one.Start == 0 && done == 0) {
 				out.WriteString(line[done:one.Start])
 				out.WriteString(concealed)
 			}

@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 
 import { useState } from "react";
 
+import type { Engine } from "../core/place";
 import { useT } from "../i18n";
 
 // Claude Code's own installer and its guide. It puts the command in
@@ -40,7 +41,7 @@ export function EngineInstall({
   about: string;
   command?: string;
   guide?: string;
-  // Reads the PC again again; the button waits for what it answers.
+  // Reads the PC again; the button waits for what it answers.
   onCheck: () => unknown;
 }) {
   const t = useT();
@@ -81,5 +82,35 @@ export function EngineInstall({
         )}
       </div>
     </div>
+  );
+}
+
+// The install of a catalog engine this PC lacks, Claude Code or Codex.
+export function MissingEngine({
+  engine,
+  openLink,
+  onCheck,
+}: {
+  engine: Engine;
+  openLink?: (url: string) => void;
+  onCheck: () => unknown;
+}) {
+  const t = useT();
+  const claude = engine.id === "claude-code";
+  const named = { engine: engine.name };
+  return (
+    <EngineInstall
+      openLink={openLink}
+      about={
+        engine.elsewhere
+          ? t("engine.elsewhere", named)
+          : claude
+            ? t("claude.notInstalled")
+            : t("engine.missingHere", named)
+      }
+      command={claude ? CLAUDE_INSTALL : codexInstall(engine.missing ?? [])}
+      guide={claude ? CLAUDE_GUIDE : CODEX_GUIDE}
+      onCheck={onCheck}
+    />
   );
 }

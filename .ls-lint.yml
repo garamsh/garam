@@ -1,0 +1,15 @@
+# No tracked path is named for being a catch-all: a name says what the
+# code does. `make -C tooling check-names` reads the tracked paths with
+# these rules. One rule per count of dots in a file name, since a rule
+# reads the name before the extension it names.
+ls:
+  .dir: regex:!(util|utils|common|shared|helpers|helper|misc)
+  .*: regex:!(util|utils|common|shared|helpers|helper|misc)
+  .*.*: regex:!(util|utils|common|shared|helpers|helper|misc)
+  .*.*.*: regex:!(util|utils|common|shared|helpers|helper|misc)
+  # The folders of the desktop page's source are a closed list
+  # (.dependency-cruiser.mjs, ADR-0456), so only file names are read here.
+  garam-desktop/frontend/src:
+    .*: regex:!(util|utils|common|shared|helpers|helper|misc)
+    .*.*: regex:!(util|utils|common|shared|helpers|helper|misc)
+    .*.*.*: regex:!(util|utils|common|shared|helpers|helper|misc)

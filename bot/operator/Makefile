@@ -610,7 +610,7 @@ $(LOCALBIN):
 ## Tool Binaries
 # kubectl is not pinned the way the tools below are: k8s.io/kubernetes carries
 # replace directives, which `go install <pkg>@<version>` refuses. A pin here
-# would not reach the suite either — `test/e2e` and `test/utils` run `kubectl`
+# would not reach the suite either — `test/e2e` runs `kubectl`
 # directly, past this variable — so the version a run gets is whatever is on
 # PATH, which Kubernetes supports only within one minor of the cluster kind
 # creates.

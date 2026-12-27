@@ -15,7 +15,7 @@ How this repository is partitioned: what a unit is, what may reference what, and
 The kubebuilder scaffold writes the manager's code into paths it names, and the CLI rewrites them. Those paths stay where it puts them, even where their names are a technical role:
 
 - `internal/controller/` holds the reconciler. It is the domain of the `Bot` workload — the Pod, its volumes and its status — under the name the scaffold gives it. The manager declares no API kind of its own, so the scaffold's `api/<version>/` holds nothing and is absent ([ADR 0102](adr/0102-remove-the-agent-kind-the-control-service-and-the-managers-garam-identity.md)).
-- `test/utils/` is scaffolded test support. It is no domain, and it is not a precedent for a `utils` anywhere else.
+- `test/e2e/` is the suite the scaffold writes, and holds the helpers only it uses. `test/kindcluster/` is the guard that refuses a cluster the run does not own, outside `test/e2e/` so that `make test` runs its test.
 - **`deploy/charts/garam-connector/` is the connector chart, and `test/chart/` its check** (#1253). Neither is a domain: the chart installs the manager and the connector, and `test/chart/` renders and installs it behind `//go:build chart`, which only `make chart-check` sets.
 
 ### Surfaces and references

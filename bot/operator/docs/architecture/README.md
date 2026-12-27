@@ -48,7 +48,7 @@ A record or a title below that says `sherlock` names the in-house agent and its 
 
 | ADR | Decision | Status |
 |---|---|---|
-| `adr/0001-kubebuilder-go-v4-scaffold.md` | Build the operator on the kubebuilder go/v4 scaffold | accepted |
+| `adr/0001-kubebuilder-go-v4-scaffold.md` | Build the operator on the kubebuilder go/v4 scaffold | accepted; the `test/utils/` part superseded by ADR-0145 |
 | `adr/0002-dev-integration-branch.md` | Integrate on `dev` and keep `main` for released state | accepted |
 | `adr/0003-single-stack-convention-file.md` | Govern Go with one stack file written for the operator | superseded by ADR-0004 |
 | `adr/0004-extend-stack-go.md` | Extend `stack-go.md` instead of replacing it | accepted |
@@ -181,6 +181,7 @@ A record or a title below that says `sherlock` names the in-house agent and its 
 | `adr/0132-name-the-bot-of-a-usage-event-by-the-uid-of-its-workspaces-pod-from-the-releases-pods-the-connector-lists.md` | Name the Bot of a usage event by the UID of its workspace's Pod, from the release's Pods the connector lists | accepted; supersedes in part ADR-0119 |
 | `adr/0133-release-h-m-l-and-its-dev-and-rc.md` | Release `H.M.L` and its `-dev.N` and `-rc.N` | accepted; supersedes ADR-0130 |
 | `adr/0135-read-past-the-workspace-class-an-earlier-garam-server-writes-so-each-step-of-the-upgrade-keeps-every-bot-running.md` | Read past the workspace class an earlier garam-server writes, so each step of the upgrade keeps every bot running | accepted; supersedes in part garam's root ADR-0442, decision 16 |
+| `adr/0145-keep-each-test-helper-beside-the-suite-that-uses-it-instead-of-the-scaffolds-test-utils.md` | Keep each test helper beside the suite that uses it, instead of the scaffold's test/utils | accepted; supersedes in part ADR-0001 |
 
 ### A note on ADR-0083
 

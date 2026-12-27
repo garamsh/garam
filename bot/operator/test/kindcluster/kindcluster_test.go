@@ -1,11 +1,11 @@
-package utils_test
+package kindcluster_test
 
 import (
 	"testing"
 
 	. "github.com/onsi/gomega"
 
-	"github.com/garamsh/garam/bot/operator/test/utils"
+	"github.com/garamsh/garam/bot/operator/test/kindcluster"
 )
 
 // ownedCluster is the kind cluster the run in these cases created.
@@ -18,14 +18,14 @@ const ownedCluster = "garam-bot-operator-test-e2e"
 func TestCheckContextRefusesEveryContextButTheRunsOwn(t *testing.T) {
 	g := NewWithT(t)
 
-	g.Expect(utils.CheckContext("kind-"+ownedCluster, ownedCluster)).To(Succeed())
+	g.Expect(kindcluster.CheckContext("kind-"+ownedCluster, ownedCluster)).To(Succeed())
 
 	for _, current := range []string{
 		"admin@garam-dev",                  // the production cluster of #111
 		"kind-garam-bot-operator-devcheck", // another run's kind cluster
 		"",                                 // no context set, which kind leaves behind
 	} {
-		g.Expect(utils.CheckContext(current, ownedCluster)).
+		g.Expect(kindcluster.CheckContext(current, ownedCluster)).
 			To(MatchError(ContainSubstring(current)), "accepted context %q", current)
 	}
 }

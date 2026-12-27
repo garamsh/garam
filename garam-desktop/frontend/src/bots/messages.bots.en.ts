@@ -131,6 +131,8 @@ export const botsEn = {
   "newBot.noteHint": "Answer in Korean. Ask before you send anything.",
   "newBot.more": "More settings",
   "newBot.engine": "Engine",
+  "newBot.runsOn": "AI: {engine}",
+  "newBot.needsEngine": "Install an AI to create a bot.",
   "newBot.model": "Model",
   "newBot.modelOwn": "{engine}’s own",
   "newBot.sites": "Other sites it may reach",

@@ -129,12 +129,21 @@ What is there already:
       connection. It then binds the connection to the number
       (`SO_BINDTOIFINDEX`) and not the name, which another interface can
       take. Linux allows both to an ordinary program since 5.7.
-    - An interface that is down refuses the connection. One that is gone
-      or differs in any of the four refuses it too, and the passage
-      stays closed until the owner confirms it again. garam never tries
-      another way. The number is new each time a tunnel is made, so the
-      owner also confirms after the PC or the tunnel starts anew. That
-      is one press, which shows what changed.
+    - An interface that is down or gone refuses the connection, and
+      garam never tries another way.
+    - **Made anew:** the number is new each time the PC or the tunnel
+      starts. Where the number alone differs, the app binds to the new
+      one and checks the other end itself, before any connection of the
+      bot's and sending no credential. The certificate must come from
+      the authority the owner gave and hold the name kept for the
+      passage. Where the owner gave no authority, it must have the
+      fingerprint they confirmed. If so garam keeps the new number and
+      asks nobody, so a bot that works while nobody is there goes on. If
+      nothing answers, the passage stays closed and garam checks again
+      at the next connection.
+    - **Changed:** where the name, the kind or an address differs, or
+      the check finds another certificate, the passage closes and stays
+      closed until the owner confirms it. The page shows what changed.
     - **By a tunnel of garam's own.** The owner gives a WireGuard
       configuration made for this bot, or garam makes a key and shows
       its public half. garam runs that end in user space
@@ -401,7 +410,11 @@ the page and the token.
   - `kubectl` reads the state of workloads through the passage;
   - Secrets and every write are refused by the cluster;
   - an address and a port no passage names are not reached;
-  - the tunnel down, and made anew, both refuse the passage;
+  - the tunnel down refuses the passage;
+  - the tunnel made anew opens it with nobody asked, once the other end
+    has proved the same;
+  - another end behind the new tunnel, or a changed address of it,
+    closes the passage and asks the owner;
   - a turn that reads outside content has lost the passage before it
     has the content;
   - the token is renewed after the PC has slept.
@@ -444,8 +457,8 @@ the page and the token.
   file to apply and a check.
 - From step 2 garam has a program that holds tunnel keys, to be kept up
   to date with its two libraries.
-- An owner whose tunnel is made anew each day confirms its passages each
-  day.
+- A tunnel made anew asks the owner nothing while the other end proves
+  the same. One whose addresses change each time asks each time.
 - A service whose address changes stops working until the owner edits
   the passage.
 - [desktop-hub.md](../desktop-hub.md) lists this among its decisions as
@@ -462,7 +475,8 @@ the page and the token.
   has the same address.
 - Owners give a bot their own administrator's account, because making a
   narrow one is too much work.
-- Owners press the confirmation of a changed tunnel without reading it.
+- Owners are asked often about a changed tunnel, and confirm it without
+  reading.
 - An owner approves a code that garam's page did not show.
 - More than a few services need a range or UDP.
 

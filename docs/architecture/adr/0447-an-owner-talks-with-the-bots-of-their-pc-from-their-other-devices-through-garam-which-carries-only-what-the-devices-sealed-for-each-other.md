@@ -1,6 +1,7 @@
 # ADR 0447: An owner talks with the bots of their PC from their other devices through garam, which carries only what the devices sealed for each other
 
-> Status: accepted, not built; supersedes in part
+> Status: accepted, built in part (§Order of the work, 1, 2 and 4, and of
+> 5 the PC's keys and its list); supersedes in part
 > [ADR-0417](./0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
 > decision 10: a work's name was the one word to leave the PC, and is
 > now sealed for the owner's devices and not told to garam while remote

@@ -1,0 +1,104 @@
+package remote
+
+import (
+	"context"
+
+	"github.com/garamsh/garam/lib/errorx"
+	format "github.com/garamsh/garam/lib/remote"
+)
+
+var (
+	// ErrUnserved is a garam that serves no remote use.
+	ErrUnserved = errorx.New(errorx.KindUnimplemented, "garam serves no remote use")
+	// ErrListMoved is a list that got another entry first. The person is
+	// shown it and asked again.
+	ErrListMoved = errorx.New(errorx.KindAborted, "the list of devices changed: look at it and confirm again")
+	// ErrSignInAgain is a new list from a sign-in that is over 10 minutes
+	// old.
+	ErrSignInAgain = errorx.New(errorx.KindPermissionDenied, "sign in again to begin a new list of devices")
+	// ErrSequence is a key document that is not newer than garam's.
+	ErrSequence = errorx.New(errorx.KindAborted, "garam has a newer key document")
+)
+
+// Place is where a list stands.
+type Place struct {
+	// ID is the hash of the first entry and Hash that of the last.
+	ID, Hash format.Hash
+	Sequence int64
+}
+
+// Standing is what a device needs before it signs anything.
+type Standing struct {
+	Account, Session string
+	// List is nil where the account has none.
+	List *Place
+}
+
+// Known is what garam knows of a listed device.
+type Known struct {
+	Device   format.Hash
+	Document format.Signed
+	// Leaving is a browser's, once it signed out.
+	Leaving *format.Signed
+}
+
+// Event is one thing the connection told. One of its members is set.
+type Event struct {
+	// Moved is a list that got an entry.
+	Moved *Place
+	// Keys says that a device has a newer key document.
+	Keys bool
+	// Leaving is of a browser that signed out.
+	Leaving *format.Signed
+	// Ready says that all that waited was given.
+	Ready bool
+}
+
+// Carried is an approval with the parts that garam was given so far.
+type Carried struct {
+	ID          format.RandomID
+	Way         format.Way
+	Commitment  *format.Hash
+	ListedOffer *format.Signed
+	NewOffer    *format.Signed
+	Proof       *format.Hash
+}
+
+// Part names a part of an approval.
+type Part string
+
+// The parts.
+const (
+	PartCommitment  Part = "commitment"
+	PartListedOffer Part = "listed-offer"
+	PartNewOffer    Part = "new-offer"
+	PartProof       Part = "proof"
+)
+
+// Relay is garam, which stores and carries and is trusted with nothing.
+type Relay interface {
+	// Standing answers ErrUnserved where garam serves no remote use.
+	Standing(ctx context.Context) (Standing, error)
+	// Begin begins the account's list with its first entry, in place of
+	// the list whose last entry is replaces.
+	Begin(ctx context.Context, entry format.Signed, replaces *format.Hash) error
+	// Entries are the entries of a list after a sequence.
+	Entries(ctx context.Context, list format.Hash, after int64) ([]format.Signed, error)
+	// Append adds an entry, or answers ErrListMoved.
+	Append(ctx context.Context, list format.Hash, entry format.Signed) error
+	Known(ctx context.Context) ([]Known, error)
+	// Publish gives garam the device's newest key document, or answers
+	// ErrSequence.
+	Publish(ctx context.Context, device format.Hash, document format.Signed) error
+	Claim(ctx context.Context, device format.Hash, claim format.Signed) error
+	// Follow hands each event of the device's connection to on, and
+	// returns once the connection ends or on fails.
+	Follow(ctx context.Context, device format.Hash, on func(Event) error) error
+
+	BeginApproval(ctx context.Context, id format.RandomID, way format.Way) error
+	// OpenApproval answers ErrNoApproval where none is open.
+	OpenApproval(ctx context.Context) (Carried, error)
+	GiveOffer(ctx context.Context, id format.RandomID, part Part, offer format.Signed) error
+	GiveHash(ctx context.Context, id format.RandomID, part Part, hash format.Hash) error
+	EndApproval(ctx context.Context, id format.RandomID) error
+}

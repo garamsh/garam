@@ -1,6 +1,7 @@
 # ADR 0459: What an owner's devices exchange is fixed in a public spec, as one form of JSON that gives the same bytes in every language
 
-> Status: accepted, not built; supersedes in part
+> Status: accepted, built in part (the format in `lib/remote/`);
+> supersedes in part
 > [ADR-0447](./0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
 > (§3.2 on the form of `info`, §4.3 on two kinds) and
 > [ADR-0457](./0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)

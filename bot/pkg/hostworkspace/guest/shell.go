@@ -1,6 +1,7 @@
 package guest
 
 import (
+	"os/exec"
 	"regexp"
 	"time"
 )
@@ -36,12 +37,31 @@ const (
 // in a big group, and so to call MovedBig.
 const BigMovedName = ShellPath + "-moved-big"
 
+// JoinName is the name the program runs itself by to join the
+// conversation's group and then become a command, and so to call Joined
+// (garam ADR-0472).
+const JoinName = ShellPath + "-join"
+
+// InConversation has cmd join the conversation's group before it becomes
+// its program: what keeps a workspace runs outside that group, so that its
+// limit ends none of it. helper is the path of this program. A command
+// whose program was not found is left as it is, to fail as it would.
+func InConversation(cmd *exec.Cmd, helper string) {
+	if cmd.Err != nil {
+		return
+	}
+	cmd.Args = append([]string{JoinName, cmd.Path}, cmd.Args[1:]...)
+	cmd.Path = helper
+}
+
 // What a caller says of its command on the runner's socket, and what the
 // runner answers, a line each.
 const (
 	AskNow  = "now"
 	AskWait = "wait"
 	AskBig  = "big"
+	// AskJoin asks to join the conversation's group, and nothing else.
+	AskJoin = "join"
 
 	// SayOwn has the command take a process group of its own: the runner
 	// ends what is left of it should the parent be ended (ADR-0471).

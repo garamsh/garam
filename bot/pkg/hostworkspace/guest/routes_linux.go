@@ -48,6 +48,9 @@ func (g *helper) exec(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 	}
 	cmd := g.command(ctx, req.Command)
+	if g.grouped {
+		InConversation(cmd, ShellPath)
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(req.Stdin), &stdout, &stderr
 	result := ExecResult{}

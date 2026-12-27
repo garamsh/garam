@@ -112,14 +112,19 @@ The two groups and their ceilings are built, with what ends first by
 score, the lines to the bot and the person, the wait for room and
 `garam-big`. Not built: the line in Settings and the named slice.
 
-- A bot's unit is delegated. Its runner keeps the sandbox in a group for
-  the conversation and moves each command of an engine that takes a
-  shell prefix into a group of its own before it runs. Claude Code is
-  the one engine measured; any other keeps one group under the bot's
-  limit.
-- The move is asked for over a socket the sandbox sees: the process that
-  connected is moved, where it is in the conversation's group, and no
-  limit is set. Its connection then says when the command is over, and
+- A bot's unit is delegated. Its runner keeps the sandbox, its helper
+  and the adapter in a group with no limit of its own, has the engine
+  join a group for the conversation before it starts, and moves each
+  command of an engine that takes a shell prefix into a group of its own
+  before it runs. So the conversation's limit ends nothing that keeps
+  the workspace
+  ([ADR-0472](./adr/0472-what-keeps-a-workspace-runs-outside-the-conversations-group-and-the-engine-joins-it.md)).
+  Claude Code is the one engine measured; any other keeps one group
+  under the bot's limit.
+- Both moves are asked for over a socket the sandbox sees: the process
+  that connected is moved, to the conversation's group where it is in the
+  sandbox's, to a command's where it is in the conversation's, and no
+  limit is set. A command's connection then says when the command is over, and
   the runner answers which limit ended it, or ends what is left where the
   wrapper is gone without saying so
   ([ADR-0471](./adr/0471-a-wrapped-commands-connection-also-says-its-end-and-a-command-whose-wrapper-is-gone-is-ended-whole.md)).
@@ -1008,6 +1013,8 @@ seen, and no account is used.
   — the limit on what bots use
 - [ADR-0471](./adr/0471-a-wrapped-commands-connection-also-says-its-end-and-a-command-whose-wrapper-is-gone-is-ended-whole.md)
   — the end of a command over the runner's socket
+- [ADR-0472](./adr/0472-what-keeps-a-workspace-runs-outside-the-conversations-group-and-the-engine-joins-it.md)
+  — what keeps a workspace is outside the conversation's group
 - [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — the design above
 - [ADR-0220](./adr/0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md)

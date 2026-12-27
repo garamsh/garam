@@ -73,6 +73,29 @@ func moveMe(socket string) int {
 	return 0
 }
 
+// joinMe asks the socket to join the conversation's group and says the
+// control group it was in before and after.
+func joinMe(socket string) int {
+	say := func() { raw, _ := os.ReadFile("/proc/self/cgroup"); fmt.Print(string(raw)) }
+	say()
+	conn, err := net.DialTimeout("unix", socket, 5*time.Second)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return exitFailed
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	_, _ = io.WriteString(conn, guest.AskJoin+"\n")
+	line, err := bufio.NewReader(conn).ReadString('\n')
+	if err != nil || line != guest.SayGo+"\n" {
+		fmt.Fprintln(os.Stderr, "the request was not heard:", line, err)
+		return exitFailed
+	}
+	say()
+
+	return 0
+}
+
 // requireUnits skips a test where the person's service manager starts no
 // delegated unit, unless GARAM_BOT_REQUIRE_CGROUPS says it must, as CI does.
 func requireUnits(t *testing.T) {
@@ -446,7 +469,7 @@ func TestGroups_ASandboxedProcessCannotGoBackNorChangeALimit(t *testing.T) {
 	code, out := run(t, p, "one", guestHelperPath, "move-me", socket)
 	require.Zero(t, code, out)
 	before, after, _ := strings.Cut(strings.TrimSpace(out), "\n")
-	assert.Equal(t, "0::/", before, "control: it starts in the conversation's group")
+	assert.Equal(t, "0::/../"+conversationGroup, before, "control: it starts in the conversation's group")
 	assert.Contains(t, after, commandGroup, "it is moved to a group of a command's")
 
 	code, out = run(t, p, "one", guest.ShellPath, "cat /proc/self/cgroup; "+guestHelperPath+" move-me "+socket)
@@ -456,6 +479,13 @@ func TestGroups_ASandboxedProcessCannotGoBackNorChangeALimit(t *testing.T) {
 	assert.Contains(t, lines[0], commandGroup)
 	assert.Equal(t, []string{lines[0], lines[0]}, lines[1:], "asking again from a command's group moves nothing")
 
+	code, out = run(t, p, "one", guest.ShellPath, guestHelperPath+" join-me "+socket)
+	require.Zero(t, code, out)
+	lines = strings.Split(strings.TrimSpace(out), "\n")
+	require.Len(t, lines, 2, out)
+	assert.Contains(t, lines[0], commandGroup)
+	assert.Equal(t, lines[0], lines[1], "no command leaves its limit for the conversation's")
+
 	code, _ = run(t, p, "one", "test", "!", "-e", cgroupRoot)
 	assert.Zero(t, code, "no control group file is in the sandbox")
 	unit := u.group(t, p, "one")
@@ -463,6 +493,22 @@ func TestGroups_ASandboxedProcessCannotGoBackNorChangeALimit(t *testing.T) {
 	for _, dir := range commandGroups(t, unit) {
 		assert.Equal(t, strconv.FormatUint(60*mib, 10), held(t, dir, "memory.max"))
 	}
+}
+
+func TestGroups_WhatKeepsTheWorkspaceIsOutsideTheConversationsGroup(t *testing.T) {
+	cfg, u := limitedConfig(t, smallLimits())
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+	unit := u.group(t, p, "one")
+
+	// The runner, the sandbox, its helper and the entrypoint, in no group
+	// that has a limit of its own.
+	// What would join does it a moment after it starts.
+	assert.Never(t, func() bool {
+		return held(t, filepath.Join(unit, conversationGroup), "cgroup.procs") != ""
+	}, time.Second, 50*time.Millisecond)
+	assert.NotEmpty(t, held(t, filepath.Join(unit, sandboxGroup), "cgroup.procs"))
+	assert.Equal(t, "max", held(t, filepath.Join(unit, sandboxGroup), "memory.max"))
 }
 
 func TestGroups_AProcessOfAnotherUnitIsNotMoved(t *testing.T) {
@@ -475,6 +521,12 @@ func TestGroups_AProcessOfAnotherUnitIsNotMoved(t *testing.T) {
 	require.NoError(t, err, "%s", out)
 
 	before, after, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	assert.Equal(t, before, after)
+
+	out, err = exec.Command(cfg.Helper, "join-me", socket).CombinedOutput() //nolint:gosec // the test's own binary
+	require.NoError(t, err, "%s", out)
+
+	before, after, _ = strings.Cut(strings.TrimSpace(string(out)), "\n")
 	assert.Equal(t, before, after)
 	assert.Empty(t, commandGroups(t, u.group(t, p, "one")))
 }

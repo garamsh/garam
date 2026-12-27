@@ -117,6 +117,14 @@ func (s *service) send(ctx context.Context, r Resource) error {
 	if !runs {
 		return nil
 	}
+	lacks, err := s.engines.LacksModel(ctx, r.Spec.Bot)
+	if err != nil {
+		err = errorx.Wrap(err, "read whether the bot's key allows its model")
+		return errors.Join(err, s.record(ctx, r.ID, nil, err.Error()))
+	}
+	if lacks {
+		return s.record(ctx, r.ID, nil, ReasonModel)
+	}
 	now := s.now()
 	_, sendErr := s.sender.Send(ctx, message.Draft{
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: r.Spec.Bot, Body: r.Instruction,

@@ -38,6 +38,9 @@ type Engines interface {
 	// KeyWorks says whether bot can run on the key it was given: it
 	// allows a model, and as far as the hub knows its value is there.
 	KeyWorks(ctx context.Context, bot string) (bool, error)
+	// LacksModel says whether bot holds a model key that does not allow
+	// the model it is on, which its provider would refuse.
+	LacksModel(ctx context.Context, bot string) (bool, error)
 }
 
 // Service is what the hub does with automations, the resource the page

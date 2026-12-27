@@ -17,6 +17,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/agenthome"
+	"github.com/garamsh/garam/bot/internal/agentserver"
 )
 
 func (s *session) conversation(name string) agenthome.Conversation {
@@ -34,6 +35,7 @@ func (s *session) runConversation(ctx context.Context, task v1alpha1.TaskRequest
 		for _, notice := range end.Notices {
 			emit(notice)
 		}
+		agentserver.Caused(ctx, end.Cause)
 
 		return end.Outcome, end.Reason
 	}

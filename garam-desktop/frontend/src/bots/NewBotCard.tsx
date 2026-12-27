@@ -134,11 +134,14 @@ export function NewBotCard({
     : keysFor(engine?.id, secrets).filter((each) => {
         if (!unkeyed) return true;
         const of = modelsOn(engine, [each]);
-        const has = [model, workerModel || model];
+        const has = [model, workerModel || model].filter(Boolean);
         return !of.named || has.every((one) => of.ids.includes(one));
       });
   const key = keys.find((each) => each.id === pickedKey);
   const { ids: models, named } = modelsOn(engine, key ? [key] : []);
+  // A key that allows one model leaves nothing to choose.
+  const only = named && key && models.length === 1 ? models[0] : "";
+  const chosenModel = model || only;
   const lacksKey =
     !inWorkspace &&
     !keys.length &&
@@ -154,7 +157,7 @@ export function NewBotCard({
           ? t("newBot.needsName")
           : signsInHere && !signsInWorkspace && needsSignIn && !key
             ? t("newBot.needsSignIn")
-            : named && !model
+            : named && !chosenModel
               ? t("newBot.needsModel")
               : undefined;
   const ready = missing === undefined;
@@ -177,7 +180,7 @@ export function NewBotCard({
           size: "",
           sessionFiles: !keepsFiles,
           look: JSON.stringify(look),
-          model,
+          model: chosenModel,
           workerModel,
           workspaceKind: WorkspaceKind.$zero,
         });
@@ -216,7 +219,7 @@ export function NewBotCard({
       <ModelPicker
         id={`${form}-model`}
         models={models}
-        value={model}
+        value={chosenModel}
         unset={
           named
             ? undefined
@@ -297,9 +300,9 @@ export function NewBotCard({
         <ClaudeLogin core={core} choose={setNeedsSignIn} />
       ) : key || named ? (
         <>
-          {(isFree(model) || !key) && (
+          {(isFree(chosenModel) || !key) && (
             <p className="text-sm text-muted-foreground">
-              {isFree(model)
+              {isFree(chosenModel)
                 ? t("model.free")
                 : t("newBot.runsOnKey", { engine: engine!.name })}
             </p>
@@ -385,7 +388,7 @@ export function NewBotCard({
               </label>
               <ModelPicker
                 id={`${form}-workerModel`}
-                models={usableWith(models, model)}
+                models={usableWith(models, chosenModel)}
                 value={workerModel}
                 unset={t("newBot.workerModelSame")}
                 words={words}

@@ -19,6 +19,9 @@ const (
 	ReasonSignedOut    = "signedOut"
 	ReasonOrganization = "organization"
 	ReasonSubscription = "subscription"
+	// ReasonModel is a bot on a model its key does not allow. It is also
+	// the Status.Error of a firing not run for it.
+	ReasonModel = "model"
 	// ReasonChecking is what could not be read.
 	ReasonChecking = "checking"
 )
@@ -407,6 +410,15 @@ func (s *service) fetch(ctx context.Context, o *Outside, request Request) (waits
 		}
 		if !runs {
 			reason = ReasonSubscription
+		}
+	}
+	if reason == "" {
+		lacks, err := s.engines.LacksModel(ctx, r.Spec.Bot)
+		if err != nil {
+			return false, err
+		}
+		if lacks {
+			return true, errors.Join(s.record(ctx, r.ID, nil, ReasonModel), s.waiting(ctx, r.ID, ReasonModel))
 		}
 	}
 	if reason != "" {

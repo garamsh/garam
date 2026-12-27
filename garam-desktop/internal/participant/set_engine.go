@@ -129,7 +129,11 @@ func (s *service) SetModel(ctx context.Context, id, model string) (Participant, 
 		if err != nil {
 			return err
 		}
-		if !runsOn.HasModel(model) {
+		offered, err := s.offers(ctx, runsOn, model)
+		if err != nil {
+			return err
+		}
+		if !offered {
 			return errorx.Wrap(engine.ErrUnknownModel,
 				fmt.Sprintf("engine %q, model %q", p.Harness, model))
 		}

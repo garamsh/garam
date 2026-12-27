@@ -1,14 +1,19 @@
 import { ModelPicker } from "@garam/design/components/model-picker";
 import { isFree, modelLabel } from "@garam/design/lib/models";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { AskDialog } from "../bots/AskDialog";
-import { botModels, usableWith, useModelWords } from "../bots/botModels";
-import type { Secret } from "../core/hub";
+import {
+  botModels,
+  keysOf,
+  usableWith,
+  useModelWords,
+} from "../bots/botModels";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
-import type { Bot, BotSettings, Core, Engine } from "../core/place";
+import { usePolled } from "../lib/usePolled";
+import type { Bot, Core, Engine } from "../core/place";
 
 // The owner of the place's own Bot, the one the app may write.
 const OWN = "cluster";
@@ -20,26 +25,30 @@ const OWN = "cluster";
 export function ModelSetting({
   core,
   bot,
+  called,
   now,
   changed,
   said,
+  lacks,
 }: {
   core: Pick<Core, "readBot" | "engines" | "secrets" | "setModel">;
   bot: Bot;
+  // The name the person sees the bot under, which its id need not be.
+  called: string;
   now: number;
   // The Bot was changed: the list is read again.
   changed: () => void;
   // What the bot runs on in words, shown until its settings are read and
   // where it names no model and offers none.
   said?: string;
+  // Told whether the bot's model is one its key refuses and another can
+  // be chosen here.
+  lacks?: (lacking: boolean) => void;
 }) {
   const t = useT();
   const { name } = bot;
-  const [declared, setDeclared] = useState<BotSettings>();
   const [catalog, setCatalog] = useState<Engine[]>([]);
-  const [secrets, setSecrets] = useState<Secret[]>([]);
   const words = useModelWords();
-  const [unread, setUnread] = useState<string>();
   // The model chosen and not yet confirmed or saved; "" is the
   // engine's own, so unset is undefined.
   const [picked, setPicked] = useState<string>();
@@ -48,29 +57,28 @@ export function ModelSetting({
   const hint = useId();
 
   useEffect(() => {
-    core.readBot(name).then(setDeclared, (error: unknown) => {
-      setUnread(message(error));
-    });
     core.engines().then(setCatalog, () => setCatalog([]));
-    // Unread, the engine's models are offered: the gateway still holds
-    // the key to its own.
-    core.secrets().then(setSecrets, () => setSecrets([]));
-  }, [core, name]);
+  }, [core]);
+  // Read again and again: a key given beside the chat changes both.
+  const read = useCallback(
+    () =>
+      Promise.all([
+        core.readBot(name),
+        // Unread, the engine's models are offered: the gateway still
+        // holds the key to its own.
+        core.secrets().catch(() => []),
+      ]),
+    [core, name],
+  );
+  const { data, failure: unread, refresh } = usePolled(read);
+  const [declared, secrets] = data ?? [undefined, []];
 
   const save = async (model: string) => {
     setSaving(true);
     setFailure(undefined);
     try {
       await core.setModel(name, model);
-      setDeclared(
-        declared && {
-          ...declared,
-          settings: {
-            ...declared.settings,
-            definition: { ...declared.settings.definition, model },
-          },
-        },
-      );
+      refresh();
       setPicked(undefined);
       changed();
     } catch (error) {
@@ -101,6 +109,16 @@ export function ModelSetting({
   const nameOf = (model: string) =>
     model === "" ? own : modelLabel(model).name;
   const hasChoice = writable && ids.length > 0;
+  const lacking =
+    hasChoice &&
+    models.named &&
+    keysOf(engine?.id, secrets, name).length > 0 &&
+    !models.ids.includes(current) &&
+    !isFree(current);
+  useEffect(() => {
+    lacks?.(lacking);
+    return () => lacks?.(false);
+  }, [lacks, lacking]);
   return (
     <>
       {hasChoice ? (
@@ -136,7 +154,7 @@ export function ModelSetting({
         <AskDialog
           bot={bot}
           now={now}
-          title={t("model.askTitle", { name, model: nameOf(picked) })}
+          title={t("model.askTitle", { name: called, model: nameOf(picked) })}
           action={saving ? t("model.changing") : t("model.change")}
           working={saving}
           failure={failure}

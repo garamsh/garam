@@ -236,10 +236,12 @@ func DecisionMaxAgeFromEnvironment(getenv func(string) string) (time.Duration, e
 // NewHub wires the hub over db, whose migrations are applied, and keeps
 // the owner under name unless it is kept.
 func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, error) {
+	secretRepository := secretsqlite.New(db)
 	asking := &lateCards{}
 	cloud := &lateCloud{}
 	participants := participant.Service(cloudParticipants{cloud: cloud, Service: cardedParticipants{
-		Service: participant.NewService(participantsqlite.New(db), participantdaemon.New(parts.Daemon)), cards: asking,
+		Service: participant.NewService(participantsqlite.New(db), participantdaemon.New(parts.Daemon),
+			participant.WithKeyModels(keyModels(secretRepository))), cards: asking,
 	}})
 	cardRepository := asksqlite.New(db)
 	if err := participants.EnsureOwner(ctx, name); err != nil {
@@ -262,7 +264,6 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	decisions := orgpolicy.NewService(platform, registrations, orgpolicysqlite.New(db), parts.Now,
 		orgpolicy.WithMaxAge(parts.DecisionMaxAge))
-	secretRepository := secretsqlite.New(db)
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now,
 		permission.WithOrganizations(decisions), permission.WithRegistrations(registrations),
 		permission.WithIsolation(isolatedBots(parts.Seats)),
@@ -271,7 +272,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			return err == nil && k.Kind == secret.KindModel, err
 		}))
 	applications := &Applications{}
-	runs := engines{Client: parts.Daemon, participants: participants, keys: secretRepository, grants: permissions, gateway: parts.EgressDir}
+	runs := engines{Client: parts.Daemon, participants: participants, keys: secretRepository, grants: permissions, gateway: parts.EgressDir,
+		model: func(ctx context.Context, bot string) (string, error) {
+			d, err := parts.Daemon.Describe(ctx, bot)
+			return d.Settings.Definition.Model, err
+		}}
 	// A request from outside is done by a confined Bot, which what is made
 	// after the messages goes into.
 	requestBots := outsidesqlite.New(db)
@@ -488,7 +493,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		BotComments:      botComments,
 		Connectors:       connected,
 		Skills:           ownKept,
-		Secrets:          secrets,
+		Secrets:          fittedSecrets{Service: secrets, runs: runs},
 		Addresses:        addresses,
 		LLMUsage:         usage,
 		Apps:             apps,

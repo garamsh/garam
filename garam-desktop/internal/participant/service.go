@@ -1,6 +1,11 @@
 package participant
 
-import "context"
+import (
+	"context"
+	"slices"
+
+	"github.com/garamsh/garam/garam-desktop/internal/engine"
+)
 
 // Service is what the hub does with participants.
 type Service interface {
@@ -68,11 +73,35 @@ type service struct {
 	repository Repository
 	bots       Bots
 	turns      turns
+	// keyModels are the models kept keys allow, nil for none.
+	keyModels func(ctx context.Context, harness string) ([]string, error)
+}
+
+// Option changes what NewService makes.
+type Option func(*service)
+
+// WithKeyModels has a Bot be given any model f answers for its engine,
+// beside those the engine's catalog holds.
+func WithKeyModels(f func(ctx context.Context, harness string) ([]string, error)) Option {
+	return func(s *service) { s.keyModels = f }
+}
+
+// offers says whether a Bot on runsOn may be given model.
+func (s *service) offers(ctx context.Context, runsOn engine.Engine, model string) (bool, error) {
+	if runsOn.HasModel(model) || s.keyModels == nil {
+		return runsOn.HasModel(model), nil
+	}
+	allowed, err := s.keyModels(ctx, runsOn.ID)
+	return slices.Contains(allowed, model), err
 }
 
 // NewService returns the Service over repository and bots.
-func NewService(repository Repository, bots Bots) Service {
-	return &service{repository: repository, bots: bots}
+func NewService(repository Repository, bots Bots, options ...Option) Service {
+	s := &service{repository: repository, bots: bots}
+	for _, option := range options {
+		option(s)
+	}
+	return s
 }
 
 func (s *service) List(ctx context.Context) ([]Participant, error) {

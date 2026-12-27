@@ -68,7 +68,8 @@ func asks(t *testing.T, dir, bot, key, standIn, model string) int {
 // The owner keeps a model key, gives it to a bot, and makes it an
 // automation that waits for a request: the gateway knows the bot's
 // stand-in for the key, and a request garam holds for the automation
-// reaches the bot's chat as what came from outside. Taken back, the
+// reaches the bot's chat as what came from outside once the bot is on
+// a model the key allows. Taken back, the
 // key answers no request of the bot's. garam checks a
 // request's signature before it holds it, which is before this story.
 func TestModelKey_GivenToABotItRunsOnItAndARequestReachesItsChat(t *testing.T) {
@@ -109,11 +110,26 @@ func TestModelKey_GivenToABotItRunsOnItAndARequestReachesItsChat(t *testing.T) {
 	_, err = s.hub.Automations.Hook(ctx, made.ID)
 	require.NoError(t, err)
 	garam.waiting = []automation.Request{{ID: "r-1", Automation: made.ID, Event: "push", Body: "three commits", ReceivedAt: time.Now()}}
+	// The bot names no model, which the key does not allow, so the
+	// request waits until one is chosen.
 	waits, err := s.hub.Automations.Fetch(ctx)
+	require.NoError(t, err)
+	require.True(t, waits)
+	kept, err := s.hub.Automations.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, kept, 1)
+	assert.Equal(t, automation.ReasonModel, kept[0].Status.Waiting)
+	chat, err := s.hub.Messages.Conversation(ctx, participant.OwnerID, "mira")
+	require.NoError(t, err)
+	require.Empty(t, chat)
+
+	_, err = s.hub.Participants.SetModel(ctx, "mira", "allowed-model")
+	require.NoError(t, err)
+	waits, err = s.hub.Automations.Fetch(ctx)
 	require.NoError(t, err)
 	require.False(t, waits)
 
-	chat, err := s.hub.Messages.Conversation(ctx, participant.OwnerID, "mira")
+	chat, err = s.hub.Messages.Conversation(ctx, participant.OwnerID, "mira")
 	require.NoError(t, err)
 	require.Len(t, chat, 1)
 	assert.Equal(t, "Say what was pushed.", chat[0].Body)

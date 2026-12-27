@@ -25,6 +25,10 @@ func (o *oneRequest) Put(context.Context, string, string) (string, string, error
 	return "https://garam.test/v1/webhooks/0f", "the-signing-secret", nil
 }
 
+func (o *oneRequest) Hooks(context.Context) (map[string]automation.Hook, error) {
+	return nil, nil
+}
+
 func (o *oneRequest) Requests(context.Context) ([]automation.Request, error) { return o.waiting, nil }
 
 func (o *oneRequest) Take(context.Context, string) error {

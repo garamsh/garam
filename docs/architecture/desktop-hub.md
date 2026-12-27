@@ -533,7 +533,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   back where the bot did not hold the secret before (`GiveWhole`), so
   that no grant said to have failed takes effect later. A new key is
   given before the one it replaces is taken back, and nothing changes
-  what a bot runs on by itself. No route gives a bot the value: the hub
+  what a bot runs on by itself. A model key
+  given to a bot puts it on the one model the key allows, where it
+  allows one and the bot's engine takes its provider. Where the key
+  allows more and the bot's model is none of them, its chat sends
+  nothing until one is chosen, and no automation runs: the
+  automation's row says why. A task the provider refused the key of
+  ends with the reason `keyRefused` in place of the engine's words,
+  and its chat offers the bot's settings. No route gives a bot the value: the hub
   keeps no environment variable and gives a daemon's message none
   (ADR-0324), so a bot holds the stand-in the egress gateway swaps, or
   sends through the hub. A secret of another kind reaches no bot: `Add`,

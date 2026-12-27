@@ -92,6 +92,9 @@ type Repository interface {
 	Running(ctx context.Context, bot string) (Task, bool, error)
 	// Wakes counts the wakes of chain.
 	Wakes(ctx context.Context, chain string) (int, error)
+	// BegunOutside answers whether chain holds a request that came from
+	// outside.
+	BegunOutside(ctx context.Context, chain string) (bool, error)
 
 	// Ask keeps r, unless one for the same grant is open.
 	Ask(ctx context.Context, r Request) error

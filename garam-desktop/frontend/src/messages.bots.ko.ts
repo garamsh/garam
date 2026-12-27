@@ -44,7 +44,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botPermissions.pick": "허용할 대상",
   "botPermissions.allow": "허용",
   "botPermissions.mailOnly":
-    "메시지만: 봇은 다른 봇과 채팅하거나 깨우지 않습니다.",
+    "봇은 다른 봇과 채팅하거나 깨우지 않습니다. 내 봇끼리의 메시지는 허용이 필요 없고, 이 허용은 태스크와 멘션에 쓰입니다.",
   "botPermissions.limits":
     "이 한도는 허용 여부와 상관없이 모두에게 적용됩니다: 시간당 메시지 {mails}개, 깨우기 연쇄 깊이 {depth}, 연쇄당 깨우기 {wakes}회.",
   "botPermissions.hosts": "닿을 수 있는 사이트",

@@ -43,7 +43,7 @@ export const botsEn = {
   "botPermissions.pick": "Who to allow",
   "botPermissions.allow": "Allow",
   "botPermissions.mailOnly":
-    "Messages only: a bot never chats with or wakes another bot.",
+    "A bot never chats with or wakes another bot. Your own bots’ messages need no allow; this covers their tasks and mentions.",
   "botPermissions.limits":
     "These limits apply to everyone, allowed or not: {mails} messages an hour, wake chains {depth} deep, {wakes} wakes a chain.",
   "botPermissions.hosts": "Sites it may reach",

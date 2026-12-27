@@ -5,7 +5,9 @@
 > and ADR-0446; decisions 8 and 15 amended by
 > [ADR-0451](./0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
 > (who may ask a bot that runs without isolation, and the press that
-> starts a marked request there)
+> starts a marked request there); decision 6's sentence on the hold
+> amended by
+> [ADR-0453](./0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)
 > Date: 2026-12-27
 
 ## Contents

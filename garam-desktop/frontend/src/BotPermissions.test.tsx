@@ -110,7 +110,7 @@ test("says a bot is allowed messages only, under the PC-wide limits", async () =
   render(<BotPermissions core={core} bot={bot} changed={vi.fn()} />);
 
   expect(
-    await screen.findByText(/a bot never chats with or wakes another bot/),
+    await screen.findByText(/A bot never chats with or wakes another bot/),
   ).toBeTruthy();
   expect(
     screen.getByText(/7 messages an hour, wake chains 2 deep, 3 wakes/),

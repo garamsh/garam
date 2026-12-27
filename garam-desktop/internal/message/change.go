@@ -15,6 +15,9 @@ const (
 // Change is the latest change of one thing, with the thing as it now
 // stands. A thing changed again moves to a higher number.
 type Change struct {
+	// Number is one sequence over every chat. A host does not send it to
+	// a device as it is, since the gaps would show the changes the device
+	// is not served: it maps it to a number of the device's own.
 	Number int64
 	Kind   ChangeKind
 	// ID is the message's ID, the work's message, the card's ID, or,
@@ -23,6 +26,9 @@ type Change struct {
 	// Gone says the thing is no longer part of a chat: a reader that
 	// holds it drops it.
 	Gone bool
+	// Sides are the IDs of the two sides of the chat the thing is in,
+	// the lesser first. A thing gone keeps them.
+	Sides [2]string
 
 	// Message, Chat and Work are the thing by its Kind, nil where Gone.
 	// A card is read by its ID where cards are kept.
@@ -49,7 +55,9 @@ type ChatSettings struct {
 // PlacedEntry is an entry of a chat with where it stands in it.
 type PlacedEntry struct {
 	Entry
-	// Place orders the entries of a chat: the higher, the later.
+	// Place orders the entries of a chat: the higher, the later. The
+	// place of a deleted entry may be given to a later one, so an entry
+	// is told by its ID.
 	Place int64
 	// Read says the recipient has read it.
 	Read bool

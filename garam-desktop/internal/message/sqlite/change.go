@@ -5,14 +5,26 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
 // Changes answers the changes after the number after, at most limit, in
 // the order of their numbers.
-func (r *Repository) Changes(ctx context.Context, after int64, limit int) (page message.ChangePage, err error) {
-	page.Changes, err = r.numbered(ctx, after, limit+1)
+func (r *Repository) Changes(ctx context.Context, after int64, limit int) (message.ChangePage, error) {
+	return r.changes(ctx, limit, "number > ?", after)
+}
+
+// ChatChanges is Changes of the chat between a and b alone.
+func (r *Repository) ChatChanges(ctx context.Context, a, b string, after int64, limit int) (message.ChangePage, error) {
+	return r.changes(ctx, limit, "side_a = min(?1, ?2) AND side_b = max(?1, ?2) AND number > ?3", a, b, after)
+}
+
+// changes answers the first limit changes where holds.
+func (r *Repository) changes(ctx context.Context, limit int, where string, args ...any) (page message.ChangePage, err error) {
+	// One more than a page tells whether there are more.
+	page.Changes, err = r.numbered(ctx, limit+1, where, args...)
 	if err != nil {
 		return message.ChangePage{}, fmt.Errorf("read the changes: %w", err)
 	}
@@ -25,19 +37,20 @@ func (r *Repository) Changes(ctx context.Context, after int64, limit int) (page 
 	return page, nil
 }
 
-// numbered answers the changes after after without their things. Its
+// numbered answers the changes where holds without their things. Its
 // rows are closed before the things are read: the database has one
 // connection.
-func (r *Repository) numbered(ctx context.Context, after int64, limit int) (all []message.Change, err error) {
+func (r *Repository) numbered(ctx context.Context, limit int, where string, args ...any) (all []message.Change, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT number, kind, item, gone FROM changes WHERE number > ? ORDER BY number LIMIT ?", after, limit)
+		"SELECT number, kind, item, gone, side_a, side_b FROM changes WHERE "+where+
+			" ORDER BY number LIMIT "+strconv.Itoa(limit), args...)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var c message.Change
-		if err := rows.Scan(&c.Number, &c.Kind, &c.ID, &c.Gone); err != nil {
+		if err := rows.Scan(&c.Number, &c.Kind, &c.ID, &c.Gone, &c.Sides[0], &c.Sides[1]); err != nil {
 			return nil, err
 		}
 		all = append(all, c)

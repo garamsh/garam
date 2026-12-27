@@ -138,6 +138,9 @@ func TestRepositoryChanges_NumbersEveryChangeOfAChat(t *testing.T) {
 		var changes []message.Change
 		changes, last = after(t, r, last)
 		assert.ElementsMatch(t, step.want, named(changes), step.name)
+		for _, c := range changes {
+			assert.Equal(t, [2]string{"mira", "owner"}, c.Sides, step.name)
+		}
 	}
 }
 
@@ -216,4 +219,59 @@ func TestRepositoryHistory_ReadsAChatBackFiftyAtATime(t *testing.T) {
 	assert.Equal(t, []string{"m020", "m069"}, []string{ids[1][0], ids[1][49]})
 	require.Len(t, ids[2], 20)
 	assert.Equal(t, []string{"m000", "m019"}, []string{ids[2][0], ids[2][19]})
+}
+
+func TestRepositoryChanges_HoldsWhatIsDeletedBetweenTwoPages(t *testing.T) {
+	_, r := openHub(t)
+	ctx := t.Context()
+	require.NoError(t, r.Add(ctx, chat("m1", "owner", "mira"), ""))
+	require.NoError(t, r.Add(ctx, chat("m2", "mira", "owner"), ""))
+	first, err := r.Changes(ctx, 0, 1)
+	require.NoError(t, err)
+
+	require.NoError(t, r.DeleteMessages(ctx, []string{"m1", "m2"}))
+	rest, last := after(t, r, first.Changes[0].Number)
+
+	assert.Equal(t, []string{"message m1"}, named(first.Changes))
+	assert.ElementsMatch(t, []string{"message m1 gone", "message m2 gone"}, named(rest))
+	assert.Greater(t, last, first.Changes[0].Number)
+}
+
+func TestRepositoryChanges_NeverGivesANumberAgain(t *testing.T) {
+	db, r := openHub(t)
+	ctx := t.Context()
+	require.NoError(t, r.Add(ctx, chat("m1", "owner", "mira"), ""))
+	_, last := after(t, r, 0)
+	_, err := db.ExecContext(ctx, "DELETE FROM changes WHERE number = ?", last)
+	require.NoError(t, err)
+
+	require.NoError(t, r.Add(ctx, chat("m2", "owner", "mira"), ""))
+	changes, _ := after(t, r, 0)
+
+	require.Equal(t, []string{"message m2"}, named(changes))
+	assert.Greater(t, changes[0].Number, last)
+}
+
+func TestRepositoryChatChanges_ReadsOneChatAlone(t *testing.T) {
+	db, r := openHub(t)
+	ctx := t.Context()
+	_, err := db.ExecContext(ctx, `INSERT INTO participants (id, kind, name, role) VALUES ('noa', 'bot', 'noa', 'x')`)
+	require.NoError(t, err)
+	require.NoError(t, r.Add(ctx, chat("m1", "owner", "mira"), "mira"))
+	require.NoError(t, r.Add(ctx, chat("n1", "owner", "noa"), "noa"))
+	name := "Sums"
+	require.NoError(t, r.SetChat(ctx, "noa", message.ChatChange{Name: &name}))
+	require.NoError(t, r.DeleteMessages(ctx, []string{"m1"}))
+
+	first, err := r.ChatChanges(ctx, "owner", "mira", 0, 1)
+	require.NoError(t, err)
+	rest, err := r.ChatChanges(ctx, "mira", "owner", first.Changes[0].Number, 10)
+	require.NoError(t, err)
+
+	assert.True(t, first.More)
+	assert.False(t, rest.More)
+	assert.ElementsMatch(t, []string{"work m1 gone", "message m1 gone"}, named(append(first.Changes, rest.Changes...)))
+	other, err := r.ChatChanges(ctx, "noa", "owner", 0, 10)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"work n1", "message n1", "chat noa"}, named(other.Changes))
 }

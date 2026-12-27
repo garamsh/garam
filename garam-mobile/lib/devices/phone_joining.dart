@@ -1,0 +1,50 @@
+/// What joining a list asks of this phone's own system: its keys and a
+/// clock that runs while it sleeps (specs/remote-devices §6).
+library;
+
+import 'package:flutter/services.dart';
+import 'package:garam_remote/garam_remote.dart';
+
+import 'joining.dart';
+import 'phone_keys.dart';
+
+class PhoneJoiningKeys implements JoiningKeys {
+  const PhoneJoiningKeys();
+
+  @override
+  Future<NewKeys> make(String account) async {
+    final keys = PhoneKeys(account);
+    await keys.begin();
+    return (
+      identity: await keys.identity(),
+      // Only a signature asks for the person, so there is no reason to
+      // show.
+      approval: (await keys.approval('')).publicKey,
+      receiving: (await keys.receiving(1)).publicKey,
+    );
+  }
+
+  @override
+  Future<Uint8List?> identity(String account) async {
+    try {
+      return (await PhoneKeys(account).identity()).publicKey;
+    } on KeyRefused catch (refused) {
+      if (refused.why != KeyRefusal.gone) rethrow;
+      return null;
+    }
+  }
+
+  @override
+  Future<void> destroy(String account) => PhoneKeys(account).destroy();
+}
+
+const clockChannel = MethodChannel('sh.garam.mobile/clock');
+
+/// The phone's two clocks now. The one since it started counts its sleep,
+/// which Dart's own does not (MainActivity.kt, AppDelegate.swift).
+Future<Moment> phoneMoment() async => Moment(
+  wall: DateTime.now().millisecondsSinceEpoch,
+  running: Duration(
+    milliseconds: (await clockChannel.invokeMethod<int>('running'))!,
+  ),
+);

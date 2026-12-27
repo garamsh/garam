@@ -4,5 +4,7 @@
 -- what the hour counts it by.
 CREATE TABLE queued_letters (
     message     TEXT PRIMARY KEY REFERENCES messages (id) ON DELETE CASCADE,
-    released_at INTEGER
+    released_at INTEGER,
+    -- Set where the hub refused it, which is not the owner's refusal.
+    dropped     INTEGER NOT NULL DEFAULT 0
 );

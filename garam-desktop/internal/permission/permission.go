@@ -58,6 +58,9 @@ const (
 // About is the context of an action. Its zero value is an action that
 // answers no message and starts a wake chain.
 type About struct {
+	// Waited says the asker keeps what it asks about and asks again, so
+	// what cannot be known now is waited for and not put to the owner.
+	Waited bool
 	// RepliedTo is the message answered.
 	RepliedTo string
 	// Chain is the wake chain a chat, a mail or a wake is in.

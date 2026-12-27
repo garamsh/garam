@@ -210,6 +210,11 @@ type Repository interface {
 	// Queued answers the letters that wait for their sender's hour, the
 	// oldest first.
 	Queued(ctx context.Context) ([]Message, error)
+	// Queues reports whether a letter of sender's still waits.
+	Queues(ctx context.Context, sender string) (bool, error)
+	// DropQueued refuses a letter that waits, as the hub and not the
+	// owner: it says nothing of what the owner allows.
+	DropQueued(ctx context.Context, id string, at time.Time) error
 	// SendQueued sends a letter that waits, and keeps at as when.
 	SendQueued(ctx context.Context, id string, at time.Time) error
 	// Unqueue ends a letter's waiting for the hour and leaves it held,

@@ -22,34 +22,40 @@ func (s *service) sendWaiting(ctx context.Context) error {
 		return err
 	}
 	var failed []error
+	// A sender's later letter goes behind one of theirs that waits on.
+	held := map[string]bool{}
 	for _, m := range waiting {
-		if err := s.sendOne(ctx, m); err != nil {
+		if held[m.Sender] {
+			continue
+		}
+		waits, err := s.sendOne(ctx, m)
+		held[m.Sender] = waits || err != nil
+		if err != nil {
 			failed = append(failed, errorx.Wrap(err, fmt.Sprintf("send the letter %s that waited", m.ID)))
 		}
 	}
 	return errors.Join(failed...)
 }
 
-func (s *service) sendOne(ctx context.Context, m Message) error {
+// sendOne sends m, or ends its wait some other way, and answers whether
+// it waits on.
+func (s *service) sendOne(ctx context.Context, m Message) (waits bool, err error) {
 	about, err := s.about(ctx, m)
 	if err != nil {
-		return err
+		return false, err
 	}
+	about.Waited = true
 	answer, err := s.permission.Check(ctx, m.Sender, permission.ActionMailSend, m.Recipient, about)
 	if err != nil {
-		return err
+		return false, err
 	}
 	switch answer {
 	case permission.AnswerAllow:
-		return s.repository.SendQueued(ctx, m.ID, s.now())
+		return false, s.repository.SendQueued(ctx, m.ID, s.now())
 	case permission.AnswerNeedsGrant:
-		return s.repository.Unqueue(ctx, m.ID, s.now())
+		return false, s.repository.Unqueue(ctx, m.ID, s.now())
 	case permission.AnswerWait:
-		return nil
+		return true, nil
 	}
-	if err := s.repository.Unqueue(ctx, m.ID, s.now()); err != nil {
-		return err
-	}
-	_, err = s.repository.Refuse(ctx, m.ID)
-	return err
+	return false, s.repository.DropQueued(ctx, m.ID, s.now())
 }

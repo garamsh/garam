@@ -3,6 +3,8 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
 
 import { Permissions } from "./Permissions";
+import { Settings } from "./Settings";
+import { stubCore } from "./stubCore";
 import { forgetReads } from "./useRead";
 
 afterEach(cleanup);
@@ -77,6 +79,43 @@ describe("the permissions screen come back to", () => {
     expect(screen.queryByText(rule.name)).toBeNull();
     shown.unmount();
     render(drawn(silent));
+
+    expect(screen.queryByText(rule.name)).toBeNull();
+  });
+
+  test("shows nothing of it under another organization", async () => {
+    let asked = 0;
+    const core = stubCore({
+      policies: () => (asked++ ? never() : (Promise.resolve([rule]) as never)),
+      checkPermissions: async () => [],
+    });
+    const settings = (id: string) => (
+      <HeldFor account="ann">
+        <Settings
+          core={core}
+          section="permissions"
+          show={() => {}}
+          changed={() => {}}
+          org={{ id, name: id, joinedAt: "", registered: [] }}
+          role={{ role: "admin" }}
+          finding={false}
+          retry={() => {}}
+          setFinding={() => {}}
+          openPage={() => {}}
+          account={{
+            signedIn: true,
+            signIn: () => {},
+            signOut: () => {},
+            rename: async () => {},
+          }}
+        />
+      </HeldFor>
+    );
+    const shown = render(settings("acme"));
+    await screen.findByText(rule.name);
+
+    shown.rerender(settings("other"));
+    await act(async () => {});
 
     expect(screen.queryByText(rule.name)).toBeNull();
   });

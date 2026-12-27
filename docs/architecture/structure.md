@@ -111,6 +111,9 @@ edges no workspace file declares.
     `specs/remote-devices/`, held to its test vectors, which that
     folder also gives as a Go module for tests alone
     ([ADR-0459](./adr/0459-what-an-owners-devices-exchange-is-fixed-in-a-public-spec-as-one-form-of-json-that-gives-the-same-bytes-in-every-language.md));
+  - `lib/remote-ts/`, the same format for an approved browser, the
+    viewer's part alone
+    ([ADR-0467](./adr/0467-the-approved-browsers-format-is-a-typescript-package-of-its-own-that-holds-the-viewers-part-alone-and-loads-no-library.md));
   - `lib/session/`, the person's session with garam-server: the
     credentials file, the device grant, the authorization code with
     PKCE the desktop app signs in by (ADR-0340) and the refresh, which

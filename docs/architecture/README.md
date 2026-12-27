@@ -3327,3 +3327,8 @@ ADRs:
   — sign-up asks the address, password and name together, with a box for
   the age and one for the terms, and then the code alone; supersedes 0421
   in part; accepted, not built
+- [0467](./adr/0467-the-approved-browsers-format-is-a-typescript-package-of-its-own-that-holds-the-viewers-part-alone-and-loads-no-library.md)
+  — the browser's form of `specs/remote-devices/` is the package
+  `lib/remote-ts/`, which holds the viewer's part alone, loads no
+  library and runs every vector a viewer can be given; accepted, built
+  in part

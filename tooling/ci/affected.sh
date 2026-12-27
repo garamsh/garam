@@ -184,7 +184,7 @@ sensitive() {
 	# does it.
 	garam-mobile/remote/lib/* | garam-mobile/remote/device/* | garam-mobile/remote/pubspec.yaml | garam-mobile/pubspec.lock) return 0 ;;
 	# What the owner's devices say to each other, and the keys they say it by.
-	lib/remote/* | */internal/remote/* | */internal/app/remote*) return 0 ;;
+	lib/remote/* | lib/remote-ts/src/* | */internal/remote/* | */internal/app/remote*) return 0 ;;
 	# Isolation.
 	*sandbox* | *isolat* | *egress* | *sluice* | *apparmor* | *capab* | *dockerfile*) return 0 ;;
 	*workspace* | *hostnet* | *harnessproxy* | *adapter* | bot/operator/*) return 0 ;;

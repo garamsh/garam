@@ -130,6 +130,7 @@ updates:
           - "*"
     allow:
       - dependency-name: "github.com/oapi-codegen/oapi-codegen/v2"
+      - dependency-name: "github.com/loeffel-io/ls-lint/v2"
       - dependency-name: "github.com/rhysd/actionlint"
       - dependency-name: "golang.org/x/tools"
       - dependency-name: "mvdan.cc/sh/v3"

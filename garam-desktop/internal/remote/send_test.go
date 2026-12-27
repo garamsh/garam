@@ -443,44 +443,46 @@ func TestSend_CountsWhatWasApproved(t *testing.T) {
 }
 
 func TestSend_OfABrowserIsToldOfOnPhonesToo(t *testing.T) {
-	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		phone, second := view(t, g, a, format.KindPhone), view(t, g, a, format.KindPhone)
-		a.hub.holds("mira", "one")
-		a.hub.set(func() { a.hub.cards[0].Text = "Text of one" + strings.Repeat(" more", 200) })
-		a.notes.err = errors.New("no screen")
-		phone.hears()
-		second.hears()
-		card := v.views().Entries[0]
-		answer := v.answerTo(v.opensSend(card), format.ButtonAllowOnce)
-		v.numbers[format.ClassLive]++
-		v.give(v.seal(format.ClassLive, v.numbers[format.ClassLive], v.word(format.SaySendAnswer, answer)))
+	for _, hidden := range []string{"mira", "noah"} {
+		withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
+			phone, second := view(t, g, a, format.KindPhone), view(t, g, a, format.KindPhone)
+			a.hub.holds("mira", "one")
+			a.hub.set(func() { a.hub.cards[0].Text = "Text of one" + strings.Repeat(" more", 200) })
+			a.notes.err = errors.New("no screen")
+			phone.hears()
+			second.hears()
+			card := v.views().Entries[0]
+			answer := v.answerTo(v.opensSend(card), format.ButtonAllowOnce)
+			v.numbers[format.ClassLive]++
+			v.give(v.seal(format.ClassLive, v.numbers[format.ClassLive], v.word(format.SaySendAnswer, answer)))
 
-		of := func(words []format.Word) (all []format.NewsData) {
-			for _, w := range words {
-				if w.Name == format.SayNews {
-					all = append(all, read[format.NewsData](t, w))
+			of := func(words []format.Word) (all []format.NewsData) {
+				for _, w := range words {
+					if w.Name == format.SayNews {
+						all = append(all, read[format.NewsData](t, w))
+					}
 				}
+				return all
 			}
-			return all
-		}
-		told := of(phone.hears())
-		require.Len(t, told, 1)
-		assert.Equal(t, "browser", told[0].About)
-		assert.Equal(t, v.ID(), *told[0].Device)
-		assert.Equal(t, "Mira", told[0].Name)
-		assert.Equal(t, card.ID, told[0].Entry.ID)
-		assert.Equal(t, remote.EntryAnswered, told[0].Entry.State)
-		assert.LessOrEqual(t, len(told[0].Entry.Text), 300)
-		assert.NotZero(t, told[0].Entry.TextBytes)
-		assert.Contains(t, g.woke(), phone.ID())
-		assert.Len(t, of(second.hears()), 1)
-		assert.Empty(t, of(v.hears()), "the browser did it")
-		assert.Len(t, a.hub.presses(), 1, "it went, though the PC has no screen")
+			told := of(phone.hears())
+			require.Len(t, told, 1)
+			assert.Equal(t, "browser", told[0].About)
+			assert.Equal(t, v.ID(), *told[0].Device)
+			assert.Equal(t, "Mira", told[0].Name)
+			assert.Equal(t, card.ID, told[0].Entry.ID)
+			assert.Equal(t, remote.EntryAnswered, told[0].Entry.State)
+			assert.LessOrEqual(t, len(told[0].Entry.Text), 300)
+			assert.NotZero(t, told[0].Entry.TextBytes)
+			assert.Contains(t, g.woke(), phone.ID())
+			assert.Len(t, of(second.hears()), 1)
+			assert.Empty(t, of(v.hears()), "the browser did it")
+			assert.Len(t, a.hub.presses(), 1, "it went, though the PC has no screen")
 
-		a.hub.hide("mira", true)
-		v.views()
-		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_outbox WHERE data LIKE '%Text of one%'"), "the news goes with the bot")
-	})
+			a.hub.hide(hidden, true)
+			v.views()
+			assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_outbox WHERE data LIKE '%Text of one%'"), "the news goes with each bot it names")
+		})
+	}
 }
 
 // A browser without a passkey sees the card and approves nothing, and one

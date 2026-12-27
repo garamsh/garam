@@ -252,7 +252,7 @@ func (s *service) tellOfSend(ctx context.Context, h *heard, v served, card entry
 	}
 	if err := s.tellPhones(ctx, h.d, format.NewsData{
 		About: "browser", Device: &browser, Bot: entry.Bot, Name: conceal(bot), Chat: entry.Chat, Entry: &entry, At: h.took.Now,
-	}); err != nil {
+	}, card.of.Also); err != nil {
 		s.log.WarnContext(ctx, "the phones were not told of a send that a browser approved", "err", err)
 	}
 }

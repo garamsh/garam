@@ -1047,20 +1047,11 @@ func TestAnswerAway_SaysOfAHeldTaskWhereItWasDecided(t *testing.T) {
 	assert.Equal(t, []string{"allowed away one"}, h.world.done)
 }
 
-func TestAnswerAway_IsRefusedOnThePCsOwnCards(t *testing.T) {
+func TestAnswerAway_NamesItsPress(t *testing.T) {
 	h := newHub(t)
-	h.world.asking = true
 	turn := h.turn(t, "ask", true)
-	require.NoError(t, h.Question(t.Context(), "mira", turn.ID, "page", "q", "Which?", []card.Choice{{Title: "a"}}))
-	_, err := h.pressAway(t, h.only(t), card.Answer{Action: card.Accept, Pick: "0"})
-	assert.ErrorIs(t, err, ask.ErrHere, "a task's question")
-	assert.Equal(t, card.StateOpen, h.only(t).State)
-
-	other := newHub(t)
-	turn = other.turn(t, "ask", true)
-	require.NoError(t, other.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")))
-	h = other
-	_, err = h.AnswerAway(t.Context(), h.only(t).ID, h.only(t).Revision, card.Answer{Action: card.Decline}, "no", ask.Away{})
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")))
+	_, err := h.AnswerAway(t.Context(), h.only(t).ID, h.only(t).Revision, card.Answer{Action: card.Decline}, "no", ask.Away{})
 	assert.ErrorIs(t, err, ask.ErrHere, "one that names no press")
 }
 

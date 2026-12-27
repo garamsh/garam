@@ -1,10 +1,10 @@
 import { ModelPicker } from "@garam/design/components/model-picker";
-import { modelLabel } from "@garam/design/lib/models";
+import { isFree, modelLabel } from "@garam/design/lib/models";
 import { useEffect, useId, useState } from "react";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { AskDialog } from "./AskDialog";
-import { botModels, useModelWords } from "./botModels";
+import { botModels, usableWith, useModelWords } from "./botModels";
 import type { Secret } from "./hub";
 import { useT } from "./i18n";
 import { message } from "./message";
@@ -85,6 +85,14 @@ export function ModelSetting({
   );
   const current = declared?.settings.definition.model ?? "";
   const models = botModels(engine, secrets, name);
+  // A free model is not said to be gone where opencode has not said which
+  // it has.
+  const unsure =
+    isFree(current) && !engine?.keylessKnown && !models.ids.includes(current);
+  const ids = usableWith(
+    unsure ? [...models.ids, current] : models.ids,
+    declared?.settings.definition.workerModel ?? "",
+  );
   const writable =
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
   const own = t("model.engineOwn", {
@@ -92,7 +100,7 @@ export function ModelSetting({
   });
   const nameOf = (model: string) =>
     model === "" ? own : modelLabel(model).name;
-  const hasChoice = writable && models.ids.length > 0;
+  const hasChoice = writable && ids.length > 0;
   return (
     <>
       {hasChoice ? (
@@ -104,7 +112,7 @@ export function ModelSetting({
             quiet
             aria-label={t("model.label")}
             aria-describedby={hint}
-            models={models.ids}
+            models={ids}
             value={current}
             was={current}
             unset={models.named ? undefined : own}
@@ -136,6 +144,7 @@ export function ModelSetting({
           close={() => setPicked(undefined)}
         >
           <p className="text-sm">{t("model.askBody")}</p>
+          {isFree(picked) && <p className="text-sm">{t("model.free")}</p>}
         </AskDialog>
       )}
     </>

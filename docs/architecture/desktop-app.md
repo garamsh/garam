@@ -894,9 +894,13 @@ the daemon's message as its sentence.
 On the first-run card, a place that keeps Claude accounts makes "Sign in
 with another account" add one (`new`) beside this PC's login instead of
 replacing it. An opencode bot is given no login and runs on a model key
-alone (bot ADR 0138). The card says so and has its model chosen before
-the bot is made; a bot given a key is offered the models that key
-allows, as `provider/model`. Under a message to one that has no model
+alone, or on a free model of opencode's, which needs none (bot ADR 0138).
+The card says so and has its model chosen before the bot is made, from a
+list and never typed; a bot given a key is offered the models that key
+allows, as `provider/model`, and the free ones. A free model is said to
+be one whose provider may use what is said with it. The model of a bot's
+tasks is offered of the same sort as the bot's own, since a bot reaches
+either. Under a message to one that has no model
 or no key, the chat says to choose the model and give its key. For an
 engine the owner signs in to with its own command, the card names that
 command. The app hands the daemon no login: Claude Code and Codex

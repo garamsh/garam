@@ -21,6 +21,7 @@ It changes [ADR 0109](./0109-an-engine-account-has-one-login-folder-on-the-pc-an
 ## Consequences
 
 - An opencode subscription is of no use to a bot.
+- The desktop offers the models of `opencode/` that opencode itself lists when it is given no key. It offers none that runs on the computer, since a Bot in a sandbox reaches no port of the PC.
 - A model of `opencode/` that is not free is not told apart from one that is. A bot on it starts, and fails with what opencode says of it.
 - Developer mode has no sandbox, and shows a bot the files of the person's account (ADR 0109 decision 20 keeps a bot out of it where its declaration says so).
 - Keys are given for Anthropic's and OpenAI's models alone, so a bot on another provider's model waits.

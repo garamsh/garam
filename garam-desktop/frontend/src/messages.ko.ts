@@ -142,7 +142,7 @@ export const ko: Record<Word, string> = {
     "이 봇은 이 PC의 {engine} 계정으로 일합니다. 아직 로그인하지 않았다면 설정의 AI 계정에서 로그인하세요.",
   "newBot.openAccounts": "AI 계정 열기",
   "newBot.runsOnKey":
-    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. 모델을 고른 뒤 설정의 비밀 값에서 그 모델의 키를 봇에게 주세요.",
+    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. 모델을 고른 뒤 설정의 비밀 값에서 그 모델의 키를 봇에게 주세요. opencode의 무료 모델은 키가 없어도 됩니다.",
   "newBot.engineLogin":
     "이 봇은 직접 쓰실 때와 같은 이 PC의 {engine} 로그인을 씁니다. 아직 로그인하지 않았다면 이 PC에서 “{command}”를 실행하세요.",
   "settings.permissions": "권한",

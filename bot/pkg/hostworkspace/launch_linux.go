@@ -118,7 +118,10 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits,
 	}
 	launch.Argv, launch.Options = p.bubblewrap.of(release).unseen(sb, optionsFD)
 	if p.grouped(spec, release) {
-		launch.Groups = &runnerGroups{Conversation: limits.Conversation, Command: limits.Command.Memory, CommandCPUs: limits.Command.CPUs}
+		launch.Groups = &runnerGroups{
+			Conversation: limits.Conversation, Command: limits.Command.Memory, CommandCPUs: limits.Command.CPUs,
+			Big: limits.Big.Memory, BigCPUs: limits.Big.CPUs, Room: hostText(p.cfg.Room),
+		}
 		// What the sandbox is shown, whether or not its runner listens
 		// there.
 		if err := os.MkdirAll(filepath.Join(p.cfg.runnerDir(name), moveDirName), 0o700); err != nil {

@@ -342,6 +342,12 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	cfg = limitBots(ctx, cfg)
 	if cfg.sandbox.limits != nil {
 		go cfg.sandbox.limits.follow(ctx)
+		room := filepath.Join(cfg.sandbox.runtimeDir, roomSocket)
+		if err := cfg.sandbox.limits.serveRoom(ctx, room); err != nil {
+			cfg.options.Logger.Warn("the bots' commands wait for no room", "error", err)
+		} else {
+			cfg.sandbox.room = room
+		}
 	}
 	cfg.progress()
 	svc, err := daemon.NewService(cfg.options)

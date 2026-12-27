@@ -137,7 +137,9 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 		s.shell = true
 		s.binds = append(s.binds, "--ro-bind", filepath.Join(p.cfg.runnerDir(name), moveDirName), guest.MoveDir)
 		s.stage = append(s.stage, "--socket-dir", guest.MoveDir)
-		s.env = slices.Insert(s.env, 1, map[string]string{shellPrefixVariable: guest.ShellPath})
+		s.env = slices.Insert(s.env, 1, map[string]string{
+			shellPrefixVariable: guest.ShellPath, "PATH": guest.BigDir + ":" + workspacePath,
+		})
 	}
 	if err := p.loginMounts(&s, spec, l); err != nil {
 		s.err = err

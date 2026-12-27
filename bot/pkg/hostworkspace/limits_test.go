@@ -13,18 +13,21 @@ func TestPCLimits_TheNumbersOfEachSizeOfPC(t *testing.T) {
 		pc       uint64
 		all, bot uint64
 		command  uint64
+		big      uint64
+		reserve  uint64
 	}{
-		{pc: 8 * gib, all: 4 * gib, bot: 4 * gib, command: 3 * gib},
-		{pc: 16 * gib, all: 8 * gib, bot: 8 * gib, command: 3 * gib},
-		{pc: 32 * gib, all: 16 * gib, bot: 8 * gib, command: 3 * gib},
-		{pc: 64 * gib, all: 32 * gib, bot: 8 * gib, command: 3 * gib},
-		{pc: 4 * gib, all: 2 * gib, bot: 2 * gib, command: 2 * gib},
+		{pc: 8 * gib, all: 4 * gib, bot: 4 * gib, command: 3 * gib, big: 4 * gib, reserve: gib},
+		{pc: 16 * gib, all: 8 * gib, bot: 8 * gib, command: 3 * gib, big: 8 * gib, reserve: 2 * gib},
+		{pc: 32 * gib, all: 16 * gib, bot: 8 * gib, command: 3 * gib, big: 8 * gib, reserve: 4 * gib},
+		{pc: 64 * gib, all: 32 * gib, bot: 8 * gib, command: 3 * gib, big: 8 * gib, reserve: 4 * gib},
+		{pc: 4 * gib, all: 2 * gib, bot: 2 * gib, command: 2 * gib, big: 2 * gib, reserve: gib / 2},
 	} {
 		got := PCLimits(test.pc, 12)
 
 		assert.Equal(t, Limits{
 			All: test.all, Bot: Bound{Memory: test.bot, CPUs: 4},
 			Conversation: gib, Command: Bound{Memory: test.command, CPUs: 2},
+			Big: Bound{Memory: test.big, CPUs: 4}, Reserve: test.reserve,
 		}, got, "a PC of %d GiB", test.pc/gib)
 	}
 }
@@ -47,6 +50,7 @@ func TestLimitsOf_WhatABotStatesLowersItsNumbersAndRaisesNone(t *testing.T) {
 	assert.Equal(t, Limits{
 		All: 16 * gib, Bot: Bound{Memory: 2 * gib, CPUs: 1},
 		Conversation: gib, Command: Bound{Memory: 2 * gib, CPUs: 1},
+		Big: Bound{Memory: 2 * gib, CPUs: 1}, Reserve: 4 * gib,
 	}, got)
 }
 

@@ -1,6 +1,10 @@
 package hostworkspace
 
-import "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+import (
+	"strconv"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+)
 
 const gib uint64 = 1 << 30
 
@@ -11,6 +15,12 @@ const (
 	commandCPUs        = 2
 	botMemory          = 8 * gib
 	botCPUs            = 4
+	bigMemory          = 8 * gib
+	bigCPUs            = 4
+	// mostReserve is the most a PC keeps free of its memory before a
+	// command of a Bot waits, an eighth of it on a smaller one (decision
+	// 10).
+	mostReserve = 4 * gib
 )
 
 // leastMemory is as low as a Bot's own statement brings it and its
@@ -19,6 +29,15 @@ const leastMemory = gib
 
 // BrowserMemory is the ceiling of a Bot's browser.
 const BrowserMemory = 2 * gib
+
+// amount is n bytes in GiB, or else in MiB.
+func amount(n uint64) string {
+	if n != 0 && n%gib == 0 {
+		return strconv.FormatUint(n/gib, 10) + " GiB"
+	}
+
+	return strconv.FormatUint(n>>20, 10) + " MiB"
+}
 
 // Bound is a ceiling on memory and on the CPUs' worth of time.
 type Bound struct {
@@ -37,6 +56,10 @@ type Limits struct {
 	// one of its commands is held to.
 	Conversation uint64
 	Command      Bound
+	// Big is what a command the Bot asks to be big is held to, and
+	// Reserve what the PC keeps free before a command waits.
+	Big     Bound
+	Reserve uint64
 }
 
 // PCLimits are the limits of a PC of memory bytes and cpus CPUs.
@@ -48,6 +71,8 @@ func PCLimits(memory uint64, cpus int) Limits {
 		Bot:          Bound{Memory: min(botMemory, all), CPUs: min(botCPUs, cpus)},
 		Conversation: min(conversationMemory, all),
 		Command:      Bound{Memory: min(commandMemory, all), CPUs: min(commandCPUs, cpus)},
+		Big:          Bound{Memory: min(bigMemory, all), CPUs: min(bigCPUs, cpus)},
+		Reserve:      min(mostReserve, memory/8),
 	}
 }
 
@@ -59,10 +84,12 @@ func (l Limits) Of(r v1alpha1.Resources) Limits {
 		l.Bot.Memory = min(l.Bot.Memory, max(r.MemoryBytes, min(leastMemory, l.All)))
 		l.Conversation = min(l.Conversation, l.Bot.Memory)
 		l.Command.Memory = min(l.Command.Memory, l.Bot.Memory)
+		l.Big.Memory = min(l.Big.Memory, l.Bot.Memory)
 	}
 	if r.CPU > 0 {
 		l.Bot.CPUs = min(l.Bot.CPUs, int(r.CPU))
 		l.Command.CPUs = min(l.Command.CPUs, l.Bot.CPUs)
+		l.Big.CPUs = min(l.Big.CPUs, l.Bot.CPUs)
 	}
 
 	return l

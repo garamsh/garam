@@ -1,11 +1,13 @@
 package hostworkspace
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
@@ -15,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -39,9 +42,12 @@ func moveMe(socket string) int {
 		return exitFailed
 	}
 	defer conn.Close()
-	_, _ = io.WriteString(conn, "pid=1\ngroup=conversation\nmemory.max=max\n")
+	_, _ = io.WriteString(conn, guest.AskNow+"\npid=1\ngroup=conversation\nmemory.max=max\n")
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-	_, _ = conn.Read(make([]byte, 1))
+	heard := bufio.NewReader(conn)
+	for line := ""; line != guest.SayGo+"\n" && err == nil; {
+		line, err = heard.ReadString('\n')
+	}
 	say()
 
 	return 0
@@ -302,8 +308,12 @@ func endMe(socket string) int {
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
-	if _, err := conn.Read(make([]byte, 1)); err != nil {
-		return exitFailed
+	_, _ = io.WriteString(conn, guest.AskNow+"\n")
+	said := bufio.NewReader(conn)
+	for line := ""; line != guest.SayGo+"\n"; {
+		if line, err = said.ReadString('\n'); err != nil {
+			return exitFailed
+		}
 	}
 	_, _ = io.WriteString(conn, "\nand more\n")
 	_, err = io.Copy(io.Discard, conn)
@@ -331,6 +341,47 @@ cat /tmp/n`)
 			assert.Equal(t, "1\n", out)
 		})
 	}
+}
+
+// Where the runner divides no unit, as where limits are off, nothing ends
+// what a cancelled command leaves, so the command stays in the group the
+// engine cancels it by.
+func TestGroups_WhereNothingIsDividedACommandStaysInTheEnginesGroup(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	limits := smallLimits()
+	cfg.Limits = &limits
+	// A runner that is no unit's, and so not alone in its control group.
+	helper, runners := cfg.Helper, cfg.RunnersDir
+	cfg.StartRunner = func(_ context.Context, id string) error {
+		runner := exec.Command(helper, "workspace-runner", "--dir", filepath.Join(runners, id)) //nolint:gosec // the test's own
+		if err := runner.Start(); err != nil {
+			return err
+		}
+		t.Cleanup(func() { _ = runner.Process.Kill(); _ = runner.Wait() })
+		return nil
+	}
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+
+	code, out := run(t, p, "one", "bash", "-c", `setsid `+guest.ShellPath+` 'sleep 60 >/dev/null 2>&1 & echo $! >/tmp/pid; wait' >/dev/null 2>&1 &
+w=$!
+until test -s /tmp/pid; do sleep 0.05; done
+kill -KILL -- -$w
+wait $w 2>/dev/null
+for i in $(seq 50); do kill -0 $(cat /tmp/pid) 2>/dev/null || { echo gone; exit; }; sleep 0.1; done; echo runs`)
+	require.Zero(t, code, out)
+	assert.Equal(t, "gone\n", out)
+
+	code, out = run(t, p, "one", "bash", "-c", `rm -f /tmp/ready
+setsid `+guest.ShellPath+` 'exec `+guestHelperPath+` count-signals /tmp/ready' >/tmp/n &
+w=$!
+until test -e /tmp/ready; do sleep 0.05; done
+kill -TERM -- -$w
+wait $w
+cat /tmp/n`)
+	require.Zero(t, code, out)
+	assert.Equal(t, "1\n", out)
 }
 
 func TestGroups_ACancelledCommandEndsWhole(t *testing.T) {
@@ -481,4 +532,113 @@ func TestGroups_ARunnerOfBeforeRunsOnAndTheNextStartHasGroups(t *testing.T) {
 	theirs, err := groupOf(u.all()[1].cmd.Process.Pid)
 	require.NoError(t, err)
 	assert.Equal(t, mine, theirs, "a runner that is not alone in its group stays in it")
+}
+
+// roomLimits are smallLimits with a big command of 200 MiB.
+func roomLimits() Limits {
+	limits := smallLimits()
+	limits.Big = Bound{Memory: 200 * mib, CPUs: 1}
+
+	return limits
+}
+
+// toolLine is a command line of the shape the shell tool gives, which runs
+// line. run writes the snapshot it reads.
+func toolLine(t *testing.T, p *Provider, line string) string {
+	t.Helper()
+	code, out := run(t, p, "one", "sh", "-c", "mkdir -p /tmp/shell-snapshots && : >/tmp/shell-snapshots/snapshot-t")
+	require.Zero(t, code, out)
+
+	return "source /tmp/shell-snapshots/snapshot-t; " + line
+}
+
+// roomFor is a provider whose commands ask a Room for room, where used is
+// what the Bots read as using.
+func roomFor(t *testing.T, used *atomic.Uint64) *Provider {
+	t.Helper()
+	limits := roomLimits()
+	cfg, _ := limitedConfig(t, limits)
+	room := NewRoom(limits, RoomReadings{
+		Used:      func() (uint64, error) { return used.Load(), nil },
+		Available: func() (uint64, error) { return 1 << 40, nil },
+	}, slog.New(slog.DiscardHandler))
+	room.look, room.usualWaits = 50*time.Millisecond, time.Second
+	cfg.Room = filepath.Join(shortDir(t), "room.sock")
+	require.NoError(t, room.Serve(t.Context(), cfg.Room))
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", roomy)
+
+	return p
+}
+
+func TestGroups_ABigCommandHasTheBigLimit(t *testing.T) {
+	p := roomFor(t, &atomic.Uint64{})
+
+	code, out := run(t, p, "one", guest.ShellPath, eats)
+	assert.EqualValues(t, 137, code, "control: it does not fit a usual command")
+	assert.Contains(t, out, "; `garam-big <command>` runs it with up to 200 MiB")
+
+	code, out = run(t, p, "one", guest.ShellPath, guest.BigName+" sh -c '"+eats+" && echo fitted'")
+	assert.Zero(t, code, out)
+	assert.Equal(t, "fitted\n", out)
+}
+
+func TestGroups_ACommandWaitsForRoomAndOthersDoNot(t *testing.T) {
+	used := &atomic.Uint64{}
+	p := roomFor(t, used)
+	// Room for one big command and no second.
+	used.Store(2048*mib - 250*mib)
+
+	code, out := run(t, p, "one", "bash", "-c", guest.ShellPath+` '`+guest.BigName+` sh -c "touch /tmp/first; until test -e /tmp/release; do sleep 0.05; done; rm /tmp/first"' &
+until test -e /tmp/first; do sleep 0.05; done
+`+guest.ShellPath+` '`+guest.BigName+` sh -c "test ! -e /tmp/first && echo after"' >/tmp/second 2>&1 &
+s=$!
+until test -s /tmp/second; do sleep 0.05; done
+sleep 0.5
+kill -0 $s && echo waits
+touch /tmp/release
+wait $s
+cat /tmp/second`)
+
+	require.Zero(t, code, out)
+	assert.Contains(t, out, "waits\ngaram: waiting for memory")
+	assert.Contains(t, out, "\nafter\n")
+
+	// A line of the shell tool is not run where nothing frees up while a
+	// command that waited for room runs, and any other line starts at once.
+	used.Store(2048 * mib)
+	line := toolLine(t, p, "echo ran")
+	code, out = run(t, p, "one", "bash", "-c", guest.ShellPath+` '`+guest.BigName+` sh -c "touch /tmp/held; sleep 30" >/dev/null 2>&1' &
+until test -e /tmp/held; do sleep 0.05; done
+`+guest.ShellPath+` 'echo at once'
+`+guest.ShellPath+` '`+line+`'
+echo $?
+kill %1`)
+
+	require.Zero(t, code, out)
+	assert.Contains(t, out, "at once\n")
+	assert.Contains(t, out, "it was not run, try again later\n")
+	assert.Contains(t, out, "\n75\n")
+	assert.NotContains(t, out, "ran\n")
+}
+
+func TestGroups_ACommandCancelledWhileItWaitsNeverRuns(t *testing.T) {
+	used := &atomic.Uint64{}
+	p := roomFor(t, used)
+	used.Store(2048 * mib)
+
+	code, out := run(t, p, "one", "bash", "-c", guest.ShellPath+` '`+guest.BigName+` sh -c "touch /tmp/held; until test -e /tmp/release; do sleep 0.05; done" >/dev/null 2>&1' &
+until test -e /tmp/held; do sleep 0.05; done
+setsid `+guest.ShellPath+` '`+guest.BigName+` touch /tmp/ran' >/dev/null 2>/tmp/said &
+w=$!
+until grep -q "waiting for memory" /tmp/said; do sleep 0.05; done
+kill -KILL -- -$w
+wait $w 2>/dev/null
+touch /tmp/release
+wait %1
+sleep 1.5
+test -e /tmp/ran && echo ran || echo never`)
+
+	require.Zero(t, code, out)
+	assert.Equal(t, "never\n", out)
 }

@@ -4,7 +4,6 @@ package guest
 
 import (
 	"errors"
-	"fmt"
 	"io"
 )
 
@@ -20,13 +19,6 @@ func run([]string) error { return errLinuxOnly }
 
 func folders(string, io.Reader, io.Writer) error { return errLinuxOnly }
 
-// Moved is Shell's child on Linux; elsewhere it runs none.
-func Moved(args []string, stderr io.Writer) int { return Shell(args, stderr) }
-
-// Shell is what a sandbox on Linux puts before a command; elsewhere it
-// runs none.
-func Shell(_ []string, stderr io.Writer) int {
-	fmt.Fprintln(stderr, errLinuxOnly)
-
-	return 1
-}
+// Named is what the program does by one of the names a sandbox on Linux
+// runs it by; elsewhere it has none.
+func Named(string, []string, io.Writer) (int, bool) { return 0, false }

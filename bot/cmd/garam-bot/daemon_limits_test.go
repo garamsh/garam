@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"io"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -251,4 +254,54 @@ func TestLimitedStart_HoldsTheUnitOnceItStarted(t *testing.T) {
 	require.NoError(t, start(t.Context(), "0123"))
 
 	assert.Equal(t, []string{"start", "hold"}, did)
+}
+
+// What the wait for room reads: what the Bots' slice holds but for the
+// files the kernel gives back first, and what the PC can still give out.
+func TestPCLimits_ReadsWhatTheBotsUseAndThePCHasLeft(t *testing.T) {
+	m := newFakeManager(t)
+	limits, err := m.limits(t)
+	require.NoError(t, err)
+	used := limits.used(t.Context())
+
+	n, err := used()
+	require.NoError(t, err)
+	assert.Zero(t, n, "nothing stands under the slice yet")
+
+	writeTree(t, m.dir, map[string]string{"slicegroup": "/manager/bots\n"})
+	writeTree(t, m.cgroups, map[string]string{
+		"manager/bots/memory.current": "5000\n",
+		"manager/bots/memory.stat":    "anon 1000\ninactive_file 3000\n",
+		"meminfo":                     "MemTotal: 100 kB\nMemAvailable: 7 kB\n",
+	})
+	limits.meminfo = filepath.Join(m.cgroups, "meminfo")
+
+	n, err = used()
+	require.NoError(t, err)
+	assert.EqualValues(t, 2000, n)
+	n, err = limits.available()
+	require.NoError(t, err)
+	assert.EqualValues(t, 7<<10, n)
+}
+
+// The socket the daemon serves admits a command where no other runs.
+func TestPCLimits_ServesTheWaitForRoom(t *testing.T) {
+	m := newFakeManager(t)
+	limits, err := m.limits(t)
+	require.NoError(t, err)
+	dir, err := os.MkdirTemp("", "room")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	path := filepath.Join(dir, roomSocket)
+	require.NoError(t, limits.serveRoom(t.Context(), path))
+
+	conn, err := net.Dial("unix", path)
+	require.NoError(t, err)
+	defer conn.Close()
+	require.NoError(t, conn.SetDeadline(time.Now().Add(10*time.Second)))
+	_, err = io.WriteString(conn, "usual 1 -\n")
+	require.NoError(t, err)
+	answer, err := bufio.NewReader(conn).ReadString('\n')
+	require.NoError(t, err)
+	assert.Equal(t, "go\n", answer)
 }

@@ -11,6 +11,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { AiAccounts } from "./AiAccounts";
 import type { Clouds } from "./accounts";
 import { ClaudeLogin } from "./ClaudeLogin";
+import { CloudComing } from "./CloudComing";
+import { LanguageProvider } from "./i18n";
 import {
   AccountsState,
   type CloudAccount,
@@ -148,8 +150,8 @@ it("chooses the login the person switches to before it leaves the cloud", async 
 });
 
 it.each([
-  ["bedrock", /Amazon Bedrock\. Bots cannot run on it yet/],
-  ["vertex", /Google Vertex AI\. Bots cannot run on it yet/],
+  ["bedrock", /Amazon Bedrock\. Bots cannot use it yet/],
+  ["vertex", /Google Vertex AI\. Bots cannot use it yet/],
 ])(
   "says that no bot runs on %s yet, whether or not there is a login",
   async (id, words) => {
@@ -160,7 +162,7 @@ it.each([
     expect(screen.getByText(words)).toBeTruthy();
     cleanup();
     await show([]);
-    expect(screen.queryByText(/cannot run on it yet/)).toBeNull();
+    expect(screen.queryByText(/cannot use it yet/)).toBeNull();
   },
 );
 
@@ -178,4 +180,22 @@ it("says so where the first bot asks for a login", async () => {
     />,
   );
   expect(await screen.findByText(/Amazon Bedrock\. Bots cannot/)).toBeTruthy();
+});
+
+it.each([
+  ["bedrock", /Amazon Bedrock을 씁니다/],
+  ["vertex", /Google Vertex AI를 씁니다/],
+])("reads in Korean with the particle of %s", async (id, words) => {
+  render(
+    <LanguageProvider
+      core={{ language: async () => "ko", setLanguage: async () => "ko" }}
+    >
+      <CloudComing
+        core={stubCore({
+          clouds: { coming: async () => [id] } as Partial<Clouds> as Clouds,
+        })}
+      />
+    </LanguageProvider>,
+  );
+  expect(await screen.findByText(words)).toBeTruthy();
 });

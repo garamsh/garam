@@ -89,9 +89,9 @@ export const ko: Record<Word, string> = {
   "aiAccounts.use": "전환",
   "aiAccounts.cloudLeave": "그만 쓰기",
   "aiAccounts.cloudGone":
-    "Claude Code 설정에 이 리소스가 없거나 읽을 수 없어 봇이 기다려요.",
+    "Claude Code 설정에 이 리소스가 없거나 읽을 수 없어 봇이 기다립니다.",
   "aiAccounts.cloudComing":
-    "이 PC의 Claude Code는 {cloud}에서 돌고 있어요. 봇은 아직 거기서 일할 수 없고, 지원을 준비하고 있어요. 그때까지 봇은 여기서 로그인한 계정이나 봇에게 준 API 키로만 일해요.",
+    "이 PC의 Claude Code는 {cloud}{object} 씁니다. 봇은 아직 쓸 수 없고 준비 중입니다. 봇은 여기서 로그인한 계정이나 API 키로 일합니다.",
   "aiAccounts.ofBot": "AI 계정",
   "aiAccounts.kept": "이 봇은 이 계정만 씁니다",
   "aiAccounts.keptSeveral": "이 봇은 정해 둔 계정만 씁니다",

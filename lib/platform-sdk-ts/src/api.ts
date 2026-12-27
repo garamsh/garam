@@ -9798,6 +9798,8 @@ export interface components {
             defaultVersion: number;
             /** @description What the default version says. `listIamPolicies` answers it, except for a document's or a folder's access policy and past the 3 MiB a list holds; `getIamPolicy` answers one left out. */
             body?: components["schemas"]["IamPolicyBody"];
+            /** @description The default version of a guardrail or a permit as choices, where writing them again gives that same policy, as `checkIamPolicy` reads a text (garam-server ADR-0427). `listIamPolicies` and `getIamPolicy` answer it: a guardrail or a permit answered with its text, `body` in a list and the default one of `versions` from a get, and no `choices` is written as code. A list answers none for a policy it answers no `body` for, and a role link has none. */
+            choices?: components["schemas"]["IamPolicyChoices"];
             /**
              * Format: date-time
              * @description When the policy was last changed. `listIamPolicies` answers it.

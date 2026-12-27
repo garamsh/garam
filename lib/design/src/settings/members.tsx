@@ -84,6 +84,7 @@ export function MembersSettings({
   failure,
   retry,
   invitations,
+  tabs,
 }: {
   // Absent until read.
   members?: readonly MemberRow[];
@@ -102,6 +103,9 @@ export function MembersSettings({
   // Present where the people were not read.
   retry?: () => void;
   invitations?: ReactNode;
+  // What else the screen holds, drawn under its name. The counts are
+  // then the tabs' to say.
+  tabs?: ReactNode;
 }) {
   const { t } = useEnv();
   const [query, setQuery] = useState("");
@@ -136,9 +140,10 @@ export function MembersSettings({
   return (
     <SettingsPage
       title={t("prefs.members")}
-      count={members?.length}
+      count={tabs ? undefined : members?.length}
       action={invite}
     >
+      {tabs}
       {/* The search stands closer under the name than a box would. */}
       <div className="-mt-2 flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">

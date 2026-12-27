@@ -4,11 +4,13 @@ import (
 	"context"
 	"log"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
+	"github.com/garamsh/garam/garam-desktop/internal/githubwait"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
@@ -68,6 +70,39 @@ func (m *meetings) ServiceStartup(ctx context.Context, _ application.ServiceOpti
 func (m *meetings) ServiceShutdown() error {
 	if m.done != nil {
 		<-m.done
+	}
+	return nil
+}
+
+// githubWaits ends bots' waits for GitHub while the app runs
+// (ADR-0450 decision 22). It binds nothing to the page.
+type githubWaits struct {
+	waits *githubwait.Service
+	// done closes when the sweeps have stopped.
+	done chan struct{}
+}
+
+// ServiceStartup starts the sweeps, which ctx ends with the app.
+func (w *githubWaits) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	w.done = make(chan struct{})
+	go func() {
+		defer close(w.done)
+		w.waits.Run(ctx, place.ClockSleep, func(err error) { log.Print(err) })
+	}()
+	return nil
+}
+
+// closeWait is how long the app's closing waits for the sweep in hand,
+// over the time a token's renewal may take.
+const closeWait = 15 * time.Second
+
+// ServiceShutdown waits for the sweep in hand.
+func (w *githubWaits) ServiceShutdown() error {
+	if w.done != nil {
+		select {
+		case <-w.done:
+		case <-time.After(closeWait):
+		}
 	}
 	return nil
 }

@@ -63,15 +63,19 @@ func (r *Repository) WakeEvents(ctx context.Context, now time.Time) (all []messa
 	return all, rows.Err()
 }
 
-const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due"
+const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen"
 
 func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 	var e message.WakeEvent
-	var due int64
+	var due, seen int64
 	err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref, &e.Task,
-		&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks, &due)
+		&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks, &due,
+		&e.Watch, &e.About, &e.Ended, &seen)
 	if due != 0 {
 		e.Due = time.UnixMilli(due).UTC()
+	}
+	if seen != 0 {
+		e.Seen = time.UnixMilli(seen).UTC()
 	}
 	return e, err
 }
@@ -79,8 +83,10 @@ func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 // AddWait implements message.Repository.
 func (r *Repository) AddWait(ctx context.Context, e message.WakeEvent) error {
 	if _, err := r.db.ExecContext(ctx,
-		"INSERT INTO wake_events (bot, sender, ref, chain, depth, marks, due) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		e.Bot, e.Sender, e.Ref, e.Origin.Chain, e.Origin.Depth, e.Origin.Marks, e.Due.UnixMilli()); err != nil {
+		"INSERT INTO wake_events (bot, sender, ref, chain, depth, marks, due, watch, about) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		e.Bot, e.Sender, e.Ref, e.Origin.Chain, e.Origin.Depth, e.Origin.Marks, e.Due.UnixMilli(),
+		e.Watch, e.About); err != nil {
 		return errorx.Wrap(err, "keep the wait")
 	}
 	return nil
@@ -89,7 +95,7 @@ func (r *Repository) AddWait(ctx context.Context, e message.WakeEvent) error {
 // Waits implements message.Repository.
 func (r *Repository) Waits(ctx context.Context, bot string) (all []message.Wait, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT ref, due FROM wake_events WHERE bot = ? AND due > 0 AND wake = '' ORDER BY due, id", bot)
+		"SELECT ref, due, about FROM wake_events WHERE bot = ? AND due > 0 AND wake = '' ORDER BY due, id", bot)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list a bot's waits")
 	}
@@ -97,7 +103,7 @@ func (r *Repository) Waits(ctx context.Context, bot string) (all []message.Wait,
 	for rows.Next() {
 		var w message.Wait
 		var due int64
-		if err := rows.Scan(&w.ID, &due); err != nil {
+		if err := rows.Scan(&w.ID, &due, &w.For); err != nil {
 			return nil, errorx.Wrap(err, "list a bot's waits")
 		}
 		w.At = time.UnixMilli(due).UTC()
@@ -115,6 +121,49 @@ func (r *Repository) CancelWait(ctx context.Context, bot, id string) (bool, erro
 	}
 	n, err := done.RowsAffected()
 	return n > 0, err
+}
+
+// Watches implements message.Repository.
+func (r *Repository) Watches(ctx context.Context, now time.Time) (all []message.Watch, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT ref, bot, watch FROM wake_events WHERE watch <> '' AND ended = '' AND wake = '' "+
+			"AND due > ? ORDER BY id", now.UnixMilli())
+	if err != nil {
+		return nil, errorx.Wrap(err, "list what is watched")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var w message.Watch
+		if err := rows.Scan(&w.ID, &w.Bot, &w.Data); err != nil {
+			return nil, errorx.Wrap(err, "list what is watched")
+		}
+		all = append(all, w)
+	}
+	return all, rows.Err()
+}
+
+// Watching implements message.Repository.
+func (r *Repository) Watching(ctx context.Context, id, data string, seen time.Time) error {
+	var read int64
+	if !seen.IsZero() {
+		read = seen.UnixMilli()
+	}
+	if _, err := r.db.ExecContext(ctx,
+		"UPDATE wake_events SET watch = ?, seen = MAX(seen, ?) WHERE ref = ? AND watch <> '' AND ended = ''",
+		data, read, id); err != nil {
+		return errorx.Wrap(err, "keep what was read of a wait")
+	}
+	return nil
+}
+
+// EndWatch implements message.Repository.
+func (r *Repository) EndWatch(ctx context.Context, id, how string, now time.Time) error {
+	if _, err := r.db.ExecContext(ctx,
+		"UPDATE wake_events SET ended = ?, due = ? WHERE ref = ? AND watch <> '' AND ended = ''",
+		how, now.UnixMilli(), id); err != nil {
+		return errorx.Wrap(err, "end a wait")
+	}
+	return nil
 }
 
 // AddTaskEvent implements message.Repository. A change that waits for

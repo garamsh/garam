@@ -57,6 +57,10 @@ type WakeEvent struct {
 	// Origin is a task's and a wait's: a message keeps its own.
 	Origin Origin
 	Due    time.Time
+	// Watch, About and Ended are a watched wait's (Watched).
+	Watch, About, Ended string
+	// Seen is when what is watched was last read, zero where never.
+	Seen time.Time
 }
 
 // LimitKind is what holds a bot's wakes back.
@@ -381,14 +385,14 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	var marks Marks
 	var senders []string
 	var ids []int64
-	var due []time.Time
+	var ended []string
 	tasks := 0
 	for _, a := range named {
 		marks |= a.message.Marks
 		ids = append(ids, a.event.ID)
 		switch {
 		case !a.event.Due.IsZero():
-			due = append(due, a.event.Due)
+			ended = append(ended, waitLine(a.event))
 		case a.event.Task:
 			tasks++
 		}
@@ -407,11 +411,11 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 		}
 		names[i] = OneLine(p.Name)
 	}
-	messages := len(named) - tasks - len(due)
-	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(messages, tasks, names, due), "")
+	messages := len(named) - tasks - len(ended)
+	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(messages, tasks, names, ended), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
 	m.ByItself, m.Wake, m.Marks = true, true, marks
-	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(due), Names: names}
+	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(ended), Names: names}
 	// The hour's limit counts the senders a wake names, and a wake of
 	// waits alone names the bot.
 	if len(senders) == 0 {
@@ -421,8 +425,8 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 }
 
 // wakeLine is all a wake says: how many messages and task changes came
-// and from whom, and the times of the bot's own waits that have come.
-func wakeLine(messages, tasks int, names []string, due []time.Time) string {
+// and from whom, and how each of the bot's own waits ended.
+func wakeLine(messages, tasks int, names, waits []string) string {
 	var came []string
 	tools := "inbox"
 	if messages > 0 {
@@ -440,14 +444,31 @@ func wakeLine(messages, tasks int, names []string, due []time.Time) string {
 		line += fmt.Sprintf(" %s: %s. Read them with your %s tools.",
 			strings.Join(came, ", "), strings.Join(names, ", "), tools)
 	}
-	if len(due) > 0 {
-		times := make([]string, len(due))
-		for i, at := range due {
-			times[i] = at.UTC().Format(time.RFC3339)
-		}
-		line += fmt.Sprintf(" The time you waited for has come: %s.", strings.Join(times, ", "))
+	for _, wait := range waits {
+		line += " " + wait
 	}
 	return line
+}
+
+// waitLine says how the wait e ended. It holds what the bot itself
+// named and nothing that was read for it.
+func waitLine(e WakeEvent) string {
+	switch {
+	case e.Watch == "":
+		return fmt.Sprintf("The time you waited for has come: %s.", e.Due.UTC().Format(time.RFC3339))
+	case e.Ended == EndChanged:
+		return fmt.Sprintf("The state of %s changed.", e.About)
+	case e.Ended == EndUngiven:
+		return fmt.Sprintf("Your wait for %s ended: you are no longer given the GitHub connector.", e.About)
+	case e.Ended == EndUnreadable:
+		return fmt.Sprintf("Your wait for %s ended: it can no longer be read.", e.About)
+	}
+	// The deadline: what happened since the last read is not known here.
+	if e.Seen.IsZero() {
+		return fmt.Sprintf("Your wait for %s ended at its time, and garam never read it: read it now.", e.About)
+	}
+	return fmt.Sprintf("Your wait for %s ended at its time. It had not changed when garam last read it, at %s.",
+		e.About, e.Seen.UTC().Format(time.RFC3339))
 }
 
 func counted(n int, noun string) string {

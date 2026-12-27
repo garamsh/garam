@@ -2764,3 +2764,34 @@ test("puts a bot's files under its words, over the time and the actions", async 
     file.compareDocumentPosition(sent) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
 });
+
+test("says a server not reached in one line with one retry, and only the retry where a notice says it", async () => {
+  const gone = async () => {
+    throw new Error("Couldn’t reach garam.sh.");
+  };
+  const core = hubOf({ conversations: gone, listBots: gone });
+  const chat = (toldUnreached: boolean) => (
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={core}
+      toldUnreached={toldUnreached}
+    />
+  );
+  const { rerender } = render(chat(false));
+
+  await waitFor(() =>
+    expect(screen.getAllByRole("alert").map((one) => one.textContent)).toEqual([
+      "Couldn’t reach garam.sh.",
+    ]),
+  );
+  expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+
+  rerender(chat(true));
+
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+});

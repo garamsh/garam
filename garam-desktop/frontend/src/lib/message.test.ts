@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { translate } from "../i18n";
+import { plain } from "../core/unreached";
 import { message } from "./message";
 
 describe("message", () => {
@@ -61,5 +62,40 @@ describe("message", () => {
     expect(message(coded("message.daemon_unreachable"), ko)).toMatch(/데몬/);
     expect(message(coded("engine.unknown_model"), ko)).toMatch(/모델/);
     expect(message(coded("update.unreadable"), ko)).toMatch(/릴리스/);
+  });
+});
+
+describe("a server not reached", () => {
+  const dial =
+    'read the chats: Get "https://garam.sh/api/v1/me/chats": dial tcp 192.0.2.1:443: connect: connection refused';
+
+  it.each([
+    [dial, "Couldn’t reach garam.sh."],
+    [
+      'Post "https://tools.example.com/mcp": context deadline exceeded',
+      "Couldn’t reach the server.",
+    ],
+    ["dial tcp 192.0.2.1:443: i/o timeout", "Couldn’t reach the server."],
+  ])("is said without the address: %s", (raw, words) => {
+    expect(message(new Error(raw))).toBe(words);
+    expect(message(raw)).toBe(words);
+  });
+
+  it("keeps an error that only names an address", () => {
+    const refused = "not a repository: https://example.com/a";
+    expect(message(refused)).toBe(refused);
+  });
+
+  it("is put in words on the error, whose original is written once", () => {
+    const written = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const [first, second] = [new Error(dial), new Error(dial)];
+
+    plain(first);
+    plain(second);
+
+    expect(first.message).toBe("Couldn’t reach garam.sh.");
+    expect(second.message).toBe("Couldn’t reach garam.sh.");
+    expect(written.mock.calls).toEqual([[dial]]);
+    written.mockRestore();
   });
 });

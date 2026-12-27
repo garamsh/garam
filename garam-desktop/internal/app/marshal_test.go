@@ -1,8 +1,12 @@
 package app
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -51,4 +55,21 @@ func TestMarshalError_RefusalsTheScreensTellApartCarryTheirStatus(t *testing.T) 
 			assert.JSONEq(t, c.want, string(MarshalError(fmt.Errorf("write: %w", c.err))))
 		})
 	}
+}
+
+func TestMarshalError_LogsOnceWhatKeptACallFromItsServer(t *testing.T) {
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+	failed := fmt.Errorf("read the chats: %w", &url.Error{
+		Op: "Get", URL: "https://garam.example/api", Err: errors.New("connection refused"),
+	})
+
+	MarshalError(failed)
+	MarshalError(failed)
+	MarshalError(errors.New("not signed in"))
+
+	assert.Equal(t, 1, strings.Count(log.String(), "did not reach its server"))
+	assert.Contains(t, log.String(), "https://garam.example/api")
 }

@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { OrgMail, OrgMailPage } from "../core/orgMail";
 import { latestMail } from "../orgs/orgAlone";
 import { joinReads, type OrgRead, unreadOrg } from "../core/orgReads";
+import { useT } from "../i18n";
+import { message } from "../lib/message";
 
 // The organizations' mail: the newest page, which the caller polls, and
 // the older pages asked for.
@@ -10,6 +12,7 @@ export function useOrgMail(
   newest: OrgMailPage | undefined,
   olderOrgMail: (pageToken: string) => Promise<OrgMailPage>,
 ) {
+  const t = useT();
   // The pages older than the newest, which polling does not replace,
   // and the token of the page after the last of them; until one is read
   // the newest page's token names the next.
@@ -34,7 +37,7 @@ export function useOrgMail(
       setOlderReads((all) => joinReads(all, page.orgs));
       setOlderFailure(undefined);
     } catch (error) {
-      setOlderFailure(error instanceof Error ? error.message : String(error));
+      setOlderFailure(message(error, t));
     }
   };
   // Reads again what an older page lacked of an organization.

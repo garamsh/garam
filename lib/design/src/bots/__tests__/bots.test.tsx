@@ -66,6 +66,36 @@ describe("BotsTable", () => {
     expect(pick).toHaveBeenCalledWith(new Set(["loa"]));
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
+
+  test("holds the bar after the rows at one height, whatever the count", () => {
+    const rows = Array.from({ length: 100 }, (_, at) =>
+      row(`bot${at}`, { pickable: true }),
+    );
+    const table = (count: number) => (
+      <BotsProvider env={env}>
+        <BotsTable
+          groups={[{ rows }]}
+          selection={{
+            picked: new Set(rows.slice(0, count).map((one) => one.id)),
+            pick: () => {},
+            actions: null,
+          }}
+        />
+      </BotsProvider>
+    );
+    const shown = render(table(0));
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    for (const count of [1, 2, 10, 100]) {
+      shown.rerender(table(count));
+      const bar = screen.getByRole("toolbar");
+      expect(bar).toHaveClass("h-11", "shrink-0");
+      expect(bar).not.toHaveClass("flex-wrap");
+      expect(
+        screen.getByRole("table").compareDocumentPosition(bar) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+  });
 });
 
 test("a narrow screen leaves the AI to the profile, and a long name ends in an ellipsis", () => {

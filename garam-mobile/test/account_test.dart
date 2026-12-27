@@ -53,6 +53,18 @@ void main() {
     expect(issuer.received, isEmpty);
   });
 
+  test('a call of the API renews a token garam has ended, once', () async {
+    final phone = await signedIn();
+    issuer.over.add('Bearer access-0');
+    issuer.people['Bearer access-1'] = 'grn:person:sam';
+
+    final (status, body) = await phone.callApi('GET', '/v1/me');
+
+    expect(status, 200);
+    expect(body['grn'], 'grn:person:sam');
+    expect(vault.kept!.access, 'access-1');
+  });
+
   test('a lapsing token is refreshed once for all who ask', () async {
     final phone = await signedIn();
     now = now.add(const Duration(minutes: 59, seconds: 30));

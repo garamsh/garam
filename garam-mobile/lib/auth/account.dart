@@ -554,17 +554,42 @@ class Account extends ChangeNotifier implements DeletionPort {
     await (await request.close()).drain<void>();
   }
 
+  /// Calls [path] of the API as the person signed in, with [body] as
+  /// JSON. The session's token is renewed once where garam answers 401.
+  /// It fails where nobody is signed in or garam is not reached.
+  Future<(int, Map<String, Object?>)> callApi(
+    String method,
+    String path, [
+    Object? body,
+  ]) async {
+    final access = await accessToken();
+    if (access == null) throw const SignInFailed('nobody is signed in');
+    final answer = await _call(method, path, access, body);
+    if (answer.$1 != HttpStatus.unauthorized) return answer;
+    final tokens = _tokens;
+    final renewed = tokens == null || tokens.access != access
+        ? await accessToken()
+        : await _refreshOnce(tokens);
+    if (renewed == null) throw const SignInFailed('the session has ended');
+    return _call(method, path, renewed, body);
+  }
+
   /// Calls the API with [access]. The second is the answer's JSON object,
   /// empty where it has none.
   Future<(int, Map<String, Object?>)> _call(
     String method,
     String path,
-    String access,
-  ) async {
+    String access, [
+    Object? body,
+  ]) async {
     Future<(int, Map<String, Object?>)> call() async {
       final request = await _http.openUrl(method, Uri.parse('$_issuer$path'));
       request.followRedirects = false;
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $access');
+      if (body != null) {
+        request.headers.contentType = ContentType.json;
+        request.add(utf8.encode(jsonEncode(body)));
+      }
       final response = await request.close();
       final text = await utf8.decodeStream(response);
       Object? json;

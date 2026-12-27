@@ -1,5 +1,36 @@
 package sh.garam.mobile
 
-import io.flutter.embedding.android.FlutterActivity
+import android.os.Build
+import android.os.Bundle
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+// The system's unlock prompt needs a fragment activity.
+class MainActivity : FlutterFragmentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Not pictured until the app has read that its lock is off.
+        pictured(false)
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sh.garam.mobile/recents")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "pictured") {
+                    pictured(call.arguments as Boolean)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+
+    // Older Android has no such setting; the app's own cover is all there is.
+    private fun pictured(allowed: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(allowed)
+        }
+    }
+}

@@ -60,6 +60,14 @@ void main() {
     expect(tester.widgetList(find.byType(OwnerWordsView)).length, lessThan(40));
   });
 
+  testWidgets('what is read on the PC alone is said to be there', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await _open(tester, ScriptedHost(const [StaysOnHost('line 1')]));
+    expect(find.text('PC에서만 볼 수 있는 대화가 있습니다'), findsOneWidget);
+  });
+
   testWidgets('a growing reply is followed only from the end', (tester) async {
     usePhone(tester);
     final host = ScriptedHost(_talk(40));

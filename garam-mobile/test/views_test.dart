@@ -106,6 +106,7 @@ void main() {
       say: (host, name, data) async {
         if (failing) throw const FormatException('not sent');
         said.add((host, name, data));
+        return RandomId.random();
       },
     )..pcs({_pc: 'Studio'});
     views.presence(_pc, true);

@@ -11,10 +11,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
 	siteaddresssqlite "github.com/garamsh/garam/garam-desktop/internal/siteaddress/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -135,6 +138,7 @@ UPDATE a SET b = 1;`), 3, "control")
 var mayBeRead = map[string]string{
 	"0077_organizations_followed.sql": "it writes a column and tables that version reads none of, " +
 		"and drops seat choices, which that version reads as none made",
+	"0088_chat_changes.sql": "its triggers refuse no write, and add rows to a table that version reads none of",
 	"0090_stop_switch.sql": "it fills a column and a table that version reads none of",
 }
 
@@ -956,4 +960,83 @@ func TestOpen_LeavesTheModelKeysAddressesToTake(t *testing.T) {
 	begun, err = repository.Begun(t.Context())
 	require.NoError(t, err)
 	assert.Len(t, begun, 2)
+}
+
+func TestOpen_NumbersWhatTheChatsHeldBeforeTheirChangesWereNumbered(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0088_chat_changes.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`
+		INSERT OR IGNORE INTO participants (id, kind, name, role) VALUES ('owner', 'bot', 'owner', 'x'), ('mira', 'bot', 'mira', 'x');
+		INSERT INTO messages (id, sender, recipient, body, sent_at) VALUES ('m1', 'owner', 'mira', 'a', 1), ('m2', 'mira', 'owner', 'b', 2);
+		INSERT INTO messages (id, sender, recipient, body, sent_at, state) VALUES ('held', 'mira', 'owner', 'c', 3, 'held');
+		INSERT INTO tasks (message, bot, state) VALUES ('m1', 'mira', 'pending');
+		INSERT INTO chat_settings (participant, name) VALUES ('mira', 'Sums');
+		INSERT INTO cards (id, bot, task, kind, message, choices, facts, effect, revision, state, asked_at)
+		VALUES ('c1', 'mira', 'm1', 'choose', '', '[]', '[]', '', '', 'open', 1)`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	page, err := messagesqlite.New(db).Changes(t.Context(), 0, 100)
+	require.NoError(t, err)
+	var got []string
+	for _, c := range page.Changes {
+		got = append(got, string(c.Kind)+" "+c.ID)
+	}
+	assert.Equal(t, []string{"message m1", "message m2", "work m1", "chat mira", "card c1"}, got)
+}
+
+// An app of the form before the changes were numbered opens the database
+// without running a migration, and writes on it.
+func TestOpen_NumbersWhatAVersionBeforeTheNumbersWrites(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := store.Open(t.Context(), path)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0088_chat_changes.sql"))
+	require.Positive(t, before)
+
+	db, err = sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { _ = db.Close() })
+	var oldest int
+	require.NoError(t, db.QueryRow("SELECT form FROM oldest_reader").Scan(&oldest))
+	require.LessOrEqual(t, oldest, before, "that version opens it")
+	_, err = db.Exec(`INSERT OR IGNORE INTO participants (id, kind, name, role) VALUES ('owner', 'bot', 'owner', 'x'), ('mira', 'bot', 'mira', 'x')`)
+	require.NoError(t, err)
+	repository := messagesqlite.New(db)
+	require.NoError(t, repository.Add(t.Context(), message.Message{
+		ID: "m1", Kind: message.KindChat, Sender: "owner", Recipient: "mira", Body: "a",
+		SentAt: time.UnixMilli(1), State: message.StateSent,
+	}, "mira"))
+	require.NoError(t, repository.Given(t.Context(), "m1"))
+	require.NoError(t, repository.DeleteMessages(t.Context(), []string{"m1"}))
+
+	page, err := repository.Changes(t.Context(), 0, 100)
+	require.NoError(t, err)
+	var got []string
+	for _, c := range page.Changes {
+		require.True(t, c.Gone)
+		got = append(got, string(c.Kind)+" "+c.ID)
+	}
+	assert.ElementsMatch(t, []string{"work m1", "message m1"}, got)
 }

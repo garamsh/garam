@@ -36,6 +36,10 @@ const columns = "m.id, m.kind, m.sender, m.recipient, m.group_id, m.body, COALES
 	"m.sent_at, m.state, m.chain, m.depth, m.result, m.automation, m.standing, m.own, m.for_organization, " +
 	"m.outside, m.outside_cut, m.card, m.card_note, m.by_itself"
 
+// entryColumns are what an entry says of its message's task.
+const entryColumns = "COALESCE(t.state, ''), COALESCE(t.reason, ''), COALESCE(t.moved_to, ''), " +
+	"COALESCE(t.restarted, 0), COALESCE(t.began AND t.would_forget, 0)"
+
 // Add implements message.Repository.
 func (r *Repository) Add(ctx context.Context, m message.Message, bot string) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
@@ -68,7 +72,7 @@ func addTask(ctx context.Context, tx *sql.Tx, id, bot string) error {
 // task's result, which to a bot is mail (ADR-0219 decision 11).
 func (r *Repository) Conversation(ctx context.Context, a, b string) (all []message.Entry, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+", COALESCE(t.state, ''), COALESCE(t.reason, ''), COALESCE(t.moved_to, ''), COALESCE(t.restarted, 0), COALESCE(t.began AND t.would_forget, 0) FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
+		"SELECT "+columns+", "+entryColumns+" FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
 			"WHERE (m.kind = 'chat' OR m.result = 1) AND m.state = 'sent' AND "+
 			"((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) "+
 			"ORDER BY m.seq", a, b)

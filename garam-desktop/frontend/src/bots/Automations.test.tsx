@@ -20,6 +20,7 @@ import {
   type Schedule,
 } from "../core/hub";
 import { translate } from "../i18n";
+import { StopSwitchOpener } from "../lib/stopSwitchOpener";
 import { scheduleWords } from "./schedule";
 import { stubHub } from "../testing/stubHub";
 import { stubOrganization } from "../testing/stubOrganization";
@@ -559,4 +560,28 @@ test("lists one a request starts with no next firing", async () => {
 
   expect(within(row).getByText("When a request comes in")).toBeTruthy();
   expect(within(row).queryByText("Next")).toBeNull();
+});
+
+test("says on a bot that the stop switch holds it", async () => {
+  const open = vi.fn();
+  render(
+    <StopSwitchOpener.Provider value={open}>
+      <Automations
+        core={{
+          ...stubHub,
+          participants: async () => [who("ada", Kind.KindBot, "Ada")],
+          automations: async () => [daily],
+          stopSwitch: async () => ({ on: true }),
+        }}
+        bot="ada"
+      />
+    </StopSwitchOpener.Provider>,
+  );
+
+  expect(await screen.findByText("None while stopped")).toBeTruthy();
+  expect(screen.getByText(/You have stopped what starts/)).toBeTruthy();
+  // Each automation is still turned off and on by itself.
+  expect(screen.getByRole("button", { name: "Turn off" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Turn off in Settings" }));
+  expect(open).toHaveBeenCalledOnce();
 });

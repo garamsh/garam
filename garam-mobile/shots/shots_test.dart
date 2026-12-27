@@ -292,6 +292,59 @@ Future<void> _showChat(
   await tester.pump();
 }
 
+final _kept = <ChatEntry>[
+  const OwnerWords('a', '이번 주 일정을 정리해 줘.'),
+  BotReply(
+    'b',
+    '회의 네 개와 마감 두 개가 있습니다. 목요일 오후가 가장 바쁩니다.',
+    at: DateTime(demoNow.year, demoNow.month, demoNow.day, 11, 20),
+  ),
+  const StaysOnHost('c'),
+  const OwnerWords('d', '목요일 회의 하나를 금요일로 옮겨 줘.'),
+  BotReply(
+    'e',
+    '디자인 회의를 금요일 10시로 옮겼습니다.',
+    at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, 36),
+  ),
+];
+
+/// A chat that holds something read on the PC alone.
+Future<void> _showKept(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    host: FakeHost(entries: _kept),
+  );
+  await tester.tap(find.text('진'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Map<String, Finder> _keptParts() {
+  Finder bubble(String said) => find
+      .ancestor(of: find.text(said), matching: find.byType(DecoratedBox))
+      .first;
+  final said = find.text('PC에서만 볼 수 있는 대화가 있습니다');
+  return {
+    'earlier bubble': bubble('이번 주 일정을 정리해 줘.'),
+    'earlier time': find.text('11:20'),
+    'line': find
+        .ancestor(of: said, matching: find.byType(ConstrainedBox))
+        .first,
+    'later bubble': bubble('목요일 회의 하나를 금요일로 옮겨 줘.'),
+    'later time': find.text('14:36'),
+  };
+}
+
 Future<void> _showSettings(
   WidgetTester tester,
   Phone phone, {
@@ -1216,6 +1269,11 @@ void main() {
         await _showChat(tester, phone, theme: theme, textScale: phone.largest);
         expect(tester.takeException(), isNull);
         await _save(tester, '${phone.name}-talk-${theme.name}-largest');
+        await _showKept(tester, phone, theme: theme);
+        await _save(tester, '${phone.name}-kept-${theme.name}');
+        await _showKept(tester, phone, theme: theme, textScale: phone.largest);
+        expect(tester.takeException(), isNull);
+        await _save(tester, '${phone.name}-kept-${theme.name}-largest');
       }
       debugDefaultTargetPlatformOverride = null;
       tester.view.reset();
@@ -1381,6 +1439,13 @@ void main() {
       drawing.chatTexts,
       (phone) => _showChat(tester, phone, size: framed),
       _chatParts,
+    );
+    await measure(
+      'chat kept',
+      [(_iphone, drawing.keptIos), (_android, drawing.keptAndroid)],
+      drawing.keptTexts,
+      (phone) => _showKept(tester, phone, size: framed),
+      _keptParts,
     );
     await measure(
       'home',

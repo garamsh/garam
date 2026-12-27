@@ -89,11 +89,18 @@ class _ConversationState extends State<Conversation> {
         ),
         StaysOnHost() => Padding(
           padding: const EdgeInsets.only(bottom: ConversationMeasures.gap),
-          child: Text(
-            Words.of(context).staysOnHost,
-            textAlign: TextAlign.center,
-            style: ConversationMeasures.time.style(
-              paletteOf(context).mutedForeground,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: ConversationMeasures.keptLine,
+            ),
+            child: Center(
+              child: Text(
+                Words.of(context).staysOnHost,
+                textAlign: TextAlign.center,
+                style: ConversationMeasures.time.style(
+                  paletteOf(context).mutedForeground,
+                ),
+              ),
             ),
           ),
         ),

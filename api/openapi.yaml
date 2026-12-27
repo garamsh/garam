@@ -7675,7 +7675,9 @@ paths:
               $ref: '#/components/schemas/ChatDraft'
       responses:
         '201':
-          description: The message.
+          description: >-
+            The message; the one already kept, where this send was made
+            before under its `requestId`.
           content:
             application/json:
               schema:
@@ -7685,6 +7687,8 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -10673,6 +10677,13 @@ paths:
         Once seats are served, a message to a member's bot is refused 400
         `chat.bot_takes_messages`: it is written to at its seat, by
         `sendSeatMail` (ADR-0394 decision 16).
+
+
+        A send made again under its `requestId` is answered 201 with the
+        message already kept. One that says or answers something else
+        under it is refused 409 `message.request_reused`, and a
+        `requestId` that is not 1 to 128 letters, digits and `._~-` is
+        refused 400 `message.request_id`.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -10683,7 +10694,9 @@ paths:
               $ref: '#/components/schemas/ChatDraft'
       responses:
         '201':
-          description: The message.
+          description: >-
+            The message; the one already kept, where this send was made
+            before under its `requestId`.
           content:
             application/json:
               schema:
@@ -10695,6 +10708,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -25841,6 +25856,20 @@ components:
         repliedTo:
           type: string
           description: The identifier of the message this one answers, in the same conversation.
+        requestId:
+          type: string
+          pattern: '^[A-Za-z0-9._~-]{1,128}$'
+          description: >-
+            A name the sender draws for this one message, so that sending it
+            again keeps it once. It means something only for this sender's
+            messages to `to`. Sent again with the same `body` and
+            `repliedTo`, the message already kept is answered and nothing is
+            written; with either changed it is refused with 409. garam keeps
+            the name as long as it keeps the message; once the message is
+            deleted, the name may name a new one. Without one every send is a
+            new message. A garam that does not know this field passes over it:
+            it keeps the send as a new message and answers without
+            `requestId`.
     ChatMessage:
       type: object
       required: [id, kind, sender, recipient, toGroup, body, sentAt]
@@ -25865,6 +25894,11 @@ components:
           description: The identifier of the message of this chat this one replies to.
         quoted:
           $ref: '#/components/schemas/ChatQuote'
+        requestId:
+          type: string
+          description: >-
+            The name the message was sent with, on a message of the caller's
+            that was sent with one.
         sentAt:
           type: string
           format: date-time

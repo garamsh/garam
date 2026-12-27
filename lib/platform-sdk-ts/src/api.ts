@@ -4761,6 +4761,8 @@ export interface paths {
          * @description `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
          *
          *     Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+         *
+         *     A send made again under its `requestId` is answered 201 with the message already kept. One that says or answers something else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`.
          */
         post: operations["postChatMessage"];
         delete?: never;
@@ -11743,6 +11745,8 @@ export interface components {
             body: string;
             /** @description The identifier of the message this one answers, in the same conversation. */
             repliedTo?: string;
+            /** @description A name the sender draws for this one message, so that sending it again keeps it once. It means something only for this sender's messages to `to`. Sent again with the same `body` and `repliedTo`, the message already kept is answered and nothing is written; with either changed it is refused with 409. garam keeps the name as long as it keeps the message; once the message is deleted, the name may name a new one. Without one every send is a new message. A garam that does not know this field passes over it: it keeps the send as a new message and answers without `requestId`. */
+            requestId?: string;
         };
         ChatMessage: {
             id: string;
@@ -11757,6 +11761,8 @@ export interface components {
             /** @description The identifier of the message of this chat this one replies to. */
             repliedTo?: string;
             quoted?: components["schemas"]["ChatQuote"];
+            /** @description The name the message was sent with, on a message of the caller's that was sent with one. */
+            requestId?: string;
             /** Format: date-time */
             sentAt: string;
             /** @description The identifier of the card this message answers, where it was made by `answerChatCard`. */
@@ -20407,7 +20413,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The message. */
+            /** @description The message; the one already kept, where this send was made before under its `requestId`. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -20419,6 +20425,7 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -22976,7 +22983,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The message. */
+            /** @description The message; the one already kept, where this send was made before under its `requestId`. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -22989,6 +22996,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

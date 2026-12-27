@@ -81,6 +81,9 @@ type Repository interface {
 	TurnOf(ctx context.Context, id, conversation string, cut bool) error
 	// Began keeps that the conversation of the task id began with it.
 	Began(ctx context.Context, id string) error
+	// Letters answers the unread messages of other bots that wait to
+	// wake bot, in order.
+	Letters(ctx context.Context, bot string) ([]WakeEvent, error)
 	// Held answers the held messages, in order.
 	Held(ctx context.Context) ([]Message, error)
 	// Release sends the held message id, which wakes nobody. It reports

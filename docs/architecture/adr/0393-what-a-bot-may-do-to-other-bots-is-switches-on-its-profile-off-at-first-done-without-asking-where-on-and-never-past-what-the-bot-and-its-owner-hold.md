@@ -1,6 +1,8 @@
 # ADR 0393: What a bot may do to other bots is switches on its profile, off at first, done without asking where on, and never past what the bot and its owner hold
 
-> Status: accepted, not built
+> Status: accepted, not built; decision 8 amended by
+> [ADR-0451](./0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
+> (no bot changes one that runs without isolation)
 > Date: 2026-12-22
 
 The owner's decision of 2026-12-22 (sauce), with its answers of the same

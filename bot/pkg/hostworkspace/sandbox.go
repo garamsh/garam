@@ -113,6 +113,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 		writable:    []string{v1alpha1.DataPath, "/tmp", "/run"},
 		argv:        release.command(p.entrypoint(spec)),
 		noLandlock:  p.noLandlock || p.cfg.Unsandboxed,
+		keyCalls:    p.cfg.Unsandboxed,
 		unsandboxed: p.cfg.Unsandboxed,
 	}
 	if p.cfg.Unsandboxed {

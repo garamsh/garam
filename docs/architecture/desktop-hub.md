@@ -831,6 +831,35 @@ The organization's list of registered bots shows it
 once the registered bot's record carries the value (#2779;
 [ADR-0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)).
 
+**Decided, not built: one bot runs without isolation, and developer mode
+goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)).
+
+- Each personal bot has the setting "Isolation", on at first. The owner
+  alone turns it off, in the app's window at that PC and with the
+  system's password. Root keeps the entry; no declaration, call, row of
+  `hub.db`, server or other device of the owner sets it.
+- Such a bot runs as a program of the person's, with the PC's sign-ins,
+  files and network. It reaches the other bots' folders, `hub.db`, the
+  daemon's socket and the keyring, and garam cannot prevent it.
+- The owner's words, its own waits and due times wake it, and those of
+  the owner's bots chosen for it, each request started by the owner
+  until they say otherwise. A chosen bot's request that began outside
+  waits for the owner's press each time. Other outside content and
+  webhooks never wake it. Its Inbox, task and search tools give it
+  nothing of what may not wake it; shared pages, comments and meetings
+  are not held.
+- It has an engine sign-in of its own, since the isolated bots can write
+  in the one they share.
+- A bot registered with an organization, an errand's and a confined Bot
+  never run so. A PC with one such bot runs no seat's bot, unless the
+  seat's organization allowed that PC, named by its sign-in's key; with
+  no word from garam for 15 minutes they stop. No switch and no update
+  deletes a work folder.
+- It carries "Not isolated" wherever it is shown, and the PC's other
+  bots show that it can reach their files.
+- A PC in developer mode comes up with every bot isolated, and the app
+  asks once which should not be.
+
 ## Chat, mail and permission
 
 - Chat is between a person and a bot, and only the owner's chat wakes a
@@ -1782,6 +1811,15 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)
+  — accepted, not built: a personal bot in the sandbox reaches one
+  address and port at a time of a private network by a passage garam
+  holds outside it, open only in turns that may use it, and has logins
+  of its own. Its first step, a cluster by a tunnel the PC has, waits
+  for the marks of ADR-0450
+- [ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
+  — accepted, not built: one bot without isolation, who may turn it on
+  and ask it, and the end of developer mode
 - [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
   — accepted, not built: what the hub
   gives the owner's other devices, and a rising number for its changes

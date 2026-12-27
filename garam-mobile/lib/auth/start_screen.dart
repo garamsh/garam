@@ -20,9 +20,12 @@ import 'wordmark.dart';
 /// The first screen of a phone that is not signed in. It offers the ways
 /// garam has on, so it reads them before it draws a button.
 class StartScreen extends StatefulWidget {
-  const StartScreen({super.key, required this.session});
+  const StartScreen({super.key, required this.session, this.unsure = false});
 
   final SessionPort session;
+
+  /// Whether a deletion was asked for and nothing answered.
+  final bool unsure;
 
   @override
   State<StartScreen> createState() => _StartScreenState();
@@ -84,8 +87,10 @@ class _StartScreenState extends State<StartScreen> {
     unawaited(
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              PasswordScreen(session: widget.session, onRegister: _register),
+          builder: (_) => PasswordScreen(
+            signIn: widget.session.signIn,
+            onRegister: _register,
+          ),
         ),
       ),
     );
@@ -163,6 +168,7 @@ class _StartScreenState extends State<StartScreen> {
             ),
           ),
         ),
+        if (widget.unsure) _unsure(context),
         WideButton(label: words.retry, primary: true, onPressed: _read),
       ],
     );
@@ -212,6 +218,7 @@ class _StartScreenState extends State<StartScreen> {
         ? StartMeasures.appleButtonHeight
         : ButtonMeasures.tallHeight;
     return [
+      if (widget.unsure) _unsure(context),
       if (_refused case final why?)
         Padding(
           padding: const EdgeInsets.only(bottom: StartMeasures.refusalBottom),
@@ -256,6 +263,18 @@ class _StartScreenState extends State<StartScreen> {
       ),
     ];
   }
+
+  Widget _unsure(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: StartMeasures.refusalBottom),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        Words.of(context).deletionUnsure,
+        textAlign: TextAlign.center,
+        style: StartMeasures.refusal.style(paletteOf(context).foreground),
+      ),
+    ),
+  );
 
   Widget _legal(BuildContext context, LegalPage page, String label) =>
       Semantics(

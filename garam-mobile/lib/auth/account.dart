@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
+import '../deletion/deletion_port.dart';
 import 'device_key.dart';
 import 'dpop.dart';
 import 'identity_port.dart';
@@ -33,7 +34,7 @@ class SignInFailed implements Exception {
 
 /// The session of the person on this phone: keeping its tokens, renewing
 /// them and ending them.
-class Account extends ChangeNotifier implements SessionPort {
+class Account extends ChangeNotifier implements DeletionPort {
   Account({
     required String endpoint,
     required this.vault,
@@ -66,12 +67,19 @@ class Account extends ChangeNotifier implements SessionPort {
   /// The sign-ins started. Only the latest one's answer is taken: one
   /// left behind may be for another account.
   var _turn = 0;
+
+  @override
+  bool get deletionUnsure => _unsure;
+  var _unsure = false;
   final HttpClient _http;
 
   final _random = Random.secure();
   String? _nonce;
   Tokens? _tokens;
   var _opened = false;
+
+  /// Who is signed in, once read: what a sign-in again is held against.
+  String? _who;
   Future<String?>? _refreshing;
   Future<void>? _signingOut;
 
@@ -249,9 +257,9 @@ class Account extends ChangeNotifier implements SessionPort {
     return (response.statusCode, jsonDecode(await utf8.decodeStream(response)));
   }
 
-  @override
-  Future<NewAccount?> signInWith(SignInWith way, {bool aged = false}) async {
-    final turn = ++_turn;
+  /// What [way] gives for this phone's key, or null where the person gave
+  /// up. The second is what the sign-in sends.
+  Future<(IdCredential, Map<String, Object?>)?> _ask(SignInWith way) async {
     final IdCredential? given;
     try {
       given = await identity.ask(
@@ -264,11 +272,22 @@ class Account extends ChangeNotifier implements SessionPort {
       throw const SignInRefused(SignInRefusal.expired);
     }
     if (given == null) return null;
-    final sent = {
-      'idToken': given.idToken,
-      // garam reads a Google name from the token and takes Apple's here.
-      if (way == SignInWith.apple) 'nickname': ?given.name,
-    };
+    return (
+      given,
+      <String, Object?>{
+        'idToken': given.idToken,
+        // garam reads a Google name from the token and takes Apple's here.
+        if (way == SignInWith.apple) 'nickname': ?given.name,
+      },
+    );
+  }
+
+  @override
+  Future<NewAccount?> signInWith(SignInWith way, {bool aged = false}) async {
+    final turn = ++_turn;
+    final asked = await _ask(way);
+    if (asked == null) return null;
+    final (given, sent) = asked;
     final refused = await _open(
       {
         way.name: {...sent, if (aged) 'ageConfirmed': true},
@@ -291,11 +310,13 @@ class Account extends ChangeNotifier implements SessionPort {
   /// Opens a session with [credential]. Null once it is kept; otherwise
   /// why garam opened none. [makes] says the request can make an account,
   /// which an answer that never arrives leaves in doubt. A [turn] a later
-  /// sign-in has overtaken keeps nothing.
+  /// sign-in has overtaken keeps nothing. With [only], a session of anybody
+  /// else is ended and not kept.
   Future<_Refused?> _open(
     Map<String, Object?> credential, {
     int? turn,
     bool makes = false,
+    String? only,
   }) async {
     final mine = turn ?? ++_turn;
     final attempt = _Attempt();
@@ -314,6 +335,34 @@ class Account extends ChangeNotifier implements SessionPort {
         credential,
         attempt,
       ).timeout(signInPatience, onTimeout: () => attempt.giveUp());
+      if (status == HttpStatus.ok && only != null) {
+        final access = body['access_token'];
+        if (access is! String) {
+          throw const SignInFailed('no tokens in the answer');
+        }
+        final String? who;
+        try {
+          who = await _whoIs(access);
+        } on Exception {
+          await _endAccess(access);
+          rethrow;
+        }
+        // Null is an account being deleted, which says no more of itself:
+        // nobody can tell that it is this person's.
+        if (who != only) {
+          await _endAccess(access);
+          // Where it is this person's, the request ended the session the
+          // phone holds. It is forgotten, to sign in from the start.
+          if (who == null) await _checkSession();
+          return const (
+            why: SignInRefusal.otherAccount,
+            status: null,
+            reason: null,
+            accounts: <SignInWith>{},
+          );
+        }
+      }
+      // Asked last: the reads above give a later sign-in time to start.
       if (mine != _turn) {
         final access = body['access_token'];
         if (status == HttpStatus.ok && access is String) {
@@ -322,9 +371,12 @@ class Account extends ChangeNotifier implements SessionPort {
         return unanswered();
       }
       if (status == HttpStatus.ok) {
+        final replaced = only == null ? null : _tokens?.access;
         _session++;
         _refreshing = null;
         await _keep(body, _session);
+        _unsure = false;
+        if (replaced != null) unawaited(_endAccess(replaced));
         await _keepKnown(body['known']);
       }
     } on Exception catch (error) {
@@ -392,6 +444,10 @@ class Account extends ChangeNotifier implements SessionPort {
       return Future.value(tokens.access);
     }
     // One refresh at a time: a refresh token is spent once.
+    return _refreshOnce(tokens);
+  }
+
+  Future<String?> _refreshOnce(Tokens tokens) {
     if (_refreshing case final running?) return running;
     late final Future<String?> started;
     started = _refresh(tokens, _session).whenComplete(() {
@@ -461,6 +517,9 @@ class Account extends ChangeNotifier implements SessionPort {
       _signingOut ??= _signOut().whenComplete(() => _signingOut = null);
 
   Future<void> _signOut() async {
+    // A sign-in still out opens nothing after this.
+    _turn++;
+    _unsure = false;
     final session = _session;
     try {
       await _endAtGaram().timeout(patience);
@@ -495,6 +554,261 @@ class Account extends ChangeNotifier implements SessionPort {
     await (await request.close()).drain<void>();
   }
 
+  /// Calls the API with [access]. The second is the answer's JSON object,
+  /// empty where it has none.
+  Future<(int, Map<String, Object?>)> _call(
+    String method,
+    String path,
+    String access,
+  ) async {
+    Future<(int, Map<String, Object?>)> call() async {
+      final request = await _http.openUrl(method, Uri.parse('$_issuer$path'));
+      request.followRedirects = false;
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $access');
+      final response = await request.close();
+      final text = await utf8.decodeStream(response);
+      Object? json;
+      try {
+        json = text.isEmpty ? null : jsonDecode(text);
+      } on FormatException {
+        json = null;
+      }
+      return (
+        response.statusCode,
+        json is Map<String, Object?> ? json : const <String, Object?>{},
+      );
+    }
+
+    return call().timeout(const Duration(seconds: 30));
+  }
+
+  /// The token a deletion's call is made with. Nothing has been asked
+  /// where there is none.
+  Future<String> _asking() async {
+    String? access;
+    try {
+      access = await accessToken();
+    } on Exception catch (error) {
+      debugPrint('no access: ${error.runtimeType}');
+    }
+    if (access == null) {
+      throw const DeletionRefused(DeletionRefusal.unreachable);
+    }
+    return access;
+  }
+
+  /// Reads [path] with the session's token, which is renewed once where
+  /// garam answers 401. Renewing an ended session forgets it, so the first
+  /// screen is shown. The last member is the token that was answered.
+  Future<(int, Map<String, Object?>, String)> _get(String path) async {
+    var access = await _asking();
+    var (status, body) = await _call('GET', path, access);
+    if (status == HttpStatus.unauthorized) {
+      final tokens = _tokens;
+      final renewed = tokens == null || tokens.access != access
+          ? await accessToken()
+          : await _refreshOnce(tokens);
+      if (renewed == null) {
+        throw const DeletionRefused(DeletionRefusal.unreachable);
+      }
+      access = renewed;
+      (status, body) = await _call('GET', path, access);
+    }
+    return (status, body, access);
+  }
+
+  /// Forgets the session where garam has ended it.
+  Future<void> _checkSession() async {
+    try {
+      await _get('/v1/me');
+    } on Exception catch (error) {
+      debugPrint('session unchecked: ${error.runtimeType}');
+    }
+  }
+
+  /// Who [access] is, or null for an account being deleted.
+  Future<String?> _whoIs(String access) async {
+    final (status, body) = await _call('GET', '/v1/me', access);
+    return _person(status, body);
+  }
+
+  static String? _person(int status, Map<String, Object?> body) {
+    final grn = body['grn'];
+    if (status == HttpStatus.ok && grn is String) return grn;
+    if (status == HttpStatus.forbidden && body['reason'] == 'account_closing') {
+      return null;
+    }
+    throw SignInFailed('$status');
+  }
+
+  @override
+  Future<AccountDeletion> deletion() async {
+    try {
+      final (status, body, access) = await _get('/v1/me/deletion');
+      if (status == HttpStatus.forbidden || status == HttpStatus.notFound) {
+        throw const DeletionRefused(DeletionRefusal.off);
+      }
+      if (status == HttpStatus.serviceUnavailable) {
+        throw const DeletionRefused(DeletionRefusal.unavailable);
+      }
+      final nickname = body['nickname'];
+      if (status != HttpStatus.ok || nickname is! String) {
+        throw SignInFailed('$status');
+      }
+      final due = body['dueAt'];
+      final connections = body['connections'];
+      final read = AccountDeletion(
+        nickname: nickname,
+        offered: body['offered'] == true,
+        dueAt: due is String ? DateTime.parse(due) : null,
+        handOver: _owned(body['handOver']),
+        connections: connections is int ? connections : 0,
+        appleByHand: body['appleByHand'] == true,
+      );
+      if (read.dueAt == null && _who == null) {
+        try {
+          _who = await _whoIs(access);
+        } on Exception catch (error) {
+          debugPrint('person unread: ${error.runtimeType}');
+        }
+      }
+      _unsure = false;
+      return read;
+    } on DeletionRefused {
+      rethrow;
+    } on Exception catch (error) {
+      debugPrint('deletion unread: ${error.runtimeType}');
+      throw const DeletionRefused(DeletionRefusal.unreachable);
+    }
+  }
+
+  static List<OwnedOrganization> _owned(Object? json) => [
+    if (json is List)
+      for (final each in json)
+        if (each case {'slug': final String slug, 'name': final String name})
+          (slug: slug, name: name),
+  ];
+
+  @override
+  Future<bool> inOrganization() async {
+    try {
+      final (status, body) = await _call('GET', '/v1/orgs', await _asking());
+      final list = body['organizations'];
+      return status != HttpStatus.ok || list is! List || list.isNotEmpty;
+    } on Exception catch (error) {
+      debugPrint('organizations unread: ${error.runtimeType}');
+      return true;
+    }
+  }
+
+  /// The person to sign in again. Unread, nobody can be held against it.
+  Future<String> _same() async {
+    if (_who == null) {
+      try {
+        final (status, body, _) = await _get('/v1/me');
+        _who = _person(status, body);
+      } on Exception catch (error) {
+        debugPrint('person unread: ${error.runtimeType}');
+      }
+    }
+    return _who ?? (throw const SignInRefused(SignInRefusal.unreachable));
+  }
+
+  @override
+  Future<void> signInAgain(String username, String password) async {
+    final refused = await _open({
+      'password': {'username': username, 'password': password},
+    }, only: await _same());
+    if (refused != null) throw SignInRefused(refused.why);
+  }
+
+  @override
+  Future<bool> signInAgainWith(SignInWith way) async {
+    final only = await _same();
+    final asked = await _ask(way);
+    if (asked == null) return false;
+    final refused = await _open({way.name: asked.$2}, only: only);
+    if (refused == null) return true;
+    // No account yet is not this person's account, and none is made.
+    throw SignInRefused(
+      refused.reason == 'age_unconfirmed'
+          ? SignInRefusal.otherAccount
+          : refused.why,
+    );
+  }
+
+  @override
+  Future<void> requestDeletion() async {
+    final access = await _asking();
+    final session = _session;
+    final int status;
+    final Map<String, Object?> body;
+    try {
+      (status, body) = await _call('PUT', '/v1/me/deletion', access);
+    } on Exception catch (error) {
+      debugPrint('deletion unanswered: ${error.runtimeType}');
+      _unsure = true;
+      throw const DeletionRefused(DeletionRefusal.unanswered);
+    }
+    final reason = body['reason'];
+    if (status == HttpStatus.ok && body['dueAt'] is String) {
+      // A session taken since is not the one the request ends.
+      if (session != _session) return;
+      await _forget();
+      notifyListeners();
+      return;
+    }
+    final refused = switch (status) {
+      HttpStatus.forbidden when reason == 'sign_in_again' =>
+        const DeletionRefused(DeletionRefusal.signInAgain),
+      HttpStatus.forbidden => const DeletionRefused(DeletionRefusal.off),
+      HttpStatus.conflict when reason == 'last_owner' => DeletionRefused(
+        DeletionRefusal.lastOwner,
+        organizations: _owned(body['organizations']),
+      ),
+      HttpStatus.conflict when reason == 'account_erasing' =>
+        const DeletionRefused(DeletionRefusal.erasing),
+      _ => const DeletionRefused(DeletionRefusal.unanswered),
+    };
+    if (refused.why == DeletionRefusal.unanswered) _unsure = true;
+    throw refused;
+  }
+
+  @override
+  Future<void> keepAccount() async {
+    final access = await _asking();
+    final session = _session;
+    final int status;
+    final Map<String, Object?> body;
+    try {
+      (status, body) = await _call('DELETE', '/v1/me/deletion', access);
+    } on Exception catch (error) {
+      debugPrint('account not kept: ${error.runtimeType}');
+      throw const DeletionRefused(DeletionRefusal.unreachable);
+    }
+    if (status == HttpStatus.noContent) {
+      notifyListeners();
+    } else if (status == HttpStatus.unauthorized) {
+      // The session is over: the person signs in again from the start.
+      if (session != _session) return;
+      await _forget();
+      notifyListeners();
+    } else if (status == HttpStatus.conflict &&
+        body['reason'] == 'account_erasing') {
+      throw const DeletionRefused(DeletionRefusal.erasing);
+    } else {
+      throw const DeletionRefused(DeletionRefusal.unreachable);
+    }
+  }
+
+  @override
+  Future<void> openOrganization(String slug, OrganizationPage page) async {
+    await launchUrl(
+      endpoint.replace(pathSegments: ['console', 'orgs', slug, page.name]),
+      mode: LaunchMode.externalApplication,
+    );
+  }
+
   Future<void> _inTurn(Future<void> Function() change) {
     final done = _vaultTurn.then((_) => change());
     _vaultTurn = done.catchError((Object _) {});
@@ -505,6 +819,7 @@ class Account extends ChangeNotifier implements SessionPort {
     _session++;
     _refreshing = null;
     _tokens = null;
+    _who = null;
     return _inTurn(() async {
       await vault.clear();
       await key.delete();

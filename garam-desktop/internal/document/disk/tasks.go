@@ -211,6 +211,52 @@ func (s *Store) TaskPage(_ context.Context, id string) (document.TaskPage, error
 	return s.taskPage(p)
 }
 
+// versionWrites are who wrote the kept versions of a page, as its version
+// of a number found them.
+type versionWrites struct {
+	version int
+	writes  []document.PageWrite
+}
+
+func (s *Store) versionWrites(p page.Page) (versionWrites, error) {
+	numbers, err := s.vault.Versions(p.ID)
+	if err != nil {
+		return versionWrites{}, err
+	}
+	out := versionWrites{version: p.Version}
+	for _, number := range numbers {
+		v, err := s.version(p.ID, number)
+		if err != nil {
+			return versionWrites{}, err
+		}
+		out.writes = append(out.writes, document.PageWrite{By: v.Editor, At: v.At})
+	}
+	return out, nil
+}
+
+// Writes implements document.TaskPages.
+func (s *Store) Writes(_ context.Context, id string) ([]document.PageWrite, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
+	p, err := s.held(id)
+	if err != nil {
+		return nil, err
+	}
+	was, read := s.writes[id]
+	if !read || was.version != p.Version {
+		if was, err = s.versionWrites(p); err != nil {
+			return nil, err
+		}
+		s.writes[id] = was
+	}
+	// Older versions than are kept were at least its author's.
+	writes := append([]document.PageWrite{{By: p.Author, At: p.CreatedAt}, {By: p.Editor, At: p.ChangedAt}}, was.writes...)
+	return slices.DeleteFunc(writes, func(w document.PageWrite) bool { return w.By == garamAuthor }), nil
+}
+
 // ChangeTaskPage implements document.TaskPages. A change of the page's
 // values or body is its next version, and one of its record alone is
 // none.

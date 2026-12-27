@@ -692,6 +692,25 @@ func (s *TaskService) Seen(ctx context.Context, page string) (TaskSeen, error) {
 	return p.seen(), nil
 }
 
+// Bots answers the bots whose words the page can have.
+func (s *TaskService) Bots(ctx context.Context, page string) (PageBots, error) {
+	p, err := s.pages.TaskPage(ctx, page)
+	if err != nil {
+		return PageBots{}, err
+	}
+	writes, err := s.pages.Writes(ctx, page)
+	if err != nil {
+		return PageBots{}, err
+	}
+	t := p.Task
+	return PageBots{
+		Named: slices.DeleteFunc([]string{t.Assignee, t.RequestedBy, t.Next, t.Accountable}, func(id string) bool {
+			return id == "" || IsPerson(id)
+		}),
+		Writes: slices.DeleteFunc(writes, func(w PageWrite) bool { return IsPerson(w.By) }),
+	}, nil
+}
+
 // Did says whether what key names was done: the move of that ID on the
 // page, or where page is empty the page of that ID made.
 func (s *TaskService) Did(ctx context.Context, page, key string) (bool, error) {

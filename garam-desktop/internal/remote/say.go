@@ -267,16 +267,16 @@ func (s *service) eraseAll(ctx context.Context, d device) error {
 }
 
 // tellPhones gives each phone of the list a kept news and has it woken
-// (Section 10.9).
-func (s *service) tellPhones(ctx context.Context, d device, news format.NewsData) error {
-	return s.tell(ctx, d, news, nil)
+// (Section 10.9). names are the bots it tells of besides that of its chat.
+func (s *service) tellPhones(ctx context.Context, d device, news format.NewsData, names []string) error {
+	return s.tell(ctx, d, news, names, nil)
 }
 
 // tell is tellPhones that also records, in one change with the words,
 // that the browser met a limit, where met is one. Sending comes after:
 // a phone that is not sent to now is given the word later, as any kept
 // one is.
-func (s *service) tell(ctx context.Context, d device, news format.NewsData, met *format.Hash) error {
+func (s *service) tell(ctx context.Context, d device, news format.NewsData, names []string, met *format.Hash) error {
 	data, err := json.Marshal(news)
 	if err != nil {
 		return err
@@ -284,7 +284,7 @@ func (s *service) tell(ctx context.Context, d device, news format.NewsData, met 
 	words := map[format.Hash]Queued{}
 	for _, id := range d.list.Devices() {
 		if phone, ok := d.list.Reachable(id); ok && phone.Kind == format.KindPhone && id != d.Device {
-			words[id] = Queued{ID: format.NewRandomID(), Name: format.SayNews, Data: data}
+			words[id] = Queued{ID: format.NewRandomID(), Name: format.SayNews, Data: data, Names: names}
 		}
 	}
 	if err := s.repository.Tell(ctx, d.Folder, words, met, news.At); err != nil {

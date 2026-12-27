@@ -49,6 +49,61 @@ func TestCardWorld_SaysHowFarAHeldSendsScopeReaches(t *testing.T) {
 	assert.Empty(t, scope)
 }
 
+// heldHere keeps what is held in memory.
+type heldHere struct{ kept []byte }
+
+func (h *heldHere) HeldTasks(context.Context) ([]byte, error)             { return h.kept, nil }
+func (h *heldHere) KeepHeldTasks(_ context.Context, data []byte) error    { h.kept = data; return nil }
+func (h *heldHere) OnPurge(func(ctx context.Context, ids []string) error) {}
+
+// markedItems notes what is marked, and fails where it is told to.
+type markedItems struct {
+	message.Repository
+	fails error
+	items []string
+}
+
+func (m *markedItems) MarkItems(_ context.Context, items []string, marks message.Marks) error {
+	if marks == message.MarkAway {
+		m.items = append(m.items, items...)
+	}
+	return m.fails
+}
+
+// What another device lets go marks the page before it is written.
+func TestCardWorld_MarksWhatIsLetGoAway(t *testing.T) {
+	full := errors.New("full")
+	for name, tc := range map[string]struct {
+		ref    cardask.Ref
+		d      cardask.Decision
+		fails  error
+		marked []string
+	}{
+		"new task":         {cardask.RefHeldTask, cardask.Decision{Allow: true, Away: true}, nil, []string{"T"}},
+		"comment":          {cardask.RefHeldComment, cardask.Decision{Allow: true, Away: true}, nil, []string{"P"}},
+		"refused":          {cardask.RefHeldTask, cardask.Decision{Away: true}, nil, nil},
+		"let go here":      {cardask.RefHeldTask, cardask.Decision{Allow: true}, nil, nil},
+		"cannot be marked": {cardask.RefHeldTask, cardask.Decision{Allow: true, Away: true}, full, []string{"T"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := &heldHere{kept: []byte(`[{"id":"T","bot":"mira","state":"held"},{"id":"C","bot":"mira","page":"P","state":"held","comment":{}}]`)}
+			marks := &markedItems{fails: tc.fails}
+			w := cardWorld{messages: marks, held: bottool.NewHeldTasks(store, bottool.Coworks{},
+				func(context.Context, string) (bool, error) { return false, nil }, nil, time.Now)}
+			id := "T"
+			if tc.ref == cardask.RefHeldComment {
+				id = "C"
+			}
+			err := w.Decide(t.Context(), tc.ref, id, tc.d)
+			assert.Equal(t, tc.marked, marks.items)
+			if tc.fails != nil {
+				assert.ErrorIs(t, err, full)
+				assert.Contains(t, string(store.kept), `"id":"T"`, "it still waits")
+			}
+		})
+	}
+}
+
 func TestEnded_TellsWhatLeftNothingHeldFromWhatIsStillHeld(t *testing.T) {
 	for err, sent := range map[error]bool{
 		bottool.ErrHeldMoved: false, bottool.ErrHeldNobody: false, bottool.ErrHeldNoPage: false,

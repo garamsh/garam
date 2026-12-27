@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 
 import { composing } from "../editor/composing";
+import { SAVE_PAUSE, SAVE_WITHIN } from "../page/save-rhythm";
 import type { Page } from "../port/model";
 
-// How long the person stops for before what they wrote is kept.
-const PAUSE = 800;
-
 // A page's title written among others. What is typed stays here and is
-// kept as one change when the person stops or leaves, never in the
-// middle of a character, and a title read again meanwhile does not take
+// kept as one change when the person stops or leaves, or has typed on
+// for long, never in the middle of a character, and a title read again meanwhile does not take
 // its place.
 export function useTitle(
   item: Page,
@@ -34,8 +32,12 @@ export function useTitle(
   const typed = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  // When the words not sent yet began to be typed.
+  const since = useRef<number>(undefined);
+
   const [keep] = useState(() => () => {
     clearTimeout(timer.current);
+    since.current = undefined;
     const text = typed.current;
     const { item, setTitle } = now.current;
     typed.current = null;
@@ -51,13 +53,26 @@ export function useTitle(
   });
   const [wait] = useState(() => () => {
     clearTimeout(timer.current);
-    const stopped = () => {
-      if (composing.on) timer.current = setTimeout(stopped, PAUSE);
-      else keep();
-    };
-    timer.current = setTimeout(stopped, PAUSE);
+    since.current ??= Date.now();
+    const stopped = () => composing.after(since, keep);
+    const left = since.current + SAVE_WITHIN - Date.now();
+    timer.current = setTimeout(
+      stopped,
+      Math.max(0, Math.min(SAVE_PAUSE, left)),
+    );
   });
-  useEffect(() => keep, [keep]);
+  useEffect(() => {
+    const hidden = () => {
+      if (document.visibilityState === "hidden") keep();
+    };
+    addEventListener("pagehide", keep);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      removeEventListener("pagehide", keep);
+      document.removeEventListener("visibilitychange", hidden);
+      keep();
+    };
+  }, [keep]);
 
   return {
     title: draft?.text ?? item.title,

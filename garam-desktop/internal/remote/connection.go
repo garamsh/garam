@@ -21,12 +21,15 @@ const (
 	asideWait = 15 * time.Minute
 	// turnEvery is how often a connected PC looks at the age of its keys.
 	turnEvery = time.Hour
+	// steadyFor is how long a connection holds before the next loss counts
+	// as the first again.
+	steadyFor = time.Minute
 )
 
 // Run implements Service.
 func (s *service) Run(ctx context.Context) {
 	s.change.Lock()
-	s.discard(ctx)
+	s.tidy(ctx)
 	s.change.Unlock()
 	failed := 0
 	for ctx.Err() == nil {
@@ -36,8 +39,11 @@ func (s *service) Run(ctx context.Context) {
 		s.mu.Lock()
 		s.hangUp = hangUp
 		s.mu.Unlock()
-		wasReady, err := s.connect(connection)
+		held, err := s.connect(connection)
 		hangUp()
+		if errorx.IsKind(err, errorx.KindUnauthenticated) {
+			err = ErrSignedOut
+		}
 		s.mu.Lock()
 		s.connected, s.problem = false, err
 		if errors.Is(err, context.Canceled) {
@@ -45,7 +51,7 @@ func (s *service) Run(ctx context.Context) {
 			s.problem = nil
 		}
 		s.mu.Unlock()
-		if wasReady {
+		if held >= steadyFor {
 			failed = 0
 		}
 		wait := pause(err, failed)
@@ -80,7 +86,7 @@ func (s *service) rest(ctx context.Context, wait time.Duration) bool {
 // pause is how long to wait after err, the failed-th in a row, and 0
 // where only the person changes it.
 func pause(err error, failed int) time.Duration {
-	for _, one := range []error{ErrOff, ErrStopped, ErrKeyGone, ErrEarlierCopy, ErrNoKeyring} {
+	for _, one := range []error{ErrOff, ErrStopped, ErrKeyGone, ErrEarlierCopy, ErrNoKeyring, ErrSignedOut} {
 		if errors.Is(err, one) {
 			return 0
 		}
@@ -89,9 +95,6 @@ func pause(err error, failed int) time.Duration {
 		if errors.Is(err, one) {
 			return asideWait
 		}
-	}
-	if errorx.IsKind(err, errorx.KindUnauthenticated) {
-		return asideWait
 	}
 	wait := min(firstWait<<min(failed, 5), longestWait)
 	return wait + rand.N(wait/2)
@@ -108,65 +111,66 @@ func (s *service) look() {
 	s.Wake()
 }
 
-// discard ends, once in a run of the app and before it makes a device,
-// one that an earlier run made for an approval it did not live to see.
-// One that began a list stays for adopt. change is held.
-func (s *service) discard(ctx context.Context) {
-	if s.discarded {
-		return
-	}
-	s.discarded = true
-	made, err := s.repository.Devices(ctx, StateMade)
-	for _, one := range made {
-		if one.Entry == nil {
-			err = errors.Join(err, s.repository.End(ctx, one.Folder, time.Time{}))
+// tidy finishes what an earlier run or a locked keyring left: a device
+// that was made for an approval nobody lived to see ends, and the keys of
+// each one that ended are deleted. One that began a list stays for adopt.
+// change is held.
+func (s *service) tidy(ctx context.Context) {
+	if !s.discarded {
+		made, err := s.repository.Devices(ctx, StateMade)
+		for _, one := range made {
+			if one.Entry == nil {
+				err = errors.Join(err, s.repository.End(ctx, one.Folder, time.Time{}))
+			}
 		}
-	}
-	if err != nil {
-		s.log.WarnContext(ctx, "a device that was not approved is not discarded yet", "err", err)
+		if err != nil {
+			s.log.WarnContext(ctx, "a device that was not approved is not discarded yet", "err", err)
+		}
+		s.discarded = err == nil
 	}
 	s.sweep(ctx)
 }
 
 // connect opens the one connection and follows it to its end: the list
 // first, then the key documents and only then what was sealed to this PC
-// (Section 5.3). wasReady says that all that waited had come.
-func (s *service) connect(ctx context.Context) (wasReady bool, err error) {
-	d, err := s.active(ctx)
+// (Section 5.3). held is for how long after all that waited had come.
+func (s *service) connect(ctx context.Context) (held time.Duration, err error) {
+	d, err := s.begun(ctx)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	identity, err := s.identity(ctx, d.Own)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	at, err := s.relay.Standing(ctx)
 	switch {
 	case err != nil:
-		return false, err
+		return 0, err
 	case at.Account != d.Account:
-		return false, ErrOtherAccount
+		return 0, ErrOtherAccount
 	case at.List == nil:
-		return false, ErrOtherList
+		return 0, ErrOtherList
 	}
 	if err := s.take(ctx, *at.List); err != nil {
-		return false, err
+		return 0, err
 	}
 	claim, err := format.Claim{Account: d.Account, At: s.now().UnixMilli(), Device: d.Device, Session: at.Session}.Sign(identity)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	if err := s.relay.Claim(ctx, d.Device, claim); err != nil {
-		return false, err
+		return 0, err
 	}
 	if err := s.learn(ctx); err != nil {
-		return false, err
+		return 0, err
 	}
 
 	var turning sync.WaitGroup
 	defer turning.Wait()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	var ready time.Time
 	err = s.relay.Follow(ctx, d.Device, func(e Event) error {
 		switch {
 		case e.Moved != nil:
@@ -175,8 +179,8 @@ func (s *service) connect(ctx context.Context) (wasReady bool, err error) {
 			return s.learn(ctx)
 		case e.Leaving != nil:
 			return s.takeLeaving(ctx, *e.Leaving)
-		case e.Ready && !wasReady:
-			wasReady = true
+		case e.Ready && ready.IsZero():
+			ready = s.now()
 			s.mu.Lock()
 			s.connected, s.problem = true, nil
 			s.mu.Unlock()
@@ -184,12 +188,31 @@ func (s *service) connect(ctx context.Context) (wasReady bool, err error) {
 		}
 		return nil
 	})
-	return wasReady, err
+	if errors.Is(context.Cause(ctx), ErrEarlierCopy) {
+		err = ErrEarlierCopy
+	}
+	if !ready.IsZero() {
+		held = s.now().Sub(ready)
+	}
+	return held, err
+}
+
+// begun is the device that connects, once what an earlier run could not
+// finish is done: keys of a device that ended, and a removal.
+func (s *service) begun(ctx context.Context) (device, error) {
+	s.change.Lock()
+	defer s.change.Unlock()
+	s.tidy(ctx)
+	d, err := s.active(ctx)
+	if err != nil {
+		return device{}, err
+	}
+	return d, s.still(ctx, d)
 }
 
 // keepTurning changes and deletes receiving keys as they come due. It
 // hangs up where this PC finds itself an earlier copy.
-func (s *service) keepTurning(ctx context.Context, hangUp context.CancelFunc) {
+func (s *service) keepTurning(ctx context.Context, hangUp context.CancelCauseFunc) {
 	every := time.NewTicker(turnEvery)
 	defer every.Stop()
 	for {
@@ -197,7 +220,7 @@ func (s *service) keepTurning(ctx context.Context, hangUp context.CancelFunc) {
 		err := s.turnKeys(ctx)
 		s.change.Unlock()
 		if errors.Is(err, ErrEarlierCopy) {
-			hangUp()
+			hangUp(err)
 			return
 		}
 		if err != nil && ctx.Err() == nil {

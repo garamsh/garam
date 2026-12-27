@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -156,6 +157,8 @@ type pc struct {
 	relay  sessionOf
 	log    *bytes.Buffer
 	stop   func()
+	// ahead is how far the PC's clock is from the test's.
+	ahead atomic.Int64
 }
 
 // newPC is a PC of the account's owner, with the app running.
@@ -176,6 +179,7 @@ func newPC(t *testing.T, g *garam, name string) *pc {
 func (p *pc) start() {
 	p.Service = remote.NewService(remote.Config{
 		Repository: sqlite.New(p.db), Keyring: p.ring, Relay: p.relay, Confirmer: p.person,
+		Now: func() time.Time { return time.Now().Add(time.Duration(p.ahead.Load())) },
 		Log: slog.New(slog.NewTextHandler(&locked{to: p.log}, nil)),
 	})
 	ctx, cancel := context.WithCancel(context.Background())
@@ -415,6 +419,7 @@ func TestTurnOff_EndsTheConnectionAndAsksNothing(t *testing.T) {
 		a.turnOn(t)
 		assert.Equal(t, self, a.self(t), "it is the same device")
 		assert.Equal(t, 1, g.counted("begin"))
+		assert.Equal(t, remote.Act{Kind: remote.ActTurnOn}, a.person.last())
 	})
 }
 
@@ -499,6 +504,13 @@ func TestTurnOn_AnAccountWithAListIsJoinedOrBegunAnew(t *testing.T) {
 		synctest.Wait()
 		assert.True(t, b.status(t).Connected)
 		assert.NotEqual(t, first, g.list.ID())
+		assert.Equal(t, remote.Act{Kind: remote.ActAnew}, b.person.last(), "it follows none itself")
+		require.NoError(t, b.TurnOn(t.Context(), remote.Begin{Name: "Laptop", Role: format.RoleHost, Anew: true}))
+		synctest.Wait()
+		act := b.person.last()
+		assert.Equal(t, remote.ActAnew, act.Kind)
+		require.Len(t, act.Leaves, 1)
+		assert.Equal(t, "Laptop", act.Leaves[0].Name)
 
 		// The one that follows the old list says so, and does nothing.
 		g.drop()
@@ -828,6 +840,20 @@ func TestRemove_ADeviceThatIsRemovedDeletesItsKeys(t *testing.T) {
 		require.NoError(t, a.Remove(t.Context(), b.self(t)))
 		assert.Equal(t, []string{"Studio"}, a.names(t))
 		later(time.Minute)
+		// garam ended the sign-in, which may have been for another reason: no
+		// key is deleted on its word.
+		assert.ErrorIs(t, b.status(t).Problem, remote.ErrSignedOut)
+		assert.False(t, b.status(t).Connected)
+		assert.Len(t, b.ring.refs(), 3)
+		assert.Equal(t, []string{"Studio", "Laptop"}, b.names(t))
+		tried := g.counted("standing")
+		b.restart()
+		later(48 * time.Hour)
+		assert.Equal(t, tried+1, g.counted("standing"), "it asks once and stands still")
+
+		b.relay.signIn()
+		b.Wake()
+		synctest.Wait()
 		status := b.status(t)
 		assert.False(t, status.On)
 		assert.False(t, status.Removed.IsZero())
@@ -847,6 +873,7 @@ func TestRemove_OfThisPCItself(t *testing.T) {
 		status := a.status(t)
 		assert.False(t, status.On)
 		assert.True(t, status.Removed.IsZero(), "nobody has to be told of what they did here")
+		assert.NoError(t, status.Problem)
 		assert.Empty(t, a.ring.refs())
 		assert.Equal(t, []string{"Laptop"}, b.names(t))
 	})
@@ -863,6 +890,7 @@ func TestRemove_CountsAlsoWhereWhatFollowsDoesNotHold(t *testing.T) {
 			broken := format.Signed{Document: []byte("{}"), Signature: make([]byte, 64)}
 			g.served = func(after int64) []format.Signed { return append(slices.Clone(entries[after:]), broken) }
 		})
+		b.relay.signIn()
 		require.NoError(t, b.TurnOn(t.Context(), remote.Begin{Name: "Laptop", Role: format.RoleBoth}))
 		synctest.Wait()
 		assert.False(t, b.status(t).On)
@@ -935,7 +963,7 @@ func TestFollow_AForkStopsRemoteUseUntilThePersonChooses(t *testing.T) {
 		b.stop()
 		first, err := format.ReadList(account, entries, nil)
 		require.NoError(t, err)
-		key := approvalKey(t, a)
+		key := keyOf(t, a, "approval")
 		fork, err := first.SignRemove(b.self(t), time.Now().UnixMilli(), a.self(t), key)
 		require.NoError(t, err)
 		forked := append(slices.Clone(entries), fork)
@@ -975,12 +1003,12 @@ func TestFollow_AForkStopsRemoteUseUntilThePersonChooses(t *testing.T) {
 	})
 }
 
-func approvalKey(t *testing.T, p *pc) *ecdsa.PrivateKey {
+func keyOf(t *testing.T, p *pc, name string) *ecdsa.PrivateKey {
 	t.Helper()
 	p.ring.mu.Lock()
 	defer p.ring.mu.Unlock()
 	for ref, value := range p.ring.values {
-		if strings.HasSuffix(ref, "/approval") {
+		if strings.HasSuffix(ref, "/"+name) {
 			var raw format.Bytes
 			require.NoError(t, raw.UnmarshalText([]byte(string(value))))
 			key, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), raw)
@@ -988,7 +1016,7 @@ func approvalKey(t *testing.T, p *pc) *ecdsa.PrivateKey {
 			return key
 		}
 	}
-	t.Fatal("no approval key")
+	t.Fatal("the keyring has no key " + name)
 	return nil
 }
 
@@ -1165,11 +1193,13 @@ func TestConnect_AnotherAccountIsNotMixedIn(t *testing.T) {
 func TestRun_OpensALostConnectionAnew(t *testing.T) {
 	around(t, func(t *testing.T, g *garam, a *pc) {
 		a.turnOn(t)
+		later(2 * time.Minute)
 		g.drop()
 		later(time.Second - time.Millisecond)
 		assert.Equal(t, 1, g.counted("follow"))
 		later(500*time.Millisecond + 2*time.Millisecond)
 		assert.Equal(t, 2, g.counted("follow"))
+		later(2 * time.Minute)
 
 		g.set(func() { g.answer["standing"] = func() error { return errorx.New(errorx.KindUnavailable, "down") } })
 		g.drop()
@@ -1196,15 +1226,15 @@ func TestRun_OpensALostConnectionAnew(t *testing.T) {
 		synctest.Wait()
 		assert.True(t, a.status(t).Connected)
 
-		// One where garam has nothing for this PC, or where nobody is
-		// signed in, is asked seldom.
-		for _, err := range []error{remote.ErrUnserved, errorx.New(errorx.KindUnauthenticated, "sign in")} {
+		// One where garam has nothing for this PC is asked seldom, and one
+		// where nobody is signed in not before somebody is.
+		for most, err := range map[int]error{4: remote.ErrUnserved, 0: errorx.New(errorx.KindUnauthenticated, "sign in")} {
 			g.set(func() { g.answer["standing"] = func() error { return err } })
 			g.drop()
-			later(5 * time.Second)
+			later(2 * time.Minute)
 			asked := g.count()
 			later(time.Hour)
-			assert.LessOrEqual(t, g.count()-asked, 4)
+			assert.LessOrEqual(t, g.count()-asked, most)
 			g.set(func() { delete(g.answer, "standing") })
 			a.Wake()
 			synctest.Wait()
@@ -1298,6 +1328,10 @@ func TestJoin_LeavesTheListItFollowed(t *testing.T) {
 		require.NoError(t, b.TurnOn(t.Context(), remote.Begin{Name: "Laptop", Role: format.RoleHost, Anew: true}))
 		synctest.Wait()
 		approve(t, b, a)
+		act := a.person.last()
+		assert.Equal(t, remote.ActLeave, act.Kind)
+		require.Len(t, act.Leaves, 1)
+		assert.Equal(t, was, act.Leaves[0].ID())
 		assert.Equal(t, []string{"Laptop", "Studio"}, a.names(t))
 		assert.NotEqual(t, was, a.self(t))
 		assert.Equal(t, []string{"approval", "identity", "receiving/1"}, a.ring.refs(), "the old keys are gone")
@@ -1372,6 +1406,7 @@ func TestTurnKeys_ANewerDocumentOfItsOwnEndsTheConnection(t *testing.T) {
 		later(7*24*time.Hour + time.Hour)
 		assert.ErrorIs(t, a.status(t).Problem, remote.ErrEarlierCopy)
 		assert.Zero(t, g.connected())
+		assert.Equal(t, 1, g.counted("claim"), "it does not connect again to learn that")
 		asked := g.count()
 		later(24 * time.Hour)
 		assert.Equal(t, asked, g.count())
@@ -1525,5 +1560,301 @@ func TestApproval_ACodeIsNotShownOnceItsTimeIsOver(t *testing.T) {
 		later(format.ApprovalLasts + 2*time.Second)
 		assert.Equal(t, remote.StepEnded, a.Approval().Step)
 		assert.Empty(t, a.Approval().Code)
+	})
+}
+
+// Where garam's answer to its own removal was lost, the PC learns of it
+// as of one by another device, and nobody has to be told of it.
+func TestRemove_OfThisPCItselfWhoseAnswerWasLost(t *testing.T) {
+	around2(t, func(t *testing.T, g *garam, a, b *pc) {
+		lost := errorx.New(errorx.KindUnavailable, "lost")
+		g.set(func() { g.after["append"] = func() error { return lost } })
+		assert.ErrorIs(t, a.Remove(t.Context(), a.self(t)), lost)
+		assert.Len(t, a.ring.refs(), 3)
+		a.relay.signIn()
+		a.Wake()
+		synctest.Wait()
+		assert.False(t, a.status(t).On)
+		assert.True(t, a.status(t).Removed.IsZero())
+		assert.Empty(t, a.ring.refs())
+	})
+}
+
+// The app ended between the entry that removed this PC and the deletion
+// of its keys.
+func TestRemove_ThatWasCutShortIsFinished(t *testing.T) {
+	around2(t, func(t *testing.T, g *garam, a, b *pc) {
+		_, err := b.db.Exec("CREATE TRIGGER cut BEFORE UPDATE OF state ON remote_devices BEGIN SELECT RAISE(ABORT, 'cut'); END")
+		require.NoError(t, err)
+		require.NoError(t, a.Remove(t.Context(), b.self(t)))
+		b.relay.signIn()
+		b.Wake()
+		synctest.Wait()
+		require.Len(t, b.ring.refs(), 3)
+		require.Equal(t, []string{"Studio"}, b.names(t), "the entry is kept")
+		b.stop()
+		_, err = b.db.Exec("DROP TRIGGER cut")
+		require.NoError(t, err)
+		asked := g.count()
+		b.start()
+		synctest.Wait()
+		assert.False(t, b.status(t).On)
+		assert.False(t, b.status(t).Removed.IsZero())
+		assert.Empty(t, b.ring.refs())
+		assert.Equal(t, asked, g.count(), "what is kept here is enough")
+	})
+}
+
+// What garam gave out is acted on, also where who asked for it has gone.
+func TestFollow_IsFinishedWhereTheCallIsOver(t *testing.T) {
+	around2(t, func(t *testing.T, g *garam, a, b *pc) {
+		b.stop()
+		require.NoError(t, a.Remove(t.Context(), b.self(t)))
+		b.relay.signIn()
+		ctx, cancel := context.WithCancel(t.Context())
+		g.set(func() { g.answer["entries"] = func() error { cancel(); return nil } })
+		_, err := b.Approve(ctx, format.KindPhone, format.WayQR)
+		assert.ErrorIs(t, err, remote.ErrOff)
+		assert.Empty(t, b.ring.refs())
+		b.start()
+	})
+}
+
+// A step of the person's that comes upon a fork or a removal ends the
+// connection too.
+func TestFollow_AStopEndsTheConnectionThatIsOpen(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		phone := newOther(t, format.KindPhone, "Phone")
+		before := g.list.Entries()
+		phone.add(t, a)
+		first, err := format.ReadList(account, before, nil)
+		require.NoError(t, err)
+		fork, err := first.SignRemove(a.self(t), time.Now().UnixMilli(), a.self(t), keyOf(t, a, "approval"))
+		require.NoError(t, err)
+		forked := append(slices.Clone(before), fork)
+		require.Equal(t, 1, g.connected())
+		g.set(func() {
+			g.place = &remote.Place{ID: g.list.ID(), Hash: format.PurposeListEntry.Hash(fork.Document), Sequence: int64(len(forked))}
+			g.served = func(after int64) []format.Signed { return forked[after:] }
+		})
+		_, err = a.Approve(t.Context(), format.KindPhone, format.WayQR)
+		require.ErrorIs(t, err, remote.ErrStopped)
+		synctest.Wait()
+		assert.Zero(t, g.connected())
+		assert.Equal(t, remote.StoppedFork, a.status(t).Stopped)
+	})
+}
+
+func TestSweep_DeletesWhatTheKeyringHeldBack(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		held := func() {
+			t.Helper()
+			g.set(func() { g.list = nil })
+			a.turnOn(t)
+			a.ring.refuseWith(remote.ErrKeyringLocked)
+			require.NoError(t, a.Forget(t.Context()))
+			synctest.Wait()
+			require.Len(t, a.ring.refs(), 3)
+			a.ring.refuseWith(nil)
+		}
+		held()
+		a.Wake()
+		synctest.Wait()
+		assert.Empty(t, a.ring.refs(), "as it would connect")
+
+		held()
+		a.person.refuse = errorx.New(errorx.KindPermissionDenied, "no")
+		require.Error(t, a.TurnOn(t.Context(), remote.Begin{Name: "Studio", Role: format.RoleHost}))
+		assert.Empty(t, a.ring.refs(), "once the keyring is open")
+		a.person.refuse = nil
+	})
+}
+
+func TestRun_DiscardsWhatItCouldNotBefore(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.stop()
+		require.NoError(t, sqlite.New(a.db).Make(t.Context(), "made", account))
+		require.NoError(t, a.ring.Set(t.Context(), "remote-device/made/identity", "key"))
+		_, err := a.db.Exec("CREATE TRIGGER cut BEFORE UPDATE OF state ON remote_devices BEGIN SELECT RAISE(ABORT, 'cut'); END")
+		require.NoError(t, err)
+		a.start()
+		synctest.Wait()
+		require.Len(t, a.ring.refs(), 1)
+		_, err = a.db.Exec("DROP TRIGGER cut")
+		require.NoError(t, err)
+		a.Wake()
+		synctest.Wait()
+		assert.Empty(t, a.ring.refs())
+		a.turnOn(t)
+		assert.Len(t, a.ring.refs(), 3)
+		assert.Len(t, rows(t, a.db, "remote_devices"), 1)
+	})
+}
+
+// What an earlier run left is ended late, and never takes the device of
+// an approval that is under way with it.
+func TestRun_DiscardsNoDeviceOfThisRun(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		b := newPC(t, g, "Laptop")
+		defer b.close()
+		b.stop()
+		require.NoError(t, sqlite.New(b.db).Make(t.Context(), "made", account))
+		_, err := b.db.Exec("CREATE TRIGGER cut BEFORE UPDATE OF state ON remote_devices BEGIN SELECT RAISE(ABORT, 'cut'); END")
+		require.NoError(t, err)
+		b.start()
+		synctest.Wait()
+		_, err = a.Approve(t.Context(), format.KindPC, format.WayNumbers)
+		require.NoError(t, err)
+		b.person.during = func() {
+			_, err := b.db.Exec("DROP TRIGGER cut")
+			assert.NoError(t, err)
+		}
+		_, err = b.Join(t.Context(), "Laptop", format.RoleBoth)
+		require.NoError(t, err)
+		b.Wake()
+		synctest.Wait()
+		assert.Len(t, b.ring.refs(), 3)
+		assert.Len(t, rows(t, b.db, "remote_devices"), 1)
+	})
+}
+
+// Another device adds an entry between the removal of a browser that
+// left and the entry the person confirmed.
+func TestSign_StopsWhereTheListWentOnBetweenItsEntries(t *testing.T) {
+	around2(t, func(t *testing.T, g *garam, a, b *pc) {
+		phone := newOther(t, format.KindPhone, "Phone")
+		phone.add(t, a)
+		browser := newOther(t, format.KindBrowser, "Firefox")
+		browser.add(t, a)
+		browser.leave(t, g)
+		synctest.Wait()
+		key := keyOf(t, a, "approval")
+		g.set(func() {
+			g.after["append"] = func() error {
+				delete(g.after, "append")
+				entry, err := g.list.SignRemove(phone.ID(), time.Now().UnixMilli(), a.self(t), key)
+				require.NoError(t, err)
+				return g.taken(entry)
+			}
+		})
+		assert.ErrorIs(t, a.Remove(t.Context(), b.self(t)), remote.ErrListMoved)
+		assert.Equal(t, []string{"Studio", "Laptop"}, a.names(t))
+	})
+}
+
+// Two documents of one number are a key that was used by two copies.
+func TestLearn_AnotherDocumentOfItsOwnEndsRemoteUse(t *testing.T) {
+	for name, sequence := range map[string]int64{"of the same number": 1, "with another key under a number": 2} {
+		t.Run(name, func(t *testing.T) {
+			around(t, func(t *testing.T, g *garam, a *pc) {
+				a.turnOn(t)
+				self := a.self(t)
+				key := make([]byte, 32)
+				_, _ = rand.Read(key)
+				other, err := format.KeyDocument{
+					Account: account, At: time.Now().UnixMilli(), Device: self, Sequence: sequence,
+					Keys: []format.ReceivingKey{{Key: key, Number: 1, Suites: []int64{format.SuiteChaCha, format.SuiteAES}}},
+				}.Sign(keyOf(t, a, "identity"))
+				require.NoError(t, err)
+				g.set(func() { g.documents[self] = other })
+				g.drop()
+				later(time.Minute)
+				assert.ErrorIs(t, a.status(t).Problem, remote.ErrEarlierCopy)
+				asked := g.count()
+				later(24 * time.Hour)
+				assert.Equal(t, asked, g.count())
+			})
+		})
+	}
+}
+
+// A connection that is lost again and again as soon as it is ready is
+// opened anew more and more seldom.
+func TestRun_WaitsLongerWhereNoConnectionHolds(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		for range 11 * 60 {
+			later(time.Second)
+			g.drop()
+		}
+		assert.LessOrEqual(t, g.counted("follow"), 6+22)
+	})
+}
+
+// The time of an approval is the wall clock's: it goes on while the
+// computer sleeps, and one that went back ends the approval.
+func TestApproval_IsOverByTheWallClock(t *testing.T) {
+	for name, ahead := range map[string]time.Duration{"slept": format.ApprovalLasts, "went back": -10 * time.Second} {
+		t.Run(name, func(t *testing.T) {
+			around(t, func(t *testing.T, g *garam, a *pc) {
+				a.turnOn(t)
+				b := newPC(t, g, "Laptop")
+				defer b.close()
+				_, err := a.Approve(t.Context(), format.KindPC, format.WayNumbers)
+				require.NoError(t, err)
+				_, err = b.Join(t.Context(), "Laptop", format.RoleBoth)
+				require.NoError(t, err)
+				later(5 * time.Second)
+				listed, err := a.TypeNumber(t.Context(), b.Approval().Show)
+				require.NoError(t, err)
+				_, err = b.TypeNumber(t.Context(), listed.Show)
+				require.NoError(t, err)
+				a.ahead.Store(int64(ahead))
+				b.ahead.Store(int64(ahead))
+				_, err = b.ConfirmApproval(t.Context())
+				assert.ErrorIs(t, err, format.ErrEnded)
+				later(time.Second)
+				assert.Equal(t, remote.StepEnded, a.Approval().Step)
+				assert.Equal(t, remote.StepEnded, b.Approval().Step)
+				assert.Empty(t, b.ring.refs())
+			})
+		})
+	}
+}
+
+// The other clock stands still while the computer sleeps, so that no
+// time that is compared may have a reading of it.
+func TestApproval_KeepsNoReadingOfTheOtherClock(t *testing.T) {
+	a := newPC(t, newGaram(), "Studio")
+	t.Cleanup(func() { a.stop(); _ = a.db.Close() })
+	require.NoError(t, a.TurnOn(t.Context(), remote.Begin{Name: "Studio", Role: format.RoleHost}))
+	require.Contains(t, time.Now().String(), "m=", "control")
+	shown, err := a.Approve(t.Context(), format.KindPhone, format.WayQR)
+	require.NoError(t, err)
+	assert.NotContains(t, shown.Ends.String(), "m=")
+	require.NoError(t, a.CancelApproval(t.Context()))
+}
+
+func TestRemove_OfThisPCItselfIsFinishedWhereTheCallIsOver(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		newOther(t, format.KindPhone, "Phone").add(t, a)
+		ctx, cancel := context.WithCancel(t.Context())
+		g.set(func() { g.after["append"] = func() error { cancel(); return nil } })
+		require.NoError(t, a.Remove(ctx, a.self(t)))
+		assert.False(t, a.status(t).On)
+		assert.Empty(t, a.ring.refs())
+	})
+}
+
+// The person confirmed joining a list and not leaving the one this PC
+// came into meanwhile.
+func TestJoin_LeavesNoListThePersonWasNotToldOf(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		b := newPC(t, g, "Laptop")
+		defer b.close()
+		b.person.during = func() {
+			b.person.mu.Lock()
+			b.person.during = nil
+			b.person.mu.Unlock()
+			b.turnOn(t)
+			assert.NoError(t, a.TurnOn(t.Context(), remote.Begin{Name: "Studio", Role: format.RoleHost, Anew: true}))
+		}
+		_, err := b.Join(t.Context(), "Laptop", format.RoleBoth)
+		assert.ErrorIs(t, err, remote.ErrListMoved)
+		assert.Equal(t, []string{"Laptop"}, b.names(t))
+		assert.Len(t, b.ring.refs(), 3)
 	})
 }

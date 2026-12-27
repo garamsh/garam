@@ -89,6 +89,8 @@ type approving struct {
 	account string
 
 	view Approval
+	// seen is the latest time the clock showed at a step.
+	seen time.Time
 }
 
 // Approve implements Service.
@@ -198,18 +200,26 @@ func (s *service) Join(ctx context.Context, name string, role format.Role) (Appr
 	if err := s.ready(ctx); err != nil {
 		return Approval{}, err
 	}
-	if err := s.confirmer.Confirm(ctx, Act{Kind: ActJoin}); err != nil {
+	act := Act{Kind: ActJoin}
+	leaves, err := s.leaves(ctx)
+	if err != nil {
+		return Approval{}, err
+	}
+	if len(leaves) > 0 {
+		act = Act{Kind: ActLeave, Leaves: leaves}
+	}
+	if err := s.confirmer.Confirm(ctx, act); err != nil {
 		return Approval{}, err
 	}
 	s.drop()
-	a, err := s.join(ctx, name, role)
+	a, err := s.join(ctx, name, role, act.Kind)
 	if err != nil {
 		return Approval{}, err
 	}
 	return s.start(ctx, a), nil
 }
 
-func (s *service) join(ctx context.Context, name string, role format.Role) (*approving, error) {
+func (s *service) join(ctx context.Context, name string, role format.Role, confirmed ActKind) (*approving, error) {
 	s.change.Lock()
 	defer s.change.Unlock()
 	at, err := s.relay.Standing(ctx)
@@ -228,6 +238,10 @@ func (s *service) join(ctx context.Context, name string, role format.Role) (*app
 	}
 	if err == nil && at.List != nil && d.Account == at.Account && d.list.ID() == at.List.ID {
 		return nil, ErrBegun
+	}
+	if err == nil && confirmed != ActLeave {
+		// It came into a list while the person was asked.
+		return nil, ErrListMoved
 	}
 	open, err := s.relay.OpenApproval(ctx)
 	if err != nil {
@@ -353,6 +367,7 @@ func (s *service) current() *approving {
 func (s *service) start(ctx context.Context, a *approving) Approval {
 	lasts := format.ApprovalLasts
 	view := s.show(a, func(v *Approval) { v.Step, v.Ends = StepOther, s.now().Add(lasts) })
+	a.seen = view.Ends.Add(-lasts)
 	if a.view.Side == SideNew {
 		lasts += joinGrace
 	}
@@ -389,10 +404,10 @@ func (s *service) ask(ctx context.Context, a *approving) bool {
 	switch {
 	case view.Step == StepDone || view.Step == StepEnded:
 		return true
+	case s.late(a):
+		return s.over(a, format.ErrEnded)
 	case view.Side == SideNew && view.Step == StepList:
 		return s.joined(ctx, a)
-	case !s.now().Before(view.Ends):
-		return s.over(a, format.ErrEnded)
 	}
 	for len(a.give) > 0 {
 		if err := a.give[0](ctx); err != nil {
@@ -420,6 +435,19 @@ func (s *service) ask(ctx context.Context, a *approving) bool {
 		return s.over(a, err)
 	}
 	return false
+}
+
+// late says whether the time of a is over. A clock that went back ends
+// it too, since it no longer tells how much passed. steps is held.
+func (s *service) late(a *approving) bool {
+	now, view := s.now(), s.viewOf(a)
+	ends := view.Ends
+	if view.Side == SideNew && view.Step == StepList {
+		ends = ends.Add(joinGrace)
+	}
+	back := now.Before(a.seen)
+	a.seen = now
+	return back || !now.Before(ends)
 }
 
 // over ends a for err, tells garam so and discards the device that was
@@ -479,6 +507,10 @@ func (s *service) TypeNumber(ctx context.Context, number string) (Approval, erro
 	if s.viewOf(a).Step != StepNumber {
 		return Approval{}, ErrApprovalStep
 	}
+	if s.late(a) {
+		s.over(a, format.ErrEnded)
+		return Approval{}, format.ErrEnded
+	}
 	tries, err := s.repository.Tries(ctx)
 	if err != nil {
 		return Approval{}, err
@@ -508,6 +540,11 @@ func (s *service) ConfirmApproval(ctx context.Context) (Approval, error) {
 	if view.Step != StepConfirm {
 		a.steps.Unlock()
 		return Approval{}, ErrApprovalStep
+	}
+	if s.late(a) {
+		s.over(a, format.ErrEnded)
+		a.steps.Unlock()
+		return Approval{}, format.ErrEnded
 	}
 	view = s.show(a, func(v *Approval) { v.Step = StepList })
 	a.steps.Unlock()

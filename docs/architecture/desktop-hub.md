@@ -258,7 +258,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
     that parted from what this PC took stops remote use, also after a
     restart, until the person goes on or forgets the list. An older one
     is refused. Where the list no longer names this PC, its keys are
-    deleted.
+    deleted, also where the app ended before it could.
+  - **A sign-in that garam ended deletes nothing.** garam ends that of a
+    device that is removed, so remote use stands still and says that
+    this PC may have been removed. The list tells once somebody signed
+    in again.
   - **The receiving key changes after 7 days** and the old one is
     deleted 8 days after a newer took its place. A PC that finds a key
     document of its own that it does not know takes itself for an
@@ -266,11 +270,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   - **An approval is one of the format's two ways.** The numbers typed
     wrong are counted in `hub.db` before the person learns the answer.
     A PC has no camera, so it takes part in the QR way only as the one
-    that shows the code.
+    that shows the code. Its 2 minutes are the wall clock's, and a clock
+    that goes back ends it.
   - **One connection is kept** and opened again after 1 to 30 seconds
-    and a random part, after 15 minutes where garam has nothing for this
-    PC, and not before the person does something where only they can
-    change it.
+    and a random part, more seldom the more of them were lost within a
+    minute, after 15 minutes where garam has nothing for this PC, and
+    not before the person does something where only they can change it.
   - A test holds that the package reaches none of those that hold a
     login ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
     §What keeps a login on its PC).

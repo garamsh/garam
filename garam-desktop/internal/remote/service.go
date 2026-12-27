@@ -27,7 +27,7 @@ type Service interface {
 	// Run keeps this PC's one connection to garam while remote use is on,
 	// until ctx is done.
 	Run(ctx context.Context)
-	// Wake has Run look again at once, after another person signed in.
+	// Wake has Run look again at once, after somebody signed in.
 	Wake()
 	Status(ctx context.Context) (Status, error)
 
@@ -72,7 +72,8 @@ type service struct {
 	now        func() time.Time
 	log        *slog.Logger
 
-	change    sync.Mutex
+	change sync.Mutex
+	// discarded says that no device an earlier run made is left.
 	discarded bool
 	wake      chan struct{}
 
@@ -101,9 +102,13 @@ func NewService(c Config) Service {
 		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer,
 		now: c.Now, log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
 	}
-	if s.now == nil {
-		s.now = time.Now
+	now := s.now
+	if now == nil {
+		now = time.Now
 	}
+	// By the wall clock alone, since the other stands still while the
+	// computer sleeps.
+	s.now = func() time.Time { return now().Round(0) }
 	return s
 }
 
@@ -188,12 +193,37 @@ func (s *service) Told(ctx context.Context) error {
 	return s.repository.Told(ctx, d.Folder, int64(len(d.entries)))
 }
 
-// ready has the keyring open for a step of the person's.
+// ready has the keyring open for a step of the person's, and deletes
+// what it did not let go before.
 func (s *service) ready(ctx context.Context) error {
 	if err := s.keyring.Available(ctx); err != nil {
 		return err
 	}
-	return s.keyring.Unlock(ctx)
+	if err := s.keyring.Unlock(ctx); err != nil {
+		return err
+	}
+	s.change.Lock()
+	defer s.change.Unlock()
+	s.tidy(ctx)
+	return nil
+}
+
+// leaves are the devices of the list this PC follows, none where it
+// follows none.
+func (s *service) leaves(ctx context.Context) ([]format.Device, error) {
+	d, err := s.load(ctx)
+	if errors.Is(err, ErrOff) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var all []format.Device
+	for _, id := range d.list.Devices() {
+		one, _ := d.list.Device(id)
+		all = append(all, one)
+	}
+	return all, nil
 }
 
 // Wake implements Service.
@@ -212,7 +242,15 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	if err := s.ready(ctx); err != nil {
 		return err
 	}
-	if err := s.confirmer.Confirm(ctx, Act{Kind: ActTurnOn}); err != nil {
+	act := Act{Kind: ActTurnOn}
+	if b.Anew {
+		leaves, err := s.leaves(ctx)
+		if err != nil {
+			return err
+		}
+		act = Act{Kind: ActAnew, Leaves: leaves}
+	}
+	if err := s.confirmer.Confirm(ctx, act); err != nil {
 		return err
 	}
 	s.drop()
@@ -275,7 +313,6 @@ func (s *service) begin(ctx context.Context, b Begin) error {
 // adopt takes up the list this PC began where garam took its first entry
 // and the answer was lost. Any other device that was made is discarded.
 func (s *service) adopt(ctx context.Context, at Standing) (bool, error) {
-	s.discard(ctx)
 	made, err := s.repository.Devices(ctx, StateMade)
 	if err != nil {
 		return false, err
@@ -294,6 +331,8 @@ func (s *service) adopt(ctx context.Context, at Standing) (bool, error) {
 		self, _ := list.Device(one.Device)
 		return true, s.list(ctx, one.Folder, self, list.Entries())
 	}
+	// From here on one that is made is of this run.
+	s.discarded = true
 	return false, nil
 }
 

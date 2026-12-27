@@ -14,6 +14,12 @@ func SetCallLimit(c *Client, limit time.Duration) { c.limit = limit }
 // SetUploadLimit makes c give up on one file's way up after limit.
 func SetUploadLimit(c *Client, limit time.Duration) { c.uploadLimit = limit }
 
+// Quiet has r's stream end once it said nothing for limit.
+func Quiet(r Remote, limit time.Duration) Remote {
+	r.idle = limit
+	return r
+}
+
 // BotAPI is the platform as the bot, a GRN, with a token of its own.
 func BotAPI(ctx context.Context, c *Client, bot string, scope ...string) (*platformsdk.ClientWithResponses, error) {
 	return c.session.BotAPI(ctx, bot, scope)

@@ -224,8 +224,7 @@ export const rulesKo: Record<keyof typeof rulesEn, string> = {
   "permissions.rules.view.history.none": "변경 기록이 없습니다.",
   "permissions.rules.view.history.older": "더 보기",
   "permissions.rules.view.history.created": "초안을 만들었습니다",
-  "permissions.rules.view.history.versionAdded":
-    "v{version}{eul} 만들었습니다",
+  "permissions.rules.view.history.versionAdded": "v{version}{eul} 만들었습니다",
   "permissions.rules.view.history.used": "v{version}{eul} 적용했습니다",
   "permissions.rules.view.history.stopped": "사용을 중지했습니다",
   "permissions.rules.view.history.renamed": "이름을 바꿨습니다",

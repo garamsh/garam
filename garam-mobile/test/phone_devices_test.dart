@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/devices/adding.dart';
 import 'package:garam_mobile/devices/devices_port.dart'
-    show Device, Devices, ListState, ResultUnknown;
+    show Device, DeviceKind, Devices, ListState, ResultUnknown;
 import 'package:garam_mobile/devices/kept_list.dart';
 import 'package:garam_mobile/devices/phone_devices.dart';
 import 'package:garam_mobile/devices/relay.dart';
@@ -47,6 +47,24 @@ void main() {
     expect(list.last.hostsBots, isTrue);
     expect(list.last.connected, isTrue);
     expect(list.first.connected, isFalse);
+  });
+
+  test('each device is listed as the kind it is', () async {
+    await world.added('Chrome, macOS', DeviceKind.browser);
+    await world.added('새 휴대폰', DeviceKind.phone);
+
+    final list = await seen();
+
+    expect(
+      [for (final one in list) one.kind],
+      [
+        DeviceKind.phone,
+        DeviceKind.computer,
+        DeviceKind.browser,
+        DeviceKind.phone,
+      ],
+    );
+    expect(list[2].hostsBots, isFalse);
   });
 
   test('what was taken is shown where garam is not reached', () async {

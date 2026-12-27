@@ -1,5 +1,5 @@
-/// Allowing a new PC from this phone, which is in the list already, by the
-/// code that PC shows (specs/remote-devices §6.3).
+/// Allowing a new device from this phone, which is in the list already, by
+/// the code that device shows (specs/remote-devices §6.3).
 library;
 
 import 'dart:async';
@@ -7,7 +7,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:garam_remote/garam_remote.dart';
 
-import 'devices_port.dart' show AddAsk, AddScan, ResultUnknown;
+import 'devices_port.dart' show AddAsk, AddScan, DeviceKind, ResultUnknown;
 import 'joining.dart';
 import 'kept_list.dart';
 import 'phone_keys.dart';
@@ -84,20 +84,27 @@ class Adding {
   final Duration pause;
   final Timer Function(Duration, void Function()) timer;
 
-  /// Begins the approval, which the new PC finds and shows its code for.
+  /// Begins the approval, which the new device finds and shows its code
+  /// for.
   Future<AddScan> begin({
+    required DeviceKind kind,
     required Widget Function(ValueChanged<String>) scanner,
   }) async {
     final followed = await _list();
     final account = followed.list.account;
+    final adds = switch (kind) {
+      DeviceKind.phone => Kind.phone,
+      DeviceKind.computer => Kind.pc,
+      DeviceKind.browser => Kind.browser,
+    };
     final scan = AsListed(
       list: followed.list,
       device: followed.list.device(followed.own)!,
       identity: await keys.identity(account),
-      adds: Kind.pc,
+      adds: adds,
     ).beginScan(await now());
     final began = await now();
-    await relay.beginApproval(scan.approvalId.text);
+    await relay.beginApproval(scan.approvalId.text, adds);
     return _Scan(this, scan, began, account, followed.list.id, scanner);
   }
 
@@ -244,7 +251,14 @@ class _Ask implements AddAsk {
   final Newcomer _newcomer;
 
   @override
-  String get pcName => _newcomer.device.name;
+  DeviceKind get kind => switch (_newcomer.device.kind) {
+    Kind.phone => DeviceKind.phone,
+    Kind.browser => DeviceKind.browser,
+    _ => DeviceKind.computer,
+  };
+
+  @override
+  String get name => _newcomer.device.name;
 
   @override
   bool get hostsBots => _newcomer.device.role != Role.viewer;

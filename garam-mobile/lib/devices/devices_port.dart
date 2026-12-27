@@ -1,10 +1,10 @@
-/// The devices of the owner's account, and allowing a new PC from this
+/// The devices of the owner's account, and allowing a new one from this
 /// phone (specs/remote-devices §6.3).
 library;
 
 import 'package:flutter/widgets.dart';
 
-enum DeviceKind { phone, computer }
+enum DeviceKind { phone, computer, browser }
 
 class Device {
   const Device({
@@ -68,8 +68,9 @@ abstract interface class DevicesPort {
   /// [ResultUnknown] where whether it did cannot be read.
   Future<void> remove(String id);
 
-  /// Begins to allow a new PC, which shows its code once this has.
-  Future<AddScan> add();
+  /// Begins to allow a new device of [kind], which shows its code once
+  /// this has. A code of another kind of device is refused.
+  Future<AddScan> add(DeviceKind kind);
 }
 
 /// An approval this phone began, until the new PC's code is read.
@@ -78,7 +79,7 @@ abstract interface class AddScan {
   /// new device that it reads, and asks for the camera itself.
   Widget scanner(ValueChanged<String> onCode);
 
-  /// What the new PC behind [code] asks. It fails where the code is none
+  /// What the new device behind [code] asks. It fails where the code is none
   /// of this approval or the time is over.
   Future<AddAsk> read(String code);
 
@@ -86,9 +87,10 @@ abstract interface class AddScan {
   Future<void> cancel();
 }
 
-/// A new PC that this phone may allow.
+/// A new device that this phone may allow.
 abstract interface class AddAsk {
-  String get pcName;
+  DeviceKind get kind;
+  String get name;
 
   /// Whether the owner's bots run on it.
   bool get hostsBots;

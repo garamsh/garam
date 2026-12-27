@@ -962,9 +962,13 @@ const _deviceStates = [
   'settings',
   'removed',
   'remove',
+  'add-kind',
   'add-scan',
   'add-confirm',
   'add-done',
+  'add-web-scan',
+  'add-web-confirm',
+  'add-web-done',
 ];
 
 /// The devices in the settings and allowing a new PC, by the states of
@@ -996,11 +1000,16 @@ Future<void> _showDevices(
   }
   if (state.startsWith('add')) {
     await _press(tester, find.text('기기 더하기'));
-    if (state != 'add-scan') {
+    if (state == 'add-kind') return;
+    await _press(
+      tester,
+      find.text(state.startsWith('add-web') ? '브라우저' : 'PC'),
+    );
+    if (!state.endsWith('scan')) {
       devices.see!('code');
       await tester.pumpAndSettle();
     }
-    if (state == 'add-done') await _press(tester, find.text('허용'));
+    if (state.endsWith('done')) await _press(tester, find.text('허용'));
   }
 }
 
@@ -1083,6 +1092,58 @@ Map<String, Finder> _addDoneParts() {
     'icon': icon,
     'title': find.textContaining('허용했습니다'),
     'then': find.text('새 PC에서도 연결을 눌러 주세요.'),
+    'ok': _wideButton('확인'),
+  };
+}
+
+Map<String, Finder> _addKindParts() {
+  final sheet = find.byType(BottomSheet);
+  Finder line(LineIcon icon) => _within(
+    sheet,
+    find.byWidgetPredicate((w) => w is Line && w.icon == icon),
+  );
+  Finder row(String said) =>
+      find.ancestor(of: find.text(said), matching: find.byType(InkWell)).first;
+  return {
+    'grab': _within(sheet, find.byType(DecoratedBox)),
+    'title': find.text('무엇을 더할까요?'),
+    'pc row': row('PC'),
+    'pc icon': _within(row('PC'), find.byType(Line)),
+    'pc name': find.text('PC'),
+    'pc when': find.text('새 PC에서 garam 앱을 쓸 때'),
+    'browser row': row('브라우저'),
+    'browser icon': line(LineIcon.globe),
+    'browser chevron': find
+        .descendant(of: row('브라우저'), matching: find.byType(Line))
+        .last,
+  };
+}
+
+Map<String, Finder> _addWebConfirmParts() {
+  final screen = find.byType(AddConfirmScreen);
+  final icon = _within(screen, find.byType(Line).last);
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
+    'icon': icon,
+    'title': find.textContaining('허용할까요?'),
+    'name': find.text('Chrome, macOS'),
+    'role': find.text('대화만 하는 브라우저'),
+    'gives': find.textContaining('켠 PC의 봇들과'),
+    'unasked': find.textContaining('직접 시작한'),
+    'cancel': _wideButton('취소'),
+    'allow': _wideButton('허용'),
+  };
+}
+
+Map<String, Finder> _addWebDoneParts() {
+  final screen = find.byType(AddDoneScreen);
+  final icon = _within(screen, find.byType(Line));
+  return {
+    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
+    'icon': icon,
+    'title': find.text('브라우저를 허용했습니다'),
+    'then': find.textContaining('"웹에서 쓰기"를 켜세요'),
     'ok': _wideButton('확인'),
   };
 }
@@ -1710,6 +1771,33 @@ void main() {
         [(_iphone, drawing.addDoneIos), (_android, drawing.addDoneAndroid)],
         drawing.addDoneTexts,
         _addDoneParts,
+      ),
+      (
+        'add kind',
+        'add-kind',
+        [(_iphone, drawing.addKindIos), (_android, drawing.addKindAndroid)],
+        drawing.addKindTexts,
+        _addKindParts,
+      ),
+      (
+        'add web confirm',
+        'add-web-confirm',
+        [
+          (_iphone, drawing.addWebConfirmIos),
+          (_android, drawing.addWebConfirmAndroid),
+        ],
+        drawing.addWebConfirmTexts,
+        _addWebConfirmParts,
+      ),
+      (
+        'add web done',
+        'add-web-done',
+        [
+          (_iphone, drawing.addWebDoneIos),
+          (_android, drawing.addWebDoneAndroid),
+        ],
+        drawing.addWebDoneTexts,
+        _addWebDoneParts,
       ),
     ]) {
       await measure(

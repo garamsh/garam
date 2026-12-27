@@ -14519,7 +14519,7 @@ type ClientInterface interface {
 
 	// ClaimMyRemoteDeviceWithBody Say with a signature that the caller's session is this device.
 	//
-	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14528,7 +14528,7 @@ type ClientInterface interface {
 
 	// ClaimMyRemoteDevice Say with a signature that the caller's session is this device.
 	//
-	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21544,7 +21544,7 @@ func (c *Client) PutMyRemoteLeaving(ctx context.Context, remoteDeviceIdPath Remo
 
 // ClaimMyRemoteDeviceWithBody Say with a signature that the caller's session is this device.
 //
-// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
 //
 // Takes any type of body and a specified content type.
 //
@@ -21563,7 +21563,7 @@ func (c *Client) ClaimMyRemoteDeviceWithBody(ctx context.Context, remoteDeviceId
 
 // ClaimMyRemoteDevice Say with a signature that the caller's session is this device.
 //
-// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -57759,7 +57759,7 @@ type ClientWithResponsesInterface interface {
 
 	// ClaimMyRemoteDeviceWithBodyWithResponse Say with a signature that the caller's session is this device.
 	//
-	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -57768,7 +57768,7 @@ type ClientWithResponsesInterface interface {
 
 	// ClaimMyRemoteDeviceWithResponse Say with a signature that the caller's session is this device.
 	//
-	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -99687,7 +99687,7 @@ func (c *ClientWithResponses) PutMyRemoteLeavingWithResponse(ctx context.Context
 
 // ClaimMyRemoteDeviceWithBodyWithResponse Say with a signature that the caller's session is this device.
 //
-// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -99702,7 +99702,7 @@ func (c *ClientWithResponses) ClaimMyRemoteDeviceWithBodyWithResponse(ctx contex
 
 // ClaimMyRemoteDeviceWithResponse Say with a signature that the caller's session is this device.
 //
-// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

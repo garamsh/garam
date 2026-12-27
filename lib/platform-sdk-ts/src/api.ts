@@ -2909,7 +2909,7 @@ export interface paths {
         get?: never;
         /**
          * Say with a signature that the caller's session is this device.
-         * @description Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+         * @description Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
          */
         put: operations["claimMyRemoteDevice"];
         post?: never;

@@ -6565,7 +6565,10 @@ paths:
         then takes and gives the device's envelopes at this session alone, and
         a session the device had before is no longer it. A claim that names
         another session, or whose signature does not hold, is 400
-        `remote.claim`.
+        `remote.claim`. A session is one device: where it has claimed another
+        one this answers 403 `remote.other_device`, and only a new sign-in is a
+        device of its own. A browser's session that claims a device that is no
+        browser gets the same answer.
       parameters:
         - $ref: '#/components/parameters/remoteDevice'
       requestBody:

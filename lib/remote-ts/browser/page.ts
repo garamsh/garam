@@ -2,6 +2,7 @@
 // keeps them in IndexedDB, and in a later run of the browser uses what
 // it reads back.
 import { utf8 } from "../src/bytes";
+import { aes256gcm, open, seal } from "../src/hpke";
 import { generateDeviceKeys, publicKey } from "../src/keys";
 
 const PLAIN = "what was sealed before the browser closed";
@@ -56,24 +57,19 @@ async function make() {
     false,
     ["encrypt", "decrypt"],
   );
-  // TEMPORARY probe: a P-256 ECDH pair in place of the X25519 one.
-  const P256 = { name: "ECDH", namedCurve: "P-256" };
-  const receiving = await crypto.subtle.generateKey(P256, false, [
-    "deriveBits",
-  ]);
-  const peer = await crypto.subtle.generateKey(P256, false, ["deriveBits"]);
-  const agreed = await crypto.subtle.deriveBits(
-    { name: "ECDH", public: receiving.publicKey },
-    peer.privateKey,
-    256,
-  );
   const publicKeys = await Promise.all(
-    [keys.identity, receiving].map(publicKey),
+    [keys.identity, keys.receiving[0].pair].map(publicKey),
   );
-  const sealed = {
-    enc: new Uint8Array(await crypto.subtle.exportKey("raw", peer.publicKey)),
-    ciphertext: new Uint8Array(agreed),
-  };
+  const raw = await crypto.subtle.exportKey(
+    "raw",
+    keys.receiving[0].pair.publicKey,
+  );
+  const sealed = await seal(
+    aes256gcm,
+    new Uint8Array(raw),
+    utf8("info"),
+    utf8(PLAIN),
+  );
   const signature = await crypto.subtle.sign(
     ECDSA,
     keys.identity.privateKey,
@@ -93,7 +89,7 @@ async function make() {
   };
   const { kept, finished } = await store("readwrite");
   kept.put(keys.identity, "identity");
-  kept.put(receiving, "receiving");
+  kept.put(keys.receiving[0].pair, "receiving");
   kept.put(copy, "copy");
   kept.put(one, "rest");
   await finished;
@@ -127,23 +123,13 @@ async function use() {
   for (const format of ["raw", "jwk"] as const) {
     if (!(await refuses(copy, format))) exportable.push(format);
   }
-  const again = await crypto.subtle.deriveBits(
-    {
-      name: "ECDH",
-      public: await crypto.subtle.importKey(
-        "raw",
-        new Uint8Array(one.sealed.enc),
-        { name: "ECDH", namedCurve: "P-256" },
-        false,
-        [],
-      ),
-    },
-    receiving.privateKey,
-    256,
+  const opened = await open(
+    aes256gcm,
+    receiving,
+    new Uint8Array(one.sealed.enc),
+    utf8("info"),
+    new Uint8Array(one.sealed.ciphertext),
   );
-  const same =
-    new Uint8Array(again).join() ===
-    new Uint8Array(one.sealed.ciphertext).join();
   const signature = await crypto.subtle.sign(
     ECDSA,
     identity.privateKey,
@@ -161,7 +147,7 @@ async function use() {
     publicKeys: await Promise.all([identity, receiving].map(publicKey)),
     extractable: [...secret, copy].filter((key) => key.extractable).length,
     exportable,
-    opened: same ? PLAIN : "",
+    opened: new TextDecoder().decode(opened),
     signedBefore: await verifies(one.signature),
     signsStill: await verifies(signature),
     copied: new TextDecoder().decode(copied),

@@ -633,6 +633,136 @@ final linkDoneTexts = <(String, double, int, int)>[
 
 const linkScanTexts = <(String, double, int, int)>[('aim', 18, 600, _white)];
 
+// The devices in the settings (b-settings).
+const devicesIos = <Drawn>[
+  ('section', 0, 111, 500, 41),
+  ('this phone', 0, 152, 500, 68),
+  ('pc row', 0, 220, 500, 68),
+  ('icon', 16, 242, 24, 24),
+  ('name', 54, 230.8, null, 24.8),
+  ('says', 54, 255.5, null, 21.8),
+  ('remove', 426.1, 232, 57.9, 44),
+  ('add row', 0, 356, 500, 56),
+  ('plus', 16, 372, 24, 24),
+  ('chevron', 464, 374, 20, 20),
+  ('security', 0, 412, 500, 41),
+];
+
+const devicesAndroid = <Drawn>[
+  ('section', 0, 104, 500, 41),
+  ('this phone', 0, 145, 500, 68),
+  ('pc row', 0, 213, 500, 68),
+  ('icon', 16, 235, 24, 24),
+  ('name', 54, 223.8, null, 24.8),
+  ('says', 54, 248.5, null, 21.8),
+  ('remove', 426.1, 225, 57.9, 44),
+  ('add row', 0, 349, 500, 56),
+  ('plus', 16, 365, 24, 24),
+  ('chevron', 464, 367, 20, 20),
+  ('security', 0, 405, 500, 41),
+];
+
+final devicesTexts = <(String, double, int, int)>[
+  ('name', 16.5, 600, _foreground),
+  ('says', 14.5, 400, _muted),
+];
+
+// A device taken away that the PC has not confirmed (b-settings-removed).
+const removedIos = <Drawn>[
+  ('warning', 54, 356, 430, 71.3),
+  ('warning title', 69, 368, null, 22.5),
+  ('warning text', 69, 393.5, null, 21.8),
+  ('add row', 0, 435.3, 500, 56),
+];
+
+const removedAndroid = <Drawn>[
+  ('warning', 54, 349, 430, 71.3),
+  ('warning title', 69, 361, null, 22.5),
+  ('warning text', 69, 386.5, null, 21.8),
+  ('add row', 0, 428.3, 500, 56),
+];
+
+final removedTexts = <(String, double, int, int)>[
+  ('warning title', 15, 600, _foreground),
+  ('warning text', 14.5, 400, _foreground),
+];
+
+// Asking before a device is taken away (b-settings-remove).
+const sheetIos = <Drawn>[
+  ('grab', 231, 593.5, 38, 5),
+  ('tile', 220, 620.5, 60, 60),
+  ('title', null, 696.5, null, 31.1),
+  ('line', null, 733.5, null, 46.5),
+  ('cancel', 20, 804, 225, 54),
+  ('remove', 255, 804, 225, 54),
+];
+
+const sheetAndroid = <Drawn>[
+  ('grab', 231, 603.5, 38, 5),
+  ('tile', 220, 630.5, 60, 60),
+  ('title', null, 706.5, null, 31.1),
+  ('line', null, 743.5, null, 46.5),
+  ('cancel', 20, 814, 225, 54),
+  ('remove', 255, 814, 225, 54),
+];
+
+final sheetTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('line', 15.5, 400, _muted),
+  ('cancel', 16, 600, _foreground),
+];
+
+// Allowing a new PC (b-add-confirm, b-add-done).
+const addConfirmIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('tile', 206, 310.6, 88, 88),
+  ('icon', 230, 334.6, 40, 40),
+  ('title', null, 424.6, null, 62.1),
+  ('gives', null, 492.7, null, 46.5),
+  ('unasked', null, 545.2, null, 23.3),
+  ('cancel', 24, 798, 220, 54),
+  ('allow', 256, 798, 220, 54),
+];
+
+const addConfirmAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('tile', 206, 312.1, 88, 88),
+  ('icon', 230, 336.1, 40, 40),
+  ('title', null, 426.1, null, 62.1),
+  ('gives', null, 494.2, null, 46.5),
+  ('unasked', null, 546.7, null, 23.3),
+  ('cancel', 24, 808, 220, 54),
+  ('allow', 256, 808, 220, 54),
+];
+
+const addDoneIos = <Drawn>[
+  ('tile', 206, 304.8, 88, 88),
+  ('icon', 228, 326.8, 44, 44),
+  ('title', null, 418.8, null, 62.1),
+  ('then', null, 486.9, null, 23.3),
+  ('ok', 24, 798, 452, 54),
+];
+
+const addDoneAndroid = <Drawn>[
+  ('tile', 206, 306.3, 88, 88),
+  ('icon', 228, 328.3, 44, 44),
+  ('title', null, 420.3, null, 62.1),
+  ('then', null, 488.4, null, 23.3),
+  ('ok', 24, 808, 452, 54),
+];
+
+final addConfirmTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('gives', 15.5, 400, _muted),
+  ('cancel', 16, 600, _foreground),
+  ('allow', 16, 600, _primaryInk),
+];
+
+final addDoneTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('ok', 16, 600, _primaryInk),
+];
+
 // Deleting the account (b-delete-login, b-delete-confirm, b-delete-org,
 // b-closing and b-closing-held). The sign-in's Apple button is the
 // system's own view and is not measured.

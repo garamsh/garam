@@ -1,0 +1,175 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/app/garam_app.dart';
+import 'package:garam_mobile/design/back_arrow.dart';
+import 'package:garam_mobile/design/icons.dart';
+import 'package:garam_mobile/design/mix.dart';
+import 'package:garam_mobile/design/tokens.g.dart';
+import 'package:garam_mobile/devices/pc_words.dart';
+import 'package:garam_mobile/host/unlinked_host.dart';
+
+import '../demo/fake_devices.dart';
+import '../demo/fake_host.dart';
+import '../demo/fake_lock.dart';
+import '../demo/fake_session.dart';
+
+Future<void> open(WidgetTester tester, FakeDevices? devices) async {
+  await tester.pumpWidget(
+    GaramApp(
+      host: const UnlinkedHost(),
+      lock: FakeLock(on: false),
+      session: FakeSession(),
+      devices: devices,
+      locale: const Locale('ko'),
+      now: () => demoNow,
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.byWidgetPredicate((w) => w is Line && w.icon == LineIcon.settings),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// From the settings to the question of the new PC.
+Future<void> reach(WidgetTester tester, FakeDevices devices) async {
+  await tester.tap(find.text('기기 더하기'));
+  await tester.pumpAndSettle();
+  devices.see!('RD1.code');
+  await tester.pumpAndSettle();
+}
+
+const _ask = '샘의 사무실 PC를\n허용할까요?';
+const _added = '샘의 사무실 PC를\n허용했습니다';
+
+void main() {
+  testWidgets('a build that cannot link lists no device', (tester) async {
+    await open(tester, null);
+    expect(find.text('기기'), findsNothing);
+    expect(find.text('기기 더하기'), findsNothing);
+  });
+
+  testWidgets('every device but this one can be taken away', (tester) async {
+    await open(tester, FakeDevices());
+    expect(find.text('이 휴대폰'), findsOneWidget);
+    expect(find.text('봇이 있는 PC, 연결됨'), findsOneWidget);
+    expect(find.text('어제 연결'), findsOneWidget);
+    expect(find.text('빼기'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('샘의 노트북 빼기'), findsOneWidget);
+  });
+
+  testWidgets('a device is taken away only after the person says so', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await open(tester, devices);
+    await tester.tap(find.text('빼기').last);
+    await tester.pumpAndSettle();
+    expect(find.text('샘의 노트북을 뺄까요?'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(devices.asked, isEmpty);
+
+    await tester.tap(find.text('빼기').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('빼기').last);
+    await tester.pumpAndSettle();
+    expect(devices.asked.single, endsWith('remove notebook'));
+    // Until the PC has said it knows, the row says so.
+    expect(find.text('뺐습니다'), findsOneWidget);
+    expect(find.text('샘의 PC가 아직 확인하지 않았습니다'), findsOneWidget);
+    expect(find.text('빼기'), findsOneWidget);
+  });
+
+  testWidgets('a device that could not be taken away is said', (tester) async {
+    final devices = FakeDevices()..removes = false;
+    await open(tester, devices);
+    await tester.tap(find.text('빼기').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('빼기').last);
+    await tester.pumpAndSettle();
+    expect(find.text('빼지 못했습니다. 다시 시도해 주세요.'), findsOneWidget);
+    expect(find.text('어제 연결'), findsOneWidget);
+    expect(tester.takeException(), isFormatException);
+  });
+
+  testWidgets('a new PC is allowed only after what it gets is said', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await open(tester, devices);
+    await reach(tester, devices);
+    expect(find.text(_ask), findsOneWidget);
+    expect(find.text('직접 시작한 것이 아니면 취소하세요.'), findsOneWidget);
+    expect(devices.asked, hasLength(1));
+
+    await tester.tap(find.text('허용'));
+    await tester.pumpAndSettle();
+    expect(find.text(_added), findsOneWidget);
+    expect(find.byType(BackArrow), findsNothing);
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    expect(find.text('기기 더하기'), findsOneWidget);
+  });
+
+  testWidgets('cancelling allows nothing', (tester) async {
+    final devices = FakeDevices();
+    await open(tester, devices);
+    await reach(tester, devices);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(devices.asked, hasLength(1));
+    expect(find.text('기기 더하기'), findsOneWidget);
+    expect(find.textContaining('허용하지 못했습니다'), findsNothing);
+  });
+
+  testWidgets('turning back from the phone\'s check keeps the question', (
+    tester,
+  ) async {
+    final devices = FakeDevices(allows: false);
+    await open(tester, devices);
+    await reach(tester, devices);
+    await tester.tap(find.text('허용'));
+    await tester.pumpAndSettle();
+    expect(find.text(_ask), findsOneWidget);
+    expect(find.text(_added), findsNothing);
+  });
+
+  for (final (name, devices) in [
+    ('a code that cannot be read', () => FakeDevices(reads: false)),
+    ('an approval that fails', () => FakeDevices()..allows = null),
+  ]) {
+    testWidgets('$name is said, and nothing is called allowed', (tester) async {
+      final fake = devices();
+      await open(tester, fake);
+      await reach(tester, fake);
+      if (fake.reads) {
+        await tester.tap(find.text('허용'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('허용하지 못했습니다. 새 PC에서 QR을 다시 띄워 주세요.'), findsOneWidget);
+      expect(find.text(_added), findsNothing);
+      expect(tester.takeException(), isFormatException);
+    });
+  }
+
+  test('the particles follow the last syllable', () {
+    expect(objectParticle('샘의 노트북'), '을');
+    expect(objectParticle('샘의 PC'), '를');
+    expect(subjectParticle('거실'), '이');
+    expect(subjectParticle('샘의 PC'), '가');
+  });
+
+  test('the warning is mixed as the drawing mixes it', () {
+    int argb(Palette palette) =>
+        mixOklab(palette.warn, palette.background, 0.13).toARGB32();
+    void near(int got, int want) {
+      for (final shift in const [0, 8, 16]) {
+        expect((got >> shift) & 255, closeTo((want >> shift) & 255, 1));
+      }
+    }
+
+    near(argb(Palette.light), 0xfffaede3);
+    near(argb(Palette.dark), 0xff252019);
+  });
+}

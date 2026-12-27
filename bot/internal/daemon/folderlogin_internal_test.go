@@ -876,6 +876,7 @@ func TestStartLogin_WritesWhyASignInDidNotStart(t *testing.T) {
 
 	require.Eventually(t, func() bool { return strings.Contains(written.String(), "a sign-in did not start") }, 5*time.Second, 5*time.Millisecond)
 	assert.Contains(t, written.String(), "codex-acp is not on the system's paths")
+	loginState(t, s, v1alpha1.LoginNotInstalled)
 }
 
 // An engine looked at again says the same in a new error, which is no news.

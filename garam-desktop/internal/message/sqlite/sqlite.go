@@ -61,6 +61,12 @@ func (r *Repository) Add(ctx context.Context, m message.Message, bot string) err
 				return err
 			}
 		}
+		if m.Untold {
+			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO untold_mail (bot, sender) VALUES (?, ?)",
+				m.Recipient, m.Sender); err != nil {
+				return err
+			}
+		}
 		if err := noteLetter(ctx, tx, m.ID); err != nil {
 			return err
 		}

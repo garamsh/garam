@@ -274,9 +274,7 @@ type Repository interface {
 	Limit(ctx context.Context, bot string, kind LimitKind, held bool, now time.Time) error
 	// ClaimLimited answers the holds the owner has not been told of.
 	ClaimLimited(ctx context.Context, now time.Time) ([]Limited, error)
-	// AddUntold keeps a message the owner is to be told of, and
-	// ClaimUntold answers each once.
-	AddUntold(ctx context.Context, u Unwoken) error
+	// ClaimUntold answers once each message Add kept as Untold.
 	ClaimUntold(ctx context.Context) ([]Unwoken, error)
 	// Unqueue ends a letter's waiting for the hour and leaves it held,
 	// counted in the hour of at.

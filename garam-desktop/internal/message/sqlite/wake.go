@@ -332,15 +332,6 @@ func (r *Repository) ClaimLimited(ctx context.Context, now time.Time) (all []mes
 	return all, rows.Err()
 }
 
-// AddUntold implements message.Repository.
-func (r *Repository) AddUntold(ctx context.Context, u message.Unwoken) error {
-	if _, err := r.db.ExecContext(ctx,
-		"INSERT OR IGNORE INTO untold_mail (bot, sender) VALUES (?, ?)", u.Bot, u.Sender); err != nil {
-		return errorx.Wrap(err, "keep what the owner is to be told of")
-	}
-	return nil
-}
-
 // ClaimUntold implements message.Repository.
 func (r *Repository) ClaimUntold(ctx context.Context) (all []message.Unwoken, err error) {
 	rows, err := r.db.QueryContext(ctx, "DELETE FROM untold_mail RETURNING bot, sender")

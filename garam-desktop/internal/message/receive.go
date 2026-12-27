@@ -37,11 +37,10 @@ func (s *service) Receive(ctx context.Context, bot, correspondent, body, standin
 	// Only an organization's carrier brings mail here.
 	m.Standing, m.ForOrganization = standingOf(standing), true
 	m.Marks = MarkOutside
-	if err := s.repository.Add(ctx, m, ""); err != nil {
-		return m, err
-	}
-	// It wakes nobody, so the owner is told (ADR-0450 decision 27).
-	return m, s.repository.AddUntold(ctx, Unwoken{Bot: to.ID, Sender: from.ID})
+	// It wakes nobody, so the owner is told (ADR-0450 decision 27), and
+	// is kept with the message: a carrier brings again what failed.
+	m.Untold = true
+	return m, s.repository.Add(ctx, m, "")
 }
 
 // Unwoken is another person's message to a bot, which woke nobody.

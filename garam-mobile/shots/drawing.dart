@@ -201,28 +201,28 @@ final passwordTexts = <(String, double, int, int)>[
 ];
 
 // The first screen with Apple and Google (b-login-apple) and, on
-// Android, with a sign-in that did not finish (b-login-expired). The
-// drawings' "계정 만들기" is the next screen's and is left out of both, so
-// what stands above it is that much lower.
+// Android, with a sign-in that did not finish (b-login-expired).
 const startIos = <Drawn>[
-  ('face', 108, 275.3, 92, 92),
-  ('large face', 188, 243.3, 124, 124),
-  ('wordmark', null, 397.3, null, 37.5),
-  ('apple', 24, 631, 452, 48),
-  ('google', 24, 690, 452, 48),
-  ('google mark', 133.7, 703, 22, 22),
-  ('password', 24, 749, 452, 48),
+  ('face', 108, 247.8, 92, 92),
+  ('large face', 188, 215.8, 124, 124),
+  ('wordmark', null, 369.8, null, 37.5),
+  ('apple', 24, 576, 452, 48),
+  ('google', 24, 635, 452, 48),
+  ('google mark', 133.7, 648, 22, 22),
+  ('password', 24, 694, 452, 48),
+  ('create', 24, 753, 452, 44),
   ('privacy', 180, 808, 64, 44),
   ('terms', 256, 808, 64, 44),
 ];
 
 const startAndroid = <Drawn>[
-  ('face', 108, 272, 92, 92),
-  ('large face', 188, 240, 124, 124),
-  ('wordmark', null, 394, null, 37.5),
-  ('refusal', null, 631.5, null, 42.5),
-  ('google', 24, 686, 452, 54),
-  ('password', 24, 752, 452, 54),
+  ('face', 108, 244, 92, 92),
+  ('large face', 188, 212, 124, 124),
+  ('wordmark', null, 366, null, 37.5),
+  ('refusal', null, 575.5, null, 42.5),
+  ('google', 24, 630, 452, 54),
+  ('password', 24, 696, 452, 54),
+  ('create', 24, 762, 452, 44),
   ('privacy', 180, 818, 64, 44),
   ('terms', 256, 818, 64, 44),
 ];
@@ -268,4 +268,275 @@ const ageAndroid = <Drawn>[
 final ageTexts = <(String, double, int, int)>[
   ('title', 27, 700, _foreground),
   ('error', 14, 400, argb(0.5, 0.19, 27, 1)),
+];
+
+// Making an account: under an address with the providers
+// (b-register), under a username (b-register-username) and with what was
+// refused (b-register-refused).
+const registerIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('apple', 24, 166.1, 452, 48),
+  ('google', 24, 225.1, 452, 48),
+  ('or', 24, 285.1, 452, 21),
+  ('name label', 24, 310.1, null, 22.5),
+  ('name field', 24, 338.6, 452, 48),
+  ('password label', 24, 398.6, null, 22.5),
+  ('password field', 24, 427.1, 452, 48),
+  ('reveal', 426, 429.1, 44, 44),
+  ('nickname label', 24, 487.1, null, 22.5),
+  ('nickname field', 24, 515.6, 452, 48),
+  ('age row', 24, 569.6, 452, 44),
+  ('age box', 24, 579.6, 24, 24),
+  ('terms row', 24, 613.6, 452, 44),
+  ('terms box', 24, 623.6, 24, 24),
+  ('button', 24, 665.6, 452, 50),
+  ('again', 24, 717.6, 452, 44),
+  ('privacy', null, 761.6, null, null),
+];
+
+const registerAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('google', 24, 163.1, 452, 54),
+  ('or', 24, 229.1, 452, 21),
+  ('name label', 24, 254.1, null, 22.5),
+  ('name field', 24, 282.6, 452, 48),
+  ('password label', 24, 342.6, null, 22.5),
+  ('password field', 24, 371.1, 452, 48),
+  ('reveal', 426, 373.1, 44, 44),
+  ('nickname label', 24, 431.1, null, 22.5),
+  ('nickname field', 24, 459.6, 452, 48),
+  ('age row', 24, 513.6, 452, 44),
+  ('age box', 24, 523.6, 24, 24),
+  ('terms row', 24, 557.6, 452, 44),
+  ('terms box', 24, 567.6, 24, 24),
+  ('button', 24, 609.6, 452, 50),
+  ('again', 24, 661.6, 452, 44),
+  ('privacy', null, 705.6, null, null),
+];
+
+const registerUsernameIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('apple', 24, 166.1, 452, 48),
+  ('google', 24, 225.1, 452, 48),
+  ('or', 24, 285.1, 452, 21),
+  ('name label', 24, 310.1, null, 22.5),
+  ('name field', 24, 338.6, 452, 48),
+  ('password label', 24, 398.6, null, 22.5),
+  ('password field', 24, 427.1, 452, 48),
+  ('reveal', 426, 429.1, 44, 44),
+  ('age row', 24, 481.1, 452, 44),
+  ('age box', 24, 491.1, 24, 24),
+  ('terms row', 24, 525.1, 452, 44),
+  ('terms box', 24, 535.1, 24, 24),
+  ('button', 24, 577.1, 452, 50),
+  ('again', 24, 629.1, 452, 44),
+  ('privacy', null, 673.1, null, null),
+];
+
+const registerUsernameAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('google', 24, 163.1, 452, 54),
+  ('or', 24, 229.1, 452, 21),
+  ('name label', 24, 254.1, null, 22.5),
+  ('name field', 24, 282.6, 452, 48),
+  ('password label', 24, 342.6, null, 22.5),
+  ('password field', 24, 371.1, 452, 48),
+  ('reveal', 426, 373.1, 44, 44),
+  ('age row', 24, 425.1, 452, 44),
+  ('age box', 24, 435.1, 24, 24),
+  ('terms row', 24, 469.1, 452, 44),
+  ('terms box', 24, 479.1, 24, 24),
+  ('button', 24, 521.1, 452, 50),
+  ('again', 24, 573.1, 452, 44),
+  ('privacy', null, 617.1, null, null),
+];
+
+const refusedIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('apple', 24, 166.1, 452, 48),
+  ('google', 24, 225.1, 452, 48),
+  ('or', 24, 285.1, 452, 21),
+  ('name label', 24, 310.1, null, 22.5),
+  ('name field', 24, 338.6, 452, 48),
+  ('name error', 24, 391.6, 452, 21),
+  ('password label', 24, 424.6, null, 22.5),
+  ('password field', 24, 453.1, 452, 48),
+  ('reveal', 426, 455.1, 44, 44),
+  ('nickname label', 24, 513.1, null, 22.5),
+  ('nickname field', 24, 541.6, 452, 48),
+  ('age row', 24, 595.6, 452, 44),
+  ('age box', 24, 605.6, 24, 24),
+  ('terms row', 24, 639.6, 452, 44),
+  ('terms box', 24, 649.6, 24, 24),
+  ('terms error', 24, 679.6, 452, 21),
+  ('button', 24, 708.6, 452, 50),
+  ('again', 24, 760.6, 452, 44),
+  ('privacy', null, 804.6, null, null),
+];
+
+const refusedAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('google', 24, 163.1, 452, 54),
+  ('or', 24, 229.1, 452, 21),
+  ('name label', 24, 254.1, null, 22.5),
+  ('name field', 24, 282.6, 452, 48),
+  ('name error', 24, 335.6, 452, 21),
+  ('password label', 24, 368.6, null, 22.5),
+  ('password field', 24, 397.1, 452, 48),
+  ('reveal', 426, 399.1, 44, 44),
+  ('nickname label', 24, 457.1, null, 22.5),
+  ('nickname field', 24, 485.6, 452, 48),
+  ('age row', 24, 539.6, 452, 44),
+  ('age box', 24, 549.6, 24, 24),
+  ('terms row', 24, 583.6, 452, 44),
+  ('terms box', 24, 593.6, 24, 24),
+  ('terms error', 24, 623.6, 452, 21),
+  ('button', 24, 652.6, 452, 50),
+  ('again', 24, 704.6, 452, 44),
+  ('privacy', null, 748.6, null, null),
+];
+
+// The code mailed to an address (b-register-code), refused
+// (b-register-code-wrong), and the address that has an account
+// (b-register-exists).
+const codeIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('email', 24, 168.1, null, 24.8),
+  ('sent', 24, 192.9, null, 24),
+  ('code label', 24, 240.9, null, 22.5),
+  ('code field', 24, 271.4, 452, 54),
+  ('button', 24, 353.4, 452, 54),
+  ('resend', 24, 415.4, 70.8, 44),
+  ('other email', 374.6, 415.4, 101.4, 44),
+];
+
+const codeWrongIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('email', 24, 168.1, null, 24.8),
+  ('sent', 24, 192.9, null, 24),
+  ('code label', 24, 240.9, null, 22.5),
+  ('code field', 24, 271.4, 452, 54),
+  ('error', 24, 333.4, 452, 21),
+  ('button', 24, 382.4, 452, 54),
+  ('resend', 24, 444.4, 70.8, 44),
+  ('other email', 374.6, 444.4, 101.4, 44),
+];
+
+const existsIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('email', 24, 168.1, 452, 24.8),
+  ('question', 24, 214.9, 452, 48),
+  ('button', 24, 290.9, 452, 54),
+  ('cancel', 24, 354.9, 452, 54),
+];
+
+const codeAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('email', 24, 161.1, null, 24.8),
+  ('sent', 24, 185.9, null, 24),
+  ('code label', 24, 233.9, null, 22.5),
+  ('code field', 24, 264.4, 452, 54),
+  ('button', 24, 346.4, 452, 54),
+  ('resend', 24, 408.4, 70.8, 44),
+  ('other email', 374.6, 408.4, 101.4, 44),
+];
+
+const codeWrongAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('email', 24, 161.1, null, 24.8),
+  ('sent', 24, 185.9, null, 24),
+  ('code label', 24, 233.9, null, 22.5),
+  ('code field', 24, 264.4, 452, 54),
+  ('error', 24, 326.4, 452, 21),
+  ('button', 24, 375.4, 452, 54),
+  ('resend', 24, 437.4, 70.8, 44),
+  ('other email', 374.6, 437.4, 101.4, 44),
+];
+
+const existsAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('email', 24, 161.1, 452, 24.8),
+  ('question', 24, 207.9, 452, 48),
+  ('button', 24, 283.9, 452, 54),
+  ('cancel', 24, 347.9, 452, 54),
+];
+
+final registerTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('google', 16, 600, 0xff1f1f1f),
+  ('or', 14, 400, _muted),
+  ('name label', 15, 600, _foreground),
+  ('age words', 16.5, 400, _foreground),
+  ('privacy', 14, 400, _muted),
+];
+
+final refusedTexts = <(String, double, int, int)>[
+  ('name error', 14, 400, argb(0.5, 0.19, 27, 1)),
+  ('terms error', 14, 400, argb(0.5, 0.19, 27, 1)),
+];
+
+final codeTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('email', 16.5, 600, _foreground),
+  ('sent', 16, 400, _foreground),
+  ('code label', 15, 600, _foreground),
+  ('resend', 15.5, 500, _foreground),
+];
+
+final existsTexts = <(String, double, int, int)>[
+  ('question', 16, 400, _foreground),
+  ('cancel', 16, 600, _foreground),
+];
+
+// An address whose accounts were made with a provider
+// (b-mailed-elsewhere, b-mailed-elsewhere-apple).
+const elsewhereIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('email', 24, 168.1, 452, 24.8),
+  ('made with', 24, 214.9, 452, 24),
+  ('google', 24, 262.9, 452, 48),
+  ('separate', 24, 320.9, 452, 54),
+];
+
+const elsewhereAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('email', 24, 161.1, 452, 24.8),
+  ('made with', 24, 207.9, 452, 24),
+  ('google', 24, 255.9, 452, 54),
+  ('separate', 24, 319.9, 452, 54),
+];
+
+const elsewhereAppleIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('email', 24, 168.1, 452, 24.8),
+  ('made with', 24, 214.9, 452, 24),
+  ('separate', 24, 320.9, 452, 54),
+];
+
+const elsewhereAppleAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('email', 24, 161.1, 452, 24.8),
+  ('made with', 24, 207.9, 452, 48),
+  ('separate', 24, 279.9, 452, 54),
+];
+
+final elsewhereTexts = <(String, double, int, int)>[
+  ('made with', 16, 400, _foreground),
+  ('separate', 16, 600, _foreground),
 ];

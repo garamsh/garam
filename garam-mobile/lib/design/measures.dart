@@ -350,6 +350,7 @@ abstract final class StartMeasures {
   static const double legalHeight = 44;
   static const double legalWidth = 64;
   static const legal = TextSpec(size: 14);
+  static const create = TextSpec(size: 16, weight: 600);
 
   // garam not reached.
   static const double offlineMarkBottom = 34;
@@ -400,8 +401,11 @@ abstract final class FormMeasures {
   static const double buttonTop = 28;
   static const double refusedButtonTop = 16;
   static const double linkTop = 8;
+  static const double asideTop = 12;
   static const double linkHeight = 44;
   static const double reveal = 44;
+  static const double noteTop = 8;
+  static const note = TextSpec(size: 14);
   static const title = TextSpec(
     size: 27,
     weight: 700,
@@ -412,4 +416,43 @@ abstract final class FormMeasures {
   static const input = TextSpec(size: 16);
   static const refusal = TextSpec(size: 15);
   static const link = TextSpec(size: 15.5, weight: 500);
+}
+
+/// Making an account, whose fields stand closer than a sign-in's.
+abstract final class RegisterMeasures {
+  static const double providersTop = 16;
+  static const double appleProvidersTop = 12;
+  static const double orTop = 12;
+  static const double orGap = 14;
+  static const or = TextSpec(size: 14);
+  static const double firstFieldTop = 4;
+  static const double fieldTop = 12;
+  static const double labelGap = 6;
+  static const double fieldHeight = 48;
+  static const double noteTop = 5;
+  static const double ticksTop = 6;
+  static const double tickHeight = 44;
+
+  /// How far up a box's refusal stands, into the room under its words.
+  static const double tickRefusalLift = 4;
+  static const double buttonTop = 8;
+  static const double buttonHeight = 50;
+  static const double againTop = 2;
+
+  /// Under the words of the privacy link, within what it takes to press
+  /// it.
+  static const double privacyUnder = 20;
+}
+
+/// The code mailed to an address.
+abstract final class CodeMeasures {
+  static const double sentTop = 14;
+  static const address = TextSpec(size: 16.5, weight: 600, height: 1.5);
+  static const sent = TextSpec(size: 16, height: 1.5);
+  static const code = TextSpec(size: 21, letterSpacing: 0.14);
+  static const double sayTop = 22;
+  static const double secondTop = 10;
+
+  /// Over the buttons of an account made with a provider.
+  static const double madeWithTop = 24;
 }

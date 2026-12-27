@@ -33,6 +33,8 @@ import (
 
 // hub is the app over the reference daemon, with the bot mira.
 type hub struct {
+	// later is how far the clock has been moved on.
+	later time.Duration
 	// applications are what the owner sent at a bot's ask.
 	applications registrar
 	api          *reference.Server
@@ -162,6 +164,9 @@ func (h *hub) Stop(ctx context.Context, bot, id string) error {
 	return err
 }
 
+// now is the clock, which a test may move on.
+func (h *hub) now() time.Time { return time.Now().Add(h.later) }
+
 // start opens the app over what an earlier start kept.
 func (h *hub) start(t *testing.T) {
 	t.Helper()
@@ -174,9 +179,9 @@ func (h *hub) start(t *testing.T) {
 	kept := sqlite.New(db)
 	h.kept = kept
 	h.participants = participants
-	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, time.Now,
+	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, h.now,
 		permission.WithIsolation(func(context.Context, string) bool { return h.isolated }))
-	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, time.Now, message.WithRegistrar(&h.applications),
+	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
 		message.WithEngines(h), message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }))
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)

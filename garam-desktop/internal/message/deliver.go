@@ -48,6 +48,7 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	for _, task := range untaken {
 		failed = append(failed, waits(task, s.take(ctx, task)))
 	}
+	failed = append(failed, s.sendWaiting(ctx))
 	failed = append(failed, s.repository.DropOutputs(ctx, s.now().Add(-outputKept)))
 	return replies, errors.Join(failed...)
 }

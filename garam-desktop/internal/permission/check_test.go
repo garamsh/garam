@@ -41,6 +41,8 @@ type received struct {
 type history struct {
 	received map[[2]string]received
 	mails    map[string][]time.Time
+	// letters is when each bot sent bots.
+	letters map[string][]time.Time
 	// refused holds the directions, sender and recipient, the owner
 	// refused a mail in.
 	refused map[[2]string]bool
@@ -58,6 +60,16 @@ func (h *history) Received(_ context.Context, recipient, id string) (string, boo
 func (h *history) MailsSince(_ context.Context, sender string, since time.Time) (int, error) {
 	n := 0
 	for _, at := range h.mails[sender] {
+		if at.After(since) {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (h *history) LettersSince(_ context.Context, sender string, since time.Time) (int, error) {
+	n := 0
+	for _, at := range h.letters[sender] {
 		if at.After(since) {
 			n++
 		}

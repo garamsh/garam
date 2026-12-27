@@ -42,13 +42,66 @@ func (r *Repository) Received(ctx context.Context, recipient, id string) (string
 	return sender, replied, nil
 }
 
+// betweenBots holds for a mail m whose sender and recipient are bots.
+const betweenBots = "EXISTS (SELECT 1 FROM participants f, participants g " +
+	"WHERE f.id = m.sender AND f.kind = 'bot' AND g.id = m.recipient AND g.kind = 'bot')"
+
 // MailsSince counts the mails sender has sent after since, the held and
 // the refused ones too, so that neither piles up past the limit, and
-// what it sent others in tasks.
+// what it sent others in tasks. A letter between bots is not among them.
 func (r *Repository) MailsSince(ctx context.Context, sender string, since time.Time) (int, error) {
-	return r.count(ctx, "SELECT (SELECT COUNT(*) FROM messages "+
-		"WHERE kind = 'mail' AND result = 0 AND sender = ?1 AND sent_at > ?2) + "+
+	return r.count(ctx, "SELECT (SELECT COUNT(*) FROM messages m "+
+		"WHERE m.kind = 'mail' AND m.result = 0 AND m.sender = ?1 AND m.sent_at > ?2 AND NOT "+betweenBots+") + "+
 		"(SELECT COUNT(*) FROM task_sends WHERE sender = ?1 AND sent_at > ?2)", sender, since.UnixMilli())
+}
+
+// LettersSince implements permission.History.
+func (r *Repository) LettersSince(ctx context.Context, sender string, since time.Time) (int, error) {
+	return r.count(ctx, "SELECT COUNT(*) FROM messages m LEFT JOIN queued_letters q ON q.message = m.id "+
+		"WHERE m.kind = 'mail' AND m.result = 0 AND m.sender = ?1 AND "+betweenBots+" "+
+		"AND (q.message IS NULL AND m.sent_at > ?2 OR q.released_at > ?2)", sender, since.UnixMilli())
+}
+
+// Queued implements message.Repository.
+func (r *Repository) Queued(ctx context.Context) (all []message.Message, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+columns+" FROM messages m "+
+		"JOIN queued_letters q ON q.message = m.id WHERE m.state = 'held' AND q.released_at IS NULL ORDER BY m.seq")
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the letters that wait")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var m message.Message
+		if err := scan(rows, &m); err != nil {
+			return nil, errorx.Wrap(err, "list the letters that wait")
+		}
+		all = append(all, m)
+	}
+	return all, rows.Err()
+}
+
+// SendQueued implements message.Repository.
+func (r *Repository) SendQueued(ctx context.Context, id string, at time.Time) error {
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "UPDATE messages SET state = 'sent' WHERE id = ? AND state = 'held'", id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, "UPDATE queued_letters SET released_at = ? WHERE message = ?", at.UnixMilli(), id)
+		return err
+	})
+	if err != nil {
+		return errorx.Wrap(err, "send the letter that waited")
+	}
+	return nil
+}
+
+// Unqueue implements message.Repository.
+func (r *Repository) Unqueue(ctx context.Context, id string, at time.Time) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE queued_letters SET released_at = ? WHERE message = ?",
+		at.UnixMilli(), id); err != nil {
+		return errorx.Wrap(err, "stop a letter's waiting")
+	}
+	return nil
 }
 
 // AddTaskSend implements message.Repository.
@@ -112,7 +165,8 @@ func (r *Repository) Read(ctx context.Context, recipient, id string) (bool, erro
 // Held implements message.Repository.
 func (r *Repository) Held(ctx context.Context) (all []message.Message, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+" FROM messages m WHERE m.state = 'held' ORDER BY m.seq")
+		"SELECT "+columns+" FROM messages m WHERE m.state = 'held' AND NOT EXISTS "+
+			"(SELECT 1 FROM queued_letters q WHERE q.message = m.id AND q.released_at IS NULL) ORDER BY m.seq")
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the held messages")
 	}

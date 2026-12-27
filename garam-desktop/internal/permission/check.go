@@ -128,12 +128,18 @@ func (s *service) send(
 		return "", err
 	}
 	// 2
-	over, err := s.over(ctx, settings, from, action, to, about.Chain)
-	if err != nil {
-		return "", err
-	}
-	if over {
-		return AnswerDeny, nil
+	// A letter from a bot to a bot has its own limit, at rule 4, which
+	// keeps it and does not deny it.
+	letter := about.Letter && action == ActionMailSend &&
+		from.Kind == participant.KindBot && to.Kind == participant.KindBot
+	if !letter {
+		over, err := s.over(ctx, settings, from, action, to, about.Chain)
+		if err != nil {
+			return "", err
+		}
+		if over {
+			return AnswerDeny, nil
+		}
 	}
 	// 3
 	if to.ID == participant.OwnerID {
@@ -148,10 +154,16 @@ func (s *service) send(
 		if err != nil {
 			return "", err
 		}
-		if free {
-			return AnswerAllow, nil
+		answer := AnswerAllow
+		if !free {
+			answer, err = s.granted(ctx, Grant{Principal: from.ID, Action: action, Resource: to.ID})
 		}
-		return s.granted(ctx, Grant{Principal: from.ID, Action: action, Resource: to.ID})
+		if err != nil || !letter {
+			return answer, err
+		}
+		// A letter that asks the owner is paced too, so that no bot
+		// piles requests on them past its hour.
+		return s.paced(ctx, from.ID, answer)
 	}
 	// 5 and 7, which allow only what goes to a person; the hand-off
 	// rule, 6, retired with the hub's products (ADR-0275)
@@ -169,6 +181,19 @@ func (s *service) send(
 	}
 	// 8 and 9
 	return s.granted(ctx, Grant{Principal: from.ID, Action: action, Resource: to.ID})
+}
+
+// paced is answer, and AnswerWait where the bot from has sent the
+// owner's other bots as many letters as an hour takes.
+func (s *service) paced(ctx context.Context, from string, answer Answer) (Answer, error) {
+	sent, err := s.history.LettersSince(ctx, from, s.now().Add(-mailWindow))
+	if err != nil {
+		return "", fmt.Errorf("count the letters of %q: %w", from, err)
+	}
+	if sent >= LettersPerHour {
+		return AnswerWait, nil
+	}
+	return answer, nil
 }
 
 // over reports whether a mail is over its sender's limit, or a chat or

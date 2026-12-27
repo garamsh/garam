@@ -207,6 +207,14 @@ type Repository interface {
 	// Notified records that the person was told of the message id. It
 	// reports false for one that was recorded before.
 	Notified(ctx context.Context, id string) (bool, error)
+	// Queued answers the letters that wait for their sender's hour, the
+	// oldest first.
+	Queued(ctx context.Context) ([]Message, error)
+	// SendQueued sends a letter that waits, and keeps at as when.
+	SendQueued(ctx context.Context, id string, at time.Time) error
+	// Unqueue ends a letter's waiting for the hour and leaves it held,
+	// counted in the hour of at.
+	Unqueue(ctx context.Context, id string, at time.Time) error
 }
 
 // Permission is the one check, and the grant the owner's approval adds.

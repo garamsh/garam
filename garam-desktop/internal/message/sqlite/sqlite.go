@@ -55,6 +55,11 @@ func (r *Repository) Add(ctx context.Context, m message.Message, bot string) err
 		if err := addFiles(ctx, tx, m); err != nil {
 			return err
 		}
+		if m.Waits {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO queued_letters (message) VALUES (?)", m.ID); err != nil {
+				return err
+			}
+		}
 		return addTask(ctx, tx, m.ID, bot)
 	})
 	if err != nil {

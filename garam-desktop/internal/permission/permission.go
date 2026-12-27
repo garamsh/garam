@@ -49,6 +49,10 @@ const (
 	AnswerDeny  Answer = "deny"
 	// NeedsGrant is what the owner can still allow.
 	AnswerNeedsGrant Answer = "needs-grant"
+	// AnswerWait is a letter between the owner's bots past what its
+	// sender may send in an hour: it is kept and sent when the hour
+	// allows.
+	AnswerWait Answer = "wait"
 )
 
 // About is the context of an action. Its zero value is an action that
@@ -99,6 +103,11 @@ type Grant struct {
 	Action    Action
 	Resource  string
 }
+
+// LettersPerHour is how many letters a bot may send the owner's other
+// bots in an hour. It is apart from Settings.MailsPerHour, which stays
+// for every other send (ADR-0450 decision 19).
+const LettersPerHour = 120
 
 // Settings are what the owner changes about the check.
 type Settings struct {

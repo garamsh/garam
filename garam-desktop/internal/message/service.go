@@ -366,6 +366,8 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 		bot = woken(m, recipient)
 	case permission.AnswerNeedsGrant:
 		m.State = StateHeld
+	case permission.AnswerWait:
+		m.State, m.Waits = StateHeld, true
 	default:
 		return Message{}, errorx.Wrap(ErrDenied, fmt.Sprintf("send the %s to %q", d.Kind, recipient.ID))
 	}

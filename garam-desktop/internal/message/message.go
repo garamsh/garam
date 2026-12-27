@@ -131,6 +131,10 @@ type Message struct {
 	// having pressed or said anything: the owner's stop switch stops it
 	// (StopSwitch).
 	ByItself bool `json:"-"`
+	// Waits says the letter is past its sender's hour and is sent when
+	// the hour allows. It stands held until then, and is not for the
+	// owner to decide. Set on what Send answers alone.
+	Waits bool `json:"-"`
 	// Own says the owner wrote the message themselves in the app. What
 	// the hub sends as the owner, a meeting's start, an automation's
 	// firing or the fixed words of Check tasks now among it, is not: that

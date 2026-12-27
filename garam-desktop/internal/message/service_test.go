@@ -198,7 +198,6 @@ func TestSend_ABotSendsOnlyFromTheTaskItHasInHand(t *testing.T) {
 
 func TestSend_CountsEveryMailAgainstTheHour(t *testing.T) {
 	h := team(t)
-	h.grant(t, "mira", permission.ActionMailSend, "noor")
 	h.limits(t, permission.Settings{MailsPerHour: 3, WakeDepth: 8, Wakes: 32})
 	start, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
@@ -208,7 +207,7 @@ func TestSend_CountsEveryMailAgainstTheHour(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, errs[i] = h.act(t, start, message.KindMail, "noor", fmt.Sprint(i), "")
+			_, errs[i] = h.act(t, start, message.KindMail, participant.OwnerID, fmt.Sprint(i), "")
 		}()
 	}
 	wg.Wait()
@@ -221,7 +220,7 @@ func TestSend_CountsEveryMailAgainstTheHour(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 5, denied)
-	assert.Len(t, h.inbox(t, "noor"), 3)
+	assert.Len(t, h.inbox(t, participant.OwnerID), 3)
 }
 
 func TestConversations_ShowTheChatOfEachBotWithTheOwner(t *testing.T) {

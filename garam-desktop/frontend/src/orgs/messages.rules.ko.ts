@@ -185,6 +185,10 @@ export const rulesKo: Record<keyof typeof rulesEn, string> = {
   "permissions.rules.view.selected": "v{version} 선택",
   "permissions.rules.view.compare": "비교",
   "permissions.rules.view.compareWith": "v{version}과(와) 비교",
+  "permissions.rules.view.stop": "사용 중지",
+  "permissions.rules.view.stop.title": "이 규칙의 사용을 중지할까요?",
+  "permissions.rules.view.stop.body":
+    "초안이 되고, 다시 적용할 때까지 결정에 쓰이지 않습니다.",
   "permissions.rules.view.useVersion": "이 버전 적용",
   "permissions.rules.view.useVersion.title": "v{version}을(를) 적용할까요?",
   "permissions.rules.view.useVersion.body": "지금부터 이 버전이 적용됩니다.",

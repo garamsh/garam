@@ -49,14 +49,14 @@ function Row({ title, children }: { title: string; children: ReactNode }) {
 }
 
 // A rule, made or edited by its choices or its code (ADR-0438). The
-// effect is chosen when the rule is made and only shown afterwards, as
-// is its name.
+// effect is chosen when the rule is made and only shown afterwards.
 export function RuleEditor({
   names,
   check,
   ask,
   rule,
   next,
+  renamable = false,
   mayAllow = true,
   mayBlock = true,
   error,
@@ -76,6 +76,8 @@ export function RuleEditor({
   rule?: RuleDraft;
   // The number the version saved will take.
   next?: number;
+  // Whether the app can rename the rule edited.
+  renamable?: boolean;
   mayAllow?: boolean;
   mayBlock?: boolean;
   // What a save was refused with.
@@ -114,7 +116,8 @@ export function RuleEditor({
           ? "fine"
           : "idle";
   const missing = (picking?.emptied.size ?? 0) > 0;
-  const nameless = rule === undefined && name.trim() === "";
+  const naming = rule === undefined || renamable;
+  const nameless = naming && name.trim() === "";
 
   const save = () => {
     if (missing || nameless) {
@@ -202,13 +205,14 @@ export function RuleEditor({
       <Unread names={names} />
       <div className="divide-y rounded-xl border bg-card">
         <Row title={t("rules.edit.name")}>
-          {rule ? (
-            <p className="pt-1.5">{rule.name}</p>
+          {!naming ? (
+            <p className="pt-1.5">{rule?.name}</p>
           ) : (
             <>
               <Input
                 aria-label={t("rules.edit.name")}
                 value={name}
+                maxLength={100}
                 onChange={(event) => setName(event.target.value)}
                 aria-invalid={asked && nameless}
                 className="h-10 max-w-160"

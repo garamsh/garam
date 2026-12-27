@@ -56,7 +56,7 @@ const detail = (of: Partial<RuleDetail> = {}): RuleDetail => ({
   ...of,
 });
 
-function open(of?: Partial<RuleDetail>) {
+function open(of?: Partial<RuleDetail>, stop?: PermissionsPort["stop"]) {
   const port: PermissionsPort = {
     rules: vi.fn(),
     names: vi.fn(),
@@ -65,6 +65,7 @@ function open(of?: Partial<RuleDetail>) {
     activate: vi.fn(async () => {}),
     use: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
+    stop,
   };
   const back = vi.fn();
   render(
@@ -141,5 +142,49 @@ describe("one permission rule", () => {
     expect(
       screen.queryByRole("button", { name: "rules.view.edit" }),
     ).toBeNull();
+  });
+});
+
+describe("stopping a rule", () => {
+  async function choose(of?: Partial<RuleDetail>, stops = true) {
+    const user = userEvent.setup();
+    const stop = vi.fn(async () => {});
+    open(of, stops ? stop : undefined);
+    const more = await screen.findByRole("button", {
+      name: "rules.view.more",
+    });
+    await user.click(more);
+    return { user, stop };
+  }
+  const item = () =>
+    screen.queryByRole("menuitem", { name: "rules.view.stop" });
+
+  test("asks first, then stops the rule", async () => {
+    const { user, stop } = await choose();
+    await user.click(item()!);
+    expect(stop).not.toHaveBeenCalled();
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "rules.view.confirm",
+      }),
+    );
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  const made = detail().rule;
+
+  test.each([
+    ["a draft", { rule: { ...made, draft: true } }, true],
+    [
+      "a rule something else wrote",
+      { rule: { ...made, origin: "bots" } },
+      true,
+    ],
+    ["a caller who may not write it", { mayWrite: false }, true],
+    ["an app that cannot", {}, false],
+  ])("is not offered for %s", async (_, of, stops) => {
+    await choose(of, stops);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(item()).toBeNull();
   });
 });

@@ -417,7 +417,10 @@ function Versions({
 }
 
 type Asked =
-  { what: "activate" } | { what: "delete" } | { what: "use"; version: number };
+  | { what: "activate" }
+  | { what: "stop" }
+  | { what: "delete" }
+  | { what: "use"; version: number };
 
 // One rule: what it comes to, and the versions it has had.
 export function RuleView({
@@ -459,6 +462,12 @@ export function RuleView({
     );
   }
 
+  // A rule something else wrote is stopped where it was made.
+  const stoppable =
+    !!port.stop &&
+    detail.mayWrite &&
+    !detail.rule.draft &&
+    detail.rule.origin === undefined;
   const current = detail.versions.find((one) => one.version === detail.current);
   const body = current?.body;
   const run = async (what: Asked) => {
@@ -466,6 +475,7 @@ export function RuleView({
     setFailure(undefined);
     try {
       if (what.what === "activate") await port.activate(org, rule);
+      if (what.what === "stop") await port.stop?.(org, rule);
       if (what.what === "use") await port.use(org, rule, what.version);
       if (what.what === "delete") {
         await port.remove(org, rule);
@@ -548,7 +558,7 @@ export function RuleView({
                 {t("rules.view.edit")}
               </Button>
             )}
-            {detail.rule.removable && (
+            {(stoppable || detail.rule.removable) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -560,12 +570,21 @@ export function RuleView({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={() => setAsked({ what: "delete" })}
-                  >
-                    {t("rules.delete")}
-                  </DropdownMenuItem>
+                  {stoppable && (
+                    <DropdownMenuItem
+                      onSelect={() => setAsked({ what: "stop" })}
+                    >
+                      {t("rules.view.stop")}
+                    </DropdownMenuItem>
+                  )}
+                  {detail.rule.removable && (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={() => setAsked({ what: "delete" })}
+                    >
+                      {t("rules.delete")}
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -647,9 +666,11 @@ export function RuleView({
                     ? t("rules.view.activate.title")
                     : asked.what === "delete"
                       ? t("rules.view.delete.title", { name: detail.rule.name })
-                      : t("rules.view.useVersion.title", {
-                          version: String(asked.version),
-                        })}
+                      : asked.what === "stop"
+                        ? t("rules.view.stop.title")
+                        : t("rules.view.useVersion.title", {
+                            version: String(asked.version),
+                          })}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {t(
@@ -657,7 +678,9 @@ export function RuleView({
                       ? "rules.view.activate.body"
                       : asked.what === "delete"
                         ? "rules.delete.body"
-                        : "rules.view.useVersion.body",
+                        : asked.what === "stop"
+                          ? "rules.view.stop.body"
+                          : "rules.view.useVersion.body",
                   )}
                 </AlertDialogDescription>
               </AlertDialogHeader>

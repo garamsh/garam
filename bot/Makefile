@@ -1,4 +1,4 @@
-.PHONY: packages test-package-arch local-images lint format format-fix test test-privileged test-privileged-container test-podworkspace test-containerworkspace test-claude-code test-acp-engines test-login-engine build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
+.PHONY: packages test-package-arch local-images lint lint-changed lint-packages format format-fix test test-privileged test-privileged-container test-podworkspace test-containerworkspace test-claude-code test-acp-engines test-login-engine build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
 
 # The toolchain floor every go command below runs under: `go install tool@version`
 # and `go run tool@version` take the toolchain from the tool's own `go.mod` rather
@@ -63,16 +63,11 @@ SETUP_ENVTEST = sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.24.1
 ENVTEST_K8S_VERSION = 1.36.2
 envtest_assets = go run $(SETUP_ENVTEST) use $(ENVTEST_K8S_VERSION) --bin-dir $(CURDIR)/.cache/envtest -p path
 
-# golangci-lint is built from source at the version tools.mk pins, into a
-# directory named for that version, so a changed pin builds anew and no one's
-# PATH decides what lint ran. `go install` takes its toolchain from the tool's
-# own go.mod, and the GOTOOLCHAIN above makes this module's directive the floor.
 include tools.mk
-GOLANGCI_LINT_DIR = $(CURDIR)/.cache/golangci-lint-bin/$(GOLANGCI_LINT_VERSION)
-GOLANGCI_LINT = $(GOLANGCI_LINT_DIR)/golangci-lint
+GOLANGCI_LINT = $(GOLANGCI_LINT_HOME)/$(GOLANGCI_LINT_VERSION)-$(GOLANGCI_LINT_GO)/golangci-lint
 
 $(GOLANGCI_LINT):
-	GOBIN="$(GOLANGCI_LINT_DIR)" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+	$(call golangci-lint-install,)
 
 # The repository's shared tidy check (go-tidy-check), which reads
 # GO_TIDY_EXCLUDE. It names a module by the folder make runs in, so it runs in
@@ -89,6 +84,18 @@ lint: $(GOLANGCI_LINT)
 	@for module in $(go_modules); do \
 		(cd $$module && echo "golangci-lint $(GOLANGCI_LINT_VERSION) run ./... under $$PWD" && $(GOLANGCI_LINT) run ./...) || exit $$?; \
 	done
+
+# A look at some packages of one module, which tooling/ci/lint-changed.sh
+# picks from a change: `lint` above stays the check a change lands on.
+# MODULE is one of go_modules, PACKAGES its folders.
+lint-changed:
+	@cd .. && tooling/ci/lint-changed.sh bot bot/api
+
+lint-packages: $(GOLANGCI_LINT)
+	@test -n '$(MODULE)' && test -n '$(PACKAGES)' || { echo 'lint-packages: name MODULE and PACKAGES'; exit 1; }
+	cd $(MODULE) && go vet $(PACKAGES)
+	@$(MAKE) --no-print-directory -C $(MODULE) -f $(go_mk) --eval 'tidy-check: ; $$(go-tidy-check)' tidy-check
+	cd $(MODULE) && $(GOLANGCI_LINT) run $(PACKAGES)
 
 # The Go files a commit could carry: tracked, plus untracked files git does not
 # ignore, leaving out what .gitignore, .git/info/exclude and the global

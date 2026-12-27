@@ -34,6 +34,14 @@ GOIMPORTS := go tool goimports
 GO_SELECT = go list ./...
 GO_PKGS = $(shell $(GO_SELECT))
 
+# The module's packages a change since origin/dev reaches, for a quick
+# look (tooling/ci/lint-changed.sh); `lint` covers every package. The
+# goal is cleared so the module's own first target stays the default.
+.PHONY: lint-changed
+lint-changed:
+	@cd $(REPO_ROOT) && tooling/ci/lint-changed.sh $(patsubst $(REPO_ROOT)/%,%,$(CURDIR))
+.DEFAULT_GOAL :=
+
 # The one way a Go entry point reports its packages: the count beside
 # the selector that chose them, failing on zero (stack-go.md §9).
 # $(call go-packages,<entry point>,<selector>,<packages>)

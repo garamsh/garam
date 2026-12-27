@@ -37,7 +37,8 @@ A position that moves without a stated reason leaves the next reader nothing to 
 
 The template asks which convention files you opened. That answer is a statement of fact in the pull request body, so `docs/convention/documentation.md` §GitHub artifacts, "Facts only", binds it, and read against the diff it is the quickest evidence that a change was made deliberately rather than guessed at, which is why an inaccurate answer costs more than an awkward one. The comparison catches an answer the diff contradicts — a stack file listed for a Markdown-only change — and not an unread file that happens to govern, which nothing in the pull request shows.
 
-## Two rules this project adds
+## Rules this project adds
 
 - Never commit a secret. Credentials reach the code through the environment, and `.env` files stay out of the history.
 - Match the user's language in conversation. Everything committed — code, comments, documents — is written in English.
+- On a shared development machine, lint what you changed (`make lint-changed`) and leave the whole lint to CI; `make lint` and CI still read every package.

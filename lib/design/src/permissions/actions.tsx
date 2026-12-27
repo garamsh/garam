@@ -15,8 +15,8 @@ import {
   type Picking,
 } from "./model";
 
-// The actions a rule is about: the kinds on the left, the kind's actions
-// to tick on the right, and one search over them all.
+// The actions a rule is about: the kinds on the left, the kind's
+// actions to tick on the right, and one search over them all.
 export function Actions({
   actions,
   picking,

@@ -116,6 +116,24 @@ describe("one permission rule", () => {
     expect(port.use).toHaveBeenCalledWith(expect.any(String), "r1", 1);
   });
 
+  test("goes back once the rule is deleted", async () => {
+    const user = userEvent.setup();
+    const { port, back } = open();
+
+    await user.click(
+      await screen.findByRole("button", { name: "rules.view.more" }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "rules.delete" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "rules.delete",
+      }),
+    );
+
+    expect(port.remove).toHaveBeenCalledWith(expect.any(String), "r1");
+    expect(back).toHaveBeenCalled();
+  });
+
   test("offers no change to one who may not write", async () => {
     open({ mayWrite: false });
 

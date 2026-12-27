@@ -33,8 +33,8 @@ export type TrialOutcome =
       now?: Decision;
       applied?: Decision;
       // For a bot a user owns, where acting for that user decides
-      // something else than acting on its own, which `now` and `applied`
-      // are.
+      // something else than acting on its own, which `now` and
+      // `applied` are.
       forOwner?: { now: Decision; applied: Decision };
     }
   // Past the minute's bound.
@@ -129,8 +129,8 @@ interface Answered {
 }
 
 // One permission at a time is asked of a text as it would stand, and
-// answered for today and for after it is applied (ADR-0441). The rows of
-// one subject and place stay, so that several can be read together.
+// answered for today and for after it is applied (ADR-0441). The rows
+// of one subject and place stay, so that several can be read together.
 export function Trial({
   text,
   names,

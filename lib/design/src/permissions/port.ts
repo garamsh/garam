@@ -43,8 +43,8 @@ export interface RuleDetail {
 
 // The text a trial is asked of, as it would stand once applied.
 export interface TrialText {
-  // The stored rule the text would replace or put in use; absent for one
-  // not yet made.
+  // The stored rule the text would replace or put in use; absent for
+  // one not yet made.
   rule?: string;
   effect: Effect;
   text: string;

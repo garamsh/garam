@@ -40,8 +40,8 @@ export function CheckLine({
   );
 }
 
-// The text of a rule. With no `onChange` it takes no edit and offers the
-// copy alone.
+// The text of a rule. With no `onChange` it takes no edit and offers
+// the copy alone.
 export function CodePanel({
   text,
   onChange,

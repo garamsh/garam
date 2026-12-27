@@ -13,7 +13,7 @@ import type { CoworkCore } from "../core/coworkCore";
 import { useT } from "../i18n";
 import type { Word } from "../messages.en";
 import type { Undoable } from "../components/Toast";
-import { follows } from "./CoworkPageScreen";
+import { follows } from "./coworkModel";
 import type { Port } from "./coworkPort";
 import { duplicatePage } from "./duplicatePage";
 

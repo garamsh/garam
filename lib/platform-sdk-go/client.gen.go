@@ -9157,9 +9157,12 @@ type Member struct {
 	InvitedBy *string `json:"invitedBy,omitempty"`
 
 	// Nickname Display name from the member's user row. Omitted when that row is gone, which the client renders as it chooses; the GRN is never a substitute.
-	Nickname *string   `json:"nickname,omitempty"`
-	Role     Role      `json:"role"`
-	Since    time.Time `json:"since"`
+	Nickname *string `json:"nickname,omitempty"`
+
+	// Photo The path of the member's photo (`getPhoto`), absent where they have none.
+	Photo *string   `json:"photo,omitempty"`
+	Role  Role      `json:"role"`
+	Since time.Time `json:"since"`
 
 	// SuspendedAt When the member was suspended (`suspendOrgMember`). Omitted while they are not.
 	SuspendedAt *time.Time `json:"suspendedAt,omitempty"`
@@ -11814,6 +11817,11 @@ type User struct {
 	// HasPassword Whether the account signs in with a password garam verifies. Answered by `GET /v1/me` alone.
 	HasPassword *bool  `json:"hasPassword,omitempty"`
 	Nickname    string `json:"nickname"`
+
+	// Photo The path of the person's photo (`getPhoto`), absent where they have none. Answered by `me`, `updateMe` and `setMyPhoto`.
+	//
+	// Example: /v1/photos/3q2-7wEXAMPLE
+	Photo *string `json:"photo,omitempty"`
 
 	// SignInChanges Every way to sign in added to the account or taken off it within the last thirty days, the newest first, on whichever sign-in it was done, this one too. A screen shows each until the person closes it there. Answered by `GET /v1/me` alone, and absent where there is none.
 	SignInChanges *[]SignInChange `json:"signInChanges,omitempty"`
@@ -14973,6 +14981,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
 	ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMyPhoto Delete the signed-in user's photo.
+	//
+	// Corresponds with DELETE /v1/me/photo (the `DeleteMyPhoto` operationId).
+	DeleteMyPhoto(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMyPhotoWithBody Set the signed-in user's photo.
+	//
+	// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/photo (the `SetMyPhoto` operationId).
+	SetMyPhotoWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMyPreferences Read the signed-in user's preferences.
 	//
@@ -19964,6 +19986,13 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
 	ChangeWorkItem(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetPhoto Read a person's photo.
+	//
+	// Answered to the person themself and to a signed-in user who is a member of an organization the person is a member of. Anything else, whether or not the photo exists, is one 404. The address is one a `User` or a `Member` carries; it cannot be worked out from who the person is, and each new photo has a new one.
+	//
+	// Corresponds with GET /v1/photos/{photo} (the `GetPhoto` operationId).
+	GetPhoto(ctx context.Context, photo string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListPublicSkills List garam's public skills. Takes a person's session alone.
 	//
 	// Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
@@ -22116,6 +22145,40 @@ func (c *Client) ChangeMyPasswordWithBody(ctx context.Context, contentType strin
 // Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
 func (c *Client) ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeMyPasswordRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMyPhoto Delete the signed-in user's photo.
+//
+// Corresponds with DELETE /v1/me/photo (the `DeleteMyPhoto` operationId).
+func (c *Client) DeleteMyPhoto(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMyPhotoRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMyPhotoWithBody Set the signed-in user's photo.
+//
+// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/photo (the `SetMyPhoto` operationId).
+func (c *Client) SetMyPhotoWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMyPhotoRequestWithBody(c.Server, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -32701,6 +32764,23 @@ func (c *Client) ChangeWorkItem(ctx context.Context, org Org, item string, body 
 	return c.Client.Do(req)
 }
 
+// GetPhoto Read a person's photo.
+//
+// Answered to the person themself and to a signed-in user who is a member of an organization the person is a member of. Anything else, whether or not the photo exists, is one 404. The address is one a `User` or a `Member` carries; it cannot be worked out from who the person is, and each new photo has a new one.
+//
+// Corresponds with GET /v1/photos/{photo} (the `GetPhoto` operationId).
+func (c *Client) GetPhoto(ctx context.Context, photo string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPhotoRequest(c.Server, photo)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListPublicSkills List garam's public skills. Takes a person's session alone.
 //
 // Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
@@ -36659,6 +36739,62 @@ func NewChangeMyPasswordRequestWithBody(server string, contentType string, body 
 	}
 
 	operationPath := "/v1/me/password"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteMyPhotoRequest constructs an http.Request for the DeleteMyPhoto method
+func NewDeleteMyPhotoRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/photo"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetMyPhotoRequestWithBody constructs an http.Request for the SetMyPhoto method, with any body, and a specified content type
+func NewSetMyPhotoRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/photo"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -57582,6 +57718,40 @@ func NewChangeWorkItemRequestWithBody(server string, org Org, item string, conte
 	return req, nil
 }
 
+// NewGetPhotoRequest constructs an http.Request for the GetPhoto method
+func NewGetPhotoRequest(server string, photo string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "photo", photo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/photos/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListPublicSkillsRequest constructs an http.Request for the ListPublicSkills method
 func NewListPublicSkillsRequest(server string) (*http.Request, error) {
 	var err error
@@ -59386,6 +59556,22 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
 	ChangeMyPasswordWithResponse(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeMyPasswordResponse, error)
+
+	// DeleteMyPhotoWithResponse Delete the signed-in user's photo.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/photo (the `DeleteMyPhoto` operationId).
+	DeleteMyPhotoWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteMyPhotoResponse, error)
+
+	// SetMyPhotoWithBodyWithResponse Set the signed-in user's photo.
+	//
+	// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/photo (the `SetMyPhoto` operationId).
+	SetMyPhotoWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMyPhotoResponse, error)
 
 	// GetMyPreferencesWithResponse Read the signed-in user's preferences.
 	//
@@ -64851,6 +65037,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
 	ChangeWorkItemWithResponse(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeWorkItemResponse, error)
 
+	// GetPhotoWithResponse Read a person's photo.
+	//
+	// Answered to the person themself and to a signed-in user who is a member of an organization the person is a member of. Anything else, whether or not the photo exists, is one 404. The address is one a `User` or a `Member` carries; it cannot be worked out from who the person is, and each new photo has a new one.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/photos/{photo} (the `GetPhoto` operationId).
+	GetPhotoWithResponse(ctx context.Context, photo string, reqEditors ...RequestEditorFn) (*GetPhotoResponse, error)
+
 	// ListPublicSkillsWithResponse List garam's public skills. Takes a person's session alone.
 	//
 	// Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
@@ -69970,6 +70165,130 @@ func (r ChangeMyPasswordResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangeMyPasswordResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMyPhotoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteMyPhotoResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteMyPhotoResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMyPhotoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMyPhotoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMyPhotoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMyPhotoResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetMyPhotoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *User
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *Error
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetMyPhotoResponse) GetJSON200() *User {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetMyPhotoResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetMyPhotoResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r SetMyPhotoResponse) GetApplicationproblemJSON413() *Error {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r SetMyPhotoResponse) GetApplicationproblemJSON415() *Error {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetMyPhotoResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetMyPhotoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetMyPhotoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetMyPhotoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetMyPhotoResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -99726,6 +100045,61 @@ func (r ChangeWorkItemResponse) ContentType() string {
 	return ""
 }
 
+type GetPhotoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetPhotoResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetPhotoResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetPhotoResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPhotoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPhotoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPhotoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPhotoResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListPublicSkillsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -102536,6 +102910,34 @@ func (c *ClientWithResponses) ChangeMyPasswordWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseChangeMyPasswordResponse(rsp)
+}
+
+// DeleteMyPhotoWithResponse Delete the signed-in user's photo.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/photo (the `DeleteMyPhoto` operationId).
+func (c *ClientWithResponses) DeleteMyPhotoWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteMyPhotoResponse, error) {
+	rsp, err := c.DeleteMyPhoto(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMyPhotoResponse(rsp)
+}
+
+// SetMyPhotoWithBodyWithResponse Set the signed-in user's photo.
+//
+// The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/photo (the `SetMyPhoto` operationId).
+func (c *ClientWithResponses) SetMyPhotoWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMyPhotoResponse, error) {
+	rsp, err := c.SetMyPhotoWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMyPhotoResponse(rsp)
 }
 
 // GetMyPreferencesWithResponse Read the signed-in user's preferences.
@@ -111368,6 +111770,21 @@ func (c *ClientWithResponses) ChangeWorkItemWithResponse(ctx context.Context, or
 	return ParseChangeWorkItemResponse(rsp)
 }
 
+// GetPhotoWithResponse Read a person's photo.
+//
+// Answered to the person themself and to a signed-in user who is a member of an organization the person is a member of. Anything else, whether or not the photo exists, is one 404. The address is one a `User` or a `Member` carries; it cannot be worked out from who the person is, and each new photo has a new one.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/photos/{photo} (the `GetPhoto` operationId).
+func (c *ClientWithResponses) GetPhotoWithResponse(ctx context.Context, photo string, reqEditors ...RequestEditorFn) (*GetPhotoResponse, error) {
+	rsp, err := c.GetPhoto(ctx, photo, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPhotoResponse(rsp)
+}
+
 // ListPublicSkillsWithResponse List garam's public skills. Takes a person's session alone.
 //
 // Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
@@ -115667,6 +116084,103 @@ func ParseChangeMyPasswordResponse(rsp *http.Response) (*ChangeMyPasswordRespons
 			return nil, err
 		}
 		response.ApplicationproblemJSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMyPhotoResponse parses an HTTP response from a DeleteMyPhotoWithResponse call
+func ParseDeleteMyPhotoResponse(rsp *http.Response) (*DeleteMyPhotoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMyPhotoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetMyPhotoResponse parses an HTTP response from a SetMyPhotoWithResponse call
+func ParseSetMyPhotoResponse(rsp *http.Response) (*SetMyPhotoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetMyPhotoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest User
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 
@@ -139787,6 +140301,46 @@ func ParseChangeWorkItemResponse(rsp *http.Response) (*ChangeWorkItemResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPhotoResponse parses an HTTP response from a GetPhotoWithResponse call
+func ParseGetPhotoResponse(rsp *http.Response) (*GetPhotoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPhotoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error

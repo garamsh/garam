@@ -1,0 +1,646 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The words of remote-devices version 1",
+  "description": "One opened word, by Section 10 of spec.md. A reader passes over a member that is not named here.",
+  "type": "object",
+  "required": ["word", "id", "received", "oldest"],
+  "properties": {
+    "word": {"type": "string"},
+    "id": {"$ref": "#/$defs/randomId"},
+    "answers": {"$ref": "#/$defs/randomId"},
+    "received": {"description": "Every kept number of the other device up to this one is used or has ended.", "$ref": "#/$defs/integer"},
+    "oldest": {
+      "type": "integer",
+      "description": "The lowest kept number this device still keeps, or the next it will give.",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "data": {"type": "object"}
+  },
+  "oneOf": [
+    {
+      "title": "chat.write",
+      "properties": {"word": {"const": "chat.write"}, "data": {"$ref": "#/$defs/data.chat.write"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "chat.take_back",
+      "properties": {"word": {"const": "chat.take_back"}, "data": {"$ref": "#/$defs/data.chat.take_back"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "card.answer",
+      "properties": {"word": {"const": "card.answer"}, "data": {"$ref": "#/$defs/data.card.answer"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "erased",
+      "properties": {"word": {"const": "erased"}, "data": {"$ref": "#/$defs/data.erased"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "view.get",
+      "properties": {"word": {"const": "view.get"}, "data": {"$ref": "#/$defs/data.view.get"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "view.open",
+      "properties": {"word": {"const": "view.open"}, "data": {"$ref": "#/$defs/data.view.open"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "chat.get",
+      "properties": {"word": {"const": "chat.get"}, "data": {"$ref": "#/$defs/data.chat.get"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "chat.open",
+      "properties": {"word": {"const": "chat.open"}, "data": {"$ref": "#/$defs/data.chat.open"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "chat.read",
+      "properties": {"word": {"const": "chat.read"}, "data": {"$ref": "#/$defs/data.chat.read"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "message.get",
+      "properties": {"word": {"const": "message.get"}, "data": {"$ref": "#/$defs/data.message.get"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "steps.get",
+      "properties": {"word": {"const": "steps.get"}, "data": {"$ref": "#/$defs/data.steps.get"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "work.stop",
+      "properties": {"word": {"const": "work.stop"}, "data": {"$ref": "#/$defs/data.work.stop"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "send.open",
+      "properties": {"word": {"const": "send.open"}, "data": {"$ref": "#/$defs/data.send.open"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "send.answer",
+      "properties": {"word": {"const": "send.answer"}, "data": {"$ref": "#/$defs/data.send.answer"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "opened",
+      "properties": {"word": {"const": "opened"}, "data": false, "answers": false},
+      "required": ["word"],
+      "description": "The page was opened or used."
+    },
+    {
+      "title": "receipt",
+      "properties": {"word": {"const": "receipt"}, "data": {"$ref": "#/$defs/data.receipt"}},
+      "required": ["word", "data", "answers"]
+    },
+    {
+      "title": "news",
+      "properties": {"word": {"const": "news"}, "data": {"$ref": "#/$defs/data.news"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "list.confirmed",
+      "properties": {"word": {"const": "list.confirmed"}, "data": {"$ref": "#/$defs/data.list.confirmed"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "taken_back",
+      "properties": {"word": {"const": "taken_back"}, "data": false, "answers": false},
+      "required": ["word"],
+      "description": "Stands in for a word that was withdrawn before it arrived."
+    },
+    {"title": "view", "properties": {"word": {"const": "view"}, "data": {"$ref": "#/$defs/data.view"}}, "required": ["word", "data"]},
+    {"title": "chat.page", "properties": {"word": {"const": "chat.page"}, "data": {"$ref": "#/$defs/data.chat.page"}}, "required": ["word", "data"]},
+    {
+      "title": "message.part",
+      "properties": {"word": {"const": "message.part"}, "data": {"$ref": "#/$defs/data.message.part"}},
+      "required": ["word", "data", "answers"]
+    },
+    {"title": "steps", "properties": {"word": {"const": "steps"}, "data": {"$ref": "#/$defs/data.steps"}}, "required": ["word", "data"]},
+    {
+      "title": "work.stopped",
+      "properties": {"word": {"const": "work.stopped"}, "data": {"$ref": "#/$defs/data.work.stopped"}},
+      "required": ["word", "data", "answers"]
+    },
+    {
+      "title": "send.value",
+      "properties": {"word": {"const": "send.value"}, "data": {"$ref": "#/$defs/data.send.value"}},
+      "required": ["word", "data", "answers"]
+    },
+    {
+      "title": "send.result",
+      "properties": {"word": {"const": "send.result"}, "data": {"$ref": "#/$defs/data.send.result"}},
+      "required": ["word", "data", "answers"]
+    },
+    {
+      "title": "refused",
+      "properties": {"word": {"const": "refused"}, "data": {"$ref": "#/$defs/data.refused"}},
+      "required": ["word", "data", "answers"]
+    },
+    {
+      "title": "erase",
+      "properties": {"word": {"const": "erase"}, "data": {"$ref": "#/$defs/data.erase"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "letter",
+      "properties": {"word": {"const": "letter"}, "data": {"$ref": "#/$defs/data.letter"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "names",
+      "properties": {"word": {"const": "names"}, "data": {"$ref": "#/$defs/data.names"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "resend",
+      "properties": {"word": {"const": "resend"}, "data": {"$ref": "#/$defs/data.resend"}, "answers": false},
+      "required": ["word", "data"]
+    },
+    {
+      "title": "ack",
+      "properties": {"word": {"const": "ack"}, "data": false, "answers": false},
+      "required": ["word"],
+      "description": "Carries `received` and `oldest` alone."
+    }
+  ],
+  "$defs": {
+    "integer": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "time": {"description": "Milliseconds since 1970-01-01T00:00:00Z.", "$ref": "#/$defs/integer"},
+    "id": {"type": "string", "description": "Drawn by the host.", "minLength": 1, "maxLength": 128},
+    "randomId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{21}[AQgw]$"},
+    "bytes": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+    "bytes32": {"type": "string", "description": "32 bytes: a hash, a device's ID or a random value.", "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"},
+    "signedDocument": {
+      "type": "object",
+      "required": ["document", "signature"],
+      "properties": {"document": {"$ref": "#/$defs/bytes"}, "signature": {"$ref": "#/$defs/bytes"}}
+    },
+    "digest": {"type": "string", "description": "What the card held as it was shown, by the host.", "minLength": 1, "maxLength": 128},
+    "itemRef": {
+      "type": "object",
+      "required": ["kind", "id"],
+      "properties": {"kind": {"type": "string", "enum": ["chat", "meeting", "task", "card", "work", "message", "bot"]}, "id": {"$ref": "#/$defs/id"}}
+    },
+    "reason": {
+      "type": "string",
+      "description": "A reason of Section 10.2. One that is not known is read as `unavailable`.",
+      "examples": [
+        "unknown",
+        "answer_on_host",
+        "changed",
+        "id_used",
+        "too_late",
+        "value",
+        "approval",
+        "limit",
+        "unavailable",
+        "web_off",
+        "released",
+        "clock",
+        "unknown_word"
+      ]
+    },
+    "bot": {
+      "type": "object",
+      "required": ["id", "name", "state"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"type": "string"},
+        "look": {"type": "string", "description": "How the bot is drawn, as the host's app wrote it. Passed over where it is not understood."},
+        "state": {"type": "string", "description": "One that is not known is read as `online`.", "examples": ["offline", "online", "working"]},
+        "space": {"type": "string", "description": "The name of the space the bot is shown under."}
+      }
+    },
+    "chat": {
+      "type": "object",
+      "required": ["id", "title", "change", "unread"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "title": {"type": "string"},
+        "bots": {"type": "array", "description": "The bots in it.", "items": {"$ref": "#/$defs/id"}},
+        "change": {"$ref": "#/$defs/integer", "description": "The highest change of its items."},
+        "unread": {"$ref": "#/$defs/integer"},
+        "archived": {"type": "boolean"},
+        "last": {
+          "type": "object",
+          "description": "The last item's text, for a preview.",
+          "required": ["text", "at"],
+          "properties": {"text": {"type": "string"}, "at": {"$ref": "#/$defs/time"}}
+        }
+      }
+    },
+    "button": {
+      "type": "object",
+      "required": ["const"],
+      "properties": {"const": {"type": "string", "description": "Its place in the card."}, "title": {"type": "string"}, "note": {"type": "string"}}
+    },
+    "fact": {
+      "type": "object",
+      "required": ["name", "value"],
+      "properties": {
+        "name": {"type": "string"},
+        "value": {"type": "string"},
+        "of": {"type": "string", "description": "The `const` of the button it is of. Left out for the card as a whole."}
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": ["id", "kind", "bot", "text", "at", "state", "here"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "kind": {
+          "type": "string",
+          "description": "The kinds of card, and the other things that wait. One that is not known has no button.",
+          "examples": ["choose", "contact", "send", "skill", "connector", "held", "grant", "task", "comment", "meeting"]
+        },
+        "bot": {"$ref": "#/$defs/id"},
+        "chat": {"$ref": "#/$defs/id"},
+        "space": {"type": "string"},
+        "title": {"type": "string", "description": "A short title, where the bot gave one."},
+        "text": {"type": "string"},
+        "buttons": {"type": "array", "items": {"$ref": "#/$defs/button"}},
+        "facts": {"type": "array", "description": "What the host says of it, and never the bot.", "items": {"$ref": "#/$defs/fact"}},
+        "digest": {"$ref": "#/$defs/digest"},
+        "at": {"$ref": "#/$defs/time"},
+        "state": {"type": "string", "enum": ["open", "answered", "withdrawn"]},
+        "here": {"type": "boolean", "description": "Whether this device may answer it."},
+        "answer": {
+          "type": "object",
+          "required": ["action", "at"],
+          "properties": {
+            "action": {"type": "string", "enum": ["accept", "decline", "cancel"]},
+            "pick": {"type": "string"},
+            "words": {"type": "string"},
+            "at": {"$ref": "#/$defs/time"},
+            "device": {"type": "string", "description": "The name of the device that answered."}
+          }
+        }
+      }
+    },
+    "work": {
+      "type": "object",
+      "required": ["id", "bot", "state"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id", "description": "The message it is done for."},
+        "bot": {"$ref": "#/$defs/id"},
+        "chat": {"$ref": "#/$defs/id"},
+        "name": {"type": "string", "description": "As the bot named it."},
+        "done": {"$ref": "#/$defs/integer"},
+        "total": {"$ref": "#/$defs/integer"},
+        "state": {
+          "type": "string",
+          "description": "One that is not known is read as `running`.",
+          "examples": ["waiting", "running", "stopping", "done", "failed", "stopped"]
+        },
+        "startedAt": {"$ref": "#/$defs/time"},
+        "endedAt": {"$ref": "#/$defs/time"},
+        "steps": {"$ref": "#/$defs/integer"}
+      }
+    },
+    "message": {
+      "type": "object",
+      "required": ["id", "place", "change", "from", "at", "text"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "place": {"$ref": "#/$defs/integer"},
+        "change": {"$ref": "#/$defs/integer"},
+        "from": {"type": "string", "description": "A bot's ID, or `owner`."},
+        "device": {"type": "string", "description": "The name of the device the owner wrote it on."},
+        "sentId": {"$ref": "#/$defs/randomId", "description": "The `id` of this device's own word that wrote it."},
+        "at": {"$ref": "#/$defs/time"},
+        "text": {"type": "string"},
+        "textBytes": {"$ref": "#/$defs/integer", "description": "The size of the whole text, where `text` is its beginning."},
+        "repliesTo": {"$ref": "#/$defs/id"},
+        "quoted": {"type": "object", "required": ["from", "text"], "properties": {"from": {"type": "string"}, "text": {"type": "string"}}},
+        "files": {"$ref": "#/$defs/integer", "description": "How many files it has."},
+        "work": {"$ref": "#/$defs/work"},
+        "card": {"$ref": "#/$defs/entry"},
+        "state": {
+          "type": "string",
+          "description": "Of the owner's message: whether its bot has begun it.",
+          "enum": ["waiting", "not_started", "begun", "taken_back"]
+        }
+      }
+    },
+    "line": {
+      "type": "object",
+      "required": ["place", "change", "line"],
+      "properties": {
+        "place": {"$ref": "#/$defs/integer"},
+        "change": {"$ref": "#/$defs/integer"},
+        "line": {"const": "stays_on_host", "description": "Something was said here that is read on the host alone."}
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["id", "state", "startedAt"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "parent": {"$ref": "#/$defs/id"},
+        "name": {"type": "string"},
+        "tool": {"type": "string"},
+        "kind": {"type": "string"},
+        "title": {"type": "string"},
+        "command": {"type": "string"},
+        "state": {"type": "string", "description": "One that is not known is read as `running`.", "examples": ["running", "done", "failed", "cancelled"]},
+        "output": {"type": "string"},
+        "outputBytes": {"$ref": "#/$defs/integer", "description": "The size of the whole output, where `output` is part of it."},
+        "exitCode": {"type": "integer"},
+        "startedAt": {"$ref": "#/$defs/time"},
+        "endedAt": {"$ref": "#/$defs/time"}
+      }
+    },
+    "data.chat.write": {
+      "description": "The owner's words to a bot or in a chat.",
+      "type": "object",
+      "required": ["text", "writtenAt"],
+      "properties": {
+        "bot": {"$ref": "#/$defs/id"},
+        "chat": {"$ref": "#/$defs/id"},
+        "text": {"type": "string", "minLength": 1},
+        "repliesTo": {"$ref": "#/$defs/id"},
+        "writtenAt": {"$ref": "#/$defs/time"}
+      },
+      "oneOf": [{"required": ["bot"]}, {"required": ["chat"]}]
+    },
+    "data.chat.take_back": {
+      "description": "Takes back a word of this device by its `id`.",
+      "type": "object",
+      "required": ["sent"],
+      "properties": {"sent": {"$ref": "#/$defs/randomId"}}
+    },
+    "data.card.answer": {
+      "description": "An answer to a card. The word's `id` is the press.",
+      "type": "object",
+      "required": ["card", "digest", "action"],
+      "properties": {
+        "card": {"$ref": "#/$defs/id"},
+        "digest": {"$ref": "#/$defs/digest"},
+        "action": {"type": "string", "enum": ["accept", "decline", "cancel"]},
+        "pick": {"type": "string", "description": "The `const` of the button."},
+        "words": {"type": "string", "minLength": 1, "maxLength": 2000}
+      },
+      "if": {"properties": {"action": {"const": "accept"}}},
+      "then": {"oneOf": [{"required": ["pick"]}, {"required": ["words"]}]},
+      "else": {"properties": {"pick": false, "words": false}}
+    },
+    "data.erased": {
+      "description": "What was withdrawn is deleted here.",
+      "type": "object",
+      "required": ["number"],
+      "properties": {"number": {"$ref": "#/$defs/integer", "description": "The number of the `erase` envelope that was carried out."}}
+    },
+    "data.view.get": {
+      "description": "Asks for the lists, or for what changed in them.",
+      "type": "object",
+      "properties": {"after": {"$ref": "#/$defs/integer", "description": "The `number` of the last view this device has."}}
+    },
+    "data.view.open": {
+      "description": "The lists are on the screen. Said again every 30 seconds.",
+      "type": "object",
+      "properties": {"after": {"$ref": "#/$defs/integer"}}
+    },
+    "data.chat.get": {
+      "description": "Asks for a page of a chat. With neither `after` nor `before` it is the latest page.",
+      "type": "object",
+      "required": ["chat"],
+      "properties": {
+        "chat": {"$ref": "#/$defs/id"},
+        "after": {"$ref": "#/$defs/integer", "description": "Items with a higher `change`, lowest first."},
+        "before": {"$ref": "#/$defs/integer", "description": "Items before this `place`, latest first."},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 50}
+      },
+      "not": {"required": ["after", "before"]}
+    },
+    "data.chat.open": {
+      "description": "The chat is on the screen. Said again every 30 seconds.",
+      "type": "object",
+      "required": ["chat"],
+      "properties": {"chat": {"$ref": "#/$defs/id"}, "after": {"$ref": "#/$defs/integer"}}
+    },
+    "data.chat.read": {
+      "description": "A read mark.",
+      "type": "object",
+      "required": ["chat", "place"],
+      "properties": {"chat": {"$ref": "#/$defs/id"}, "place": {"$ref": "#/$defs/integer", "description": "Everything up to this place was read."}}
+    },
+    "data.message.get": {
+      "description": "Asks for more of a long text.",
+      "type": "object",
+      "required": ["chat", "message", "from"],
+      "properties": {
+        "chat": {"$ref": "#/$defs/id"},
+        "message": {"$ref": "#/$defs/id"},
+        "from": {"$ref": "#/$defs/integer", "description": "The byte to go on from."}
+      }
+    },
+    "data.steps.get": {
+      "description": "Asks for the steps of a work of an open chat.",
+      "type": "object",
+      "required": ["work"],
+      "properties": {"work": {"$ref": "#/$defs/id"}, "after": {"$ref": "#/$defs/integer", "description": "The `number` of the last `steps`."}}
+    },
+    "data.work.stop": {"description": "Stops a work.", "type": "object", "required": ["work"], "properties": {"work": {"$ref": "#/$defs/id"}}},
+    "data.send.open": {
+      "description": "Asks for what a `send` card would send, and a value to approve it with.",
+      "type": "object",
+      "required": ["card"],
+      "properties": {"card": {"$ref": "#/$defs/id"}}
+    },
+    "data.send.answer": {
+      "description": "The person's answer to a `send` card.",
+      "type": "object",
+      "required": ["card", "digest", "button", "value", "approval"],
+      "properties": {
+        "card": {"$ref": "#/$defs/id"},
+        "digest": {"$ref": "#/$defs/digest"},
+        "button": {"type": "string", "enum": ["allow_once", "reject_once"]},
+        "value": {"$ref": "#/$defs/bytes32"},
+        "approval": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["signature"],
+              "properties": {"signature": {"type": "string", "pattern": "^[A-Za-z0-9_-]{86}$"}},
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": ["authenticatorData", "clientDataJSON", "signature"],
+              "properties": {"authenticatorData": {"$ref": "#/$defs/bytes"}, "clientDataJSON": {"$ref": "#/$defs/bytes"}, "signature": {"$ref": "#/$defs/bytes"}}
+            }
+          ]
+        }
+      }
+    },
+    "data.receipt": {
+      "description": "What became of the `kept` word that `answers` names.",
+      "type": "object",
+      "required": ["outcome"],
+      "properties": {
+        "outcome": {"type": "string", "enum": ["received", "taken_back", "refused"]},
+        "reason": {"$ref": "#/$defs/reason"},
+        "entry": {"$ref": "#/$defs/entry"},
+        "chat": {"$ref": "#/$defs/id"},
+        "message": {"$ref": "#/$defs/id", "description": "The message the words became."}
+      },
+      "if": {"properties": {"outcome": {"const": "refused"}}},
+      "then": {"required": ["reason"]}
+    },
+    "data.news": {
+      "description": "An answer ended, or something waits for the owner.",
+      "type": "object",
+      "required": ["about", "bot", "at"],
+      "properties": {
+        "about": {"type": "string", "enum": ["answer", "question"]},
+        "bot": {"$ref": "#/$defs/id"},
+        "name": {"type": "string", "description": "The bot's name."},
+        "chat": {"$ref": "#/$defs/id"},
+        "message": {"$ref": "#/$defs/id"},
+        "entry": {"$ref": "#/$defs/entry"},
+        "text": {"type": "string", "description": "What a notice may show, where the owner chose so."},
+        "at": {"$ref": "#/$defs/time"}
+      }
+    },
+    "data.list.confirmed": {
+      "description": "The host took this entry of the list and acts by it.",
+      "type": "object",
+      "required": ["entry"],
+      "properties": {"entry": {"$ref": "#/$defs/bytes32"}}
+    },
+    "data.view": {
+      "description": "The lists, or what changed in them. A thing that is given replaces the one with its ID.",
+      "type": "object",
+      "required": ["number", "whole", "page", "pages", "at"],
+      "properties": {
+        "number": {"$ref": "#/$defs/integer"},
+        "whole": {"type": "boolean"},
+        "page": {"type": "integer", "minimum": 1},
+        "pages": {"type": "integer", "minimum": 1},
+        "at": {"$ref": "#/$defs/time"},
+        "bots": {"type": "array", "items": {"$ref": "#/$defs/bot"}},
+        "chats": {"type": "array", "items": {"$ref": "#/$defs/chat"}},
+        "entries": {"type": "array", "items": {"$ref": "#/$defs/entry"}, "maxItems": 50},
+        "entriesTotal": {"$ref": "#/$defs/integer"},
+        "works": {"type": "array", "items": {"$ref": "#/$defs/work"}, "maxItems": 50},
+        "worksTotal": {"$ref": "#/$defs/integer"},
+        "have": {"type": "array", "description": "In a whole view: all this device may keep.", "items": {"$ref": "#/$defs/itemRef"}},
+        "gone": {"type": "array", "description": "Deleted since `after`.", "items": {"$ref": "#/$defs/itemRef"}}
+      }
+    },
+    "data.chat.page": {
+      "description": "Items of a chat.",
+      "type": "object",
+      "required": ["chat", "change", "items", "more"],
+      "properties": {
+        "chat": {"$ref": "#/$defs/id"},
+        "change": {"$ref": "#/$defs/integer", "description": "The chat's highest change as this was made."},
+        "items": {"type": "array", "items": {"oneOf": [{"$ref": "#/$defs/message"}, {"$ref": "#/$defs/line"}]}, "maxItems": 50},
+        "gone": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+        "more": {"type": "boolean"},
+        "works": {"type": "array", "description": "Works whose state changed.", "items": {"$ref": "#/$defs/work"}}
+      }
+    },
+    "data.message.part": {
+      "description": "The text of a message from a byte on.",
+      "type": "object",
+      "required": ["chat", "message", "from", "text", "textBytes"],
+      "properties": {
+        "chat": {"$ref": "#/$defs/id"},
+        "message": {"$ref": "#/$defs/id"},
+        "text": {"type": "string"},
+        "textBytes": {"$ref": "#/$defs/integer"},
+        "from": {"$ref": "#/$defs/integer"}
+      }
+    },
+    "data.steps": {
+      "description": "The steps that changed. One that is given replaces the one with its ID.",
+      "type": "object",
+      "required": ["work", "number", "steps", "more"],
+      "properties": {
+        "work": {"$ref": "#/$defs/id"},
+        "number": {"$ref": "#/$defs/integer"},
+        "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
+        "more": {"type": "boolean"}
+      }
+    },
+    "data.work.stopped": {"description": "The host asked the bot to stop.", "type": "object", "required": ["work"], "properties": {"work": {"$ref": "#/$defs/id"}}},
+    "data.send.value": {
+      "description": "What would be sent, whole, and the value.",
+      "type": "object",
+      "required": ["card", "digest", "value", "recipient", "text", "buttons"],
+      "properties": {
+        "card": {"$ref": "#/$defs/id"},
+        "digest": {"$ref": "#/$defs/digest"},
+        "value": {"$ref": "#/$defs/bytes32"},
+        "recipient": {"type": "string"},
+        "text": {"type": "string"},
+        "facts": {"type": "array", "items": {"$ref": "#/$defs/fact"}},
+        "buttons": {"type": "array", "items": {"type": "string", "enum": ["allow_once", "reject_once"]}}
+      }
+    },
+    "data.send.result": {"description": "The card as it now stands.", "type": "object", "required": ["entry"], "properties": {"entry": {"$ref": "#/$defs/entry"}}},
+    "data.refused": {
+      "description": "The request that `answers` names is not served.",
+      "type": "object",
+      "required": ["reason"],
+      "properties": {"reason": {"$ref": "#/$defs/reason"}}
+    },
+    "data.erase": {
+      "description": "What to delete.",
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/$defs/itemRef"}},
+        "all": {"type": "boolean", "description": "Everything of this host."},
+        "keys": {"type": "boolean", "description": "A browser's own keys and copy as well."},
+        "undelivered": {"type": "array", "description": "The `id`s of this device's words that will not be done.", "items": {"$ref": "#/$defs/randomId"}}
+      }
+    },
+    "data.letter": {
+      "description": "A message for the inbox of a bot of another PC.",
+      "type": "object",
+      "required": ["bot", "name", "to", "text", "outside"],
+      "properties": {
+        "bot": {"$ref": "#/$defs/id", "description": "The sending bot."},
+        "name": {"type": "string", "description": "The sending bot's name."},
+        "to": {"$ref": "#/$defs/id", "description": "The receiving bot, by an ID of `names`."},
+        "text": {"type": "string", "minLength": 1},
+        "outside": {"type": "boolean"}
+      }
+    },
+    "data.names": {
+      "description": "The bots of this PC that others may write to.",
+      "type": "object",
+      "required": ["revision", "bots"],
+      "properties": {
+        "revision": {"$ref": "#/$defs/integer"},
+        "bots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "line"],
+            "properties": {"id": {"$ref": "#/$defs/id"}, "name": {"type": "string"}, "line": {"type": "string"}}
+          }
+        }
+      }
+    },
+    "data.resend": {
+      "description": "Asks for `kept` words again.",
+      "type": "object",
+      "properties": {
+        "numbers": {"type": "array", "items": {"type": "integer", "minimum": 1}, "maxItems": 200},
+        "oldKey": {"$ref": "#/$defs/integer", "description": "The number of a key the sender of this no longer has."},
+        "keyDocument": {"$ref": "#/$defs/signedDocument"}
+      },
+      "anyOf": [{"required": ["numbers"]}, {"required": ["oldKey", "keyDocument"]}]
+    }
+  }
+}

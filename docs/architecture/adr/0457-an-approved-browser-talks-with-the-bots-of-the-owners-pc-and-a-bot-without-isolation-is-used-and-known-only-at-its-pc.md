@@ -9,7 +9,9 @@
 > (decisions 5, 7, 11, 13, 14 and 19 on the owner's other devices and on
 > errands) and
 > [ADR-0398](./0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
-> (decisions 6 and 8 for a bot without isolation)
+> (decisions 6 and 8 for a bot without isolation); superseded in part
+> by [ADR-0459](./0459-what-an-owners-devices-exchange-is-fixed-in-a-public-spec-as-one-form-of-json-that-gives-the-same-bytes-in-every-language.md)
+> (decision 19 on the kind of the word to delete)
 > Date: 2026-12-27
 
 Facts about this repository were read at

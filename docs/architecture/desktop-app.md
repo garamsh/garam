@@ -1005,6 +1005,16 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   command and guide with a "Check again" button, and offer no sign-in;
   the app installs nothing. The screen of a PC's first bot shows the
   same, and so does the Claude card of Settings > AI accounts.
+- Codex and opencode count as installed where every command a bot of
+  theirs runs is on the system's paths, `codex` and `codex-acp` or
+  `opencode`: a bot's workspace finds nothing in the home folder. The
+  catalog and the daemon read one list for it (`bot/api/engineprograms/`),
+  which looks for the files and runs none. Where Codex is lacked, its
+  card shows the npm command for what is lacked alone, OpenAI's guide and
+  "Check again" in place of its accounts, and says whether the command is
+  in a folder of the person's that bots cannot use. The engine choice of
+  a bot says the same, and a sign-in the daemon refuses for it answers
+  `notInstalled`.
 - The step is in Settings > AI accounts, where the daemon keeps no
   Claude accounts, and in the card that makes a bot. The list of bots
   and a Bot's profile show none, since a chat and Settings do.

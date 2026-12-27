@@ -19,16 +19,22 @@ import {
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
 import { EllipsisIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
-import { useCallback, useContext, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 
 import { asked, markAsked, markClaude, settledSwitches } from "./autoSwitch";
-import { ClaudeInstall } from "./ClaudeInstall";
+import { CODEX_GUIDE, codexInstall, EngineInstall } from "./EngineInstall";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { CloudComing } from "./CloudComing";
 import { useFormat, useT } from "./i18n";
 import { codeOf, message } from "./message";
 import type { Word } from "./messages.en";
-import type { CloudAccount, Core } from "./place";
+import type { CloudAccount, Core, Engine as CatalogEngine } from "./place";
 import { PlaceStateContext } from "./PlaceState";
 import {
   ADDS,
@@ -67,11 +73,11 @@ interface LoginRead {
 export function AiAccounts({ core }: { core: Core }) {
   const t = useT();
   const place = useContext(PlaceStateContext);
-  const { engines, refresh } = useAccounts();
+  const { engines, refresh, cancel } = useAccounts();
   const [login, setLogin] = useState<LoginRead>();
   // Read once, so the switch and every card's order say the same.
   const { switches, setAuto, failed: autoFailed } = useAuto(core);
-  const [commands, setCommands] = useState<Record<string, string>>({});
+  const [catalog, setCatalog] = useState<CatalogEngine[]>([]);
 
   const readLogin = useCallback(() => {
     return core.login().then(
@@ -87,17 +93,26 @@ export function AiAccounts({ core }: { core: Core }) {
     void readLogin();
     refresh();
   }, [readLogin, refresh, place]);
+  const readCatalog = useCallback(
+    () =>
+      core.engines().then(
+        (all) => {
+          setCatalog(all);
+          return all;
+        },
+        (error: unknown) => console.error(error),
+      ),
+    [core],
+  );
   useEffect(() => {
-    void core
-      .engines()
-      .then(
-        (all) =>
-          setCommands(
-            Object.fromEntries(all.map((e) => [e.id, e.signIn.command])),
-          ),
-        console.error,
-      );
-  }, [core]);
+    void readCatalog();
+  }, [readCatalog]);
+  // Codex installed since is signed in afresh: what a sign-in said
+  // before is dropped.
+  const checkCodex = async () => {
+    const all = await readCatalog();
+    if (all?.find((one) => one.id === "codex")?.installed) cancel("codex");
+  };
 
   if (login?.forbidden) {
     return <p className="text-sm">{t("aiAccounts.forbidden")}</p>;
@@ -146,6 +161,7 @@ export function AiAccounts({ core }: { core: Core }) {
       {ENGINES.map((engine) => {
         const shown = read.find((one) => one.harness === engine.harness);
         if (shown) {
+          const entry = catalog.find((one) => one.id === engine.harness);
           return (
             <Engine
               key={engine.harness}
@@ -158,9 +174,29 @@ export function AiAccounts({ core }: { core: Core }) {
               setAuto={(on) => setAuto(engine.harness, on)}
               autoFailed={autoFailed === engine.harness}
               {...shown}
-              command={commands[engine.harness] ?? ""}
-              notInstalled={engine.harness === ADDS && !!login?.notInstalled}
-              onCheck={readLogin}
+              command={entry?.signIn.command ?? ""}
+              install={
+                engine.harness === ADDS && login?.notInstalled ? (
+                  <EngineInstall
+                    openLink={core.openLink}
+                    about={t("claude.notInstalled")}
+                    onCheck={readLogin}
+                  />
+                ) : engine.harness === "codex" && entry?.installed === false ? (
+                  <EngineInstall
+                    openLink={core.openLink}
+                    about={t(
+                      entry.elsewhere
+                        ? "engine.elsewhere"
+                        : "engine.missingHere",
+                      { engine: engine.name },
+                    )}
+                    command={codexInstall(entry.missing ?? [])}
+                    guide={CODEX_GUIDE}
+                    onCheck={checkCodex}
+                  />
+                ) : undefined
+              }
             />
           );
         }
@@ -297,8 +333,7 @@ function Engine({
   name,
   accounts,
   command,
-  notInstalled,
-  onCheck,
+  install,
 }: {
   core: Core;
   // The engine's switch of moving on by itself, where there is one.
@@ -310,8 +345,9 @@ function Engine({
   accounts: ShownAccount[];
   // What the owner runs to sign the engine in, where the app does not.
   command: string;
-  notInstalled: boolean;
-  onCheck: () => unknown;
+  // How to install the engine, in place of its accounts, where this PC
+  // lacks it.
+  install?: ReactNode;
 }) {
   const t = useT();
   const { engines, signing, signIn, change } = useAccounts();
@@ -350,7 +386,7 @@ function Engine({
     >
       <div className="flex min-h-15 items-center gap-3 px-5">
         <h2 className="flex-1 text-base font-title">{name}</h2>
-        {notInstalled ? null : none ? (
+        {install ? null : none ? (
           signsIn && (
             <SignInButton
               harness={harness}
@@ -372,14 +408,8 @@ function Engine({
         ) : null}
       </div>
       {adds && <CloudComing core={core} className="px-5 pb-4" />}
-      {notInstalled ? (
-        <div className="px-5 pb-4">
-          <ClaudeInstall
-            openLink={core.openLink}
-            about={t("claude.notInstalled")}
-            onCheck={onCheck}
-          />
-        </div>
+      {install ? (
+        <div className="px-5 pb-4">{install}</div>
       ) : none ? (
         signsIn ? (
           <SignInStep

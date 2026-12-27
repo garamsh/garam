@@ -19,7 +19,9 @@ const OWN = "cluster";
 
 // What an engine of the catalog still lacks before a bot can run on it.
 function lack(engine: Engine, signedIn: boolean): Word | "" {
-  if (!engine.installed) return "engine.notInstalled";
+  if (!engine.installed) {
+    return engine.elsewhere ? "engine.unusable" : "engine.notInstalled";
+  }
   if (engine.signIn.kind === SignInKind.SignInPlace && !signedIn) {
     return "engine.notSignedIn";
   }
@@ -105,6 +107,8 @@ export function EngineSetting({
             company: "",
             command: "",
             installed: false,
+            missing: [],
+            elsewhere: false,
             signIn: { kind: SignInKind.$zero, command: "" },
             hosts: null,
             models: [],
@@ -117,6 +121,11 @@ export function EngineSetting({
   const signIn = target?.signIn;
   const writable =
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
+  // The catalog is this PC's, so it says nothing of a bot run
+  // elsewhere.
+  const lacked = writable
+    ? catalog.find((engine) => engine.id === current && !engine.installed)
+    : undefined;
   const choosable = writable && engines.length > 1;
   return (
     <>
@@ -169,6 +178,13 @@ export function EngineSetting({
             </dl>
           )}
         </div>
+      )}
+      {lacked && (
+        <p role="status" className="text-xs text-danger">
+          {t(lacked.elsewhere ? "engine.elsewhere" : "engine.missingHere", {
+            engine: lacked.name,
+          })}
+        </p>
       )}
       {unread && (
         <p role="alert" className="text-xs text-danger">

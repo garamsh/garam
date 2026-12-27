@@ -336,6 +336,10 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "model.free":
     "키가 필요 없는 무료 모델입니다. 제공자가 주고받은 내용을 모델 개선에 쓸 수 있습니다.",
   "engine.notInstalled": "설치되지 않음",
+  "engine.missingHere": "이 PC에 {engine}이(가) 없습니다.",
+  "engine.elsewhere":
+    "이 PC의 {engine}은(는) garam의 봇이 쓸 수 있는 자리에 없습니다.",
+  "engine.unusable": "봇이 쓸 수 없음",
   "engine.notSignedIn": "로그인되지 않음",
   "engine.unreadable": "엔진을 읽지 못했습니다: {reason}",
   "engine.changeFailed": "엔진을 변경하지 못했습니다: {reason}",

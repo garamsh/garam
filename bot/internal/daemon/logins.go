@@ -294,6 +294,12 @@ func (s *service) StartBotLogin(ctx context.Context, harness, bot string) (v1alp
 	return s.startLogin(ctx, harness, "", "", bot, start)
 }
 
+// signInNotStarted writes why a sign-in did not start. err is display
+// text, which carries no address and no part of a login (LOGIN-7).
+func (s *service) signInNotStarted(harness string, err error) {
+	s.log.Warn("a sign-in did not start", "harness", harness, "error", err)
+}
+
 // startLogin starts a session of the place's login of harness, of account, or of the workspace of bot.
 func (s *service) startLogin(ctx context.Context, harness, account, method, bot string, prepared func(context.Context) (LoginSignIn, error)) (v1alpha1.Login, error) {
 	s.mu.Lock()
@@ -311,6 +317,7 @@ func (s *service) startLogin(ctx context.Context, harness, account, method, bot 
 	}
 	if err != nil {
 		s.mu.Unlock()
+		s.signInNotStarted(harness, err)
 		return v1alpha1.Login{}, err
 	}
 	// A Bot's sign-in has the slot of that Bot, which no other session of the place holds.
@@ -367,12 +374,14 @@ func (s *service) startLogin(ctx context.Context, harness, account, method, bot 
 			return
 		}
 		if err != nil {
+			s.signInNotStarted(harness, err)
 			s.failSessionLocked(l, err)
 			return
 		}
 		address := run.URL()
 		l.run = run
 		if !httpsURL(address) {
+			s.signInNotStarted(harness, errors.New("the harness's login printed no https address"))
 			s.endSessionLocked(l, v1alpha1.SessionFailed, "the harness's login printed no https address")
 			return
 		}

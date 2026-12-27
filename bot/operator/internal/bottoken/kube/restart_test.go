@@ -26,8 +26,14 @@ import (
 // trustFile is the trust bundle as the place mounts it in a bot's Pod.
 type trustFile string
 
+// The file is replaced whole, as the kubelet replaces a mounted ConfigMap's: a process reading it
+// while it is written would fail attempts that take none of the test's time.
 func (f trustFile) Publish(_ context.Context, bundle []byte) error {
-	return os.WriteFile(string(f), bundle, 0o600)
+	next := string(f) + ".next"
+	if err := os.WriteFile(next, bundle, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(next, string(f))
 }
 
 // connectorAt serves a connector at address, its pins in stores, and answers what stops it.

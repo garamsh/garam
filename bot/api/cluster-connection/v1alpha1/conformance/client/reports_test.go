@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -138,16 +139,33 @@ func within10sOfChange(t *testing.T) {
 func atLeastEvery5m(t *testing.T) {
 	h := newHarness(t)
 	h.start()
-	h.report(func(map[string]any) bool { return true }, "a first report")
-	time.Sleep(15 * time.Second)
-	settled := len(h.sent(reportsPath))
 
-	require.Eventually(t, func() bool { return len(h.sent(reportsPath)) > settled }, 5*time.Minute+30*time.Second,
-		time.Second, "REP-4: an unchanged view is reported again")
+	var earlier, again seen
+	require.Eventually(t, func() bool {
+		var ok bool
+		earlier, again, ok = repeatedView(h.sent(reportsPath))
+		return ok
+	}, 5*time.Minute+45*time.Second, time.Second, "REP-4: an unchanged view is reported again")
 
-	sent := h.sent(reportsPath)
-	assert.LessOrEqual(t, sent[len(sent)-1].at.Sub(sent[len(sent)-2].at), 5*time.Minute+5*time.Second,
-		"REP-4: at least every 5 minutes")
+	assert.LessOrEqual(t, again.at.Sub(earlier.at), 5*time.Minute+5*time.Second, "REP-4: at least every 5 minutes")
+}
+
+// repeatedView is the first report that says what the one before it said, whenever each observed its view,
+// and that one before it.
+func repeatedView(reports []seen) (earlier, again seen, ok bool) {
+	var last map[string]any
+	for i, report := range reports {
+		var view map[string]any
+		if json.Unmarshal(report.body, &view) != nil {
+			view = nil
+		}
+		delete(view, "observedAt")
+		if view != nil && reflect.DeepEqual(view, last) {
+			return reports[i-1], report, true
+		}
+		last = view
+	}
+	return seen{}, seen{}, false
 }
 
 // answeringReports answers every report with status, and Retry-After where it is set.
@@ -170,17 +188,18 @@ func goesOnAfter413(t *testing.T) {
 	h.setIntercept(answeringReports(http.StatusRequestEntityTooLarge, "report_too_large", ""))
 	id := h.declare("", bot(ns, "a", "reviewer"))
 	h.start()
-	// A client may report before it applies, and that view then changes.
 	h.report(func(r map[string]any) bool { return carries("a")(r) && hasOutcome(id, "applied")(r) },
 		"the view with the declaration applied is reported")
-	sent := len(h.sent(reportsPath))
 
-	require.Never(t, func() bool { return len(h.sent(reportsPath)) > sent }, 5*time.Second, tick,
-		"the same view is not sent again before it changes")
-	h.declare("", bot(ns, "b", "reviewer"))
+	// The view may still change after that report, so what was sent is compared, not how often.
+	require.Never(t, func() bool {
+		_, _, ok := repeatedView(h.sent(reportsPath))
+		return ok
+	}, 5*time.Second, tick, "the view answered 413 is not sent again before it changes")
+	next := h.declare("", bot(ns, "b", "reviewer"))
 
 	h.applied(ns, "b")
-	assert.Eventually(t, func() bool { return len(h.sent(reportsPath)) > sent }, eventually, tick,
+	h.report(func(r map[string]any) bool { return carries("b")(r) && hasOutcome(next, "applied")(r) },
 		"REP-6: the next change is reported again, and declarations go on")
 }
 

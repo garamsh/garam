@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -118,6 +119,17 @@ func (c *endedChats) SetChat(_ context.Context, bot string, change message.ChatC
 	return nil
 }
 
+// takenBack records whose secrets a delete took back.
+type takenBack struct {
+	bots []string
+	err  error
+}
+
+func (b *takenBack) TakeAllBack(_ context.Context, bot string) error {
+	b.bots = append(b.bots, bot)
+	return b.err
+}
+
 func TestBotFolders_TheDeleteEndsTheChatAsItWasAsked(t *testing.T) {
 	for name, test := range map[string]struct {
 		conversations bool
@@ -129,7 +141,8 @@ func TestBotFolders_TheDeleteEndsTheChatAsItWasAsked(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			serveFolderDaemon(t, false, v1alpha1.ErrTrashUnavailable)
 			ended := &endedChats{}
-			service := app.NewPlaceService(place.New(nil), nil, nil, nil, app.WithChats(ended))
+			taken := &takenBack{}
+			service := app.NewPlaceService(place.New(nil), nil, nil, nil, app.WithChats(ended), app.WithSecrets(taken))
 			require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
 				Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 				Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
@@ -141,8 +154,27 @@ func TestBotFolders_TheDeleteEndsTheChatAsItWasAsked(t *testing.T) {
 			require.NoError(t, err)
 			assert.True(t, deleted.Deleted)
 			assert.Equal(t, []string{test.want}, ended.did)
+			assert.Equal(t, []string{"mira"}, taken.bots, "no secret stays given to it")
 		})
 	}
+}
+
+func TestBotFolders_ABotWhoseSecretsStayGivenIsNotDeleted(t *testing.T) {
+	serveFolderDaemon(t, false, v1alpha1.ErrTrashUnavailable)
+	taken := &takenBack{err: errors.New("the gateway keeps it")}
+	client := place.New(nil)
+	service := app.NewPlaceService(client, nil, nil, nil, app.WithSecrets(taken))
+	require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
+		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
+		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+	}))
+
+	deleted, err := service.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{Permanent: true})
+
+	require.NoError(t, err)
+	assert.Equal(t, app.DeleteAnswer{Left: place.StepSecrets}, deleted)
+	_, err = client.Describe(t.Context(), "mira")
+	assert.NoError(t, err, "the bot is kept")
 }
 
 func TestBotFolders_SomethingMountedIsSaidBeforeAnythingStops(t *testing.T) {

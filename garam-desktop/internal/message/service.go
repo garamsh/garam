@@ -628,5 +628,5 @@ func input(sender, body string, unread int) string {
 // Quote answers body as a quoted block, each of its lines behind "> ",
 // so no line of it reads as one of the input's own.
 func Quote(body string) string {
-	return "> " + strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\n", "\n> ")
+	return "> " + strings.ReplaceAll(lineEnds.Replace(body), "\n", "\n> ")
 }

@@ -869,6 +869,21 @@ test("says what is left where a delete fails part way, and what stayed once done
   await screen.findByText(/codex still keeps its record/);
 });
 
+test("says a bot is kept where its secrets could not be taken back", async () => {
+  const core = fake(busy);
+  core.deleteBot.mockResolvedValueOnce(
+    deleted({ deleted: false, left: DeleteStep.StepSecrets }),
+  );
+  await openBot(core);
+  await choose("Delete…");
+
+  await press("Delete");
+
+  await screen.findByText(
+    "The bot stopped. It still holds a secret you gave it, so it was not deleted; delete it again.",
+  );
+});
+
 test("says why nothing went where a disk is mounted in the bot's folder", async () => {
   const core = fake(busy);
   core.deleteBot.mockResolvedValueOnce(

@@ -273,6 +273,9 @@ test.each([
   expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe(
     String(on),
   );
+  expect(
+    screen.getByText("Also applies to bots registered to organization seats."),
+  ).toBeTruthy();
 });
 
 test("settles a PC whose marks cannot be read to off", async () => {

@@ -372,6 +372,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "봇은 멈췄고 지운 것은 없습니다. 폴더에 붙은 디스크를 빼고 다시 삭제하세요.",
   "delete.chatKept":
     "봇은 멈췄고 폴더는 지웠습니다. 대화와 봇이 남았으니 다시 삭제하세요.",
+  "delete.secretsKept":
+    "봇은 멈췄습니다. 준 비밀을 되찾지 못해 지우지 않았으니 다시 삭제하세요.",
   "delete.botKept":
     "폴더와 대화는 지웠습니다. 멈춘 봇이 남았으니 다시 삭제하세요.",
   "delete.botKeptArchived":

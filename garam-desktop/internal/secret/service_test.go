@@ -367,6 +367,25 @@ func TestGive_ListsEachBotGivenTheSecretWithNoVariable(t *testing.T) {
 	assert.Equal(t, []secret.Use{{Bot: "bob"}}, listed[0].Uses)
 }
 
+func TestTakeAllBack_LeavesNoSecretGivenToTheBotAndTheOthersAsTheyWere(t *testing.T) {
+	h, _ := seeded(t, nil)
+	first, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "first", Value: value})
+	require.NoError(t, err)
+	second, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "second", Value: value})
+	require.NoError(t, err)
+	require.NoError(t, h.secrets.Give(t.Context(), first.ID, "ann"))
+	require.NoError(t, h.secrets.Give(t.Context(), first.ID, "bob"))
+	require.NoError(t, h.secrets.Give(t.Context(), second.ID, "ann"))
+
+	require.NoError(t, h.secrets.TakeAllBack(t.Context(), "ann"))
+
+	listed, err := h.secrets.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, listed, 2)
+	assert.Equal(t, []secret.Use{{Bot: "bob"}}, listed[0].Uses)
+	assert.Empty(t, listed[1].Uses)
+}
+
 // A secret of kind other reaches no bot (ADR-0324): none is added, and
 // one kept from before is listed and removed but given and sent with by
 // no bot, and its owner is asked for no grant of it.

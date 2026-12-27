@@ -14,7 +14,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Writing } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type { WritingCalls } from "./coworkDrafts";
 import { CloseGuard } from "../computer/CloseGuard";
-import { Cowork, type CoworkOpening, dropCowork, keepCowork } from "./Cowork";
+import { Cowork } from "./Cowork";
+import { type CoworkOpening, dropCowork, keepCowork } from "./coworkKept";
 import {
   type CoworkSpace,
   DrawerView,

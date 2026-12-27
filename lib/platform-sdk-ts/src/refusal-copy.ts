@@ -160,6 +160,10 @@ const BY_REASON: Record<string, () => string> = {
   "chat.answered": () => "This was already answered.",
   "chat.card_changed": () => "What this asks has changed. Look at it again.",
   "chat.card_withdrawn": () => "The bot asked again and took this one back.",
+  cluster_subscription: () =>
+    "A bot that runs on a cluster reaches its model with an API key. Set it to sign in with an API key.",
+  cluster_update_needed: () =>
+    "This bot's cluster isn't known to carry interface 1 release 0.18.0. Whoever runs the cluster updates its connector.",
   code_rejected: () =>
     "That code isn't right or is no longer good. Check it, or send another.",
   email_required: () => "Sign up with an email address, Google or Apple.",

@@ -633,6 +633,24 @@ export interface Image {
 }
 
 /**
+ * Keeping is what became of a record to keep.
+ */
+export enum Keeping {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * A record is kept, or is past what may be kept, or nothing is kept
+     * here.
+     */
+    Kept = "kept",
+    KeptNot = "off",
+    Full = "full",
+};
+
+/**
  * LiveSync is what an organization's page or canvas holds, as one Yjs
  * update, and the revision it brings the editor to (ADR-0338).
  */
@@ -1448,3 +1466,31 @@ export enum View {
     ViewBoard = "board",
     ViewCalendar = "calendar",
 };
+
+/**
+ * Writing is one record of a person's writing on a Cowork page that the
+ * page's store has not taken, as their PC keeps it (garam ADR-0440).
+ */
+export interface Writing {
+    "id": string;
+    "page": string;
+
+    /**
+     * Version is the page's version the writing was made over.
+     */
+    "version": number;
+
+    /**
+     * Draft is the screens' own, which the core only keeps.
+     */
+    "draft": json$0.RawMessage;
+}
+
+/**
+ * WritingPage names a page with unsaved writing and when it last
+ * changed, in milliseconds since 1970.
+ */
+export interface WritingPage {
+    "page": string;
+    "at": number;
+}

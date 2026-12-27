@@ -3269,3 +3269,7 @@ ADRs:
   name, and for the host of a model key, with an empty list where there
   is none; what it refused asks the owner; supersedes 0449 decision 8 in
   part and adds the hosts of model keys to it; accepted
+- [0455](./adr/0455-the-desktop-app-keeps-unsaved-writing-on-a-cowork-page-in-its-core-sealed-with-the-coworks-other-files-and-closes-on-what-it-has-kept.md)
+  — The desktop app keeps unsaved writing on a Cowork page in its core,
+  sealed with the Cowork's other files, and closes on what it has kept;
+  accepted

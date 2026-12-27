@@ -39,6 +39,14 @@ import (
 // workspace's HTTP_PROXY and HTTPS_PROXY name.
 const ProxyPort = 3128
 
+// FencedVariable is set to "1" in the environment of what the serve
+// stage starts where it was asked to confine itself with Landlock inside
+// the sandbox, and is unset where it was not, so that no other caller can
+// claim it. Landlock is best effort, so "1" is set also where the kernel
+// applies it in part or not at all: bubblewrap is the wall that holds.
+// An adapter may then leave an engine's own sandbox off.
+const FencedVariable = "GARAM_BOT_FENCED"
+
 // ListenFD is the descriptor of the listener the helper serves the provider on, which it inherits.
 const ListenFD = 3
 

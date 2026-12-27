@@ -10,6 +10,7 @@ import {
   discard,
   dropAll,
   holdsAny,
+  noteAll,
   keepAll,
   type Stranded,
   stranded,
@@ -78,6 +79,7 @@ import {
   withoutFiles,
   withoutTasks,
 } from "./coworkPort";
+import { coworkDrafts } from "./coworkDrafts";
 import { useLanguage, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { RowsLoading } from "./Loading";
@@ -145,6 +147,8 @@ const keptFor = (core: CoworkCore, space: string, account: string): Kept => {
     pages: {},
   };
   spaces.set(key, made);
+  if (core.writings)
+    made.port.drafts = coworkDrafts(core.writings, space, made.account);
   onHand(placeOf(key), () => made.place);
   return made;
 };
@@ -197,6 +201,27 @@ export const keepCowork = async (
         if (account === undefined) return !holdsAny(one.port);
         return one.account !== account || keepAll(one.port);
       }),
+    )
+  ).every(Boolean);
+
+// Has the store of unsaved writing take what `keepCowork` could not
+// write, and says whether it holds all of it: the next run of the app
+// shows it again. While nobody can say who is signed in, each
+// organization's is taken for the account its store is of.
+export const noteCowork = async (
+  core: CoworkCore,
+  account: string | undefined,
+) =>
+  (
+    await Promise.all(
+      [...keptOn(core).values()]
+        .filter(
+          (one) =>
+            one.account === "" ||
+            account === undefined ||
+            one.account === account,
+        )
+        .map((one) => !holdsAny(one.port) || noteAll(one.port)),
     )
   ).every(Boolean);
 
@@ -1110,6 +1135,7 @@ function SpaceCowork({
             />
           ) : (
             <HomePane
+              port={port}
               title={space === "" ? title : t("cowork.home")}
               pages={Object.values(plain)}
               read={read}

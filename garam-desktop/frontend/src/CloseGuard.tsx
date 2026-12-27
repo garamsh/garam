@@ -4,6 +4,7 @@ import {
   accountNow,
   keepCowork,
   keepOwnCowork,
+  noteCowork,
   organizationsHold,
   strandedCowork,
   type Written,
@@ -11,14 +12,15 @@ import {
 import type { Core } from "./place";
 import { UnsavedDialog } from "./UnsavedDialog";
 
-// Writes what Cowork still holds, and says whether all of it is kept.
+// Writes what Cowork still holds, and says whether all of it is kept:
+// written, or left in the store of unsaved writing (ADR-0455).
 export const writeAll = async (core: Core) => {
   // The person's own writing needs nobody to say who is signed in, and
   // nor does closing where no organization's is unkept.
   const own = keepOwnCowork(core);
   const account = organizationsHold(core) ? await accountNow(core) : undefined;
   const kept = await Promise.all([own, keepCowork(core, account, true)]);
-  return kept.every(Boolean);
+  return kept.every(Boolean) || noteCowork(core, account);
 };
 
 // What of it cannot be kept.

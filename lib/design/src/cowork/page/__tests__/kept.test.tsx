@@ -5,7 +5,14 @@ import { makePage } from "../../../testing/cowork";
 import type { Page } from "../../port/model";
 import type { CoworkPort, DraftStore, KeptWriting } from "../../port/port";
 import { draftOf } from "../draft";
-import { discard, dropAll, stranded, usePage, useUnsaved } from "../use-page";
+import {
+  discard,
+  dropAll,
+  stranded,
+  noteAll,
+  usePage,
+  useUnsaved,
+} from "../use-page";
 
 const line = (id: string, text: string) => ({
   id,
@@ -261,6 +268,20 @@ describe("putting a record back", () => {
     expect(at.lines()).toEqual(["untouched", "second", "restored"]);
   });
 
+  it("takes the records once the store has heard the page may be written", async () => {
+    const store = memory();
+    await left(store, "r1", { blocks: added("restored") });
+    let heard = () => {};
+    store.access.mockImplementationOnce(
+      () => new Promise<void>((done) => (heard = done)),
+    );
+    const at = server(store);
+    await open(at.window());
+    expect(store.take).not.toHaveBeenCalled();
+    act(() => heard());
+    await waitFor(() => expect(store.records.size).toBe(0));
+  });
+
   it("puts a line once where the write was taken and more typed", async () => {
     const store = memory();
     const at = server(store);
@@ -511,5 +532,49 @@ describe("the pages with unsaved writing", () => {
     await act(() => result.current.discard("p"));
     await waitFor(() => expect(result.current.pages).toEqual([]));
     expect(store.records.size).toBe(0);
+  });
+});
+
+describe("closing on what cannot be written", () => {
+  async function unsent(store: Store) {
+    const at = server(store);
+    const port = at.window();
+    const { result } = await open(port);
+    at.refuse(503);
+    act(() => result.current.setBlocks(added("typed")));
+    await waitFor(() => expect(result.current.save).toBe("failed"));
+    return { at, port, result };
+  }
+
+  it("is safe once the store holds all of it", async () => {
+    const store = memory();
+    const { port } = await unsent(store);
+    store.records.clear();
+    await expect(noteAll(port)).resolves.toBe(true);
+    expect(texts(only(store)[0])).toEqual(["typed"]);
+  });
+
+  it("is not where the store takes it not", async () => {
+    const store = memory();
+    store.keep.mockResolvedValue("full");
+    const { port } = await unsent(store);
+    await expect(noteAll(port)).resolves.toBe(false);
+  });
+
+  it("is not where the port has no store", async () => {
+    const { port } = await unsent(memory());
+    await expect(noteAll({ ...port, drafts: undefined })).resolves.toBe(false);
+  });
+
+  it("is not where the server refused the person the page", async () => {
+    const store = memory();
+    const at = server(store);
+    const port = at.window();
+    const { result } = await open(port);
+    at.refuse(403);
+    act(() => result.current.setBlocks(added("typed")));
+    await waitFor(() => expect(result.current.save).not.toBe("saved"));
+    await waitFor(() => expect(store.access).toHaveBeenCalledWith("p", false));
+    await expect(noteAll(port)).resolves.toBe(false);
   });
 });

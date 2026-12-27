@@ -79,6 +79,9 @@ func serve(args []string) error {
 			return fmt.Errorf("serve: confine: %w", err)
 		}
 	}
+	if err := markFenced(cfg.landlock); err != nil {
+		return fmt.Errorf("serve: %w", err)
+	}
 	// The listener is a copy: no program of the workspace inherits the one the helper was given.
 	inherited := os.NewFile(ListenFD, "listener")
 	listener, err := net.FileListener(inherited)
@@ -210,4 +213,13 @@ func (g *helper) anyAlive(groups []int) bool {
 		}
 	}
 	return false
+}
+
+// markFenced names to what the helper starts whether it is confined.
+func markFenced(confined bool) error {
+	if confined {
+		return os.Setenv(FencedVariable, "1")
+	}
+
+	return os.Unsetenv(FencedVariable)
 }

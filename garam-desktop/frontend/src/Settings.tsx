@@ -352,7 +352,7 @@ function OrganizationPage({
     case "members":
       return <MembersPage core={core} org={org.id} role={role} />;
     case "permissions":
-      return <Permissions core={core} org={org.id} />;
+      return <Permissions key={org.id} core={core} org={org.id} />;
     case "access":
       return <AccessPage core={core} org={org.id} />;
     case "org-connectors":

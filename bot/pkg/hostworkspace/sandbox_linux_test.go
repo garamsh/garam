@@ -18,6 +18,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 // running creates a workspace of spec and waits until it runs.
@@ -95,6 +96,27 @@ func TestSandbox_WritesOnlyUnderItsOwnFolders(t *testing.T) {
 }
 
 func slicesOf(s []string) []string { return append([]string(nil), s...) }
+
+// An adapter leaves an engine's own sandbox off where this variable says
+// so, so no spec may say it of a workspace that is not confined.
+func TestSandbox_SaysItIsFencedOnlyWhereItIsConfined(t *testing.T) {
+	requireSandbox(t)
+	claimed := v1alpha1.Spec{Env: map[string]string{guest.FencedVariable: "1"}}
+	const show = "printf %s \"$" + guest.FencedVariable + "\""
+
+	p := newTestProvider(t, testConfig(t))
+	running(t, p, "confined", v1alpha1.Spec{})
+	if _, out := run(t, p, "confined", "sh", "-c", show); out != "1" {
+		t.Errorf("confined, the variable is %q, want 1", out)
+	}
+
+	open := newTestProvider(t, testConfig(t))
+	open.noLandlock = true
+	running(t, open, "unconfined", claimed)
+	if _, out := run(t, open, "unconfined", "sh", "-c", show); out != "" {
+		t.Errorf("without Landlock, the variable is %q, want none", out)
+	}
+}
 
 // TestSandbox_HidesTheHostsSession holds that none of the host's agent socket, session bus or display
 // reaches a workspace, by name or by path, nor an abstract socket of the host, nor the host's home or

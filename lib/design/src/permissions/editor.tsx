@@ -162,7 +162,9 @@ export function RuleEditor({
     </button>
   );
 
-  const title = t(rule ? "rules.edit.title" : "rules.new.title");
+  const title = rule
+    ? t("rules.edit.title", { name: rule.name })
+    : t("rules.new.title");
   return (
     <section aria-label={title} className="flex flex-col gap-4">
       <header className="flex min-h-11 flex-wrap items-center gap-2">

@@ -94,6 +94,7 @@ export type Word =
   | "rules.everyAction"
   | "rules.selectEvery"
   | "rules.chosenOf"
+  | "rules.chosenHere"
   | "rules.key"
   | "rules.value"
   | "rules.mode.choose"

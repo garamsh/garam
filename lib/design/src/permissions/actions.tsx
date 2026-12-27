@@ -106,7 +106,7 @@ export function Actions({
               />
             </div>
             <span className="ml-auto text-sm text-muted-foreground">
-              {t("rules.chosenOf", {
+              {t("rules.chosenHere", {
                 total: String(shown.length),
                 chosen: String(ticked),
               })}

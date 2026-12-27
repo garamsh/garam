@@ -568,6 +568,46 @@ func TestApproval_ByACodeThatThisPCShows(t *testing.T) {
 	})
 }
 
+// A list that has the new PC by another device than the one its person
+// confirmed is not taken.
+func TestApproval_AddedByAnotherDeviceIsNotJoined(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		phone, second := newOther(t, format.KindPhone, "Phone"), newOther(t, format.KindPhone, "Second")
+		phone.add(t, a)
+		second.add(t, a)
+		b := newPC(t, g, "Laptop")
+		defer b.close()
+
+		scan := format.AsListed{List: g.list, Device: phone.Device, Identity: phone.identity, Adds: format.KindPC}.BeginScan(time.Now())
+		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.WayQR))
+		shown, err := b.Join(t.Context(), "Laptop", format.RoleHost)
+		require.NoError(t, err)
+		scanned, err := scan.Scan(shown.Code, time.Now())
+		require.NoError(t, err)
+		later(2 * time.Second)
+		carried, err := b.relay.OpenApproval(t.Context())
+		require.NoError(t, err)
+		own, proof, newcomer, err := scanned.Offer(*carried.NewOffer, time.Now())
+		require.NoError(t, err)
+		require.NoError(t, b.relay.GiveOffer(t.Context(), carried.ID, remote.PartListedOffer, own))
+		require.NoError(t, b.relay.GiveHash(t.Context(), carried.ID, remote.PartProof, proof))
+		later(2 * time.Second)
+		_, err = b.ConfirmApproval(t.Context())
+		require.NoError(t, err)
+		entry, err := g.list.SignAdd(newcomer, time.Now(), phone.approval)
+		require.NoError(t, err)
+		entry.Document = bytes.ReplaceAll(entry.Document, []byte(phone.ID().String()), []byte(second.ID().String()))
+		digest := format.PurposeListEntry.Hash(entry.Document)
+		r, s, err := ecdsa.Sign(rand.Reader, second.approval, digest[:])
+		require.NoError(t, err)
+		entry.Signature = append(r.FillBytes(make([]byte, 32)), s.FillBytes(make([]byte, 32))...)
+		require.NoError(t, b.relay.Append(t.Context(), g.list.ID(), entry))
+		later(5 * time.Second)
+		assert.False(t, b.status(t).On)
+	})
+}
+
 // The one PC shows the code, and a new phone scans it.
 func TestApproval_ByACodeThatANewPhoneScans(t *testing.T) {
 	around(t, func(t *testing.T, g *garam, a *pc) {
@@ -1156,13 +1196,19 @@ func TestRun_OpensALostConnectionAnew(t *testing.T) {
 		synctest.Wait()
 		assert.True(t, a.status(t).Connected)
 
-		// One where garam has nothing for this PC is asked seldom.
-		g.set(func() { g.answer["standing"] = func() error { return remote.ErrUnserved } })
-		g.drop()
-		later(5 * time.Second)
-		asked := g.count()
-		later(time.Hour)
-		assert.LessOrEqual(t, g.count()-asked, 4)
+		// One where garam has nothing for this PC, or where nobody is
+		// signed in, is asked seldom.
+		for _, err := range []error{remote.ErrUnserved, errorx.New(errorx.KindUnauthenticated, "sign in")} {
+			g.set(func() { g.answer["standing"] = func() error { return err } })
+			g.drop()
+			later(5 * time.Second)
+			asked := g.count()
+			later(time.Hour)
+			assert.LessOrEqual(t, g.count()-asked, 4)
+			g.set(func() { delete(g.answer, "standing") })
+			a.Wake()
+			synctest.Wait()
+		}
 	})
 }
 
@@ -1426,6 +1472,7 @@ func TestApproval_EndsOnTheNewDeviceAtTheSameTime(t *testing.T) {
 		g.set(func() { g.answer["open approval"] = func() error { g.approval = &open; return nil } })
 		later(format.ApprovalLasts + 2*time.Second)
 		assert.Equal(t, remote.StepEnded, b.Approval().Step)
+		assert.Empty(t, b.Approval().Code+b.Approval().Show)
 		assert.Empty(t, b.ring.refs())
 	})
 }
@@ -1466,5 +1513,17 @@ func TestApproval_ANewDeviceThatWasRemovedAtOnceIsNone(t *testing.T) {
 		assert.Equal(t, remote.StepEnded, b.Approval().Step)
 		assert.Empty(t, b.ring.refs())
 		assert.False(t, b.status(t).On)
+	})
+}
+
+func TestApproval_ACodeIsNotShownOnceItsTimeIsOver(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		shown, err := a.Approve(t.Context(), format.KindPhone, format.WayQR)
+		require.NoError(t, err)
+		require.NotEmpty(t, shown.Code)
+		later(format.ApprovalLasts + 2*time.Second)
+		assert.Equal(t, remote.StepEnded, a.Approval().Step)
+		assert.Empty(t, a.Approval().Code)
 	})
 }

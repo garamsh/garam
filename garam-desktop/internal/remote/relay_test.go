@@ -153,7 +153,10 @@ func (g *garam) as(session string) sessionOf { return sessionOf{g, session, acco
 func (r sessionOf) Standing(ctx context.Context) (remote.Standing, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if err := errors.Join(ctx.Err(), r.did("standing")); err != nil {
+	if err := r.did("standing"); err != nil {
+		return remote.Standing{}, err
+	}
+	if err := ctx.Err(); err != nil {
 		return remote.Standing{}, err
 	}
 	return remote.Standing{Account: r.account, Session: r.session, List: r.at()}, nil

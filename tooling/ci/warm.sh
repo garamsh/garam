@@ -24,9 +24,24 @@ compile() {
 	run env -C "$1" go test -exec true ./...
 }
 
+# The modules of tooling/ci/modules that fill one of the caches saved
+# here: those holding a go.mod or a package.json. Another, built with a
+# toolchain of its own, has its checks in ci.yml alone and would fail
+# this job for a tool it has no use for.
+cached_modules() {
+	sed -e 's/#.*//' tooling/ci/modules | awk 'NF {print $1}' | while read -r m; do
+		if test -f "$m/go.mod" || test -f "$m/package.json"; then printf '%s ' "$m"; fi
+	done
+}
+
 case ${1:-} in
 root)
-	run make ci
+	modules=$(cached_modules)
+	test -n "$modules" || {
+		echo 'warm: tooling/ci/modules lists no module holding a go.mod or a package.json' >&2
+		exit 1
+	}
+	run make ci MODULES="${modules% }"
 	run make -C garam-desktop package
 	run make package
 	;;

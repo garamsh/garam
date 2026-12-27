@@ -65,7 +65,10 @@ func (k *keyring) Get(_ context.Context, ref string) (connectors.Token, error) {
 	return connectors.Token(token), nil
 }
 
-func (k *keyring) Set(_ context.Context, ref, token string) error {
+func (k *keyring) Set(ctx context.Context, ref, token string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if k.refuse {
 		return errors.New("the keyring would not keep " + token + " under " + ref)
 	}

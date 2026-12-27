@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
@@ -114,4 +116,10 @@ func TestAllowPermits(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAllowPermitsConnector(t *testing.T) {
+	assert.True(t, automation.Allow{All: true}.PermitsConnector("gh"))
+	assert.True(t, automation.Allow{Tools: []string{"gh__search"}}.PermitsConnector("gh"))
+	assert.False(t, automation.Allow{Tools: []string{"make_wait", "ghe__search"}}.PermitsConnector("gh"))
 }

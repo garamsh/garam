@@ -33,7 +33,9 @@ var provider = connectors.Provider{
 // authorizer is a provider whose sign-ins end with what the test sends
 // on ends, and whose refreshes answer refreshed.
 type authorizer struct {
-	ends chan result
+	// closing is the app closing as the provider answers a renewal.
+	closing func()
+	ends    chan result
 
 	mu        sync.Mutex
 	refreshed result
@@ -67,6 +69,9 @@ func (a *authorizer) Refresh(_ context.Context, _ connectors.Provider, token con
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.refreshes = append(a.refreshes, token)
+	if a.closing != nil {
+		a.closing()
+	}
 	return a.refreshed.tokens, a.refreshed.err
 }
 
@@ -272,4 +277,24 @@ func TestRemove_OfASignedInConnectorDeletesItsRefreshToken(t *testing.T) {
 
 	assert.Empty(t, h.keyring.tokens)
 	assert.Equal(t, []string{"connector/github", "connector/github/refresh"}, h.keyring.deletes)
+}
+
+func TestWithToken_KeepsARenewedTokenThoughTheAppClosesMeanwhile(t *testing.T) {
+	h, _ := seeded(t)
+	signedIn := signIn(t, h, connectors.Tokens{Access: access, Refresh: refresh})
+	h.authorizer.refreshed = result{tokens: connectors.Tokens{Access: "gho_new", Refresh: "ghr_new"}}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	h.authorizer.closing = cancel
+
+	err := h.connectors.WithToken(ctx, signedIn.Connector.ID, func(token connectors.Token) error {
+		if token == access {
+			return connectors.ErrSignInAgain
+		}
+		return nil
+	})
+
+	require.NoError(t, err)
+	assert.Contains(t, h.keyring.tokens, signedIn.Connector.KeyringRef)
+	assert.Equal(t, "gho_new", h.keyring.tokens[signedIn.Connector.KeyringRef])
 }

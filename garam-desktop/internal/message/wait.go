@@ -23,12 +23,38 @@ const (
 type When struct {
 	At    time.Time
 	After time.Duration
+	// Watch is what is waited for where it is not the time itself, which
+	// is then the deadline. About names it in the wake's line, and Data
+	// is what reads it.
+	Watch *Watched
 }
+
+// Watched is something outside garam that a wait is for.
+type Watched struct {
+	About, Data string
+}
+
+// Watch is a wait for something watched that has not ended.
+type Watch struct {
+	ID, Bot, Data string
+}
+
+// How a watched wait ended before its deadline.
+const (
+	// EndChanged is a change of what was waited for.
+	EndChanged = "changed"
+	// EndUngiven is a bot no longer given what reads it.
+	EndUngiven = "ungiven"
+	// EndUnreadable is a thing that can no longer be read.
+	EndUnreadable = "unreadable"
+)
 
 // Wait is one wake a bot asked for at a time of its choosing.
 type Wait struct {
 	ID string    `json:"id"`
 	At time.Time `json:"at"`
+	// For names what is waited for, and At is then its deadline.
+	For string `json:"for,omitempty"`
 }
 
 // AddWait implements Service.
@@ -73,10 +99,14 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 	}
 	// Rounded up to the second, so that it is never early.
 	w := Wait{ID: rand.Text(), At: at.Add(time.Second - 1).UTC().Truncate(time.Second)}
+	var watched Watched
+	if when.Watch != nil {
+		watched, w.For = *when.Watch, when.Watch.About
+	}
 	// One step deeper than the turn, so that a wait that makes another
 	// ends at the chain's depth.
 	return w, s.repository.AddWait(ctx, WakeEvent{
-		Bot: bot, Sender: bot, Ref: w.ID, Due: w.At,
+		Bot: bot, Sender: bot, Ref: w.ID, Due: w.At, Watch: watched.Data, About: watched.About,
 		// The turn's marks go on to the wake it asked for (decision 13).
 		Origin: Origin{Chain: running.Message.Chain, Depth: running.Message.Depth + 1, Marks: running.Sends()},
 	})
@@ -103,4 +133,19 @@ func (s *service) CancelWait(ctx context.Context, bot, task, id string) error {
 		return errorx.New(errorx.KindNotFound, "you hold no such wait")
 	}
 	return err
+}
+
+// Watches implements Service.
+func (s *service) Watches(ctx context.Context) ([]Watch, error) {
+	return s.repository.Watches(ctx, s.now())
+}
+
+// Watching implements Service.
+func (s *service) Watching(ctx context.Context, id, data string, seen time.Time) error {
+	return s.repository.Watching(ctx, id, data, seen)
+}
+
+// EndWatch implements Service.
+func (s *service) EndWatch(ctx context.Context, id, how string) error {
+	return s.repository.EndWatch(ctx, id, how, s.now())
 }

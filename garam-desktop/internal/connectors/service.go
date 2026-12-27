@@ -33,6 +33,11 @@ type Service interface {
 	// Answer, not an error.
 	Call(ctx context.Context, id string, c Call) (Answer, error)
 
+	// WithToken makes call with the token of the connector id, read and
+	// refreshed as Call does: call answers ErrSignInAgain where the
+	// server refuses it. It is for what the hub reads of a provider
+	// itself (ADR-0450 decision 22).
+	WithToken(ctx context.Context, id string, call func(Token) error) error
 	// StartSignIn starts signing the owner in to the provider of that
 	// key and answers the code they enter at it. The hub then waits for
 	// the sign-in on its own until it ends, and keeps the provider's

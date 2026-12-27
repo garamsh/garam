@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { type TeamSeat, TeamsProvider, type TeamsEnv } from "../env";
 import type { TeamsPort } from "../port";
 import { TeamsScreen } from "../teams";
+import { forgetHanded, putHanded } from "../../hooks/use-handed";
 
 const seat = (name: string): TeamSeat => ({
   id: name,
@@ -112,5 +113,19 @@ describe("a team's page", () => {
     await user.click(tab);
 
     expect(drawn()).toEqual(before);
+  });
+});
+
+describe("a team's tab put from outside", () => {
+  it.each([
+    ["skills", "team.skills"],
+    ["elsewhere", "team.members"],
+  ])("%s shows %s", async (put, name) => {
+    putHanded("team.tab t1", put);
+    show("t1", { skills: (team) => <p>skills of {team.name}</p> });
+
+    const tab = await screen.findByRole("tab", { name: new RegExp(name) });
+    expect(tab).toHaveAttribute("aria-selected", "true");
+    forgetHanded();
   });
 });

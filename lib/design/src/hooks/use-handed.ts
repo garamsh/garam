@@ -39,6 +39,30 @@ export function takeHanded<T>(name: string): T | undefined {
   return found;
 }
 
+// What puts a value into each part of the page, by its name.
+const takers = new Map<string, (value: unknown) => void>();
+const listeners = new Set<(name: string, value: unknown) => void>();
+
+// Puts `value` into the part named `name`, as from outside the page:
+// now where the part is up, else as it next comes up. A value put so is
+// told to no listener.
+export function putHanded(name: string, value: unknown) {
+  const take = takers.get(name);
+  if (take) take(value);
+  else given.set(name, value);
+}
+
+// Tells `listener` each value a part takes on from the page itself,
+// until the answer is called.
+export function onHandedChange(
+  listener: (name: string, value: unknown) => void,
+): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 // Drops what no part has taken: the person who wrote it signed out.
 export const forgetHanded = () => given.clear();
 
@@ -65,13 +89,28 @@ export function useHanded<T>(
       : (initial as T);
   });
   const now = useRef(value);
+  // The value listeners were last told of, or need not be told.
+  const told = useRef(value);
   useLayoutEffect(() => {
     now.current = value;
+    if (Object.is(told.current, value)) return;
+    told.current = value;
+    for (const listener of listeners) listener(name, value);
   });
   useLayoutEffect(() => {
     // A screen that is opened anew later begins as ever.
     given.delete(name);
-    return onHand(name, () => now.current);
+    const take = (put: unknown) => {
+      told.current = put as T;
+      now.current = put as T;
+      set(() => put as T);
+    };
+    takers.set(name, take);
+    const off = onHand(name, () => now.current);
+    return () => {
+      if (takers.get(name) === take) takers.delete(name);
+      off();
+    };
   }, [name]);
   return [value, set];
 }

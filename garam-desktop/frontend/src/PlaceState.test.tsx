@@ -100,6 +100,7 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     accessTrouble: async () => [],
     onOpenChat: () => () => {},
     onLinkOpened: () => () => {},
+    onWalk: () => () => {},
     takeLink: async () => null,
     copy: async () => {},
     stop: async () => ({ afterCurrentUnsupported: false }),

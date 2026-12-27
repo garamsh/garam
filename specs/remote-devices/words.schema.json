@@ -186,7 +186,14 @@
     "itemRef": {
       "type": "object",
       "required": ["kind", "id"],
-      "properties": {"kind": {"type": "string", "enum": ["chat", "meeting", "task", "card", "work", "message", "bot"]}, "id": {"$ref": "#/$defs/id"}}
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "An item of a kind that is not known is passed over alone.",
+          "examples": ["chat", "meeting", "task", "card", "work", "message", "bot"]
+        },
+        "id": {"$ref": "#/$defs/id"}
+      }
     },
     "reason": {
       "type": "string",
@@ -204,7 +211,8 @@
         "web_off",
         "released",
         "clock",
-        "unknown_word"
+        "unknown_word",
+        "word"
       ]
     },
     "bot": {
@@ -265,12 +273,13 @@
         "space": {"type": "string"},
         "title": {"type": "string", "description": "A short title, where the bot gave one."},
         "text": {"type": "string"},
+        "textBytes": {"$ref": "#/$defs/integer", "description": "The size of the whole text, where `text` is its beginning. `here` is then false."},
         "buttons": {"type": "array", "items": {"$ref": "#/$defs/button"}},
         "facts": {"type": "array", "description": "What the host says of it, and never the bot.", "items": {"$ref": "#/$defs/fact"}},
         "digest": {"$ref": "#/$defs/digest"},
         "at": {"$ref": "#/$defs/time"},
         "state": {"type": "string", "enum": ["open", "answered", "withdrawn"]},
-        "here": {"type": "boolean", "description": "Whether this device may answer it."},
+        "here": {"type": "boolean", "description": "Whether this device may answer it. False where its text is cut."},
         "answer": {
           "type": "object",
           "required": ["action", "at"],
@@ -495,11 +504,16 @@
       "then": {"required": ["reason"]}
     },
     "data.news": {
-      "description": "An answer ended, or something waits for the owner.",
+      "description": "An answer ended, something waits for the owner, or a browser did what they are told of.",
       "type": "object",
-      "required": ["about", "bot", "at"],
+      "required": ["about", "at"],
       "properties": {
-        "about": {"type": "string", "enum": ["answer", "question"]},
+        "about": {
+          "type": "string",
+          "description": "`browser` is a send a browser approved, or a limit it met. One that is not known is shown by its text.",
+          "examples": ["answer", "question", "browser"]
+        },
+        "device": {"$ref": "#/$defs/bytes32", "description": "The browser's ID."},
         "bot": {"$ref": "#/$defs/id"},
         "name": {"type": "string", "description": "The bot's name."},
         "chat": {"$ref": "#/$defs/id"},
@@ -594,14 +608,19 @@
       "properties": {"reason": {"$ref": "#/$defs/reason"}}
     },
     "data.erase": {
-      "description": "What to delete.",
+      "description": "What to delete. With `all`, `items` is empty.",
       "type": "object",
       "required": ["items"],
       "properties": {
         "items": {"type": "array", "items": {"$ref": "#/$defs/itemRef"}},
         "all": {"type": "boolean", "description": "Everything of this host."},
         "keys": {"type": "boolean", "description": "A browser's own keys and copy as well."},
-        "undelivered": {"type": "array", "description": "The `id`s of this device's words that will not be done.", "items": {"$ref": "#/$defs/randomId"}}
+        "undelivered": {
+          "type": "array",
+          "description": "The `id`s of this device's words that will not be done.",
+          "items": {"$ref": "#/$defs/randomId"},
+          "maxItems": 1000
+        }
       }
     },
     "data.letter": {

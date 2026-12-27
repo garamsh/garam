@@ -50,6 +50,21 @@
    signed entry that it has.** A PC names 1 and 2, a phone 1 and a
    browser 2.
 
+9. **A `kept` word that was opened uses its number, also where it is
+   refused.** Else one word that an older app does not know would hold
+   up every later one until its end.
+10. **The list is judged by its chain alone.** A browser's leaving and
+    its 30 days without use end what a host does for it and leave the
+    list as it is, so all devices have the same list.
+11. **The word to delete holds up to the time it was sealed.** What was
+    sealed before is passed over when it comes later, and what was
+    sealed after stays. So the time a device writes rises with each
+    envelope to the same recipient.
+
+ADR-0447's table of what garam can see grows by one line: the kind of
+an envelope is `kept`, `live` or `latest`, so garam can tell that a host
+has something deleted at a device and when, and not what.
+
 ## Alternatives
 
 - **A binary form with lengths, or CBOR.** Smaller, and as strict.

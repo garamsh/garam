@@ -22,6 +22,15 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **DEV-16.** No number is given to two words, also when the app stops between giving the number and sending.
 - **DEV-17.** A leaving of a browser removes it, and one of any other kind is refused.
 - **DEV-18.** The plaintext is padded to the smallest size that holds it, and a body with a padding byte that is not zero is refused.
+- **DEV-19.** A `kept` word that is refused after it was opened uses its number, and what follows is not held up. An unknown word is refused with `unknown_word`, and one the sender may not say with `word`.
+- **DEV-20.** A list in which a browser left, or was voided at one host, is the same list for every device, and an entry that removes that browser is taken.
+- **DEV-21.** A public key that is not on the curve, is the point at infinity or is not in strict DER is refused with `device`. An X25519 key that gives zeros opens and seals nothing.
+- **DEV-22.** `at` rises with each envelope to one recipient, also after a restart and with a clock that went back.
+- **DEV-23.** An envelope sealed again has its first `until`, and one that ended is refused however late it comes.
+- **DEV-24.** A lower `received` or `oldest` than one seen before changes nothing.
+- **DEV-25.** The highest `live` and `latest` numbers hold across restarts.
+- **DEV-26.** A device does not act by an entry of its own before the relay took it.
+- **DEV-27.** Each device tells of a device that was added, by a notice that stays.
 
 ## Approval (APP)
 
@@ -44,9 +53,19 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **HST-7.** A passkey's assertion is refused for another origin or site, and with the flag UV not set.
 - **HST-8.** A browser is refused on the 30th day after its last `opened` and not before, and is not taken back.
 - **HST-9.** The limits of Section 10.7 hold across restarts.
-- **HST-10.** Nothing but `erase` is sealed to a browser more than 5 minutes after its last request.
+- **HST-10.** Nothing but `erase` and `taken_back` is sealed to a browser more than 5 minutes after its last request.
 - **HST-11.** `erase` is sent at each connection until `erased` names it.
 - **HST-12.** No word of a viewer whose earlier number is missing begins by itself.
+- **HST-13.** A browser that never said `opened` is voided 30 days after the host took its entry.
+- **HST-14.** An unknown `list` hash stops remote use, and the host names the device that sent it. Removing that device ends the stop where the relay's list has no such entry.
+- **HST-15.** A word whose `chat.take_back` came first is not done.
+- **HST-16.** No ID of a host shows an order or a count.
+- **HST-17.** Every turn that a word from another device started is marked as begun away.
+- **HST-18.** The limits of a browser count any 60 minutes and any 24 hours, and not the calendar's.
+- **HST-19.** Each send a browser approved is told at the host and on the phones.
+- **HST-20.** An `erase` that does not fit in one word has `all`, with `undelivered` still given.
+- **HST-21.** A thing that is served again is not in the next `erase`.
+- **HST-22.** What has the form of a secret is not in a command or an output that leaves the host.
 
 ## Viewer (VWR)
 
@@ -55,6 +74,10 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **VWR-3.** A removal is shown as done at a host only after `list.confirmed`.
 - **VWR-4.** A card that cannot be shown whole has no button.
 - **VWR-5.** A value the reader does not know is read as Section 10 and the schema say, and an unknown member is passed over.
+- **VWR-6.** What was sealed at or before an `erase` and is about a thing it names is passed over when it comes later. An `erase` that comes late does not delete what was sealed after it.
+- **VWR-7.** Words that `undelivered` names are set apart before anything is deleted, also with `all`.
+- **VWR-8.** An item of an unknown kind is passed over alone, and the rest of its list is read.
+- **VWR-9.** An entry whose text is cut has no button.
 
 ## Relay (REL)
 
@@ -66,3 +89,4 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **REL-6.** A removal, a sign-out and a leaving each end the device's session and connection and delete what waits for it.
 - **REL-7.** A part of an approval that was given cannot be changed.
 - **REL-8.** The word it gives a push service is the same for every envelope.
+- **REL-9.** The first entry of a new list is refused from a session signed in more than 10 minutes ago, and where the last entry of the present list is not named.

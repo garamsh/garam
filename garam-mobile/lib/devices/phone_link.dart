@@ -24,8 +24,10 @@ class PhoneLink implements LinkPort {
   final Joining _joining;
 
   @override
-  Widget scanner(ValueChanged<String> onCode) =>
-      PhoneScanner(accepts: isListedCode, onCode: onCode);
+  Widget scanner(ValueChanged<String> onCode) => PhoneScanner(
+    accepts: (text) => isCode(text, byNew: false),
+    onCode: onCode,
+  );
 
   @override
   Future<LinkAsk> read(String code) => _joining.read(code);

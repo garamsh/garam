@@ -42,13 +42,22 @@ abstract interface class DevicesPort {
   /// Takes the device [id] away from the account.
   Future<void> remove(String id);
 
-  /// The camera's view. It hands [onCode] the text of each QR code it
-  /// reads, and asks for the camera itself.
+  /// Begins to allow a new PC, which shows its code once this has.
+  Future<AddScan> add();
+}
+
+/// An approval this phone began, until the new PC's code is read.
+abstract interface class AddScan {
+  /// The camera's view. It hands [onCode] the text of the first code of a
+  /// new device that it reads, and asks for the camera itself.
   Widget scanner(ValueChanged<String> onCode);
 
   /// What the new PC behind [code] asks. It fails where the code is none
-  /// of garam's, is another account's or has run out.
+  /// of this approval or the time is over.
   Future<AddAsk> read(String code);
+
+  /// Ends the approval where nothing was allowed.
+  Future<void> cancel();
 }
 
 /// A new PC that this phone may allow.

@@ -46,19 +46,21 @@ class _DeviceListState extends State<DeviceList> {
     _adding = true;
     setState(() => _failed = null);
     final navigator = Navigator.of(context);
+    AddScan? scan;
+    bool? allowed;
     try {
+      final begun = scan = await widget.port.add();
+      if (!mounted) return;
       final code = await navigator.push<String>(
         MaterialPageRoute(
-          builder: (context) => ScanScreen(
-            scanner: widget.port.scanner,
-            aim: Words.of(context).addAim,
-          ),
+          builder: (context) =>
+              ScanScreen(scanner: begun.scanner, aim: Words.of(context).addAim),
         ),
       );
       if (code == null || !mounted) return;
-      final ask = await widget.port.read(code);
+      final ask = await begun.read(code);
       if (!mounted) return;
-      final allowed = await navigator.push<bool>(
+      allowed = await navigator.push<bool>(
         MaterialPageRoute(builder: (_) => AddConfirmScreen(ask: ask)),
       );
       if (!mounted) return;
@@ -74,6 +76,8 @@ class _DeviceListState extends State<DeviceList> {
     } on Exception catch (error, stack) {
       _report(error, stack, _Failed.add);
     } finally {
+      // The new PC may still be reading what was allowed.
+      if (allowed != true) unawaited(scan?.cancel());
       _adding = false;
     }
   }

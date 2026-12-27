@@ -110,6 +110,7 @@ void main() {
     await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
     expect(find.text('기기 더하기'), findsOneWidget);
+    expect(devices.cancelled, 0);
   });
 
   testWidgets('cancelling allows nothing', (tester) async {
@@ -119,6 +120,7 @@ void main() {
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(devices.asked, hasLength(1));
+    expect(devices.cancelled, 1);
     expect(find.text('기기 더하기'), findsOneWidget);
     expect(find.textContaining('허용하지 못했습니다'), findsNothing);
   });

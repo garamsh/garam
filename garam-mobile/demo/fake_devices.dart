@@ -6,7 +6,7 @@ import 'package:garam_mobile/devices/devices_port.dart';
 import 'fake_host.dart';
 
 /// Devices made up: this phone, the PC with the bots and a notebook.
-class FakeDevices implements DevicesPort {
+class FakeDevices implements DevicesPort, AddScan {
   FakeDevices({DateTime? now, this.reads = true, this.allows = true}) {
     _list = [
       const Device(
@@ -43,6 +43,9 @@ class FakeDevices implements DevicesPort {
   /// What was asked, so a test reads it; each says [demoMarker].
   final asked = <String>[];
 
+  /// How many approvals were begun and then ended with nothing allowed.
+  var cancelled = 0;
+
   /// Hands the camera a code.
   ValueChanged<String>? see;
 
@@ -70,6 +73,12 @@ class FakeDevices implements DevicesPort {
     ];
     _changes.add(_list);
   }
+
+  @override
+  Future<AddScan> add() async => this;
+
+  @override
+  Future<void> cancel() async => cancelled++;
 
   @override
   Widget scanner(ValueChanged<String> onCode) {

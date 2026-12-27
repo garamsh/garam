@@ -108,13 +108,18 @@ void main() {
     );
   });
 
-  test('a listed device\'s code is told from other texts', () {
+  test('the code of either side is told from other texts', () {
     for (final one in casesOf(file['qr'])) {
       if (one['refused'] != null) continue;
-      expect(isListedCode(one['text']! as String), one['byNew'] != true);
+      for (final byNew in [true, false]) {
+        expect(
+          isCode(one['text']! as String, byNew: byNew),
+          (one['byNew'] == true) == byNew,
+        );
+      }
     }
     for (final text in ['', 'RD1.', 'RD1.abc', 'https://example.com']) {
-      expect(isListedCode(text), isFalse);
+      expect(isCode(text, byNew: false), isFalse);
     }
   });
 

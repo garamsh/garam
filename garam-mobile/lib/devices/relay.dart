@@ -107,6 +107,25 @@ class Relay {
     _expect(status, HttpStatus.noContent, body);
   }
 
+  /// Adds [entry] to [list], which has to go on from what garam has.
+  Future<void> append(Hash list, Signed entry) async {
+    final (status, body) = await _call(
+      'POST',
+      '$_root/lists/${list.text}/entries',
+      entry.json,
+    );
+    _expect(status, HttpStatus.created, body);
+  }
+
+  /// Begins an approval by QR code under the ID [approval].
+  Future<void> beginApproval(String approval) async {
+    final (status, body) = await _call('POST', '$_root/approvals', {
+      'approval': approval,
+      'way': 'qr',
+    });
+    _expect(status, HttpStatus.created, body);
+  }
+
   /// The approval that is open now with the parts given so far, or null.
   Future<Map<String, Object?>?> approval() async {
     final (status, body) = await _call('GET', '$_root/approvals');

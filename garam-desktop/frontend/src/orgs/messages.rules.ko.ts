@@ -117,7 +117,7 @@ export const rulesKo: Record<keyof typeof rulesEn, string> = {
   "permissions.rules.mode.choose": "선택",
   "permissions.rules.mode.code": "코드",
   "permissions.rules.cancel": "취소",
-  "permissions.rules.save": "저장",
+  "permissions.rules.save": "초안으로 저장",
   "permissions.rules.save.version": "v{version}로 저장",
   "permissions.rules.saving": "저장하는 중…",
   "permissions.rules.faultyNoChoices":

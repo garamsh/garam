@@ -116,7 +116,7 @@ export const rulesEn = {
   "permissions.rules.mode.choose": "Choices",
   "permissions.rules.mode.code": "Code",
   "permissions.rules.cancel": "Cancel",
-  "permissions.rules.save": "Save",
+  "permissions.rules.save": "Save as draft",
   "permissions.rules.save.version": "Save as v{version}",
   "permissions.rules.saving": "Saving…",
   "permissions.rules.faultyNoChoices": "Fix the code to edit with choices.",

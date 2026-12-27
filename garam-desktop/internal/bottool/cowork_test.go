@@ -20,13 +20,13 @@ import (
 
 // personalCowork is a bot of the owner's tools over a personal Cowork
 // in a new folder, with the messages it sends.
-func personalCowork(t *testing.T) (bottool.Service, *disk.Store, *messages) {
+func personalCowork(t *testing.T, options ...bottool.Option) (bottool.Service, *disk.Store, *messages) {
 	t.Helper()
 	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	sent := &messages{}
 	s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(),
-		bottool.Coworks{Personal: bottool.PersonalCowork{Nodes: store}}, &servers{}, nil, never)
+		bottool.Coworks{Personal: bottool.PersonalCowork{Nodes: store}}, &servers{}, nil, never, options...)
 	return s, store, sent
 }
 

@@ -85,10 +85,12 @@ type hub struct {
 	// kept is the hub's store, for what a bot sent before ADR-0321.
 	kept  *sqlite.Repository
 	close func()
-	// holds is the chain and the bot that is given no task of it, and
-	// holdsUnknown why that is not known.
-	holds        string
-	holdsUnknown error
+	// keptHere is the bot that is given no task that began on another
+	// device, and keptUnknown why that is not known.
+	keptHere    string
+	keptUnknown error
+	// boundless is a daemon that keeps no task to a sandbox.
+	boundless bool
 	// onKey and givenKey are what the bot's engine runs on and was given.
 	onKey, givenKey bool
 	// unreadable fails every read of a bot's suggestion setting.
@@ -111,6 +113,9 @@ func (h *hub) GivenKey(context.Context, string) (bool, error) { return h.givenKe
 // Give gives through the daemon, and answers as one whose answer was
 // lost on the way back while lost lasts.
 func (h *hub) Give(ctx context.Context, bot, id string, given message.Given) error {
+	if h.boundless && given.SandboxOnly {
+		return message.ErrNoSandboxOnly
+	}
 	err := daemon.New(place.New(nil)).Give(ctx, bot, id, given)
 	h.inputs.Store(id, given.Content)
 	h.carried.Store(id, given.Files)
@@ -190,9 +195,7 @@ func (h *hub) start(t *testing.T) {
 	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, h.now,
 		permission.WithIsolation(func(context.Context, string) (bool, bool) { return h.isolated, !h.unsure }))
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
-		message.WithHeld(func(_ context.Context, chain, bot string) (bool, error) {
-			return h.holds == chain+" for "+bot, h.holdsUnknown
-		}),
+		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),
 		message.WithWaking(func(_ context.Context, bot string) (bool, error) {
 			if h.unsure {
@@ -932,30 +935,6 @@ func TestDeliver_RunsNoAutomationsTaskOfABotThatCameToRunOnALogin(t *testing.T) 
 	require.NoError(t, err)
 	h.deliver(t)
 	assert.True(t, h.waiting(t, again.ID))
-}
-
-// A bot is asked about once more as its task is to be given, which may be
-// long after the message was sent.
-func TestDeliver_GivesNoTaskThatIsHeld(t *testing.T) {
-	h := newHub(t)
-	first, second := h.send(t, "one"), h.send(t, "two")
-	third := h.send(t, "three")
-	h.deliver(t)
-	h.holds = second.ID + " for mira"
-	h.holdsUnknown = errors.New("not known now")
-	require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, ""))
-	h.deliver(t)
-	_, err := h.Deliver(t.Context())
-	require.Error(t, err)
-	assert.Equal(t, [2]string{"pending", ""}, h.whyOf(t, second.ID), "it waits where that is not known")
-
-	h.holdsUnknown = nil
-	h.deliver(t)
-	h.deliver(t)
-	assert.Equal(t, [2]string{"failed", message.ReasonNotBegun}, h.whyOf(t, second.ID))
-	_, given := h.inputs.Load(second.ID)
-	assert.False(t, given)
-	assert.True(t, h.waiting(t, third.ID), "the next one is given")
 }
 
 func TestDeliver_StopsAGivenAutomationsTaskThatHasNotBegunOnceTheBotRunsOnALogin(t *testing.T) {

@@ -394,9 +394,14 @@ func (s *service) StopMessage(name, id string) (v1alpha1.Message, error) {
 // endStoppedLocked ends the message id of the Bot name as stopped, so its task never begins, or begins
 // no more. s.mu is held.
 func (s *service) endStoppedLocked(records *bot.MessageRecords, name, id string) error {
-	// The end is kept before anything of the message goes, so one that is not kept leaves it whole.
-	if err := records.Finish(id, agent.OutcomeStopped, "", s.clock()); err != nil {
-		return fmt.Errorf("%w: %v", ErrNotKept, err)
+	return s.endLocked(records, name, id, records.Finish(id, agent.OutcomeStopped, "", s.clock()))
+}
+
+// endLocked lets go of what is kept for the task of the message id of the Bot name, whose end was kept unless
+// kept says otherwise: one that is not kept leaves the message whole. s.mu is held.
+func (s *service) endLocked(records *bot.MessageRecords, name, id string, kept error) error {
+	if kept != nil {
+		return fmt.Errorf("%w: %v", ErrNotKept, kept)
 	}
 	s.forgetEnvironmentLocked(name, id)
 	s.endStepsLocked(name, id, func(string) bool { return true })

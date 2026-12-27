@@ -385,6 +385,13 @@ section of that record.
       other.
     - **The host holds this,** in the tools of its hub, and no screen
       does.
+    - **The bots' daemon holds it for work it was given.** It may start
+      anew without isolation after that, and then goes on with a message
+      or gives it again. So the hub gives it such work as work for a
+      sandbox alone. As the work is to run, first or again, the daemon
+      ends it with the reason where the bot's workspace has no sandbox,
+      by the judgement it makes of a bot that requires one. A daemon
+      that cannot be told this is given no such work.
 
     | Way the mark could be lost | Held |
     |---|---|

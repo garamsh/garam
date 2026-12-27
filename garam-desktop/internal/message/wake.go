@@ -39,6 +39,8 @@ type Woke struct {
 	Messages int      `json:"messages"`
 	Tasks    int      `json:"tasks"`
 	Names    []string `json:"names"`
+	// Meeting is the title of the meeting that started, where one did.
+	Meeting string `json:"meeting,omitempty"`
 }
 
 // WakeEvent is something that happened to Bot and may wake it: Sender

@@ -266,24 +266,24 @@ The app around them is [desktop-app.md](./desktop-app.md).
   once for each automation. A due time is recorded as fired before it
   is sent, so a crash, a restart or a second process sends none twice,
   and one whose send fails is not sent again. A schedule newly set or
-  turned on is due only from then. A firing sends only where
-  `place.Client.RunsUnattended` answers that the bot runs on an API key
-  at that moment (ADR 0377), and `message.Service` asks again as the
-  task is to begin: one whose bot came to run on a login by then is not
-  run, and its chat says why, until the owner runs it again. A bot that
-  was given a key and has not started on it, as just after the daemon
-  starts, keeps its automation due, and the row says to restart the bot,
-  or to check the key where the bot cannot run on it. A task that waits
-  so holds up none of the owner's chats behind it.
-  Any other held automation stays on, its due time passes, and its row
-  says why it does not run, a sign-in that could not be read apart from
-  one that is no API key, and shows no next firing. An automation starts
+  turned on is due only from then. A firing sends to a bot whatever its
+  engine signs in with
+  ([ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
+  decision 24). A bot that was given a model key and has not started on
+  it, as just after the daemon starts, keeps its automation due, and
+  `message.Service` has a task already sent wait for the same: the row
+  says to restart the bot, or to check the key where the bot cannot run
+  on it. A task that waits so holds up none of the owner's chats behind
+  it. A webhook starts only a bot that
+  `place.Client.RunsUnattended` answers runs on an API key (ADR 0377):
+  its held row says why, a sign-in that could not be read apart from one
+  that is no API key. An automation starts
   on its schedule alone: no message starts one. Signals are CloudEvents
   envelopes, and a file may hold the condition that says which messages
   would wake its automation, which is read and kept for a later release
-  (ADR-0320 §Errata). The subscription hold is what is built.
+  (ADR-0320 §Errata).
   [ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
-  replaces it, webhooks apart, and that no message wakes a bot; of it,
+  also replaces that no message wakes a bot; of it,
   a message between the owner's bots wakes its recipient, and no
   message starts an automation.
 - `internal/document/` holds the documents, with its SQLite code in
@@ -1012,6 +1012,10 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     a finish who asked for it. A progress note wakes nobody, and a
     marked page does not. An approved held write wakes as the turn that
     wrote it would have. Waits wake nobody yet.
+  - A meeting of the owner's wakes the bots it names when it starts, by
+    the same line naming the meeting. A registered bot is not woken, and
+    isolation is not asked, a meeting of the owner's being no outside
+    content.
   - The wake is a chat in the owner's chat with the bot that carries
     how many messages and task changes came and from whom, a turn of
     that conversation and not the owner's word: the turn and a later
@@ -1441,11 +1445,12 @@ hub decides is how a bot reaches them:
   platform), which only it writes and the owner reads. No write wakes a
   bot it mentions or names (ADR 0377 decision 12). `MeetingWakes` sweeps
   the tree every 30 seconds and wakes the bots a meeting names when it
-  starts, where the owner made the meeting and changed it last, since no
-  bot wakes a bot (ADR 0321, ADR 0295 §Errata), by a chat sent as the
-  owner and not marked as the owner's own, only those
-  `place.Client.RunsUnattended` answers run on an API key then (ADR
-  0377); the platform wakes its own.
+  starts, whatever their engines sign in with (ADR-0450 decisions 24 and
+  25), where the owner made the meeting and changed it last and it bears
+  no mark, any other being outside content. The wake is garam's line in
+  the bot's chat with its owner and starts a woken turn, as a message
+  from another of the owner's bots does; the platform wakes its own. A
+  wake that fails is not made again, and counts toward the bot's backoff.
 - **The personal Cowork keeps tasks** (`document.TaskService`, ADR
   0377 decision 18), by `lib/cowork`'s `Task` and `Question` with
   participant IDs. A page's moves, questions, answers, each

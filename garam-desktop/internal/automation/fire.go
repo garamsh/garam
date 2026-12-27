@@ -96,25 +96,40 @@ func (s *service) startsOnKey(ctx context.Context, r Resource) (bool, error) {
 	if _, due := r.Spec.Schedule.due(r.Since, s.now()); !due {
 		return false, nil
 	}
-	if runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot); err != nil || runs {
+	waits, err := s.waitsForKey(ctx, r.Spec.Bot)
+	// A sign-in that cannot be read is left to send.
+	return waits && err == nil, nil
+}
+
+// waitsForKey says whether bot was given a model key its engine does
+// not run on yet. Until it is started again it would run on the login
+// the key was given in place of.
+func (s *service) waitsForKey(ctx context.Context, bot string) (bool, error) {
+	runs, err := s.engines.RunsUnattended(ctx, bot)
+	if err != nil {
+		return false, errorx.Wrap(err, "read how the bot signs in")
+	}
+	if runs {
 		return false, nil
 	}
-	return s.engines.GivenKey(ctx, r.Spec.Bot)
+	given, err := s.engines.GivenKey(ctx, bot)
+	if err != nil {
+		return false, errorx.Wrap(err, "read whether the bot was given a key")
+	}
+	return given, nil
 }
 
 // send chats r's instruction to its bot as the owner, in a task marked
-// as r's, where the bot's engine runs on an API key as it is asked now,
-// and otherwise sends nothing. It records in r's status when it fired
-// and why the send failed, or that it did not. The owner's chat starts
-// a wake chain at depth 0, and its task is held to the automation's
-// allow list.
+// as r's, and sends nothing to a bot that waits to be started on the
+// key it was given. It records in r's status when it fired and why the
+// send failed, or that it did not. The owner's chat starts a wake chain
+// at depth 0, and its task is held to the automation's allow list.
 func (s *service) send(ctx context.Context, r Resource) error {
-	runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot)
+	waits, err := s.waitsForKey(ctx, r.Spec.Bot)
 	if err != nil {
-		err = errorx.Wrap(err, "read how the bot signs in")
 		return errors.Join(err, s.record(ctx, r.ID, nil, err.Error()))
 	}
-	if !runs {
+	if waits {
 		return nil
 	}
 	lacks, err := s.engines.LacksModel(ctx, r.Spec.Bot)

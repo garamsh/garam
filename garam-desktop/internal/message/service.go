@@ -275,8 +275,8 @@ type Engines interface {
 	GivenKey(ctx context.Context, bot string) (bool, error)
 }
 
-// WithEngines has an automation's task begin only where e says its bot
-// runs on an API key as the task is to begin.
+// WithEngines has an automation's task wait, as it is to begin, while e
+// says its bot was given a model key it has not started on.
 func WithEngines(e Engines) Option {
 	return func(s *service) { s.engines = e }
 }
@@ -365,7 +365,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
 	m.ByItself = d.Again == "" && (d.ByItself || d.Automation != "")
 	m.Marks, m.StatusOnly = d.Marks, d.StatusOnly
-	m.Wake = d.Wake
+	m.Wake, m.Woke = d.Wake, d.Woke
 	if m.Outside != "" {
 		m.Marks |= MarkOutside
 	}

@@ -23,12 +23,6 @@ type Meetings interface {
 	Meetings(ctx context.Context) ([]disk.Meeting, error)
 }
 
-// Unattended says whether a bot may be run with nobody having pressed
-// anything (ADR-0377). place.Client is it.
-type Unattended interface {
-	RunsUnattended(ctx context.Context, bot string) (bool, error)
-}
-
 // Chatter sends the chat that wakes a bot. message.Service is it.
 type Chatter interface {
 	Send(ctx context.Context, d message.Draft) (message.Message, error)
@@ -39,19 +33,20 @@ type Chatter interface {
 }
 
 // MeetingWakes wakes, while the app runs, each bot of this PC that a
-// meeting of the personal Cowork names when the meeting starts, by a
-// chat from the owner as an automation's firing is (ADR-0295), where
-// the bot's engine runs on an API key when it starts (ADR-0377). Only a
-// meeting the owner made and changed last wakes them, since no bot
-// wakes a bot (ADR-0321) and the chat speaks as the owner. A meeting
-// that started while the app was closed, or while the owner's stop
-// switch was on (ADR-0450 decision 23), wakes nobody late, and
-// nothing is kept of what was woken: the sweeps follow each other.
+// meeting of the personal Cowork names when the meeting starts,
+// whatever its engine signs in with (ADR-0450 decision 24). The wake is
+// garam's line in the bot's chat with its owner, a woken turn as one by
+// another bot is (decision 25). Only a meeting the owner made and
+// changed last, and that bears no mark, wakes them: any other is
+// outside content, which wakes nobody. A meeting that started while the
+// app was closed, or while the owner's stop switch was on (decision
+// 23), wakes nobody late, and nothing is kept of what was woken: the
+// sweeps follow each other.
 type MeetingWakes struct {
 	meetings     Meetings
 	chats        Chatter
 	participants bottool.Participants
-	runs         Unattended
+	barrier      WakeBarrier
 	now          func() time.Time
 	sleep        place.Sleep
 	since        time.Time
@@ -60,11 +55,12 @@ type MeetingWakes struct {
 // NewMeetingWakes returns the MeetingWakes over the personal Cowork's
 // pages, which wakes the meetings that start from now on.
 func NewMeetingWakes(
-	meetings Meetings, chats Chatter, participants bottool.Participants, runs Unattended,
+	meetings Meetings, chats Chatter, participants bottool.Participants, barrier WakeBarrier,
 	now func() time.Time, sleep place.Sleep,
 ) *MeetingWakes {
 	return &MeetingWakes{
-		meetings: meetings, chats: chats, participants: participants, runs: runs, now: now, sleep: sleep, since: now(),
+		meetings: meetings, chats: chats, participants: participants, barrier: barrier,
+		now: now, sleep: sleep, since: now(),
 	}
 }
 
@@ -78,8 +74,8 @@ func (m *MeetingWakes) Run(ctx context.Context, failed func(error)) {
 }
 
 // Sweep wakes whom each meeting that started since the last sweep
-// names. A bot whose sign-in cannot be read or whom a chat does not
-// reach is not woken, and the error is answered once the others are.
+// names. A bot whom a chat does not reach is not woken, and the error
+// is answered once the others are.
 func (m *MeetingWakes) Sweep(ctx context.Context) error {
 	now := m.now()
 	held, err := m.chats.StopSwitch(ctx)
@@ -136,20 +132,25 @@ func (m *MeetingWakes) bots(ctx context.Context) ([]string, error) {
 	return ids, nil
 }
 
-// wake chats to bot, as the owner, that mt starts, where it may run
-// with nobody having pressed anything.
+// wake tells bot, as garam, that mt starts. A bot registered with an
+// organization is not woken (ADR-0450 decision 6); one that runs
+// without isolation is, a meeting of the owner's being no outside
+// content (decision 8).
 func (m *MeetingWakes) wake(ctx context.Context, mt disk.Meeting, bot string) error {
-	runs, err := m.runs.RunsUnattended(ctx, bot)
-	if err != nil {
-		return fmt.Errorf("read the sign-in of %s: %w", bot, err)
+	barrier, err := m.barrier(ctx, bot)
+	if err != nil && !errors.Is(err, errWakeIsolationUnknown) {
+		return fmt.Errorf("read whether %s may be woken: %w", bot, err)
 	}
-	if !runs {
+	if barrier == WakeRegistered {
 		return nil
 	}
-	// A meeting a marked turn made starts with that turn's marks.
+	// A meeting a marked turn made bears that turn's marks.
 	marks, err := m.chats.ItemsMarked(ctx, []string{mt.ID})
 	if err != nil {
 		return fmt.Errorf("read the marks of a meeting: %w", err)
+	}
+	if marks.Outside() {
+		return nil
 	}
 	_, err = m.chats.Send(ctx, message.Draft{
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot,
@@ -157,6 +158,8 @@ func (m *MeetingWakes) wake(ctx context.Context, mt disk.Meeting, bot string) er
 		Body:     fmt.Sprintf("The meeting %q, Cowork node %s, starts now.", mt.Title, mt.ID),
 		ByItself: true,
 		Marks:    marks,
+		Wake:     true,
+		Woke:     &message.Woke{Meeting: mt.Title},
 	})
 	// The switch was turned on since the sweep read it.
 	if errors.Is(err, message.ErrStopped) {

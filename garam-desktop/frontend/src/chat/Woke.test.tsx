@@ -59,3 +59,9 @@ test("a wake counts task changes with messages", () => {
     ),
   ).toBeTruthy();
 });
+
+test("a meeting's wake says which meeting started", () => {
+  korean({ messages: 0, tasks: 0, names: null, meeting: "Standup" });
+
+  expect(screen.getByText("Standup 회의가 시작해 시작했습니다")).toBeTruthy();
+});

@@ -260,6 +260,8 @@ type Draft struct {
 	// Wake is that of the message sent again: what was asked in a woken
 	// turn is run again as one.
 	Wake bool `json:"-"`
+	// Woke is what a wake that no event made, a meeting's start, was for.
+	Woke *Woke `json:"-"`
 	// Again is the owner's chat to Recipient this one sends again: the
 	// new one takes that one's Body, Automation, Own and
 	// ForOrganization and replies to
@@ -406,10 +408,6 @@ const (
 	// ReasonWaitedTooLong is a request from outside that could not be
 	// done within a day.
 	ReasonWaitedTooLong = "waitedTooLong"
-	// ReasonAutomationOnLogin is an automation's task that was not run,
-	// as its bot came to run on a login before the task began. The hub
-	// names it, and no daemon.
-	ReasonAutomationOnLogin = "automationOnLogin"
 	// ReasonNotBegun is a task that was given to nobody: another device of
 	// the owner's asked for it, and the bot is one that those may not have
 	// at work now. The hub names it, and no daemon.

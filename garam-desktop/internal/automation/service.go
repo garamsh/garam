@@ -62,12 +62,12 @@ type Service interface {
 	// Remove forgets the automation id.
 	Remove(ctx context.Context, id string) error
 	// Fire chats each due automation's instruction to its bot as the
-	// owner, in a task marked as the automation's, where the bot's engine
-	// runs on an API key then; otherwise it sends nothing. A due time is
+	// owner, in a task marked as the automation's, whatever the bot's
+	// engine signs in with (ADR-0450 decision 24). A due time is
 	// recorded as claimed before it is sent, so it is sent once at most,
-	// and one that fails to send or is held is not sent again. One whose
-	// bot was given a model key and has not started on it stays due, and
-	// so does every one while the owner's stop switch is on.
+	// and one that fails to send is not sent again. One whose bot was
+	// given a model key and has not started on it stays due, and so does
+	// every one while the owner's stop switch is on.
 	Fire(ctx context.Context) error
 	// Permits says whether the task a firing of the automation id gave
 	// may call the tool named tool: what its allow list says, and
@@ -273,8 +273,10 @@ func sameSchedule(a, b *Schedule) bool {
 }
 
 // shown answers r with when it fires next as of now, and whether it is
-// held because its bot does not run on an API key. A sign-in that
-// cannot be read holds it too, and a held one has no next firing.
+// held: a webhook's where its bot does not run on an API key, a
+// schedule's where its bot has yet to start on the key it was given. A
+// sign-in that cannot be read holds either, and a held one has no next
+// firing.
 func (s *service) shown(ctx context.Context, r Resource) Resource {
 	r.Status.NextAt, r.Status.Held, r.Status.Unchecked = nil, false, false
 	r.Status.Restart, r.Status.CheckKey = false, false
@@ -283,6 +285,9 @@ func (s *service) shown(ctx context.Context, r Resource) Resource {
 		r.Status.Held, r.Status.Unchecked = err != nil || !runs, err != nil
 		if err == nil && !runs {
 			given, err := s.engines.GivenKey(ctx, r.Spec.Bot)
+			// A schedule fires a bot that signs in without a key too
+			// (ADR-0450 decision 24); a webhook's request does not.
+			r.Status.Held = r.Spec.Schedule == nil || err != nil || given
 			works := false
 			if err == nil && given {
 				works, err = s.engines.KeyWorks(ctx, r.Spec.Bot)

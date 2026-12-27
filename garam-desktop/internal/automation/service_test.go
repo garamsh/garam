@@ -69,6 +69,8 @@ type engines struct {
 	apiKey map[string]bool
 	given  map[string]bool
 	broken bool
+	// givenLater gives the key just after it was first asked about.
+	givenLater bool
 	// lacks are the bots whose model their key does not allow.
 	lacks map[string]bool
 	err   error
@@ -81,7 +83,11 @@ func (e *engines) LacksModel(_ context.Context, bot string) (bool, error) {
 func (e *engines) KeyWorks(context.Context, string) (bool, error) { return !e.broken, nil }
 
 func (e *engines) GivenKey(_ context.Context, bot string) (bool, error) {
-	return e.given[bot], nil
+	given := e.given[bot]
+	if e.givenLater {
+		e.givenLater, e.given = false, map[string]bool{bot: true}
+	}
+	return given, nil
 }
 
 func (e *engines) RunsUnattended(_ context.Context, bot string) (bool, error) {
@@ -603,35 +609,22 @@ func TestAFileThatIsNoAutomationIsListedAndNotFired(t *testing.T) {
 	}
 }
 
-// An automation runs only a bot whose engine runs on an API key when it
-// fires: a held one sends nothing, stays on, says so, and is judged by
-// the bot's sign-in at its next run (ADR-0377).
-func TestFireHoldsABotThatDoesNotRunOnAnAPIKey(t *testing.T) {
+// An automation runs a bot that signs in with a login as it runs one on
+// an API key, and is not shown as held (ADR-0450 decision 24).
+func TestFireRunsABotOnALogin(t *testing.T) {
 	h := newHub(t)
 	h.engines.apiKey["mira"] = false
 	a := h.create(automation.Schedule{Every: automation.EveryMinutes, Interval: 15})
 
-	if sent := h.fireAt(start.Add(16 * time.Minute)); sent != 0 {
-		t.Fatalf("a held automation sent %d", sent)
-	}
 	got, err := h.Get(context.Background(), a.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Spec.On || !got.Status.Held || got.Status.Unchecked || got.Status.LastFiredAt != nil {
-		t.Fatalf("on %v, held %v, unchecked %v, last fired %v",
-			got.Spec.On, got.Status.Held, got.Status.Unchecked, got.Status.LastFiredAt)
+	if got.Status.Held || got.Status.NextAt == nil {
+		t.Fatalf("held %v, next %v", got.Status.Held, got.Status.NextAt)
 	}
-	if got.Status.NextAt != nil {
-		t.Fatalf("a held automation says it fires next at %v", got.Status.NextAt)
-	}
-
-	h.engines.apiKey["mira"] = true
-	if sent := h.fireAt(start.Add(20 * time.Minute)); sent != 0 {
-		t.Fatalf("the due time passed while held was sent late: %d", sent)
-	}
-	if sent := h.fireAt(start.Add(31 * time.Minute)); sent != 1 {
-		t.Fatalf("an API key bot's due time sent %d", sent)
+	if sent := h.fireAt(start.Add(16 * time.Minute)); sent != 1 {
+		t.Fatalf("a bot on a login was sent %d", sent)
 	}
 	got, err = h.Get(context.Background(), a.ID)
 	if err != nil {
@@ -639,6 +632,19 @@ func TestFireHoldsABotThatDoesNotRunOnAnAPIKey(t *testing.T) {
 	}
 	if got.Status.Held || got.Status.LastFiredAt == nil {
 		t.Fatalf("held %v, last fired %v", got.Status.Held, got.Status.LastFiredAt)
+	}
+}
+
+// A key given as a firing is under way keeps it from the login the key
+// takes the place of.
+func TestFire_SendsNothingToABotGivenAKeyAsItFires(t *testing.T) {
+	h := newHub(t)
+	h.engines.apiKey["mira"] = false
+	h.create(automation.Schedule{Every: automation.EveryMinutes, Interval: 15})
+	h.engines.givenLater = true
+
+	if sent := h.fireAt(start.Add(16 * time.Minute)); sent != 0 {
+		t.Fatalf("sent %d", sent)
 	}
 }
 

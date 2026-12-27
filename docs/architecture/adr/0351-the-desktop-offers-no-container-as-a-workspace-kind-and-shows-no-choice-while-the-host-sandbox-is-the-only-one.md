@@ -1,6 +1,8 @@
 # ADR 0351: The desktop offers no container as a workspace kind and shows no choice while the host sandbox is the only one
 
-> Status: accepted
+> Status: accepted; amended by
+> [ADR-0451](./0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
+> (a bot's isolation is a choice the page shows), not built
 > Date: 2026-12-20
 
 Drafted for #3161, which carries the cleanup of decisions that outlived

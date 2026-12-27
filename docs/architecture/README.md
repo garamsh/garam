@@ -1841,8 +1841,8 @@ ADRs:
   microVM is a choice, the daemon holds the default and each bot can
   override it, and an unsandboxed host only in developer mode; amends
   bot ADRs 0034, 0039, 0055 and 0056 and ADR-0219; decision 2
-  superseded in its container choice by 0351; accepted, not yet
-  built
+  superseded in its container choice by 0351, decision 4 by 0451;
+  accepted, not yet built
 - [0221](./adr/0221-a-documents-html-is-kept-to-an-allowlist-in-the-core-and-shown-in-a-frame-sandboxed-of-everything.md)
   — a document's `md` is rendered and its HTML kept to an allowlist in
   the desktop core (goldmark, bluemonday: no script, handler, sheet,
@@ -2676,7 +2676,7 @@ ADRs:
   — the desktop's workspace kinds are the host sandbox alone, the
   choosing device stays and the page shows no choice while one kind is
   all there is; supersedes 0220 decision 2 in its container choice;
-  accepted (#3161)
+  amended by 0451; accepted (#3161)
 - [0352](./adr/0352-the-grn-service-for-a-sandbox-executor-is-sandbox-and-its-cedar-types-are-sandbox-caller-and-sandbox-sandbox.md)
   — the GRN service of a sandbox executor is `sandbox` and its Cedar
   types are `Sandbox::Caller` and `Sandbox::Sandbox`, its actions
@@ -2953,7 +2953,7 @@ ADRs:
   is kept seven days; a PC keeps its bots' switches and garam an
   organization's; the desktop's allows of connectors and secrets move
   beside them, and messages between a PC's bots need none; amends 0227,
-  0321 and 0365 in part; accepted, not built
+  0321 and 0365 in part; amended by 0451; accepted, not built
 - [0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
   — an organization keeps a seat with a job, an address, teams and
   instructions, that it asks a member to fill or a member applies for;
@@ -2963,8 +2963,8 @@ ADRs:
   owner's own; a PC signs in to an engine once, in a login folder its
   bots share while each has its own engine folder; no server's answer
   deletes a bot; every bot shows its AI and where it runs; supersedes
-  0335 and 0251 in part, amends 0295; accepted, the seats in the
-  contract and not served
+  0335 and 0251 in part, amends 0295; amended by 0451; accepted, the
+  seats in the contract and not served
 - [0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — garam updates inside the app: each bot's workspace is run by a
   runner in a unit of its own that a new daemon takes over, versions lie
@@ -3240,4 +3240,22 @@ ADRs:
   turns it on; a wake by outside content is restricted, and what it, or
   a turn that read it, sends is marked; limits, waits and one stop
   switch; a subscription bot is woken too, but by no webhook;
-  supersedes 0321 and 0377 in part, amends 0320 and 0446; accepted, not built
+  supersedes 0321 and 0377 in part, amends 0320 and 0446; amended by
+  0451; accepted, not built
+- [0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
+  — a personal bot has a setting, isolated or not; the owner alone turns
+  isolation off, in the app at that PC and with the system's password,
+  and root keeps the entry; such a bot reaches all the person can, other
+  bots' folders and the keyring among it; no outside content wakes it,
+  and only bots the owner chose may ask it; no bot in an organization
+  runs so, and no seat's bot beside one unless its organization allowed
+  that PC; developer mode goes; supersedes 0220 decision 4, amends 0351,
+  0393, 0394 and 0450; accepted, not built
+- [0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)
+  — a sandboxed bot has logins of its own, never a copy of the owner's,
+  and reaches a private network by passages: one name in the sandbox and
+  one address and port outside, held by a program of garam's with the
+  tunnel's key; `kubectl` runs as it is with a token of one hour; a turn
+  garam started opens only what its rule names; the first step, a
+  cluster by a tunnel the PC has, is what is built now; adds to 0220,
+  0324 and 0366; accepted, not built

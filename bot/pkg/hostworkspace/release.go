@@ -37,9 +37,11 @@ func (r release) command(argv []string) []string {
 	return argv
 }
 
-// of is b with the guest helper of the release.
+// of is b with the guest helper of the release. Whether one of a version before knows --key-calls is not known,
+// and it ends at a flag it does not know, so it is given none.
 func (b bubblewrap) of(r release) bubblewrap {
 	b.helper = r.file(b.helper)
+	b.before = r.dir != ""
 
 	return b
 }

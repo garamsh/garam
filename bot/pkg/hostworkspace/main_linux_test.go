@@ -45,6 +45,12 @@ func TestMain(m *testing.M) {
 			os.Exit(egressGet(os.Args[2]))
 		case "unix-connect":
 			os.Exit(unixConnect(os.Args[2]))
+		case "key-calls":
+			os.Exit(keyCalls())
+		case "hold-session":
+			os.Exit(holdSession(os.Args[2:]))
+		case "session-keys", "--seccomp":
+			os.Exit(sessionKeys())
 		}
 	}
 	os.Exit(m.Run())

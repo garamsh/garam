@@ -5,7 +5,8 @@
 // interface but loopback. It brings loopback up, lets an unprivileged process bind a port below
 // 1024 in that namespace, as a container's does, has the kernel follow no link in the login folder the
 // workspace shares with others, and replaces itself with the bubblewrap that builds
-// the workspace's mounts and maps the daemon's account back as its only user.
+// the workspace's mounts, maps the daemon's account back as its only user and refuses the workspace the
+// kernel's key calls.
 //
 // "serve" runs inside that bubblewrap. It confines itself with Landlock, so that it and everything it
 // starts write under the workspace's own folders alone, starts the workspace's entrypoint, and serves

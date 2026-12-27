@@ -499,6 +499,7 @@ func (s *service) place(
 		return err
 	}
 	m.Chain, m.Depth = running.Message.Chain, running.Message.Depth+1
+	m.Turn = running.Message.ID
 	m.Marks |= running.Sends()
 	return s.answersWake(ctx, m, running.Message)
 }

@@ -430,15 +430,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
   a minute at most, and answers the status, the headers and at most
   128 KiB of the body with the value cut out, raw or URL-escaped,
   wherever the site echoed it.
-- `internal/siteaddress/` holds, for each name the owner's HTTP secrets
-  and the services of this PC's settings go to, the addresses inside a
-  network that the owner confirmed
-  ([ADR-0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)).
+- `internal/siteaddress/` holds, for each name the owner's HTTP secrets,
+  the services of this PC's settings and the model keys go to, the
+  addresses inside a network that the owner confirmed
+  ([ADR-0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md),
+  [ADR-0454](./adr/0454-the-egress-gateway-is-given-the-addresses-the-owner-confirmed-for-each-name-and-for-the-host-of-a-model-key.md)).
   `hub.db` keeps them by host in `site_addresses` (migration 0086), with
   those the name answers now that wait, and those no one can confirm.
   `Look` looks every name up, takes what they answer as confirmed the
-  first time of all, and forgets a name in use no more; the app calls it
-  before it first brings the gateway in step, then as long as it runs.
+  first time of all, for the model keys by themselves (migration 0087),
+  and forgets a name in use no more; the app calls it before it first
+  brings the gateway in step. `LookAgain`, each minute and as the
+  gateway's records name an address it refused, looks up the names that
+  wait, those that have not answered since the start and those refused.
   A look-up that began before what is kept, by the owner's confirmation
   or a newer look-up, changes nothing. Under one site `*.` at most eight
   names wait for the owner; a request to another is refused and the name
@@ -447,13 +451,13 @@ The app around them is [desktop-app.md](./desktop-app.md).
   and carries what `secret.Send` sends over a transport that asks no
   proxy and keeps no connection. It tries the allowed addresses 300 ms
   apart, side by side. `app.SiteAddresses` has the gateway's table set
-  again after each change, and at the next look-up where the gateway did
-  not take it or a site's addresses could not be read.
-  `app.SecretService` binds listing,
-  checking and confirming to the page, which asks where a secret is
-  added, its sites are changed and its use is granted, and shows what
-  waits in the Inbox and on the secrets' screen. A name that answers
-  none but addresses no one can confirm shows on that screen alone.
+  again after each change of what is confirmed, and at the next look-up
+  where the gateway did not take it or a site's addresses could not be
+  read. `app.SecretService` binds listing, checking and confirming to
+  the page, which asks where a secret is added, its sites are changed
+  and its use is granted, and shows what waits in the Inbox and on the
+  secrets' screen. A name that answers none but addresses no one can
+  confirm shows on that screen alone.
 - The app runs no mvmd setup at its start: no `mvmctl`, no `pkexec`
   for mvmd and no record of one in `hub.db`
   ([ADR-0349](./adr/0349-the-desktop-runs-no-mvmd-setup-at-its-start-and-asks-the-owner-for-no-admin-rights-there.md),
@@ -498,14 +502,16 @@ The app around them is [desktop-app.md](./desktop-app.md).
   settings changed. Settings that name another resource or none leave the
   bots' copy out as a value that is gone.
   A workspace's `internal` list holds each site of the owner's HTTP
-  secrets and of the services this PC's settings name whose addresses
-  inside a network the owner confirmed, and none of which waits
-  (ADR-0449), as `<host>:<port>`, 443 where the site has none. The
-  gateway reaches those on the owner's own network too, and every other
-  destination at a public address alone, whatever the table says. A site
-  written `*.` is not listed, nor is a host an organization's app
-  connection or a model key names, and loopback and the PC's own
-  addresses stay closed to a listed one too
+  secrets and of the services this PC's settings name, as
+  `<host>:<port>`, 443 where the site has none, and `internalAddresses`
+  the addresses the owner confirmed for each (ADR-0454). A model key has
+  those of its host in `addresses`. A list is never left out, since the
+  gateway takes any address then: one with none is empty. The gateway
+  reaches these at a listed address too, and every other destination at
+  a public address alone, whatever the table says. A site written `*.`
+  is not listed, nor is a host an organization's app connection names,
+  and loopback and the PC's own addresses stay closed to a listed one
+  too
   ([ADR-0442](./adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)
   decision 13).
   The app starts the gateway with `--fake-ip-range 198.18.0.0/15`, since
@@ -1852,6 +1858,9 @@ signs.
 - [ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
   — accepted, not built: one bot without isolation, who may turn it on
   and ask it, and the end of developer mode
+- [ADR-0454](./adr/0454-the-egress-gateway-is-given-the-addresses-the-owner-confirmed-for-each-name-and-for-the-host-of-a-model-key.md)
+  — the gateway is given the addresses the owner confirmed for each
+  name, and for the host of a model key
 - [ADR-0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
   — a name a bot's secret or service goes to is reached inside a network
   only at the addresses the owner confirmed

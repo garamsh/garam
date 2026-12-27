@@ -179,7 +179,7 @@ func (r *Runner) CutsWork(ctx context.Context) bool {
 	r.mu.Lock()
 	kept := r.kept
 	r.mu.Unlock()
-	return !kept && !grantsOnly(r.dir, nothing)
+	return !kept && !holdsOnly(r.dir, grantedFile, nothing)
 }
 
 // hold stays with the keeper until ctx ends, and starts it again where

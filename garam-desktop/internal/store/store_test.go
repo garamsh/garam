@@ -901,13 +901,13 @@ func TestOpen_BeginsTheSitesAddressesWithTheSecretsThereWere(t *testing.T) {
 	assert.Empty(t, names)
 	begun, err := repository.Begun(t.Context())
 	require.NoError(t, err)
-	assert.False(t, begun)
+	assert.Empty(t, begun)
 
 	address := netip.MustParseAddr("10.1.0.5")
-	addresses := siteaddress.NewService(repository, func(ctx context.Context) ([]string, error) {
+	addresses := siteaddress.NewService(repository, func(ctx context.Context) (map[siteaddress.Use][]string, error) {
 		var site string
 		err := db.QueryRowContext(ctx, "SELECT site FROM secret_sites WHERE secret = 'nas'").Scan(&site)
-		return []string{site}, err
+		return map[siteaddress.Use][]string{siteaddress.UseSites: {site}}, err
 	}, siteaddress.WithNetwork(), siteaddress.WithResolver(func(context.Context, string, string) ([]netip.Addr, error) {
 		return []netip.Addr{address}, nil
 	}))
@@ -915,4 +915,44 @@ func TestOpen_BeginsTheSitesAddressesWithTheSecretsThereWere(t *testing.T) {
 	names, err = addresses.List(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []siteaddress.Name{{Host: "nas.example", Confirmed: []netip.Addr{address}, Taken: true}}, names)
+}
+
+// A hub that took its sites before has its model keys to take yet
+// (ADR-0454).
+func TestOpen_LeavesTheModelKeysAddressesToTake(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0087_model_addresses.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO site_addresses_begun (id) VALUES (1)`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO site_addresses (host, address, state) VALUES ('nas.example', '10.1.0.5', 'confirmed')`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	repository := siteaddresssqlite.New(db)
+	begun, err := repository.Begun(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []siteaddress.Use{siteaddress.UseSites}, begun)
+	kept, err := repository.Get(t.Context(), "nas.example")
+	require.NoError(t, err)
+	assert.Equal(t, []netip.Addr{netip.MustParseAddr("10.1.0.5")}, kept.Confirmed)
+	require.NoError(t, repository.Begin(t.Context()))
+	begun, err = repository.Begun(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, begun, 2)
 }

@@ -3,12 +3,15 @@ package egress_test
 import (
 	"bufio"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,15 +35,16 @@ const envNetwork = "GARAM_TEST_OWN_NETWORK"
 const ownNetwork = `ip link set lo up && ip route add local 10.9.0.0/24 dev lo && ip route add local 198.18.0.0/24 dev lo && mount --bind "$1" /etc/hosts &&
 	exec "$2" -test.run='^TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt$' -test.v`
 
-const names = `10.9.0.5 written.example standard.example under.wild.example service.example connection.example other.example moved.example moved.service.example
+const names = `10.9.0.5 unread.example written.example standard.example under.wild.example service.example connection.example other.example first.example model.example
+10.9.0.6 moved.example moved.service.example moved.model.example
 127.0.0.1 loop.example
-198.18.0.5 vpn.wild.example vpn.connection.example vpn.unnamed.example
+198.18.0.5 vpn.wild.example vpn.connection.example vpn.unnamed.example vpn.model.example
 `
 
-// The gateway reaches a private address for a site the owner named
-// exactly and confirmed the address of, and for nothing else that
-// resolves to one. An address a VPN
-// answers instead of a public one is reached for any name the bot has.
+// The gateway reaches a private address the owner confirmed for a site
+// they named exactly or for a model API, and no other private one. An
+// address a VPN answers instead of a public one is reached for any name
+// the bot has.
 func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 	program := os.Getenv(envNetwork)
 	if program == "" {
@@ -59,7 +63,7 @@ func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 		return
 	}
 	var reached atomic.Int32
-	for _, at := range []string{"10.9.0.5:443", "10.9.0.5:8443", "127.0.0.1:8443", "198.18.0.5:8443"} {
+	for _, at := range []string{"10.9.0.5:443", "10.9.0.5:8443", "10.9.0.6:443", "10.9.0.6:8443", "198.18.0.5:443", "127.0.0.1:8443", "198.18.0.5:8443"} {
 		l, err := net.Listen("tcp", at)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = l.Close() })
@@ -77,22 +81,45 @@ func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 	dir := gatewayDir(t)
 	runIn(t, program, dir)
 	var mu sync.Mutex
-	waiting := map[string]bool{"moved.example": true, "moved.service.example": true}
-	g := egress.New(dir, func(_ context.Context, host string) (bool, error) {
+	at := map[string]string{
+		"written.example": "10.9.0.5", "standard.example": "10.9.0.5", "service.example": "10.9.0.5", "other.example": "10.9.0.5",
+		"model.example": "10.9.0.5", "loop.example": "127.0.0.1",
+		"moved.example": "10.9.0.5", "moved.service.example": "10.9.0.5", "moved.model.example": "10.9.0.5",
+	}
+	g := egress.New(dir, func(_ context.Context, host string) ([]netip.Addr, error) {
 		mu.Lock()
 		defer mu.Unlock()
-		return !waiting[host], nil
+		if host == "unread.example" {
+			return addresses("10.9.0.5"), errors.New("not read")
+		}
+		if at[host] == "" {
+			return nil, nil
+		}
+		return addresses(at[host]), nil
 	})
+	model := func(host string) secret.Copy {
+		key := modelKey("ann")
+		key.Binding.Secret, key.Binding.Sites = host, []string{host}
+		key.Binding.Gateway, key.Binding.Placeholder = secret.GatewayName(host, "ann"), secret.StandIn(host, "ann")
+		return key
+	}
 	require.NoError(t, g.SetApps(t.Context(), []egress.App{
 		{Bot: "ann", Registration: "R", Organization: "acme", Connection: "codehub", Hosts: []string{"service.example:8443", "moved.service.example:8443"}, OwnersHosts: true},
 		{Bot: "ann", Registration: "R", Organization: "acme", Connection: "mail", Hosts: []string{"connection.example:8443", "vpn.connection.example:8443"}},
 	}))
 	setAll(t, g, []secret.Copy{
-		httpSecret("written", "ann", "written.example:8443", "standard.example", "moved.example:8443"),
+		httpSecret("written", "ann", "written.example:8443", "standard.example", "moved.example:8443", "first.example:8443", "unread.example:8443"),
 		httpSecret("wild", "ann", "*.wild.example:8443"),
 		httpSecret("loop", "ann", "loop.example:8443"),
 		httpSecret("other", "bob", "other.example:8443"),
+		model("model.example"), model("moved.model.example"), model("vpn.model.example"),
 	})
+	reaches := func(host string) bool {
+		before, key := reached.Load(), model(host)
+		status, said := ask(t, dir, "ann", key.Binding.Gateway, key.Binding.Placeholder)
+		assert.Equal(t, http.StatusBadGateway, status, "%s: %s", host, said)
+		return reached.Load() > before
+	}
 
 	// A site the gateway may not go to is refused, and is not reached.
 	goes := func(bot, site string) bool {
@@ -113,8 +140,10 @@ func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 		"connection.example:8443": false,
 		"loop.example:8443":       false,
 
+		"first.example:8443":         false,
 		"moved.example:8443":         false,
 		"moved.service.example:8443": false,
+		"unread.example:8443":        false,
 
 		"vpn.wild.example:8443":       true,
 		"vpn.connection.example:8443": true,
@@ -124,9 +153,16 @@ func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 	}
 	assert.True(t, goes("bob", "other.example:8443"))
 	assert.False(t, goes("bob", "written.example:8443"), "another bot's")
+	for host, want := range map[string]bool{"model.example": true, "moved.model.example": false, "vpn.model.example": true} {
+		assert.Equal(t, want, reaches(host), host)
+	}
+	page, err := g.Usage(t.Context(), dir, "", 0)
+	require.NoError(t, err)
+	refused := slices.Compact(slices.Sorted(slices.Values(page.Refused)))
+	assert.Equal(t, []string{"first.example", "moved.example", "moved.model.example", "moved.service.example", "unread.example"}, refused)
 
 	mu.Lock()
-	waiting = map[string]bool{"written.example": true, "service.example": true}
+	at = map[string]string{"moved.example": "10.9.0.6", "moved.service.example": "10.9.0.6", "moved.model.example": "10.9.0.6"}
 	mu.Unlock()
 	require.NoError(t, g.Again(t.Context()))
 	for site, want := range map[string]bool{
@@ -137,6 +173,16 @@ func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 	} {
 		assert.Equal(t, want, goes("ann", site), "%s, once the owner answered", site)
 	}
+	assert.True(t, reaches("moved.model.example"))
+	assert.False(t, reaches("model.example"))
+}
+
+func addresses(texts ...string) []netip.Addr {
+	all := make([]netip.Addr, 0, len(texts))
+	for _, a := range texts {
+		all = append(all, netip.MustParseAddr(a))
+	}
+	return all
 }
 
 // connect asks bot's proxy socket for a way to site, and answers the

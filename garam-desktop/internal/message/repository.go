@@ -237,11 +237,25 @@ type Repository interface {
 	// WakeFailures answers how many wakes of bot failed in a row, and
 	// when the last of them ended.
 	WakeFailures(ctx context.Context, bot string) (int, time.Time, error)
+	// Unended says whether a task of a message of the automation's is
+	// pending or given.
+	Unended(ctx context.Context, automation string) (bool, error)
 	// ForgetWakes drops what is kept of waking a bot that is gone.
 	ForgetWakes(ctx context.Context, bot string) error
 	// WakeEvents answers what waits to be announced to a bot with no
 	// task, the oldest first.
-	WakeEvents(ctx context.Context) ([]WakeEvent, error)
+	// A wait is listed once now has reached its time.
+	WakeEvents(ctx context.Context, now time.Time) ([]WakeEvent, error)
+	// AddWait keeps a wait, Waits lists those of bot not yet announced,
+	// and CancelWait drops one of them, saying whether there was one.
+	AddWait(ctx context.Context, e WakeEvent) error
+	Waits(ctx context.Context, bot string) ([]Wait, error)
+	CancelWait(ctx context.Context, bot, id string) (bool, error)
+	// Watches lists the watched waits not ended by now, Watching keeps
+	// what reads one, and EndWatch ends one and makes it due.
+	Watches(ctx context.Context, now time.Time) ([]Watch, error)
+	Watching(ctx context.Context, id, data string, seen time.Time) error
+	EndWatch(ctx context.Context, id, how string, now time.Time) error
 	// DropWakeEvents forgets events that wake nobody.
 	DropWakeEvents(ctx context.Context, ids []int64) error
 	// AddWake keeps the wake m with its task, as the announcement of
@@ -260,6 +274,8 @@ type Repository interface {
 	Limit(ctx context.Context, bot string, kind LimitKind, held bool, now time.Time) error
 	// ClaimLimited answers the holds the owner has not been told of.
 	ClaimLimited(ctx context.Context, now time.Time) ([]Limited, error)
+	// ClaimUntold answers once each message Add kept as Untold.
+	ClaimUntold(ctx context.Context) ([]Unwoken, error)
 	// Unqueue ends a letter's waiting for the hour and leaves it held,
 	// counted in the hour of at.
 	Unqueue(ctx context.Context, id string, at time.Time) error

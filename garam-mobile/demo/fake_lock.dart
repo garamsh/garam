@@ -16,6 +16,11 @@ class FakeLock with ChangeNotifier implements LockPort {
   /// What was asked, so a test reads it; each says [demoMarker].
   final asked = <String>[];
 
+  bool concealed = false;
+
+  @override
+  Future<void> conceal(bool value) async => concealed = value;
+
   @override
   Future<bool> hasScreenLock() async => screenLock;
 

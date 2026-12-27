@@ -203,7 +203,9 @@ func (s *service) send(ctx context.Context, d device, to format.Hash, head forma
 	if err != nil {
 		return err
 	}
-	return s.relay.Send(ctx, sealed)
+	// A push says one fixed sentence and nothing of the word (Section
+	// 10.9).
+	return s.relay.Send(ctx, sealed, word.Name == format.SayNews && device.Kind == format.KindPhone)
 }
 
 // erase tells a device what it is to delete, under a new number, until
@@ -259,6 +261,38 @@ func (s *service) eraseAll(ctx context.Context, d device) error {
 			if err := s.flush(ctx, d, id); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// tellPhones gives each phone of the list a kept news and has it woken
+// (Section 10.9).
+func (s *service) tellPhones(ctx context.Context, d device, news format.NewsData) error {
+	return s.tell(ctx, d, news, nil)
+}
+
+// tell is tellPhones that also records, in one change with the words,
+// that the browser met a limit, where met is one. Sending comes after:
+// a phone that is not sent to now is given the word later, as any kept
+// one is.
+func (s *service) tell(ctx context.Context, d device, news format.NewsData, met *format.Hash) error {
+	data, err := json.Marshal(news)
+	if err != nil {
+		return err
+	}
+	words := map[format.Hash]Queued{}
+	for _, id := range d.list.Devices() {
+		if phone, ok := d.list.Reachable(id); ok && phone.Kind == format.KindPhone && id != d.Device {
+			words[id] = Queued{ID: format.NewRandomID(), Name: format.SayNews, Data: data}
+		}
+	}
+	if err := s.repository.Tell(ctx, d.Folder, words, met, news.At); err != nil {
+		return err
+	}
+	for id := range words {
+		if err := s.flush(ctx, d, id); err != nil {
+			s.log.WarnContext(ctx, "a news waits here for a phone", "to", id, "err", err)
 		}
 	}
 	return nil

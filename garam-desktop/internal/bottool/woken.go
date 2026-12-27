@@ -27,6 +27,7 @@ var wokenTargets = map[string][]string{
 	ListContacts: nil, hubtool.FindContacts: nil,
 	ListConnectors: nil, AskForConnector: nil, AskOwner: nil, hubtool.AskInChat: nil, ApplyForSeat: nil,
 	ListSecrets: nil, SendWithSecret: nil,
+	MakeWait: nil, ListWaits: nil, CancelWait: nil,
 	hubtool.FindSkills: nil, hubtool.ListSkills: nil, hubtool.ReadSkill: nil,
 
 	ListDocuments: nil, ReadDocument: nil, ListSuggestions: nil, ReadDraft: nil, ListVersions: nil,

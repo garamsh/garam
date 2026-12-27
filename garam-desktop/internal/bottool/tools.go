@@ -50,6 +50,9 @@ const (
 	PlaceOrder       = "place_order"
 	ListOrders       = "list_orders"
 	ReadOrder        = "read_order"
+	MakeWait         = "make_wait"
+	ListWaits        = "list_waits"
+	CancelWait       = "cancel_wait"
 )
 
 var tools = slices.Concat(served(hubtool.MessageTools()), served(hubtool.ContactTools()), served(hubtool.SkillTools()), []Tool{
@@ -62,7 +65,7 @@ var tools = slices.Concat(served(hubtool.MessageTools()), served(hubtool.Contact
 	askTool,
 	servedOne(hubtool.FindSkillsTool()),
 	applyTool,
-}, secretTools[:], documentTools[:], served(hubtool.CoworkTools()), served(hubtool.CommentTools()), served(tasktool.Tools()), []Tool{workTool})
+}, secretTools[:], documentTools[:], served(hubtool.CoworkTools()), served(hubtool.CommentTools()), served(tasktool.Tools()), waitTools[:], []Tool{workTool})
 
 // workTool is hubtool.NameWork as the hub serves it.
 var workTool = Tool{
@@ -250,6 +253,12 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		value, err = s.askForConnector(ctx, c)
 	case ApplyForSeat:
 		value, err = s.applyForSeat(ctx, c)
+	case MakeWait:
+		value, err = s.makeWait(ctx, c)
+	case ListWaits:
+		value, err = s.listWaits(ctx, c)
+	case CancelWait:
+		value, err = s.cancelWait(ctx, c)
 	case ListSecrets:
 		value, err = s.listSecrets(ctx, c)
 	case SendWithSecret:

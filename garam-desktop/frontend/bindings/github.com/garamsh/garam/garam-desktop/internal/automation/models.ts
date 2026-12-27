@@ -148,14 +148,15 @@ export interface Status {
     "error": string;
 
     /**
-     * Held says it is on and sends nothing, its bot not running on an
-     * API key (ADR-0377). The hub answers it and keeps none.
+     * Held says it is on and sends nothing: a webhook's bot does not run
+     * on an API key (ADR-0377), or a schedule's has yet to start on the
+     * key it was given. The hub answers it and keeps none.
      */
     "held": boolean;
 
     /**
      * Unchecked says it is held because how its bot signs in could not
-     * be read, not because the bot does not run on an API key.
+     * be read, for no other reason.
      */
     "unchecked": boolean;
 

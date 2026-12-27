@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -178,6 +179,8 @@ type hub struct {
 	login    atomic.Bool
 	db       *sql.DB
 	people   participant.Service
+	// wakes says the bots are woken.
+	wakes atomic.Bool
 }
 
 func newHub(t *testing.T) *hub {
@@ -221,6 +224,7 @@ func (h *hub) start() {
 	bots := daemonBots{Bots: messagedaemon.New(place.New(nil)), given: &h.given, login: &h.login}
 	cards := asksqlite.New(h.db)
 	h.messages = message.NewService(kept, h.people, h.granted, bots, time.Now, message.WithEngines(bots),
+		message.WithWaking(func(context.Context, string) (bool, error) { return h.wakes.Load(), nil }),
 		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) { return ask.HasOpen(ctx, cards, bot) }))
 	h.Service = ask.NewService(cards, h.messages, h.granted, h.world, time.Now)
 }
@@ -499,6 +503,37 @@ func TestContact_APickApprovesNoSend(t *testing.T) {
 	assert.Equal(t, []card.Fact{{Name: card.FactName, Value: "Noor"}, {Name: ask.FactText, Value: "the whole text"},
 		{Name: ask.FactScope, Value: string(ask.ScopeRecipient)}}, send.Facts)
 	assert.Len(t, mustHeld(t, h), 1, "nothing goes until it is pressed")
+}
+
+func TestSend_ALetterApprovedOnItsCardWakesTheRecipientOnce(t *testing.T) {
+	h := newHub(t)
+	h.wakes.Store(true)
+	turn := h.turn(t, "send it", true)
+	held := h.mail(t, turn, "hello")
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	h.end(t, turn)
+	wakes := func() (all []message.Entry) {
+		chat, err := h.messages.Conversation(t.Context(), participant.OwnerID, "noor")
+		require.NoError(t, err)
+		for _, e := range chat {
+			if strings.HasPrefix(e.Body, "[From garam, not the owner]") {
+				all = append(all, e)
+			}
+		}
+		return all
+	}
+	h.deliver(t)
+	require.Empty(t, wakes(), "a held letter wakes nobody")
+
+	require.NoError(t, h.press(t, h.only(t), card.AllowOnce))
+	h.deliver(t)
+
+	require.Len(t, wakes(), 1)
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("noor", wakes()[0].ID, v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	h.deliver(t)
+	assert.Len(t, wakes(), 1)
 }
 
 func TestSend_PressingDoesWhatApprovingElsewhereDoes(t *testing.T) {

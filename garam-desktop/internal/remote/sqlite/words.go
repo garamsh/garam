@@ -52,12 +52,12 @@ func (r *Repository) Peer(ctx context.Context, folder string, id format.Hash) (r
 	p := remote.Peer{Oldest: 1}
 	err := r.db.QueryRowContext(ctx, "SELECT through, known, live, latest, received, kept, "+
 		"coalesce((SELECT min(number) FROM remote_outbox o WHERE o.folder = p.folder AND o.device = p.device), kept + 1), "+
-		"asked_at, opened_at, void, erase, "+
+		"asked_at, opened_at, void, limited_at, erase, "+
 		"EXISTS (SELECT 1 FROM remote_erases e WHERE e.folder = p.folder AND e.device = p.device AND e.number = 0) OR "+
 		"EXISTS (SELECT 1 FROM remote_said s WHERE s.device = p.device AND s.state = 'undelivered' AND s.erase = 0) "+
 		"FROM remote_peers p WHERE folder = ? AND device = ?", folder, id[:]).
 		Scan(&p.Marks.Through, &p.Marks.Known, &p.Marks.Live, &p.Marks.Latest, &p.Marks.Received, &p.Kept,
-			&p.Oldest, &p.AskedAt, &p.OpenedAt, &p.Void, &p.Erase, &p.Unsaid)
+			&p.Oldest, &p.AskedAt, &p.OpenedAt, &p.Void, &p.LimitedAt, &p.Erase, &p.Unsaid)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
 	}
@@ -180,6 +180,25 @@ func (r *Repository) Queue(ctx context.Context, folder string, to format.Hash, w
 			return err
 		}
 		return queue(ctx, tx, folder, to, word)
+	})
+}
+
+// Tell implements remote.Repository.
+func (r *Repository) Tell(ctx context.Context, folder string, words map[format.Hash]remote.Queued, met *format.Hash, now int64) error {
+	return r.within(ctx, "keep a news for the phones", func(tx *sql.Tx) error {
+		for to, word := range words {
+			if err := peer(ctx, tx, folder, to); err != nil {
+				return err
+			}
+			if err := queue(ctx, tx, folder, to, word); err != nil {
+				return err
+			}
+		}
+		if met == nil {
+			return nil
+		}
+		_, err := tx.ExecContext(ctx, "UPDATE remote_peers SET limited_at = ? WHERE folder = ? AND device = ?", now, folder, met[:])
+		return err
 	})
 }
 

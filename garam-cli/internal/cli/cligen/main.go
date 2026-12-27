@@ -330,7 +330,8 @@ func (s spec) columns(op *yaml.Node, named string, one bool) (cols []string, row
 }
 
 // scalars lists schema's scalar properties, and depth levels of its
-// object properties' scalars beneath them.
+// object properties' scalars beneath them. A photo is left out: it is
+// the address of a picture, which a table cannot show.
 func (s spec) scalars(schema *yaml.Node, prefix string, depth int) []string {
 	var cols []string
 	props := get(schema, "properties")
@@ -339,6 +340,9 @@ func (s spec) scalars(schema *yaml.Node, prefix string, depth int) []string {
 	}
 	for i := 0; i+1 < len(props.Content); i += 2 {
 		name, p := props.Content[i].Value, s.deref(props.Content[i+1])
+		if name == "photo" {
+			continue
+		}
 		switch typeOf(p) {
 		case "string", "integer", "boolean":
 			cols = append(cols, prefix+name)

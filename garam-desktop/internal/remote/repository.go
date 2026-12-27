@@ -101,6 +101,10 @@ type WordStore interface {
 	Ends(ctx context.Context, folder string, to format.Hash, number, until int64) error
 	// Expire drops the kept words that ended before a time.
 	Expire(ctx context.Context, folder string, to format.Hash, before int64) error
+	// Tell keeps a kept word for each of words and, where met is a
+	// browser, that the person was told at now that it met a limit, all
+	// at once.
+	Tell(ctx context.Context, folder string, words map[format.Hash]Queued, met *format.Hash, now int64) error
 	// Stamp gives the time of the next envelope to a device and, but for
 	// a kept one, its number. again is format.NextAt's.
 	Stamp(ctx context.Context, folder string, to format.Hash, class format.Class, now int64) (number, at int64, again bool, err error)
@@ -163,6 +167,9 @@ type Peer struct {
 	// Void says that it is served no more.
 	OpenedAt int64
 	Void     bool
+	// LimitedAt is when the person was last told that a browser met a
+	// limit, 0 for never.
+	LimitedAt int64
 	// Erase is the number of the word to delete that it has not
 	// confirmed, and Unsaid says that there is more to delete.
 	Erase  int64

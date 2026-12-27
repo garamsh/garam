@@ -1,7 +1,6 @@
 package scenario_test
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -157,11 +156,6 @@ func onlyTitled(all []document.Task, title string) []document.Task {
 	return slices.DeleteFunc(all, func(d document.Task) bool { return d.Title != title })
 }
 
-// unattended says every bot runs on an API key.
-type unattended struct{}
-
-func (unattended) RunsUnattended(context.Context, string) (bool, error) { return true, nil }
-
 // TestTasks_AMeetingsStartIsNotTheOwnerAsking holds over the whole hub
 // that a meeting a bot of an automation made wakes nobody, and that
 // what a bot the owner's meeting woke gives another waits for the owner
@@ -186,7 +180,7 @@ func TestTasks_AMeetingsStartIsNotTheOwnerAsking(t *testing.T) {
 		Instruction: "Plan the day.",
 	})
 	require.NoError(t, err)
-	wakes := app.NewMeetingWakes(cowork, s.hub.Messages, s.hub.Participants, unattended{}, s.clock.Now, place.ClockSleep)
+	wakes := app.NewMeetingWakes(cowork, s.hub.Messages, s.hub.Participants, s.hub.WakeBarrier, s.clock.Now, place.ClockSleep)
 	s.clock.advance(16 * time.Minute)
 	require.NoError(t, s.hub.Automations.Fire(ctx))
 	task := s.wake(t, noor.ID)
@@ -212,6 +206,10 @@ func TestTasks_AMeetingsStartIsNotTheOwnerAsking(t *testing.T) {
 	s.clock.advance(2 * time.Minute)
 	require.NoError(t, wakes.Sweep(ctx))
 	task = s.wake(t, mira.ID)
+	assert.NotContains(t, task.content, "From: owner", "the line is garam's")
+	woken, err := s.hub.Messages.Woken(ctx, mira.ID, task.id)
+	require.NoError(t, err)
+	assert.True(t, woken, "a meeting starts a woken turn")
 	given := s.call(t, mira.ID, tasktool.GiveTask, map[string]string{"to": noor.ID, "title": "Pay the bill"})
 	require.False(t, given.IsError, text(t, given))
 	assert.Contains(t, text(t, given), `"state":"held"`)
@@ -245,7 +243,7 @@ func TestAutomations_ABotGivenItsEnginesKeySaysToStartItAgain(t *testing.T) {
 		Instruction: "Plan the day.",
 	})
 	require.NoError(t, err)
-	require.True(t, a.Status.Held)
+	require.False(t, a.Status.Held, "a bot on a login runs it")
 	assert.False(t, a.Status.Restart)
 
 	for provider, restart := range map[secret.Provider]bool{secret.ProviderOpenAI: false, secret.ProviderAnthropic: true} {

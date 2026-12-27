@@ -35,11 +35,12 @@ type Status struct {
 	// Error is why its last firing failed, or why its file cannot be
 	// read; empty for none.
 	Error string `json:"error"`
-	// Held says it is on and sends nothing, its bot not running on an
-	// API key (ADR-0377). The hub answers it and keeps none.
+	// Held says it is on and sends nothing: a webhook's bot does not run
+	// on an API key (ADR-0377), or a schedule's has yet to start on the
+	// key it was given. The hub answers it and keeps none.
 	Held bool `json:"held"`
 	// Unchecked says it is held because how its bot signs in could not
-	// be read, not because the bot does not run on an API key.
+	// be read, for no other reason.
 	Unchecked bool `json:"unchecked"`
 	// Restart says it is held until its bot is started again: the bot
 	// was given a model key, and its engine still runs on a login.

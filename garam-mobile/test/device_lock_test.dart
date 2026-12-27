@@ -41,6 +41,20 @@ void main() {
     expect(told, [false, true]);
   });
 
+  test('Android pictures no concealed screen', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final told = _pictured();
+    final lock = DeviceLock();
+    await lock.setOn(false);
+
+    await lock.conceal(true);
+    await lock.isOn();
+    await lock.conceal(false);
+
+    expect(told, [true, false, false, true]);
+  });
+
   test('Android moves nothing of the app to another phone', () {
     final rules = File('android/app/src/main/res/xml/data_extraction_rules.xml')
         .readAsStringSync();

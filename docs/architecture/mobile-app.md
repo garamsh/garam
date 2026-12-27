@@ -7,9 +7,9 @@ is for and what a viewer may do are in
 **Built in part, and released to nobody.** The app opens, shows its
 bottom menu of Home, Chat and Cowork, draws what waits for the owner,
 the list of chats and one chat, takes answers and words written there,
-and has the app lock. It signs a person in with Google, Apple or a
-password and out again, and has no screen that makes an account with a
-password. It links to no PC, and says so on each screen.
+and has the app lock. It makes an account, signs a person in with
+Google, Apple or a password, and out again. It links to no PC, and says
+so on each screen.
 
 ## Current decisions
 
@@ -28,7 +28,8 @@ password. It links to no PC, and says so on each screen.
   sent once and kept nowhere. The session is bound to a P-256 key that
   stays in the Secure Enclave or the Android Keystore; its tokens are in
   the Keychain or sealed under a Keystore key, and move to no other
-  phone. The first run after an install forgets what an earlier one left.
+  phone. The first run after an install forgets what an earlier one left,
+  the mark garam knows the phone by with it.
   A build names one deployment (`GARAM_ENDPOINT`), over https.
 - **The session is given up only on an answer.** Storage that cannot be
   read is read again and otherwise left for a later launch; only what is
@@ -48,6 +49,26 @@ password. It links to no PC, and says so on each screen.
   older.** The token is held in memory while they are asked, and dropped
   when they leave the app or go back; reading the terms or the privacy
   policy does not count as leaving.
+- **An account is made as
+  [ADR-0463](./adr/0463-sign-up-asks-the-address-password-and-name-together-with-a-box-for-the-age-and-one-for-the-terms.md)
+  says**: under an address proved by a mailed code where the deployment
+  mails one, and under a username where it does not. The app reads which
+  from the deployment and holds no date. The password and the name stay
+  in memory until the code is spent. A provider's button carries the age
+  only while both boxes are checked. An address that already has an
+  account made with a provider alone is told of with the provider's
+  name, and the person signs in to it or asks for another account
+  ([ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)
+  §12). A provider's first sign-in that garam answers the same way is
+  not asked about yet.
+- **A request that is given up on is cut**, a refresh after ten seconds
+  and a sign-in after thirty, so it cannot reach garam after the app has
+  tried again. Where a request that can make an account had no answer,
+  the person is told it may have been made.
+- **Only the latest sign-in is taken.** The session an earlier one was
+  answered is ended at garam. While a request that cannot be taken back
+  is out, what it was sent from cannot be changed and the code's screen
+  offers no way out.
 - **The app lock is on from the first start**
   ([ADR-0457](./adr/0457-garam-is-trusted-for-who-signed-in-and-a-pc-or-a-phone-says-which-browser-reaches-it.md)
   §24) and reached through one port, `LockPort` (`lib/auth/`). Nothing
@@ -60,7 +81,9 @@ password. It links to no PC, and says so on each screen.
 - **A locked app is not pictured in the system's list of apps.** Where
   the lock is on, the app covers itself as soon as it stops being the
   one in use. Android 13 and later is also told to keep no picture of
-  it. Screenshots the person takes are not blocked.
+  it. The screens that make an account, take a password or a code and
+  confirm an age are covered so with the lock off too. Screenshots the
+  person takes are not blocked.
 - **A reply is drawn from its Markdown and fetches nothing.** A picture
   it names shows its description.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the

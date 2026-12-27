@@ -214,22 +214,29 @@ func (r *Repository) Held(ctx context.Context) (all []message.Message, err error
 // Release implements message.Repository.
 func (r *Repository) Release(ctx context.Context, id string) (bool, error) {
 	released := false
-	err := r.write(ctx, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(ctx, "UPDATE messages SET state = 'sent' WHERE id = ? AND state = 'held'", id)
-		if err != nil {
-			return err
-		}
-		n, err := result.RowsAffected()
-		if err != nil || n == 0 {
-			return err
-		}
-		released = true
-		return noteLetter(ctx, tx, id)
+	err := r.write(ctx, func(tx *sql.Tx) (err error) {
+		released, err = ReleaseIn(ctx, tx, id)
+		return err
 	})
 	if err != nil {
 		return false, errorx.Wrap(err, "send the held message")
 	}
 	return released, nil
+}
+
+// ReleaseIn sends the held message id in tx, noting that it may wake its
+// recipient, and reports false where it is not held. An answer to a card
+// sends it in one transaction with the answer.
+func ReleaseIn(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
+	result, err := tx.ExecContext(ctx, "UPDATE messages SET state = 'sent' WHERE id = ? AND state = 'held'", id)
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	if err != nil || n == 0 {
+		return false, err
+	}
+	return true, noteLetter(ctx, tx, id)
 }
 
 // Refuse implements message.Repository.
@@ -267,6 +274,14 @@ func (r *Repository) Running(ctx context.Context, bot string) (message.Task, boo
 		return message.Task{}, false, err
 	}
 	return all[0], true, nil
+}
+
+// Unended implements message.Repository.
+func (r *Repository) Unended(ctx context.Context, automation string) (bool, error) {
+	n, err := r.count(ctx,
+		"SELECT COUNT(*) FROM tasks t JOIN messages m ON m.id = t.message "+
+			"WHERE m.automation = ? AND t.state IN ('pending', 'given')", automation)
+	return n > 0, err
 }
 
 // Wakes implements message.Repository.

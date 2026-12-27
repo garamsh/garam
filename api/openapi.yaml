@@ -4737,17 +4737,21 @@ paths:
     put:
       operationId: setDeclaredBotLook
       tags: [bot]
-      summary: Set how a declared bot is drawn. Requires `iam:bot.place`.
+      summary: >-
+        Set how a declared bot is drawn. Requires `iam:bot.read` in the
+        organization and `iam:bot.place` on the instance.
       description: >-
         Keeps the look a person chose for a bot the organization declares
         on a cluster, so that every answer that shows the bot
-        (`listChatBots`, `listContacts`) draws the same face. It is kept
-        by garam and is no part of the declaration, so setting it writes
-        no generation and the bot is not started again. It replaces the
-        one kept, and nothing is decided by it. It is authorized as
-        writing the declaration is, on the instance the bot is declared
-        on. A registered bot's look is its owner's (`setBotLook`). A
-        garam of before answers 404.
+        (`listChatBots`, `listContacts`, `searchContacts`) draws the
+        same face. It is kept by garam and is no part of the
+        declaration, so setting it writes no generation and the bot is
+        not started again. It replaces the one kept, and nothing is
+        decided by it. It asks `iam:bot.read` in the organization and
+        `iam:bot.place` on the instance the bot is declared on. Unlike
+        writing the declaration, it does not ask whether the
+        installation may run a bot. A registered bot's look is its
+        owner's (`setBotLook`). A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -4771,6 +4775,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bots/{bot}/watch:
     get:

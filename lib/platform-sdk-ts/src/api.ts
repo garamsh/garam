@@ -2096,8 +2096,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set how a declared bot is drawn. Requires `iam:bot.place`.
-         * @description Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It is authorized as writing the declaration is, on the instance the bot is declared on. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+         * Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+         * @description Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
          */
         put: operations["setDeclaredBotLook"];
         post?: never;
@@ -17343,6 +17343,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     watchBot: {

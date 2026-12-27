@@ -14447,18 +14447,18 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/events (the `ListBotEvents` operationId).
 	ListBotEvents(ctx context.Context, org Org, botSlug BotSlug, params *ListBotEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetDeclaredBotLookWithBody Set how a declared bot is drawn. Requires `iam:bot.place`.
+	// SetDeclaredBotLookWithBody Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
 	//
-	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It is authorized as writing the declaration is, on the instance the bot is declared on. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
 	SetDeclaredBotLookWithBody(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetDeclaredBotLook Set how a declared bot is drawn. Requires `iam:bot.place`.
+	// SetDeclaredBotLook Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
 	//
-	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It is authorized as writing the declaration is, on the instance the bot is declared on. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21600,9 +21600,9 @@ func (c *Client) ListBotEvents(ctx context.Context, org Org, botSlug BotSlug, pa
 	return c.Client.Do(req)
 }
 
-// SetDeclaredBotLookWithBody Set how a declared bot is drawn. Requires `iam:bot.place`.
+// SetDeclaredBotLookWithBody Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
 //
-// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It is authorized as writing the declaration is, on the instance the bot is declared on. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
 //
 // Takes any type of body and a specified content type.
 //
@@ -21619,9 +21619,9 @@ func (c *Client) SetDeclaredBotLookWithBody(ctx context.Context, org Org, botSlu
 	return c.Client.Do(req)
 }
 
-// SetDeclaredBotLook Set how a declared bot is drawn. Requires `iam:bot.place`.
+// SetDeclaredBotLook Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
 //
-// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It is authorized as writing the declaration is, on the instance the bot is declared on. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -56207,18 +56207,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/events (the `ListBotEvents` operationId).
 	ListBotEventsWithResponse(ctx context.Context, org Org, botSlug BotSlug, params *ListBotEventsParams, reqEditors ...RequestEditorFn) (*ListBotEventsResponse, error)
 
-	// SetDeclaredBotLookWithBodyWithResponse Set how a declared bot is drawn. Requires `iam:bot.place`.
+	// SetDeclaredBotLookWithBodyWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
 	//
-	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It is authorized as writing the declaration is, on the instance the bot is declared on. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
 	SetDeclaredBotLookWithBodyWithResponse(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetDeclaredBotLookResponse, error)
 
-	// SetDeclaredBotLookWithResponse Set how a declared bot is drawn. Requires `iam:bot.place`.
+	// SetDeclaredBotLookWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
 	//
-	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It is authorized as writing the declaration is, on the instance the bot is declared on. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -68321,6 +68321,8 @@ type SetDeclaredBotLookResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -68346,6 +68348,11 @@ func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -96946,9 +96953,9 @@ func (c *ClientWithResponses) ListBotEventsWithResponse(ctx context.Context, org
 	return ParseListBotEventsResponse(rsp)
 }
 
-// SetDeclaredBotLookWithBodyWithResponse Set how a declared bot is drawn. Requires `iam:bot.place`.
+// SetDeclaredBotLookWithBodyWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
 //
-// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It is authorized as writing the declaration is, on the instance the bot is declared on. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -96961,9 +96968,9 @@ func (c *ClientWithResponses) SetDeclaredBotLookWithBodyWithResponse(ctx context
 	return ParseSetDeclaredBotLookResponse(rsp)
 }
 
-// SetDeclaredBotLookWithResponse Set how a declared bot is drawn. Requires `iam:bot.place`.
+// SetDeclaredBotLookWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
 //
-// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It is authorized as writing the declaration is, on the instance the bot is declared on. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -110525,6 +110532,13 @@ func ParseSetDeclaredBotLookResponse(rsp *http.Response) (*SetDeclaredBotLookRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 

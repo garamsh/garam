@@ -1034,7 +1034,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "setDeclaredBotLook", Method: "PUT", Path: "/v1/orgs/{org}/bots/{bot}/look",
-		Words: []string{"bots", "look"}, Verb: "set", Short: "Set how a declared bot is drawn. Requires `iam:bot.place`.",
+		Words: []string{"bots", "look"}, Verb: "set", Short: "Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "color", In: "body", Kind: "string", Required: true, Help: "The name of a colour or a part."},

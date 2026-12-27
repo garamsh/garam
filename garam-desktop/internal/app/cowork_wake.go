@@ -32,6 +32,8 @@ type Unattended interface {
 // Chatter sends the chat that wakes a bot. message.Service is it.
 type Chatter interface {
 	Send(ctx context.Context, d message.Draft) (message.Message, error)
+	// StopSwitch answers the owner's switch over what starts by itself.
+	StopSwitch(ctx context.Context) (message.StopSwitch, error)
 }
 
 // MeetingWakes wakes, while the app runs, each bot of this PC that a
@@ -40,7 +42,8 @@ type Chatter interface {
 // the bot's engine runs on an API key when it starts (ADR-0377). Only a
 // meeting the owner made and changed last wakes them, since no bot
 // wakes a bot (ADR-0321) and the chat speaks as the owner. A meeting
-// that started while the app was closed wakes nobody late, and
+// that started while the app was closed, or while the owner's stop
+// switch was on (ADR-0450 decision 23), wakes nobody late, and
 // nothing is kept of what was woken: the sweeps follow each other.
 type MeetingWakes struct {
 	meetings     Meetings
@@ -77,6 +80,13 @@ func (m *MeetingWakes) Run(ctx context.Context, failed func(error)) {
 // reach is not woken, and the error is answered once the others are.
 func (m *MeetingWakes) Sweep(ctx context.Context) error {
 	now := m.now()
+	held, err := m.chats.StopSwitch(ctx)
+	if err != nil || held.On {
+		return err
+	}
+	if held.ReleasedAt.After(m.since) {
+		m.since = held.ReleasedAt
+	}
 	meetings, err := m.meetings.Meetings(ctx)
 	if err != nil {
 		return err
@@ -136,8 +146,13 @@ func (m *MeetingWakes) wake(ctx context.Context, mt disk.Meeting, bot string) er
 	}
 	_, err = m.chats.Send(ctx, message.Draft{
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot,
-		Body: fmt.Sprintf("The meeting %q (%s), Cowork node %s, starts now.", mt.Title, mt.Path, mt.ID),
+		Body:     fmt.Sprintf("The meeting %q (%s), Cowork node %s, starts now.", mt.Title, mt.Path, mt.ID),
+		ByItself: true,
 	})
+	// The switch was turned on since the sweep read it.
+	if errors.Is(err, message.ErrStopped) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("wake %s for a meeting: %w", bot, err)
 	}

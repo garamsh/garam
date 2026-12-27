@@ -325,7 +325,9 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 	return content, nil
 }
 
-// mayBegin says whether the task may begin now. An automation's may
+// mayBegin says whether the task may begin now. One that started by
+// itself waits while the stop switch is on, as one whose stop the daemon
+// refused is not asked to stop any more. An automation's may
 // where its bot's engine runs on an API key (ADR-0377), and waits where
 // the bot was given one that it has not started on. One the owner
 // runs again is the owner's press, and may, as is one that answers a
@@ -333,6 +335,12 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 // not asked about here: the Bot that does it is another, and Bots
 // decides for it.
 func (s *service) mayBegin(ctx context.Context, task Task) (runs, waits bool, err error) {
+	if err := s.maySelfStart(ctx, task.Message); err != nil {
+		if errors.Is(err, ErrStopped) {
+			return false, true, nil
+		}
+		return false, false, err
+	}
 	if s.engines == nil || task.Message.Automation == "" || task.Message.RepliedTo != "" || task.Message.Card != "" || task.Message.Outside != "" {
 		return true, false, nil
 	}

@@ -8,7 +8,8 @@
 #
 # `make ci` runs each module's gate in this order, the cheaper Go gates
 # before the web ones. A change to a file the root owns selects every
-# module; those files are named in ROOT_FILES in tooling/ci/affected.sh.
+# module; those files are named in rootFiles in
+# tooling/ci/affected/main.go.
 
 # The API specifications and the return-path vectors (ADR-0334), a Go
 # module so garam-server takes them by version.

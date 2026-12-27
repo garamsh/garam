@@ -282,11 +282,11 @@ workflows that build and test them (ADR-0334).
   `make affected` against the pull request's base, which prints each
   module it selects with its reason: changed, depending on a changed
   one, a root file changed, or a file it does not know changed
-  (`tooling/ci/affected.sh`, over the table `tooling/ci/modules`). One
+  (`tooling/ci/affected`, over the table `tooling/ci/modules`). One
   `ci (…)` job runs garam-desktop's gate and one the other selected
   modules', which are shorter than a job's setup, and `packages` builds
   and install-tests the packages (`make packages-check`) unless the change holds only documents, tests and test
-  data, which the same script judges. `ci-ok` needs all of them and
+  data, which the same program judges. `ci-ok` needs all of them and
   fails when one failed, was cancelled, or was skipped while selected. A promotion into `main`
   selects every module and packages, and
   `.github/workflows/dev-packages.yml` packages after every push to

@@ -2,8 +2,8 @@
 // Makefile runs through `go tool` (tooling/make/go.mk, tooling/Makefile)
 // are declared here; go.work makes them every module's. Its go.sum
 // records each tool's version and Dependabot's gomod ecosystem
-// proposes their bumps. Its programs are skills-catalog/ and
-// ci/botboundary/.
+// proposes their bumps. Its programs are skills-catalog/ and those
+// under ci/.
 module github.com/garamsh/garam/tooling
 
 go 1.27.4

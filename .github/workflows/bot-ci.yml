@@ -2,7 +2,7 @@ name: bot-ci
 
 # The checks of the modules under bot/ (ADR-0218), run for a change that
 # touches bot/. garam's own ci.yml covers the rest of the tree and never
-# selects bot/ (tooling/ci/affected.sh excludes it), so the two domains
+# selects bot/ (tooling/ci/affected excludes it), so the two domains
 # do not run each other's jobs. A change to bot/api is the one that runs
 # both, because garam's modules require it and ci.yml selects them.
 #

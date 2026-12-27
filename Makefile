@@ -34,11 +34,11 @@ $(VERBS):
 	done; test -z "$$failed" || { echo "$@: failed in$$failed" >&2; exit 1; }
 
 # affected prints the modules a change since BASE can affect, each with
-# its reason; tooling/ci/affected.sh states how it chooses. CI runs the
+# its reason; tooling/ci/affected/main.go states how it chooses. CI runs the
 # same script to pick its jobs.
 affected:
 	@test -n '$(BASE)' || { echo 'affected: name the base, as make affected BASE=origin/dev' >&2; exit 1; }
-	@tooling/ci/affected.sh '$(BASE)'
+	@go run ./tooling/ci/affected '$(BASE)'
 
 # The template commit this repository has taken every improvement from,
 # up to. Nothing can derive it, since an adapted file differs from the

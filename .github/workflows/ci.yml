@@ -84,7 +84,7 @@ jobs:
 
   # The selected modules' fast gates, `make -C <module> ci` for each: a
   # job for garam-desktop's and one for the others, whose gates are
-  # shorter than a job's setup (tooling/ci/affected.sh). `make ci` runs
+  # shorter than a job's setup (tooling/ci/affected). `make ci` runs
   # every one of them and names those that failed. Both toolchains are
   # set up for every module: a Go module's gate can
   # build a web package (garam-desktop's gen bundles garam-desktop/engine), and the

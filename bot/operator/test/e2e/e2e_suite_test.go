@@ -10,8 +10,6 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-
-	"github.com/garamsh/garam/bot/operator/test/utils"
 )
 
 var (
@@ -32,7 +30,7 @@ func TestE2E(t *testing.T) {
 	// Before RunSpecs, not in BeforeSuite: Ginkgo runs AfterSuite even when
 	// BeforeSuite failed, so a suite that starts against the wrong cluster still
 	// reaches undeployOperator's `kubectl delete ns` there.
-	if err := utils.CheckKindContext(); err != nil {
+	if err := CheckKindContext(); err != nil {
 		t.Fatalf("refusing to run against a cluster this run does not own: %v", err)
 	}
 	_, _ = fmt.Fprintf(GinkgoWriter, "Starting garam-bot-operator e2e test suite\n")
@@ -42,13 +40,13 @@ func TestE2E(t *testing.T) {
 var _ = BeforeSuite(func() {
 	By("building the manager image")
 	cmd := exec.Command("make", "docker-build", fmt.Sprintf("IMG=%s", managerImage))
-	_, err := utils.Run(cmd)
+	_, err := Run(cmd)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to build the manager image")
 
 	// If you want to change the e2e test vendor from Kind,
 	// ensure the image is built and available, then remove the following block.
 	By("loading the manager image on Kind")
-	err = utils.LoadImageToKindClusterWithName(managerImage)
+	err = LoadImageToKindClusterWithName(managerImage)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to load the manager image into Kind")
 
 	configureKubectlKubeRC()
@@ -67,23 +65,23 @@ var _ = AfterSuite(func() {
 func deployOperator() {
 	By("creating manager namespace")
 	cmd := exec.Command("kubectl", "create", "ns", namespace)
-	_, err := utils.Run(cmd)
+	_, err := Run(cmd)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to create namespace")
 
 	By("labeling the namespace to enforce the restricted security policy")
 	cmd = exec.Command("kubectl", "label", "--overwrite", "ns", namespace,
 		"pod-security.kubernetes.io/enforce=restricted")
-	_, err = utils.Run(cmd)
+	_, err = Run(cmd)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to label namespace with restricted policy")
 
 	By("installing CRDs")
 	cmd = exec.Command("make", "install")
-	_, err = utils.Run(cmd)
+	_, err = Run(cmd)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to install CRDs")
 
 	By("deploying the controller-manager")
 	cmd = exec.Command("make", "deploy", fmt.Sprintf("IMG=%s", managerImage))
-	_, err = utils.Run(cmd)
+	_, err = Run(cmd)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to deploy the controller-manager")
 
 }
@@ -92,15 +90,15 @@ func deployOperator() {
 func undeployOperator() {
 	By("undeploying the controller-manager")
 	cmd := exec.Command("make", "undeploy")
-	_, _ = utils.Run(cmd)
+	_, _ = Run(cmd)
 
 	By("uninstalling CRDs")
 	cmd = exec.Command("make", "uninstall")
-	_, _ = utils.Run(cmd)
+	_, _ = Run(cmd)
 
 	By("removing manager namespace")
 	cmd = exec.Command("kubectl", "delete", "ns", namespace)
-	_, _ = utils.Run(cmd)
+	_, _ = Run(cmd)
 }
 
 // Disable kubectl kuberc by default for test isolation.
@@ -127,7 +125,7 @@ func setupCertManager() {
 	}
 
 	By("checking if CertManager is already installed")
-	if utils.IsCertManagerCRDsInstalled() {
+	if IsCertManagerCRDsInstalled() {
 		_, _ = fmt.Fprintf(GinkgoWriter, "CertManager is already installed. Skipping installation.\n")
 		return
 	}
@@ -136,7 +134,7 @@ func setupCertManager() {
 	shouldCleanupCertManager = true
 
 	By("installing CertManager")
-	Expect(utils.InstallCertManager()).To(Succeed(), "Failed to install CertManager")
+	Expect(InstallCertManager()).To(Succeed(), "Failed to install CertManager")
 }
 
 // teardownCertManager uninstalls CertManager if it was installed by setupCertManager.
@@ -148,5 +146,5 @@ func teardownCertManager() {
 	}
 
 	By("uninstalling CertManager")
-	utils.UninstallCertManager()
+	UninstallCertManager()
 }

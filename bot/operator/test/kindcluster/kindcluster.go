@@ -1,11 +1,13 @@
-package utils
+// Package kindcluster names the kind cluster an e2e run owns and refuses any
+// other context. It sits outside test/e2e so that `make test` runs its test.
+package kindcluster
 
 import (
 	"fmt"
 	"os"
-	"os/exec"
-	"strings"
 )
+
+const defaultKindCluster = "kind"
 
 // KindCluster is the kind cluster this run owns — the one the e2e entry point
 // created, and the only one the suite may act on.
@@ -26,16 +28,4 @@ func CheckContext(current, cluster string) error {
 			"this run owns kind cluster %q, whose context is %q", current, cluster, want)
 	}
 	return nil
-}
-
-// CheckKindContext reads the context kubectl resolves and accepts only the kind
-// cluster this run owns. The suite calls it before its first write: kubectl
-// takes its destination from ambient state any other process can move, and a
-// destructive command that reaches a cluster the run did not create destroys it.
-func CheckKindContext() error {
-	current, err := Run(exec.Command("kubectl", "config", "current-context"))
-	if err != nil {
-		return fmt.Errorf("read the context kubectl resolves: %v", err)
-	}
-	return CheckContext(strings.TrimSpace(current), KindCluster())
 }

@@ -282,9 +282,12 @@ func (u *Unsent) DiscardWriting(space, account, page string) error {
 }
 
 // WritingAccess is told whether the page is the person's to write. What
-// is kept of one refused twice, a minute or more apart, is deleted.
-func (u *Unsent) WritingAccess(space, account, page string, writes bool) error {
-	return u.changeWriting(space, account, func(all *writings) {
+// is kept of one refused twice, a minute or more apart, is deleted, and
+// the answer says where this call did that.
+func (u *Unsent) WritingAccess(space, account, page string, writes bool) (bool, error) {
+	deleted := false
+	err := u.changeWriting(space, account, func(all *writings) {
+		deleted = false
 		key := inSpace(space, page)
 		first, refused := all.Refused[key]
 		switch {
@@ -295,6 +298,8 @@ func (u *Unsent) WritingAccess(space, account, page string, writes bool) error {
 		case u.now().Sub(time.UnixMilli(first)) >= confirmAfter:
 			dropWritingOf(all, space, page)
 			delete(all.Refused, key)
+			deleted = true
 		}
 	})
+	return deleted && err == nil, err
 }

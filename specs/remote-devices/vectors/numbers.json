@@ -1,0 +1,629 @@
+[
+  {
+    "name": "in order",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "id": "77NnALu4RAtqgxkfJ4xoPQ",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 2,
+        "missing": [],
+        "kept": [
+          1,
+          2
+        ]
+      }
+    ]
+  },
+  {
+    "name": "the same word sealed again, to a new key too",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "again": true,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "name": "another word under a used number",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "77NnALu4RAtqgxkfJ4xoPQ",
+        "until": 1800604800000,
+        "oldest": 1,
+        "refused": "number_used",
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a used ID under another number",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "refused": "id_used",
+        "received": 2,
+        "missing": [],
+        "kept": [
+          1,
+          2
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "again": true,
+        "received": 2,
+        "missing": [],
+        "kept": [
+          1,
+          2
+        ]
+      }
+    ]
+  },
+  {
+    "name": "words whose ID could not be read",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 2,
+        "missing": [],
+        "kept": [
+          1,
+          2
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "until": 1800604800000,
+        "oldest": 1,
+        "again": true,
+        "received": 2,
+        "missing": [],
+        "kept": [
+          1,
+          2
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "refused": "number_used",
+        "received": 2,
+        "missing": [],
+        "kept": [
+          1,
+          2
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a missing number that comes",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 3,
+        "id": "siUgK0rFQF7iADu884accQ",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [
+          2
+        ],
+        "kept": [
+          1,
+          3
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "id": "77NnALu4RAtqgxkfJ4xoPQ",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 3,
+        "missing": [],
+        "kept": [
+          1,
+          2,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "name": "missing numbers that ended",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 4,
+        "id": "siUgK0rFQF7iADu884accQ",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [
+          2,
+          3
+        ],
+        "kept": [
+          1,
+          4
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 3,
+        "ended": true,
+        "received": 1,
+        "missing": [
+          2
+        ],
+        "kept": [
+          1,
+          4
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 3,
+        "id": "77NnALu4RAtqgxkfJ4xoPQ",
+        "until": 1800604800000,
+        "oldest": 1,
+        "refused": "ended",
+        "received": 1,
+        "missing": [
+          2
+        ],
+        "kept": [
+          1,
+          4
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "ended": true,
+        "received": 4,
+        "missing": [],
+        "kept": [
+          1,
+          4
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "id": "77NnALu4RAtqgxkfJ4xoPQ",
+        "until": 1800604800000,
+        "oldest": 1,
+        "refused": "ended",
+        "received": 4,
+        "missing": [],
+        "kept": [
+          1,
+          4
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a head that ended of a used number",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 0,
+        "missing": [
+          1
+        ],
+        "kept": [
+          2
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "ended": true,
+        "received": 0,
+        "missing": [
+          1
+        ],
+        "kept": [
+          2
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "again": true,
+        "received": 0,
+        "missing": [
+          1
+        ],
+        "kept": [
+          2
+        ]
+      }
+    ]
+  },
+  {
+    "name": "what is lower than the oldest has ended",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "oldest": 5,
+        "received": 4,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 3,
+        "id": "77NnALu4RAtqgxkfJ4xoPQ",
+        "until": 1800604800000,
+        "oldest": 1,
+        "refused": "ended",
+        "received": 4,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 5,
+        "id": "siUgK0rFQF7iADu884accQ",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 5,
+        "missing": [],
+        "kept": [
+          1,
+          5
+        ]
+      }
+    ]
+  },
+  {
+    "name": "an oldest number that was overtaken",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "oldest": 5,
+        "received": 4,
+        "missing": [],
+        "kept": []
+      },
+      {
+        "now": 1800000000000,
+        "oldest": 2,
+        "received": 4,
+        "missing": [],
+        "kept": []
+      },
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "refused": "ended",
+        "received": 4,
+        "missing": [],
+        "kept": []
+      }
+    ]
+  },
+  {
+    "name": "an oldest number that names a gap",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 6,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 0,
+        "missing": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "kept": [
+          6
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "oldest": 4,
+        "received": 3,
+        "missing": [
+          4,
+          5
+        ],
+        "kept": [
+          6
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a used number is forgotten once its envelope ended",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800605100000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800605100001,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": []
+      },
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "refused": "ended",
+        "received": 1,
+        "missing": [],
+        "kept": []
+      }
+    ]
+  },
+  {
+    "name": "a used number above a missing one is not forgotten",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 2,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 0,
+        "missing": [
+          1
+        ],
+        "kept": [
+          2
+        ]
+      },
+      {
+        "now": 1800605100001,
+        "oldest": 1,
+        "received": 0,
+        "missing": [
+          1
+        ],
+        "kept": [
+          2
+        ]
+      },
+      {
+        "now": 1800605100001,
+        "number": 1,
+        "ended": true,
+        "received": 2,
+        "missing": [],
+        "kept": []
+      }
+    ]
+  },
+  {
+    "name": "a word sealed again with a later end is kept until that",
+    "steps": [
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800691200000,
+        "oldest": 1,
+        "again": true,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800000000000,
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "until": 1800604800000,
+        "oldest": 1,
+        "again": true,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800605100001,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": [
+          1
+        ]
+      },
+      {
+        "now": 1800691500001,
+        "oldest": 1,
+        "received": 1,
+        "missing": [],
+        "kept": []
+      }
+    ]
+  }
+]

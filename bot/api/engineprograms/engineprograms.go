@@ -13,23 +13,49 @@ import (
 // home, so a program anywhere else runs no Bot.
 const SystemPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
+// ClaudeInstalled is where Claude Code's installer links the person's
+// claude, below their home. It is the one command of a home a workspace
+// is given: the file the link names, read-only, and nothing beside it.
+const ClaudeInstalled = ".local/bin/claude"
+
 // programs are the commands of each engine a Bot of it needs: the one
 // its sign-in runs and the one its adapter starts.
 var programs = map[string][]string{
-	"codex":    {"codex", "codex-acp"},
-	"opencode": {"opencode"},
+	"claude-code": {"claude"},
+	"codex":       {"codex", "codex-acp"},
+	"opencode":    {"opencode"},
 }
 
 // Of answers the programs a Bot of harness needs, none where this
 // package does not know them.
 func Of(harness string) []string { return slices.Clone(programs[harness]) }
 
-// Missing answers those of harness's programs that no folder of path, a
-// PATH, holds.
-func Missing(harness, path string) []string {
+// Claude answers the claude a Bot runs: the first a folder of path, a
+// PATH, holds, else own, the person's own where ClaudeInstalled is,
+// empty for none. It answers the empty string where neither is an
+// executable file.
+func Claude(path, own string) string {
+	for _, dir := range filepath.SplitList(path) {
+		if file := filepath.Join(dir, "claude"); filepath.IsAbs(dir) && executable(file) {
+			return file
+		}
+	}
+	if filepath.IsAbs(own) && executable(own) {
+		return own
+	}
+	return ""
+}
+
+// Missing answers those of harness's programs a Bot finds none of: on
+// path, a PATH, and for claude below home too. An empty home is none.
+func Missing(harness, path, home string) []string {
 	var missing []string
 	for _, name := range programs[harness] {
-		if !held(name, filepath.SplitList(path)) {
+		found := held(name, filepath.SplitList(path))
+		if name == "claude" && home != "" {
+			found = Claude(path, filepath.Join(home, ClaudeInstalled)) != ""
+		}
+		if !found {
 			missing = append(missing, name)
 		}
 	}
@@ -60,10 +86,12 @@ func Elsewhere(names []string, home, path string) bool {
 // held reports whether one of dirs holds an executable file of name.
 func held(name string, dirs []string) bool {
 	return slices.ContainsFunc(dirs, func(dir string) bool {
-		if !filepath.IsAbs(dir) {
-			return false
-		}
-		info, err := os.Stat(filepath.Join(dir, name))
-		return err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0
+		return filepath.IsAbs(dir) && executable(filepath.Join(dir, name))
 	})
+}
+
+// executable reports whether file, its links followed, is one to run.
+func executable(file string) bool {
+	info, err := os.Stat(file)
+	return err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0
 }

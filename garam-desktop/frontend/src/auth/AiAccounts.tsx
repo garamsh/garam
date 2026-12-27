@@ -28,7 +28,7 @@ import {
 } from "react";
 
 import { asked, markAsked, markClaude, settledSwitches } from "./autoSwitch";
-import { CODEX_GUIDE, codexInstall, EngineInstall } from "./EngineInstall";
+import { EngineInstall, MissingEngine } from "./EngineInstall";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { CloudComing } from "./CloudComing";
 import { useFormat, useT } from "../i18n";
@@ -111,11 +111,14 @@ export function AiAccounts({ core }: { core: Core }) {
   useEffect(() => {
     void readCatalog();
   }, [readCatalog]);
-  // Codex installed since is signed in afresh: what a sign-in said
+  // An engine installed since is signed in afresh: what a sign-in said
   // before is dropped.
-  const checkCodex = async () => {
-    const all = await readCatalog();
-    if (all?.find((one) => one.id === "codex")?.installed) cancel("codex");
+  const check = async (harness: string) => {
+    const [all] = await Promise.all([
+      readCatalog(),
+      harness === ADDS ? readLogin() : undefined,
+    ]);
+    if (all?.find((one) => one.id === harness)?.installed) cancel(harness);
   };
 
   if (login?.forbidden) {
@@ -180,24 +183,18 @@ export function AiAccounts({ core }: { core: Core }) {
               {...shown}
               command={entry?.signIn.command ?? ""}
               install={
-                engine.harness === ADDS && login?.notInstalled ? (
+                // The other engines of the catalog have no card here.
+                entry?.installed === false ? (
+                  <MissingEngine
+                    engine={entry}
+                    openLink={core.openLink}
+                    onCheck={() => check(engine.harness)}
+                  />
+                ) : engine.harness === ADDS && login?.notInstalled ? (
                   <EngineInstall
                     openLink={core.openLink}
                     about={t("claude.notInstalled")}
-                    onCheck={readLogin}
-                  />
-                ) : engine.harness === "codex" && entry?.installed === false ? (
-                  <EngineInstall
-                    openLink={core.openLink}
-                    about={t(
-                      entry.elsewhere
-                        ? "engine.elsewhere"
-                        : "engine.missingHere",
-                      { engine: engine.name },
-                    )}
-                    command={codexInstall(entry.missing ?? [])}
-                    guide={CODEX_GUIDE}
-                    onCheck={checkCodex}
+                    onCheck={() => check(ADDS)}
                   />
                 ) : undefined
               }

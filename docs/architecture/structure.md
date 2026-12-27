@@ -106,6 +106,10 @@ edges no workspace file declares.
     from `api/machine.yaml` for a caller of the machine listener;
   - `lib/platform-sdk-ts/`, the TypeScript client generated from
     `api/openapi.yaml`;
+  - `lib/remote/`, what an owner's devices sign, seal and approve, for
+    the platform and the desktop app: the Go form of
+    `specs/remote-devices/`, held to its test vectors
+    ([ADR-0459](./adr/0459-what-an-owners-devices-exchange-is-fixed-in-a-public-spec-as-one-form-of-json-that-gives-the-same-bytes-in-every-language.md));
   - `lib/session/`, the person's session with garam-server: the
     credentials file, the device grant, the authorization code with
     PKCE the desktop app signs in by (ADR-0340) and the refresh, which

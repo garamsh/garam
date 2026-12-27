@@ -203,19 +203,28 @@ so on each screen.
   (`lib/host/link/`, `specs/remote-devices`). For each PC the phone keeps
   the numbers it took and gave, the words it has yet to hand over and
   the words it took that the app has not yet acted on. Each PC's state is
-  one file in the app's directory for what no backup takes, sealed under
-  a key in the Keychain or the Keystore's storage and replaced whole: a
-  send waits for the write, and the Android storage plugin returns before
-  its own write is on the disk. A state that cannot be read is an error
-  that asks for the phone to be connected again, never a fresh start.
+  two files in the app's directory for what no backup takes, sealed
+  under a key in the Keychain or the Keystore's storage and written over
+  in turn: a send waits for the write, the Android storage plugin returns
+  before its own write is on the disk, and Dart cannot flush the
+  directory a rename would need. A state that cannot be read is an error
+  that asks for the phone to be connected again, never a fresh start, and
+  no new key is made while a file is left.
   Words to one PC go one at a time in number order. A word the phone
   writes is stored before it is sent and sent oldest first until it
   expires; what it says to a PC that is there is not stored. An envelope
   refused for something that can pass, such as a locked phone or the
   clock, is left to be opened again. Forgetting the phone, and beginning
   new keys, delete what was kept, and a state of another device ID is
-  dropped. Nothing carries the envelopes yet, the phone does not replace
-  its own keys, and no screen reads the lists the PC confirms.
+  dropped.
+- **`lib/host/link/carrier.dart` carries the envelopes** over the routes
+  of `/v1/me/remote`: the phone's event stream, which it opens anew after
+  90 seconds of silence, the sending, and the naming of what was taken.
+  A kept word is acted on after garam has given all that waited, and what
+  was left undone is acted on first when the app starts again. Only what
+  garam refused counts as not having reached it. No screen starts it yet,
+  the phone does not replace its own keys, and no screen reads the lists
+  the PC confirms.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from

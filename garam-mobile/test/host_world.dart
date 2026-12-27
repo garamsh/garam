@@ -22,11 +22,15 @@ class MemoryPeerStore implements PeerStore {
   /// Set, the next read of that PC fails.
   Hash? unreadable;
 
+  /// Set, every read of that PC fails.
+  Hash? broken;
+
   @override
   var cleared = 0;
 
   @override
   Future<PeerState?> read(Hash peer) async {
+    if (broken == peer) throw const StateLost();
     if (unreadable == peer) {
       unreadable = null;
       throw const StateLost();

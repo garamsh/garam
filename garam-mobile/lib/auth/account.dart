@@ -38,6 +38,16 @@ class SignInFailed implements Exception {
 
 /// The session of the person on this phone: keeping its tokens, renewing
 /// them and ending them.
+/// garam answered a request for a stream with something else.
+class StreamRefused implements Exception {
+  const StreamRefused(this.status);
+
+  final int status;
+
+  @override
+  String toString() => 'StreamRefused($status)';
+}
+
 class Account extends ChangeNotifier implements DeletionPort {
   Account({
     required String endpoint,
@@ -606,6 +616,42 @@ class Account extends ChangeNotifier implements DeletionPort {
       throw const SignInFailed('the session has ended');
     }
     return _call(method, path, renewed, body);
+  }
+
+  /// Follows a stream of events as the person signed in, and ends where
+  /// garam ends it. It fails as [callApi] does, and with a
+  /// [StreamRefused] where garam gives no stream. The stream holds its
+  /// connection until it is cancelled.
+  Future<Stream<List<int>>> openStream(String path) async {
+    Future<HttpClientResponse> open(String access) async {
+      final request = await _http.getUrl(Uri.parse('$_issuer$path'));
+      request.followRedirects = false;
+      request.headers
+        ..set(HttpHeaders.authorizationHeader, 'Bearer $access')
+        ..set(HttpHeaders.acceptHeader, 'text/event-stream');
+      return request.close();
+    }
+
+    final session = _session;
+    var access = await accessToken();
+    if (access == null) throw const SignInFailed('nobody is signed in');
+    var response = await open(access).timeout(const Duration(seconds: 30));
+    if (response.statusCode == HttpStatus.unauthorized) {
+      await response.drain<void>();
+      final tokens = _tokens;
+      access = tokens == null || tokens.access != access
+          ? await accessToken()
+          : await _refreshOnce(tokens);
+      if (access == null || session != _session) {
+        throw const SignInFailed('the session has ended');
+      }
+      response = await open(access).timeout(const Duration(seconds: 30));
+    }
+    if (response.statusCode != HttpStatus.ok) {
+      await response.drain<void>();
+      throw StreamRefused(response.statusCode);
+    }
+    return response;
   }
 
   /// Calls the API with [access]. The second is the answer's JSON object,

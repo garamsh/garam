@@ -237,11 +237,13 @@ abstract interface class PeerStore {
   Future<void> clear();
 }
 
-/// A file for each PC in a directory of the app that no backup takes,
-/// sealed by a key in the Keychain or the Keystore's storage. A file is
-/// whole or is not there, and is on disk before [write] returns: the
-/// storage's own values are written after it answers, and a number that
-/// was lost so would be given twice.
+/// Two files for each PC in a directory of the app that no backup takes,
+/// sealed by a key in the Keychain or the Keystore's storage and written
+/// over in turn. Dart flushes a file but no directory, so a rename might
+/// not be there after the power went, and the file before it would give a
+/// number twice. A file half written does not open, and the other one is
+/// the last that was stored. What [write] returns after is on disk: the
+/// storage's own values are written after it answers.
 class FilePeerStore implements PeerStore {
   FilePeerStore(this.directory);
 
@@ -255,7 +257,6 @@ class FilePeerStore implements PeerStore {
   );
   static const _keyName = 'peer-key';
   static const _format = 1;
-  static const _half = '.half';
 
   /// One line for every instance, so that no write comes after a clear
   /// that began before it.
@@ -271,8 +272,10 @@ class FilePeerStore implements PeerStore {
   @override
   int get cleared => _cleared;
 
-  Future<File> _file(Hash peer) async =>
-      File('${(await directory()).path}/${peer.text}');
+  Future<List<File>> _files(Hash peer) async {
+    final path = '${(await directory()).path}/${peer.text}';
+    return [File('$path.0'), File('$path.1')];
+  }
 
   Future<Uint8List?> _key() async {
     final kept = await _storage.read(key: _keyName);
@@ -280,6 +283,11 @@ class FilePeerStore implements PeerStore {
   }
 
   Future<Uint8List> _newKey() async {
+    // A new key would open nothing of what is here.
+    final kept = await directory();
+    if (await kept.exists() && !await kept.list().isEmpty) {
+      throw const StateLost();
+    }
     final random = Random.secure();
     final made = base64Encode([
       for (var i = 0; i < atRestKeyBytes; i++) random.nextInt(256),
@@ -289,39 +297,62 @@ class FilePeerStore implements PeerStore {
     return base64Decode(made);
   }
 
+  /// The later of the PC's two files that opens, with the file it is in,
+  /// null where neither is there.
+  Future<({File file, int turn, Json state})?> _latest(
+    Hash peer,
+    Uint8List? key,
+  ) async {
+    ({File file, int turn, Json state})? latest;
+    var there = false;
+    for (final file in await _files(peer)) {
+      if (!await file.exists()) continue;
+      there = true;
+      final bytes = await file.readAsBytes();
+      if (key == null || bytes.isEmpty || bytes[0] != _format) continue;
+      final opened = openAtRest(key, utf8.encode(peer.text), bytes.sublist(1));
+      if (opened == null) continue;
+      final json = jsonDecode(utf8.decode(opened)) as Json;
+      final turn = json['turn']! as int;
+      if (latest == null || turn > latest.turn) {
+        latest = (file: file, turn: turn, state: json['state']! as Json);
+      }
+    }
+    if (latest == null && there) throw const StateLost();
+    return latest;
+  }
+
   @override
   Future<PeerState?> read(Hash peer) => _inTurn(() async {
-    final file = await _file(peer);
-    if (!await file.exists()) return null;
-    final bytes = await file.readAsBytes();
-    final key = await _key();
-    if (key == null || bytes.isEmpty || bytes[0] != _format) {
-      throw const StateLost();
-    }
-    final opened = openAtRest(key, utf8.encode(peer.text), bytes.sublist(1));
-    if (opened == null) throw const StateLost();
-    return PeerState.read(jsonDecode(utf8.decode(opened)) as Json);
+    final latest = await _latest(peer, await _key());
+    return latest == null ? null : PeerState.read(latest.state);
   });
 
   @override
   Future<void> write(Hash peer, PeerState state, {required int since}) =>
       _inTurn(() async {
         if (since != _cleared) throw const StateForgotten();
+        final key = await _key() ?? await _newKey();
+        final latest = await _latest(peer, key);
         final sealed = sealAtRest(
-          await _key() ?? await _newKey(),
+          key,
           utf8.encode(peer.text),
-          utf8.encode(jsonEncode(state.json)),
+          utf8.encode(
+            jsonEncode({'turn': (latest?.turn ?? 0) + 1, 'state': state.json}),
+          ),
         );
-        final file = await _file(peer);
-        final half = await File('${file.path}$_half')
-            .open(mode: FileMode.write);
+        // Over the one that is not the latest.
+        final files = await _files(peer);
+        final next = latest?.file.path == files.first.path
+            ? files.last
+            : files.first;
+        final open = await next.open(mode: FileMode.write);
         try {
-          await half.writeFrom([_format, ...sealed]);
-          await half.flush();
+          await open.writeFrom([_format, ...sealed]);
+          await open.flush();
         } finally {
-          await half.close();
+          await open.close();
         }
-        await File('${file.path}$_half').rename(file.path);
       });
 
   @override

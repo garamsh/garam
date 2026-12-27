@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -69,6 +70,27 @@ void main() {
     expect(status, 200);
     expect(body['grn'], 'grn:person:sam');
     expect(vault.kept!.access, 'access-1');
+  });
+
+  test('a stream is opened with a renewed token where garam asks', () async {
+    final phone = await signedIn();
+    issuer.over.add('Bearer access-0');
+    issuer.people['Bearer access-1'] = 'grn:person:sam';
+
+    final stream = await phone.openStream('/v1/me');
+
+    expect(await utf8.decodeStream(stream), contains('grn:person:sam'));
+    expect(vault.kept!.access, 'access-1');
+  });
+
+  test('no stream is made of an answer that is not one', () async {
+    final phone = await signedIn();
+    issuer.over.addAll(['Bearer access-0', 'Bearer access-1']);
+
+    await expectLater(
+      phone.openStream('/v1/me'),
+      throwsA(isA<StreamRefused>().having((e) => e.status, 'status', 401)),
+    );
   });
 
   test('a second refusal of a token is answered as it is', () async {

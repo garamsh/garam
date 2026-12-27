@@ -879,7 +879,8 @@ func TestStartLogin_WritesWhyASignInDidNotStart(t *testing.T) {
 	loginState(t, s, v1alpha1.LoginNotInstalled)
 }
 
-// An engine looked at again says the same in a new error, which is no news.
+// An engine looked at again says the same in a new error, which is no
+// news.
 func TestLoginGuard_WritesOnceThatAnEngineIsNotInstalled(t *testing.T) {
 	e := &loginEngine{}
 	_, g := guardedPlace(t, e)

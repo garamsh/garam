@@ -80,11 +80,13 @@ func (c *claudeProgram) isFile(file string, info os.FileInfo) bool {
 // madeUpLogin is a login of nobody's, in the form Claude Code (2.1.354) keeps one.
 const madeUpLogin = `{"claudeAiOauth":{"accessToken":"made-up","refreshToken":"made-up","expiresAt":4102444800000,"scopes":["user:inference","user:profile"],"subscriptionType":"max"}}`
 
-// Takes sees whether the engine takes a login from a login folder. The variable that points Claude Code
-// at one is in no documentation of it, so each installed file of it is asked twice whether it is signed
-// in: on a folder with no login and on one with a made-up login. It reaches no provider. Codex takes its
-// login through a link, which its version cannot end. Of another
-// engine only its programs are looked for, the sign-in's and the adapter's (engineprograms).
+// Takes sees whether the engine takes a login from a login folder. The
+// variable that points Claude Code at one is in no documentation of it,
+// so each installed file of it is asked twice whether it is signed in:
+// on a folder with no login and on one with a made-up login. It reaches
+// no provider. Codex takes its login through a link, which its version
+// cannot end. Of another engine only its programs are looked for, the
+// sign-in's and the adapter's (engineprograms).
 func (e *Engines) Takes(ctx context.Context, harness string) error {
 	if harness != hostworkspace.ClaudeHarness {
 		if missing := e.Provider.MissingPrograms(harness); len(missing) > 0 {

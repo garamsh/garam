@@ -121,7 +121,8 @@ export function EngineSetting({
   const signIn = target?.signIn;
   const writable =
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
-  // The catalog is this PC's, so it says nothing of a bot run elsewhere.
+  // The catalog is this PC's, so it says nothing of a bot run
+  // elsewhere.
   const lacked = writable
     ? catalog.find((engine) => engine.id === current && !engine.installed)
     : undefined;

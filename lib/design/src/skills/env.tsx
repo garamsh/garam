@@ -1,3 +1,4 @@
+import { type HeldAbout, useHeldRead } from "../hooks/use-held";
 import {
   createContext,
   type ReactNode,
@@ -44,8 +45,14 @@ export function useEnv(): SkillsEnv {
 // What `load` answers, read again on `reload`. What was read stays
 // while it is read again, and where that fails. `load` is the same
 // function for as long as it reads the same thing; a new `stamp` reads it
-// again too.
-export function useRead<T>(load: () => Promise<T>, stamp?: number) {
+// again too. Where `held` says what it is, the screen come back to draws
+// what was read before while it reads again.
+export function useRead<T>(
+  load: () => Promise<T>,
+  stamp?: number,
+  held?: HeldAbout,
+) {
+  const [kept, hold, drop] = useHeldRead<{ data: T }>(held);
   const [read, setRead] = useState<{
     of: unknown;
     data?: T;
@@ -55,22 +62,28 @@ export function useRead<T>(load: () => Promise<T>, stamp?: number) {
   useEffect(() => {
     let gone = false;
     load().then(
-      (data) => !gone && setRead({ of: load, data }),
-      (failure: unknown) =>
-        !gone &&
+      (data) => {
+        if (gone) return;
+        setRead({ of: load, data });
+        hold({ data });
+      },
+      (failure: unknown) => {
+        if (gone) return;
+        drop();
         setRead((was) => ({
           of: load,
           data: was.of === load ? was.data : undefined,
           failure,
-        })),
+        }));
+      },
     );
     return () => {
       gone = true;
     };
-  }, [load, again, stamp]);
+  }, [load, again, stamp, hold, drop]);
   const mine = read.of === load;
   return {
-    data: mine ? read.data : undefined,
+    data: mine ? read.data : kept?.data,
     failure: mine ? read.failure : undefined,
     reload: () => setAgain((n) => n + 1),
   };

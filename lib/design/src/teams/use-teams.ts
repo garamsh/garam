@@ -2,6 +2,7 @@ import type { AnsweredLook } from "../lib/bot-look";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { BotStatus } from "../components/status-mark";
+import { useHeldRead } from "../hooks/use-held";
 import { useEnv } from "./env";
 import type { Team, TeamAct, TeamsPort } from "./port";
 import { readMembers, teamTree } from "./tree";
@@ -29,6 +30,7 @@ export interface Person {
 }
 
 interface Read {
+  org: string;
   teams: Team[];
   people: Person[];
   botsUnread: boolean;
@@ -38,6 +40,13 @@ interface Read {
   abouts: ReadonlyMap<string, string>;
 }
 
+// What the screen draws of its reads, held for when it is come back to.
+interface Drawn {
+  data: Read;
+  members: ReadonlyMap<string, string[] | null>;
+  denied: ReadonlySet<string>;
+}
+
 const STATUSES = ["online", "away", "offline", "working"] as const;
 
 // An organization's teams and who they hold, read once and again when
@@ -45,13 +54,16 @@ const STATUSES = ["online", "away", "offline", "working"] as const;
 // own, which fills in as it answers.
 export function useTeams(port: TeamsPort, org: string) {
   const { why } = useEnv();
-  const [data, setData] = useState<Read>();
+  const [kept, hold, drop] = useHeldRead<Drawn>({ org, screen: "teams" });
+  const [data, setData] = useState(kept?.data);
   const [failure, setFailure] = useState<string>();
   const [members, setMembers] = useState<ReadonlyMap<string, string[] | null>>(
-    new Map(),
+    () => kept?.members ?? new Map(),
   );
   const [asked, setAsked] = useState(0);
-  const [denied, setDenied] = useState<ReadonlySet<string>>(new Set());
+  const [denied, setDenied] = useState<ReadonlySet<string>>(
+    () => kept?.denied ?? new Set(),
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: rereads
   useEffect(() => {
@@ -71,6 +83,7 @@ export function useTeams(port: TeamsPort, org: string) {
       ([teams, people, bots, presence, doing, partly]) => {
         if (!current) return;
         setData((before) => ({
+          org,
           teams,
           presence,
           doing: doing ?? new Map(),
@@ -132,12 +145,20 @@ export function useTeams(port: TeamsPort, org: string) {
           stale,
         );
       },
-      (error) => current && setFailure(why(error)),
+      (error) => {
+        if (!current) return;
+        drop();
+        setFailure(why(error));
+      },
     );
     return () => {
       current = false;
     };
-  }, [port, org, asked, why]);
+  }, [port, org, asked, why, drop]);
+
+  useEffect(() => {
+    if (data?.org === org && !failure) hold({ data, members, denied });
+  }, [org, data, members, denied, failure, hold]);
 
   const refresh = useCallback(() => setAsked((n) => n + 1), []);
 

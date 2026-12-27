@@ -46,6 +46,9 @@ enum SignInRefusal {
 
   /// What was typed has something garam takes in no name.
   notTaken,
+
+  /// Another account than the one that was to sign in again.
+  otherAccount,
 }
 
 class SignInRefused implements Exception {

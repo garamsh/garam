@@ -540,3 +540,120 @@ final elsewhereTexts = <(String, double, int, int)>[
   ('made with', 16, 400, _foreground),
   ('separate', 16, 600, _foreground),
 ];
+
+// Deleting the account (b-delete-login, b-delete-confirm, b-delete-org,
+// b-closing and b-closing-held). The sign-in's Apple button is the
+// system's own view and is not measured.
+
+const deleteLoginIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('subtitle', 24, 160.1, null, 24),
+  ('google', 20, 751, 460, 48),
+  ('password', 20, 810, 460, 48),
+];
+
+const deleteConfirmIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('account', 24, 168.1, null, 24.8),
+  ('line', 24, 206.9, null, 24.8),
+  ('keep', 24, 245.6, null, 24.8),
+  ('services', 24, 284.5, null, 24.8),
+  ('stays', 24, 323.3, null, 49.6),
+  ('pages', 24, 386.9, null, 24.8),
+  ('pc', 24, 425.6, null, 24.8),
+  ('cancel', 20, 804, 224, 54),
+  ('delete', 256, 804, 224, 54),
+];
+
+const deleteOrgIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('account', 24, 168.1, null, 24.8),
+  ('line', 24, 206.9, null, 24.8),
+  ('mark', 24, 258.6, 18, 18),
+  ('org', 52, 255.3, null, 24.8),
+  ('hand over', 24, 297.6, 220, 54),
+  ('delete', 256, 297.6, 220, 54),
+  ('cancel', 20, 804, 460, 54),
+];
+
+const closingIos = <Drawn>[
+  ('title', 24, 111, null, 35.1),
+  ('account', 24, 152.1, null, 24),
+  ('keep', 20, 738, 460, 54),
+  ('sign out', 20, 804, 460, 54),
+];
+
+const heldIos = <Drawn>[
+  ('title', 24, 111, null, 35.1),
+  ('account', 24, 152.1, null, 24),
+  ('mark', 24, 211.1, 18, 18),
+  ('org', 52, 207.7, null, 24.8),
+  ('ask', 24, 260.1, null, 24),
+  ('keep', 20, 738, 460, 54),
+  ('sign out', 20, 804, 460, 54),
+];
+
+const deleteLoginAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('subtitle', 24, 153.1, null, 24),
+  ('google', 20, 748, 460, 54),
+  ('password', 20, 814, 460, 54),
+];
+
+const deleteConfirmAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('account', 24, 161.1, null, 24.8),
+  ('line', 24, 199.9, null, 24.8),
+  ('keep', 24, 238.6, null, 24.8),
+  ('services', 24, 277.5, null, 24.8),
+  ('stays', 24, 316.3, null, 49.6),
+  ('pages', 24, 379.9, null, 24.8),
+  ('pc', 24, 418.6, null, 24.8),
+  ('cancel', 20, 814, 224, 54),
+  ('delete', 256, 814, 224, 54),
+];
+
+const deleteOrgAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('account', 24, 161.1, null, 24.8),
+  ('line', 24, 199.9, null, 24.8),
+  ('mark', 24, 251.6, 18, 18),
+  ('org', 52, 248.3, null, 24.8),
+  ('hand over', 24, 290.6, 220, 54),
+  ('delete', 256, 290.6, 220, 54),
+  ('cancel', 20, 814, 460, 54),
+];
+
+const closingAndroid = <Drawn>[
+  ('title', 24, 104, null, 35.1),
+  ('account', 24, 145.1, null, 24),
+  ('keep', 20, 748, 460, 54),
+  ('sign out', 20, 814, 460, 54),
+];
+
+const heldAndroid = <Drawn>[
+  ('title', 24, 104, null, 35.1),
+  ('account', 24, 145.1, null, 24),
+  ('mark', 24, 204.1, 18, 18),
+  ('org', 52, 200.7, null, 24.8),
+  ('ask', 24, 253.1, null, 24),
+  ('keep', 20, 748, 460, 54),
+  ('sign out', 20, 814, 460, 54),
+];
+
+final deleteTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('account', 16.5, 600, _foreground),
+  ('line', 16, 400, _foreground),
+];
+
+final closingTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('account', 16, 400, _muted),
+];

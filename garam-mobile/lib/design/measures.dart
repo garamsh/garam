@@ -311,6 +311,10 @@ abstract final class SettingsMeasures {
   static const double rowMin = 68;
   static const double rowPad = 8;
   static const double gap = 14;
+
+  /// A row that does one thing, without a note under its name.
+  static const double actionRow = 52;
+  static const action = TextSpec(size: 16.5, weight: 500);
   static const double switchWidth = 50;
   static const double switchHeight = 30;
   static const double switchInset = 3;
@@ -319,6 +323,32 @@ abstract final class SettingsMeasures {
   static const section = TextSpec(size: 14);
   static const name = TextSpec(size: 16.5, weight: 600);
   static const note = TextSpec(size: 14.5);
+}
+
+/// Deleting the account, and an account being deleted.
+abstract final class DeletionMeasures {
+  /// Where text starts; the buttons at the foot stand a little wider.
+  static const double side = 24;
+  static const double footSide = 20;
+  static const double bottom = 8;
+  static const double top = 8;
+
+  /// In place of the header, on a screen with no way back.
+  static const double noHeader = 56;
+  static const double subtitleTop = 6;
+  static const double lineGap = 14;
+  static const double buttonGap = 12;
+  static const double providerGap = 11;
+  static const double orgTop = 14;
+  static const double orgRow = 44;
+  static const double orgGap = 10;
+  static const double orgButtonsTop = 8;
+  static const double heldListTop = 22;
+  static const double heldAskTop = 18;
+  static const subtitle = TextSpec(size: 16, height: 1.5);
+  static const account = TextSpec(size: 16.5, weight: 600, height: 1.5);
+  static const line = TextSpec(size: 16, height: 1.55);
+  static const org = TextSpec(size: 16.5, weight: 600, height: 1.5);
 }
 
 /// The first screen, before a session.

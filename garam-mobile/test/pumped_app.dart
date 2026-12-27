@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
-import 'package:garam_mobile/auth/session_port.dart';
+import 'package:garam_mobile/deletion/deletion_port.dart';
 import 'package:garam_mobile/design/theme.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/l10n/app_localizations.dart';
@@ -31,7 +31,7 @@ Future<void> pumpApp(
   WidgetTester tester, {
   HostPort? host,
   LockPort? lock,
-  SessionPort? session,
+  DeletionPort? session,
   DateTime Function()? now,
   AppTab startTab = AppTab.home,
   Locale locale = const Locale('ko'),

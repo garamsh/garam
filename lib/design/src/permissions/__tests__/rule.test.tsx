@@ -168,9 +168,10 @@ describe("stopping a rule", () => {
     const { user, stop } = await choose();
     await user.click(item()!);
     expect(stop).not.toHaveBeenCalled();
+    // The button says what it does, not that something is applied.
     await user.click(
       within(screen.getByRole("alertdialog")).getByRole("button", {
-        name: "rules.view.confirm",
+        name: "rules.view.stop",
       }),
     );
     expect(stop).toHaveBeenCalledTimes(1);

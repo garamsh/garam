@@ -705,7 +705,9 @@ export function RuleView({
                   {t(
                     asked.what === "delete"
                       ? "rules.delete"
-                      : "rules.view.confirm",
+                      : asked.what === "stop"
+                        ? "rules.view.stop"
+                        : "rules.view.confirm",
                   )}
                 </Button>
               </AlertDialogFooter>

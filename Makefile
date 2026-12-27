@@ -21,7 +21,7 @@ modules-with = $(strip $(foreach m,$(MODULES),$(if $(shell grep -q '^$(1):' $(m)
 # `install` installs every web package from its lockfile.
 VERBS := ci install format lint test build gen check-gen
 
-.PHONY: $(VERBS) affected template-diff search
+.PHONY: $(VERBS) affected template-diff
 .PHONY: package-files update-files package-arch package test-package-arch separate-packages test-packages test-repositories
 .PHONY: test-package-deb test-package-rpm packages-check desktop-packages desktop-appimage desktop-install-rpm desktop-install-arch repositories-check
 
@@ -55,13 +55,6 @@ TEMPLATE_OMITTED := docs/convention/stack-rust.md
 
 template-diff:
 	@TEMPLATE_SYNCED='$(TEMPLATE_SYNCED)' TEMPLATE_OMITTED='$(TEMPLATE_OMITTED)' tooling/template-diff.sh
-
-# Q reaches awk through the environment and never through the command
-# text, so a phrase holding a quote is searched for rather than run.
-export SEARCH_Q = $(Q)
-
-search:
-	@tooling/search.sh
 
 # The one install (ADR-0217): `make package` builds the `garam` package
 # carrying the desktop app and garam-bot's daemon together, into

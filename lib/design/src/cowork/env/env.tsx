@@ -6,7 +6,7 @@ import {
   type BotLook,
   lookOfAnswer,
 } from "../../lib/bot-look";
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import type { Marks } from "../editor/format-bubble";
 import type { FilePort } from "../files/port";
 import type { Renderer } from "../files/registry";

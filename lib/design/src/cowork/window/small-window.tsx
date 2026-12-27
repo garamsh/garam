@@ -4,7 +4,7 @@ import { type ReactNode, useCallback, useState } from "react";
 
 import { Button } from "../../ui/button";
 import { useIsMobile } from "../../hooks/use-mobile";
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { holdFocus } from "../editor/caret";
 import { useT } from "../env/env";
 import { placeWindow } from "./place";

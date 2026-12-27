@@ -1,13 +1,13 @@
 import { FileIcon, GripVerticalIcon } from "lucide-react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { useDesign } from "../env/env";
 import { reveal } from "../env/design";
 import { sizeOf } from "../files/size";
 import { ValueText } from "../props/value-text";
 import type { ViewProps } from "./actions";
 import { RowMenu } from "./row-menu";
-import { lineClass, NewRow, Title, useDropLine } from "./shared";
+import { lineClass, NewRow, Title, useDropLine } from "./rows";
 
 export function ListView({
   page,

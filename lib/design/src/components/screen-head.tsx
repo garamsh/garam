@@ -1,7 +1,7 @@
 import { PlusIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
 
 // The row a screen opens with: its name, how many it lists, and what it

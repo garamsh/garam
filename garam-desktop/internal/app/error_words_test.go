@@ -74,8 +74,8 @@ func codes(t *testing.T) []string {
 // Korean that fill the same placeholders, and no two sites share a code
 // but the ones that give one refusal its several causes.
 func TestCodedErrorsAreWorded(t *testing.T) {
-	en := words(t, "messages.shell.en.ts")
-	ko := words(t, "messages.shell.ko.ts")
+	en := words(t, "menu/messages.shell.en.ts")
+	ko := words(t, "menu/messages.shell.ko.ts")
 	for _, code := range codes(t) {
 		assert.Contains(t, en, code, "no English words for %s", code)
 		assert.Contains(t, ko, code, "no Korean words for %s", code)

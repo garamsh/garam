@@ -26,7 +26,7 @@ import { UnreadDot } from "../components/unread-dot";
 import { useLongPress } from "../hooks/use-long-press";
 import { openMore } from "../teams/context-menu";
 import { orgColor, orgInitial } from "../lib/org-color";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import {
   DropdownMenu,
   DropdownMenuContent,

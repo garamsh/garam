@@ -1,18 +1,18 @@
 import { prefixed } from "./prefixed";
-import { coworkWordsKo } from "./messages.coworkUi.ko";
-import { botsKo } from "./messages.bots.ko";
-import { chatKo } from "./messages.chat.ko";
-import { canvasKo } from "./messages.canvas.ko";
-import { coworkKo } from "./messages.cowork.ko";
+import { coworkWordsKo } from "./cowork/messages.coworkUi.ko";
+import { botsKo } from "./bots/messages.bots.ko";
+import { chatKo } from "./chat/messages.chat.ko";
+import { canvasKo } from "./cowork/messages.canvas.ko";
+import { coworkKo } from "./cowork/messages.cowork.ko";
 import type { Word } from "./messages.en";
-import { inboxKo } from "./messages.inbox.ko";
-import { settingsKo } from "./messages.settings.ko";
-import { seatsKo } from "./messages.seats.ko";
-import { orgKo } from "./messages.org.ko";
-import { shellKo } from "./messages.shell.ko";
-import { storeKo } from "./messages.store.ko";
-import { taskWordsKo } from "./messages.tasks.ko";
-import { commentWordsKo } from "./messages.comments.ko";
+import { inboxKo } from "./inbox/messages.inbox.ko";
+import { settingsKo } from "./settings/messages.settings.ko";
+import { seatsKo } from "./teams/messages.seats.ko";
+import { orgKo } from "./orgs/messages.org.ko";
+import { shellKo } from "./menu/messages.shell.ko";
+import { storeKo } from "./store/messages.store.ko";
+import { taskWordsKo } from "./cowork/messages.tasks.ko";
+import { commentWordsKo } from "./cowork/messages.comments.ko";
 
 // The app's words in Korean. Every word of the English is here, which
 // the type checks.

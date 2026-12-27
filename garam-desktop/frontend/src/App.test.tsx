@@ -17,16 +17,16 @@ import {
   Kind as MessageKind,
   State,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
-import { Kind, TaskState } from "./hub";
-import { stubAccount } from "./stubAccount";
-import { stubLogin } from "./stubLogin";
-import { toMenu, spaceMenu } from "./shellTesting";
-import { stubCowork } from "./stubCowork";
-import { stubSettings } from "./stubSettings";
-import { stubHub } from "./stubHub";
-import { organizationsOf, stubOrganization } from "./stubOrganization";
-import { stubRegisteredBots } from "./stubRegisteredBots";
-import { stubWorkspace } from "./workspaceKind";
+import { Kind, TaskState } from "./core/hub";
+import { stubAccount } from "./testing/stubAccount";
+import { stubLogin } from "./testing/stubLogin";
+import { toMenu, spaceMenu } from "./testing/shellTesting";
+import { stubCowork } from "./testing/stubCowork";
+import { stubSettings } from "./testing/stubSettings";
+import { stubHub } from "./testing/stubHub";
+import { organizationsOf, stubOrganization } from "./testing/stubOrganization";
+import { stubRegisteredBots } from "./testing/stubRegisteredBots";
+import { stubWorkspace } from "./bots/workspaceKind";
 import {
   AdmitOutcome,
   DeveloperOutcome,
@@ -38,7 +38,7 @@ import {
   type OpenedChat,
   StartOutcome,
   DeleteStep,
-} from "./place";
+} from "./core/place";
 
 stubLocalStorage();
 

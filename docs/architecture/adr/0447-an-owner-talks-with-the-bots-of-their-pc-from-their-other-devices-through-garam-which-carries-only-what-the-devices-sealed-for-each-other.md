@@ -4,7 +4,11 @@
 > [ADR-0417](./0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
 > decision 10: a work's name was the one word to leave the PC, and is
 > now sealed for the owner's devices and not told to garam while remote
-> use is on
+> use is on; superseded in part by
+> [ADR-0457](./0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)
+> (an approved browser may be a viewer; a bot without isolation is told
+> to no other device; the app lock, the number of what waits, a reply
+> from a notification and letters between the owner's PCs)
 > Date: 2026-12-27
 
 §What was settled with the draft holds the choices the owner made. Facts

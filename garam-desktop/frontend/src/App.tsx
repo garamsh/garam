@@ -1,7 +1,7 @@
-import { useBusyHands, useHanded } from "@garam/design/hooks/use-handed";
+import { useHanded } from "@garam/design/hooks/use-handed";
 import { Toaster } from "@garam/design/ui/toast";
-import { KeptNotices } from "./KeptNotices";
-import { orgMailCore } from "./orgMail";
+import { KeptNotices } from "./chat/KeptNotices";
+import { orgMailCore } from "./core/orgMail";
 import { MENU_ICONS } from "@garam/design/menu/space-menu";
 import { Button } from "@garam/design/ui/button";
 import {
@@ -30,145 +30,96 @@ import {
   UserIcon,
   ZapIcon,
 } from "lucide-react";
-import { Skeleton } from "@garam/design/ui/skeleton";
 import {
   type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
 
-import { DELETE_ACCOUNT, type Person } from "./account";
-import { AccountMenu } from "./AccountMenu";
-import { type AccountFailure, AppNotices } from "./AppNotices";
-import { KeyringNotice } from "./KeyringNotice";
-import {
-  Cowork,
-  type CoworkOpening,
-  dropCowork,
-  keepCowork,
-  strandedCowork,
-  type Written,
-} from "./Cowork";
+import { DELETE_ACCOUNT } from "./core/account";
+import { AccountMenu } from "./auth/AccountMenu";
+import { AppNotices } from "./menu/AppNotices";
+import { KeyringNotice } from "./computer/KeyringNotice";
+import { Cowork, type CoworkOpening } from "./cowork/Cowork";
 import { VIEW_KEYS, VIEWS } from "@garam/design/cowork/editor/keys";
 import type { ViewType } from "@garam/design/cowork/port/model";
-import { Chat } from "./Chat";
-import type { OfferViews } from "./CoworkPageScreen";
-import { BotList } from "./BotList";
-import { BotProfile, ClusterProfile } from "./BotProfile";
-import { Skills } from "./Skills";
-import { type BotSkillsSource, SkillsLine } from "./botSkills";
-import { Inbox } from "./Inbox";
-import { OrgBots } from "./OrgBots";
-import { OrgHome } from "./OrgHome";
-import { OrgPeople } from "./OrgPeople";
-import { Teams, type TeamsPart } from "./Teams";
+import { Chat } from "./chat/Chat";
+import type { OfferViews } from "./cowork/CoworkPageScreen";
+import { BotProfile, ClusterProfile } from "./bots/BotProfile";
+import { Skills } from "./skills/Skills";
+import { type BotSkillsSource, SkillsLine } from "./skills/botSkills";
+import { Inbox } from "./inbox/Inbox";
+import { OrgBots } from "./bots/OrgBots";
+import { OrgHome } from "./orgs/OrgHome";
+import { OrgPeople } from "./orgs/OrgPeople";
+import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
-import { InSettings } from "./InSettings";
-import { message } from "./message";
-import { useNames } from "./names";
-import { type Participant, Kind } from "./hub";
-import { HubAvatar, LooksContext } from "./HubAvatar";
-import { type CoworkNode, MEMORY, NodeType, TRASH } from "./coworkCore";
-import { useDue } from "./CoworkItem";
-import { administers, type Overview } from "./organization";
-import { FirstBot } from "./FirstBot";
-import { NewBotCard } from "./NewBotCard";
-import {
-  type Bot,
-  type Core,
-  type Listing,
-  ListingState,
-  type OpenedChat,
-} from "./place";
-import {
-  NotAdmitted,
-  PlaceStateContext,
-  ServiceDown,
-  Unsupported,
-} from "./PlaceState";
+import { InSettings } from "./settings/InSettings";
+import { message } from "./lib/message";
+import { useNames } from "./lib/names";
+import { type Participant } from "./core/hub";
+import { HubAvatar, LooksContext } from "./components/HubAvatar";
+import { NodeType } from "./core/coworkCore";
+import { useDue } from "./cowork/CoworkItem";
+import { FirstBot } from "./bots/FirstBot";
+import { NewBotCard } from "./bots/NewBotCard";
+import { type Core, ListingState, type OpenedChat } from "./core/place";
+import { PlaceStateContext } from "./computer/PlaceState";
 import {
   useHeldCount,
   useSeatCount,
   useUnreadChats,
   useWaitingCount,
   useYoursCount,
-} from "./waiting";
+} from "./inbox/waiting";
 import { SECTION_WORDS } from "@garam/design/settings/sections";
-import { Settings, settingsScreens, type SettingsSection } from "./Settings";
-import { ScreenIndicator } from "./ScreenIndicator";
-import { Shell } from "./Shell";
 import {
-  MENU_WORDS,
-  type MenuKey,
-  menuOf,
-  LOWER,
-  NESTS,
-  YOU,
-} from "./shellMenu";
-import { canvasImagesOf } from "./canvasImages";
-import { SpaceMenu } from "./SpaceMenu";
+  Settings,
+  settingsScreens,
+  type SettingsSection,
+} from "./settings/Settings";
+import { ScreenIndicator } from "./bots/ScreenIndicator";
+import { Shell } from "./menu/Shell";
+import { MENU_WORDS, type MenuKey, menuOf, NESTS, YOU } from "./menu/shellMenu";
+import { canvasImagesOf } from "./cowork/canvasImages";
+import { SpaceMenu } from "./menu/SpaceMenu";
 import type { PaletteCommand } from "@garam/design/cowork/palette/palette";
-import { type Command, Commands } from "./Commands";
-import { useShortcuts } from "./shortcuts";
-import { SignIn } from "./SignIn";
-import { AccountsProvider } from "./SignIns";
-import { Store } from "./Store";
-import { StarsContext, useStoredStars } from "./stars";
-import { useStored } from "./stored";
-import { usePlaces } from "./places";
+import { type Command, Commands } from "./menu/Commands";
+import { useShortcuts } from "./menu/shortcuts";
+import { SignIn } from "./auth/SignIn";
+import { AccountsProvider } from "./auth/SignIns";
+import { Store } from "./store/Store";
+import { StarsContext, useStoredStars } from "./components/stars";
+import { useStored } from "./lib/stored";
+import { usePlaces } from "./menu/places";
 
-import { useFormat, useLanguage, useT } from "./i18n";
-import { LinkOpener } from "./linkOpener";
-import { moveStored } from "./stored";
-import { Toast, type Undoable } from "./Toast";
-import { MessageToasts } from "./MessageToasts";
-import { UpdateNotice } from "./UpdateNotice";
-import { UnsavedDialog } from "./UnsavedDialog";
+import { useFormat, useT } from "./i18n";
+import { useSession } from "./auth/useSession";
+import { useOrganizations } from "./orgs/useOrganizations";
+import { useBotList } from "./bots/useBotList";
+import { BotsContent, Loading } from "./bots/BotsContent";
+import { useSearchFinds } from "./menu/useSearchFinds";
+import { ofOrganization, type Target, useWayBack } from "./menu/useWayBack";
+import { LinkOpener } from "./lib/linkOpener";
+import { Toast, type Undoable } from "./components/Toast";
+import { MessageToasts } from "./chat/MessageToasts";
+import { UpdateNotice } from "./computer/UpdateNotice";
+import { UnsavedDialog } from "./computer/UnsavedDialog";
 import type { SeatLink } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
-import { useLinkOpening } from "./useLinkOpening";
-import { UpdatesProvider } from "./updates";
-import { answeredInTime } from "./tasks";
-import { forgetReads } from "./useRead";
-
-// How long after one answer the list is asked for again.
-const REFRESH_MS = 5_000;
+import { useLinkOpening } from "./menu/useLinkOpening";
+import { UpdatesProvider } from "./computer/updates";
 
 // The dashboard where nothing else was chosen or kept.
 const parseTeamsView = (stored: unknown): TeamsPart =>
   stored === "teams" ? "teams" : "dashboard";
-// How often the page asks which organizations were not told who opened a
-// registered bot.
-
-interface State {
-  // The last list read, kept while later reads fail.
-  read?: { bots: Bot[]; at: number };
-  // Why the daemon answers no list, as the latest read found it.
-  blocked?: Listing;
-  // Why the latest read failed.
-  failure?: string;
-  busy: boolean;
-}
 
 // A screen of the window: one a menu names, an organization's home,
 // the Store, Settings, or the card a bot is made with, "first" where it
 // is the PC's first.
 type View = MenuKey | "home" | "store" | "settings" | "new" | "first";
-
-// The screen a menu or a page opens: a menu's, an organization's home,
-// the Store or Settings, and the organization it is of, which the
-// person's own screens have none of.
-interface Target {
-  space: string;
-  menu: MenuKey | "home" | "settings" | "store";
-}
-
-// Whether a screen is an organization's.
-const ofOrganization = (menu: View | Target["menu"] | undefined) =>
-  menu === "home" || LOWER.some((one) => one === menu);
 
 // The window: the shell holding the column and the screen it names, or
 // the sign-in.
@@ -195,12 +146,10 @@ function Toasts({ children }: { children: ReactNode }) {
 }
 
 function Screens({ core }: { core: Core }) {
-  const { refresh: refreshLanguage, forget: forgetLanguage } = useLanguage();
   const t = useT();
   const format = useFormat();
   const due = useDue();
   const botNames = useNames(core);
-  const { listBots, participants } = core;
   // Absent until the first reads say which screen to open on.
   const [view, setViewState] = useHanded<View>("app.view");
   // The view last asked for, set as it is asked: a screen that tells
@@ -211,9 +160,6 @@ function Screens({ core }: { core: Core }) {
     askedView.current = to;
     setViewState(to);
   }, []);
-  // The hub's participants as last read: null where they could not be,
-  // absent until the core answers.
-  const [hub, setHub] = useState<Participant[] | null>();
   const [section, setSection] = useHanded<SettingsSection>(
     "app.section",
     "profile",
@@ -241,6 +187,40 @@ function Screens({ core }: { core: Core }) {
   // The organization the screen shown is of, which stays where another
   // is chosen; the chosen one until a screen of one is opened.
   const [at, setAt] = useHanded<string>("app.org");
+  const {
+    signedIn,
+    signingIn,
+    setSigningIn,
+    keyringLocked,
+    tryKeyring,
+    accountFailure,
+    setAccountFailure,
+    disconnected,
+    person,
+    personFailure,
+    readPerson,
+    signedInNow,
+    rename,
+    signOut,
+    disconnect,
+    parting,
+    setParting,
+    part,
+  } = useSession(core);
+  const {
+    overview,
+    readOrganizations,
+    orgs,
+    org,
+    orgId,
+    screenOrg,
+    screenOrgId,
+    orgNames,
+    role,
+    admin,
+    readRoleAgain,
+  } = useOrganizations(core, { view, at, signedIn, keyringLocked });
+  const { state, retry, hub, setHub, looks } = useBotList(core, view, open);
   // The chat a clicked notification opened, a new object each click.
   const [openedChat, setOpenedChat] = useState<OpenedChat>();
   // Whether the dialog a chat is started from is open.
@@ -258,26 +238,6 @@ function Screens({ core }: { core: Core }) {
     name: string;
     reason: string;
   }>();
-  const [state, setState] = useState<State>({ busy: true });
-  const [attempt, setAttempt] = useState(0);
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  // Absent until the core answers.
-  const [signedIn, setSignedIn] = useState<boolean>();
-  const [signingIn, setSigningIn] = useState(false);
-  // The core waits for the browser, and another app would not.
-  useBusyHands(signingIn);
-  const [keyringLocked, setKeyringLocked] = useState(false);
-  // The times the person tried to unlock it, after each of which it is
-  // read again at once.
-  const [unlockTried, setUnlockTried] = useState(0);
-  const [accountFailure, setAccountFailure] = useState<AccountFailure>();
-  // How this device was last disconnected, until the person signs in.
-  const [disconnected, setDisconnected] = useState<"revoked" | "unreached">();
-  // Who is signed in, absent until the core could read it.
-  const [person, setPerson] = useState<Person>();
-  const [personFailure, setPersonFailure] = useState<string>();
-  // The times the person asked to read the account again.
-  const [personAsked, setPersonAsked] = useState(0);
   // Whether the page has already asked the system to admit this
   // account, which it does at most once for the run.
   const admitAsked = useRef(false);
@@ -314,86 +274,7 @@ function Screens({ core }: { core: Core }) {
         ? `user:${person.name}`
         : undefined;
   const stars = useStoredStars(user && `${user}:stars`);
-  // The organizations of the account and the one worked in, as the core
-  // keeps them; absent until the core answers.
-  const [overview, setOverview] = useState<Overview>();
-  const readOrganizations = useCallback(
-    () =>
-      core.organizations().then(
-        (answer) => setOverview(answer),
-        () => setOverview(undefined),
-      ),
-    [core],
-  );
-  useEffect(() => {
-    void readOrganizations();
-  }, [readOrganizations, signedIn, keyringLocked]);
-  // One made or left on garam.sh is read on coming back from there.
-  useEffect(() => {
-    const read = () => void readOrganizations();
-    window.addEventListener("focus", read);
-    return () => window.removeEventListener("focus", read);
-  }, [readOrganizations]);
-  // The keyring can be locked and unlocked outside the app at any time.
-  useEffect(() => {
-    let current = true;
-    let next: ReturnType<typeof setTimeout>;
-    const read = () => {
-      core
-        .keyringLocked()
-        // Unread is not said locked: the steps that need it answer.
-        .catch(() => false)
-        .then((locked) => {
-          if (!current) return;
-          setKeyringLocked(locked);
-          next = setTimeout(read, REFRESH_MS);
-        });
-    };
-    read();
-    return () => {
-      current = false;
-      clearTimeout(next);
-    };
-  }, [core, unlockTried]);
-  const orgs = useMemo(() => overview?.joined ?? [], [overview]);
-  const org = useMemo(
-    () => orgs.find((one) => one.id === overview?.current),
-    [orgs, overview?.current],
-  );
-  const orgId = org?.id;
-  // The organization of the screens that are an organization's.
-  // Settings is of the chosen one.
-  const screenOrg =
-    view === "settings" ? org : (orgs.find((one) => one.id === at) ?? org);
-  const screenOrgId = screenOrg?.id;
   const waiting = useWaitingCount(core, orgId);
-  // The names of the organizations joined.
-  const orgNames = useMemo(
-    () => new Map(orgs.map((one) => [one.id, one.name] as const)),
-    [orgs],
-  );
-  // The signed-in person's role in the screen's organization, once the
-  // core has said; a failure where it could not be read.
-  const [role, setRole] = useState<{
-    org: string;
-    role: string;
-    failure?: string;
-  }>();
-  const [roleAsked, setRoleAsked] = useState(0);
-  useEffect(() => {
-    if (!screenOrgId) return;
-    let current = true;
-    answeredInTime(core.organizationRole(screenOrgId)).then(
-      (answer) => current && setRole({ org: screenOrgId, role: answer }),
-      (error: unknown) =>
-        current &&
-        setRole({ org: screenOrgId, role: "", failure: message(error, t) }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [core, screenOrgId, roleAsked, t]);
-  const admin = role?.org === screenOrgId && administers(role?.role);
   // With no organization there is nothing of one to be on.
   const shown = ofOrganization(view) && !screenOrg ? "bots" : view;
   useEffect(() => {
@@ -414,64 +295,6 @@ function Screens({ core }: { core: Core }) {
     orgs.map((one) => one.id).join(" "),
   );
 
-  useEffect(() => {
-    let current = true;
-    let next: ReturnType<typeof setTimeout>;
-    const read = () => {
-      setState((state) => ({ ...state, busy: true }));
-      listBots()
-        .then(
-          (listing) =>
-            current &&
-            setState(
-              listing.state === "read"
-                ? {
-                    read: { bots: listing.bots ?? [], at: Date.now() },
-                    busy: false,
-                  }
-                : { blocked: listing, busy: false },
-            ),
-          (error: unknown) =>
-            current &&
-            setState((state) => ({
-              ...state,
-              blocked: undefined,
-              failure: message(error, t),
-              busy: false,
-            })),
-        )
-        .finally(() => {
-          if (current) next = setTimeout(read, REFRESH_MS);
-        });
-    };
-    read();
-    return () => {
-      current = false;
-      clearTimeout(next);
-    };
-  }, [listBots, attempt]);
-
-  // Read again on each change of screen and after a bot changes, for
-  // the looks the screens draw.
-  useEffect(() => {
-    let current = true;
-    participants().then(
-      (all) => current && setHub(all),
-      () => current && setHub((old) => old ?? null),
-    );
-    return () => {
-      current = false;
-    };
-  }, [participants, view, open, attempt]);
-  const looks = useMemo(
-    () =>
-      new Map(
-        hub
-          ?.filter((one) => one.kind === Kind.KindBot)
-          .map((one) => [one.id, one.look]),
-      ),
-    [hub],
-  );
   // The app opens on the chats where there is a bot (ADR-0430), and on
   // making the first bot where there is none. Until the daemon answers,
   // its own screen says why.
@@ -492,136 +315,6 @@ function Screens({ core }: { core: Core }) {
     // Unread participants leave no telling that there is no bot.
     else setView(hub ? "first" : "bots");
   }, [view, state.read, state.blocked, hub, looks, org]);
-
-  useEffect(() => {
-    let current = true;
-    let next: ReturnType<typeof setTimeout>;
-    // A locked keyring fails this until it is unlocked, and reading it
-    // shows no prompt.
-    const read = () => {
-      core.signedIn().then(
-        (answer) => {
-          if (!current) return;
-          setSignedIn(answer);
-          setAccountFailure(undefined);
-        },
-        (error: unknown) => {
-          if (!current) return;
-          setAccountFailure({
-            word: "shell.readSignInFailed",
-            reason: message(error, t),
-          });
-          next = setTimeout(read, REFRESH_MS);
-        },
-      );
-    };
-    read();
-    return () => {
-      current = false;
-      clearTimeout(next);
-    };
-  }, [core]);
-  useEffect(() => {
-    if (!signedIn) return;
-    let current = true;
-    let next: ReturnType<typeof setTimeout>;
-    const read = () => {
-      core.me().then(
-        (answer) => {
-          if (!current) return;
-          setPerson(answer);
-          setPersonFailure(undefined);
-        },
-        (error: unknown) => {
-          if (!current) return;
-          setPersonFailure(message(error, t));
-          next = setTimeout(read, REFRESH_MS);
-        },
-      );
-    };
-    read();
-    return () => {
-      current = false;
-      clearTimeout(next);
-      setPerson(undefined);
-      setPersonFailure(undefined);
-    };
-  }, [core, signedIn, personAsked]);
-
-  // No account is signed in, so none's language is this PC's.
-  useEffect(() => {
-    if (signedIn !== false) return;
-    forgetLanguage();
-    forgetReads();
-  }, [signedIn, forgetLanguage]);
-  const signedInNow = () => {
-    setSigningIn(false);
-    setSignedIn(true);
-    // Another account may have signed in with no sign-out, which leaves
-    // nothing else here changed.
-    void readOrganizations();
-    forgetReads();
-    setDisconnected(undefined);
-    setAccountFailure(undefined);
-    // The language this account chose, which may be another than this
-    // PC last kept.
-    refreshLanguage();
-  };
-  // The layout and stars kept under the old name follow the new one.
-  const rename = async (name: string) => {
-    const kept = await core.rename(name);
-    if (person) {
-      moveStored(`user:${person.name}`, `user:${kept}`);
-      setPerson({ ...person, name: kept });
-    }
-  };
-  // Signing out writes what the organizations' Cowork still holds, and
-  // asks where it cannot: what is left is the account's and goes with it.
-  const [parting, setParting] = useState<{
-    written: Written[];
-    end: () => void;
-  }>();
-  const part = async (end: () => void) => {
-    if (await keepCowork(core, person?.id, true)) {
-      setParting(undefined);
-      return end();
-    }
-    setParting({ written: strandedCowork(core, person?.id, true), end });
-  };
-  const signOut = () => void part(endSession);
-  const endSession = () => {
-    setAccountFailure(undefined);
-    core.signOut().then(
-      () => {
-        dropCowork(core);
-        setSignedIn(false);
-      },
-      (error: unknown) => {
-        setAccountFailure({
-          word: "shell.signOutFailed",
-          reason: message(error, t),
-        });
-      },
-    );
-  };
-
-  const disconnect = () => void part(endDevice);
-  const endDevice = () => {
-    setAccountFailure(undefined);
-    core.disconnectDevice().then(
-      ({ revoked }) => {
-        dropCowork(core);
-        setDisconnected(revoked ? "revoked" : "unreached");
-        setSignedIn(false);
-      },
-      (error: unknown) => {
-        setAccountFailure({
-          word: "shell.disconnectFailed",
-          reason: message(error, t),
-        });
-      },
-    );
-  };
 
   // Back and Forward, which walk the screens shown. What a click or the
   // search had opened goes, as it does on leaving for another screen.
@@ -788,28 +481,15 @@ function Screens({ core }: { core: Core }) {
   const coworkMenu = active === "cowork" && !signingIn && screenOrgId === orgId;
   // Settings replaces the menu with its own in the same way.
   const settingsMenu = shown === "settings" && !signingIn;
-  type Left = { to: Target; drill: boolean };
-  const beforeCowork = useRef<Left>(undefined);
-  const beforeSettings = useRef<Left>(undefined);
-  // Another organization chosen forgets where Cowork was entered from,
-  // so its way back leads where a window just opened leads it.
-  useEffect(() => {
-    beforeCowork.current = undefined;
-  }, [orgId]);
-  useEffect(() => {
-    if (!active || active === "settings" || signingIn) return;
-    if (ofOrganization(active) && screenOrgId !== orgId) return;
-    const left = { to: screenOf(active), drill: !folded };
-    beforeSettings.current = left;
-    if (active !== "cowork") beforeCowork.current = left;
+  const { beforeCowork, beforeSettings, goBack } = useWayBack({
+    active,
+    signingIn,
+    screenOrgId,
+    orgId,
+    folded,
+    screenOf,
+    enter,
   });
-  const goBack = (last: Left | undefined) => {
-    // A screen of an organization no longer chosen gives way to the
-    // chosen one's chat.
-    if (last && (last.to.space === YOU || last.to.space === orgId))
-      enter(last.to, { drill: last.drill });
-    else enter(screenOf("chat", orgId));
-  };
   // Which Cowork a page is in: an organization's, or the person's own
   // documents.
   const coworkOf = (space: string): Target => ({
@@ -863,75 +543,7 @@ function Screens({ core }: { core: Core }) {
     enter(coworkOf(orgId));
     setOpening({ ask });
   };
-  // What the search finds besides the menus: the space's pages and,
-  // in an organization, its people, read as the search opens.
-  // Each is kept with whose it is, so another's is never shown.
-  const [pagesFound, setPagesFound] = useState<{
-    of: string;
-    pages: { id: string; name: string; above: string }[];
-  }>();
-  const [peopleFound, setPeopleFound] = useState<{
-    of: string;
-    people: { id: string; name: string }[];
-  }>();
-  // The person's own schedules and to-dos, which no screen lists.
-  const [mineFound, setMineFound] = useState<{
-    of: string;
-    schedule: CoworkNode[];
-    todos: CoworkNode[];
-  }>();
-  useEffect(() => {
-    if (!commandsOpen) return;
-    let current = true;
-    const space = core.coworkSpace(coworkAt);
-    void Promise.all([
-      space.mySchedule().catch(() => []),
-      space.myTodos().catch(() => []),
-    ]).then(
-      ([schedule, todos]) =>
-        current && setMineFound({ of: coworkAt, schedule, todos }),
-    );
-    void core
-      .coworkSpace(coworkAt)
-      .tree()
-      .then(
-        (nodes) =>
-          nodes
-            .filter(
-              (n) =>
-                !n.path.startsWith(`${TRASH}/`) &&
-                !n.path.startsWith(`${MEMORY}/`),
-            )
-            .map((n) => ({
-              id: n.id,
-              name: n.name,
-              above: n.path.split("/").slice(0, -1).join(" / "),
-            })),
-        () => [],
-      )
-      .then((pages) => current && setPagesFound({ of: coworkAt, pages }));
-    if (orgId) {
-      void core
-        .members(orgId)
-        .then(
-          (all) =>
-            (all ?? []).map((one) => ({
-              id: one.id,
-              name: one.name || one.id,
-            })),
-          () => [],
-        )
-        .then((people) => current && setPeopleFound({ of: orgId, people }));
-    }
-    return () => {
-      current = false;
-    };
-  }, [commandsOpen, core, coworkAt, orgId]);
-  const found = {
-    pages: pagesFound?.of === coworkAt ? pagesFound.pages : [],
-    people: peopleFound && peopleFound.of === orgId ? peopleFound.people : [],
-  };
-  const mine = mineFound?.of === coworkAt ? mineFound : undefined;
+  const { found, mine } = useSearchFinds(core, commandsOpen, coworkAt, orgId);
   const openMine = (id: string) => () => {
     enter(coworkOf(coworkAt));
     setOpening({ id });
@@ -1232,10 +844,7 @@ function Screens({ core }: { core: Core }) {
                       account={
                         <>
                           {keyringLocked && (
-                            <KeyringNotice
-                              core={core}
-                              done={() => setUnlockTried((n) => n + 1)}
-                            />
+                            <KeyringNotice core={core} done={tryKeyring} />
                           )}
                           {signedIn !== undefined &&
                             (signedIn || !signingIn) && (
@@ -1357,7 +966,12 @@ function Screens({ core }: { core: Core }) {
                   {signingIn ? (
                     <SignIn
                       core={core}
-                      done={signedInNow}
+                      done={() => {
+                        signedInNow();
+                        // Another account may have signed in with no sign-out,
+                        // which leaves nothing else here changed.
+                        void readOrganizations();
+                      }}
                       back={() => setSigningIn(false)}
                     />
                   ) : shown === "first" ? (
@@ -1465,7 +1079,7 @@ function Screens({ core }: { core: Core }) {
                       accountFailure={
                         personFailure && t("shell.readPersonFailed")
                       }
-                      readAccount={() => setPersonAsked((n) => n + 1)}
+                      readAccount={readPerson}
                     />
                   ) : shown === "skills" && core.library ? (
                     <Skills
@@ -1546,10 +1160,7 @@ function Screens({ core }: { core: Core }) {
                       show={showSection}
                       org={org}
                       role={role?.org === orgId ? role : undefined}
-                      retry={() => {
-                        setRole(undefined);
-                        setRoleAsked((n) => n + 1);
-                      }}
+                      retry={readRoleAgain}
                       finding={settingsFinding}
                       setFinding={setSettingsFinding}
                       openPage={openCowork}
@@ -1570,7 +1181,7 @@ function Screens({ core }: { core: Core }) {
                   ) : shown === undefined && state.read ? (
                     <Loading />
                   ) : (
-                    <Content
+                    <BotsContent
                       newBot={newBot}
                       state={state}
                       retry={retry}
@@ -1625,94 +1236,5 @@ function Screens({ core }: { core: Core }) {
         </PlaceStateContext.Provider>
       </LooksContext.Provider>
     </StarsContext.Provider>
-  );
-}
-
-function Content({
-  state: { read, blocked, failure, busy },
-  retry,
-  core,
-  open,
-  setOpen,
-  paused,
-  admitAsked,
-  newBot,
-  chat,
-  skills,
-}: {
-  skills?: BotSkillsSource;
-  state: State;
-  retry: () => void;
-  core: Core;
-  open?: string;
-  setOpen: (name?: string) => void;
-  paused: (done: Undoable) => void;
-  admitAsked: { current: boolean };
-  newBot: () => void;
-  chat: (bot: string, work?: string) => void;
-}) {
-  const t = useT();
-  if (blocked) {
-    const again = { retry, busy, detail: blocked.detail };
-    if (blocked.state === "down") return <ServiceDown {...again} core={core} />;
-    if (blocked.state === "notAdmitted")
-      return (
-        <NotAdmitted
-          {...again}
-          core={core}
-          user={blocked.user}
-          asked={admitAsked}
-        />
-      );
-    return <Unsupported {...again} daemonOlder={blocked.daemonOlder} />;
-  }
-  if (!read) {
-    if (!failure) return <Loading />;
-    return (
-      <div className="flex flex-col items-start gap-3 pt-8">
-        <h1 className="screen-title">{t("shell.checkFailedTitle")}</h1>
-        <p role="alert" className="text-sm text-muted-foreground">
-          {failure}
-        </p>
-        <Button onClick={retry} disabled={busy}>
-          {busy ? t("shell.checking") : t("shell.tryAgain")}
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <>
-      {failure && (
-        <p role="alert" className="px-6 pt-3 text-xs text-danger">
-          {t("shell.checkFailedNow", { reason: failure })}
-        </p>
-      )}
-      <BotList
-        core={core}
-        bots={read.bots}
-        selected={open}
-        open={setOpen}
-        newBot={newBot}
-        changed={retry}
-        paused={paused}
-        chat={chat}
-        skills={skills}
-      />
-    </>
-  );
-}
-
-function Loading() {
-  const t = useT();
-  return (
-    <div role="status" aria-busy className="flex flex-col gap-4 pt-2">
-      <span className="sr-only">{t("shell.checkingBots")}</span>
-      <div className="flex items-center gap-4">
-        <Skeleton className="size-11 rounded-full" />
-        <Skeleton className="h-8 w-64" />
-      </div>
-      <Skeleton className="h-16 rounded-xl" />
-      <Skeleton className="h-16 rounded-xl" />
-    </div>
   );
 }

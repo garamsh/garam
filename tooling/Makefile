@@ -6,7 +6,7 @@
 
 include make/go.mk
 
-.PHONY: ci format lint test build check-compose-ports check-bot-boundary check-case-names
+.PHONY: ci format lint test build check-compose-ports check-bot-boundary check-case-names check-names
 
 # Two more tool directives, pinned and moved on the terms go.mk states
 # and named beside them in `.github/dependabot.yml`. Neither writes
@@ -41,9 +41,10 @@ SHELL_SCRIPTS = $(shell cd $(REPO_ROOT) && { find . -maxdepth 1 -type f -name '*
 # pinned by full SHA (#848, #854, #858). shfmt runs as a POSIX parser
 # with output discarded: it fails a syntax error or a bashism the POSIX
 # grammar cannot hold, never a layout (#904).
-lint: check-case-names
+lint: check-case-names check-names
 	$(go-vet)
 	$(go-tidy-check)
+	@cd $(REPO_ROOT)/specs/sandbox-capabilities && go mod tidy -diff
 	@echo 'lint: $(words $(WORKFLOW_FILES)) workflows (actionlint), $(words $(SHELL_SCRIPTS)) shell scripts (shfmt)'
 	@test -n '$(WORKFLOW_FILES)' && test -n '$(SHELL_SCRIPTS)' \
 		|| { echo 'lint: nothing to lint — .github/workflows or the shell sweep matched no input; the counts above name which'; exit 1; }
@@ -60,7 +61,6 @@ lint: check-case-names
 # tooling/registry-config-test.sh (ADR-0232),
 # tooling/ci/affected-test.sh (#1661),
 # tooling/ci/apt-install-test.sh,
-# tooling/ci/bot-boundary-test.sh (ADR-0218),
 # tooling/ci/case-names-test.sh and
 # tooling/check-compose-ports-test.sh.
 test:
@@ -76,7 +76,6 @@ test:
 	@cd $(REPO_ROOT) && tooling/registry-config-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/affected-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/apt-install-test.sh
-	@cd $(REPO_ROOT) && tooling/ci/bot-boundary-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/case-names-test.sh
 	@cd $(REPO_ROOT) && tooling/check-compose-ports-test.sh
 
@@ -87,9 +86,21 @@ check-compose-ports:
 
 # The module boundary under bot/ (ADR-0218): code under bot/ imports
 # nothing of garam outside bot/, and garam outside bot/ imports only
-# bot/api from it. tooling/ci/bot-boundary.sh states how it reads.
+# bot/api from it. The two sides are separate Go modules, so an import
+# across them is a go.mod line once `go mod tidy` is applied, and each
+# module's gate fails one that is not tidy (go-tidy-check), under every
+# build tag but `ignore`. These read the go.mod lines. git grep exits 1
+# when it finds nothing, the one result that passes.
 check-bot-boundary:
-	@cd $(REPO_ROOT) && tooling/ci/bot-boundary.sh
+	@cd $(REPO_ROOT) && git grep -nP '^(?!module )(?:(?!//).)*github\.com/garamsh/garam(?!/bot(?![\w.~-]))' -- 'bot/*go.mod'; test $$? -eq 1 || { echo 'bot-boundary: a go.mod under bot/ names garam outside bot/' >&2; exit 1; }
+	@cd $(REPO_ROOT) && git grep -nP '^(?!module )(?:(?!//).)*github\.com/garamsh/garam/bot(?![\w.~-])(?!/api(?![\w.~-]))' -- '*go.mod' ':!bot/'; test $$? -eq 1 || { echo 'bot-boundary: a go.mod outside bot/ names a bot/ module other than bot/api' >&2; exit 1; }
+
+# No tracked folder or file is named util, utils, common, shared,
+# helpers, helper or misc (.ls-lint.yml). The paths are the ones HEAD
+# holds, folders among them, so nothing ignored or generated is read.
+# ci.yml runs it on every pull request.
+check-names:
+	@cd $(REPO_ROOT) && git ls-tree -r -t -z --name-only HEAD | xargs -0 go tool ls_lint
 
 # No two tracked paths differ in letter case alone, extensions aside:
 # macOS and Windows read them as one. ci.yml runs it on every pull

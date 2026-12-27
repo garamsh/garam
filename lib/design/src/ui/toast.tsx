@@ -19,7 +19,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { useIsMobile } from "../hooks/use-mobile";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { Button } from "./button";
 
 // How many stand at once. The others wait, their time not running.

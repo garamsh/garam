@@ -1,7 +1,7 @@
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { SkillDialog } from "./dialog";
 import { useEnv } from "./env";
 import type { AddTo, Bots, LibraryBot, LibraryOrg } from "./library-port";

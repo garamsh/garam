@@ -1,7 +1,7 @@
 import { UploadIcon } from "lucide-react";
 import { useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import type { CollectionActions } from "../collection/actions";
 import { useEnv } from "../env/env";
 import type { Page } from "../port/model";

@@ -1,4 +1,4 @@
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 
 // The mark of something unread. label says how much to a screen reader,
 // which the dot alone does not.

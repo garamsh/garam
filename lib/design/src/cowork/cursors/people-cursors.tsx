@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { caretOffset, rangeOf } from "../editor/caret";
 import { bodyOffset, drawnPlace, shifted } from "../editor/cursor-place";
 import { layOut } from "../editor/markdown";

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Stage } from "../cowork/port/model";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 
 // Each stage is a ring with what tells it apart inside.
 const INSIDE: Record<Stage, ReactNode> = {

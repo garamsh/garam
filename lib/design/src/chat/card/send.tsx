@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { Button } from "../../ui/button";
 import { factOf, type PartProps } from "./port";
 import { cardBox, cardButton } from "./row";

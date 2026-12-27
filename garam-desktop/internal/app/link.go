@@ -7,7 +7,8 @@ import (
 )
 
 // LinkOpened is the event that says an address was opened; the page
-// takes it with LinkService.Take. frontend/src/place.ts spells it too.
+// takes it with LinkService.Take. frontend/src/core/place.ts spells it
+// too.
 const LinkOpened = "link:opened"
 
 // SeatLink is what a garam://inbox/seat/ address names (ADR-0426). Any

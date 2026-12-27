@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "../../ui/button";
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { ago, useEnv, useName, useT } from "../env/env";
 import type {
   AnswerDraft,

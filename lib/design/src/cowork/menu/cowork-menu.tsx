@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { MenuEntry, MenuGroup } from "../../menu/entry";
 import type { MenuPlace } from "../../menu/place";
 import { LitAbove } from "../tree/lit-above";

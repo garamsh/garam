@@ -1,12 +1,12 @@
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { useDesign, useT } from "../env/env";
 import { reveal } from "../env/design";
 import { isoDay, isSpan, spanDays } from "../props/kinds";
 import type { ViewProps } from "./actions";
-import { NewRow, Title } from "./shared";
+import { NewRow, Title } from "./rows";
 
 export function CalendarView({
   page,

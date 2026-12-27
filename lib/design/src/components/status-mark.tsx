@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 
 /** What a person can be. Away is drawn as online. */
 export type PersonStatus = "online" | "away" | "offline";

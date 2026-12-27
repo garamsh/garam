@@ -2,7 +2,7 @@ import { ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 
 import { UnreadDot } from "../components/unread-dot";
 import { orgColor } from "../lib/org-color";
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,

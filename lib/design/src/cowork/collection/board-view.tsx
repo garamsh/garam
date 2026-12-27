@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { Face, useEnv, useName, useT } from "../env/env";
 import { ScrollRow } from "../page/scroll-row";
 import { optionTone, STATUS_DOT, ValueText } from "../props/value-text";
 import { type Page, type PropDef, STATUSES } from "../port/model";
 import type { ViewProps } from "./actions";
-import { NewRow, Title } from "./shared";
+import { NewRow, Title } from "./rows";
 
 // The properties a board can be grouped by, and its columns' keys.
 const groupable = (d: PropDef) =>

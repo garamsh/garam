@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../../lib/class-names";
 import { useT } from "../env/env";
 import type { BlockType } from "../port/model";
 import type { BuiltinTemplate } from "./builtin-templates";

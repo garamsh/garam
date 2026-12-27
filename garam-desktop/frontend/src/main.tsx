@@ -12,14 +12,14 @@ import { restore, unpack } from "@garam/design/hooks/use-handed";
 import { TitleHints } from "@garam/design/ui/title-hints";
 
 import { App } from "./App";
-import { CloseGuard } from "./CloseGuard";
+import { CloseGuard } from "./computer/CloseGuard";
 import { LanguageProvider } from "./i18n";
-import { core } from "./place";
+import { core } from "./core/place";
 import { refuseDrop } from "./refuse-drop";
 import { undoWriting } from "./undo-writing";
 import { mendDrags } from "./webkit-drags";
-import { followSystemTheme } from "./theme";
-import { VersionChange } from "./VersionChange";
+import { followSystemTheme } from "./settings/theme";
+import { VersionChange } from "./computer/VersionChange";
 
 followSystemTheme();
 refuseDrop(window);

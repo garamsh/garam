@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/class-names";
 import { SettingsList, SettingsRow, SettingsTile } from "../settings/frame";
 import {
   Breadcrumb,

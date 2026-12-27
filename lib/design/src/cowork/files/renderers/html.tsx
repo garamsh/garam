@@ -2,7 +2,7 @@ import { RotateCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "../../../ui/button";
-import { cn } from "../../../lib/utils";
+import { cn } from "../../../lib/class-names";
 import { useT } from "../../env/env";
 import type { FileViewProps } from "../registry";
 import { Source } from "./text";

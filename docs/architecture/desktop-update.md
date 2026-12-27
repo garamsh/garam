@@ -106,22 +106,31 @@ variable.
   the bots of a stopped slice again. Stopping the daemon alone ends
   them through the lease below.
 
-**Decided, not built: the bots run under limits**
+**The bots run under limits, built in part**
 ([ADR-0469](./adr/0469-a-bots-conversation-and-its-commands-are-limited-apart-each-command-in-a-group-of-its-own-that-is-ended-first.md)).
+The two groups and their ceilings are built. Not built: what ends first
+by score and the lines to the bot and the person, a command's temporary
+files on disk, the wait for room, `garam-big`, the line in Settings and
+the named slice.
 
-- A bot's unit is delegated. The runner keeps the engine in a group for
-  the conversation and moves each command the engine starts, inside the
-  sandbox or not, into a group of its own before it runs.
-- The groups have ceilings on memory and CPU; all bots together have
-  half the PC's memory by default, which the owner changes in Settings ›
-  This PC, and may be put under a slice the owner names.
-- The daemon alone has a command of the engine's shell tool wait while
-  memory is short; a big one waits longer.
-- Short of memory, the kernel ends a command first, then a
-  conversation, and not the daemon or the app before them. The bot and
-  the person are told.
+- A bot's unit is delegated. Its runner keeps the sandbox in a group for
+  the conversation and moves each command of an engine that takes a shell
+  prefix into a group of its own before it runs. Claude Code is the one
+  engine measured; any other keeps one group under the bot's limit.
+- The move is asked for over a socket the sandbox sees. The runner reads
+  nothing from it: the process that connected is moved, where it is in
+  the conversation's group, and no limit is set.
+- A unit holds at most 64 command groups; further commands share one
+  more. An empty group is removed when the next command comes.
+- The daemon sets the unit's, a browser unit's and the slice's ceilings
+  on the user manager, from the PC's size and the workspace's
+  `resources`, which lower them. The numbers and the reason limits are
+  off are in `bot/pkg/hostworkspace` and the daemon protocol
+  (`bot/api/daemon/v1alpha1`, PLACE-3).
+- A runner started by an earlier version runs on without limits until it
+  ends. The slice's ceiling waits while one runs under it.
 - Where the system delegates no memory controller, or a runner is no
-  unit, bots run unbounded and Settings says so.
+  unit, bots run without limits, and the daemon says why to what asks it.
 
 ## What the runner keeps closed
 

@@ -52,9 +52,15 @@
 // keyring of its own.
 //
 // Each workspace's spec and desired state are recorded under Config.StateDir, so a restart of the
-// provider starts again every workspace that was running, and a stop keeps its folder. The sandbox
-// bounds no CPU, memory or disk: Resources are recorded, and the host's own limits hold. No snapshot
+// provider starts again every workspace that was running, and a stop keeps its folder. No snapshot
 // is taken (SNAP-3).
+//
+// Config.Limits holds a workspace's runner and what runs under it to ceilings on memory and CPU (garam
+// ADR-0469), where StartRunner makes the runner a unit of its own that is delegated. The runner keeps the
+// sandbox in a control group for the conversation and, for an engine that takes a shell prefix, moves
+// each command into a group of its own, asked over a socket of its folder that the sandbox sees. A
+// workspace's Resources lower those ceilings. Without Limits the sandbox bounds no memory or CPU. It
+// bounds no disk in either case.
 //
 // Config.Unsandboxed is developer mode: the workspace sees the host's files as they are, with no
 // Landlock, no capability dropped and no key call refused, and its proxy lets it reach any destination. It keeps a network

@@ -16,6 +16,7 @@ export type {
     Condition,
     Decision,
     Decisions,
+    DocumentRule,
     Draft,
     Entity,
     Invitation,

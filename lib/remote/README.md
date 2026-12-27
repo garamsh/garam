@@ -14,6 +14,9 @@ specification for each byte.
 - **Test vectors** are in `specs/remote-devices/vectors/`, for every
   language alike. `go test -run Vectors -update ./...` writes them
   anew, and the tests fail where they differ from what is committed.
+- **The phone app's own implementation** (`garam-mobile/remote/`) is
+  held to those vectors, and its gate has
+  `TestOpen_WhatAnotherImplementationSealed` here open what it sealed.
 - **The caller stores** `Entries` and `Leavings` of a list together, the
   last key document of each device, and `Tries` before what a person
   typed is answered. What an envelope changes is one value,

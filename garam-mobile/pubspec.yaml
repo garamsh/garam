@@ -10,6 +10,9 @@ environment:
   # PM's to move.
   flutter: 3.47.7
 
+workspace:
+  - remote
+
 # Each version is exact (ADR-0458 decision 6); pubspec.lock records the
 # content hashes.
 dependencies:
@@ -17,6 +20,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  garam_remote: 0.0.0
   flutter_markdown_plus: 1.1.0
   flutter_secure_storage: 11.2.0
   intl: 0.20.3

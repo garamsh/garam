@@ -9,7 +9,7 @@ Inputs with the answer every implementation gives, for [spec.md](../spec.md). Th
 
 | File | What a case says |
 |---|---|
-| [documents.json](documents.json) | `encode`: the `document` that has the values of the text `json`. `names`: whether a text may name a device. `purposes`: the `input` and `hash` of `data` for a purpose |
+| [documents.json](documents.json) | `encode`: the `document` that has the values of the text `json`. `names`: whether a text may name a device. `purposes`: the `input` and `hash` of `data` for a purpose. `outer`: the text `json` of the object that a signed document or an envelope travels as, and what is `read` of it |
 | [list.json](list.json) | `entries`, taken from the first on by a device of `account`. Where it is refused, the last one is, and the list stays as it was: its `id`, its `newest` entry's hash and its `devices` in order. The answers are a device's. A relay refuses with `previous` what is refused here with `fork`, and takes the last entry that is sent to it again as one it has ([Section 11](../spec.md#11-the-relay)). `after`: a whole list, given to a device whose `last` entry before had this hash |
 | [leaving.json](leaving.json) | A `leaving` given to a device that took `entries`, and the `device` that left |
 | [key-documents.json](key-documents.json) | `next`, given to a device that holds `held` of `device`, and the `sequence` it holds after that |

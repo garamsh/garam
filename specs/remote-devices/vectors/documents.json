@@ -129,5 +129,53 @@
       "input": "cmVtb3RlLWRldmljZXMvdjEvbGlzdC1lbnRyeQB7InYiOjF9",
       "hash": "K7B4jkJRePjs9ALZb5TuXa3m22UOWWbbpXudIY7VreM"
     }
-  ]
+  ],
+  "outer": {
+    "signed": [
+      {
+        "name": "in its two members",
+        "json": "{\"document\":\"eyJ2IjoxfQ\",\"signature\":\"c2lnbmF0dXJl\"}",
+        "read": {
+          "document": "eyJ2IjoxfQ",
+          "signature": "c2lnbmF0dXJl"
+        }
+      },
+      {
+        "name": "in another form, with members nobody knows",
+        "json": "{ \"signature\":\"c2lnbmF0dXJl\", \"new\":{\"at\":1.5,\"of\":[null]}, \"document\":\"eyJ2IjoxfQ\", \"last\":null }",
+        "read": {
+          "document": "eyJ2IjoxfQ",
+          "signature": "c2lnbmF0dXJl"
+        }
+      }
+    ],
+    "envelopes": [
+      {
+        "name": "in its three members",
+        "json": "{\"head\":\"eyJ2IjoxfQ\",\"signature\":\"c2lnbmF0dXJl\",\"ciphertext\":\"Y2lwaGVydGV4dA\"}",
+        "read": {
+          "head": "eyJ2IjoxfQ",
+          "signature": "c2lnbmF0dXJl",
+          "ciphertext": "Y2lwaGVydGV4dA"
+        }
+      },
+      {
+        "name": "in another form, with members nobody knows",
+        "json": "{ \"ciphertext\":\"Y2lwaGVydGV4dA\", \"new\":{\"at\":1.5,\"of\":[null]}, \"head\":\"eyJ2IjoxfQ\", \"signature\":\"c2lnbmF0dXJl\", \"last\":null }",
+        "read": {
+          "head": "eyJ2IjoxfQ",
+          "signature": "c2lnbmF0dXJl",
+          "ciphertext": "Y2lwaGVydGV4dA"
+        }
+      },
+      {
+        "name": "whose ciphertext was deleted, with a member nobody knows",
+        "json": "{\"head\":\"eyJ2IjoxfQ\",\"signature\":\"c2lnbmF0dXJl\",\"new\":true}",
+        "read": {
+          "head": "eyJ2IjoxfQ",
+          "signature": "c2lnbmF0dXJl"
+        }
+      }
+    ]
+  }
 }

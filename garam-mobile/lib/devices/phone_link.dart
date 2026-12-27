@@ -65,6 +65,7 @@ DevicesPort phoneDevices(ApiCall call) {
       store: store,
       identity: (account) => PhoneKeys(account).identity(),
       destroyKeys: (account) => PhoneKeys(account).destroy(),
+      forgetPeers: phonePeers().clear,
     ).follow,
     keys: const _PhoneAllowingKeys(),
     now: phoneMoment,

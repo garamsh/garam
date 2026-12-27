@@ -61,7 +61,7 @@ class _AddConfirmScreenState extends State<AddConfirmScreen> {
         title: words.addAsk(ask.pcName, objectParticle(ask.pcName)),
         lines: [
           ask.hostsBots ? words.addBotPc : words.addViewerPc,
-          words.addGives,
+          ask.seesChats ? words.addGives : words.addGivesHost,
           words.addUnasked,
         ],
         foot: [

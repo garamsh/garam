@@ -268,10 +268,17 @@ void main() {
     expect(world.parts, isEmpty);
   });
 
-  test('the new PC is said to run bots', () async {
-    final scan = await world.begin();
-    final ask = await scan.read(await world.show());
+  for (final (role, bots, sees) in [
+    (Role.both, true, true),
+    (Role.host, true, false),
+    (Role.viewer, false, true),
+  ]) {
+    test('what a ${role.name} PC is for is read from its offer', () async {
+      final scan = await world.begin();
+      final ask = await scan.read(await world.show('새 PC', role));
 
-    expect(ask.hostsBots, isTrue);
-  });
+      expect(ask.hostsBots, bots);
+      expect(ask.seesChats, sees);
+    });
+  }
 }

@@ -158,12 +158,26 @@ void main() {
     });
   }
 
-  testWidgets('what the new PC is for is said', (tester) async {
-    final devices = FakeDevices();
-    await open(tester, devices);
-    await reach(tester, devices);
-    expect(find.text('봇이 도는 PC입니다.'), findsOneWidget);
-  });
+  for (final (kind, bots, sees, role, gives) in [
+    ('a PC that only chats', false, true, '대화만 하는 PC', '봇들과의 대화를 모두 읽고'),
+    ('a PC with bots that reads too', true, true, '봇이 있는 PC', '봇들과의 대화를 모두 읽고'),
+    ('a PC with bots alone', true, false, '봇이 있는 PC', '이 PC의 봇과 대화할 수'),
+  ]) {
+    testWidgets('what $kind is given is said', (tester) async {
+      final devices = FakeDevices()
+        ..newBots = bots
+        ..newSees = sees;
+      await open(tester, devices);
+      await reach(tester, devices);
+
+      expect(find.text(role), findsOneWidget);
+      expect(find.textContaining(gives), findsOneWidget);
+      expect(
+        find.textContaining('대화를 모두 읽고'),
+        sees ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets('there is no way back while it is allowed', (tester) async {
     final answer = Completer<bool>();

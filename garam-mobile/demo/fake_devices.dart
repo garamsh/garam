@@ -55,6 +55,10 @@ class FakeDevices implements DevicesPort, AddScan {
   }
 
   /// What was asked, so a test reads it; each says [demoMarker].
+  /// What the PC that asks is: one that only chats, as drawn.
+  var newBots = false;
+  var newSees = true;
+
   final asked = <String>[];
 
   /// How many approvals were begun and then ended with nothing allowed.
@@ -118,7 +122,10 @@ class _FakeAsk implements AddAsk {
   String get pcName => '샘의 사무실 PC';
 
   @override
-  bool get hostsBots => true;
+  bool get hostsBots => devices.newBots;
+
+  @override
+  bool get seesChats => devices.newSees;
 
   /// Null [FakeDevices.allows] stands for an approval that fails.
   @override

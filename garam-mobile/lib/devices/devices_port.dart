@@ -90,8 +90,11 @@ abstract interface class AddScan {
 abstract interface class AddAsk {
   String get pcName;
 
-  /// Whether the owner's bots run on it; else it only views.
+  /// Whether the owner's bots run on it.
   bool get hostsBots;
+
+  /// Whether it reads the chats with the bots of the owner's other PCs.
+  bool get seesChats;
 
   /// Signs the approval, which asks for the person first. It answers
   /// false where the person turned back from that, fails where the

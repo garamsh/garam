@@ -6,6 +6,7 @@
   "exports": {
     "./ui/*": "./src/ui/*.tsx",
     "./cowork/*": "./src/cowork/*",
+    "./permissions/*": "./src/permissions/*",
     "./teams/*": "./src/teams/*",
     "./inbox/*": "./src/inbox/*",
     "./menu/*": "./src/menu/*",

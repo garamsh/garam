@@ -1,0 +1,144 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, test, vi } from "vitest";
+
+import { type PermissionsEnv, PermissionsProvider } from "../env";
+import { RuleList } from "../list";
+import type { PermissionsPort, Rule } from "../port";
+
+afterEach(cleanup);
+
+const env: PermissionsEnv = {
+  t: (word, values) => [word, ...Object.values(values ?? {})].join(" "),
+  why: (error) => (error as Error).message,
+};
+
+const rule = (id: string, of: Partial<Rule> = {}): Rule => ({
+  id,
+  name: id,
+  effect: "allow",
+  draft: false,
+  removable: true,
+  ...of,
+});
+
+function open(
+  items: Rule[],
+  remove = vi.fn<PermissionsPort["remove"]>(async () => {}),
+) {
+  const port: PermissionsPort = {
+    rules: async () => ({ items, mayCreate: true }),
+    remove,
+  };
+  const show = vi.fn();
+  render(
+    <PermissionsProvider env={env}>
+      <RuleList
+        port={port}
+        org={`org-${Math.random()}`}
+        onTab={() => {}}
+        show={show}
+        create={() => {}}
+      />
+    </PermissionsProvider>,
+  );
+  return { remove, show };
+}
+
+const names = () =>
+  screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getAllByRole("button")[0].textContent);
+
+describe("the permission rules", () => {
+  test("a rule written for something else cannot be selected", async () => {
+    open([
+      rule("mine"),
+      rule("shared", { origin: "documents", removable: false }),
+    ]);
+
+    expect(
+      await screen.findByRole("checkbox", { name: "rules.select mine" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("checkbox", { name: "rules.select shared" }),
+    ).toBeNull();
+  });
+
+  test("an origin not known here reads as written for something else", async () => {
+    open([rule("one", { origin: "tomorrow", removable: false })]);
+
+    expect(await screen.findByText("rules.origin.auto")).toBeTruthy();
+  });
+
+  test("says by name what could not be deleted, and tries it again", async () => {
+    const user = userEvent.setup();
+    const remove = vi.fn(async (_org: string, id: string) => {
+      if (id === "stuck") throw new Error("no");
+    });
+    open([rule("gone"), rule("stuck")], remove);
+
+    await user.click(
+      await screen.findByRole("checkbox", { name: "rules.selectAll" }),
+    );
+    await user.click(screen.getByRole("button", { name: "rules.delete" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "rules.delete",
+      }),
+    );
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "rules.delete.partial 2 1 stuck",
+    );
+    await user.click(screen.getByRole("button", { name: "rules.retry" }));
+    expect(remove.mock.calls.map((call) => call[1])).toEqual([
+      "gone",
+      "stuck",
+      "stuck",
+    ]);
+  });
+
+  test("deletes nothing a search has hidden", async () => {
+    const user = userEvent.setup();
+    const { remove } = open([rule("alpha"), rule("beta")]);
+
+    await user.click(
+      await screen.findByRole("checkbox", { name: "rules.selectAll" }),
+    );
+    await user.type(screen.getByRole("searchbox"), "alp");
+    await user.click(screen.getByRole("button", { name: "rules.delete" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "rules.delete",
+      }),
+    );
+
+    expect(remove.mock.calls).toHaveLength(1);
+  });
+
+  test("sorts by name, and the other way on a second press", async () => {
+    const user = userEvent.setup();
+    open([rule("beta"), rule("alpha")]);
+
+    await screen.findByRole("button", { name: "alpha" });
+    expect(names()).toEqual(["alpha", "beta"]);
+    await user.click(screen.getByRole("button", { name: "rules.col.name" }));
+    expect(names()).toEqual(["beta", "alpha"]);
+  });
+
+  test("shows fifty to a page", async () => {
+    const user = userEvent.setup();
+    open(
+      Array.from({ length: 51 }, (_, at) =>
+        rule(`r${String(at).padStart(2, "0")}`),
+      ),
+    );
+
+    expect(await screen.findByText("rules.range 1 50 51")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "rules.next" }));
+    expect(screen.getByText("rules.range 51 51 51")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "r50" })).toBeTruthy();
+  });
+});

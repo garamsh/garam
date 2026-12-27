@@ -17,15 +17,15 @@ const (
 type Change struct {
 	Number int64
 	Kind   ChangeKind
-	// ID is the message's ID, the work's message, the card's ID, or, for
-	// a chat, its other side than the owner.
+	// ID is the message's ID, the work's message, the card's ID, or,
+	// for a chat, its other side than the owner.
 	ID string
 	// Gone says the thing is no longer part of a chat: a reader that
 	// holds it drops it.
 	Gone bool
 
-	// Message, Chat and Work are the thing by its Kind, nil where Gone. A
-	// card is read by its ID where cards are kept.
+	// Message, Chat and Work are the thing by its Kind, nil where Gone.
+	// A card is read by its ID where cards are kept.
 	Message *PlacedEntry
 	Chat    *ChatSettings
 	Work    *Work
@@ -33,8 +33,8 @@ type Change struct {
 
 // ChangePage is a page of the changes after a number.
 type ChangePage struct {
-	// Changes are in the order of their numbers, so the last one's is the
-	// number to ask after next.
+	// Changes are in the order of their numbers, so the last one's is
+	// the number to ask after next.
 	Changes []Change
 	// More says that there are changes after these.
 	More bool
@@ -55,7 +55,8 @@ type PlacedEntry struct {
 	Read bool
 }
 
-// HistoryPageSize is how many messages a page of a chat's history holds.
+// HistoryPageSize is how many messages a page of a chat's history
+// holds.
 const HistoryPageSize = 50
 
 // HistoryPage is a page of a chat read back from its latest.

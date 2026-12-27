@@ -8988,6 +8988,8 @@ export interface components {
             known?: string;
         };
         AccountDeletion: {
+            /** @description Whether this deployment takes a request for deletion. Where it does not, `requestMyDeletion` is refused; a deletion already asked for is still read and taken back. A client reads an absent value as false. */
+            offered: boolean;
             /**
              * @description The name of the account, by which its person sees which of their accounts this is.
              * @example Ada

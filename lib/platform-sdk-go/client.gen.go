@@ -3909,6 +3909,9 @@ type AccountDeletion struct {
 	//
 	// Example: Ada
 	Nickname string `json:"nickname"`
+
+	// Offered Whether this deployment takes a request for deletion. Where it does not, `requestMyDeletion` is refused; a deletion already asked for is still read and taken back. A client reads an absent value as false.
+	Offered bool `json:"offered"`
 }
 
 // AccountDeletionDue defines model for AccountDeletionDue.

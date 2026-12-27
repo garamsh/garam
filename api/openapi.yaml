@@ -20324,8 +20324,15 @@ components:
             `known` next time.
     AccountDeletion:
       type: object
-      required: [nickname, handOver, connections]
+      required: [nickname, handOver, connections, offered]
       properties:
+        offered:
+          type: boolean
+          description: >-
+            Whether this deployment takes a request for deletion. Where
+            it does not, `requestMyDeletion` is refused; a deletion
+            already asked for is still read and taken back. A client
+            reads an absent value as false.
         nickname:
           type: string
           description: >-

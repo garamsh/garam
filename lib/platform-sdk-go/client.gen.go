@@ -215,6 +215,24 @@ func (e AuthorizationCodeTokenRequestGrantType) Valid() bool {
 	}
 }
 
+// Defines values for AuthorizationDecisionDecision.
+const (
+	AuthorizationDecisionDecisionApprove AuthorizationDecisionDecision = "approve"
+	AuthorizationDecisionDecisionCancel  AuthorizationDecisionDecision = "cancel"
+)
+
+// Valid indicates whether the value is a known member of the AuthorizationDecisionDecision enum.
+func (e AuthorizationDecisionDecision) Valid() bool {
+	switch e {
+	case AuthorizationDecisionDecisionApprove:
+		return true
+	case AuthorizationDecisionDecisionCancel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotAIReportedBy.
 const (
 	BotAIReportedByDeclaration BotAIReportedBy = "declaration"
@@ -4015,6 +4033,22 @@ type AuthorizationCodeTokenRequest struct {
 
 // AuthorizationCodeTokenRequestGrantType defines model for AuthorizationCodeTokenRequest.GrantType.
 type AuthorizationCodeTokenRequestGrantType string
+
+// AuthorizationDecision defines model for AuthorizationDecision.
+type AuthorizationDecision struct {
+	// Account The `grn` of the account the page named; required to approve.
+	Account *string `json:"account,omitempty"`
+
+	// Confirmation What the page was given; required to approve.
+	Confirmation *string                       `json:"confirmation,omitempty"`
+	Decision     AuthorizationDecisionDecision `json:"decision"`
+
+	// Request The query of the authorization request the page was asked about.
+	Request string `json:"request"`
+}
+
+// AuthorizationDecisionDecision defines model for AuthorizationDecision.Decision.
+type AuthorizationDecisionDecision string
 
 // AutomationID An ID a PC drew for an automation it has.
 type AutomationID = string
@@ -12773,6 +12807,9 @@ type ReceiveWebhookParams struct {
 	XGitHubEvent *string `json:"X-GitHub-Event,omitempty"`
 }
 
+// AnswerAuthorizationFormdataRequestBody defines body for AnswerAuthorization for application/x-www-form-urlencoded ContentType.
+type AnswerAuthorizationFormdataRequestBody = AuthorizationDecision
+
 // RequestIssuerTokenFormdataRequestBody defines body for RequestIssuerToken for application/x-www-form-urlencoded ContentType.
 type RequestIssuerTokenFormdataRequestBody RequestIssuerTokenFormdataBody
 
@@ -13599,10 +13636,31 @@ type ClientInterface interface {
 	//
 	// OpenID Connect's authorization endpoint, under the authorization code flow with PKCE (ADR-0340). Only `response_type` `code` is served, `scope` holds `openid`, and `code_challenge_method` is `S256`: a request without a challenge, or with `plain`, is refused. `client_id` names a client the deployment registered (`GARAM_IDENTITY_CLIENTS`), all of them public, and `redirect_uri` equals one the client registered byte for byte, but for the port of a native client's loopback address, which any port matches (RFC 8252 §7.3).
 	// The sign-in is the browser's: the `garam_session` cookie of the issuer's host, never a bearer. Without one the browser is sent to the site's `/login` with `continue` holding this request's path and query, and comes back here once signed in; with `prompt=none` it is answered `login_required` instead. With one, the answer redirects to `redirect_uri` with `code`, `state` and `iss` (RFC 9207). The code lives 60 seconds, is spent by one token request, and is bound to the client, the redirect URI, the challenge, the `nonce` and the sign-in. No consent screen is shown: every client is the deployment's own.
-	// An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope` or `login_required`), `state` and `iss`.
+	// A native client's redirect URI that is not a loopback address is one another app on the device could claim (RFC 8252 §8.6), so a sign-in to it is never finished without the person. `state` is required, and a signed-in browser is sent to the site's `/oauth/confirm` with `request`, this request's query, and `confirmation`, good once for ten minutes, for that request on that sign-in. The page sends both to `answerAuthorization`. With `prompt=none` the answer is `interaction_required`.
+	// An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope`, `login_required` or `interaction_required`), `state` and `iss`.
 	//
 	// Corresponds with GET /oauth/authorize (the `Authorize` operationId).
 	Authorize(ctx context.Context, params *AuthorizeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerAuthorizationWithBody Answer the question of a sign-in that waits for the person.
+	//
+	// What the site's `/oauth/confirm` page sends when the person presses a button. `request` is checked again as `authorize` checks it, and nothing the page was told is taken as checked. `cancel` redirects to `redirect_uri` with `access_denied` and `state`. `approve` redirects there with a code only where `confirmation` was made for this request and this browser sign-in, is unused and not lapsed, and `account` is who is signed in; otherwise it redirects to `authorize` with `request`, which asks again, so a code is never for another account than the page named.
+	// The sign-in is the `garam_session` cookie, never a bearer. A request one another site's page sent, by its `Origin`, is 403. A request no page would be shown for, to a client or address that is not asked about, is 400.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /oauth/authorize (the `AnswerAuthorization` operationId).
+	AnswerAuthorizationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerAuthorizationWithFormdataBody Answer the question of a sign-in that waits for the person.
+	//
+	// What the site's `/oauth/confirm` page sends when the person presses a button. `request` is checked again as `authorize` checks it, and nothing the page was told is taken as checked. `cancel` redirects to `redirect_uri` with `access_denied` and `state`. `approve` redirects there with a code only where `confirmation` was made for this request and this browser sign-in, is unused and not lapsed, and `account` is who is signed in; otherwise it redirects to `authorize` with `request`, which asks again, so a code is never for another account than the page named.
+	// The sign-in is the `garam_session` cookie, never a bearer. A request one another site's page sent, by its `Origin`, is 403. A request no page would be shown for, to a client or address that is not asked about, is 400.
+	//
+	// Takes a body of the `application/x-www-form-urlencoded` content type.
+	//
+	// Corresponds with POST /oauth/authorize (the `AnswerAuthorization` operationId).
+	AnswerAuthorizationWithFormdataBody(ctx context.Context, body AnswerAuthorizationFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetIssuerKeys Read the keys garam's tokens verify with.
 	//
@@ -19529,11 +19587,52 @@ func (c *Client) GetIssuerConfiguration(ctx context.Context, reqEditors ...Reque
 //
 // OpenID Connect's authorization endpoint, under the authorization code flow with PKCE (ADR-0340). Only `response_type` `code` is served, `scope` holds `openid`, and `code_challenge_method` is `S256`: a request without a challenge, or with `plain`, is refused. `client_id` names a client the deployment registered (`GARAM_IDENTITY_CLIENTS`), all of them public, and `redirect_uri` equals one the client registered byte for byte, but for the port of a native client's loopback address, which any port matches (RFC 8252 §7.3).
 // The sign-in is the browser's: the `garam_session` cookie of the issuer's host, never a bearer. Without one the browser is sent to the site's `/login` with `continue` holding this request's path and query, and comes back here once signed in; with `prompt=none` it is answered `login_required` instead. With one, the answer redirects to `redirect_uri` with `code`, `state` and `iss` (RFC 9207). The code lives 60 seconds, is spent by one token request, and is bound to the client, the redirect URI, the challenge, the `nonce` and the sign-in. No consent screen is shown: every client is the deployment's own.
-// An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope` or `login_required`), `state` and `iss`.
+// A native client's redirect URI that is not a loopback address is one another app on the device could claim (RFC 8252 §8.6), so a sign-in to it is never finished without the person. `state` is required, and a signed-in browser is sent to the site's `/oauth/confirm` with `request`, this request's query, and `confirmation`, good once for ten minutes, for that request on that sign-in. The page sends both to `answerAuthorization`. With `prompt=none` the answer is `interaction_required`.
+// An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope`, `login_required` or `interaction_required`), `state` and `iss`.
 //
 // Corresponds with GET /oauth/authorize (the `Authorize` operationId).
 func (c *Client) Authorize(ctx context.Context, params *AuthorizeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAuthorizeRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerAuthorizationWithBody Answer the question of a sign-in that waits for the person.
+//
+// What the site's `/oauth/confirm` page sends when the person presses a button. `request` is checked again as `authorize` checks it, and nothing the page was told is taken as checked. `cancel` redirects to `redirect_uri` with `access_denied` and `state`. `approve` redirects there with a code only where `confirmation` was made for this request and this browser sign-in, is unused and not lapsed, and `account` is who is signed in; otherwise it redirects to `authorize` with `request`, which asks again, so a code is never for another account than the page named.
+// The sign-in is the `garam_session` cookie, never a bearer. A request one another site's page sent, by its `Origin`, is 403. A request no page would be shown for, to a client or address that is not asked about, is 400.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /oauth/authorize (the `AnswerAuthorization` operationId).
+func (c *Client) AnswerAuthorizationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerAuthorizationRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerAuthorizationWithFormdataBody Answer the question of a sign-in that waits for the person.
+//
+// What the site's `/oauth/confirm` page sends when the person presses a button. `request` is checked again as `authorize` checks it, and nothing the page was told is taken as checked. `cancel` redirects to `redirect_uri` with `access_denied` and `state`. `approve` redirects there with a code only where `confirmation` was made for this request and this browser sign-in, is unused and not lapsed, and `account` is who is signed in; otherwise it redirects to `authorize` with `request`, which asks again, so a code is never for another account than the page named.
+// The sign-in is the `garam_session` cookie, never a bearer. A request one another site's page sent, by its `Origin`, is 403. A request no page would be shown for, to a client or address that is not asked about, is 400.
+//
+// Takes a body of the `application/x-www-form-urlencoded` content type.
+//
+// Corresponds with POST /oauth/authorize (the `AnswerAuthorization` operationId).
+func (c *Client) AnswerAuthorizationWithFormdataBody(ctx context.Context, body AnswerAuthorizationFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerAuthorizationRequestWithFormdataBody(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -32267,6 +32366,46 @@ func NewAuthorizeRequest(server string, params *AuthorizeParams) (*http.Request,
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewAnswerAuthorizationRequestWithFormdataBody calls the generic AnswerAuthorization builder with application/x-www-form-urlencoded body
+func NewAnswerAuthorizationRequestWithFormdataBody(server string, body AnswerAuthorizationFormdataRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	bodyStr, err := runtime.MarshalForm(body, nil)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = strings.NewReader(bodyStr.Encode())
+	return NewAnswerAuthorizationRequestWithBody(server, "application/x-www-form-urlencoded", bodyReader)
+}
+
+// NewAnswerAuthorizationRequestWithBody constructs an http.Request for the AnswerAuthorization method, with any body, and a specified content type
+func NewAnswerAuthorizationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/oauth/authorize"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -56904,12 +57043,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// OpenID Connect's authorization endpoint, under the authorization code flow with PKCE (ADR-0340). Only `response_type` `code` is served, `scope` holds `openid`, and `code_challenge_method` is `S256`: a request without a challenge, or with `plain`, is refused. `client_id` names a client the deployment registered (`GARAM_IDENTITY_CLIENTS`), all of them public, and `redirect_uri` equals one the client registered byte for byte, but for the port of a native client's loopback address, which any port matches (RFC 8252 §7.3).
 	// The sign-in is the browser's: the `garam_session` cookie of the issuer's host, never a bearer. Without one the browser is sent to the site's `/login` with `continue` holding this request's path and query, and comes back here once signed in; with `prompt=none` it is answered `login_required` instead. With one, the answer redirects to `redirect_uri` with `code`, `state` and `iss` (RFC 9207). The code lives 60 seconds, is spent by one token request, and is bound to the client, the redirect URI, the challenge, the `nonce` and the sign-in. No consent screen is shown: every client is the deployment's own.
-	// An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope` or `login_required`), `state` and `iss`.
+	// A native client's redirect URI that is not a loopback address is one another app on the device could claim (RFC 8252 §8.6), so a sign-in to it is never finished without the person. `state` is required, and a signed-in browser is sent to the site's `/oauth/confirm` with `request`, this request's query, and `confirmation`, good once for ten minutes, for that request on that sign-in. The page sends both to `answerAuthorization`. With `prompt=none` the answer is `interaction_required`.
+	// An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope`, `login_required` or `interaction_required`), `state` and `iss`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /oauth/authorize (the `Authorize` operationId).
 	AuthorizeWithResponse(ctx context.Context, params *AuthorizeParams, reqEditors ...RequestEditorFn) (*AuthorizeResponse, error)
+
+	// AnswerAuthorizationWithBodyWithResponse Answer the question of a sign-in that waits for the person.
+	//
+	// What the site's `/oauth/confirm` page sends when the person presses a button. `request` is checked again as `authorize` checks it, and nothing the page was told is taken as checked. `cancel` redirects to `redirect_uri` with `access_denied` and `state`. `approve` redirects there with a code only where `confirmation` was made for this request and this browser sign-in, is unused and not lapsed, and `account` is who is signed in; otherwise it redirects to `authorize` with `request`, which asks again, so a code is never for another account than the page named.
+	// The sign-in is the `garam_session` cookie, never a bearer. A request one another site's page sent, by its `Origin`, is 403. A request no page would be shown for, to a client or address that is not asked about, is 400.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /oauth/authorize (the `AnswerAuthorization` operationId).
+	AnswerAuthorizationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerAuthorizationResponse, error)
+
+	// AnswerAuthorizationWithFormdataBodyWithResponse Answer the question of a sign-in that waits for the person.
+	//
+	// What the site's `/oauth/confirm` page sends when the person presses a button. `request` is checked again as `authorize` checks it, and nothing the page was told is taken as checked. `cancel` redirects to `redirect_uri` with `access_denied` and `state`. `approve` redirects there with a code only where `confirmation` was made for this request and this browser sign-in, is unused and not lapsed, and `account` is who is signed in; otherwise it redirects to `authorize` with `request`, which asks again, so a code is never for another account than the page named.
+	// The sign-in is the `garam_session` cookie, never a bearer. A request one another site's page sent, by its `Origin`, is 403. A request no page would be shown for, to a client or address that is not asked about, is 400.
+	//
+	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /oauth/authorize (the `AnswerAuthorization` operationId).
+	AnswerAuthorizationWithFormdataBodyWithResponse(ctx context.Context, body AnswerAuthorizationFormdataRequestBody, reqEditors ...RequestEditorFn) (*AnswerAuthorizationResponse, error)
 
 	// GetIssuerKeysWithResponse Read the keys garam's tokens verify with.
 	//
@@ -63470,6 +63630,62 @@ func (r AuthorizeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AuthorizeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// AnswerAuthorizationResponse303Headers the declared response headers of an HTTP 303 response for AnswerAuthorization
+type AnswerAuthorizationResponse303Headers struct {
+	CacheControl *string
+	Location     *string
+}
+
+type AnswerAuthorizationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// Headers303 the parsed response headers for an HTTP 303 response
+	Headers303 *AnswerAuthorizationResponse303Headers
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AnswerAuthorizationResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AnswerAuthorizationResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r AnswerAuthorizationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AnswerAuthorizationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AnswerAuthorizationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AnswerAuthorizationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -98311,7 +98527,8 @@ func (c *ClientWithResponses) GetIssuerConfigurationWithResponse(ctx context.Con
 //
 // OpenID Connect's authorization endpoint, under the authorization code flow with PKCE (ADR-0340). Only `response_type` `code` is served, `scope` holds `openid`, and `code_challenge_method` is `S256`: a request without a challenge, or with `plain`, is refused. `client_id` names a client the deployment registered (`GARAM_IDENTITY_CLIENTS`), all of them public, and `redirect_uri` equals one the client registered byte for byte, but for the port of a native client's loopback address, which any port matches (RFC 8252 §7.3).
 // The sign-in is the browser's: the `garam_session` cookie of the issuer's host, never a bearer. Without one the browser is sent to the site's `/login` with `continue` holding this request's path and query, and comes back here once signed in; with `prompt=none` it is answered `login_required` instead. With one, the answer redirects to `redirect_uri` with `code`, `state` and `iss` (RFC 9207). The code lives 60 seconds, is spent by one token request, and is bound to the client, the redirect URI, the challenge, the `nonce` and the sign-in. No consent screen is shown: every client is the deployment's own.
-// An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope` or `login_required`), `state` and `iss`.
+// A native client's redirect URI that is not a loopback address is one another app on the device could claim (RFC 8252 §8.6), so a sign-in to it is never finished without the person. `state` is required, and a signed-in browser is sent to the site's `/oauth/confirm` with `request`, this request's query, and `confirmation`, good once for ten minutes, for that request on that sign-in. The page sends both to `answerAuthorization`. With `prompt=none` the answer is `interaction_required`.
+// An unknown client or a redirect URI the client did not register is answered 400 here and never redirected (RFC 6749 §4.1.2.1). Every other refusal redirects to `redirect_uri` with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope`, `login_required` or `interaction_required`), `state` and `iss`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -98322,6 +98539,38 @@ func (c *ClientWithResponses) AuthorizeWithResponse(ctx context.Context, params 
 		return nil, err
 	}
 	return ParseAuthorizeResponse(rsp)
+}
+
+// AnswerAuthorizationWithBodyWithResponse Answer the question of a sign-in that waits for the person.
+//
+// What the site's `/oauth/confirm` page sends when the person presses a button. `request` is checked again as `authorize` checks it, and nothing the page was told is taken as checked. `cancel` redirects to `redirect_uri` with `access_denied` and `state`. `approve` redirects there with a code only where `confirmation` was made for this request and this browser sign-in, is unused and not lapsed, and `account` is who is signed in; otherwise it redirects to `authorize` with `request`, which asks again, so a code is never for another account than the page named.
+// The sign-in is the `garam_session` cookie, never a bearer. A request one another site's page sent, by its `Origin`, is 403. A request no page would be shown for, to a client or address that is not asked about, is 400.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /oauth/authorize (the `AnswerAuthorization` operationId).
+func (c *ClientWithResponses) AnswerAuthorizationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerAuthorizationResponse, error) {
+	rsp, err := c.AnswerAuthorizationWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerAuthorizationResponse(rsp)
+}
+
+// AnswerAuthorizationWithFormdataBodyWithResponse Answer the question of a sign-in that waits for the person.
+//
+// What the site's `/oauth/confirm` page sends when the person presses a button. `request` is checked again as `authorize` checks it, and nothing the page was told is taken as checked. `cancel` redirects to `redirect_uri` with `access_denied` and `state`. `approve` redirects there with a code only where `confirmation` was made for this request and this browser sign-in, is unused and not lapsed, and `account` is who is signed in; otherwise it redirects to `authorize` with `request`, which asks again, so a code is never for another account than the page named.
+// The sign-in is the `garam_session` cookie, never a bearer. A request one another site's page sent, by its `Origin`, is 403. A request no page would be shown for, to a client or address that is not asked about, is 400.
+//
+// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /oauth/authorize (the `AnswerAuthorization` operationId).
+func (c *ClientWithResponses) AnswerAuthorizationWithFormdataBodyWithResponse(ctx context.Context, body AnswerAuthorizationFormdataRequestBody, reqEditors ...RequestEditorFn) (*AnswerAuthorizationResponse, error) {
+	rsp, err := c.AnswerAuthorizationWithFormdataBody(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerAuthorizationResponse(rsp)
 }
 
 // GetIssuerKeysWithResponse Read the keys garam's tokens verify with.
@@ -108876,6 +109125,65 @@ func ParseAuthorizeResponse(rsp *http.Response) (*AuthorizeResponse, error) {
 			headers.Location = &value
 		}
 		response.Headers302 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseAnswerAuthorizationResponse parses an HTTP response from a AnswerAuthorizationWithResponse call
+func ParseAnswerAuthorizationResponse(rsp *http.Response) (*AnswerAuthorizationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AnswerAuthorizationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 303:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 303:
+		var headers AnswerAuthorizationResponse303Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers303 = &headers
 	}
 
 	return response, nil

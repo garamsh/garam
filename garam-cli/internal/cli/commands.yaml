@@ -67,6 +67,7 @@ exclude:
   getIssuerKeys: the key set a service verifies tokens against, which the CLI never calls (ADR-0141)
   requestIssuerToken: a registered client's or a service's call at the issuer; the CLI signs in by the device grant and exchanges no token (ADR-0141, ADR-0340)
   authorize: a browser redirect that signs a registered client in; the CLI signs in by the device grant (ADR-0120, ADR-0340)
+  answerAuthorization: the site's page sends it when the person confirms a sign-in; the CLI signs in by the device grant (ADR-0120, ADR-0340)
   getUserInfo: a registered client reads the person its token signs in; the CLI has garam whoami (ADR-0340)
   postUserInfo: the same read by POST (ADR-0340)
   acceptBotSeat: a bot starts on one PC by the app's own identifier of it, which only the app knows (ADR-0394)

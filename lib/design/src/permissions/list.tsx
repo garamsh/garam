@@ -14,6 +14,7 @@ import { Fragment, useCallback, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
 import { edited } from "../cowork/home/edited";
+import { useIsMobile } from "../hooks/use-mobile";
 import { cn } from "../lib/class-names";
 import { useRead } from "../skills/env";
 import {
@@ -105,7 +106,7 @@ function Filter({
           variant="outline"
           size="lg"
           className={cn(
-            "max-md:hidden",
+            "h-8.5 max-md:hidden",
             chosen && "border-foreground font-semibold",
           )}
         >
@@ -138,6 +139,7 @@ export function RuleList({
   const env = useEnv();
   const { t, why, locale } = env;
   const load = useCallback(() => port.rules(org), [port, org]);
+  const phone = useIsMobile();
   const read = useRead(load, undefined, {
     org,
     screen: "permissions",
@@ -276,6 +278,36 @@ export function RuleList({
         : sort.down
           ? ChevronDownIcon
           : ChevronUpIcon;
+    const pager = (
+      <div className="ml-auto flex items-center gap-1 self-end text-sm text-muted-foreground">
+        <span>
+          {t("rules.range", {
+            from: String(shown.length === 0 ? 0 : at * PAGE + 1),
+            to: String(at * PAGE + rows.length),
+            total: String(shown.length),
+          })}
+        </span>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("rules.previous")}
+          disabled={at === 0}
+          onClick={() => setPage(at - 1)}
+        >
+          <ChevronLeftIcon />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("rules.next")}
+          disabled={at >= pages - 1}
+          onClick={() => setPage(at + 1)}
+        >
+          <ChevronRightIcon />
+        </Button>
+      </div>
+    );
+
     return (
       <th
         className={cn("px-3 text-left font-normal", className)}
@@ -330,7 +362,7 @@ export function RuleList({
             {read.data?.mayCreate && (
               <Button
                 size="lg"
-                className="px-3.5 max-md:size-9 max-md:px-0"
+                className="h-8.5 px-3.5 max-md:size-9 max-md:px-0"
                 aria-label={t("rules.new")}
                 onClick={create}
               >
@@ -399,8 +431,8 @@ export function RuleList({
                 value={search}
                 onChange={(event) => narrow(setSearch)(event.target.value)}
                 aria-label={t("rules.search")}
-                placeholder={t("rules.search")}
-                className="h-9 pl-9"
+                placeholder={t(phone ? "rules.find" : "rules.search")}
+                className="h-8.5 pl-9 max-md:h-11"
               />
             </div>
             {filters.map((filter) => (
@@ -413,7 +445,7 @@ export function RuleList({
                   size="icon-lg"
                   aria-label={t("rules.filter")}
                   className={cn(
-                    "md:hidden",
+                    "size-11 md:hidden",
                     (origin || effect || state) && "border-foreground",
                   )}
                 >
@@ -443,33 +475,7 @@ export function RuleList({
                 {t("rules.filter.clear")}
               </Button>
             )}
-            <div className="ml-auto flex items-center gap-1 text-sm text-muted-foreground">
-              <span>
-                {t("rules.range", {
-                  from: String(shown.length === 0 ? 0 : at * PAGE + 1),
-                  to: String(at * PAGE + rows.length),
-                  total: String(shown.length),
-                })}
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("rules.previous")}
-                disabled={at === 0}
-                onClick={() => setPage(at - 1)}
-              >
-                <ChevronLeftIcon />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("rules.next")}
-                disabled={at >= pages - 1}
-                onClick={() => setPage(at + 1)}
-              >
-                <ChevronRightIcon />
-              </Button>
-            </div>
+            {!phone && pager}
           </div>
           {shown.length === 0 ? (
             <p className="px-3 py-5 text-sm text-muted-foreground">
@@ -478,8 +484,8 @@ export function RuleList({
           ) : (
             <table className="w-full table-fixed border-y text-sm">
               <thead className="bg-muted/40 text-muted-foreground max-md:hidden">
-                <tr className="h-10 border-b">
-                  <th className="w-10 px-3 text-left">
+                <tr className="h-9 border-b">
+                  <th className="w-11 px-3 text-left">
                     <input
                       type="checkbox"
                       aria-label={t("rules.selectAll")}
@@ -501,7 +507,7 @@ export function RuleList({
                     />
                   </th>
                   {head("name", "rules.col.name")}
-                  {head("effect", "rules.col.effect", told ? "w-24" : "w-32")}
+                  {head("effect", "rules.col.effect", told ? "w-22.5" : "w-32")}
                   {told && (
                     <>
                       {head("who", "rules.who", "w-[15%]")}
@@ -512,7 +518,7 @@ export function RuleList({
                   {head(
                     "origin",
                     "rules.col.origin",
-                    told ? "w-28 max-xl:hidden" : "w-48",
+                    told ? "w-30 max-xl:hidden" : "w-48",
                   )}
                   {dated && head("changed", "rules.col.changed", "w-48")}
                 </tr>
@@ -522,7 +528,7 @@ export function RuleList({
                   <tr
                     key={rule.id}
                     className={cn(
-                      "relative h-10 border-b last:border-b-0 max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:py-2.5",
+                      "relative h-9.5 border-b last:border-b-0 max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:py-2.5",
                       chosen.has(rule.id) && "bg-primary/5",
                     )}
                   >
@@ -614,6 +620,7 @@ export function RuleList({
               </tbody>
             </table>
           )}
+          {phone && pager}
         </>
       )}
       <AlertDialog open={asking} onOpenChange={setAsking}>

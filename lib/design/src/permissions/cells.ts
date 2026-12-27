@@ -35,16 +35,19 @@ export function cellsOf(
   if (!says || !names) return NOTHING;
   const { choices } = says;
 
+  // A kind alone is every one of it.
+  const said = (part: "who" | "where", target: Target) =>
+    target.entity || target.within
+      ? targetLabel(env, names, part, target)
+      : t("rules.every", { kind: targetLabel(env, names, part, target) });
   const place = (target: Target) => {
     const at = target.entity?.grn ?? target.within?.grn;
     return at === names.org.grn && !target.kind
       ? t("rules.whole", { name: names.org.name })
-      : targetLabel(env, names, "where", target);
+      : said("where", target);
   };
   const who = choices.who.length
-    ? choices.who
-        .map((target) => targetLabel(env, names, "who", target))
-        .join(", ")
+    ? choices.who.map((target) => said("who", target)).join(", ")
     : t("rules.anyone");
   const where = choices.where.length
     ? choices.where.map(place).join(", ")

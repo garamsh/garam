@@ -201,6 +201,29 @@ describe("the permission rules", () => {
     expect(two.textContent).toContain("rules.view.codeRule");
   });
 
+  test("says a kind alone as every one of it", async () => {
+    open(
+      [
+        rule("one", {
+          says: {
+            kind: "choices",
+            choices: {
+              who: [{ kind: "Iam::Bot" }],
+              actions: [],
+              where: [],
+              when: [],
+            },
+          },
+        }),
+      ],
+      undefined,
+      NAMES,
+    );
+
+    const [, one] = await screen.findAllByRole("row");
+    expect(one.textContent).toContain("rules.every Iam::Bot");
+  });
+
   test("has no column of who where the app is not told", async () => {
     open([rule("one")]);
     await screen.findByRole("button", { name: "one" });

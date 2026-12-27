@@ -19,6 +19,8 @@ export type Word =
   | "rules.more"
   | "rules.whole"
   | "rules.filter"
+  | "rules.find"
+  | "rules.every"
   | "rules.changed.now"
   | "rules.allow"
   | "rules.block"

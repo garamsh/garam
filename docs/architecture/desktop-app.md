@@ -577,8 +577,8 @@ The app opens on Chat where the PC has a bot, in the hub or at the
 daemon. Where it has none, or the bot service is off and the hub holds
 none, it opens on one field that names the first bot (`FirstBot.tsx`,
 ADR-0364 decision 5): the bot is made from the name alone, on the
-first engine installed and the default workspace, with a look drawn at
-random. Where the service is off, the same press turns it on first,
+first engine installed that a bot can be made on and the default
+workspace, with a look drawn at random. Where the service is off, the same press turns it on first,
 and where it cannot, the screen says to turn it on and offers the
 button again. The Claude sign-in is asked after the bot is made, with
 Later, and its chat opens either way. Where the hub cannot be read, the
@@ -783,8 +783,11 @@ leave the core as they are.
   the engines of the catalog, each with what this PC lacks to run it,
   changes a bot's engine through `ParticipantService.SetEngine` so the
   hub's record follows, and asks before the change, saying it restarts
-  the bot after its current task. The New bot card offers the
-  engines this PC holds under More settings. A delete stops
+  the bot after its current task. The New bot card lists the
+  engines this PC holds under More settings. Both show an engine the
+  catalog names no host for, pi and Antigravity, as not ready and it
+  cannot be picked: a bot given no sites could reach no model on it
+  (garam#2635). A delete stops
   the Bot after its task and deletes it once stopped; a start before
   then undoes it, and an app that quits first leaves the Bot stopped.
   Neither touches a Bot read from a file or owned by another.

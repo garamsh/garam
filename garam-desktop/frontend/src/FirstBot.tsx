@@ -6,6 +6,7 @@ import { Input } from "@garam/design/ui/input";
 import { CornerDownLeftIcon } from "lucide-react";
 import { type FormEvent, useContext, useMemo, useRef, useState } from "react";
 
+import { unready } from "./accounts";
 import { BotWorkspaceSignIn } from "./BotWorkspaceSignIn";
 import { ClaudeLogin } from "./ClaudeLogin";
 import type { Participant } from "./hub";
@@ -53,7 +54,7 @@ export function FirstBot({
     () =>
       Promise.all([
         core.engines().then(
-          (all) => all.find((each) => each.installed),
+          (all) => all.find((each) => each.installed && !unready(each)),
           () => undefined,
         ),
         core.workspaceDefault().catch(() => undefined),

@@ -281,6 +281,12 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	var secrets secret.Service
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
 		message.WithRegistrar(applications), message.WithEngines(runs),
+		// Only a bot of this PC that no organization registered and that
+		// runs isolated wakes and is woken (ADR-0450 decisions 6 and 8).
+		message.WithWaking(func(ctx context.Context, bot string) (bool, error) {
+			standing, _, err := registrations.Standing(ctx, bot)
+			return err == nil && standing == permission.StandingNone && isolatedBots(parts.Seats)(ctx, bot), err
+		}),
 		message.WithKeySpent(func(ctx context.Context, bot string) (bool, error) {
 			spent, err := secrets.Spent(ctx)
 			return spent[bot], err

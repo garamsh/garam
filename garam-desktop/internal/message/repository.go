@@ -212,6 +212,31 @@ type Repository interface {
 	Queued(ctx context.Context) ([]Message, error)
 	// SendQueued sends a letter that waits, and keeps at as when.
 	SendQueued(ctx context.Context, id string, at time.Time) error
+	// SettleWakes drops what a wake whose turn ended announced and what
+	// was read, and has one that did not end its turn announced again.
+	SettleWakes(ctx context.Context) error
+	// WakeEvents answers what waits to be announced to a bot with no
+	// task, the oldest first.
+	WakeEvents(ctx context.Context) ([]WakeEvent, error)
+	// DropWakeEvents forgets events that wake nobody.
+	DropWakeEvents(ctx context.Context, ids []int64) error
+	// AddWake keeps the wake m with its task, as the announcement of
+	// events, counted against each of senders.
+	AddWake(ctx context.Context, m Message, events []int64, senders []string) error
+	// WakesSince counts the wakes of bot made after since, and
+	// WakesNaming those that named sender.
+	WakesSince(ctx context.Context, bot string, since time.Time) (int, error)
+	WakesNaming(ctx context.Context, bot, sender string, since time.Time) (int, error)
+	// OwnersWord is when the owner last wrote to bot themselves, zero for
+	// never.
+	OwnersWord(ctx context.Context, bot string) (time.Time, error)
+	// Announced reports whether the wake named the message ref.
+	Announced(ctx context.Context, wake, ref string) (bool, error)
+	// Limit keeps whether a limit holds back wakes of bot.
+	Limit(ctx context.Context, bot string, held bool) error
+	// ClaimLimited answers the bots a limit holds that the owner has not
+	// been told of, and records that they have.
+	ClaimLimited(ctx context.Context) ([]string, error)
 	// Unqueue ends a letter's waiting for the hour and leaves it held,
 	// counted in the hour of at.
 	Unqueue(ctx context.Context, id string, at time.Time) error

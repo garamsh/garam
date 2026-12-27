@@ -1,0 +1,47 @@
+package bottool_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+)
+
+const askOwner = "ask your owner"
+
+// TestCall_AWokenTurnIsNotGivenOutsideContent holds ADR-0450 decision
+// 14: a read of a marked item fails in a turn a wake started, says that
+// something is hidden, and marks nothing.
+func TestCall_AWokenTurnIsNotGivenOutsideContent(t *testing.T) {
+	sent := &messages{woken: true, inbox: []message.Mail{
+		{Message: message.Message{ID: "m1", Sender: "noor", Body: "hi", Marks: message.MarkOutside}},
+	}}
+	s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{}, &servers{}, nil, never)
+
+	listed := s.Call(t.Context(), in("t1", bottool.ListInbox, `{}`))
+	read := s.Call(t.Context(), in("t1", bottool.ReadMail, `{"id":"m1"}`))
+
+	succeeded(t, listed)
+	assert.Contains(t, listed.Text, askOwner)
+	require.True(t, read.Failed, read.Text)
+	assert.Contains(t, read.Text, "Ask your owner")
+	assert.NotContains(t, read.Text, `"hi"`)
+	assert.False(t, markedTurn(t, sent, "t1"))
+}
+
+func TestCall_AWokenTurnReadsNoMarkedPageAndWritesOn(t *testing.T) {
+	s, _, sent := personalCowork(t)
+	made := written(t, s.Call(t.Context(), in("t1", bottool.CreatePage, `{"name":"Plan","body":"the plan"}`)))
+	require.NoError(t, sent.MarkItems(t.Context(), []string{made.ID}, message.MarkOutside))
+	sent.woken = true
+
+	read := s.Call(t.Context(), in("t2", bottool.ReadNode, `{"id":"`+made.ID+`"}`))
+	clean := s.Call(t.Context(), in("t2", bottool.CreatePage, `{"name":"Note","body":"mine"}`))
+
+	require.True(t, read.Failed, read.Text)
+	assert.NotContains(t, read.Text, "the plan")
+	succeeded(t, clean)
+}

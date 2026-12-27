@@ -128,6 +128,11 @@ type Service interface {
 	// call answered counts to the bot's limit of mail in an hour, held or
 	// not, as a mail does.
 	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
+	// Woken reports whether bot's task in hand is one a wake started.
+	Woken(ctx context.Context, bot, task string) (bool, error)
+	// TellLimited calls tell once for each bot a limit newly holds back
+	// wakes of (ADR-0450 decision 20).
+	TellLimited(ctx context.Context, tell func(bot string) error) error
 	// Requests answers the grant requests waiting for the owner.
 	Requests(ctx context.Context) ([]Request, error)
 	// Grant adds the grant the request id asks for.
@@ -194,6 +199,7 @@ type Service interface {
 }
 
 type service struct {
+	waking func(ctx context.Context, bot string) (bool, error)
 	// deciding holds from a check to the record of what it allowed:
 	// permission.Check reserves neither the one reply nor a place under a
 	// limit, so two sends at once could both pass.
@@ -438,6 +444,25 @@ func (s *service) place(
 	}
 	m.Chain, m.Depth = running.Message.Chain, running.Message.Depth+1
 	m.Marks |= running.Sends()
+	return s.answersWake(ctx, m, running.Message)
+}
+
+// answersWake puts m, sent from the wake woke and answering a message
+// it named, in that message's chain, so that no other chain of the
+// wake's gives it its depth (ADR-0450 decision 18).
+func (s *service) answersWake(ctx context.Context, m *Message, woke Message) error {
+	if !woke.Wake || m.RepliedTo == "" {
+		return nil
+	}
+	named, err := s.repository.Announced(ctx, woke.ID, m.RepliedTo)
+	if err != nil || !named {
+		return err
+	}
+	answered, err := s.repository.Message(ctx, m.RepliedTo)
+	if err != nil {
+		return err
+	}
+	m.Chain, m.Depth = answered.Chain, answered.Depth+1
 	return nil
 }
 

@@ -135,6 +135,9 @@ type Message struct {
 	// the hour allows. It stands held until then, and is not for the
 	// owner to decide. Set on what Send answers alone.
 	Waits bool `json:"-"`
+	// Wake says the message is garam's line that something waits for the
+	// bot: a turn of its chat that no one wrote (ADR-0450 decision 6).
+	Wake bool `json:"-"`
 	// Own says the owner wrote the message themselves in the app. What
 	// the hub sends as the owner, a meeting's start, an automation's
 	// firing or the fixed words of Check tasks now among it, is not: that

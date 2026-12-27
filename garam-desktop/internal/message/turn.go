@@ -27,12 +27,13 @@ const (
 )
 
 // turnOfChat reports whether m is a turn of the one conversation the
-// owner's chat with a bot is: what they wrote there themselves. A mail, a
+// owner's chat with a bot is: what they wrote there themselves, and a
+// wake, which is garam's line there (ADR-0450 decision 28). A mail, a
 // task, an automation's firing, a request from outside and what the hub
 // sends in the owner's name are each a conversation of their own, so that
 // nothing from outside comes into the person's.
 func (m Message) turnOfChat() bool {
-	return m.Kind == KindChat && m.Sender == participant.OwnerID && m.Own && m.Automation == "" && m.Outside == ""
+	return m.Kind == KindChat && m.Sender == participant.OwnerID && (m.Own || m.Wake) && m.Automation == "" && m.Outside == ""
 }
 
 // converse has given continue the conversation of the chat the task is a

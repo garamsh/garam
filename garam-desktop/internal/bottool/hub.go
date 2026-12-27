@@ -377,8 +377,11 @@ func (a coworkAs) gaveNode(ctx context.Context, outside bool, n document.Node, e
 // wrote marks by the node a write answered, which the turn reads, and
 // marks the node where the turn is marked.
 func (a coworkAs) wrote(ctx context.Context, outside bool, n document.Node, err error) (hubtool.Node, error) {
-	out, err := a.gaveNode(ctx, outside, n, err)
+	out := hubNode(n)
 	if err != nil {
+		return out, err
+	}
+	if err := a.service.echoed(ctx, a.call, outside, n.ID); err != nil {
 		return out, err
 	}
 	return out, a.service.left(ctx, a.call, n.ID)

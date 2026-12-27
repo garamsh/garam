@@ -281,9 +281,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   on its schedule alone: no message starts one. Signals are CloudEvents
   envelopes, and a file may hold the condition that says which messages
   would wake its automation, which is read and kept for a later release
-  (ADR-0320 §Errata). The subscription hold, and that no message
-  wakes a bot, are what is built; [ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
-  replaces both, webhooks apart, and is not built.
+  (ADR-0320 §Errata). The subscription hold is what is built.
+  [ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
+  replaces it, webhooks apart, and that no message wakes a bot; of it,
+  a message between the owner's bots wakes its recipient, and no
+  message starts an automation.
 - `internal/document/` holds the documents, with its SQLite code in
   `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
   the folder it is in, the participant that created it and the one
@@ -912,12 +914,12 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
 ## Chat, mail and permission
 
 - Chat is between a person and a bot, and only the owner's chat wakes a
-  bot as a task (an automation's firing being the owner's); a bot's
-  chat notifies the owner. A bot reaches another bot by a message,
-  which piles up in its Inbox and wakes nothing (decisions 10 and 11,
+  bot as a task (an automation's firing being the owner's, and a
+  wake); a bot's chat notifies the owner. A bot reaches another bot by
+  a message, which goes to its Inbox (decisions 10 and 11,
   [ADR-0321](./adr/0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)).
-- **Decided, not built: a change in a bot's Inbox or the end of a wait
-  wakes it** ([ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)). The wake is one
+- **Decided, built in part: a change in a bot's Inbox or the end of a
+  wait wakes it** ([ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)). The wake is one
   line, how many messages and from whom, or what a wait ended on.
   - The owner's other bots on the PC wake it from the start, in its
     chat and with its tools. Another person and their bots wake nothing
@@ -974,13 +976,31 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     outside content.
   - A connector's or a web answer is no hub tool's and marks nothing,
     and what a shell writes is not marked.
+  - A message between the owner's bots wakes its recipient, where both
+    are of this PC, registered with no organization and isolated, and
+    the message has no mark. `internal/message` holds the one rule of
+    it, and wakes nobody where it cannot tell. Task changes and waits
+    wake nobody yet.
+  - The wake is a chat in the owner's chat with the bot that carries
+    how many messages came and from whom, a turn of that conversation
+    and not the owner's word. A bot with an unended task gets it after
+    that one. One that fails or the stop switch cuts off is made
+    again; a message read meanwhile needs none.
+  - Depth 20 a chain, 60 wakes an hour a bot and 20 naming one sender
+    with no word of the owner's between. What a limit holds stays, and
+    the owner is told once by a notification.
+  - A turn a wake started is not answered a read of outside content:
+    the read fails, saying that something is hidden and to ask the
+    owner.
+  - A bot sends the owner's other bots 120 messages an hour, apart from
+    the owner's setting of mail an hour. One past it is kept, and sent
+    when the hour allows, checked again then.
 - **One switch stops all that starts by itself** (ADR-0450 decision
   23): an automation's due time, a request from outside and a meeting's
-  start. The core has it and no screen turns it yet.
+  start, and a wake. The core has it and no screen turns it yet.
   - `message.Service.Send` is the one way a task starts by itself. It
     reads the switch and keeps the message under one lock, and refuses
-    with `ErrStopped`. What wakes a bot later sets the draft's
-    `ByItself` and passes there too.
+    with `ErrStopped`. No wake is made while it is on.
   - Turning it on asks each unended task that started by itself to
     stop, kept in the step that turns it, so one the daemon cannot hear
     then is sent later. What the owner said, ran again or answered on a
@@ -999,7 +1019,7 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   connector call or a secret use is refused and the owner gets a grant
   request (decision 12, ADR-0227).
 - A bot's chat or wake to a bot is denied. Its message to another bot
-  of the owner's on the PC goes with no allow and wakes nothing
+  of the owner's on the PC goes with no allow
   ([ADR-0453](./adr/0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)),
   and is held instead where its chain holds a webhook's request, the
   recipient is not known to run isolated, or the owner once refused one

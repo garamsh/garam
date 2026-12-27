@@ -1,0 +1,30 @@
+-- A message that is garam's line to a bot that what happened to it is
+-- waiting: a turn of the bot's chat that no one wrote (ADR-0450
+-- decisions 2 and 6).
+ALTER TABLE messages ADD COLUMN wake INTEGER NOT NULL DEFAULT 0;
+
+-- What happened to a bot that may wake it: wake is the message that
+-- announced it, empty while it waits to be announced.
+CREATE TABLE wake_events (
+    id     INTEGER PRIMARY KEY,
+    bot    TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    ref    TEXT NOT NULL,
+    wake   TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX wake_events_waiting ON wake_events (wake, bot);
+
+-- One row for each sender a wake named, which the hour's limits count.
+CREATE TABLE wakes_made (
+    wake    TEXT NOT NULL,
+    bot     TEXT NOT NULL,
+    sender  TEXT NOT NULL,
+    made_at INTEGER NOT NULL
+);
+CREATE INDEX wakes_made_bot ON wakes_made (bot, made_at);
+
+-- The bots a limit holds, and whether the owner has been told.
+CREATE TABLE wake_limited (
+    bot  TEXT PRIMARY KEY,
+    told INTEGER NOT NULL DEFAULT 0
+);

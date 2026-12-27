@@ -102,6 +102,9 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 	go app.NewReplyNotifier(b.messages, send, place.ClockSleep, b.speech).Run(ctx, func(err error) {
 		log.Printf("notify: %v", err)
 	})
+	go app.NewWakeNotifier(b.messages, send, place.ClockSleep, b.speech).Run(ctx, func(err error) {
+		log.Printf("notify: %v", err)
+	})
 	return nil
 }
 

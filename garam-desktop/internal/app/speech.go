@@ -151,3 +151,11 @@ func chatWords(t Tongue, sender string, replied bool) (title, body string) {
 	}
 	return sender + " wrote to you", "Open garam to read it."
 }
+
+// limitedWords words the limit that holds back bot's wakes.
+func limitedWords(t Tongue, bot string) (title, body string) {
+	if t == Korean {
+		return bot + "에게 온 메시지가 쌓여 있습니다", "한도에 닿아 지금은 깨우지 않습니다. 쌓인 것은 남아 있습니다."
+	}
+	return "Messages are waiting for " + bot, "A limit was reached, so it is not woken now. What piled up is kept."
+}

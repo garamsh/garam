@@ -82,6 +82,7 @@ type Messages interface {
 	TurnMarked(ctx context.Context, bot, task string) (message.Marks, error)
 	MarkItems(ctx context.Context, items []string, marks message.Marks) error
 	ItemsMarked(ctx context.Context, items []string) (message.Marks, error)
+	Woken(ctx context.Context, bot, task string) (bool, error)
 }
 
 // Participants is who a bot can address. participant.Service is it.

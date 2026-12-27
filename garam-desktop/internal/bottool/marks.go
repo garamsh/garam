@@ -9,6 +9,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // A turn that a hub tool gave outside content marks all it writes from
@@ -23,7 +24,13 @@ import (
 // Reading the one item gives it, and marks.
 
 // hidden stands where a list withholds a marked item's words.
-const hidden = "[Hidden: it came from outside. Open it by its ID to read it.]"
+const hidden = "[Hidden: it came from outside. Open it by its ID to read it; " +
+	"in a turn garam started, ask your owner about it.]"
+
+// errWithheld is a read that a turn garam started is not answered
+// (ADR-0450 decision 14).
+var errWithheld = errorx.New(errorx.KindPermissionDenied,
+	"hidden: it came from outside, and a turn that garam started is not given it. Ask your owner about it.")
 
 // withheld says whether a list withholds what item says.
 func (s *service) withheld(ctx context.Context, item string) (bool, error) {
@@ -45,16 +52,43 @@ func (s *service) keyed(ctx context.Context, c Call, newID func() string) (strin
 	return id, nil
 }
 
-// took gives c's turn the marks of items, and MarkOutside where outside
-// is set.
+// took answers a read of c's: it gives the turn the marks of items, and
+// MarkOutside where outside is set. A wake is not given outside content.
 func (s *service) took(ctx context.Context, c Call, outside bool, items ...string) error {
-	marks, err := s.messages.ItemsMarked(ctx, items)
+	marks, err := s.marksOf(ctx, outside, items)
 	if err != nil {
 		return err
 	}
+	if marks.Outside() {
+		woken, err := s.messages.Woken(ctx, c.Bot, c.Task)
+		if err != nil {
+			return err
+		}
+		if woken {
+			return errWithheld
+		}
+	}
+	return s.mark(ctx, c, marks)
+}
+
+// echoed is took for what a write of c's was answered with.
+func (s *service) echoed(ctx context.Context, c Call, outside bool, items ...string) error {
+	marks, err := s.marksOf(ctx, outside, items)
+	if err != nil {
+		return err
+	}
+	return s.mark(ctx, c, marks)
+}
+
+func (s *service) marksOf(ctx context.Context, outside bool, items []string) (message.Marks, error) {
+	marks, err := s.messages.ItemsMarked(ctx, items)
 	if outside {
 		marks |= message.MarkOutside
 	}
+	return marks, err
+}
+
+func (s *service) mark(ctx context.Context, c Call, marks message.Marks) error {
 	if marks == 0 {
 		return nil
 	}
@@ -86,7 +120,7 @@ func (s *service) answeredBy(ctx context.Context, c Call, value any) error {
 		return nil
 	// A skill's words and what a site answered are another's.
 	case SendWithSecret:
-		return s.took(ctx, c, true)
+		return s.echoed(ctx, c, true)
 	case ReadDocument, ListSuggestions, ReadDraft, ListVersions, ReadCanvas:
 	case CreateDocument, ChangeDocument, SuggestChange, DecideSuggestion, WriteDraft, DecideDraft, UndoVersion:
 		write = true
@@ -100,7 +134,10 @@ func (s *service) answeredBy(ctx context.Context, c Call, value any) error {
 	if err != nil {
 		return err
 	}
-	if err := s.took(ctx, c, false, items...); err != nil || !write {
+	if !write {
+		return s.took(ctx, c, false, items...)
+	}
+	if err := s.echoed(ctx, c, false, items...); err != nil {
 		return err
 	}
 	return s.left(ctx, c, items...)
@@ -238,7 +275,7 @@ func (t markedTasks) wrote(ctx context.Context, made tasktool.Task, err error) (
 	if err != nil {
 		return made, err
 	}
-	if err := t.service.took(ctx, t.call, t.limited, made.ID); err != nil {
+	if err := t.service.echoed(ctx, t.call, t.limited, made.ID); err != nil {
 		return made, err
 	}
 	return made, t.service.left(ctx, t.call, made.ID)

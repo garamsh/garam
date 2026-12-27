@@ -28,6 +28,8 @@ import (
 // told. It allows a connector's call to the bots given it, and asks the
 // owner for any other.
 type messages struct {
+	// woken says the turn is one a wake started.
+	woken bool
 	// turns are the turns marked, by bot and task, and items what was.
 	turns, items map[string]message.Marks
 	// markFails is what keeping an item's mark answers.
@@ -123,6 +125,10 @@ func (m *messages) MarkItems(_ context.Context, items []string, marks message.Ma
 		}
 	}
 	return nil
+}
+
+func (m *messages) Woken(context.Context, string, string) (bool, error) {
+	return m.woken, nil
 }
 
 func (m *messages) ItemsMarked(_ context.Context, items []string) (message.Marks, error) {

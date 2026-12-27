@@ -86,6 +86,9 @@ func (r *Repository) SendQueued(ctx context.Context, id string, at time.Time) er
 		if _, err := tx.ExecContext(ctx, "UPDATE messages SET state = 'sent' WHERE id = ? AND state = 'held'", id); err != nil {
 			return err
 		}
+		if err := noteLetter(ctx, tx, id); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, "UPDATE queued_letters SET released_at = ? WHERE message = ?", at.UnixMilli(), id)
 		return err
 	})
@@ -183,7 +186,19 @@ func (r *Repository) Held(ctx context.Context) (all []message.Message, err error
 
 // Release implements message.Repository.
 func (r *Repository) Release(ctx context.Context, id string) (bool, error) {
-	released, err := r.changed(ctx, "UPDATE messages SET state = 'sent' WHERE id = ? AND state = 'held'", id)
+	released := false
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, "UPDATE messages SET state = 'sent' WHERE id = ? AND state = 'held'", id)
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil || n == 0 {
+			return err
+		}
+		released = true
+		return noteLetter(ctx, tx, id)
+	})
 	if err != nil {
 		return false, errorx.Wrap(err, "send the held message")
 	}

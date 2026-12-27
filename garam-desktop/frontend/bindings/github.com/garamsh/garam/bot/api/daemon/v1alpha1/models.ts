@@ -70,7 +70,7 @@ export interface Account {
  */
 export interface AccountUsage {
     /**
-     * Window is UsageFiveHour or UsageWeek.
+     * Window is UsageFiveHour, UsageWeek or UsageMonth.
      */
     "window": string;
 

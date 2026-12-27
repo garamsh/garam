@@ -66,6 +66,13 @@ func (e *environment) running(name string) func() error {
 	}
 }
 
+// available is the status and the reason of the Bot's Available condition.
+func (e *environment) available(name string) (string, error) {
+	out, err := e.kubectl("-n", botsNS, "get", "bot", name, "-o",
+		`jsonpath={range .status.conditions[?(@.type=="Available")]}{.status} {.reason}{end}`)
+	return strings.TrimSpace(out), err
+}
+
 func (e *environment) status(name string) (botStatus, error) {
 	var s botStatus
 	out, err := e.kubectl("-n", botsNS, "exec", name+"-0", "--", "/garam-bot", "status")
@@ -164,6 +171,14 @@ spec:
 			}
 			return nil
 		}).Should(Succeed())
+		By("saying on the Bot that it can take a message")
+		eventually(2*time.Minute, func() error {
+			held, err := env.available("garam-bot-one")
+			if err != nil || held != "True Available" {
+				return fmt.Errorf("the Bot garam-bot-one has Available %q, err %v", held, err)
+			}
+			return nil
+		}).Should(Succeed())
 		pods := env.mustKubectl("-n", workspacesNS, "get", "pods", "-o", "name")
 		Expect(strings.TrimSpace(pods)).NotTo(BeEmpty(), "the Pod provider made no workspace Pod")
 
@@ -191,6 +206,27 @@ spec:
 		seen, err := sh(env.root, nil, "", "docker", "exec", env.gwName(), "wget", "-qO-", "http://127.0.0.1:8080/seen")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(seen).To(ContainSubstring("e2e-stub-model-token"))
+	})
+
+	It("says on a Bot whose workspace no node has room for that it is queued, "+
+		"and repeats nothing of the scheduler", func() {
+		bot := botSpec("no-room-bot")
+		bot["spec"].(map[string]any)["workspaces"] = []any{map[string]any{"name": "main",
+			"template": map[string]any{"lifetime": kindBot, "resources": map[string]any{"cpu": "4000"}}}}
+		env.declare("decl-no-room", bot)
+		eventually(5*time.Minute, func() error {
+			held, err := env.available("no-room-bot")
+			if err != nil || held != "False Queued" {
+				return fmt.Errorf("the Bot no-room-bot has Available %q, err %v", held, err)
+			}
+			return nil
+		}).Should(Succeed())
+		message := env.mustKubectl("-n", botsNS, "get", "bot", "no-room-bot", "-o",
+			`jsonpath={.status.conditions[?(@.type=="Available")].message}`)
+		Expect(message).NotTo(MatchRegexp("[0-9]"))
+		Expect(message).NotTo(ContainSubstring("node"))
+		_, err := env.fixture("", "tombstone", "decl-no-room")
+		Expect(err).NotTo(HaveOccurred())
 	})
 
 	It("keeps a Bot running with the connector scaled to zero", func() {

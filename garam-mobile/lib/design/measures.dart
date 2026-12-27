@@ -278,6 +278,7 @@ abstract final class SendMeasures {
   static const double toLabelGap = 14;
   static const double toFace = 30;
   static const double toGap = 8;
+  static const double spaceGap = 12;
   static const double bodyRadius = 18;
   static const double bodySide = 18;
   static const double bodyTop = 16;

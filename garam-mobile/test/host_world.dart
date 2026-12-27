@@ -199,7 +199,11 @@ class HostWorld {
 
   Hash get host => pc.device.id;
 
-  Exchange exchange({Hash? own}) => Exchange(
+  Exchange exchange({
+    Hash? own,
+    void Function(Hash, RandomId, SendRequest)? onSend,
+  }) => Exchange(
+    onSend: onSend,
     account: account,
     own: own ?? phone.device.id,
     list: () => list,

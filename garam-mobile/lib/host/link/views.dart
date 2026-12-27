@@ -8,7 +8,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:garam_remote/garam_remote.dart'
-    show EnvelopeClass, Hash, Json, RandomId;
+    show EnvelopeClass, Hash, Json, RandomId, SendRequest, SigningKey;
 import 'package:garam_remote/garam_remote.dart' as remote;
 
 import '../host_port.dart';
@@ -17,6 +17,7 @@ import 'exchange.dart';
 import 'outbox.dart';
 import 'pages.dart';
 import 'peer_state.dart';
+import 'sends.dart';
 
 /// How often a PC is told that its lists are on the screen. It counts for
 /// 60 seconds.
@@ -35,9 +36,17 @@ class HostViews {
     required this.say,
     required this.write,
     required this.waiting,
+    required Future<SigningKey> Function() approvalKey,
     this.now = DateTime.now,
     this.again = _again,
-  });
+  }) {
+    _sends = Sends(
+      say: (host, name, data) => say(host, name, data),
+      approvalKey: approvalKey,
+    );
+  }
+
+  late final Sends _sends;
 
   /// Sends a word that is worth something now.
   final Future<RandomId> Function(Hash host, String name, Json data) say;
@@ -74,6 +83,7 @@ class HostViews {
       return dropped;
     });
     _outbox.forgetAllBut(names.keys.toSet());
+    _sends.drop((id) => !names.containsKey(id));
     for (final MapEntry(key: id, value: name) in names.entries) {
       final held = _hosts[id];
       if (held != null) {
@@ -136,6 +146,9 @@ class HostViews {
     }
     if (data != null && host.take(data)) _changed.add(null);
     if (heard.word.name == 'chat.page') _page(heard);
+    if (heard.word.name case 'send.result' || 'refused') {
+      _sends.heard(heard.from, heard.word.answers!, heard.word);
+    }
     if (heard.word.name == 'receipt') {
       _outbox.receipt(heard.from, heard.word.answers!, heard.word.data!);
       // The card as it now stands, ahead of the next view.
@@ -270,6 +283,37 @@ class HostViews {
     _changed.add(null);
   }
 
+  /// A `send.value` of the PC [from], as the exchange opened it.
+  void offered(Hash from, RandomId answers, SendRequest request) =>
+      _sends.heard(from, answers, request);
+
+  /// Asks the PC for the whole of what the card would send.
+  Future<SendValue> openSend(String cardId) async {
+    final (host, id) = _reachable(cardId);
+    return _sends.open(host, id, held: cardId, space: _spaceOf);
+  }
+
+  /// Approves or refuses what [value] showed.
+  Future<void> answerSend(SendValue value, SendButton button) async {
+    final (host, id) = _reachable(value.cardId);
+    final entry = await _sends.answer(host, value, button);
+    final held = _hosts[host]?.entries;
+    if (entry != null && held != null && held.containsKey(id)) {
+      // The card as it now stands, ahead of the next view.
+      held[id] = entry;
+      _changed.add(null);
+    }
+  }
+
+  /// The PC and its ID of a card whose PC is on.
+  (Hash, String) _reachable(String held) {
+    final thing = _thing(held);
+    if (thing == null || !_hosts[thing.$1]!.on) {
+      throw const HostRefusal(Refusal.unavailable);
+    }
+    return thing;
+  }
+
   /// Keeps the answer to a card. It fails where the phone could not take
   /// it, and does nothing while an answer to the card has no receipt.
   Future<void> answer(String cardId, String digest, String pick) async {
@@ -359,6 +403,7 @@ class HostViews {
 
   /// Drops everything, as the phone is forgotten.
   void clear() {
+    _sends.drop((_) => true);
     for (final host in _hosts.values) {
       host.drop();
     }
@@ -719,7 +764,9 @@ String _held(Hash host, String id) => '${host.text}/$id';
 DateTime _time(int milliseconds) =>
     DateTime.fromMillisecondsSinceEpoch(milliseconds);
 
-Space _space(Object? member) => switch (remote.Space.of(member)) {
+Space _space(Object? member) => _spaceOf(remote.Space.of(member));
+
+Space _spaceOf(remote.Space space) => switch (space) {
   remote.PersonalSpace() => const Personal(),
   remote.OrganizationSpace(:final name) => Organization(name),
   remote.UnknownSpace() => const SpaceNotKnown(),

@@ -330,6 +330,7 @@ const demoSendValue = SendValue(
   digest: '$demoMarker digest 2',
   value: '$demoMarker value',
   recipient: '이지민',
+  recipientSpace: Organization('가람'),
   text:
       '지민 님, 내일 10시 주간 회의에서 볼 자료를 보냅니다.\n\n'
       '지난주 문의는 48건이고, 그 가운데 환불 문의가 19건입니다. 결제 실패는 '

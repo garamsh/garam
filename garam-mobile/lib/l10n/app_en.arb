@@ -50,6 +50,7 @@
   "takeBackAnswer": "Take back",
   "refuseSend": "Don't send",
   "allowSend": "Send",
+  "spaceNotKnown": "Space not known",
   "sendTo": "To",
   "asOf": "As of {time}",
   "@asOf": {

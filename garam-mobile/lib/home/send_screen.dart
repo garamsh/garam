@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../chat/space_mark.dart';
 import '../design/back_arrow.dart';
 import '../design/choice_buttons.dart';
 import '../design/initial_avatar.dart';
@@ -39,6 +40,13 @@ class _SendScreenState extends State<SendScreen> {
   var _reading = false;
   var _failed = false;
   Timer? _renewal;
+
+  /// Set while the person is asked for the key and the PC answers: a value
+  /// read meanwhile would end the one being signed.
+  var _answering = false;
+
+  /// Set where a read was wanted while [_answering].
+  var _due = false;
 
   /// Ahead of the two minutes a value is good for.
   static const _renewAfter = Duration(seconds: 100);
@@ -82,6 +90,10 @@ class _SendScreenState extends State<SendScreen> {
 
   Future<void> _read() async {
     if (_reading) return;
+    if (_answering) {
+      _due = true;
+      return;
+    }
     _reading = true;
     final asked = _entry?.digest;
     var again = false;
@@ -124,6 +136,7 @@ class _SendScreenState extends State<SendScreen> {
   /// the message again before another press.
   Future<void> _answer(SendValue value, SendButton button) async {
     setState(() => _failed = false);
+    _answering = true;
     try {
       await widget.host.answerSend(value, button);
     } catch (error) {
@@ -133,9 +146,15 @@ class _SendScreenState extends State<SendScreen> {
           _value = null;
           _failed = true;
         });
-        unawaited(_read());
+        _due = true;
       }
       rethrow;
+    } finally {
+      _answering = false;
+      if (_due && mounted) {
+        _due = false;
+        unawaited(_read());
+      }
     }
   }
 
@@ -271,6 +290,24 @@ class _Message extends StatelessWidget {
   final SendValue? value;
   final DateTime Function() now;
 
+  /// Where the message goes. One the PC does not know is said to be so.
+  List<Widget> _space(Words words, Space space, Color muted) {
+    final style = ChatRowMeasures.preview.style(muted);
+    final name = switch (space) {
+      Personal() => words.personalSpace,
+      Organization(:final name) => name,
+      SpaceNotKnown() => words.spaceNotKnown,
+    };
+    return [
+      if (space is! SpaceNotKnown) ...[
+        SpaceMark(space),
+        const SizedBox(width: SendMeasures.toGap),
+      ],
+      // A text of its own, so that a name turns nothing but itself.
+      Text(name, style: style),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
@@ -318,6 +355,8 @@ class _Message extends StatelessWidget {
                       value.recipient,
                       style: SendMeasures.toName.style(palette.foreground),
                     ),
+                    const SizedBox(width: SendMeasures.spaceGap),
+                    ..._space(words, value.recipientSpace, muted),
                   ],
                 ),
               ),

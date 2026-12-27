@@ -203,6 +203,7 @@ final class SendValue {
     required this.digest,
     required this.value,
     required this.recipient,
+    required this.recipientSpace,
     required this.text,
     required this.buttons,
     this.facts = const [],
@@ -214,6 +215,9 @@ final class SendValue {
   /// Spent by one answer, and good for two minutes.
   final String value;
   final String recipient;
+
+  /// Where the message goes.
+  final Space recipientSpace;
   final String text;
   final List<Fact> facts;
 

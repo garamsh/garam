@@ -36,6 +36,7 @@
   "takeBackAnswer": "되돌리기",
   "refuseSend": "보내지 않기",
   "allowSend": "보내기",
+  "spaceNotKnown": "어느 공간인지 알 수 없습니다",
   "sendTo": "받는 곳",
   "asOf": "{time} 기준",
   "workUnknown": "{pc}가 꺼져 있어 알 수 없습니다",

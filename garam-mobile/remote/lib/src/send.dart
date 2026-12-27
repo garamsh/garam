@@ -67,6 +67,9 @@ final class SendRequest {
   final Hash _value;
 
   final String card, digest, recipient, text;
+
+  /// The host's value as a word has it, to tell one from the next.
+  String get valueText => _value.text;
   final Space recipientSpace;
 
   /// What else there is to know. `of` is the button that a fact is of, null

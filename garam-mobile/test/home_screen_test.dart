@@ -35,6 +35,7 @@ SendValue _value({
   String value = 'v1',
   String? digest,
   String text = '내일 자료를 보냅니다.',
+  Space space = const Organization('가람'),
   List<SendButton> buttons = const [
     SendButton.allowOnce,
     SendButton.rejectOnce,
@@ -44,6 +45,7 @@ SendValue _value({
   digest: digest ?? demoSend.digest!,
   value: value,
   recipient: '이지민',
+  recipientSpace: space,
   text: text,
   buttons: buttons,
   facts: const [Fact('첨부', '1개')],
@@ -299,6 +301,35 @@ void main() {
 
     expect(find.text('옛 글입니다.'), findsNothing);
     expect(find.text('고친 글입니다.'), findsOneWidget);
+  });
+
+  testWidgets('where the message goes is shown', (tester) async {
+    await _openSend(tester, _value());
+
+    expect(find.text('가람'), findsWidgets);
+  });
+
+  testWidgets('a space the PC does not know is said to be so', (tester) async {
+    await _openSend(tester, _value(space: const SpaceNotKnown()));
+
+    expect(find.text('어느 공간인지 알 수 없습니다'), findsOneWidget);
+    expect(find.text('개인'), findsNothing);
+  });
+
+  testWidgets('no value is read while the person answers one', (tester) async {
+    final host = await _openSend(tester, _value());
+    final answered = Completer<void>();
+    host.answering = answered.future;
+    await tester.tap(find.text('보내기'));
+    await _pump(tester);
+
+    await tester.pump(const Duration(seconds: 100));
+    await _pump(tester);
+    expect(host.asked.where((one) => one.startsWith('openSend')).length, 1);
+
+    answered.complete();
+    await _pump(tester);
+    expect(host.asked.where((one) => one.startsWith('openSend')).length, 2);
   });
 
   testWidgets('nothing is decided once the PC goes off', (tester) async {

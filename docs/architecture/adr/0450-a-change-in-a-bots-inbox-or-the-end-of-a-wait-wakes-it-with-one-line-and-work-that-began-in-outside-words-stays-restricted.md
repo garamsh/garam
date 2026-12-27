@@ -55,6 +55,12 @@
    wake is a turn of the bot's chat with its owner, with the bot's own
    tools. The line is garam's and not the owner's word: nothing that
    only the owner's own words allow is allowed by it.
+   - A bot registered with an organization sends and receives by the
+     organization's route alone, its owner's other bots on the same PC
+     included, so the first release does not wake it.
+   - A message between the owner's bots is held until the owner allows
+     it, as now, and the owner can allow all of their bots to each other
+     in one act. ADR-0393 decision 17, when built, removes the hold.
 7. **Another person and that person's bots: off from the start.** The
    bot's owner alone turns it on, for each bot, choosing the senders.
    Until then their messages only pile up. No administrator, policy,
@@ -110,16 +116,18 @@
     removes it, and no tool takes it as an argument. It passes on at
     every further send. A task is a Cowork page, and the mark is on the
     page.
-13. **A turn that was given marked content by a hub tool marks all it
-    sends from then on,** the owner's own turn among them. The core sees
-    the tool call and marks each message, task, page write and wait that
-    turn makes after it.
+13. **A turn that a hub tool gave outside content (decision 9) marks
+    all it writes from then on,** the owner's own turn among them. The
+    core sees the tool call and marks everything that turn then writes
+    by a hub tool: messages, tasks, pages, comments, meetings,
+    documents, memory and waits. A marked meeting's start is outside
+    content.
 14. **No way round carries work on without the mark.**
 
     | Way | What holds it |
     |---|---|
     | A restricted task's sends and result | marked (decision 12) |
-    | A turn that read marked content | marked (decision 13) |
+    | A turn that read outside content | marked (decision 13) |
     | Cowork page, task, note, return | the mark is kept on the page |
     | Another page, document, memory | a restricted task writes none |
     | A new automation or bot | a restricted task has no such tool |
@@ -165,13 +173,14 @@
 
     The last row's six are counted for each bot and each other person,
     that person's bots together.
-18. **Depth is counted for each chain** (ADR-0219). A send that answers
-    a message takes that message's chain, one step deeper; a batch hands
-    its greatest depth to no other chain. A send that answers none takes
-    the chain of the deepest message its wake announced, so no chain
-    starts again at 0 by leaving the reference out. These limits replace
-    the settings of depth 8 and 32 wakes a chain for wakes; a chain has
-    no total of its own.
+18. **Depth is counted for each chain** (ADR-0219). A send takes a
+    chain one step deeper than it stands. A send that answers a message
+    this wake announced takes that message's chain. Every other send
+    takes the deepest chain among those the wake announced, so neither
+    an answer to an old message nor a send that answers none takes the
+    depth back. A batch hands its greatest depth to no other chain.
+    These limits replace the settings of depth 8 and 32 wakes a chain
+    for wakes; a chain has no total of its own.
 19. **The owner's bots send each other 120 an hour each.** It is apart
     from the owner's setting of mail an hour, 30, which stays for every
     other send. Past 120 a message is kept and sent on when the hour
@@ -214,8 +223,8 @@
     owner's PC with the owner's login; no login moves, and no server
     makes requests for it. **A webhook still starts no subscription
     bot** (ADR-0377 decision 12, ADR-0428).
-25. **A meeting takes the same path.** One that another person called is
-    outside content.
+25. **A meeting takes the same path.** One that another person called,
+    or that carries the mark, is outside content.
 26. **A turn garam started opens only what its rule names.** What opens
     the owner's cluster, containers or home services to a bot is used in
     such a turn only where the automation or rule that woke it names it,
@@ -227,6 +236,8 @@
     owner's bots on this PC and by waits, with the marks of decisions 12
     to 14. Outside content wakes nobody until the restricted run is
     built. Other people's wakes come after it.
+    - In the first release too, the owner is told once of another
+      person's message that woke nobody.
 28. **Replaced sentences.**
     - ADR-0446 decision 2, "Only what the owner wrote in the chat
       themselves is a turn of it": a wake by the owner's other bots is a
@@ -249,6 +260,8 @@
 - The mark follows what a hub tool gives. It does not stop what an
   earlier turn read, the owner's asking among them, from staying in the
   chat's conversation and being acted on later.
+- What a turn that read outside content writes by its shell, in the
+  workspace or in `MEMORY.md`, stays with no mark.
 - What a bot reads through a connector or the web is not marked, and a
   turn with its own tools may act on it, as a chat does now.
 - A restricted task's answer shown in the chat can be read back to the

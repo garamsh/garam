@@ -849,8 +849,12 @@ once the registered bot's record carries the value (#2779;
     sends until it keeps the mark, and what carries the mark. It starts
     a restricted task, with no shell, file, connector, web, memory or
     document, run by a confined Bot. garam marks what that task sends,
-    and what a turn sends once a hub tool gave it marked content. Only
-    the owner's own written words lift it.
+    and all a turn writes by a hub tool once one gave it outside
+    content, comments and meetings among them. Only the owner's own
+    written words lift it.
+  - A bot registered with an organization is not woken in the first
+    build. A message between the owner's bots is held until allowed, and
+    the owner can allow them all to each other in one act.
   - A wait is one wake for a time, a pull request or a CI run: 7 days,
     30 at most, 30 a bot. The PC asks GitHub's REST API with the
     connector's sign-in, and no comment is in the wake.

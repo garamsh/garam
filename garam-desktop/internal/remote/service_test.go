@@ -1650,9 +1650,13 @@ func TestFollow_AStopEndsTheConnectionThatIsOpen(t *testing.T) {
 		})
 		_, err = a.Approve(t.Context(), format.KindPhone, format.WayQR)
 		require.ErrorIs(t, err, remote.ErrStopped)
+		require.Equal(t, remote.StoppedFork, a.status(t).Stopped)
+		asked := g.counted("standing")
+		_, err = a.Approve(t.Context(), format.KindPhone, format.WayQR)
+		require.ErrorIs(t, err, remote.ErrStopped)
+		require.Equal(t, asked, g.counted("standing"), "garam is not asked again")
 		synctest.Wait()
 		assert.Zero(t, g.connected())
-		assert.Equal(t, remote.StoppedFork, a.status(t).Stopped)
 	})
 }
 

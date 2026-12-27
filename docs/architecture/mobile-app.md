@@ -116,6 +116,15 @@ so on each screen.
   PC reads its code, says what it will get, and signs only after the
   phone's own check. All of it goes through one port, `DevicesPort`,
   which a release has no implementation of.
+- **The phone trusts the list it took itself** (`lib/devices/`,
+  `specs/remote-devices` §5): entries and browsers' leavings are kept in
+  the Keychain or the Keystore's storage, and only ones that go on from
+  them by the rules are added. Where garam's list parted from the kept one
+  the phone claims nothing from then on. Another account's list or one
+  begun anew changes nothing, and a phone the list removed deletes its
+  keys. A sign-out the person asked for, the account's deletion and a new
+  install delete keys and list; a session that ran out does not. No build
+  runs this yet.
 - **Home is drawn from each PC's latest view** and its waiting entries
   (`specs/remote-devices`). A card offers its buttons only where this
   phone may answer it. A `send` is read whole from the PC before a

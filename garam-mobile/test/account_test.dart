@@ -15,6 +15,7 @@ void main() {
   late FakeKey key;
   late DateTime now;
   late FakeIdentity identity;
+  late int forgot;
 
   Account account() => Account(
     endpoint: issuer.origin,
@@ -23,6 +24,7 @@ void main() {
     identity: identity,
     now: () => now,
     patience: const Duration(milliseconds: 300),
+    forgetDevice: () async => forgot++,
   );
 
   /// A phone already signed in, its access token good for an hour.
@@ -43,6 +45,7 @@ void main() {
     key = FakeKey();
     identity = FakeIdentity();
     now = DateTime.utc(2027);
+    forgot = 0;
   });
   tearDown(() => issuer.stop());
 
@@ -51,6 +54,52 @@ void main() {
 
     expect(await phone.accessToken(), 'access-0');
     expect(issuer.received, isEmpty);
+  });
+
+  test('a call of the API renews a token garam has ended, once', () async {
+    final phone = await signedIn();
+    issuer.over.add('Bearer access-0');
+    issuer.people['Bearer access-1'] = 'grn:person:sam';
+
+    final (status, body) = await phone.callApi('GET', '/v1/me');
+
+    expect(status, 200);
+    expect(body['grn'], 'grn:person:sam');
+    expect(vault.kept!.access, 'access-1');
+  });
+
+  test('a second refusal of a token is answered as it is', () async {
+    final phone = await signedIn();
+    issuer.over.addAll(['Bearer access-0', 'Bearer access-1']);
+
+    final (status, _) = await phone.callApi('GET', '/v1/me');
+
+    expect(status, 401);
+    expect(vault.kept!.access, 'access-1');
+  });
+
+  test('a call is not sent again once its session is over', () async {
+    final phone = await signedIn();
+    issuer
+      ..over.add('Bearer access-0')
+      ..held.add('/api/v1/me');
+    final call = expectLater(
+      phone.callApi('GET', '/v1/me'),
+      throwsA(isA<SignInFailed>()),
+    );
+    while (issuer.received.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    await phone.signOut();
+    await phone.signIn('sam', 'a password');
+    issuer.release.complete();
+
+    await call;
+    expect(
+      issuer.received.where((got) => got.path == '/api/v1/me'),
+      hasLength(1),
+    );
   });
 
   test('a lapsing token is refreshed once for all who ask', () async {
@@ -83,6 +132,8 @@ void main() {
     expect(phone.signedIn, isFalse);
     expect(vault.kept, isNull);
     expect(key.deleted, isTrue);
+    // A session that ran out leaves the device as it is.
+    expect(forgot, 0);
   });
 
   test('signing out ends the session at garam and on the phone', () async {
@@ -97,6 +148,7 @@ void main() {
     );
     expect(vault.kept, isNull);
     expect(key.deleted, isTrue);
+    expect(forgot, 1);
   });
 
   test('signing out forgets the session where garam is not reached', () async {
@@ -384,6 +436,7 @@ void main() {
     expect(vault.kept, isNull);
     expect(vault.known, isNull);
     expect(key.deleted, isTrue);
+    expect(forgot, 1);
   });
 
   test('a later run keeps the session', () async {

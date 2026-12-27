@@ -8,6 +8,11 @@ APP := ..
 SEALED := $(CURDIR)/build/sealed.json
 APK := $(APP)/build/app/outputs/flutter-apk/app-release.apk
 CHECK := remote/device/main.dart
+# The app builds no release without a key to sign it (../android). This
+# check needs a release, so it makes a key that signs that one build.
+KEY := $(CURDIR)/build/throwaway.p12
+SIGNING := GARAM_UPLOAD_KEYSTORE=$(KEY) GARAM_UPLOAD_KEYSTORE_PASSWORD=throwaway \
+	GARAM_UPLOAD_KEY_ALIAS=upload GARAM_UPLOAD_KEY_PASSWORD=throwaway
 # What Flutter kept of earlier builds. A release links only the functions
 # its entry point calls, and Flutter does not link again for a second
 # entry point: it looks for a change in the list of the one built before.
@@ -48,8 +53,11 @@ test:
 # reads its assets.
 check-android:
 	$(MAKE) -C $(APP) install
-	rm -rf $(BUILT)
-	cd $(APP) && flutter build apk --release --target-platform android-x64 -t $(CHECK)
+	rm -rf $(BUILT) $(KEY)
+	mkdir -p $(dir $(KEY))
+	keytool -genkeypair -keystore $(KEY) -storetype PKCS12 -storepass throwaway \
+		-alias upload -keyalg RSA -keysize 2048 -validity 1 -dname CN=check
+	cd $(APP) && $(SIGNING) flutter build apk --release --target-platform android-x64 -t $(CHECK)
 	device/android.sh $(APK)
 
 # The simulator runs no release build, so a release for a phone is read

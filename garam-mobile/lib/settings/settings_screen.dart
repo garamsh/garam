@@ -8,13 +8,25 @@ import '../deletion/deletion_port.dart';
 import '../design/back_arrow.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
+import '../devices/device_list.dart';
+import '../devices/devices_port.dart';
 import '../l10n/app_localizations.dart';
 
 /// What the person sets on this phone.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.lock, required this.session});
+  const SettingsScreen({
+    super.key,
+    required this.lock,
+    required this.session,
+    required this.now,
+    this.devices,
+  });
 
   final LockPort lock;
+
+  /// Null where this build cannot link devices.
+  final DevicesPort? devices;
+  final DateTime Function() now;
   final DeletionPort session;
 
   @override
@@ -96,6 +108,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Expanded(
               child: ListView(
                 children: [
+                  if (widget.devices case final devices?)
+                    DeviceList(port: devices, now: widget.now),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       SettingsMeasures.side,

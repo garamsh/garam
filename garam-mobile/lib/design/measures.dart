@@ -552,3 +552,44 @@ abstract final class ScanColours {
   static const behind = Color(0xFF000000);
   static const ink = Color(0xFFFFFFFF);
 }
+
+/// The devices of the account, in the settings and on allowing one.
+abstract final class DeviceMeasures {
+  static const double icon = 24;
+  static const double chevron = 20;
+  static const double addRow = 56;
+  static const double buttonWidth = 58;
+  static const double buttonHeight = 44;
+  static const double buttonSide = 15;
+  static const double buttonRadius = 12;
+  static const button = TextSpec(size: 15, weight: 600);
+  static const double warningStart = 54;
+  static const double warningBottom = 8;
+  static const double warningSide = 15;
+  static const double warningTop = 12;
+  static const double warningRadius = 14;
+  static const double warningGap = 3;
+  static const double warningTint = 0.13;
+  static const warningTitle = TextSpec(size: 15, weight: 600, height: 1.5);
+  static const warningText = TextSpec(size: 14.5, height: 1.5);
+  static const double doneIcon = 44;
+}
+
+/// A sheet that rises from the foot to ask before something is done.
+abstract final class SheetMeasures {
+  static const double radius = 28;
+  static const double side = 20;
+  static const double top = 10;
+  static const double bottom = 8;
+  static const double grabWidth = 38;
+  static const double grabHeight = 5;
+  static const double grabBottom = 22;
+  static const double tile = 60;
+  static const double tileRadius = 18;
+  static const double tileIcon = 28;
+  static const double titleTop = 16;
+  static const double buttonsTop = 24;
+  static const double buttonGap = 10;
+  static const double scrim = 0.45;
+  static const double scrimDark = 0.6;
+}

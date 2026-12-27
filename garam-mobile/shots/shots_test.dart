@@ -12,6 +12,10 @@ import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
 import 'package:garam_mobile/design/crew.dart';
+import 'package:garam_mobile/devices/add_confirm_screen.dart';
+import 'package:garam_mobile/devices/add_done_screen.dart';
+import 'package:garam_mobile/devices/device_list.dart';
+import 'package:garam_mobile/devices/devices_port.dart';
 import 'package:garam_mobile/devices/link_confirm_screen.dart';
 import 'package:garam_mobile/devices/link_port.dart';
 import 'package:garam_mobile/devices/pc_drawing.dart';
@@ -47,6 +51,7 @@ import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
 import '../demo/fake_host.dart';
+import '../demo/fake_devices.dart';
 import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
 import '../demo/fake_session.dart';
@@ -93,6 +98,7 @@ Future<void> _show(
   LockPort? lock,
   DeletionPort? session,
   LinkPort? link,
+  DevicesPort? devices,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -109,6 +115,7 @@ Future<void> _show(
         lock: lock ?? FakeLock(on: false),
         session: session ?? FakeSession(),
         link: link,
+        devices: devices,
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -898,6 +905,134 @@ Map<String, Finder> _linkScanParts() => {
   'aim': find.text('PC의 QR을 맞춰 주세요'),
 };
 
+const _deviceStates = [
+  'settings',
+  'removed',
+  'remove',
+  'add-scan',
+  'add-confirm',
+  'add-done',
+];
+
+/// The devices in the settings and allowing a new PC, by the states of
+/// [_deviceStates].
+Future<void> _showDevices(
+  WidgetTester tester,
+  Phone phone,
+  String state, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final devices = FakeDevices(now: demoNow);
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    lock: FakeLock(),
+    devices: devices,
+  );
+  await tester.tap(find.byTooltip('설정'));
+  await tester.pumpAndSettle();
+  if (state == 'removed' || state == 'remove') {
+    await _press(tester, find.text('빼기').last);
+    if (state == 'removed') await _press(tester, find.text('빼기').last);
+  }
+  if (state.startsWith('add')) {
+    await _press(tester, find.text('기기 더하기'));
+    if (state != 'add-scan') {
+      devices.see!('code');
+      await tester.pumpAndSettle();
+    }
+    if (state == 'add-done') await _press(tester, find.text('허용'));
+  }
+}
+
+Map<String, Finder> _devicesParts() {
+  final list = find.byType(DeviceList);
+  Finder line(LineIcon icon) =>
+      _within(list, find.byWidgetPredicate((w) => w is Line && w.icon == icon));
+  Finder row(String said) => find
+      .ancestor(of: find.text(said), matching: find.byType(Container))
+      .first;
+  return {
+    'section': find
+        .ancestor(of: find.text('기기'), matching: find.byType(Padding))
+        .first,
+    'this phone': row('이 휴대폰'),
+    'pc row': row('봇이 있는 PC, 연결됨'),
+    'icon': line(LineIcon.computer),
+    'name': find.text('샘의 PC'),
+    'says': find.text('봇이 있는 PC, 연결됨'),
+    'remove': _within(list, find.byType(InkWell)),
+    'add row': row('기기 더하기'),
+    'plus': line(LineIcon.plus),
+    'chevron': line(LineIcon.chevronForward),
+    'security': find
+        .ancestor(of: find.text('보안'), matching: find.byType(Padding))
+        .first,
+  };
+}
+
+Map<String, Finder> _removedParts() {
+  final title = find.text('샘의 PC가 아직 확인하지 않았습니다');
+  return {
+    'warning': find
+        .ancestor(of: title, matching: find.byType(DecoratedBox))
+        .first,
+    'warning title': title,
+    'warning text': find.textContaining('바로 차단하려면'),
+    'add row': find
+        .ancestor(of: find.text('기기 더하기'), matching: find.byType(Container))
+        .first,
+  };
+}
+
+Map<String, Finder> _sheetParts() {
+  final sheet = find.byType(BottomSheet);
+  final icon = _within(sheet, find.byType(Line));
+  return {
+    'grab': _within(sheet, find.byType(DecoratedBox)),
+    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
+    'title': find.text('샘의 노트북을 뺄까요?'),
+    'line': find.textContaining('더는 대화를'),
+    'cancel': _wideButton('취소'),
+    'remove': find
+        .ancestor(of: find.text('빼기').last, matching: find.byType(Ink))
+        .first,
+  };
+}
+
+Map<String, Finder> _addConfirmParts() {
+  final screen = find.byType(AddConfirmScreen);
+  final icon = _within(screen, find.byType(Line).last);
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
+    'icon': icon,
+    'title': find.textContaining('허용할까요?'),
+    'gives': find.textContaining('대화를 모두 읽고'),
+    'unasked': find.textContaining('직접 시작한'),
+    'cancel': _wideButton('취소'),
+    'allow': _wideButton('허용'),
+  };
+}
+
+Map<String, Finder> _addDoneParts() {
+  final screen = find.byType(AddDoneScreen);
+  final icon = _within(screen, find.byType(Line));
+  return {
+    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
+    'icon': icon,
+    'title': find.textContaining('허용했습니다'),
+    'then': find.text('새 PC에서도 연결을 눌러 주세요.'),
+    'ok': _wideButton('확인'),
+  };
+}
+
 String _n(double? value) =>
     value == null ? '–' : value.toStringAsFixed(1).replaceAll('.0', '');
 
@@ -1043,6 +1178,20 @@ void main() {
       }
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final state in _deviceStates) {
+            await _showDevices(
+              tester,
+              phone,
+              state,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(
+              tester,
+              '${phone.name}-device-$state-${theme.name}$size',
+            );
+          }
           const steps = ['start', 'scan', 'confirm', 'done'];
           for (var step = 0; step < steps.length; step++) {
             await _showLink(
@@ -1457,6 +1606,54 @@ void main() {
       (phone) => _showLink(tester, phone, 3, size: framed),
       _linkDoneParts,
     );
+    for (final (screen, state, drawings, texts, parts) in [
+      (
+        'devices',
+        'settings',
+        [(_iphone, drawing.devicesIos), (_android, drawing.devicesAndroid)],
+        drawing.devicesTexts,
+        _devicesParts,
+      ),
+      (
+        'removed',
+        'removed',
+        [(_iphone, drawing.removedIos), (_android, drawing.removedAndroid)],
+        drawing.removedTexts,
+        _removedParts,
+      ),
+      (
+        'remove sheet',
+        'remove',
+        [(_iphone, drawing.sheetIos), (_android, drawing.sheetAndroid)],
+        drawing.sheetTexts,
+        _sheetParts,
+      ),
+      (
+        'add confirm',
+        'add-confirm',
+        [
+          (_iphone, drawing.addConfirmIos),
+          (_android, drawing.addConfirmAndroid),
+        ],
+        drawing.addConfirmTexts,
+        _addConfirmParts,
+      ),
+      (
+        'add done',
+        'add-done',
+        [(_iphone, drawing.addDoneIos), (_android, drawing.addDoneAndroid)],
+        drawing.addDoneTexts,
+        _addDoneParts,
+      ),
+    ]) {
+      await measure(
+        screen,
+        drawings,
+        texts,
+        (phone) => _showDevices(tester, phone, state, size: framed),
+        parts,
+      );
+    }
     debugDefaultTargetPlatformOverride = null;
     tester.view.reset();
     File('${_out.path}/measure.md').writeAsStringSync('${table.join('\n')}\n');

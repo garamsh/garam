@@ -110,6 +110,12 @@ so on each screen.
   the PC it names, and the PC allows it too. Linking goes through one
   port, `LinkPort`, which a release has no implementation of, so a
   release shows none of these screens.
+- **The settings list the account's devices and allow a new PC**: each
+  device but this phone can be taken away once the person says so, and
+  stays listed until the PC with the bots has said it knows. Allowing a
+  PC reads its code, says what it will get, and signs only after the
+  phone's own check. All of it goes through one port, `DevicesPort`,
+  which a release has no implementation of.
 - **Home is drawn from each PC's latest view** and its waiting entries
   (`specs/remote-devices`). A card offers its buttons only where this
   phone may answer it. A `send` is read whole from the PC before a

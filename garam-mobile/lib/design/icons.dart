@@ -20,6 +20,9 @@ enum LineIcon {
   eye,
   eyeOff,
   close,
+  phone,
+  plus,
+  chevronForward,
 }
 
 class Line extends StatelessWidget {
@@ -177,6 +180,22 @@ class _LinePainter extends CustomPainter {
           ..lineTo(16, 21)
           ..moveTo(12, 17)
           ..lineTo(12, 21);
+      case LineIcon.phone:
+        path
+          ..addRRect(RRect.fromLTRBR(6, 2, 18, 22, const Radius.circular(3)))
+          ..moveTo(11, 18.5)
+          ..lineTo(13, 18.5);
+      case LineIcon.plus:
+        path
+          ..moveTo(12, 5)
+          ..lineTo(12, 19)
+          ..moveTo(5, 12)
+          ..lineTo(19, 12);
+      case LineIcon.chevronForward:
+        path
+          ..moveTo(10, 7)
+          ..lineTo(15, 12)
+          ..lineTo(10, 17);
       case LineIcon.check:
         path
           ..moveTo(5, 12.5)

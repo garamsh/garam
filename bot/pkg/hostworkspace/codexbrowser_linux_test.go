@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
@@ -87,7 +88,6 @@ func browserSignIn(t *testing.T, redirect string) (*loginrun.Engines, string, da
 	require.NoError(t, l.Close())
 	ended := &[]bool{}
 	with := hooks
-	with.Browser = true
 	with.Ended = func(signedIn bool) error {
 		*ended = append(*ended, signedIn)
 		return nil
@@ -122,7 +122,7 @@ func signsIn(t *testing.T, run daemon.LoginSignIn) daemon.LoginDeviceSignIn {
 
 func TestEngines_CodexIsSignedInByTheBrowserComingBackToThisPC(t *testing.T) {
 	engines, address, with, ended := browserSignIn(t, codexReturn)
-	run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, with)
+	run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, v1alpha1.MethodBrowser, with)
 	require.NoError(t, err)
 	t.Cleanup(run.End)
 	device := signsIn(t, run)
@@ -142,7 +142,7 @@ func TestEngines_CodexIsSignedInByTheBrowserComingBackToThisPC(t *testing.T) {
 
 func TestEngines_CodexsBrowserSignInListensOnlyWhileItRuns(t *testing.T) {
 	engines, address, with, ended := browserSignIn(t, codexReturn)
-	run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, with)
+	run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, v1alpha1.MethodBrowser, with)
 	require.NoError(t, err)
 	conn, err := net.Dial("tcp", address)
 	require.NoError(t, err)
@@ -166,7 +166,7 @@ func TestEngines_CodexShowsACodeWhereTheBrowserCannotComeBack(t *testing.T) {
 				require.NoError(t, err)
 				defer held.Close()
 			}
-			run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, with)
+			run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, v1alpha1.MethodBrowser, with)
 			require.NoError(t, err)
 			t.Cleanup(run.End)
 			device := signsIn(t, run)

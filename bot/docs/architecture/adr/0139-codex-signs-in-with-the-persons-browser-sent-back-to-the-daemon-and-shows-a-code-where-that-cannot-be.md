@@ -13,7 +13,7 @@ It changes ADR 0109 decision 15 for Codex.
 
 ## Decision
 
-1. **Where the person's browser is on the daemon's computer, Codex signs in with it** (`browser` of a session start, `LOGIN-13`). A client says so; a daemon assumes nothing of the sort.
+1. **Where the person's browser is on the daemon's computer, Codex signs in with it** (`method: browser` of a session start, `LOGIN-14`). A client says so; a daemon assumes nothing of the sort.
 2. **The daemon listens at `127.0.0.1:1455` while that sign-in runs, and on no other address.** It is closed once the engine ends, whether it signed in, was cancelled or ran out of time.
 3. **It passes on one call:** a `GET` of `/auth/callback` under `Host: 127.0.0.1:1455`. Everything else is answered 404. It reads nothing of the query and logs no request: the engine checks the `state`, and the query holds the sign-in's code.
 4. **The sandbox is opened by one inherited socket, not by its network.** The daemon makes a unix socket in the command's own folder, the sandbox's helper accepts on it and joins each connection to the engine's port on the sandbox's loopback. The sandbox keeps its own network namespace, and its way out stays the egress proxy.

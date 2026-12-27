@@ -32,6 +32,11 @@ How garam-server stores, wakes and judges these is garam-server's
   [ADR-0325](./adr/0325-garam-sh-offers-no-bot-cluster-in-the-first-release-and-an-organization-runs-its-bots-on-a-cluster-it-registers-and-operates.md)).
   No route places a declaration for a person, and every declaration is
   on an organization's instance.
+- **Decided, not built: a bot's engine is what its declaration names**
+  ([ADR-0445](./adr/0445-a-bots-engine-is-what-its-declaration-names-and-a-new-bots-default-is-the-servers-setting.md)):
+  `claude-code` where it names none, for good. A new bot that names none
+  is written with the server's default, which `listModelRoutes` answers
+  as `defaultEngine`. Engine names are open.
 - **Decided, not built: a bot manages other bots by switches on its
   profile**
   ([ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)):

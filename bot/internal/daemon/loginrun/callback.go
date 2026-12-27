@@ -29,8 +29,9 @@ const callbackClosing = 5 * time.Second
 // runs, and hands the engine in its sandbox the one call its provider sends the browser with. That
 // call's query holds the sign-in's code, so nothing of a request is logged.
 type callback struct {
-	server *http.Server
-	dial   atomic.Pointer[func(context.Context) (net.Conn, error)]
+	server   *http.Server
+	listener net.Listener
+	dial     atomic.Pointer[func(context.Context) (net.Conn, error)]
 }
 
 // listenCallback opens the way back at address, which is on the loopback.
@@ -42,7 +43,7 @@ func listenCallback(address string) (*callback, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &callback{}
+	c := &callback{listener: listener}
 	c.server = &http.Server{
 		Handler:           c,
 		ReadHeaderTimeout: 10 * time.Second,
@@ -60,6 +61,8 @@ func (c *callback) reach(dial func(context.Context) (net.Conn, error)) { c.dial.
 
 // close ends the listening, once what is being answered has been.
 func (c *callback) close() {
+	// The port is free once this returns, also where the server has not begun to serve.
+	_ = c.listener.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), callbackClosing)
 	defer cancel()
 	if c.server.Shutdown(ctx) != nil {

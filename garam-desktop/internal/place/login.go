@@ -29,9 +29,17 @@ const botLoginsSince = "0.15.0"
 // session it ends (LOGIN-12).
 const botSessionsSince = "0.16.0"
 
+// consoleLoginsSince is the release whose sessions sign Claude Code in to
+// a Claude Console account (LOGIN-13).
+const consoleLoginsSince = "0.45.0"
+
 // browserLoginsSince is the release whose sessions may have the
-// person's browser sent back to this PC (LOGIN-13).
+// person's browser sent back to this PC (LOGIN-14).
 const browserLoginsSince = "0.47.0"
+
+// MethodCode asks for a Codex sign-in by a code, which is the engine's
+// usual one and is not on the wire.
+const MethodCode = "code"
 
 // ClaudeCode is the harness whose login the owner signs in to Claude.
 const ClaudeCode = "claude-code"
@@ -91,23 +99,32 @@ func (c *Client) StartLogin(ctx context.Context, harness string) (Login, error) 
 // that account in again (ACCT-5). A daemon older than accountLoginsSince
 // is ErrUnsupported, an id the place does not hold, or a harness it
 // keeps no accounts of, is ErrNoLogin, and a harness whose sign-in
-// cannot add one is ErrInvalid. browser says that the person's browser
-// may be sent back to the daemon (LOGIN-13), which a daemon older than
-// browserLoginsSince is not told.
-func (c *Client) StartAccountLogin(ctx context.Context, harness, account string, browser bool) (Login, error) {
-	if browser {
+// cannot add one is ErrInvalid. method is v1alpha1.MethodConsole for a
+// Claude Console account, and empty for the engine's usual sign-in; a
+// daemon older than consoleLoginsSince is ErrUnsupported for the first,
+// since it would start the second instead. Codex's sign-in is asked
+// to come back from the person's browser (LOGIN-14) where the daemon
+// has that, unless method is MethodCode.
+func (c *Client) StartAccountLogin(ctx context.Context, harness, account, method string) (Login, error) {
+	since := accountLoginsSince
+	switch {
+	case method == MethodCode:
+		method = ""
+	case method != "":
+		since = consoleLoginsSince
+	case harness == "codex":
 		switch err := c.requires(ctx, browserLoginsSince); {
-		case errors.Is(err, ErrUnsupported):
-			browser = false
-		case err != nil:
+		case err == nil:
+			method = v1alpha1.MethodBrowser
+		case !errors.Is(err, ErrUnsupported):
 			return Login{}, err
 		}
 	}
-	body, err := json.Marshal(v1alpha1.LoginSessionStart{Account: account, Browser: browser})
+	body, err := json.Marshal(v1alpha1.LoginSessionStart{Account: account, Method: method})
 	if err != nil {
 		return Login{}, errorx.Wrap(err, "write the sign-in's request", errorx.KindInternal)
 	}
-	return c.login(ctx, accountLoginsSince, http.MethodPost, loginPath(harness)+"/session", http.StatusCreated, body)
+	return c.login(ctx, since, http.MethodPost, loginPath(harness)+"/session", http.StatusCreated, body)
 }
 
 // StartBotLogin starts a session that signs in the workspace of bot, a

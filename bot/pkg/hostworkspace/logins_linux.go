@@ -35,7 +35,11 @@ func (p *Provider) readyFolders(spec v1alpha1.Spec, l layout) (func(), error) {
 	if err != nil {
 		return release, err
 	}
-	if a := p.accountOf(harnessOf(spec)); a != nil {
+	login, err := p.namedLogin(spec)
+	if err != nil {
+		return release, err
+	}
+	if a := p.accountOf(harnessOf(spec), login); a != nil {
 		if err := a.writeSettings(l.settings); err != nil {
 			return release, err
 		}
@@ -78,7 +82,7 @@ func (p *Provider) useLogin(ctx context.Context, harness, account string) (func(
 	if !alone {
 		return release, nil
 	}
-	if _, err := p.readyLoginFolder(ctx, harness, dir, true); err != nil {
+	if _, err := p.readyLoginFolder(ctx, *Profiles[harness].Account.kept(dir), dir, true); err != nil {
 		release()
 		return nil, err
 	}
@@ -237,15 +241,15 @@ func (p *Provider) LoginFile(ctx context.Context, harness, account string) (Logi
 		return LoginFile{}, err
 	}
 
-	return p.readyLoginFolder(ctx, harness, dir, false)
+	return p.readyLoginFolder(ctx, *Profiles[harness].Account.kept(dir), dir, false)
 }
 
 // readyLoginFolder cleans a login folder, of all but the login file where unused says that nothing
 // runs on it.
-func (p *Provider) readyLoginFolder(ctx context.Context, harness, dir string, unused bool) (LoginFile, error) {
+func (p *Provider) readyLoginFolder(ctx context.Context, account AccountLogin, dir string, unused bool) (LoginFile, error) {
 	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
 	defer cancel()
-	req := guest.PrepareRequest{Login: Profiles[harness].Account.folder(readyLogin)}
+	req := guest.PrepareRequest{Login: account.folder(readyLogin)}
 	req.Login.Unused = unused
 	answer, err := p.prepare(ctx, []string{"--bind", dir, readyLogin}, req)
 	if err != nil {
@@ -280,7 +284,7 @@ func (p *Provider) RunEngine(ctx context.Context, c EngineCommand) (int, error) 
 		return 0, err
 	}
 
-	return p.runEngineOn(ctx, c, dir, false, Profiles[c.Harness].Hosts)
+	return p.runEngineOn(ctx, c, *p.accountOf(c.Harness, dir), dir, false, Profiles[c.Harness].Hosts)
 }
 
 // TryLogin runs the command as RunEngine does, on a folder made for the run and gone with it in place
@@ -305,7 +309,7 @@ func (p *Provider) TryLogin(ctx context.Context, c EngineCommand, login []byte) 
 		}
 	}
 
-	return p.runEngineOn(ctx, c, dir, true, nil)
+	return p.runEngineOn(ctx, c, *p.accountOf(c.Harness, ""), dir, true, nil)
 }
 
 // signInGrace is how long a workspace gets to end its work when its account was signed in anew.
@@ -320,6 +324,10 @@ const signInGrace = 10 * time.Second
 func (p *Provider) SignIn(ctx context.Context, c EngineCommand, others ...*Provider) (int, error) {
 	if Profiles[c.Harness].Account == nil || !accountID.MatchString(c.Account) {
 		return 0, fmt.Errorf("the place keeps no login folder %q for %s", c.Account, c.Harness)
+	}
+	login, err := p.accountOf(c.Harness, "").signedInAs(c)
+	if err != nil {
+		return 0, err
 	}
 	accounts := filepath.Join(p.cfg.Logins, c.Harness)
 	if err := os.MkdirAll(accounts, 0o700); err != nil {
@@ -339,14 +347,14 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand, others ...*Provi
 	}
 	// The end of ctx does not keep the old login on the disk.
 	defer p.discard(context.WithoutCancel(ctx), fresh)
-	if err := os.MkdirAll(filepath.Join(fresh, Profiles[c.Harness].Account.Folder), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(fresh, login.Folder), 0o700); err != nil {
 		return 0, err
 	}
-	code, err := p.runEngineOn(ctx, c, fresh, true, Profiles[c.Harness].Hosts)
+	code, err := p.runEngineOn(ctx, c, *login, fresh, true, Profiles[c.Harness].Hosts)
 	if err != nil || code != 0 {
 		return code, err
 	}
-	state, err := p.readyLoginFolder(ctx, c.Harness, fresh, true)
+	state, err := p.readyLoginFolder(ctx, *login, fresh, true)
 	if err != nil {
 		return 0, err
 	}
@@ -480,15 +488,15 @@ func (p *Provider) StopAccount(ctx context.Context, harness, account string, gra
 	return nil
 }
 
-// runEngineOn runs the command on the login folder dir, which no Bot has seen where fresh, and lets it
-// reach hosts alone.
-func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, dir string, fresh bool, hosts []string) (int, error) {
+// runEngineOn runs the command on the login folder dir, whose login the engine keeps as account and which no
+// Bot has seen where fresh, and lets it reach hosts alone.
+func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, account AccountLogin, dir string, fresh bool, hosts []string) (int, error) {
 	scratch, err := os.MkdirTemp(p.cfg.RuntimeDir, "engine-")
 	if err != nil {
 		return 0, err
 	}
 	defer os.RemoveAll(scratch)
-	spec, err := p.engineSandbox(c, dir, scratch, fresh)
+	spec, err := p.engineSandbox(c, account, dir, scratch, fresh)
 	if err != nil {
 		return 0, err
 	}
@@ -505,7 +513,7 @@ func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, dir string,
 			return d.DialContext(ctx, "unix", filepath.Join(scratch, loopbackSocketName))
 		})
 	}
-	renewing := p.renewing(*Profiles[c.Harness].Account, "", dir)
+	renewing := p.renewing(account, "", dir)
 	rules := egressRules{login: hosts, renewing: renewing}
 	egress, err := startEgress(filepath.Join(spec.egressDir, egressSocketName), rules, p.log.With("engine", c.Harness), p.network)
 	if err != nil {
@@ -548,9 +556,8 @@ func loopbackListener(path string) (*os.File, error) {
 
 // engineSandbox is the sandbox of one engine command on the login folder dir, its egress socket and
 // settings below scratch.
-func (p *Provider) engineSandbox(c EngineCommand, dir, scratch string, signIn bool) (sandboxSpec, error) {
+func (p *Provider) engineSandbox(c EngineCommand, account AccountLogin, dir, scratch string, signIn bool) (sandboxSpec, error) {
 	profile := Profiles[c.Harness]
-	account := *p.accountOf(c.Harness)
 	target := filepath.Join(homePath, profile.Login)
 	settings, egress := filepath.Join(scratch, "settings"), filepath.Join(scratch, "e")
 	if err := errors.Join(account.writeSettings(settings), os.Mkdir(egress, 0o700)); err != nil {
@@ -578,6 +585,7 @@ func (p *Provider) engineSandbox(c EngineCommand, dir, scratch string, signIn bo
 		s.binds = append(s.binds, "--bind", dir, loginMount)
 	} else {
 		s.login = dir
+		s.binds = append(s.binds, account.beside(settings)...)
 	}
 	switch {
 	case account.Variable != "":

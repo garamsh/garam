@@ -12,6 +12,7 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/agenthome"
 )
 
 type oneBot struct {
@@ -37,8 +38,9 @@ type forgetting struct {
 	runs  []string
 	err   error
 	// phase is what the workspace is seen in once stopped, and calls what was asked of it in order.
-	phase workspace.Phase
-	calls []string
+	conversations []string
+	phase         workspace.Phase
+	calls         []string
 }
 
 func (f *forgetting) Stop(context.Context, workspace.Name, time.Duration) (workspace.Workspace, error) {
@@ -51,8 +53,8 @@ func (f *forgetting) Get(context.Context, workspace.Name) (workspace.Workspace, 
 	return workspace.Workspace{Status: workspace.Status{Phase: f.phase}}, nil
 }
 
-func (f *forgetting) ForgetRuns(_ context.Context, name workspace.Name, runs []string) error {
-	f.names, f.runs = append(f.names, name), runs
+func (f *forgetting) ForgetRuns(_ context.Context, name workspace.Name, runs, conversations []string) error {
+	f.names, f.runs, f.conversations = append(f.names, name), runs, conversations
 	f.calls = append(f.calls, "forget")
 	return f.err
 }
@@ -61,20 +63,21 @@ func TestRunRecords_ForgetsAtBothProvidersTheBotsWorkspaceMayHaveHad(t *testing.
 	networked, isolated := &forgetting{}, &forgetting{}
 	records := NewRunRecords(&oneBot{harness: "claude-code"}, []WorkspaceProvider{{Name: "host", Provider: networked, Isolated: isolated}})
 
-	kept, err := records.Forget(t.Context(), "ada", []string{"m1"}, false)
+	kept, err := records.Forget(t.Context(), "ada", Forgotten{Runs: []string{"m1"}, Conversations: []string{"0123456789abcdef"}})
 
 	require.NoError(t, err)
 	assert.Empty(t, kept)
 	assert.Equal(t, []workspace.Name{workspaceName("place", "ada", "u1", "main", false)}, networked.names)
 	assert.Equal(t, []workspace.Name{workspaceName("place", "ada", "u1", "main", true)}, isolated.names)
 	assert.Equal(t, []string{"m1"}, isolated.runs)
+	assert.Equal(t, []string{agenthome.NewConversation("", "0123456789abcdef").Folder()}, isolated.conversations)
 }
 
 func TestRunRecords_NamesTheEngineThatKeepsItsOwnRecords(t *testing.T) {
 	for _, harness := range []string{"codex", "opencode"} {
 		records := NewRunRecords(&oneBot{harness: harness}, []WorkspaceProvider{{Name: "host", Provider: &forgetting{}}})
 
-		kept, err := records.Forget(t.Context(), "ada", []string{"m1"}, false)
+		kept, err := records.Forget(t.Context(), "ada", Forgotten{Runs: []string{"m1"}})
 
 		require.NoError(t, err)
 		assert.Equal(t, harness, kept)
@@ -84,7 +87,7 @@ func TestRunRecords_NamesTheEngineThatKeepsItsOwnRecords(t *testing.T) {
 func TestRunRecords_ARemovalThatFailsForgetsNothing(t *testing.T) {
 	records := NewRunRecords(&oneBot{harness: "claude-code"}, []WorkspaceProvider{{Name: "host", Provider: &forgetting{err: errors.New("no")}}})
 
-	_, err := records.Forget(t.Context(), "ada", []string{"m1"}, false)
+	_, err := records.Forget(t.Context(), "ada", Forgotten{Runs: []string{"m1"}})
 
 	assert.ErrorIs(t, err, ErrNotKept)
 }
@@ -93,7 +96,7 @@ func TestRunRecords_StopsTheWorkspaceBeforeItRemovesWhereARunMayBeInIt(t *testin
 	provider := &forgetting{phase: workspace.PhaseStopped}
 	records := NewRunRecords(&oneBot{harness: "claude-code"}, []WorkspaceProvider{{Name: "host", Provider: provider}})
 
-	_, err := records.Forget(t.Context(), "ada", []string{"m1"}, true)
+	_, err := records.Forget(t.Context(), "ada", Forgotten{Runs: []string{"m1"}, MayRun: true})
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"stop", "get", "forget"}, provider.calls)
@@ -105,7 +108,7 @@ func TestRunRecords_RemovesNothingWhereTheWorkspaceIsNotSeenToStop(t *testing.T)
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
 
-	_, err := records.Forget(ctx, "ada", []string{"m1"}, true)
+	_, err := records.Forget(ctx, "ada", Forgotten{Runs: []string{"m1"}, MayRun: true})
 
 	assert.ErrorIs(t, err, ErrNotKept)
 	assert.Empty(t, provider.runs)
@@ -124,7 +127,7 @@ func TestRunRecords_ForgetsInTheWorkspacesOfAStoppedBot(t *testing.T) {
 	provider := &forgetting{}
 	records := NewRunRecords(&stoppedBot{oneBot{harness: "claude-code"}}, []WorkspaceProvider{{Name: "host", Provider: provider}})
 
-	_, err := records.Forget(t.Context(), "ada", []string{"m1"}, false)
+	_, err := records.Forget(t.Context(), "ada", Forgotten{Runs: []string{"m1"}})
 
 	require.NoError(t, err)
 	assert.Equal(t, []workspace.Name{workspaceName("place", "ada", "u1", "main", false)}, provider.names)

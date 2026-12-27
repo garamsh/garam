@@ -495,6 +495,31 @@ func loginsRefuseABotSession(t *testing.T, _ string) {
 	}
 }
 
+// loginsRefuseAMethod holds LOGIN-13's refusals on every login the place keeps, and that a refusal starts
+// no session. A session that signs in to a Console account needs the engine's own sign-in and is held by
+// the daemon's own tests.
+func loginsRefuseAMethod(t *testing.T, _ string) {
+	for _, l := range loginList(t) {
+		path := "/logins/" + l.Harness + "/session"
+		before := loginOf(t, l.Harness)
+		refused := map[string]v1alpha1.LoginSessionStart{
+			"a method nobody defined": {Method: "no-such-method"},
+			"a method beside a Bot":   {Method: v1alpha1.MethodConsole, Bot: "no-such-bot"},
+		}
+		if l.Harness != "claude-code" {
+			refused["another engine's method"] = v1alpha1.LoginSessionStart{Method: v1alpha1.MethodConsole}
+		}
+		for why, start := range refused {
+			body, _ := json.Marshal(start)
+			assert.Equal(t, http.StatusBadRequest, api(t, http.MethodPost, path, body).status, l.Harness+" "+why)
+		}
+		// Control: the refusals started no session.
+		after := loginOf(t, l.Harness)
+		assert.Equal(t, before.Session, after.Session, l.Harness)
+		assert.Equal(t, before.BotSessions, after.BotSessions, l.Harness)
+	}
+}
+
 // loginsListEveryBotSession holds LOGIN-12: the login lists the session of every Bot whose sign-in it
 // started, sorted by Bot, each naming its Bot, whichever of them its `session` shows. A place that signs
 // no Bot's workspace in, as a daemon with no running workspace, answers a start with a refusal and

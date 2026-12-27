@@ -58,6 +58,8 @@ func (s *session) runConversation(ctx context.Context, task v1alpha1.TaskRequest
 		}
 		s.cfg.Log.Warn("the harness could not continue a conversation; it is started anew", "task", task.ID)
 	}
+	// The harness holds nothing of the conversation, so it is given what the caller remembers of it (CONV-4).
+	task.Input = task.Opening()
 	id, started := uuid(), false
 	end := s.runClaude(ctx, task, id, false, func(e v1alpha1.Event) {
 		if !started {

@@ -72,7 +72,7 @@ func TestStatistics_FollowsThePersonsCodex(t *testing.T) {
 			if tt.off {
 				want += codexStatisticsOff
 			}
-			assert.Equal(t, want, p.accountOf("codex").Settings["config.toml"])
+			assert.Equal(t, want, p.accountOf("codex", "").Settings["config.toml"])
 			assert.NotContains(t, Profiles["codex"].Account.Settings["config.toml"], "analytics")
 		})
 	}

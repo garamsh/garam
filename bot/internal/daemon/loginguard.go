@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -45,6 +46,9 @@ type LoginOwner struct {
 	// Usage is what the engine said of the account's usage limits beside it, none where it said nothing.
 	// AsOf is not set.
 	Usage []accounts.Usage
+	// Written is a digest of the login file the answer is of, where whose it is could be another's than the
+	// file says. It is set beside an error too where the provider was asked and would not name the owner.
+	Written string
 }
 
 // LoginPlan is what a login's plan lets its provider account's owner have others decide.
@@ -76,8 +80,8 @@ type LoginEngine interface {
 	// it was not asked of that one. It is quick.
 	Confined(harness string) (err error, looked bool)
 	// SignIn starts the engine's sign-in to the account. The run has ended well once the new login has
-	// the account's place.
-	SignIn(ctx context.Context, harness, account string, hooks LoginSignInHooks) (LoginSignIn, error)
+	// the account's place. method is that of v1alpha1.LoginSessionStart.
+	SignIn(ctx context.Context, harness, account, method string, hooks LoginSignInHooks) (LoginSignIn, error)
 	// Owner is what the engine answers of whose login the account's is. It answers ErrSignedOut where the
 	// engine takes no login there, and another error where it could not tell.
 	// The provider's refusal is ErrSignedOut and that it was not reached is not, as far as the engine
@@ -86,6 +90,9 @@ type LoginEngine interface {
 	// File readies the account's login folder and answers the state of its login file, or
 	// hostworkspace.ErrNoLogin.
 	File(ctx context.Context, harness, account string) (hostworkspace.LoginFile, error)
+	// Console reports whether the account's login file is that of a Claude Console account, as the names in
+	// its login folder tell. No file is opened.
+	Console(harness, account string) bool
 	// Running names the Bots whose workspaces run on the account.
 	Running(ctx context.Context, harness, account string) ([]string, error)
 	// Stop ends every workspace that runs on the account.
@@ -109,9 +116,6 @@ type LoginSignInHooks struct {
 	// Ended is called once with whether the new login has the account's place, whoever ended the run and
 	// also where SignIn answers an error, and before the run's Code, Wait or End answers.
 	Ended func(signedIn bool) error
-	// Browser is set where the person's browser is on this PC: an engine that can have it sent straight
-	// back to the sign-in does so, and takes its other way where that cannot be (bot ADR 0139).
-	Browser bool
 }
 
 // LoginChangeKind is what a change of a login was.
@@ -157,11 +161,18 @@ type guardedLogin struct {
 	Refused LoginChangeKind `json:"refused,omitempty"`
 	// Unlisted is set from a sign-in until the place's account was marked for it.
 	Unlisted bool `json:"unlisted,omitempty"`
+	// Login is what the person signed in with, kept as long as Unlisted.
+	Login accounts.Login `json:"login,omitempty"`
 	// Suspect is set once a task failed as one does on a login that is not the owner's, until the engine
 	// said whose it is.
 	Suspect bool `json:"suspect,omitempty"`
 	// Fresh is set from a sign-in until the engine said whose the login is.
 	Fresh bool `json:"fresh,omitempty"`
+	// Unnamed is set where the provider would not name the owner of a login just signed in to: Owner is
+	// then the digest of its file, and the login is the person's as long as the file is that one.
+	Unnamed bool `json:"unnamed,omitempty"`
+	// Failed is set with Suspect where the provider refused the login itself at a task.
+	Failed bool `json:"failed,omitempty"`
 }
 
 // keptLogins is the guard's file.
@@ -455,11 +466,24 @@ func (g *LoginGuard) unlisted(harness string) []string {
 	return accounts
 }
 
+// signedInWith is what the person signed in to the unlisted account with, empty where a daemon before did not
+// keep it.
+func (g *LoginGuard) signedInWith(harness, account string) accounts.Login {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if l := g.kept.Logins[harness+"/"+account]; l != nil {
+		return l.Login
+	}
+
+	return ""
+}
+
 // listed notes that the place marked the account for its sign-in.
 func (g *LoginGuard) listed(harness, account string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.loginLocked(harness + "/" + account).Unlisted = false
+	l := g.loginLocked(harness + "/" + account)
+	l.Unlisted, l.Login = false, ""
 
 	return g.saveLocked()
 }
@@ -749,15 +773,16 @@ func (g *LoginGuard) signInsTo(harness, account string) int {
 // Suspect lets no Bot run on the account's login, on which a task just failed, until the engine said whose
 // it is, even where the file looks as it was. The function it answers waits for that and reports whether
 // it is the owner's and one the engine takes. It is false too where the person signed in meanwhile, since
-// the failure was then the login's before, and once the guard is closed.
-func (g *LoginGuard) Suspect(harness, account string) (confirm func() bool) {
+// the failure was then the login's before, and once the guard is closed. failed is set where the provider
+// refused the login itself: one whose owner it names to nobody has then ended.
+func (g *LoginGuard) Suspect(harness, account string, failed bool) (confirm func() bool) {
 	key := harness + "/" + account
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	signIns := g.signIns[key]
 	// A new one, so that a check under way is not taken for the answer.
 	l := *g.loginLocked(key)
-	l.Suspect = true
+	l.Suspect, l.Failed = true, l.Failed || failed
 	if !g.removed[key] {
 		g.kept.Logins[key] = &l
 	}
@@ -921,6 +946,16 @@ func (g *LoginGuard) check(ctx context.Context, harness, account string) (of *gu
 		// A login that looks as it was is asked of often, and each renewal ends the one before it.
 		said, err := g.opts.Engine.Owner(ctx, harness, account, OwnerQuestion{Renew: renew && !same, Usage: !asked})
 		asked = true
+		written, unnamed := g.digest(harness, "written\x00"+said.Written), err != nil && said.Written != ""
+		switch {
+		case !unnamed:
+		case !l.Failed && (l.Fresh && (owner == "" || owner == written) || l.Unnamed && l.Owner == written):
+			// No Bot ran on a fresh one yet, and the other is what the sign-in left, to the letter.
+			err = nil
+		case l.Unnamed:
+			// Nothing tells a renewal from another's login.
+			err = ErrSignedOut
+		}
 		if errors.Is(err, ErrSignedOut) {
 			if file == refused {
 				why, unanswered = g.refuse(ctx, harness, account, LoginGone, l)
@@ -938,6 +973,13 @@ func (g *LoginGuard) check(ctx context.Context, harness, account string) (of *gu
 		}
 		renew = false
 		digest := g.digest(harness, said.ID)
+		switch {
+		case unnamed:
+			digest = written
+		case said.Written != "" && owner == written:
+			// The provider names now whose the login is that was the person's by its file.
+			owner = digest
+		}
 		if owner == "" {
 			owner = digest
 		}
@@ -1016,7 +1058,7 @@ func (g *LoginGuard) keep(harness, account, owner string, said LoginOwner, file 
 			bots = append(bots, name)
 		}
 	}
-	g.kept.Logins[key] = &guardedLogin{Owner: owner, Plan: cmp.Or(said.Plan, LoginShared), File: file, Seen: g.opts.Now(), Bots: bots, Unlisted: was.kept.Unlisted}
+	g.kept.Logins[key] = &guardedLogin{Owner: owner, Plan: cmp.Or(said.Plan, LoginShared), File: file, Seen: g.opts.Now(), Bots: bots, Unlisted: was.kept.Unlisted, Login: was.kept.Login, Unnamed: said.ID == ""}
 	if err := g.saveLocked(); err != nil {
 		g.kept.Logins[key], g.kept.Changes = was.kept, before
 		return nil, false, "the place cannot keep whose login it is: " + err.Error()
@@ -1092,7 +1134,7 @@ func (g *LoginGuard) changedLocked(harness, account string, kind LoginChangeKind
 // signIn runs the engine's sign-in to the account. held answers whether the place still holds the
 // account, and is asked with the guard locked. ended is called once with whether the new login has the
 // account's place, before the run's Code, Wait or End answers. The caller holds no lock that ended takes.
-func (g *LoginGuard) signIn(ctx context.Context, harness, account string, held func() bool, browser bool, ended func(signedIn bool) error) (LoginSignIn, error) {
+func (g *LoginGuard) signIn(ctx context.Context, harness, account, method string, held func() bool, ended func(signedIn bool) error) (LoginSignIn, error) {
 	key := harness + "/" + account
 	g.mu.Lock()
 	if g.signing[key] {
@@ -1108,8 +1150,7 @@ func (g *LoginGuard) signIn(ctx context.Context, harness, account string, held f
 		return nil, errors.Join(err, ended(false))
 	}
 
-	return g.opts.Engine.SignIn(ctx, harness, account, LoginSignInHooks{
-		Browser: browser,
+	return g.opts.Engine.SignIn(ctx, harness, account, method, LoginSignInHooks{
 		Place: func(put func() error) error {
 			g.mu.Lock()
 			defer g.mu.Unlock()
@@ -1119,7 +1160,11 @@ func (g *LoginGuard) signIn(ctx context.Context, harness, account string, held f
 			if err := put(); err != nil {
 				return err
 			}
-			g.signedInLocked(harness, account)
+			login := accounts.LoginSubscription
+			if method == v1alpha1.MethodConsole {
+				login = accounts.LoginConsole
+			}
+			g.signedInLocked(harness, account, login)
 
 			return nil
 		},
@@ -1142,7 +1187,7 @@ func (g *LoginGuard) signIn(ctx context.Context, harness, account string, held f
 
 // signedInLocked notes that the person's new login has the account's place. One that is not kept is
 // another's to the next daemon, which asks for a sign-in again.
-func (g *LoginGuard) signedInLocked(harness, account string) {
+func (g *LoginGuard) signedInLocked(harness, account string, login accounts.Login) {
 	key := harness + "/" + account
 	g.changedLocked(harness, account, LoginSignedIn, guardedLogin{}, nil)
 	if c := g.checks[key]; c != nil {
@@ -1156,7 +1201,7 @@ func (g *LoginGuard) signedInLocked(harness, account string) {
 	g.signIns[key]++
 	g.goods[key]++
 	delete(g.removed, key)
-	g.kept.Logins[key] = &guardedLogin{Seen: g.opts.Now(), Unlisted: true, Fresh: true}
+	g.kept.Logins[key] = &guardedLogin{Seen: g.opts.Now(), Unlisted: true, Login: login, Fresh: true}
 	g.named(harness, account, "", LoginOwner{})
 	if err := g.saveLocked(); err != nil {
 		g.opts.Logger.Error("a sign-in was not kept", "harness", harness, "account", account, "error", err)

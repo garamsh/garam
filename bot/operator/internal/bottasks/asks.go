@@ -48,8 +48,13 @@ func (a asks) Ask(ctx context.Context, d hubtool.AskDraft) (bool, error) {
 	for _, one := range d.Choices {
 		draft.Choices = append(draft.Choices, cardChoice{Label: one.Label, Note: one.Note})
 	}
+	// A card about a task puts its question on the task.
+	scope := []string{scopeSend}
+	if d.Task != nil {
+		scope = []string{scopeSend, scopeWrite}
+	}
 	err := a.as.send(ctx, call{
-		method: http.MethodPost, path: "/v1/orgs/" + a.as.org + "/bot-cards", scope: []string{scopeSend}, body: draft,
+		method: http.MethodPost, path: "/v1/orgs/" + a.as.org + "/bot-cards", scope: scope, body: draft,
 		by: garamItself, unsure: errAskUnsure, absent: errAsksNotAnswered,
 	}, nil)
 	return err == nil, err

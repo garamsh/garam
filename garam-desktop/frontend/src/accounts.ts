@@ -21,6 +21,23 @@ export const engineName = (harness: string) =>
 // The account a sign-in adds (ACCT-5).
 export const NEW_ACCOUNT = "new";
 
+// The account an engine has from the start (ACCT-1).
+export const DEFAULT_ACCOUNT = "default";
+
+// The method of a sign-in to a Claude Console account (LOGIN-13).
+export const CONSOLE = "console";
+// The method of Codex's sign-in by a code, asked for where the one that
+// comes back from the browser does not (LOGIN-14).
+export const CODE = "code";
+
+// The engine's usual sign-in, asked for whatever the account had before.
+export const USUAL = "";
+
+// How the account was signed in to, none where it was not or by the
+// engine's usual sign-in (ACCT-1).
+export const methodOf = (answer: AccountsAnswer | undefined, id: string) =>
+  answer?.accounts?.find((account) => account.id === id)?.method || undefined;
+
 // The engine the app adds further accounts of (ACCT-5).
 export const ADDS = "claude-code";
 
@@ -106,7 +123,9 @@ export const failedSignIn = (session: LoginSession): Word =>
     ? "claude.codeRefused"
     : session.reason === "timedOut"
       ? "claude.timedOut"
-      : "claude.failed";
+      : session.reason === "unsupported"
+        ? "aiAccounts.signInUnsupported"
+        : "claude.failed";
 
 export interface EngineAccounts {
   // Absent until the first answer.
@@ -120,6 +139,10 @@ export interface EngineAccounts {
 // A sign-in under way for one of an engine's accounts.
 export interface SigningIn {
   account: string;
+  // CONSOLE, CODE, or none for the engine's usual sign-in.
+  method?: string;
+  // The daemon is too old for the method asked for last.
+  older?: boolean;
   session?: LoginSession;
   // A code went to the session, so its failure is the code's.
   sent: boolean;
@@ -131,8 +154,6 @@ export interface SigningIn {
   unsent?: boolean;
   // A wrong code's session is being replaced, so its address is stale.
   renewing?: boolean;
-  // The person asked for the sign-in by a code.
-  byCode?: boolean;
 }
 
 export interface Accounts {
@@ -140,15 +161,14 @@ export interface Accounts {
   // The account each waiting bot waits for a sign-in of (ACCT-6).
   waiting: ReadonlyMap<string, { harness: string; account: string }>;
   signing: Record<string, SigningIn>;
-  signIn: (harness: string, account: string) => void;
+  // Without a method the account is signed in as it was before, and with
+  // USUAL by the engine's usual sign-in.
+  signIn: (harness: string, account: string, method?: string) => void;
   // Answers whether the code reached the session.
   answerCode: (harness: string, code: string) => Promise<boolean>;
   // Gives the sign-in up.
   cancel: (harness: string) => void;
   openAgain: (harness: string) => void;
-  // Starts the sign-in over with a code, where the browser did not
-  // open or did not come back.
-  signInByCode: (harness: string) => void;
   // Runs a change that answers the accounts and keeps the answer.
   change: (
     harness: string,
@@ -165,7 +185,6 @@ export const AccountsContext = createContext<Accounts>({
   answerCode: async () => true,
   cancel: () => {},
   openAgain: () => {},
-  signInByCode: () => {},
   change: async () => {},
   refresh: () => {},
 });

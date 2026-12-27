@@ -1236,3 +1236,15 @@ func TestLogins_AnotherAccountLeavesTheConversationAndTheMemory(t *testing.T) {
 	_, out = run(t, p, "w", "cat", conversation, memory)
 	assert.Equal(t, "the word is plum\n- likes tea\n", out)
 }
+
+func TestProvider_AConsoleLoginBesideTheUsualOneIsNoneASignInLeft(t *testing.T) {
+	p := &Provider{cfg: Config{Logins: t.TempDir()}}
+	folder := filepath.Join(p.cfg.Logins, ClaudeHarness, DefaultAccount)
+	assert.False(t, p.ConsoleLogin(ClaudeHarness, DefaultAccount), "there is no folder")
+	require.NoError(t, os.MkdirAll(filepath.Join(folder, "credentials"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(folder, "credentials", "default.json"), nil, 0o000))
+	assert.True(t, p.ConsoleLogin(ClaudeHarness, DefaultAccount))
+	require.NoError(t, os.MkdirAll(filepath.Join(folder, "login"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(folder, "login", ".credentials.json"), nil, 0o000))
+	assert.False(t, p.ConsoleLogin(ClaudeHarness, DefaultAccount))
+}

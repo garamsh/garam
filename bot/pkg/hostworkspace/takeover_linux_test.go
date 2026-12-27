@@ -731,15 +731,15 @@ func TestForgetRuns_DropsTheEndKeptOfARunOfThem(t *testing.T) {
 	running(t, p, "one", v1alpha1.Spec{})
 	path := filepath.Join(cfg.dir("one"), taskEndFile)
 	require.NoError(t, saveTaskEnd(path, []agent.Event{{Seq: 1, Task: "m1", Type: agent.EventTaskDone}}))
-	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2"}))
+	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2"}, nil))
 	assert.FileExists(t, path)
-	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2", "m1"}))
+	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2", "m1"}, nil))
 	assert.NoFileExists(t, path)
 
 	require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
 	_, err := p.TaskEnd("one")
 	require.Error(t, err)
-	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2"}))
+	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2"}, nil))
 	assert.NoFileExists(t, path, "one that cannot be read may be of them")
 }
 

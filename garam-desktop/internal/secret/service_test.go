@@ -53,8 +53,10 @@ type daemon struct{}
 
 func (daemon) Fits(string) bool { return true }
 
-func (daemon) Carries(context.Context) error { return nil }
-func (daemon) Give(context.Context, string, string, string, []message.Upload, bool) error {
+func (daemon) Carries(context.Context) error           { return nil }
+func (daemon) Converses(context.Context) (bool, error) { return false, nil }
+
+func (daemon) Give(context.Context, string, string, message.Given) error {
 	return message.ErrGone
 }
 

@@ -190,10 +190,10 @@ func TestLogin_StartsASessionThatAddsAFurtherAccountOrSignsOneInAgain(t *testing
 	bodies := recordingStarts(t)
 	client := place.New(nil)
 
-	added, err := client.StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, false)
+	added, err := client.StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, "")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.NewAccount, added.Session.Account)
-	_, err = client.StartAccountLogin(t.Context(), place.ClaudeCode, "work-1", false)
+	_, err = client.StartAccountLogin(t.Context(), place.ClaudeCode, "work-1", "")
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{`{"account":"new"}`, `{"account":"work-1"}`}, *bodies)
@@ -205,15 +205,30 @@ func TestLogin_AnAccountSessionNeedsADaemonOfTheAccountsRelease(t *testing.T) {
 		_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"0.10.0"}]}`))
 	}))
 
-	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, false)
+	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, "")
 
+	require.ErrorIs(t, err, place.ErrUnsupported)
+}
+
+func TestLogin_ASignInToAConsoleAccountNamesItsMethodAndNeedsADaemonThatKnowsIt(t *testing.T) {
+	bodies := recordingStarts(t)
+	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, v1alpha1.MethodConsole)
+	require.NoError(t, err)
+	assert.Equal(t, []string{`{"account":"new","method":"console"}`}, *bodies)
+
+	// An older daemon would start the usual sign-in instead.
+	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"0.44.0"}]}`))
+	}))
+	_, err = place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, v1alpha1.MethodConsole)
 	require.ErrorIs(t, err, place.ErrUnsupported)
 }
 
 func TestLogin_AHarnessWithoutAccountsRefusesAnAccountSession(t *testing.T) {
 	serveOwned(t)
 
-	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, false)
+	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, "")
 
 	require.ErrorIs(t, err, place.ErrNoLogin)
 }
@@ -278,14 +293,18 @@ func TestLogin_ABotCancelNeedsADaemonOfTheSessionsRelease(t *testing.T) {
 	assert.False(t, asked, "an older daemon would end the place's session, not the Bot's")
 }
 
-func TestLogin_ADaemonOfNoBrowserSignInsIsNotAskedForOne(t *testing.T) {
-	for release, body := range map[string]string{"0.46.0": `{"account":"default"}`, "0.47.0": `{"account":"default","browser":true}`} {
-		t.Run(release, func(t *testing.T) {
+func TestLogin_CodexIsAskedToComeBackFromTheBrowserOfADaemonThatCan(t *testing.T) {
+	for name, tt := range map[string]struct{ release, method, sent string }{
+		"a daemon without it":   {"0.46.0", "", `{"account":"default"}`},
+		"a daemon with it":      {"0.47.0", "", `{"account":"default","method":"browser"}`},
+		"the code is asked for": {"0.47.0", place.MethodCode, `{"account":"default"}`},
+	} {
+		t.Run(name, func(t *testing.T) {
 			var sent string
 			serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				if r.Method != http.MethodPost {
-					_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"` + release + `"}]}`))
+					_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"` + tt.release + `"}]}`))
 					return
 				}
 				raw, _ := io.ReadAll(r.Body)
@@ -294,10 +313,10 @@ func TestLogin_ADaemonOfNoBrowserSignInsIsNotAskedForOne(t *testing.T) {
 				_, _ = w.Write([]byte(`{"harness":"codex","state":"missing"}`))
 			}))
 
-			_, err := place.New(nil).StartAccountLogin(t.Context(), "codex", "default", true)
+			_, err := place.New(nil).StartAccountLogin(t.Context(), "codex", "default", tt.method)
 
 			require.NoError(t, err)
-			assert.Equal(t, body, sent)
+			assert.Equal(t, tt.sent, sent)
 		})
 	}
 }

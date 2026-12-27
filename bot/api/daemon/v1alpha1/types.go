@@ -181,8 +181,8 @@ type LoginSession struct {
 	// and in the answer of a daemon of a release before 0.24.0. Since 0.24.0.
 	TakesCode bool   `json:"takesCode,omitempty"`
 	Message   string `json:"message,omitempty"`
-	// Reason is why a failed session failed, where a client acts on it: SessionCodeRefused or
-	// SessionTimedOut, and absent otherwise. Since 0.30.0.
+	// Reason is why a failed session failed, where a client acts on it: SessionCodeRefused,
+	// SessionTimedOut or SessionUnsupported, and absent otherwise. Since 0.30.0.
 	Reason    string     `json:"reason,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
 	UpdatedAt time.Time  `json:"updatedAt"`
@@ -210,10 +210,19 @@ type LoginSessionStart struct {
 	// inside a Bot's workspace (LOGIN-11), and empty otherwise. Account and Bot are not both given.
 	// Since 0.15.0.
 	Bot string `json:"bot,omitempty"`
-	// Browser says that the person's browser is on the daemon's computer, so that a sign-in of the
-	// place's login may have the browser sent straight back to it (LOGIN-13). Since 0.47.0.
-	Browser bool `json:"browser,omitempty"`
+	// Method is MethodConsole for a sign-in of a claude-code account to a Claude Console account, or
+	// MethodBrowser for a sign-in of codex that the person's browser comes back from, and empty for the
+	// engine's usual sign-in. It is given with no Bot. Since 0.45.0.
+	Method string `json:"method,omitempty"`
 }
+
+// MethodConsole signs claude-code in to a Claude Console account, whose use is billed as the API's, and
+// makes no API key (LOGIN-13). Since 0.45.0.
+const MethodConsole = "console"
+
+// MethodBrowser signs codex in with the person's browser, which is on the daemon's computer, sent
+// straight back to the sign-in (LOGIN-14). Since 0.47.0.
+const MethodBrowser = "browser"
 
 // Account is one account of an engine at the place: a login the engine runs on, a subscription or a
 // paid API key (ACCT-1). No member carries a credential (LOGIN-7). Since 0.10.0.
@@ -242,6 +251,9 @@ type Account struct {
 	InUse bool `json:"inUse,omitempty"`
 	// Bots are the ones whose next task runs on the account, or waits for it, sorted (ACCT-10). Since 0.34.0.
 	Bots []string `json:"bots,omitempty"`
+	// Method is MethodConsole where the account is signed in to with it (LOGIN-13), and absent otherwise.
+	// Since 0.45.0.
+	Method string `json:"method,omitempty"`
 }
 
 // AccountUsage is one of an account's usage limits (ACCT-9). Since 0.31.0.
@@ -395,6 +407,12 @@ type NewMessage struct {
 	Environment map[string]string `json:"environment,omitempty"`
 	// Files are the files the Bot's task is given with the message, each whole (MSG-10). Since 0.12.0.
 	Files []MessageFile `json:"files,omitempty"`
+	// Conversation names the conversation the message is the next turn of, in the client's own random
+	// name; empty, the message is a conversation of its own (MSG-16). Since 0.46.0.
+	Conversation string `json:"conversation,omitempty"`
+	// Earlier is what was said in the conversation before, which the harness is given where the
+	// conversation begins with this message (MSG-16). Since 0.46.0.
+	Earlier string `json:"earlier,omitempty"`
 }
 
 // MessageFile is one file a message carries (MSG-10). Data is base64 in JSON.
@@ -432,6 +450,9 @@ type Message struct {
 	// Restarted says that the task ran again from its start, for what it was running in is gone (MSG-15).
 	// Since 0.43.0.
 	Restarted bool `json:"restarted,omitempty"`
+	// ConversationStarted says that the message's conversation began with it: the Bot held nothing of
+	// the conversation, or could not continue it (MSG-16). Since 0.46.0.
+	ConversationStarted bool `json:"conversationStarted,omitempty"`
 }
 
 // MaxForgotten is the most messages one request forgets (MSG-13). Since 0.32.0.

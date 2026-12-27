@@ -25,10 +25,12 @@ var runID = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$`)
 
 // ForgetRuns removes what the place keeps of the tasks runs of the workspace name: each task's
 // worktree, branch and files in the workspace, and the records Claude Code and Codex keep of it, in
-// the workspace, in its engine folder and in the person's own engine folders (bot ADR 0113). The
-// Bot's memory and every other task's records stay. It follows no link out of a folder it removes
-// from, needs no running workspace, and done again it removes what was left.
-func (p *Provider) ForgetRuns(ctx context.Context, name v1alpha1.Name, runs []string) error {
+// the workspace, in its engine folder and in the person's own engine folders (bot ADR 0113). Of each
+// conversation, named by its folder in the workspace, it removes those records and which session it
+// is, and leaves the folder, the work of all its turns (bot ADR 0141). The Bot's memory and every
+// other task's records stay. It follows no link out of a folder it removes from, needs no running
+// workspace, and done again it removes what was left.
+func (p *Provider) ForgetRuns(ctx context.Context, name v1alpha1.Name, runs, conversations []string) error {
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
 		return err
 	}
@@ -53,28 +55,55 @@ func (p *Provider) ForgetRuns(ctx context.Context, name v1alpha1.Name, runs []st
 		return err
 	}
 
-	return forgetRuns(ctx, l.data, engines, runs)
+	return forgetRuns(ctx, l.data, engines, runs, conversations)
 }
 
-// forgetRuns removes the runs' trees from the data folder of a workspace, and their records from each
-// engine folder of engines. A folder that is not there holds nothing.
-func forgetRuns(ctx context.Context, data string, engines, runs []string) error {
+// conversationsFolder holds the folder of each conversation and, beside it, which of the engine's
+// sessions it is (package agenthome).
+const conversationsFolder = "conversations"
+
+// forgetRuns removes the runs' trees and the conversations' sessions from the data folder of a
+// workspace, and the records of both from each engine folder of engines. A folder that is not there
+// holds nothing.
+func forgetRuns(ctx context.Context, data string, engines, runs, conversations []string) error {
 	for _, run := range runs {
 		if !runID.MatchString(run) {
 			return fmt.Errorf("%q is no task's identifier", run)
 		}
+	}
+	workdirs := map[string]bool{}
+	for _, run := range runs {
+		workdirs[path.Join(v1alpha1.DataPath, "tasks", run)] = true
+	}
+	for _, conversation := range conversations {
+		if !runID.MatchString(conversation) {
+			return errors.New("a conversation's folder is no name of one")
+		}
+		workdirs[path.Join(v1alpha1.DataPath, conversationsFolder, conversation)] = true
 	}
 	slices.Sort(engines)
 	for _, dir := range slices.Compact(engines) {
 		if dir == "" {
 			continue
 		}
-		if err := inRoot(dir, func(root *os.Root) error { return forgetRecords(ctx, root, runs) }); err != nil {
+		if err := inRoot(dir, func(root *os.Root) error { return forgetRecords(ctx, root, workdirs) }); err != nil {
 			return fmt.Errorf("remove the records in %s: %w", dir, err)
 		}
 	}
 	if err := inRoot(data, func(root *os.Root) error { return forgetTrees(root, runs) }); err != nil {
 		return fmt.Errorf("remove the tasks' folders: %w", err)
+	}
+	// Last, so that a removal cut short leaves the conversation known, and done again finds it.
+	if err := inRoot(data, func(root *os.Root) error {
+		for _, conversation := range conversations {
+			if err := root.RemoveAll(path.Join(conversationsFolder, conversation+".json")); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}); err != nil {
+		return fmt.Errorf("remove the conversations' sessions: %w", err)
 	}
 
 	return nil
@@ -163,12 +192,9 @@ func dropPacked(root *os.Root, at string, branches map[string]bool) error {
 	return root.Rename(next, at)
 }
 
-// forgetRecords removes what Claude Code and Codex keep of the runs in the engine folder root.
-func forgetRecords(ctx context.Context, root *os.Root, runs []string) error {
-	workdirs := map[string]bool{}
-	for _, run := range runs {
-		workdirs[path.Join(v1alpha1.DataPath, "tasks", run)] = true
-	}
+// forgetRecords removes what Claude Code and Codex keep in the engine folder root of what ran in the
+// working folders.
+func forgetRecords(ctx context.Context, root *os.Root, workdirs map[string]bool) error {
 	if err := forgetProjects(root, workdirs); err != nil {
 		return err
 	}

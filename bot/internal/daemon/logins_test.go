@@ -55,7 +55,7 @@ func (c *fakeClaude) Owner(context.Context, string, string, daemon.OwnerQuestion
 	return daemon.LoginOwner{ID: "the person"}, nil
 }
 
-func (c *fakeClaude) SignIn(_ context.Context, _, _ string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
+func (c *fakeClaude) SignIn(_ context.Context, _, _, _ string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
 	address := cmp.Or(c.nextURL, "https://claude.ai/oauth/authorize?state=test")
 	c.nextURL = ""
 	c.run = &deviceSignIn{engine: c, hooks: hooks, address: address, authorised: make(chan error, 1), ended: make(chan struct{})}
@@ -135,7 +135,7 @@ func TestLogins_AnswerEachAndRefuseAnUnknownHarness(t *testing.T) {
 	assert.Equal(t, logins[0], mustLogin(t, svc, "claude-code"))
 	_, err := svc.Login("opencode")
 	assert.ErrorIs(t, err, daemon.ErrNotFound, "LOGIN-1")
-	_, err = svc.StartLogin(context.Background(), "opencode", "")
+	_, err = svc.StartLogin(context.Background(), "opencode", "", "")
 	assert.ErrorIs(t, err, daemon.ErrNotFound, "LOGIN-1")
 }
 
@@ -144,20 +144,20 @@ func TestLogins_APlaceThatRunsNoClaudeSignInKeepsNoLogin(t *testing.T) {
 	f.opts.LoginOwners = []int{1000}
 	svc := f.start(t)
 	assert.Empty(t, svc.Logins(), "LOGIN-1")
-	_, err := svc.StartLogin(context.Background(), "claude-code", "")
+	_, err := svc.StartLogin(context.Background(), "claude-code", "", "")
 	assert.ErrorIs(t, err, daemon.ErrClaudeSignIn)
 }
 
 func TestLogins_ASignInShowsTheAddressAndEndsByItself(t *testing.T) {
 	_, c, svc := loginFixture(t)
-	l, err := svc.StartLogin(context.Background(), "claude-code", "")
+	l, err := svc.StartLogin(context.Background(), "claude-code", "", "")
 	require.NoError(t, err)
 	require.NotNil(t, l.Session)
 	assert.Equal(t, v1alpha1.SessionWaitingForCode, l.Session.State, "LOGIN-10")
 	assert.Equal(t, "https://claude.ai/oauth/authorize?state=test", l.Session.URL, "LOGIN-5")
 	require.NotNil(t, l.Session.ExpiresAt, "LOGIN-3")
 
-	_, err = svc.StartLogin(context.Background(), "claude-code", "")
+	_, err = svc.StartLogin(context.Background(), "claude-code", "", "")
 	assert.ErrorIs(t, err, daemon.ErrLoginInProgress, "LOGIN-4")
 	_, err = svc.AnswerLoginCode(context.Background(), "claude-code", l.Session.ID, "a-code")
 	assert.ErrorIs(t, err, daemon.ErrLoginNotWaiting, "LOGIN-10: a device session takes no code")
@@ -171,7 +171,7 @@ func TestLogins_ASignInShowsTheAddressAndEndsByItself(t *testing.T) {
 
 func TestLogins_ASignInThatFailsSaysWhy(t *testing.T) {
 	_, c, svc := loginFixture(t)
-	_, err := svc.StartLogin(context.Background(), "claude-code", "")
+	_, err := svc.StartLogin(context.Background(), "claude-code", "", "")
 	require.NoError(t, err)
 	c.run.authorised <- errors.New("no sign-in in the account's folder is reported by Claude Code")
 	l := eventually(t, svc, v1alpha1.SessionFailed)
@@ -181,7 +181,7 @@ func TestLogins_ASignInThatFailsSaysWhy(t *testing.T) {
 func TestLogins_SessionAnswersHTTPSAlone(t *testing.T) {
 	_, c, svc := loginFixture(t)
 	c.nextURL = "http://claude.ai/oauth/authorize"
-	l, err := svc.StartLogin(context.Background(), "claude-code", "")
+	l, err := svc.StartLogin(context.Background(), "claude-code", "", "")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionFailed, l.Session.State, "LOGIN-5")
 	assert.Empty(t, l.Session.URL, "LOGIN-5")
@@ -189,7 +189,7 @@ func TestLogins_SessionAnswersHTTPSAlone(t *testing.T) {
 
 func TestLogins_CancelAndExpire(t *testing.T) {
 	f, c, svc := loginFixture(t)
-	_, err := svc.StartLogin(context.Background(), "claude-code", "")
+	_, err := svc.StartLogin(context.Background(), "claude-code", "", "")
 	require.NoError(t, err)
 	first := c.run
 	cancelled, err := svc.CancelLogin("claude-code", "")
@@ -204,7 +204,7 @@ func TestLogins_CancelAndExpire(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionCancelled, again.Session.State, "an ended session is left as it is (LOGIN-8)")
 
-	l, err := svc.StartLogin(context.Background(), "claude-code", "")
+	l, err := svc.StartLogin(context.Background(), "claude-code", "", "")
 	require.NoError(t, err)
 	require.Equal(t, v1alpha1.SessionWaitingForCode, l.Session.State)
 	f.clock.Add(v1alpha1.CodeWait)

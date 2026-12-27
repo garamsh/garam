@@ -18,7 +18,7 @@ import (
 
 // The scopes a call asks its token for: what its routes need and no more (garam root ADR-0377 decision 13).
 // message.send is beside write only where a task or a question goes to someone new, and beside comment only
-// where a comment mentions someone else.
+// where a comment mentions someone else. A card about a task asks write too: it puts its question on the task.
 const (
 	scopeRead    = "iam:document.read"
 	scopeWrite   = "iam:document.write"

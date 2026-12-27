@@ -979,6 +979,16 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   with the daemon's message, cancelled or expired. A session still
   starting or verifying is read again every 2 seconds. A failed
   session is started again; a session takes one code (LOGIN-6).
+- While a sign-in to Claude waits for its code, here and under an
+  account's row or a chat's line, a link changes it to one to a Claude
+  Console account, and says that its use is billed: a session with the
+  `method` `console` is asked for (interface 12 LOGIN-13, bot ADR 0137),
+  and the running one is ended once the daemon says it is busy with it.
+  A daemon older than 0.45.0 keeps the one that runs, and the page says
+  that it has to be updated. The link of a sign-in to a Console account
+  leads back to the usual one. A wrong code keeps the method, and so does
+  a new sign-in to an account whose `method` says it was signed in to so
+  (ACCT-1), whose row says "Console" under its name.
 - The code is held in the page's field until it is sent, which empties
   the field first, and passes through the core in that one call. It is
   in no log, no store, no event and no error the app keeps or shows.

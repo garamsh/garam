@@ -133,9 +133,9 @@ func (p *Provider) egress(name v1alpha1.Name, spec v1alpha1.Spec, sb sandboxSpec
 		Any:               p.cfg.Unsandboxed,
 		Login:             sb.loginHosts,
 	}
-	if account := profileOf(spec).Account; account != nil && sb.login != "" {
+	if account := profileOf(spec).Account.kept(sb.login); account != nil && sb.login != "" {
 		renews := p.renewing(*account, name, sb.login)
-		e.RenewsAt, e.LoginFile, e.RenewsWithin = renews.host, hostText(renews.file), renews.within
+		e.RenewsAt, e.LoginFile, e.RenewsUnder, e.RenewsWithin = renews.host, hostText(renews.file), hostText(renews.lock), renews.within
 	}
 	if bot := p.gatewayBot(spec); bot != "" {
 		e.GatewayDir, e.GatewayBot = hostText(p.cfg.EgressGateway), bot

@@ -39,20 +39,28 @@ func (b *Bots) Carries(ctx context.Context) error {
 	return nil
 }
 
+// Converses implements message.Bots.
+func (b *Bots) Converses(ctx context.Context) (bool, error) {
+	continues, err := b.client.Converses(ctx)
+	return continues, translate(err)
+}
+
 // Give implements message.Bots.
-func (b *Bots) Give(ctx context.Context, bot, id, content string, files []message.Upload, suggest bool) error {
-	var carried []v1alpha1.MessageFile
-	if len(files) > 0 {
+func (b *Bots) Give(ctx context.Context, bot, id string, given message.Given) error {
+	m := v1alpha1.NewMessage{
+		Content: given.Content, Suggest: given.Suggest, Conversation: given.Conversation, Earlier: given.Earlier,
+	}
+	if len(given.Files) > 0 {
 		// A refused message ends its task: the daemon would drop the
 		// files, and waiting for one that takes them shows nothing.
 		if err := b.Carries(ctx); err != nil {
 			return fmt.Errorf("%w: %w", message.ErrRefused, err)
 		}
 	}
-	for _, f := range files {
-		carried = append(carried, v1alpha1.MessageFile{Name: f.Name, Type: f.Type, Data: f.Data})
+	for _, f := range given.Files {
+		m.Files = append(m.Files, v1alpha1.MessageFile{Name: f.Name, Type: f.Type, Data: f.Data})
 	}
-	return translate(b.client.GiveMessage(ctx, bot, id, content, carried, suggest))
+	return translate(b.client.GiveMessage(ctx, bot, id, m))
 }
 
 // Read implements message.Bots.
@@ -71,6 +79,7 @@ func (b *Bots) Read(ctx context.Context, bot, id string) (message.Result, error)
 		Reason:    m.Reason,
 		MovedTo:   m.MovedTo,
 		Restarted: m.Restarted,
+		Began:     m.ConversationStarted,
 	}
 	// Another program answers the socket too, so what may not be shown is
 	// dropped here as the daemon drops it (bot ADR 0118).

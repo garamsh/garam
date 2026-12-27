@@ -307,7 +307,7 @@ func TestAccessServer_OpencodeWaitsForAModelAndItsKey_MSG12(t *testing.T) {
 				ada.Spec.Agent.Auth = auth
 			}
 			declare(tt.model, tt.auth)
-			_, err := svc.GiveMessage("ada", "m", "hello", nil, nil, false)
+			_, err := svc.GiveMessage("ada", "m", v1alpha1.NewMessage{Content: "hello"})
 			require.NoError(t, err)
 			asked := newKey(t)
 			answer := send(t, s, place, asked, http.MethodPut, access.WorkspacesPath+"main")
@@ -345,7 +345,7 @@ func TestAccessServer_ABotOfAContainerWaitsForNoLoginOfThePlace(t *testing.T) {
 			require.NoError(t, svc.opts.Accounts.Expire(harness, accounts.DefaultID))
 			of("container")
 			putAdaRuns(t, svc, harness, "")
-			_, err := svc.GiveMessage("ada", "m", "hello", nil, nil, false)
+			_, err := svc.GiveMessage("ada", "m", v1alpha1.NewMessage{Content: "hello"})
 			require.NoError(t, err)
 			svc.mu.Lock()
 			svc.using["ada"] = accounts.DefaultID

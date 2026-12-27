@@ -99,9 +99,18 @@ final class Row {
 /// stored in one transaction with what the word did and the receipt, and
 /// only then applied.
 final class Change {
-  Change(this.marks, {List<Row> put = const [], List<int> forget = const []})
-    : put = List.unmodifiable(put),
-      forget = List.unmodifiable(forget);
+  Change._(
+    this._of,
+    this.marks, {
+    required List<Row> put,
+    required List<int> forget,
+  }) : _revision = _of._revision,
+       put = List.unmodifiable(put),
+       forget = List.unmodifiable(forget);
+
+  /// What it changes, as that stood when this was made.
+  final Numbers _of;
+  final int _revision;
 
   final Marks marks;
 
@@ -114,7 +123,8 @@ final class Change {
 
 /// What a device keeps of the numbers of one sender: the marks, and a row
 /// for each kept number that was used. Both are stored, and each [Change]
-/// says which of them to write.
+/// says which of them to write. There is one object for a sender at a
+/// time, since what takes from it stands in line at it.
 final class Numbers {
   Numbers([this._marks = const Marks(), Iterable<Row> rows = const []])
     : _rows = {for (final row in rows) row.number: row};
@@ -122,11 +132,29 @@ final class Numbers {
   Marks _marks;
   final Map<int, Row> _rows;
 
+  /// How many changes were applied.
+  int _revision = 0;
+
+  /// Done once nothing takes from this.
+  Future<void> _free = Future.value();
+
+  /// Runs [take] once all that came before it are done, well or not.
+  Future<T> inLine<T>(Future<T> Function() take) {
+    final taken = _free.then((_) => take());
+    _free = taken.then<void>((_) {}, onError: (Object _) {});
+    return taken;
+  }
+
   Marks get marks => _marks;
 
   /// Makes this what was stored with [change], before the next envelope of
-  /// the sender is opened.
+  /// the sender is opened. A change of what this no longer is would take a
+  /// number back or use one twice, and throws a [StateError].
   void apply(Change change) {
+    if (!identical(change._of, this) || change._revision != _revision) {
+      throw StateError('the change was made of other numbers');
+    }
+    _revision++;
     _marks = change.marks;
     for (final row in change.put) {
       _rows[row.number] = row;
@@ -199,7 +227,8 @@ final class Numbers {
     );
     bool over(Row row) =>
         row.number <= through && (row.ended || isPast(row.until, now));
-    return Change(
+    return Change._(
+      this,
       marks.but(through: through, known: known),
       put: [
         for (final row in put)

@@ -77,14 +77,20 @@ bool sameBytes(Uint8List a, Uint8List b) {
   return true;
 }
 
+/// Deeper than any document nests. What is deeper has a member that is not
+/// known, and would take [_write] past the end of the stack.
+const _deepestDocument = 16;
+
 /// Writes a document, or a part of one, in its one form.
 Uint8List encode(Object? value) {
   final out = StringBuffer();
-  _write(out, value);
+  _write(out, value, _deepestDocument);
   return utf8.encode(out.toString());
 }
 
-void _write(StringBuffer out, Object? value) {
+/// [levels] is how many objects and lists may still be opened.
+void _write(StringBuffer out, Object? value, int levels) {
+  if (levels == 0 && (value is List || value is Map)) throw Refusal.form;
   switch (value) {
     case bool():
       out.write(value);
@@ -96,7 +102,7 @@ void _write(StringBuffer out, Object? value) {
       out.write('[');
       for (final (at, one) in value.indexed) {
         if (at > 0) out.write(',');
-        _write(out, one);
+        _write(out, one, levels - 1);
       }
       out.write(']');
     case Json():
@@ -105,7 +111,7 @@ void _write(StringBuffer out, Object? value) {
         if (at > 0) out.write(',');
         _writeText(out, name);
         out.write(':');
-        _write(out, value[name]);
+        _write(out, value[name], levels - 1);
       }
       out.write('}');
     default:
@@ -149,7 +155,7 @@ T decode<T>(Uint8List document, T Function(Members members) read) {
   if (document.length > maxDocument) throw Refusal.size;
   final Object? value;
   try {
-    value = jsonDecode(utf8.decode(document));
+    value = jsonDecode(_textOf(document));
   } on FormatException {
     throw Refusal.form;
   }
@@ -172,6 +178,10 @@ final class Members {
     if (members._left.isNotEmpty) throw Refusal.form;
     return made;
   }
+
+  /// Hands the members of [value] to [read] and passes over what it left.
+  static T some<T>(Object? value, T Function(Members members) read) =>
+      value is Json ? read(Members._({...value})) : throw Refusal.form;
 
   final Json _left;
 
@@ -216,15 +226,30 @@ final class Members {
 /// An integer of a list.
 int readInteger(Object? value) => value is int ? value : throw Refusal.form;
 
+/// The text of [bytes]. Dart alone would pass over a byte order mark that
+/// begins them, which JSON does not have.
+String _textOf(Uint8List bytes) {
+  if (bytes case [0xef, 0xbb, 0xbf, ...]) {
+    throw const FormatException('a byte order mark');
+  }
+  return utf8.decode(bytes);
+}
+
+/// How many objects and lists of a word may stand in one another, the word
+/// itself among them (Section 10.1).
+const maxDepth = 10000;
+
 /// Reads a word's bytes, which may be written in any way but one that two
-/// readers would read apart: a member that is repeated at any depth, or
-/// half a character. It throws a [FormatException].
+/// readers would read apart: a member that is repeated at any depth, half
+/// a character, a byte order mark, or more than [maxDepth] levels. It
+/// throws a [FormatException].
 Object? readStrictly(Uint8List bytes) {
-  final text = utf8.decode(bytes);
+  final text = _textOf(bytes);
   // It holds the grammar, so what follows only looks for texts.
   final value = jsonDecode(text);
   final open = <Set<String>?>[];
   for (var at = 0; at < text.length; at++) {
+    if (open.length > maxDepth) throw const FormatException('too deep');
     switch (text[at]) {
       case '{':
         open.add({});

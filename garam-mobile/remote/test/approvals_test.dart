@@ -89,7 +89,7 @@ void main() {
           // Kept across a restart.
           tries = Tries.read(tries.json);
         }
-        final at = one['at']! as int;
+        final at = Moment(wall: one['at']! as int, running: Duration.zero);
         final c = await newCast();
         final listedOne = AsListed(
           list: await listed(c.pc),

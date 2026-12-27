@@ -51,10 +51,22 @@ final class ReadAgreementKey implements AgreementKey {
   }
 }
 
-/// A new receiving key, for the app to store at once. The caller wipes
-/// the private half with [WipeBytes.wipe] or a fill of its own.
-({Uint8List publicKey, Uint8List privateKey}) newAgreementKey() =>
-    ssl.newX25519();
+/// A new receiving key, for the app to store at once. It then wipes
+/// [privateKey] with [WipeBytes.wipe].
+final class NewAgreementKey {
+  NewAgreementKey._(this.publicKey, this.privateKey);
+
+  final Uint8List publicKey, privateKey;
+
+  /// Without the bytes, so that no log or report has them.
+  @override
+  String toString() => 'NewAgreementKey';
+}
+
+NewAgreementKey newAgreementKey() {
+  final (:publicKey, :privateKey) = ssl.newX25519();
+  return NewAgreementKey._(publicKey, privateKey);
+}
 
 /// The signature of [key] over [message] as the format has it: two
 /// numbers of 32 bytes, one after the other.

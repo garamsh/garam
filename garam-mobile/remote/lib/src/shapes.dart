@@ -77,11 +77,18 @@ const randomIdShape = Leaf('string', _isRandomId);
 
 const _signed = ObjectOf({'document': _bytes, 'signature': _bytes});
 
+/// The owner's own space or an organization's.
+const _space = ObjectOf(
+  {'kind': textShape},
+  optional: {'name': textShape},
+  rule: _isNamedByKind,
+);
+
 const _itemRef = ObjectOf({'kind': textShape, 'id': textShape});
 
 const _bot = ObjectOf(
   {'id': textShape, 'name': textShape, 'state': textShape},
-  optional: {'look': textShape, 'space': textShape},
+  optional: {'look': textShape, 'space': _space},
 );
 
 const _chat = ObjectOf(
@@ -115,7 +122,8 @@ const _entry = ObjectOf(
   },
   optional: {
     'chat': textShape,
-    'space': textShape,
+    'space': _space,
+    'sender': ObjectOf({'name': textShape}),
     'title': textShape,
     'textBytes': integerShape,
     'buttons': ListOf(
@@ -308,7 +316,7 @@ const dataShapes = <String, ObjectOf>{
       'text': textShape,
       'buttons': ListOf(textShape),
     },
-    optional: {'facts': ListOf(_fact)},
+    optional: {'recipientSpace': _space, 'facts': ListOf(_fact)},
   ),
   'send.result': ObjectOf({'entry': _entry}),
   'refused': ObjectOf({'reason': textShape}),
@@ -346,6 +354,14 @@ const dataShapes = <String, ObjectOf>{
 
 /// An empty text says no more than a missing one.
 bool _says(Json members, String name) => (members[name] ?? '') != '';
+
+/// An organization has a name and the owner's own space none. One of a kind
+/// that is not known may have either.
+bool _isNamedByKind(Json members) => switch (members['kind']) {
+  'organization' => _says(members, 'name'),
+  'personal' => !_says(members, 'name'),
+  _ => true,
+};
 
 bool _hasBotOrChat(Json members) =>
     _says(members, 'bot') != _says(members, 'chat');

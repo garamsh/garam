@@ -197,6 +197,13 @@ func TestWord_Vectors(t *testing.T) {
 	data("the owner's own space with a name", "send.value", answer, space(`{"kind":"personal","name":"Acme"}`))
 	data("a space that is a text", "send.value", answer, space(`"Acme"`))
 	data("half of a passkey's approval", "send.answer", "", `,"data":{"card":"k1","digest":"d","button":"allow_once","value":"`+strings.Repeat("A", 43)+`","approval":{"clientDataJSON":"e30","signature":"AAAA"}}`)
+	nested := func(levels int) string {
+		// The word is the first of them.
+		return `{"word":"ack",` + id + `,"received":0,"oldest":1,"new":` + strings.Repeat("[", levels-1) + strings.Repeat("]", levels-1) + `}`
+	}
+	taken("as deep as a word may be, in a member nobody knows", nested(10_000))
+	refused("one level too deep", nested(10_001), "word")
+	refused("after a byte order mark", "\ufeff"+`{"word":"ack",`+id+`,"received":0,"oldest":1}`, "word")
 	refused("cut", `{"word":"ack",`+id, "word")
 
 	c := newCast(t, 16)

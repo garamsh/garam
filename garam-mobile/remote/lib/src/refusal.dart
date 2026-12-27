@@ -58,6 +58,9 @@ enum Refusal implements Exception {
   numberUsed('number_used'),
   idUsed('id_used'),
 
+  /// The send has no such button.
+  approval('approval'),
+
   /// The word was taken before: it gets the receipt it got then, and
   /// nothing is done.
   again('again');

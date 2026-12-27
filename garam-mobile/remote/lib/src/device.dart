@@ -99,7 +99,7 @@ final class Device {
         (name) => Members.all(members.value(name), ApprovalKey._read),
       ),
       identityKey = members.bytes('identityKey'),
-      keyDocument = Signed.of(members.value('keyDocument')),
+      keyDocument = Signed.inside(members.value('keyDocument')),
       kind = Kind(members.text('kind')),
       name = members.text('name'),
       role = Role(members.text('role')),

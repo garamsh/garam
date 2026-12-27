@@ -1,4 +1,4 @@
-import 'approval.dart' show Newcomer, Sponsor;
+import 'approval.dart' show Moment, Newcomer, Sponsor;
 import 'codec.dart';
 import 'device.dart';
 import 'document.dart';
@@ -129,9 +129,9 @@ final class DeviceList {
   /// of this list until [take] takes it. Where garam took another entry
   /// first, the person is asked again and it is signed anew, within the
   /// time of the approval.
-  Future<Signed> signAdd(Newcomer newcomer, int now, SigningKey approval) {
+  Future<Signed> signAdd(Newcomer newcomer, Moment now, SigningKey approval) {
     if (!newcomer.isOpen(now)) throw Refusal.ended;
-    return _sign('add', newcomer.device.json, now, newcomer.by, approval);
+    return _sign('add', newcomer.device.json, now.wall, newcomer.by, approval);
   }
 
   /// Makes the entry that removes the device [id].

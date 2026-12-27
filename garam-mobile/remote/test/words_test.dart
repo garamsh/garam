@@ -17,6 +17,7 @@ Future<Taken> _say(
 ) async => recipientOf(to, list).open(
   await sealTo(headOf(from, to, list, envelopeClass), from, to, text),
   now,
+  stored,
 );
 
 void main() {

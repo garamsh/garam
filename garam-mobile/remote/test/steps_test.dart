@@ -2,11 +2,23 @@ import 'package:garam_remote/garam_remote.dart';
 import 'package:garam_remote/src/offer.dart';
 import 'package:test/test.dart';
 
-import 'cast.dart';
+import 'cast.dart' hide now;
+import 'cast.dart' as wall show now;
 import 'software_key.dart';
 
-/// The first moment at which an approval that began at [now] is over.
-final _over = now + approvalLasts.inMilliseconds;
+/// So many milliseconds after the approvals here begin. [set] is by how
+/// much a person set the time of day on.
+Moment _after(int milliseconds, {int set = 0}) => Moment(
+  wall: wall.now + milliseconds + set,
+  running: Duration(hours: 5, milliseconds: milliseconds),
+);
+
+final now = _after(0);
+
+/// The first moment at which an approval that began at [now] is over, and
+/// the last at which it is not.
+final _over = _after(approvalLasts.inMilliseconds);
+final _last = _after(approvalLasts.inMilliseconds - 1);
 
 /// A listed computer and a new phone.
 final class _Pair {
@@ -38,7 +50,7 @@ final class _Pair {
   /// it.
   Future<Signed> offerOf(RandomId id, Way way) => Offer.sign(
     Reading(account, id, way),
-    at: now,
+    at: wall.now,
     device: cast.phone.device,
     identity: cast.phone.identity,
   );
@@ -52,7 +64,7 @@ final class _Pair {
       Refusal.ended,
       () => list.signAdd(newcomer, _over, approval),
     );
-    final entry = await list.signAdd(newcomer, _over - 1, approval);
+    final entry = await list.signAdd(newcomer, _last, approval);
     await expectThrows(Refusal.approvalList, () => list.joined(sponsor));
     list
       ..take(entry)
@@ -65,8 +77,8 @@ void main() {
   setUp(() async => p = await _Pair.of());
 
   /// Holds a step to one use, within the time.
-  Future<void> expectOver(void Function(int now) step, {int at = now}) =>
-      expectThrows(Refusal.ended, () => step(at));
+  Future<void> expectOver(void Function(Moment now) step, {Moment? at}) =>
+      expectThrows(Refusal.ended, () => step(at ?? now));
 
   test('by two numbers', () async {
     final tries = Tries();
@@ -129,7 +141,7 @@ void main() {
       );
       await expectOver((now) => at.atListed.typed(at.first, now, tries));
       await expectThrows(Refusal.number, () => at.atNew.typed('x', now, tries));
-      expect(tries.json['wrong'], [now, now]);
+      expect(tries.json['wrong'], [wall.now, wall.now]);
     });
 
     test('a number out of its time is not counted', () async {
@@ -141,17 +153,29 @@ void main() {
       );
       await expectOver(
         (now) => at.atListed.typed(at.first, now, tries),
-        at: now - 1,
+        at: _after(-1),
       );
       await expectOver((now) => at.atNew.typed('x', now, tries), at: _over);
       expect(tries.json['wrong'], isEmpty);
-      at.atListed.typed(at.first, _over - 1, tries);
+      at.atListed.typed(at.first, _last, tries);
+    });
+
+    test('setting the time of day changes nothing of the time', () async {
+      const hour = Duration.millisecondsPerHour;
+      final tries = Tries();
+      final at = await steps(tries);
+      final back = _after(approvalLasts.inMilliseconds, set: -hour);
+      await expectOver(
+        (now) => at.atListed.typed(at.first, now, tries),
+        at: back,
+      );
+      at.atListed.typed(at.first, _after(1000, set: hour), tries);
     });
 
     test('nothing is typed while numbers are closed', () async {
       final tries = Tries();
       final at = await steps(tries);
-      final closed = Tries.read({'wrong': <int>[], 'until': now + 1});
+      final closed = Tries.read({'wrong': <int>[], 'until': wall.now + 1});
       await expectThrows(
         Refusal.tries,
         () => at.atListed.typed(at.first, now, closed),

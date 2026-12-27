@@ -105,7 +105,9 @@ final class Envelope {
       signature = members.bytes('signature'),
       ciphertext = members.maybe('ciphertext', members.bytes);
 
-  static Envelope of(Object? value) => Members.all(value, Envelope._read);
+  /// Reads one as it travels. A member that is not known is passed over
+  /// (Section 8.3).
+  static Envelope of(Object? value) => Members.some(value, Envelope._read);
 
   final Uint8List head, signature;
 
@@ -198,6 +200,15 @@ final class Taken {
   Word get word => refused == null ? _word! : throw refused!;
 }
 
+/// A head that was checked, and the two devices it is of.
+typedef _Checked = ({
+  Head head,
+  Uint8List enc,
+  Hash ciphertextHash,
+  Device from,
+  Device self,
+});
+
 /// A device that opens what is sealed to it.
 final class Recipient {
   Recipient({
@@ -216,19 +227,24 @@ final class Recipient {
   /// one it does not have.
   final AgreementKey? Function(int number, int suite) key;
 
-  /// Answers what is kept of a sender, null where nothing is.
-  final Numbers? Function(Hash from) numbers;
+  /// Answers what is kept of a sender: the same object each time, a new one
+  /// where nothing is kept yet.
+  final Numbers Function(Hash from) numbers;
 
   /// Checks [envelope] in the order of the specification and opens it, by
-  /// the clock [now] in milliseconds. Where it throws, the envelope is
+  /// the clock [now] in milliseconds. Where it is refused, the envelope is
   /// dropped and nothing is stored.
   ///
-  /// Else the caller stores in one transaction [Taken.change], what the
-  /// word did, and for a kept word the receipt, beside the row of its
-  /// number. Once that is stored it calls [Numbers.apply], and only then
-  /// opens the next envelope of that sender. Where the transaction fails
-  /// nothing was taken, and the envelope is opened anew.
-  Future<Taken> open(Envelope envelope, int now) async {
+  /// Else [store] stores in one transaction [Taken.change], what the word
+  /// did, and for a kept word the receipt, beside the row of its number. It
+  /// throws where nothing was stored: then nothing was taken, and the
+  /// envelope is opened anew. Until [store] is done no other envelope of
+  /// that sender is opened, so it waits for none.
+  Future<Taken> open(
+    Envelope envelope,
+    int now,
+    Future<void> Function(Taken taken) store,
+  ) async {
     final ciphertext = envelope.ciphertext;
     if (ciphertext == null ||
         !_bodySizes.contains(ciphertext.length - aeadTagBytes)) {
@@ -240,7 +256,23 @@ final class Recipient {
       throw Refusal.ciphertext;
     }
     head.checkTimes(now);
-    final numbers = this.numbers(head.from) ?? Numbers();
+    final numbers = this.numbers(head.from);
+    return numbers.inLine(() async {
+      final taken = await _take(checked, ciphertext, numbers, now);
+      await store(taken);
+      numbers.apply(taken.change);
+      return taken;
+    });
+  }
+
+  /// The checks from the number on, and the opening.
+  Future<Taken> _take(
+    _Checked checked,
+    Uint8List ciphertext,
+    Numbers numbers,
+    int now,
+  ) async {
+    final head = checked.head;
     var marks = numbers.marks;
     switch (head.envelopeClass!) {
       case EnvelopeClass.live:
@@ -263,6 +295,8 @@ final class Recipient {
       ciphertext: ciphertext,
     );
     if (body == null) throw Refusal.open;
+    // The sender may have been removed while this waited.
+    if (list.reachable(head.from) == null) throw Refusal.sender;
     final (:word, :id, :received, :oldest, refused: unread) = readWord(
       _unpad(body),
     );
@@ -292,9 +326,13 @@ final class Recipient {
   /// Checks the head of a kept envelope whose ciphertext garam deleted,
   /// and answers the change that ends its number. It is the only way to
   /// end one but the oldest number a word names. A head that could still
-  /// come with its ciphertext is refused with [Refusal.notEnded]. The
-  /// change is stored and applied as that of [open].
-  ({Head head, Change change}) ended(Envelope envelope, int now) {
+  /// come with its ciphertext is refused with [Refusal.notEnded]. [store]
+  /// stores the change as that of [open].
+  Future<Head> ended(
+    Envelope envelope,
+    int now,
+    Future<void> Function(Head head, Change change) store,
+  ) async {
     if (envelope.ciphertext != null) throw Refusal.size;
     final head = _check(envelope).head;
     if (head.envelopeClass != EnvelopeClass.kept) throw Refusal.envelopeClass;
@@ -304,18 +342,19 @@ final class Recipient {
     } on Refusal catch (refusal) {
       if (refusal != Refusal.ended) rethrow;
     }
-    final numbers = this.numbers(head.from) ?? Numbers();
-    final put = numbers.end(head.number, head.until);
-    return (
-      head: head,
-      change: numbers.settle(numbers.marks, put, oldest: 0, now: now),
-    );
+    final numbers = this.numbers(head.from);
+    return numbers.inLine(() async {
+      final put = numbers.end(head.number, head.until);
+      final change = numbers.settle(numbers.marks, put, oldest: 0, now: now);
+      await store(head, change);
+      numbers.apply(change);
+      return head;
+    });
   }
 
   /// What an envelope and a head alone have to keep alike: the checks up
   /// to the suite, but for the size.
-  ({Head head, Uint8List enc, Hash ciphertextHash, Device from, Device self})
-  _check(Envelope envelope) {
+  _Checked _check(Envelope envelope) {
     final (:head, :enc, :ciphertextHash) = decode(
       envelope.head,
       (members) => (

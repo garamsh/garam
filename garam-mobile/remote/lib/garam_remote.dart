@@ -12,9 +12,16 @@ export 'src/document.dart' show Signed;
 export 'src/envelope.dart';
 export 'src/key_document.dart' hide aeadOf;
 export 'src/keys.dart'
-    show AgreementKey, ReadAgreementKey, SigningKey, newAgreementKey;
+    show
+        AgreementKey,
+        NewAgreementKey,
+        ReadAgreementKey,
+        SigningKey,
+        WipeBytes,
+        newAgreementKey;
 export 'src/numbers.dart' hide isPast;
 export 'src/offer.dart' show ListPlace;
 export 'src/refusal.dart';
-export 'src/send.dart';
+export 'src/send.dart' hide sendDocument;
+export 'src/space.dart';
 export 'src/word.dart' hide readWord;

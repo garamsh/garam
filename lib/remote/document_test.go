@@ -29,6 +29,18 @@ type formVectors struct {
 		Input   remote.Bytes   `json:"input"`
 		Hash    remote.Hash    `json:"hash"`
 	} `json:"purposes"`
+	Outer struct {
+		Signed    []outerCase[remote.Signed]   `json:"signed"`
+		Envelopes []outerCase[remote.Envelope] `json:"envelopes"`
+	} `json:"outer"`
+}
+
+// outerCase is the object that a document or an envelope travels as, and
+// what is read of it.
+type outerCase[T any] struct {
+	Name string `json:"name"`
+	JSON string `json:"json"`
+	Read T      `json:"read"`
 }
 
 // The documents are written out here by hand, so the writer is not
@@ -89,7 +101,29 @@ func TestEncode_Vectors(t *testing.T) {
 			Hash    remote.Hash    `json:"hash"`
 		}{purpose, data, []byte("remote-devices/v1/" + string(purpose) + "\x00" + `{"v":1}`), purpose.Hash(data)})
 	}
+	signed := remote.Signed{Document: []byte(`{"v":1}`), Signature: []byte("signature")}
+	sealed := remote.Envelope{Head: signed.Document, Signature: signed.Signature, Ciphertext: []byte("ciphertext")}
+	ended := remote.Envelope{Head: sealed.Head, Signature: sealed.Signature}
+	made.Outer.Signed = []outerCase[remote.Signed]{
+		{"in its two members", `{"document":"eyJ2IjoxfQ","signature":"c2lnbmF0dXJl"}`, signed},
+		{"in another form, with members nobody knows", `{ "signature":"c2lnbmF0dXJl", "new":{"at":1.5,"of":[null]}, "document":"eyJ2IjoxfQ", "last":null }`, signed},
+	}
+	made.Outer.Envelopes = []outerCase[remote.Envelope]{
+		{"in its three members", `{"head":"eyJ2IjoxfQ","signature":"c2lnbmF0dXJl","ciphertext":"Y2lwaGVydGV4dA"}`, sealed},
+		{"in another form, with members nobody knows", `{ "ciphertext":"Y2lwaGVydGV4dA", "new":{"at":1.5,"of":[null]}, "head":"eyJ2IjoxfQ", "signature":"c2lnbmF0dXJl", "last":null }`, sealed},
+		{"whose ciphertext was deleted, with a member nobody knows", `{"head":"eyJ2IjoxfQ","signature":"c2lnbmF0dXJl","new":true}`, ended},
+	}
 	file := vectors(t, "documents.json", made)
+	for _, tc := range file.Outer.Signed {
+		var read remote.Signed
+		require.NoError(t, json.Unmarshal([]byte(tc.JSON), &read), tc.Name)
+		require.Equal(t, tc.Read, read, tc.Name)
+	}
+	for _, tc := range file.Outer.Envelopes {
+		var read remote.Envelope
+		require.NoError(t, json.Unmarshal([]byte(tc.JSON), &read), tc.Name)
+		require.Equal(t, tc.Read, read, tc.Name)
+	}
 	for _, tc := range file.Encode {
 		t.Run(tc.Name, func(t *testing.T) {
 			read := json.NewDecoder(strings.NewReader(tc.JSON))

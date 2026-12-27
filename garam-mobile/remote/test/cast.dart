@@ -179,11 +179,14 @@ Head headOf(
 Future<Envelope> sealTo(Head head, Actor from, Actor to, String text) =>
     seal(head, utf8.encode(text), to.receiving.publicKey, from.identity);
 
+/// Where a test looks at what was taken and stores it nowhere.
+Future<void> stored(Taken taken) async {}
+
 Recipient recipientOf(Actor self, DeviceList list, [Numbers? numbers]) =>
     Recipient(
       account: account,
       self: self.id,
       list: list,
       key: (number, _) => number == 1 ? self.receiving : null,
-      numbers: (_) => numbers,
+      numbers: (_) => numbers ?? Numbers(),
     );

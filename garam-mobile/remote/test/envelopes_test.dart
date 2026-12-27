@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:garam_remote/garam_remote.dart';
@@ -50,6 +52,7 @@ void main() {
           () async => taken = await recipient.open(
             Envelope.of(one['envelope']),
             one['now']! as int,
+            stored,
           ),
         );
         if (reason != 'ended') {
@@ -90,13 +93,16 @@ void main() {
           key: (_, _) => throw StateError('a head alone needs no key'),
           numbers: (_) => numbers,
         );
-        await expectRefused(one['refused'], () {
-          final ended = recipient.ended(
+        await expectRefused(one['refused'], () async {
+          final head = await recipient.ended(
             Envelope.of(one['envelope']),
             one['now']! as int,
+            (_, change) async {
+              expect(change.marks.through, 1);
+              expect(numbers.marks.through, 0, reason: 'stored first');
+            },
           );
-          expect(ended.head.number, 1);
-          numbers.apply(ended.change);
+          expect(head.number, 1);
         });
         expect(numbers.marks.through, one['refused'] == null ? 1 : 0);
       });
@@ -117,9 +123,9 @@ void main() {
       final sealed = await sealTo(head, c.phone, c.pc, _ask);
       final Envelope(head: document, :signature, :ciphertext!) = sealed;
       final pc = recipientOf(c.pc, devices);
-      expect((await pc.open(sealed, now)).word.name, 'view.get');
+      expect((await pc.open(sealed, now, stored)).word.name, 'view.get');
       Future<void> refused(Refusal why, Envelope envelope) =>
-          expectThrows(why, () => pc.open(envelope, now));
+          expectThrows(why, () => pc.open(envelope, now, stored));
       await refused(
         Refusal.signature,
         Envelope(
@@ -153,7 +159,7 @@ void main() {
     final sealed = await sealTo(head, c.pc, c.laptop, '{}');
     await expectThrows(
       Refusal.recipient,
-      () => recipientOf(c.laptop, devices).open(sealed, now),
+      () => recipientOf(c.laptop, devices).open(sealed, now, stored),
     );
   });
 
@@ -224,7 +230,6 @@ void main() {
     }
   });
 
-  // Between open and apply lies the caller's transaction.
   test('what is stored with a word', () async {
     final c = await newCast();
     final devices = await listed(c.pc, [c.phone]);
@@ -241,11 +246,7 @@ void main() {
         utf8.decode(
           Word(name, data: data, received: received, oldest: oldest).bytes,
         );
-    Future<Taken> open(Envelope envelope) async {
-      final taken = await pc.open(envelope, now);
-      numbers.apply(taken.change);
-      return taken;
-    }
+    Future<Taken> open(Envelope envelope) => pc.open(envelope, now, stored);
 
     const kept = EnvelopeClass.kept, live = EnvelopeClass.live;
     void expectMarks(Marks marks, Json is_) =>
@@ -259,17 +260,20 @@ void main() {
     final first = await sealed(kept, 1, write);
     // A transaction that failed: nothing was taken.
     for (var i = 0; i < 2; i++) {
-      final taken = await pc.open(first, now);
-      expect(taken.refused, isNull);
-      expectMarks(taken.change.marks, {
-        'through': 1,
-        'known': 1,
-        'received': 4,
+      final failed = pc.open(first, now, (taken) async {
+        expect(taken.refused, isNull);
+        expectMarks(taken.change.marks, {
+          'through': 1,
+          'known': 1,
+          'received': 4,
+        });
+        expect(
+          [for (final row in taken.change.put) row.json],
+          [Row(1, id: taken.id, until: taken.head.until).json],
+        );
+        throw const FileSystemException('the disk is full');
       });
-      expect(
-        [for (final row in taken.change.put) row.json],
-        [Row(1, id: taken.id, until: taken.head.until).json],
-      );
+      await expectLater(failed, throwsA(isA<FileSystemException>()));
       expectMarks(numbers.marks, {});
     }
     await open(first);
@@ -279,7 +283,7 @@ void main() {
 
     // Another word under the number.
     final other = await sealed(kept, 1, text('erased', 9, 1, {'number': 0}));
-    await expectThrows(Refusal.numberUsed, () => pc.open(other, now));
+    await expectThrows(Refusal.numberUsed, () => open(other));
 
     // The same word under another number is refused and uses it.
     final moved = await open(await sealed(kept, 2, write));
@@ -302,7 +306,7 @@ void main() {
     await open(await sealed(live, 4, text('view.get', 2, 3, {})));
     expectMarks(numbers.marks, {...marks, 'live': 4});
     final seen = await sealed(live, 4, text('view.get', 2, 3, {}));
-    await expectThrows(Refusal.seen, () => pc.open(seen, now));
+    await expectThrows(Refusal.seen, () => open(seen));
 
     // So does one whose name nobody knows.
     final unknown = text('view.get', 9, 10, {}).replaceFirst('view.get', 'x');
@@ -313,6 +317,104 @@ void main() {
       'known': 9,
       'live': 5,
       'received': 9,
+    });
+  });
+
+  group('envelopes of one sender that come at once', () {
+    late Cast c;
+    late DeviceList devices;
+    late Numbers numbers;
+    late Recipient pc;
+    setUp(() async {
+      c = await newCast();
+      devices = await listed(c.pc, [c.phone, c.browser]);
+      numbers = Numbers();
+      final ofBrowser = Numbers();
+      pc = Recipient(
+        account: account,
+        self: c.pc.id,
+        list: devices,
+        key: (_, _) => c.pc.receiving,
+        numbers: (from) => from == c.phone.id ? numbers : ofBrowser,
+      );
+    });
+    Future<Envelope> sealed(EnvelopeClass of, int number, {Actor? from}) {
+      final by = from ?? c.phone;
+      final word = of == EnvelopeClass.kept
+          ? Word('chat.take_back', data: {'sent': RandomId.random().text})
+          : Word('view.get', data: {});
+      final head = headOf(by, c.pc, devices, of, number: number);
+      return sealTo(head, by, c.pc, utf8.decode(word.bytes));
+    }
+
+    const kept = EnvelopeClass.kept, live = EnvelopeClass.live;
+
+    test('the same one is taken once', () async {
+      final one = await sealed(kept, 1);
+      final both = await Future.wait([
+        pc.open(one, now, stored),
+        pc.open(one, now, stored),
+      ]);
+      expect([for (final taken in both) taken.refused], [null, Refusal.again]);
+      final other = await sealed(live, 1);
+      final first = pc.open(other, now, stored);
+      await expectThrows(Refusal.seen, () => pc.open(other, now, stored));
+      expect((await first).refused, isNull);
+    });
+
+    test('the next waits until the one before is stored', () async {
+      final five = await sealed(live, 5), six = await sealed(live, 6);
+      final storing = Completer<void>(), stores = Completer<void>();
+      final begun = <int>[];
+      final first = pc.open(five, now, (taken) {
+        begun.add(taken.head.number);
+        storing.complete();
+        return stores.future;
+      });
+      final second = pc.open(six, now, (taken) async {
+        begun.add(taken.head.number);
+        expect(numbers.marks.live, 5);
+      });
+      await storing.future;
+      // Another sender's do not wait.
+      await pc.open(await sealed(live, 1, from: c.browser), now, stored);
+      expect(begun, [5]);
+      stores.complete();
+      await Future.wait([first, second]);
+      expect(begun, [5, 6]);
+      expect(numbers.marks.live, 6);
+    });
+
+    test('a later one that came first leaves the earlier one out', () async {
+      final five = await sealed(live, 5), six = await sealed(live, 6);
+      final first = pc.open(six, now, stored);
+      await expectThrows(Refusal.seen, () => pc.open(five, now, stored));
+      await first;
+      expect(numbers.marks.live, 6);
+    });
+
+    test('one that is not stored holds up nothing', () async {
+      final one = await sealed(kept, 1);
+      final failed = pc.open(one, now, (_) => throw StateError('no disk'));
+      final next = pc.open(one, now, stored);
+      await expectLater(failed, throwsStateError);
+      expect((await next).refused, isNull);
+      expect(numbers.marks.through, 1);
+    });
+
+    test('one whose sender was removed meanwhile is not taken', () async {
+      final five = await sealed(live, 5), six = await sealed(live, 6);
+      final first = pc.open(five, now, (_) async {
+        devices.take(
+          await devices.signRemove(c.phone.id, now, c.pc.id, c.pc.approval),
+        );
+      });
+      final second = expectThrows(
+        Refusal.sender,
+        () => pc.open(six, now, (_) => fail('it is stored')),
+      );
+      await first;
+      await second;
     });
   });
 }

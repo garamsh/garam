@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:garam_remote/garam_remote.dart';
 import 'package:garam_remote/src/boringssl.dart';
-import 'package:garam_remote/src/keys.dart' show WipeBytes, signatureOf;
+import 'package:garam_remote/src/keys.dart' show signatureOf;
 import 'package:test/test.dart';
 
 import 'bytes.dart';
@@ -129,6 +129,13 @@ void main() {
     );
     await expectLater(broken.agree(other.publicKey), throwsArgumentError);
     expect(given.last, everyElement(0), reason: 'also where it failed');
+  });
+
+  test('a new key does not say its bytes', () {
+    final key = newAgreementKey();
+    expect('$key', 'NewAgreementKey');
+    key.privateKey.wipe();
+    expect(key.privateKey, everyElement(0));
   });
 
   test('wipe leaves zeros', () {

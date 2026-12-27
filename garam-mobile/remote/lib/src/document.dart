@@ -47,7 +47,13 @@ final class Signed {
   Signed.read(Members members)
     : this(members.bytes('document'), members.bytes('signature'));
 
-  static Signed of(Object? value) => Members.all(value, Signed.read);
+  /// Reads one as it travels. That outer object is not signed, so a member
+  /// that is not known is passed over (Section 3.3).
+  static Signed of(Object? value) => Members.some(value, Signed.read);
+
+  /// Reads one that stands inside a document, which has no member that is
+  /// not known.
+  static Signed inside(Object? value) => Members.all(value, Signed.read);
 
   /// Writes [document] and signs it.
   static Future<Signed> sign(

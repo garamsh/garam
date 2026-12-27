@@ -11,7 +11,7 @@
 /// `showCode`, `offer`, and the scanning one [AsListed.beginScan] (where
 /// it is the listed one), `scan`, `offer`.
 ///
-/// Every `now` is this device's clock in milliseconds.
+/// Every step takes the [Moment] at which it is taken.
 library;
 
 import 'dart:convert';
@@ -25,24 +25,39 @@ import 'keys.dart';
 import 'offer.dart';
 import 'refusal.dart';
 
-/// How long an approval is open, by each device's own clock.
+/// How long an approval is open, by [Moment.running] of each device.
 const approvalLasts = Duration(minutes: 2);
+
+/// This device's two clocks, which the app reads anew for each step.
+final class Moment {
+  const Moment({required this.wall, required this.running});
+
+  /// The time of day in milliseconds since 1970, which a person can set. An
+  /// offer names it, and [Tries] counts its hour by it across restarts.
+  final int wall;
+
+  /// How long the device has been on, its sleep counted, which nobody can
+  /// set: `SystemClock.elapsedRealtime` on Android, `mach_continuous_time`
+  /// on an iPhone. The time of an approval is measured by it alone. Dart's
+  /// [Stopwatch] does not serve, since it can stop while a phone sleeps.
+  final Duration running;
+}
 
 /// What the steps of one approval on one device share.
 final class _Approval {
   _Approval(this.reading, this._began);
 
   final Reading reading;
-  final int _began;
+  final Duration _began;
 
   /// How many steps were taken.
   int _taken = 0;
 
-  bool isOpen(int now) =>
-      now >= _began && now - _began < approvalLasts.inMilliseconds;
+  bool isOpen(Moment now) =>
+      now.running >= _began && now.running - _began < approvalLasts;
 
   /// Takes the step [at], which is given once and in time.
-  void step(int at, int now) {
+  void step(int at, Moment now) {
     if (_taken != at || !isOpen(now)) throw Refusal.ended;
     _taken++;
   }
@@ -61,7 +76,7 @@ final class Newcomer {
   /// The listed device that took part.
   final Hash by;
 
-  bool isOpen(int now) => _approval.isOpen(now);
+  bool isOpen(Moment now) => _approval.isOpen(now);
 }
 
 /// The listed device that was checked on the new one. Once the person
@@ -88,11 +103,15 @@ final class AsNew {
   final Device device;
   final SigningKey identity;
 
-  _Approval _begin(RandomId id, Way way, int now) =>
-      _Approval(Reading(account, id, way), now);
+  _Approval _begin(RandomId id, Way way, Moment now) =>
+      _Approval(Reading(account, id, way), now.running);
 
-  Future<Signed> _offer(_Approval approval, int now) =>
-      Offer.sign(approval.reading, at: now, device: device, identity: identity);
+  Future<Signed> _offer(_Approval approval, Moment now) => Offer.sign(
+    approval.reading,
+    at: now.wall,
+    device: device,
+    identity: identity,
+  );
 
   Sponsor _sponsor(_Approval approval, Signed given) =>
       Sponsor.of(device, approval.reading.ofListed(given, device.kind));
@@ -101,10 +120,10 @@ final class AsNew {
   /// given to garam.
   Future<({Hash commitment, NewNumbers next})> beginNumbers(
     RandomId id,
-    int now,
+    Moment now,
     Tries tries,
   ) async {
-    if (!tries.isOpen(now)) throw Refusal.tries;
+    if (!tries.isOpen(now.wall)) throw Refusal.tries;
     final approval = _begin(id, Way.numbers, now);
     final own = await _offer(approval, now);
     return (
@@ -114,7 +133,10 @@ final class AsNew {
   }
 
   /// Begins the approval [id] by a code. The offer is given to garam.
-  Future<({Signed own, NewShowing next})> showCode(RandomId id, int now) async {
+  Future<({Signed own, NewShowing next})> showCode(
+    RandomId id,
+    Moment now,
+  ) async {
     final approval = _begin(id, Way.qr, now);
     final own = await _offer(approval, now);
     return (
@@ -124,7 +146,7 @@ final class AsNew {
   }
 
   /// Begins the approval that a scanned code names.
-  NewScanned scan(String text, int now) {
+  NewScanned scan(String text, Moment now) {
     final code = QrCode.read(text, byNew: false);
     return NewScanned._(_begin(code.approval, Way.qr, now), this, code);
   }
@@ -148,12 +170,12 @@ final class AsListed {
   /// The kind of device the person chose to add.
   final Kind adds;
 
-  _Approval _begin(Way way, int now) =>
-      _Approval(Reading(list.account, RandomId.random(), way), now);
+  _Approval _begin(Way way, Moment now) =>
+      _Approval(Reading(list.account, RandomId.random(), way), now.running);
 
-  Future<Signed> _offer(_Approval approval, int now) => Offer.sign(
+  Future<Signed> _offer(_Approval approval, Moment now) => Offer.sign(
     approval.reading,
-    at: now,
+    at: now.wall,
     device: device,
     identity: identity,
     adds: adds,
@@ -167,13 +189,13 @@ final class AsListed {
   );
 
   /// Begins an approval by two numbers.
-  ListedNumbers beginNumbers(int now, Tries tries) {
-    if (!tries.isOpen(now)) throw Refusal.tries;
+  ListedNumbers beginNumbers(Moment now, Tries tries) {
+    if (!tries.isOpen(now.wall)) throw Refusal.tries;
     return ListedNumbers._(_begin(Way.numbers, now), this);
   }
 
   /// Begins an approval by a code. The offer is given to garam.
-  Future<({Signed own, ListedShowing next})> showCode(int now) async {
+  Future<({Signed own, ListedShowing next})> showCode(Moment now) async {
     final approval = _begin(Way.qr, now);
     final own = await _offer(approval, now);
     final code = QrCode.of(approval.reading.id, own, byNew: false);
@@ -182,7 +204,7 @@ final class AsListed {
 
   /// Begins an approval in which this device scans. The new one is told
   /// its ID through garam and shows the code.
-  ListedScan beginScan(int now) => ListedScan._(_begin(Way.qr, now), this);
+  ListedScan beginScan(Moment now) => ListedScan._(_begin(Way.qr, now), this);
 }
 
 /// A step of an approval.
@@ -205,7 +227,7 @@ final class ListedNumbers extends _Step {
   /// device's offer, to be given to garam.
   Future<({Signed own, ListedCommitted next})> commitment(
     Hash commitment,
-    int now,
+    Moment now,
   ) async {
     _approval.step(0, now);
     final own = await _as._offer(_approval, now);
@@ -223,7 +245,7 @@ final class ListedCommitted extends _Step {
 
   /// Takes the new device's offer, which has to be the one that was
   /// committed to.
-  ListedTyping offer(Signed given, int now) {
+  ListedTyping offer(Signed given, Moment now) {
     _approval.step(1, now);
     checkCommitment(_commitment, given);
     final newcomer = _as._newcomer(_approval, given);
@@ -239,10 +261,10 @@ sealed class _Typing extends _Step {
 
   final String _right;
 
-  void _typed(int step, String number, int now, Tries tries) {
-    if (!tries.isOpen(now)) throw Refusal.tries;
+  void _typed(int step, String number, Moment now, Tries tries) {
+    if (!tries.isOpen(now.wall)) throw Refusal.tries;
     _approval.step(step, now);
-    checkNumber(_right, number, now, tries);
+    checkNumber(_right, number, now.wall, tries);
   }
 }
 
@@ -265,7 +287,7 @@ final class ListedTyping extends _Typing {
   /// shown, also where it is a refusal.
   ({String second, Newcomer newcomer}) typed(
     String number,
-    int now,
+    Moment now,
     Tries tries,
   ) {
     _typed(2, number, now, tries);
@@ -282,7 +304,7 @@ final class NewNumbers extends _Step {
 
   /// Takes the listed device's offer. Only then `own`, the new device's,
   /// is given to garam, and `first` is shown.
-  ({Signed own, String first, NewTyping next}) offer(Signed given, int now) {
+  ({Signed own, String first, NewTyping next}) offer(Signed given, Moment now) {
     _approval.step(0, now);
     final sponsor = _as._sponsor(_approval, given);
     final numbers = numbersOf(_own, given);
@@ -302,7 +324,7 @@ final class NewTyping extends _Typing {
 
   /// Takes the number the person typed. [tries] is stored before the
   /// answer is shown, also where it is a refusal.
-  Sponsor typed(String number, int now, Tries tries) {
+  Sponsor typed(String number, Moment now, Tries tries) {
     _typed(1, number, now, tries);
     return _sponsor;
   }
@@ -317,7 +339,7 @@ sealed class _Showing extends _Step {
   /// The text of the code. Its secret never goes to garam.
   String get code => _code.text;
 
-  void _scanned(Signed scanning, Hash proof, int now) {
+  void _scanned(Signed scanning, Hash proof, Moment now) {
     _approval.step(0, now);
     _code.checkProof(scanning, proof);
   }
@@ -330,7 +352,7 @@ final class ListedShowing extends _Showing {
   final AsListed _as;
 
   /// Takes the offer of the device that scanned, and its proof.
-  Newcomer offer(Signed scanning, Hash proof, int now) {
+  Newcomer offer(Signed scanning, Hash proof, Moment now) {
     _scanned(scanning, proof, now);
     return _as._newcomer(_approval, scanning);
   }
@@ -343,7 +365,7 @@ final class NewShowing extends _Showing {
   final AsNew _as;
 
   /// Takes the offer of the device that scanned, and its proof.
-  Sponsor offer(Signed scanning, Hash proof, int now) {
+  Sponsor offer(Signed scanning, Hash proof, Moment now) {
     _scanned(scanning, proof, now);
     return _as._sponsor(_approval, scanning);
   }
@@ -356,7 +378,7 @@ final class ListedScan extends _Step {
   final AsListed _as;
 
   /// Takes the text of the code, which has to be of this approval.
-  ListedScanned scan(String text, int now) {
+  ListedScanned scan(String text, Moment now) {
     _approval.step(0, now);
     final code = QrCode.read(text, byNew: true);
     if (code.approval != approvalId) throw Refusal.code;
@@ -375,7 +397,7 @@ final class ListedScanned extends _Step {
   /// are given to garam.
   Future<({Signed own, Hash proof, Newcomer newcomer})> offer(
     Signed shown,
-    int now,
+    Moment now,
   ) async {
     _approval.step(1, now);
     _code.checkOffer(shown);
@@ -396,7 +418,7 @@ final class NewScanned extends _Step {
   /// are given to garam.
   Future<({Signed own, Hash proof, Sponsor sponsor})> offer(
     Signed shown,
-    int now,
+    Moment now,
   ) async {
     _approval.step(0, now);
     _code.checkOffer(shown);
@@ -430,7 +452,7 @@ final class Tries {
     'until': _until,
   };
 
-  /// Whether an approval by numbers may begin.
+  /// Whether an approval by numbers may begin, at [Moment.wall].
   bool isOpen(int now) => now >= _until;
 
   /// Notes a wrong number. The fifth within an hour ends approvals by

@@ -15,7 +15,7 @@ void main() {
         final why = jsonEncode(step);
         // Read from what was stored alone, as after a restart.
         final numbers = Numbers(marks, rows.values);
-        var change = Change(marks);
+        Change? change;
         Refusal? refused;
         final now = step['now']! as int;
         final number = step['number'] as int? ?? 0;
@@ -46,12 +46,14 @@ void main() {
           reason: 'whether nothing changes: $why',
         );
 
-        numbers.apply(change);
-        marks = Marks.read(_stored(change.marks.json));
-        for (final row in change.put) {
-          rows[row.number] = Row.read(_stored(row.json));
+        if (change != null) {
+          numbers.apply(change);
+          marks = Marks.read(_stored(change.marks.json));
+          for (final row in change.put) {
+            rows[row.number] = Row.read(_stored(row.json));
+          }
+          change.forget.forEach(rows.remove);
         }
-        change.forget.forEach(rows.remove);
         final kept = [
           for (final row in rows.values)
             if (!row.ended) row.number,
@@ -80,6 +82,27 @@ void main() {
     final far = numbers.take(1000000, now + 7 * day, RandomId.random());
     numbers.apply(numbers.settle(numbers.marks, far.put, oldest: 1, now: now));
     expect(numbers.missing(3), [101, 102, 103]);
+  });
+
+  test('a change is applied once, to what it was made of', () {
+    final numbers = Numbers();
+    Change of(Numbers numbers, int number) => numbers.settle(
+      numbers.marks,
+      numbers.take(number, now + 7 * day, RandomId.random()).put,
+      oldest: 1,
+      now: now,
+    );
+    numbers.apply(of(numbers, 9));
+    // These two leave the marks as they are.
+    final five = of(numbers, 5), six = of(numbers, 6);
+    expect(five.marks.json, numbers.marks.json);
+    numbers.apply(six);
+    for (final late in [five, six, of(Numbers(), 1)]) {
+      expect(() => numbers.apply(late), throwsStateError);
+    }
+    expect(numbers.missing(9), [1, 2, 3, 4, 5, 7, 8]);
+    numbers.apply(of(numbers, 5));
+    expect(numbers.missing(9), [1, 2, 3, 4, 7, 8]);
   });
 }
 

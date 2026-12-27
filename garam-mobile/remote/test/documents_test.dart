@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:garam_remote/garam_remote.dart' show Envelope;
 import 'package:garam_remote/src/codec.dart';
 import 'package:garam_remote/src/document.dart';
 import 'package:test/test.dart';
@@ -43,6 +44,33 @@ void main() {
       final data = fromBase64(one['data']);
       expect(purpose.input([data]), fromBase64(one['input']));
       expect(purpose.hash([data]).text, one['hash']);
+    }
+  });
+
+  test('an outer object is free to have more', () async {
+    final outer = file['outer']! as Json;
+    Object? read(Json one) => jsonDecode(one['json']! as String);
+    for (final one in casesOf(outer['signed'])) {
+      expect(Signed.of(read(one)).json, one['read'], reason: '${one['name']}');
+      final strict = (read(one)! as Json).length > 2 ? 'form' : null;
+      await expectRefused(strict, () => Signed.inside(read(one)));
+    }
+    for (final one in casesOf(outer['envelopes'])) {
+      final envelope = Envelope.of(read(one));
+      expect(envelope.json, one['read'], reason: '${one['name']}');
+    }
+  });
+
+  test('a document that begins with a mark or nests too deep', () async {
+    for (final text in [
+      '\ufeff{"v":1}',
+      '\ufeff{"v":2}',
+      '{"a":${'[' * 8000}${']' * 8000},"v":1}',
+    ]) {
+      await expectRefused(
+        'form',
+        () => decode(utf8.encode(text), (members) => members.value('a')),
+      );
     }
   });
 

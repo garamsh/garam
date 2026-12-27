@@ -43,6 +43,7 @@ class Account extends ChangeNotifier implements SessionPort {
     this.now = DateTime.now,
     this.deviceName = 'iPhone',
     this.patience = const Duration(seconds: 10),
+    this.signInPatience = const Duration(seconds: 30),
   }) : endpoint = _origin(endpoint),
        _http = http ?? HttpClient();
 
@@ -58,6 +59,13 @@ class Account extends ChangeNotifier implements SessionPort {
 
   /// How long garam is waited for to refresh or to end a session.
   final Duration patience;
+
+  /// How long a sign-in is waited on before it is cut.
+  final Duration signInPatience;
+
+  /// The sign-ins started. Only the latest one's answer is taken: one
+  /// left behind may be for another account.
+  var _turn = 0;
   final HttpClient _http;
 
   final _random = Random.secure();
@@ -100,7 +108,10 @@ class Account extends ChangeNotifier implements SessionPort {
   /// an earlier one left in the key store is deleted first, since an
   /// iPhone keeps it past the app.
   Future<void> open({required bool firstRun}) async {
-    if (firstRun) await _forget();
+    if (firstRun) {
+      await _forget();
+      await _inTurn(vault.forgetKnown);
+    }
     _tokens = await _read();
     _opened = true;
     notifyListeners();
@@ -170,7 +181,7 @@ class Account extends ChangeNotifier implements SessionPort {
         'password': password,
         'ageConfirmed': true,
       },
-    });
+    }, makes: true);
     if (refused == null) return;
     // The one conflict a username's registration names no reason for.
     throw SignInRefused(
@@ -207,7 +218,7 @@ class Account extends ChangeNotifier implements SessionPort {
             'ageConfirmed': true,
             if (separate) 'separate': true,
           },
-        });
+        }, makes: name != null);
         if (refused != null) {
           throw SignInRefused(refused.why, accounts: refused.accounts);
         }
@@ -240,6 +251,7 @@ class Account extends ChangeNotifier implements SessionPort {
 
   @override
   Future<NewAccount?> signInWith(SignInWith way, {bool aged = false}) async {
+    final turn = ++_turn;
     final IdCredential? given;
     try {
       given = await identity.ask(
@@ -257,9 +269,13 @@ class Account extends ChangeNotifier implements SessionPort {
       // garam reads a Google name from the token and takes Apple's here.
       if (way == SignInWith.apple) 'nickname': ?given.name,
     };
-    final refused = await _open({
-      way.name: {...sent, if (aged) 'ageConfirmed': true},
-    });
+    final refused = await _open(
+      {
+        way.name: {...sent, if (aged) 'ageConfirmed': true},
+      },
+      turn: turn,
+      makes: aged,
+    );
     if (refused == null) return null;
     if (refused.reason != 'age_unconfirmed') {
       throw SignInRefused(refused.why);
@@ -267,19 +283,44 @@ class Account extends ChangeNotifier implements SessionPort {
     return _Unmade(given.name, () async {
       final refused = await _open({
         way.name: {...sent, 'ageConfirmed': true},
-      });
+      }, makes: true);
       if (refused != null) throw SignInRefused(refused.why);
     });
   }
 
   /// Opens a session with [credential]. Null once it is kept; otherwise
-  /// why garam opened none.
-  Future<_Refused?> _open(Map<String, Object?> credential) async {
+  /// why garam opened none. [makes] says the request can make an account,
+  /// which an answer that never arrives leaves in doubt. A [turn] a later
+  /// sign-in has overtaken keeps nothing.
+  Future<_Refused?> _open(
+    Map<String, Object?> credential, {
+    int? turn,
+    bool makes = false,
+  }) async {
+    final mine = turn ?? ++_turn;
+    final attempt = _Attempt();
+    _Refused unanswered() => (
+      why: makes && attempt.sent
+          ? SignInRefusal.unanswered
+          : SignInRefusal.unreachable,
+      status: null,
+      reason: null,
+      accounts: const <SignInWith>{},
+    );
     final int status;
     final Map<String, Object?> body;
     try {
-      (status, body) = await _appSession(credential)
-          .timeout(const Duration(seconds: 30));
+      (status, body) = await _appSession(
+        credential,
+        attempt,
+      ).timeout(signInPatience, onTimeout: () => attempt.giveUp());
+      if (mine != _turn) {
+        final access = body['access_token'];
+        if (status == HttpStatus.ok && access is String) {
+          await _endAccess(access);
+        }
+        return unanswered();
+      }
       if (status == HttpStatus.ok) {
         _session++;
         _refreshing = null;
@@ -289,12 +330,7 @@ class Account extends ChangeNotifier implements SessionPort {
     } on Exception catch (error) {
       // Only the kind of failure: a message could quote the request.
       debugPrint('sign-in failed: ${error.runtimeType}');
-      return const (
-        why: SignInRefusal.unreachable,
-        status: null,
-        reason: null,
-        accounts: <SignInWith>{},
-      );
+      return unanswered();
     }
     if (status == HttpStatus.ok) {
       notifyListeners();
@@ -325,6 +361,10 @@ class Account extends ChangeNotifier implements SessionPort {
           SignInRefusal.accountExists,
         HttpStatus.conflict when reason == 'account_elsewhere' =>
           SignInRefusal.elsewhere,
+        HttpStatus.forbidden when reason == 'way_added_recently' =>
+          SignInRefusal.addedRecently,
+        >= HttpStatus.internalServerError when makes =>
+          SignInRefusal.unanswered,
         _ => SignInRefusal.unreachable,
       },
       status: status,
@@ -389,6 +429,7 @@ class Account extends ChangeNotifier implements SessionPort {
   /// that left late (ADR-0452 of garam-server).
   Future<(int, Map<String, Object?>)> _appSession(
     Map<String, Object?> credential,
+    _Attempt attempt,
   ) async {
     String? known;
     try {
@@ -409,6 +450,7 @@ class Account extends ChangeNotifier implements SessionPort {
       ContentType.json,
       body,
       (json) => json['reason'],
+      attempt,
     );
   }
 
@@ -435,7 +477,19 @@ class Account extends ChangeNotifier implements SessionPort {
 
   Future<void> _endAtGaram() async {
     final access = await accessToken();
-    if (access == null) return;
+    if (access != null) await _end(access);
+  }
+
+  /// Ends a session that is not kept; it lapses by itself otherwise.
+  Future<void> _endAccess(String access) async {
+    try {
+      await _end(access).timeout(patience);
+    } on Exception catch (error) {
+      debugPrint('a session was not ended: ${error.runtimeType}');
+    }
+  }
+
+  Future<void> _end(String access) async {
     final request = await _http.postUrl(Uri.parse('$_issuer/v1/auth/logout'));
     request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $access');
     await (await request.close()).drain<void>();
@@ -565,6 +619,9 @@ class Account extends ChangeNotifier implements SessionPort {
 class _Attempt {
   HttpClientRequest? _request;
   var _givenUp = false;
+
+  /// Whether a request was opened, so garam may have acted on it.
+  bool get sent => _request != null;
 
   /// Throws, and cuts [request], where the call was given up on already.
   void take(HttpClientRequest request) {

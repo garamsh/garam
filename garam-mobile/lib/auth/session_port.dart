@@ -17,6 +17,13 @@ enum SignInRefusal {
   /// garam was not reached, or answered something else.
   unreachable,
 
+  /// No answer came to a request that may have made the account.
+  unanswered,
+
+  /// The address was added to the account too lately to reset its
+  /// password.
+  addedRecently,
+
   /// The phone's clock is too far off for a proof of its key to be taken.
   clock,
 

@@ -70,10 +70,7 @@ class MemoryVault implements TokenVault {
   }
 
   @override
-  Future<void> reset() async {
-    kept = null;
-    known = null;
-  }
+  Future<void> reset() async => kept = null;
 
   @override
   Future<void> clear() async => kept = null;
@@ -88,6 +85,9 @@ class MemoryVault implements TokenVault {
     if (knownFails) throw Exception('broken');
     this.known = known;
   }
+
+  @override
+  Future<void> forgetKnown() async => known = null;
 }
 
 /// What one request to the fake issuer said.
@@ -126,6 +126,12 @@ class FakeIssuer {
   /// The paths that get no answer until [release] is completed.
   final held = <String>{};
   final release = Completer<void>();
+
+  /// Waited on before the app's sign-in answers a proof with the nonce.
+  Future<void> Function(Received got)? before;
+
+  /// The access token the app's sign-in answers.
+  String access = 'access-app';
 
   /// Set, a proof made more than a minute from it is refused, and every
   /// answer is dated by it.
@@ -175,6 +181,7 @@ class FakeIssuer {
       response.statusCode = HttpStatus.accepted;
       response.write(jsonEncode({'flow': 'flow-1'}));
     } else if (got.path == '/api/v1/auth/app/session') {
+      if (got.proof['nonce'] == nonce) await before?.call(got);
       _appSession(got, response);
     } else if (got.proof['nonce'] != nonce) {
       response.headers.set('DPoP-Nonce', nonce);
@@ -231,7 +238,7 @@ class FakeIssuer {
     } else {
       response.write(
         jsonEncode({
-          'access_token': 'access-app',
+          'access_token': access,
           'refresh_token': 'refresh-app',
           'token_type': 'Bearer',
           'expires_in': 3600,

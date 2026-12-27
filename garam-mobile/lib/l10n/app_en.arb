@@ -212,5 +212,7 @@
   "madeWith": "It was made with {provider}. Sign in to it to add a password.",
   "madeWithAppleElsewhere": "It was made with Apple. Sign in with Apple on an iPhone or the web to add a password.",
   "createSeparate": "Create a new account",
-  "@madeWith": {"placeholders": {"provider": {"type": "String"}}}
+  "@madeWith": {"placeholders": {"provider": {"type": "String"}}},
+  "maybeMade": "No answer came. Your account may have been made, so try signing in.",
+  "addedRecently": "This email can reset the password seven days after it was added. Sign in with your username and password."
 }

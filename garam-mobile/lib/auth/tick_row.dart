@@ -22,7 +22,9 @@ class TickRow extends StatelessWidget {
 
   /// Whether somebody went on without checking it.
   final bool missed;
-  final ValueChanged<bool> onChanged;
+
+  /// Null while what was ticked is being acted on.
+  final ValueChanged<bool>? onChanged;
   final InlineSpan words;
 
   /// [words] as a screen reader names the box.
@@ -60,8 +62,9 @@ class TickRow extends StatelessWidget {
             )
           : null,
     );
+    final press = onChanged == null ? null : () => onChanged!(!checked);
     final row = InkWell(
-      onTap: () => onChanged(!checked),
+      onTap: press,
       excludeFromSemantics: linked,
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: height),
@@ -73,7 +76,7 @@ class TickRow extends StatelessWidget {
                 container: true,
                 checked: checked,
                 label: label,
-                onTap: () => onChanged(!checked),
+                onTap: press,
                 child: box,
               )
             else

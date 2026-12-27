@@ -13,4 +13,8 @@ abstract interface class LockPort implements Listenable {
   Future<bool> isOn();
 
   Future<void> setOn(bool on);
+
+  /// While [concealed], the phone keeps no picture of the app, lock on or
+  /// off.
+  Future<void> conceal(bool concealed);
 }

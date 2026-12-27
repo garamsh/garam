@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/auth/account.dart';
@@ -374,12 +375,14 @@ void main() {
 
   test('a new install deletes what an earlier one left', () async {
     await signedIn();
+    vault.known = 'known-0';
     final reinstalled = account();
 
     await reinstalled.open(firstRun: true);
 
     expect(reinstalled.signedIn, isFalse);
     expect(vault.kept, isNull);
+    expect(vault.known, isNull);
     expect(key.deleted, isTrue);
   });
 
@@ -390,6 +393,110 @@ void main() {
     await again.open(firstRun: false);
 
     expect(again.signedIn, isTrue);
+  });
+
+  test('a sign-in overtaken by a later one is ended, not kept', () async {
+    final asked = Completer<void>();
+    final answer = Completer<void>();
+    issuer.before = (got) async {
+      final first = got.body.contains('anna');
+      if (first) {
+        asked.complete();
+        await answer.future;
+      }
+      issuer.access = first ? 'access-anna' : 'access-ben';
+    };
+    final phone = account();
+    await phone.open(firstRun: false);
+
+    final earlier = expectLater(
+      phone.signIn('anna', 'a long password'),
+      throwsA(isA<SignInRefused>()),
+    );
+    await asked.future;
+    await phone.signIn('ben', 'a long password');
+    answer.complete();
+    await earlier;
+
+    expect(vault.kept!.access, 'access-ben');
+    final last = issuer.received.last;
+    expect(last.path, '/api/v1/auth/logout');
+    expect(last.headers.value('authorization'), 'Bearer access-anna');
+  });
+
+  /// A garam that takes requests and answers none. Each entry completes
+  /// when its connection is cut.
+  Future<(String, List<Future<void>>)> silent() async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    final connections = <Future<void>>[];
+    server.listen((socket) {
+      final cut = Completer<void>();
+      connections.add(cut.future);
+      addTearDown(socket.destroy);
+      void done([Object? _]) {
+        if (!cut.isCompleted) cut.complete();
+      }
+
+      socket.listen((_) {}, onDone: done, onError: done);
+    });
+    return ('http://127.0.0.1:${server.port}', connections);
+  }
+
+  Account quiet(String origin) => Account(
+    endpoint: origin,
+    vault: vault,
+    key: key,
+    identity: identity,
+    now: () => now,
+    patience: const Duration(milliseconds: 300),
+    signInPatience: const Duration(milliseconds: 300),
+  );
+
+  Matcher refusedAs(SignInRefusal why) =>
+      throwsA(isA<SignInRefused>().having((e) => e.why, 'why', why));
+
+  for (final (what, why, ask) in [
+    (
+      'a sign-in',
+      SignInRefusal.unreachable,
+      (Account phone) => phone.signIn('sam', 'a long password'),
+    ),
+    (
+      'a registration',
+      SignInRefusal.unanswered,
+      (Account phone) => phone.register('sam', 'a long password'),
+    ),
+  ]) {
+    test('$what given up on is cut', () async {
+      final (origin, connections) = await silent();
+
+      await expectLater(ask(quiet(origin)), refusedAs(why));
+
+      await connections.single.timeout(const Duration(seconds: 2));
+    });
+  }
+
+  test('a refresh already sent is cut before the next one', () async {
+    final (origin, connections) = await silent();
+    vault.kept = Tokens(access: 'a', accessEnds: now, refresh: 'r');
+    final phone = quiet(origin);
+    await phone.open(firstRun: false);
+
+    await expectLater(phone.accessToken(), throwsA(isA<TimeoutException>()));
+    await connections.single.timeout(const Duration(seconds: 2));
+    await expectLater(phone.accessToken(), throwsA(isA<TimeoutException>()));
+
+    expect(connections, hasLength(2));
+  });
+
+  test('an address added too lately says so', () async {
+    issuer.refused = (403, 'way_added_recently');
+
+    await expectLater(
+      account().signIn('sam', 'a long password'),
+      refusedAs(SignInRefusal.addedRecently),
+    );
   });
 
   test('a build names https, or this machine alone', () {

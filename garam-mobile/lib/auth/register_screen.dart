@@ -106,7 +106,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
     if (errors.isNotEmpty || !_aged || !_agreed) return;
     setState(() => _busy = true);
+    // As they stand at the press.
     final name = _name.text.trim();
+    final password = _password.text;
+    final nickname = _nickname.text.trim();
     try {
       if (_byEmail) {
         final code = await widget.session.mailCode(name);
@@ -117,15 +120,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
             builder: (_) => CodeScreen(
               session: widget.session,
               email: name,
-              password: _password.text,
-              name: _nickname.text.trim(),
+              password: password,
+              name: nickname,
               code: code,
               ways: widget.offers.ways,
             ),
           ),
         );
       } else {
-        await widget.session.register(name, _password.text);
+        await widget.session.register(name, password);
         // The phone may offer to keep the password it was typed into.
         TextInput.finishAutofillContext();
       }
@@ -208,7 +211,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             height: RegisterMeasures.tickHeight,
             checked: _aged,
             missed: _asked && !_aged,
-            onChanged: (value) => setState(() => _aged = value),
+            onChanged: _busy ? null : (value) => setState(() => _aged = value),
             words: TextSpan(text: words.ageLabel),
             label: words.ageLabel,
           ),
@@ -217,7 +220,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             height: RegisterMeasures.tickHeight,
             checked: _agreed,
             missed: _asked && !_agreed,
-            onChanged: (value) => setState(() => _agreed = value),
+            onChanged: _busy
+                ? null
+                : (value) => setState(() => _agreed = value),
             linked: true,
             label: '${words.termsBefore}${words.terms}${words.termsAfter}',
             words: TextSpan(
@@ -353,6 +358,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       hints: hints,
       keyboard: keyboard,
       secret: secret,
+      locked: _busy,
       hint: hint,
       error: _errors[field],
       onFocus: onFocus,

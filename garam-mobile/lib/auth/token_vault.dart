@@ -29,8 +29,10 @@ abstract interface class TokenVault {
 
   /// The mark garam knows this phone's earlier sign-in by. It is no
   /// credential, and signing out keeps it as a browser keeps the cookie.
+  /// A new install forgets it with the session.
   Future<String?> readKnown();
   Future<void> writeKnown(String known);
+  Future<void> forgetKnown();
 }
 
 /// The Keychain, or storage sealed under an Android Keystore key. Neither
@@ -80,4 +82,7 @@ class SecureVault implements TokenVault {
   @override
   Future<void> writeKnown(String known) =>
       _storage.write(key: 'known', value: known);
+
+  @override
+  Future<void> forgetKnown() => _storage.delete(key: 'known');
 }

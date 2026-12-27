@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../design/choice_buttons.dart';
@@ -8,6 +10,36 @@ import '../l10n/app_localizations.dart';
 import 'lock_port.dart';
 
 enum _Gate { checking, noScreenLock, locked, open }
+
+/// Keeps [child] out of the system's list of apps while it is up, lock on
+/// or off: what is typed into it is a secret of its own.
+class Concealed extends StatefulWidget {
+  const Concealed({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<Concealed> createState() => _ConcealedState();
+}
+
+class _ConcealedState extends State<Concealed> {
+  _LockGateState? _gate;
+
+  @override
+  void initState() {
+    super.initState();
+    _gate = context.findAncestorStateOfType<_LockGateState>()?.._conceal(1);
+  }
+
+  @override
+  void dispose() {
+    _gate?._conceal(-1);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 /// Shows [child] only once the app lock is passed: as the app opens, and
 /// when it was away for a minute. Where the lock is on, the app is
@@ -42,11 +74,20 @@ class _LockGateState extends State<LockGate> {
   /// Taken as on until the phone has told.
   var _lockOn = true;
 
+  /// The [Concealed] screens that are up.
+  var _concealed = 0;
+
+  void _conceal(int by) {
+    final was = _concealed > 0;
+    _concealed += by;
+    if (was != _concealed > 0) unawaited(widget.lock.conceal(!was));
+  }
+
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onInactive: () => setState(() => _covered = _lockOn),
+      onInactive: () => setState(() => _covered = _lockOn || _concealed > 0),
       onResume: () => setState(() => _covered = false),
       onHide: _left,
       onShow: _returned,

@@ -12,6 +12,9 @@ class DeviceLock with ChangeNotifier implements LockPort {
 
   static const _key = 'app_lock';
 
+  var _on = true;
+  var _concealed = false;
+
   /// MainActivity answers it, on Android alone.
   static const recents = MethodChannel('sh.garam.mobile/recents');
 
@@ -33,22 +36,29 @@ class DeviceLock with ChangeNotifier implements LockPort {
 
   @override
   Future<bool> isOn() async {
-    final on = await _preferences.getBool(_key) ?? true;
-    await _picture(!on);
-    return on;
+    _on = await _preferences.getBool(_key) ?? true;
+    await _picture();
+    return _on;
   }
 
   @override
   Future<void> setOn(bool on) async {
     await _preferences.setBool(_key, on);
-    await _picture(!on);
+    _on = on;
+    await _picture();
     notifyListeners();
+  }
+
+  @override
+  Future<void> conceal(bool concealed) {
+    _concealed = concealed;
+    return _picture();
   }
 
   /// Whether Android may keep a picture of the app for its list of recent
   /// apps.
-  Future<void> _picture(bool allowed) async {
+  Future<void> _picture() async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
-    await recents.invokeMethod<void>('pictured', allowed);
+    await recents.invokeMethod<void>('pictured', !_on && !_concealed);
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../design/back_arrow.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
+import 'lock_gate.dart';
 
 /// A screen of the way in that is opened from another: the way back, a
 /// title and what follows it, scrolling under the keyboard.
@@ -13,45 +14,50 @@ class FormPage extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(
-            height: ChatHeaderMeasures.minHeight,
-            child: Padding(
-              padding: EdgeInsets.only(left: ChatHeaderMeasures.start),
-              child: Align(alignment: Alignment.centerLeft, child: BackArrow()),
-            ),
-          ),
-          Expanded(
-            // Not a lazy list: a field scrolled away keeps its autofill.
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                FormMeasures.side,
-                FormMeasures.top,
-                FormMeasures.side,
-                FormMeasures.side,
+  Widget build(BuildContext context) => Concealed(
+    child: Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(
+              height: ChatHeaderMeasures.minHeight,
+              child: Padding(
+                padding: EdgeInsets.only(left: ChatHeaderMeasures.start),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: BackArrow(),
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      style: FormMeasures.title.style(
-                        paletteOf(context).foreground,
+            ),
+            Expanded(
+              // Not a lazy list: a field scrolled away keeps its autofill.
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  FormMeasures.side,
+                  FormMeasures.top,
+                  FormMeasures.side,
+                  FormMeasures.side,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: FormMeasures.title.style(
+                          paletteOf(context).foreground,
+                        ),
                       ),
                     ),
-                  ),
-                  ...children,
-                ],
+                    ...children,
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );

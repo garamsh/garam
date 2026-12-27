@@ -28,7 +28,8 @@ so on each screen.
   sent once and kept nowhere. The session is bound to a P-256 key that
   stays in the Secure Enclave or the Android Keystore; its tokens are in
   the Keychain or sealed under a Keystore key, and move to no other
-  phone. The first run after an install forgets what an earlier one left.
+  phone. The first run after an install forgets what an earlier one left,
+  the mark garam knows the phone by with it.
   A build names one deployment (`GARAM_ENDPOINT`), over https.
 - **The session is given up only on an answer.** Storage that cannot be
   read is read again and otherwise left for a later launch; only what is
@@ -60,8 +61,14 @@ so on each screen.
   ([ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)
   §12). A provider's first sign-in that garam answers the same way is
   not asked about yet.
-- **A refresh that is given up on is cut**, so it cannot reach garam
-  after the app has tried again.
+- **A request that is given up on is cut**, a refresh after ten seconds
+  and a sign-in after thirty, so it cannot reach garam after the app has
+  tried again. Where a request that can make an account had no answer,
+  the person is told it may have been made.
+- **Only the latest sign-in is taken.** The session an earlier one was
+  answered is ended at garam. While a request that cannot be taken back
+  is out, what it was sent from cannot be changed and the code's screen
+  offers no way out.
 - **The app lock is on from the first start**
   ([ADR-0457](./adr/0457-garam-is-trusted-for-who-signed-in-and-a-pc-or-a-phone-says-which-browser-reaches-it.md)
   §24) and reached through one port, `LockPort` (`lib/auth/`). Nothing
@@ -74,7 +81,9 @@ so on each screen.
 - **A locked app is not pictured in the system's list of apps.** Where
   the lock is on, the app covers itself as soon as it stops being the
   one in use. Android 13 and later is also told to keep no picture of
-  it. Screenshots the person takes are not blocked.
+  it. The screens that make an account, take a password or a code and
+  confirm an age are covered so with the lock off too. Screenshots the
+  person takes are not blocked.
 - **A reply is drawn from its Markdown and fetches nothing.** A picture
   it names shows its description.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the

@@ -348,7 +348,11 @@ func (a coworkAs) listed(
 	if outside {
 		return out, a.service.took(ctx, a.call, true)
 	}
+	drawers := map[string][]document.Node{}
 	for i, n := range out {
+		if n, err = a.shownPath(ctx, n, drawers); err != nil {
+			return nil, err
+		}
 		if out[i], err = a.withheld(ctx, n); err != nil {
 			return nil, err
 		}
@@ -372,7 +376,10 @@ func (a coworkAs) gaveNode(ctx context.Context, outside bool, n document.Node, e
 	if err != nil {
 		return hubNode(n), err
 	}
-	return hubNode(n), a.service.took(ctx, a.call, outside, n.ID)
+	if err := a.service.took(ctx, a.call, outside, n.ID); err != nil || outside {
+		return hubNode(n), err
+	}
+	return a.shownPath(ctx, hubNode(n), map[string][]document.Node{})
 }
 
 // wrote marks by the node a write answered, which the turn reads, and
@@ -385,7 +392,10 @@ func (a coworkAs) wrote(ctx context.Context, outside bool, n document.Node, err 
 	if err := a.service.echoed(ctx, a.call, outside, n.ID); err != nil {
 		return out, err
 	}
-	return out, a.service.left(ctx, a.call, n.ID)
+	if err := a.service.left(ctx, a.call, n.ID); err != nil || outside {
+		return out, err
+	}
+	return a.shownPath(ctx, out, map[string][]document.Node{})
 }
 
 // linked says whether the call asks for a node other than id, so that
@@ -408,7 +418,7 @@ func (a coworkAs) keyed(ctx context.Context, d document.NodeDraft) (document.Nod
 
 // Children implements hubtool.Cowork.
 func (a coworkAs) Children(ctx context.Context, parent string) ([]hubtool.Node, error) {
-	all, err := a.cowork.Children(ctx, a.call.Bot, parent)
+	all, err := a.cowork.Children(ctx, a.call.Bot, a.namedPath(ctx, parent))
 	return a.listed(ctx, a.limited, all, err)
 }
 
@@ -416,14 +426,18 @@ func (a coworkAs) Children(ctx context.Context, parent string) ([]hubtool.Node, 
 func (a coworkAs) Node(ctx context.Context, id string) (hubtool.Node, error) {
 	n, err := a.cowork.Node(ctx, a.call.Bot, id)
 	if err == nil && !a.limited && a.linked(id) {
-		return a.withheld(ctx, hubNode(n))
+		shown, err := a.shownPath(ctx, hubNode(n), map[string][]document.Node{})
+		if err != nil {
+			return shown, err
+		}
+		return a.withheld(ctx, shown)
 	}
 	return a.gaveNode(ctx, a.limited, n, err)
 }
 
 // Search implements hubtool.Cowork.
 func (a coworkAs) Search(ctx context.Context, under, query string) ([]hubtool.Node, error) {
-	all, err := a.cowork.Search(ctx, a.call.Bot, under, query)
+	all, err := a.cowork.Search(ctx, a.call.Bot, a.namedPath(ctx, under), query)
 	return a.listed(ctx, a.limited, all, err)
 }
 
@@ -435,6 +449,7 @@ func (a coworkAs) Backlinks(ctx context.Context, id string) ([]hubtool.Node, err
 
 // Create implements hubtool.Cowork.
 func (a coworkAs) Create(ctx context.Context, d hubtool.NodeDraft) (hubtool.Node, error) {
+	d.Parent = a.namedPath(ctx, d.Parent)
 	draft, err := a.keyed(ctx, nodeDraft(d))
 	if err != nil {
 		return hubtool.Node{}, err
@@ -468,7 +483,7 @@ func (a coworkAs) Questions(ctx context.Context, id string) ([]tasktool.Question
 // Memory implements hubtool.Cowork. A bot's memory is kept on this PC,
 // a registered bot's too.
 func (a coworkAs) Memory(ctx context.Context, parent, query string) ([]hubtool.Node, error) {
-	all, err := a.cowork.Memory(ctx, a.call.Bot, parent, query)
+	all, err := a.cowork.Memory(ctx, a.call.Bot, a.namedPath(ctx, parent), query)
 	return a.listed(ctx, false, all, err)
 }
 
@@ -480,6 +495,7 @@ func (a coworkAs) MemoryNode(ctx context.Context, id string) (hubtool.Node, erro
 
 // Remember implements hubtool.Cowork.
 func (a coworkAs) Remember(ctx context.Context, d hubtool.NodeDraft) (hubtool.Node, error) {
+	d.Parent = a.namedPath(ctx, d.Parent)
 	draft, err := a.keyed(ctx, nodeDraft(d))
 	if err != nil {
 		return hubtool.Node{}, err

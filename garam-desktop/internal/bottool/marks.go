@@ -118,7 +118,9 @@ func (s *service) answeredBy(ctx context.Context, c Call, value any) error {
 	// The list withholds what is marked.
 	case ListDocuments:
 		return nil
-	// A skill's words and what a site answered are another's.
+	// A skill's words and what a site answered are another's. A woken
+	// turn is given it, since the call is its own reach to that site, and
+	// bears the mark from then on.
 	case SendWithSecret:
 		return s.echoed(ctx, c, true)
 	case ReadDocument, ListSuggestions, ReadDraft, ListVersions, ReadCanvas:

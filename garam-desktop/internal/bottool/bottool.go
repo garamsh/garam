@@ -111,6 +111,7 @@ type Documents interface {
 	Undo(ctx context.Context, editor, id string, number int) (document.Document, error)
 	Suggest(ctx context.Context, author string, s document.NewSuggestion) (document.Suggestion, error)
 	Suggestions(ctx context.Context, id string) ([]document.Suggestion, error)
+	Suggestion(ctx context.Context, id string) (document.Suggestion, error)
 	DecideSuggestion(ctx context.Context, decider, id string, accept bool) (document.Suggestion, error)
 	WriteCopy(ctx context.Context, author string, c document.NewCopy) (document.Copy, error)
 	Copies(ctx context.Context, id string) ([]document.Copy, error)

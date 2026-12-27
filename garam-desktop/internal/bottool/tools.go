@@ -183,6 +183,9 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		// Either bot may name its work, whatever its standing.
 		return s.nameWork(ctx, c)
 	}
+	if err := s.wokenMay(ctx, c); err != nil {
+		return failed(err.Error())
+	}
 	limited, err := s.isRestricted(ctx, c.Bot)
 	if hubtool.IsMessage(c.Name) {
 		a := s.callHub(ctx, c, limited, err)

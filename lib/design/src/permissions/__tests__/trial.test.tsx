@@ -31,21 +31,43 @@ const names: EditorNames = {
   })),
 };
 
+const both: TrialOutcome = {
+  status: "ok",
+  problems: [],
+  results: [
+    {
+      action: "iam:org.read",
+      needs: [],
+      now: "deny",
+      applied: "allow",
+      rules: [],
+    },
+    {
+      action: "iam:org.update",
+      needs: [],
+      now: "allow",
+      applied: "allow",
+      rules: [{ id: "p1", name: "Owners" }],
+    },
+  ],
+};
+
 function open(
   answer: TrialOutcome = {
     status: "ok",
     problems: [],
-    needs: [],
-    now: "deny",
-    applied: "allow",
+    results: [
+      { action: "iam:org.read", needs: [], now: "deny", applied: "allow" },
+    ],
   },
+  props: { draft?: string; open?: (rule: string) => void } = {},
 ) {
   const ask = vi.fn<(question: TrialQuestion) => Promise<TrialOutcome>>(
     async () => answer,
   );
   render(
     <PermissionsProvider env={env}>
-      <Trial text="permit" names={names} ask={ask} />
+      <Trial text="permit" names={names} ask={ask} {...props} />
     </PermissionsProvider>,
   );
   return { ask };
@@ -58,22 +80,49 @@ const rows = () =>
     .map((row) => row.textContent);
 
 describe("trying a rule", () => {
-  test("adds a row for each permission asked, today and applied", async () => {
+  test("asks every permission picked in one question", async () => {
     const user = userEvent.setup();
-    const { ask } = open();
+    const { ask } = open(both);
 
-    await user.click(screen.getByRole("button", { name: "rules.try.ask" }));
     await user.selectOptions(
-      screen.getByRole("combobox", { name: "rules.try.permission" }),
+      screen.getByRole("combobox", { name: "rules.try.add" }),
       "iam:org.update",
     );
     await user.click(screen.getByRole("button", { name: "rules.try.ask" }));
 
-    expect(ask).toHaveBeenCalledTimes(2);
-    expect(rows()).toEqual([
-      "iam:org.readrules.blockrules.try.allow",
-      "iam:org.updaterules.blockrules.try.allow",
+    expect(ask).toHaveBeenCalledOnce();
+    expect(ask.mock.calls[0]![0].actions).toEqual([
+      "iam:org.read",
+      "iam:org.update",
     ]);
+    expect(rows()).toEqual([
+      "iam:org.readrules.blockrules.try.allowrules.try.noRule",
+      "iam:org.updaterules.try.allowrules.try.allowOwners",
+    ]);
+  });
+
+  test("asks nothing once every permission is taken off", async () => {
+    const user = userEvent.setup();
+    const { ask } = open();
+
+    await user.click(
+      screen.getByRole("button", { name: "rules.try.remove iam:org.read" }),
+    );
+    await user.click(screen.getByRole("button", { name: "rules.try.ask" }));
+
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  test("names the draft where it changes the answer, and opens a rule", async () => {
+    const user = userEvent.setup();
+    const opened = vi.fn();
+    open(both, { draft: "Mail", open: opened });
+
+    await user.click(screen.getByRole("button", { name: "rules.try.ask" }));
+    await user.click(screen.getByRole("button", { name: "Owners" }));
+
+    expect(rows()[0]).toContain("Mailrules.draft");
+    expect(opened).toHaveBeenCalledWith("p1");
   });
 
   test("says why there is no answer", async () => {

@@ -14,7 +14,10 @@ import type {
   Rule,
   RuleBody,
 } from "@garam/design/permissions/port";
-import type { TrialOutcome } from "@garam/design/permissions/trial";
+import type {
+  TrialAnswer,
+  TrialOutcome,
+} from "@garam/design/permissions/trial";
 
 import type * as administration from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/administration";
 import type { Core } from "../core/place";
@@ -295,36 +298,45 @@ export function rulesPort(
     activate: (org, rule) => core.activateRule(org, rule),
     use: (org, rule, version) => core.useRuleVersion(org, rule, version),
     remove: (org, rule) => core.deleteRule(org, rule),
+    // The core asks one permission at a time, so the question's are
+    // asked in turn; any that cannot be answered answers for all.
     ask: async (org, of, question): Promise<TrialOutcome> => {
-      const found = await core.tryRule(org, {
-        kind: KIND_OF[of.effect],
-        text: of.text,
-        policy: of.rule ?? "",
-        subject: question.subject,
-        action: question.action,
-        resource: question.resource,
-        context: question.context ?? {},
-      });
-      if (found.status === "busy") return { status: "busy" };
-      if (found.status === "nothing") return { status: "nothing" };
-      if (found.status !== "ok") return { status: "failed" };
       const decision = (value: string) =>
         value === "allow" || value === "deny" || value === "unknown"
           ? value
           : undefined;
-      return {
-        status: "ok",
-        problems: problemsOf(found.problems),
-        needs: found.needs ?? [],
-        now: decision(found.now),
-        applied: decision(found.applied),
-        forOwner: found.forOwner
-          ? {
-              now: decision(found.forOwner.now) ?? "unknown",
-              applied: decision(found.forOwner.applied) ?? "unknown",
-            }
-          : undefined,
-      };
+      const results: TrialAnswer[] = [];
+      for (const action of question.actions) {
+        const found = await core.tryRule(org, {
+          kind: KIND_OF[of.effect],
+          text: of.text,
+          policy: of.rule ?? "",
+          subject: question.subject,
+          action,
+          resource: question.resource,
+          context: question.context ?? {},
+        });
+        if (found.status === "busy") return { status: "busy" };
+        if (found.status === "nothing") return { status: "nothing" };
+        if (found.status !== "ok") return { status: "failed" };
+        const problems = problemsOf(found.problems);
+        if (problems.length > 0) {
+          return { status: "ok", problems, results: [] };
+        }
+        results.push({
+          action,
+          needs: found.needs ?? [],
+          now: decision(found.now),
+          applied: decision(found.applied),
+          forOwner: found.forOwner
+            ? {
+                now: decision(found.forOwner.now) ?? "unknown",
+                applied: decision(found.forOwner.applied) ?? "unknown",
+              }
+            : undefined,
+        });
+      }
+      return { status: "ok", problems: [], results };
     },
   };
 }

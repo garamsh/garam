@@ -113,6 +113,10 @@ type Message struct {
 	// none: the task it gives may call only what that automation allows
 	// (ADR-0320).
 	Automation string `json:"-"`
+	// ByItself says the message started its task by itself, with nobody
+	// having pressed or said anything: the owner's stop switch stops it
+	// (StopSwitch).
+	ByItself bool `json:"-"`
 	// Own says the owner wrote the message themselves in the app. What
 	// the hub sends as the owner, a meeting's start, an automation's
 	// firing or the fixed words of Check tasks now among it, is not: that
@@ -204,6 +208,10 @@ type Draft struct {
 	// sent as the owner, carries them.
 	Outside    string
 	OutsideCut bool
+	// ByItself says that nobody pressed or said anything for the message.
+	// An automation's firing need not say it, and one sent Again is the
+	// owner's press.
+	ByItself bool
 	// Own says the owner wrote the message themselves. Only the app's own
 	// screen sets it, and it holds for the owner's messages alone.
 	Own bool

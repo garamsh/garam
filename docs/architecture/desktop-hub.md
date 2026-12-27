@@ -955,11 +955,30 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   - Depth 20 and 60 wakes an hour among the owner's bots, 20 for each
     receiver between the same two, 120 sends an hour a bot; depth 3 for
     marked content, and 3 and 6 with another person. Past a limit
-    messages pile up. One switch stops all that starts by itself.
+    messages pile up.
   - A subscription bot is woken as a key bot is, by a due time and a
     meeting too; a webhook still starts none.
   - The owner's bots and waits are built first; outside content wakes
     nobody until the restricted task is.
+- **One switch stops all that starts by itself** (ADR-0450 decision
+  23): an automation's due time, a request from outside and a meeting's
+  start. The core has it and no screen turns it yet.
+  - `message.Service.Send` is the one way a task starts by itself. It
+    reads the switch and keeps the message under one lock, and refuses
+    with `ErrStopped`. What wakes a bot later sets the draft's
+    `ByItself` and passes there too.
+  - Turning it on asks each unended task that started by itself to
+    stop, kept in the step that turns it, so one the daemon cannot hear
+    then is sent later. What the owner said, ran again or answered on a
+    card goes on.
+  - It is kept in the hub's database and stays as set across a restart.
+    No tool of a bot reaches it.
+  - What it held does not start all at once when it is turned off. An
+    automation fires once for its missed due times. Requests from
+    outside wait at garam, and of those that came to one automation
+    before the switch was turned off the latest starts it and the
+    others are taken and not sent. A meeting that started meanwhile
+    wakes nobody. A task it stopped is not run again.
 - Every message, wake, connector call and secret use passes
   `Check(principal, action, resource, about)`, answering `allow`,
   `deny` or `needs-grant`. A message or wake needing a grant is held; a
@@ -1285,7 +1304,8 @@ hub decides is how a bot reaches them:
     is made again; one too long for a message is taken, with the reason
     in the automation's status.
   - A request whose automation is off, or that came while it was, is
-    taken and not sent.
+    taken and not sent. While the owner's stop switch is on, none is
+    fetched (§Chat, mail and permission).
   - A webhook whose automation file is gone at two looks in a row is
     deleted; a file that cannot be read deletes nothing.
   - Only a file the app named can be a webhook's.

@@ -19,6 +19,11 @@ ThemeData garamTheme(Brightness brightness) {
     scaffoldBackgroundColor: palette.background,
     splashFactory: NoSplash.splashFactory,
     highlightColor: palette.accent,
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: palette.brand,
+      selectionHandleColor: palette.brand,
+      selectionColor: palette.brand.withValues(alpha: 0.28),
+    ),
     colorScheme: ColorScheme(
       brightness: brightness,
       primary: palette.primary,

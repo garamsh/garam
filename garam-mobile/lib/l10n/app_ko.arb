@@ -13,5 +13,18 @@
   "botIdle": "켜짐",
   "botWorking": "작업 중",
   "botOff": "꺼짐",
-  "questionWaiting": "답을 기다립니다"
+  "questionWaiting": "답을 기다립니다",
+  "back": "뒤로",
+  "messageTo": "{bot}에게 메시지",
+  "sendMessage": "보내기",
+  "copy": "복사",
+  "me": "나",
+  "pcOff": "{pc} 꺼짐",
+  "sending": "보내기를 기다립니다",
+  "held": "PC가 켜지면 보냅니다",
+  "notDelivered": "전달 안 됨",
+  "takenBack": "취소했습니다",
+  "takeBack": "취소",
+  "sendAgain": "다시 보내기",
+  "picture": "사진"
 }

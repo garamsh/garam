@@ -4,6 +4,9 @@
 
 include ../../tooling/make/go.mk
 
+# The tests read packaging/packages-key.asc, outside the module (go.mk).
+GO_TEST_COUNT := -count=1
+
 .PHONY: ci format lint vet-cross test build
 
 ci: format lint test build

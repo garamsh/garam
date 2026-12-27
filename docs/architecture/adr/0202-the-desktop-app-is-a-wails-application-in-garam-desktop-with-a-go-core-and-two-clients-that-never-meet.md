@@ -7,7 +7,9 @@
 > (decision 8's dependency on the daemon's and the connector's
 > packages), by
 > [ADR-0216](./0216-the-desktop-apps-linux-artifacts-include-an-arch-package.md)
-> (decision 8's artifact list), and by
+> (decision 8's artifact list), by
+> [ADR-0465](./0465-the-garam-package-is-the-only-linux-package.md)
+> (decision 8's artifacts), and by
 > [ADR-0219](./0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
 > (decision 6, for the local hub's records and connector tokens); every
 > other decision stands

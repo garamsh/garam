@@ -34,12 +34,25 @@ GOIMPORTS := go tool goimports
 GO_SELECT = go list ./...
 GO_PKGS = $(shell $(GO_SELECT))
 
-# The module's packages a change since origin/dev reaches, for a quick
-# look (tooling/ci/lint-changed.sh); `lint` covers every package. The
-# goal is cleared so the module's own first target stays the default.
+# The module's packages holding a Go file changed since LINT_BASE,
+# untracked files included, for a quick look: `lint` covers every
+# package and is the check a change lands on. A package that only
+# imports a changed one is left to it, and so is a folder whose files
+# all sit behind a build tag.
+LINT_BASE ?= origin/dev
+GO_CHANGED_FILES = { git diff --name-only --relative "$$(git merge-base $(LINT_BASE) HEAD)" -- '*.go' $(GO_NESTED); git ls-files --others --exclude-standard -- '*.go' $(GO_NESTED); }
+GO_CHANGED_DIRS = $(foreach d,$(shell $(GO_CHANGED_FILES) | sed 's|^|./|;s|/[^/]*$$||' | sort -u),$(if $(findstring /testdata,$(d)),,$(if $(wildcard $(d)/*.go),$(d))))
+GO_CHANGED = $(if $(strip $(GO_CHANGED_DIRS)),$(patsubst $(CURDIR)%,.%,$(shell go list -e -f '{{if or .GoFiles .CgoFiles .TestGoFiles .XTestGoFiles}}{{.Dir}}{{end}}' $(GO_CHANGED_DIRS))))
+
+# LINT_CHANGED is run with $$dirs naming those folders; a caller that
+# lints them another way passes its own. The goal is cleared so the
+# module's own first target stays the default.
+LINT_CHANGED = $(MAKE) --no-print-directory lint GO_SELECT="echo $$dirs"
 .PHONY: lint-changed
 lint-changed:
-	@cd $(REPO_ROOT) && tooling/ci/lint-changed.sh $(patsubst $(REPO_ROOT)/%,%,$(CURDIR))
+	@git merge-base $(LINT_BASE) HEAD >/dev/null || { echo 'lint-changed: git found no merge base of $(LINT_BASE) and HEAD'; exit 1; }
+	@dirs='$(strip $(GO_CHANGED))'; \
+	if test -z "$$dirs"; then echo 'lint-changed: $(GO_MODULE): no Go package changed'; else $(LINT_CHANGED); fi
 .DEFAULT_GOAL :=
 
 # The one way a Go entry point reports its packages: the count beside
@@ -116,9 +129,15 @@ TEST_EXCLUDE = %/tests/integration %/tests/e2e
 TEST_SELECT = $(GO_SELECT) minus $(TEST_EXCLUDE)
 TEST_PKGS = $(filter-out $(TEST_EXCLUDE),$(GO_PKGS))
 
+# -count=1 runs every test again. CI empties it for an ordinary pull
+# request, which then takes the results of packages that did not change
+# from the cache. A module whose tests read a file outside it sets it
+# again, the cache not seeing that file change.
+GO_TEST_COUNT ?= -count=1
+
 define go-test
 $(call go-packages,test,$(TEST_SELECT),$(TEST_PKGS))
-@go test -count=1 $(TEST_PKGS)
+@go test $(GO_TEST_COUNT) $(TEST_PKGS)
 endef
 
 # `go build ./...` exits 0 having done nothing should that pattern ever

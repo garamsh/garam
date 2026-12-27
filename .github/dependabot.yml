@@ -12,18 +12,17 @@
 # propose. The server's pins went to garam-server with its folders
 # (ADR-0334).
 #
-# Eleven pins meet both tests. Eight record the absence at their own site,
+# Nine pins meet both tests. Six record the absence at their own site,
 # so the list is checked against the tree rather than trusted:
 #
-#   - NFPM, linuxdeploy and the AppImage runtime, the last two with a
-#     digest, in garam-desktop/Makefile, and the Arch, Debian and Fedora
-#     test images, each with a digest, in tooling/make/test-images.mk
+#   - NFPM, in the root Makefile, and the Arch, Debian and Fedora test
+#     images, each with a digest, in tooling/make/test-images.mk
 #   - the Flutter SDK and the committed Pretendard font, in
 #     garam-mobile/pubspec.yaml
 #
 # Each says at the pin that no bot proposes a bump and no scheduled
 # review is named, so it is the PM's to move under AGENTS.md §Roles. A
-# ninth such record, or a pin without one, is what this list going
+# seventh such record, or a pin without one, is what this list going
 # stale looks like.
 #
 # Three record it here instead: tooling/go.mod's `go` directive, which

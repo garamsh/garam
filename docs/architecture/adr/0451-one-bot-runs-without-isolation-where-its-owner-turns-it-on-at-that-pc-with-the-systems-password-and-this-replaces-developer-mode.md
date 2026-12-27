@@ -5,8 +5,8 @@
 > and 15); superseded in part by
 > [ADR-0457](./0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)
 > (decisions 5, 7, 11, 13, 14 and 19: such a bot is shown on no other
-> device, takes no errand and is asked by nothing that began away from
-> the PC)
+> device, takes no errand, and what began away from the PC reaches it as
+> one job that the owner confirms)
 > Date: 2026-12-27
 
 ## Contents

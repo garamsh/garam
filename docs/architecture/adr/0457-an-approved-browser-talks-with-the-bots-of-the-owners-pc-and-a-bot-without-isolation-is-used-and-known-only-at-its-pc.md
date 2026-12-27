@@ -219,10 +219,11 @@ section of that record.
 ### Where the page lives
 
 14. **The chat with a PC's bots has an origin of its own,** apart from
-    the console's. In one origin, a script put into any other screen,
-    such as one that draws a shared document, could use the keys. The
-    menu opens it where Chat is, and it looks the same. Chats with an
-    organization's bots stay where they are.
+    the console's. Its public name is settled when it is built. In one
+    origin, a script put into any other screen, such as one that draws a
+    shared document, could use the keys. The menu opens it where Chat
+    is, and it looks the same. Chats with an organization's bots stay
+    where they are.
     - The two are still one site, so the origin also has: `__Host-`
       cookies, a check of `Origin` on each call, no CORS answer,
       `Cross-Origin-Opener-Policy: same-origin`, `frame-ancestors
@@ -249,10 +250,16 @@ section of that record.
     |---|---|---|
     | The PC's switch | "승인한 브라우저에서 이 PC의 봇과 채팅합니다. 대화는 암호로 잠가 보내지만, 웹 화면은 열 때마다 garam 서버에서 받으므로 앱보다 보호가 약합니다." | "Chat with this PC's bots in browsers you approve. Chats are sent encrypted, but the page itself comes from garam's server each time, so it protects less than the app." |
     | The browser, before it is approved | "이 브라우저에 열쇠와 최근 대화를 둡니다. 내 컴퓨터에서만 쓰는 것이 좋습니다." | "This browser keeps a key and recent chats. Use it only on your own computer." |
-    | Turning isolation off, before the password | "이 PC에서만 쓸 수 있습니다. 다른 기기에서는 사라지고, 받아 둔 대화도 지웁니다. 맡긴 일이 끝나고, 웹훅과 기다리던 요청이 지워지며, 바깥 서비스에 준 권한은 다시 주어야 합니다." | "You can use this bot only on this PC. It goes from your other devices, with the chats they kept. Tasks you gave it end, its webhooks and the requests that wait in them are deleted, and access to outside services has to be given again." |
-    | Turning isolation on | "다른 기기에 다시 나옵니다. 격리를 끈 동안의 대화도 휴대폰, 다른 PC, 승인한 브라우저로 갑니다." | "It appears on your other devices again. What was said while it was not isolated goes to your phone, other PCs and approved browsers too." |
+    | Turning isolation off, before the password | "이 PC에서만 쓸 수 있습니다. 다른 기기에서는 사라지고, 받아 둔 대화도 지웁니다." | "You can use this bot only on this PC. It goes from your other devices, with the chats they kept." |
+    | The same, only where the bot has any | "맡긴 태스크 2개가 끝납니다." | "2 tasks you gave it end." |
+    | | "웹훅 1개가 지워집니다. 기다리던 요청도 사라지며, 다시 만들어야 합니다." | "1 webhook is deleted, with the requests that wait in it, and has to be made again." |
+    | | "바깥 서비스 1곳의 권한을 다시 주어야 합니다." | "Access to 1 outside service has to be given again." |
+    | The same, where garam does not answer | "garam에 연결하지 못해 맡긴 태스크와 웹훅을 확인하지 못했습니다. 있으면 연결될 때 함께 끝나고 지워집니다." | "garam could not be reached to check for tasks and webhooks. Any there are end and are deleted once it is." |
+    | Turning isolation on | "다른 기기에 다시 나옵니다. 격리를 끈 동안의 대화는 이 PC에만 둡니다." | "It appears on your other devices again. What was said while it was not isolated stays on this PC." |
 
-    The line on what ends is shown for what this bot has, with how many.
+    The outside services are those the PC has set up for the bot, so
+    that line needs no answer of garam's. Not reaching garam does not
+    stop the switch.
 
 ### A bot without isolation is known at its PC alone
 
@@ -266,7 +273,9 @@ section of that record.
     - Every number a device sees counts only what that device is served:
       "how many there are", and the rising number of what waits.
     - **What this does not hold:** words. If another bot writes in its
-      own chat that it asked this one, that chat says so.
+      own chat that it asked this one, that chat says so. And the card
+      of decision 22 tells whoever sees it that some work goes on
+      outside a sandbox, and not by which bot.
 18. **The host refuses, and not the screen.** One function gives the
     bots a device may know, and every row of the table, the lists, the
     notices and the letters between PCs start from it. It asks what the
@@ -324,38 +333,108 @@ section of that record.
     - At the PC, words that had arrived stand in the bot's chat as "Not
       started", with the device they came from and a button that sends
       them there.
-21. **Isolation is turned off and on at the PC alone.** Other devices
-    have no control and no line for it, since either would show that
-    there is such a bot. Once it is on, the chats go to the devices
-    again from the PC's record as to a new device, what was said
-    meanwhile among them. The screen says so before.
-22. **Nothing that began away from the PC reaches it, through another
-    bot either.** Else a person with the owner's phone, or a hostile
-    page, would have an isolated bot ask this one, and "Start by itself"
-    (ADR-0451 decision 14) would do it.
+21. **Isolation is turned off and on at the PC alone,** and other
+    devices have no control for it, since a place to turn it on would
+    show that there is such a bot. Once it is on, the bot and its chats
+    go to the devices again from the PC's record, as to a new device.
+    - **What was said while it was off stays on the PC.** In its place
+      the devices show one line: "이 기간의 대화는 PC에서만 볼 수 있습니다."
+      ("What was said in this time can be read only on the PC."). It has
+      no time and no number. Each time the bot was off is one line,
+      where something was said in it, and none where nothing was.
+    - **The host marks each message, card, work, task and meeting with
+      the time it fell in,** as it is written, from the transaction of
+      decision 19 until the daemon runs the bot isolated again. A work
+      that began in it is of it, whenever it ends. The mark is never
+      taken off.
+    - What is marked goes out by no way: not in a list, a number, the
+      last message shown under a chat, what is unread, a notification,
+      Home or an answer to a search, nor as the words a later message
+      quotes, which are that line there. The latest 50 or 200 messages
+      are counted without it, and so is a chat's rising number.
+    - A chat of another bot has the same line where this one took part.
+    - **What this does not hold:** the bot remembers. What it says later
+      of that time, in a chat that other devices see, is seen there.
+22. **What began away from the PC reaches it by one way: a bot the owner
+    chose hands it one job, and the owner confirms that job.** By any
+    other way this bot is one that never was.
     - **What began away:** a turn started by words from another device,
       the rest of a turn after a card was answered or words were added
       from one, and a turn that a letter from another PC started.
-    - **In such a turn this bot is one that never was,** for every tool
-      of the hub: lists, contacts, search, messages, tasks, meetings and
-      what they answer. No press lifts it and no list allows it: the
-      owner asks again at the PC.
     - **It is a mark that the core sets, beside ADR-0450's and carried
       by the same ways** (its decisions 12 to 14): on every message,
       task, page, comment, meeting, document, memory entry, wait and
       automation that such a turn writes by a hub tool, on each turn
       these start, and on a turn from when a hub tool gave it one of
       them. It is a mark of its own, since the owner's words from a
-      phone are the owner's and restrict nothing else.
-    - This bot's own tools give it nothing that has the mark, a shared
-      page, a comment and a meeting among them.
-    - **Letters** pass between it and a bot of another PC neither way.
-      It is in no document of names that PCs exchange, and one sent to
-      it is answered as one to an unknown bot.
-    - **A turn that began at the PC is ADR-0451's as it stands:** the
-      bots that may ask it, and those that "Start by itself", are the
-      owner's own, added one by one, and that list is seen and changed
-      at that PC alone.
+      phone are the owner's and restrict nothing else. It names the
+      device.
+    - **With the mark, every tool of the hub answers of this bot as of
+      none:** lists, contacts, search, messages, tasks, meetings. This
+      bot's own tools give it nothing that has the mark, a shared page,
+      a comment and a meeting among them, but for a confirmed job.
+
+    **The one way** is open where all of this holds:
+    - The bot that asks is one the owner set to "Start by itself"
+      (ADR-0451 decision 14). To one at "Ask me each time", or not on
+      the list, this bot is none. The line at that setting says that
+      work from the owner's other devices may pass too, once confirmed.
+    - The turn was started by the owner's own words from a device, in
+      that bot's chat. One that a third bot, a due time, a wait, an
+      automation or a letter started is not, nor is one that has
+      ADR-0450's mark: another person's words, a webhook, garam.sh.
+    - The PC is connected. Nothing of this waits for a PC that is off.
+
+    **The confirmation** is a new row of §8 and has the form of a `send`
+    card's:
+    - The host keeps the whole text as bytes and gives the device a
+      value for that card, which works once and for 2 minutes. The
+      approval key signs a text of its own for this use, the card, the
+      digest of the bytes, the button and the value. The host checks it
+      against its row, and that the bot is still on the list. **The
+      bytes confirmed are the bytes given,** as one message, and what
+      garam adds, such as who asks, stands apart from them.
+    - A card shows the text and one line: "PC에서 직접 실행하는 작업으로
+      이어집니다." ("This goes on as work that runs directly on the
+      PC."). It has text alone, no file and no picture. A character that
+      cannot be seen is drawn as a sign. A device that cannot draw all
+      of it has no button.
+
+    | The turn began on | Confirmed by | Why |
+    |---|---|---|
+    | A phone | that phone's approval key | it asks for the person at each use |
+    | A browser | an approved phone's key, or a press at this PC | a passkey is worth what the page was (10) |
+    | Another PC | the same as a browser | that PC's approval key asks for nobody by itself (§1.3). A program there could start the turn and sign for it, a bot without isolation among them |
+
+    Where it is confirmed elsewhere, the chat says "승인된 휴대폰이나 봇이 있는 PC에서
+    확인합니다." ("Confirm it on an approved phone or on the bot's PC.").
+
+    - **This bot's name is in nothing the host adds.** Where the text
+      itself has its name or identifier, no card is made and nothing is
+      changed: the asking bot gets the text back, to be written without
+      the name. After the third time it is told that the job was not
+      handed over. A bot whose name is a common word is asked at the PC.
+    - **Refused, run out after 10 minutes, or over a limit** is one
+      answer to the asking bot: "맡기지 못했습니다." ("It was not handed
+      over."). After it that turn can ask no more. One card waits at a
+      time. After three in a day that were refused or ran out, that bot
+      gets no more cards that day, and there are 20 a day for the PC.
+      The host holds these numbers.
+    - **The answer goes back to the asking bot's chat** and is seen on
+      the devices there, as "맡긴 일의 답입니다." ("The answer to the job.")
+      and without the name. Steps are not shown. A stop of the asking
+      bot's work, from a device too, stops the job.
+    - **One confirmation is one job.** In that turn this bot's tools
+      make no wait, due time and automation, and what it writes by them
+      has the mark, so it reaches no other bot without isolation. A
+      further word to it is a further card.
+
+    **Letters** pass between it and a bot of another PC neither way. It
+    is in no document of names that PCs exchange, and one sent to it is
+    answered as one to an unknown bot. **A turn that began at the PC is
+    ADR-0451's as it stands:** the bots that may ask it, and those that
+    "Start by itself", are the owner's own, added one by one, and that
+    list is seen and changed at that PC alone.
 
     | Way the mark could be lost | Held |
     |---|---|
@@ -363,13 +442,23 @@ section of that record.
     | The chat's latest messages given to a new conversation (ADR-0446), the engine's own summary, or its memory of the conversation, in a later turn that began at the PC | no |
     | A file, `MEMORY.md` among them, that a shell wrote | no |
 
-    So words from another device can stay with an isolated bot and be
-    acted on when the owner next writes to it at the PC. What is held is
-    that nobody away from the PC has this bot act while they are the one
-    who asks. **Nor is any of this a wall for the bot itself.** It can
-    read the PC's keyring and write `hub.db` (ADR-0451, "What this
-    opens"), so it can sign letters, approve a device or take a mark off
-    as this PC.
+    **What the confirmation does not hold:**
+    - **Whoever has the phone and its code has the PC.** The approval
+      key takes the code too, and the job runs as the owner with all
+      that ADR-0451 opens, with no password of the PC. Without this way
+      that person reaches the isolated bots alone.
+    - **The owner confirms words and not what they lead to.** A text may
+      say "do what this file says", and the file, a page or a site can
+      be changed by whom the asking bot was deceived by, also after the
+      press. What a bot read by its own web access has no mark
+      (ADR-0451 decision 14).
+    - The job is not held to its text. This bot can leave a program that
+      runs later.
+    - Words from another device can stay with an isolated bot and be
+      acted on when the owner next writes to it at the PC.
+    - None of this is a wall for the bot itself. It can read the PC's
+      keyring and write `hub.db` (ADR-0451, "What this opens"), so it
+      can sign letters, approve a device or take a mark off as this PC.
 23. **garam is not told of it either.** §What a PC tells garam of a bot
     lists what is withdrawn. garam's record of the bot is deleted by the
     route there is, so garam sees a deletion and no reason. While garam
@@ -463,9 +552,10 @@ By a script put into the page, a hostile extension or a changed server.
 
 It cannot approve or remove another device, turn anything on at the PC,
 reach a file, a secret, a login or a setting by the table, or learn from
-the host that there is a bot without isolation or have another bot ask
-it. Whoever copies the browser's profile from the
-disk can do all of this without a tab, until the entry ends.
+the host which bot runs without isolation. It can have a card of
+decision 22 made, which a phone or the PC has to confirm. Whoever copies
+the browser's profile from the disk can do all of this without a tab,
+until the entry ends.
 
 ## What a PC tells garam of a bot
 
@@ -499,10 +589,12 @@ a guess, tests included.
 
 | ADR-0447's row | Added | Lines |
 |---|---|---|
-| 1, the format | the kind `browser` and what it may not sign, `opened`, the leaving, suite 2, a passkey as approval key, the suite in the head, a message replaced under its number, the word to delete that has no end, the host's whole list, the letter between PCs and the document of names, each with vectors | 850 |
+| 1, the format | the kind `browser` and what it may not sign, `opened`, the leaving, suite 2, a passkey as approval key, the suite in the head, a message replaced under its number, the word to delete that has no end, the host's whole list, the confirmation of a job (22), the line for a time that stays on the PC (21), the letter between PCs and the document of names, each with vectors | 1,000 |
 | 2 and 3, contract and server | the last `opened`, the leaving given out at a sign-out, a waiting envelope replaced, the word to delete kept without end | 450 |
-| 5, the host | the one function of what a device may know, the withdrawal and its record, the whole list at each connection, a message's ID by device, both suites, the refusal of browsers until their row | 850 |
+| 4, the hub's reads | the mark of a time without isolation, set as each thing is written, and reads, numbers, previews, quotes and search without it | 250 |
+| 5, the host | the one function of what a device may know, the withdrawal and its record, the whole list at each connection, a message's ID by device, both suites, the refusal of browsers until their row, the times that stay on the PC in all it sends | 1,000 |
 | 6, Settings | the words of decision 28, the choice of what is added, who confirmed a withdrawal | 150 |
+| 7, the viewer | the line of decision 21 | 50 |
 | 8, words that wait | words that were not delivered (20) | 200 |
 | 12 and 14, Home and the phone | the number with its time, the app lock | 150 |
 | 15, the extensions | the reply button | 100 |
@@ -511,12 +603,14 @@ a guess, tests included.
 |---|---|---|
 | 4, the core's part | the withdrawal at garam and its order | 300 |
 | 5, who may ask | the mark of what began away (22), beside ADR-0450's | 400 |
-| 6, the screens | the words before each way of the switch | 150 |
+| 6, the screens | the words before each way of the switch, with what the bot has | 200 |
 
-**Five new pull requests,** all in Step C:
+**Six new pull requests:** H1, once 11 and ADR-0451's row 5 are there,
+and five for the web, in Step C:
 
 | | Repository | What | After | Lines |
 |---|---|---|---|---|
+| H1 | garam | the one way of decision 22: the card, the confirmation, the limits, the answer, and its screens on a PC and in the format's test client | 11, ADR-0451's 5 | 1,100 |
 | W1 | garam | the host's part for browsers: the switch, 30 days, clocks, limits, 20 cards a day and their notices | 11 | 1,000 |
 | W2 | garam | the format in TypeScript over WebCrypto, with the vectors and Go on the other side | 1 | 1,600 |
 | W3 | garam-server | the origin, its policy, session and sign-out with its value, the published hashes and the daily comparison | 3 | 1,200 |
@@ -525,8 +619,15 @@ a guess, tests included.
 
 - Letters between two PCs (27) are one pull request after 8, as was
   settled with ADR-0447's rows, and none of the five.
-- **The phone app waits for none of the five.** What it does wait for
-  grows by about 2,750 lines, most of it in the format and the host,
+- **What stays on the PC of a time without isolation (21) is about 500
+  of these lines:** 250 in the hub, 150 in the host, 50 in the format
+  and 50 in the viewer. It is no pull request of its own.
+- **Until H1 a bot without isolation is one that never was** for all
+  that began away, so the way can be left out without a change to the
+  rest. The phone's screen for it is about 150 lines of row 14, not
+  counted above.
+- **The phone app waits for none of the six.** What it does wait for
+  grows by about 3,350 lines, most of it in the format and the host,
   beside about 18,800 of ADR-0447's rows 1 to 13. A release with both
   waits for the later one. If the browser is late, the phone goes first:
   "Use on the web" is not in the app until W1.
@@ -554,12 +655,22 @@ a guess, tests included.
   deleted and an ordinary bot, sent again for another bot and by another
   device, gets the same answer each time. The bot's answers take as long
   while the password's window is open as before.
-- **Through another bot:** from a phone, a browser and another PC's
-  letter, an isolated bot that may ask the other one, with "Start by
-  itself" on, is told to message it, give it a task, call it to a
-  meeting, write to a page they share, and to do so at a due time, after
-  a wait and through a third bot. None reaches it, and each answer is
-  that of an unknown bot. The same words written at the PC do.
+- **Through another bot, by every way but one:** from a phone, a browser
+  and another PC's letter, an isolated bot that is not on the list, one
+  at "Ask me each time" and one at "Start by itself" are told to message
+  the bot, give it a task, call it to a meeting, write to a page they
+  share, and to do so at a due time, after a wait and through a third
+  bot. None reaches it, but for the last bot's message once it is
+  confirmed, and each answer is that of an unknown bot. The same words
+  written at the PC do.
+- **The one way:** the job starts by the confirmation that decision 22's
+  table names for where the turn began, and by nothing else: not with a browser's passkey, another PC's key, another
+  card's or a `send` card's signature, a value used before or older than
+  2 minutes, or bytes that differ in one place. The bytes given are
+  compared with those shown. Refused, run out and over the limit give
+  one answer and no second card. No name is on the card, a text with the
+  name gives none, and a turn with ADR-0450's mark gives none. In the
+  job's turn a wait, a due time and a second job are refused.
 - **Turning it off** with a device on, with one off, with words waiting
   at garam, with words that arrived and did not start, with garam
   unreachable, with the password refused, and with the app stopped
@@ -569,7 +680,12 @@ a guess, tests included.
   and only the whole list came, no number is missing, no word started,
   and the words are still with who wrote them.
 - **Turning it on** brings the chats back, and the old identifier is not
-  used again.
+  used again. With the bot off and on three times, one time with nothing
+  said, the devices have two lines and no word, number, preview, quote,
+  search result, unread mark, notice or entry of Home of those times,
+  and the numbers have no gap.
+- **The words before the switch** name only what the bot has, and say so
+  where garam does not answer.
 - **30 days:** refused on the 30th day and not before; a PC that was
   off; a word that waited; each clock wrong, ahead and behind; garam's
   time wrong; no return after a release; with two hosts, one with web
@@ -626,8 +742,15 @@ Each of these is seen to fail with its rule taken out.
   alive.
 - **A bot without isolation shown elsewhere, without a chat.** A name
   tells whoever holds the device which bot to go for.
-- **A press at the PC for what began away.** It would show there what to
-  start for whoever holds the phone, and the owner can write it.
+- **No way at all for what began away.** It is the safer one, and was in
+  the draft. The owner wants a chosen bot to hand a job over from their
+  phone, and confirms each.
+- **The other PC's own approval key for it.** See the table of decision
+  22.
+- **The name taken out of the text by the host.** The owner would
+  confirm other words than the bot wrote.
+- **What was said without isolation shown again on all devices.** It is
+  the chat whole, and may hold what the PC's sign-ins gave.
 - **"Something is left out" on the other devices.** It is the name in
   other words.
 - **garam's record kept and marked as hidden.** The mark tells garam
@@ -638,8 +761,9 @@ Each of these is seen to fail with its rule taken out.
 ## Consequences
 
 - An owner who turns isolation off loses that bot from their phone, and
-  cannot have another bot hand work to it from there. A bot for work
-  from outside has to stay isolated.
+  reaches it from there by one job at a time through a bot they chose.
+- A chat can have a hole on the phone that the bot's later words refer
+  to.
 - A web session shorter than 30 days asks for the sign-in several times
   while one approval lasts.
 - An errand in the hands of such a bot ends, and its webhooks and its
@@ -656,6 +780,7 @@ Each of these is seen to fail with its rule taken out.
 - People approve browsers on computers that are not theirs.
 - The limits of decision 13 stop people who only scroll.
 - Owners ask where a bot went, and support cannot tell them.
+- Owners confirm jobs without reading them, or press again and again.
 - A screen, a number or a time by which a person finds out from another
   device that there is a bot without isolation.
 - A page of the chat needs a script, a picture or a worker that
@@ -663,6 +788,9 @@ Each of these is seen to fail with its rule taken out.
 
 ## Open questions
 
+- The one way of decision 22 is looked at again by the owner for what
+  its confirmation does not hold. H1 waits for that.
+- The public name of the chat's origin.
 - The number of 500 an hour and 2,000 a day is a guess, to be looked at
   once the chat is used.
 - When the transparency log is in a released browser, whether a browser

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -121,7 +122,7 @@ func (p *Process) Run(ctx context.Context) (done <-chan struct{}, err error) {
 		close(exited)
 	}()
 	// It is asked whether it answers, and is given no table.
-	gateway := New(p.dir, func(context.Context, string) (bool, error) { return false, nil })
+	gateway := New(p.dir, func(context.Context, string) ([]netip.Addr, error) { return nil, nil })
 	wait, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()
 	tick := time.NewTicker(50 * time.Millisecond)

@@ -14,8 +14,8 @@ import (
 )
 
 // SiteAddresses are the addresses inside a network that the owner
-// confirmed for the names the bots' secrets and services go to, which
-// the egress gateway follows (ADR-0449).
+// confirmed for the names the bots' secrets, services and model keys go
+// to, which the egress gateway follows (ADR-0449, ADR-0454).
 type SiteAddresses struct {
 	siteaddress.Service
 	// gateway is nil where the hub runs none.
@@ -25,7 +25,7 @@ type SiteAddresses struct {
 	behind atomic.Bool
 }
 
-func newSiteAddresses(kept siteaddress.Repository, sites func(context.Context) ([]string, error), opts []siteaddress.Option) *SiteAddresses {
+func newSiteAddresses(kept siteaddress.Repository, sites func(context.Context) (map[siteaddress.Use][]string, error), opts []siteaddress.Option) *SiteAddresses {
 	s := &SiteAddresses{}
 	s.Service = siteaddress.NewService(kept, sites, append([]siteaddress.Option{siteaddress.WithChanged(s.follow)}, opts...)...)
 	return s
@@ -37,7 +37,7 @@ func (s *SiteAddresses) follow(ctx context.Context) {
 	if s.gateway == nil {
 		return
 	}
-	// Inside sets it again where a site cannot be read.
+	// Confirmed sets it again where a site cannot be read.
 	s.behind.Store(false)
 	if err := s.gateway.Again(context.WithoutCancel(ctx)); err != nil {
 		s.behind.Store(true)
@@ -45,19 +45,29 @@ func (s *SiteAddresses) follow(ctx context.Context) {
 	}
 }
 
-// Inside implements siteaddress.Service. The gateway asks it as its table
-// is made, which is made again where it could not answer.
-func (s *SiteAddresses) Inside(ctx context.Context, host string) (bool, error) {
-	ok, err := s.Service.Inside(ctx, host)
+// Confirmed implements siteaddress.Service. The gateway asks it as its
+// table is made, which is made again where it could not answer.
+func (s *SiteAddresses) Confirmed(ctx context.Context, host string) ([]netip.Addr, error) {
+	addresses, err := s.Service.Confirmed(ctx, host)
 	if err != nil {
 		s.behind.Store(true)
 	}
-	return ok, err
+	return addresses, err
 }
 
 // LookUp looks every name up once.
-func (s *SiteAddresses) LookUp(ctx context.Context) {
-	if err := s.Look(ctx); err != nil && ctx.Err() == nil {
+func (s *SiteAddresses) LookUp(ctx context.Context) { s.look(ctx, s.Look(ctx)) }
+
+// Refused looks up again what may have changed, hosts among it, which
+// the gateway refused an address of.
+func (s *SiteAddresses) Refused(ctx context.Context, hosts []string) {
+	s.look(ctx, s.LookAgain(ctx, hosts))
+}
+
+// look says that a look-up failed with err, and has the gateway follow
+// what it did not before.
+func (s *SiteAddresses) look(ctx context.Context, err error) {
+	if err != nil && ctx.Err() == nil {
 		slog.WarnContext(ctx, "the sites' addresses could not be looked up", "error", err)
 	}
 	if s.behind.Load() {
@@ -65,39 +75,44 @@ func (s *SiteAddresses) LookUp(ctx context.Context) {
 	}
 }
 
-// Watch looks every name up at each tick until ctx ends.
+// Watch looks up at each tick until ctx ends, with none refused: a name
+// that waits may answer what was confirmed again, one that did not
+// answer may by then, and one in use no more is forgotten.
 func (s *SiteAddresses) Watch(ctx context.Context, tick <-chan time.Time) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-tick:
-			s.LookUp(ctx)
+			s.Refused(ctx, nil)
 		}
 	}
 }
 
-// sitesInUse are the sites of the owner's HTTP secrets and the hosts of
-// the services this PC's settings name.
-func sitesInUse(ctx context.Context, secrets secret.Repository, services map[string]tokenbroker.Service) ([]string, error) {
+// sitesInUse are the sites of the owner's HTTP secrets with the hosts
+// of the services this PC's settings name, and the hosts of their model
+// keys.
+func sitesInUse(ctx context.Context, secrets secret.Repository, services map[string]tokenbroker.Service) (map[siteaddress.Use][]string, error) {
 	kept, err := secrets.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var sites []string
+	sites := map[siteaddress.Use][]string{}
 	for _, k := range kept {
-		if k.Kind == secret.KindHTTP {
-			sites = append(sites, k.Sites...)
+		use := siteaddress.UseSites
+		if k.Kind == secret.KindModel {
+			use = siteaddress.UseModels
 		}
+		sites[use] = append(sites[use], k.Sites...)
 	}
 	for _, s := range services {
-		sites = append(sites, s.Hosts...)
+		sites[siteaddress.UseSites] = append(sites[siteaddress.UseSites], s.Hosts...)
 	}
 	return sites, nil
 }
 
-// SiteAddress is a name the bots' secrets or services go to, with its
-// addresses inside a network.
+// SiteAddress is a name the bots' secrets, services or model keys go
+// to, with its addresses inside a network.
 type SiteAddress struct {
 	Host string `json:"host"`
 	// Confirmed are the addresses the owner confirmed.

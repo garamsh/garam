@@ -5,9 +5,11 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -37,8 +39,8 @@ type control struct {
 	cas map[string]string
 }
 
-// confirmed is an owner who confirmed the addresses of every name.
-func confirmed(context.Context, string) (bool, error) { return true, nil }
+// confirmed is an owner who confirmed no address inside a network.
+func confirmed(context.Context, string) ([]netip.Addr, error) { return nil, nil }
 
 func serve(t *testing.T, dir string, key *ecdh.PrivateKey) *control {
 	t.Helper()
@@ -113,14 +115,20 @@ func TestSet_WritesWhatTheGatewayMayGrantBeforeItTakesTheTable(t *testing.T) {
 	require.NoError(t, err)
 	c := serve(t, dir, key)
 	ann, bob := modelKey("ann"), modelKey("bob")
-	granted := func() string {
-		raw, _ := os.ReadFile(filepath.Join(dir, "granted")) //nolint:gosec // the test's folder
+	held := func(file string) string {
+		raw, _ := os.ReadFile(filepath.Join(dir, file)) //nolint:gosec // the test's folder
 		return string(raw)
 	}
-	var then string
-	c.taking = func() { then = granted() }
-	g := egress.New(dir, confirmed)
+	granted := func() string { return held("granted") }
+	var then, thenAt string
+	c.taking = func() { then, thenAt = granted(), held("addresses") }
+	at := addresses("10.9.0.5")
+	g := egress.New(dir, func(context.Context, string) ([]netip.Addr, error) { return at, nil })
 	setAll(t, g, []secret.Copy{ann})
+	at = addresses("10.9.0.6")
+	require.NoError(t, g.Again(t.Context()))
+	assert.JSONEq(t, `["model.invalid 10.9.0.5", "model.invalid 10.9.0.6"]`, thenAt)
+	assert.JSONEq(t, `["model.invalid 10.9.0.6"]`, held("addresses"))
 	assert.Contains(t, then, ann.Binding.Gateway)
 	setAll(t, g, []secret.Copy{bob})
 	assert.Contains(t, then, ann.Binding.Gateway)
@@ -322,13 +330,17 @@ func TestUsage_ReadsEveryGatewayABotMayUse(t *testing.T) {
 }
 
 // What may be on the owner's own network is what the owner named, each
-// site as it is written, and nothing an organization or a model key names.
+// site as it is written, and a model key's host, at the addresses the
+// owner confirmed. A list with none is there, since the gateway takes
+// every address where there is no list.
 func TestSet_ListsAsInternalWhatTheOwnerNamedExactly(t *testing.T) {
 	dir := gatewayDir(t)
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	c := serve(t, dir, key)
-	g := egress.New(dir, confirmed)
+	at := map[string][]netip.Addr{"wiki.example": addresses("10.9.0.5", "fd12::5"), modelSite: addresses("10.9.0.7")}
+	var unread error
+	g := egress.New(dir, func(_ context.Context, host string) ([]netip.Addr, error) { return at[host], unread })
 	require.NoError(t, g.SetApps(t.Context(), []egress.App{
 		{Bot: "ann", Registration: "R", Organization: "root", Connection: "garam", Hosts: []string{"api.garam.example"}, OwnersHosts: true},
 		{Bot: "ann", Registration: "R", Organization: "acme", Connection: "mail", Hosts: []string{"mail.example"}},
@@ -345,6 +357,41 @@ func TestSet_ListsAsInternalWhatTheOwnerNamedExactly(t *testing.T) {
 	assert.Contains(t, ann.Hosts, "*.wild.example")
 	assert.Contains(t, ann.Hosts, "mail.example")
 	assert.Equal(t, []string{"other.example:443"}, bob.Internal)
+	assert.Equal(t, map[string][]string{
+		"wiki.example:8443": {"10.9.0.5", "fd12::5"}, "wiki.example:443": {"10.9.0.5", "fd12::5"}, "api.garam.example:443": {},
+	}, ann.InternalAddresses)
+	assert.Equal(t, map[string][]string{"other.example:443": {}}, bob.InternalAddresses)
+	// Every list there can be is there, whatever the owner confirmed.
+	lists := func() (models, others [][]string) {
+		for _, s := range c.table.Secrets {
+			if s.Provider == egressapi.ProviderLLM {
+				models = append(models, s.Addresses)
+			} else {
+				assert.Nil(t, s.Addresses, "the gateway refuses a table with them")
+			}
+		}
+		for _, w := range c.table.Workspaces {
+			for _, site := range w.Internal {
+				list, ok := w.InternalAddresses[site]
+				assert.True(t, ok, site)
+				others = append(others, list)
+			}
+		}
+		return models, others
+	}
+	models, _ := lists()
+	assert.Equal(t, [][]string{{"10.9.0.7"}}, models)
+	for _, failure := range []error{nil, errors.New("not read")} {
+		at[modelSite], unread = nil, failure
+		require.NoError(t, g.Again(t.Context()))
+		models, others := lists()
+		assert.Equal(t, [][]string{{}}, models, "an empty list and not none")
+		assert.Len(t, others, 4)
+		for _, list := range others {
+			assert.NotNil(t, list)
+			assert.True(t, failure == nil || len(list) == 0)
+		}
+	}
 	assert.Empty(t, c.table.Forbidden, "the gateway itself refuses the networks of before")
 	_, err = c.table.Check()
 	require.NoError(t, err)

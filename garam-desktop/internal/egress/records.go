@@ -12,9 +12,12 @@ import (
 
 // UsagePage is a gateway's records after a read's place, as usage
 // events: its epoch, the sequence of its last record, and whether it
-// answered any record, so another page may follow.
+// answered any record, so another page may follow. Refused are the
+// names it refused a bot, as none of their addresses was public or
+// confirmed.
 type UsagePage struct {
 	Events  []secret.UsageEvent
+	Refused []string
 	Epoch   string
 	Through int64
 	More    bool
@@ -37,8 +40,9 @@ func (g *Gateway) Sources() []string {
 
 // Usage reads the records of the gateway in source after the sequence
 // after of epoch, every record it holds where epoch is not its own, as
-// the model usage of the secrets this app put. Every other record is
-// skipped. A gateway that does not run holds none.
+// the model usage of the secrets this app put, and the names it refused
+// an address of. Every other record is skipped. A gateway that does not
+// run holds none.
 func (g *Gateway) Usage(ctx context.Context, source, epoch string, after int64) (UsagePage, error) {
 	ctx, cancel := context.WithTimeout(ctx, g.limit)
 	defer cancel()
@@ -57,6 +61,9 @@ func (g *Gateway) Usage(ctx context.Context, source, epoch string, after int64) 
 		page.Through = max(page.Through, rec.Seq)
 		if e, ok := eventOf(rec); ok {
 			page.Events = append(page.Events, e)
+		}
+		if rec.RefusedAddress != nil {
+			page.Refused = append(page.Refused, rec.RefusedAddress.Host)
 		}
 	}
 	return page, nil

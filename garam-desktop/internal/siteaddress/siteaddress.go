@@ -1,8 +1,8 @@
-// Package siteaddress keeps, for each name a bot's secrets and services
-// go to, the addresses inside a network that the owner confirmed
-// (ADR-0449). Such a name goes to a public address, or to one the owner
-// confirmed, and to no other: an address the name begins to answer
-// waits until the owner confirms it.
+// Package siteaddress keeps, for each name a bot's secrets, services
+// and model keys go to, the addresses inside a network that the owner
+// confirmed (ADR-0449, ADR-0454). Such a name goes to a public address,
+// or to one the owner confirmed, and to no other: an address the name
+// begins to answer waits until the owner confirms it.
 package siteaddress
 
 import (

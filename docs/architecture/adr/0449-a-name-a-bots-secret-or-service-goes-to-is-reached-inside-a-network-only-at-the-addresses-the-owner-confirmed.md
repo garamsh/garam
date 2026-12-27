@@ -3,7 +3,8 @@
 > Status: accepted; supersedes in part
 > [ADR-0442](./0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)
 > decision 13, where a site the owner named exactly is reached on their
-> own network
+> own network; decision 8 is superseded in part by
+> [ADR-0454](./0454-the-egress-gateway-is-given-the-addresses-the-owner-confirmed-for-each-name-and-for-the-host-of-a-model-key.md)
 > Date: 2026-12-27
 
 ## Context

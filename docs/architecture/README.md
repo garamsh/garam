@@ -3233,7 +3233,7 @@ ADRs:
   for it; a changed one waits, in the Inbox and on the secrets' screen;
   the PC's own addresses and metadata services are never reached; what
   was there before is taken once, and the owner is told; supersedes 0442
-  in part; accepted
+  in part; decision 8 superseded in part by 0454; accepted
 - [0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
   — a change in a bot's Inbox or the end of a wait wakes it with one
   line; the owner's bots from the start, others only where the owner
@@ -3259,3 +3259,8 @@ ADRs:
   garam started opens only what its rule names; the first step, a
   cluster by a tunnel the PC has, is what is built now; adds to 0220,
   0324 and 0366; accepted, not built
+- [0454](./adr/0454-the-egress-gateway-is-given-the-addresses-the-owner-confirmed-for-each-name-and-for-the-host-of-a-model-key.md)
+  — the gateway's table has the addresses the owner confirmed for each
+  name, and for the host of a model key, with an empty list where there
+  is none; what it refused asks the owner; supersedes 0449 decision 8 in
+  part and adds the hosts of model keys to it; accepted

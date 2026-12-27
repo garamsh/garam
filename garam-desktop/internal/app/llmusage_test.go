@@ -26,6 +26,8 @@ type recording struct {
 	last   int64
 	unread bool
 	stuck  bool
+	// refused is the name each page has refused an address of.
+	refused string
 }
 
 // gateways are the gateways of a PC, by source.
@@ -49,6 +51,9 @@ func (g *gateways) Usage(_ context.Context, source, epoch string, after int64) (
 	for seq := max(after+1, r.first); seq <= r.last && len(page.Events) < 2; seq++ {
 		page.Events = append(page.Events, secret.UsageEvent{Binding: "b", Model: "m", At: usageDay, Requests: 1, InputTokens: 4, OutputTokens: 6})
 		page.Through, page.More = seq, true
+		if r.refused != "" {
+			page.Refused = []string{r.refused}
+		}
 	}
 	return page, nil
 }
@@ -70,7 +75,7 @@ var usageDay = time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 // ledger counts.
 func usageOf(g *gateways, repository *secretsqlite.Repository, hold func(context.Context) error) (*app.LLMUsage, *secret.Ledger) {
 	ledger := secret.NewLedger(repository)
-	return app.NewLLMUsage(g, ledger, hold, slog.New(slog.DiscardHandler)), ledger
+	return app.NewLLMUsage(g, ledger, hold, func(context.Context, []string) {}, slog.New(slog.DiscardHandler)), ledger
 }
 
 func TestLLMUsage_CountsEachRecordOfEveryGatewayOnce(t *testing.T) {
@@ -127,4 +132,23 @@ func TestLLMUsage_HoldsTheLimitsWhereAGatewayCannotBeRead(t *testing.T) {
 	require.NoError(t, usage.Step(t.Context()))
 	assert.False(t, ledger.Unread())
 	assert.Equal(t, int64(2), ledger.Of("b")[0].Requests)
+}
+
+func TestLLMUsage_TellsWhichNamesWereRefusedAnAddress(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	g := &gateways{order: []string{"now", "before"}, of: map[string]*recording{
+		"now": {epoch: "e1", last: 5, refused: "nas.example"}, "before": {epoch: "e0", last: 1, refused: "model.example"},
+	}}
+	ctx, end := context.WithCancel(t.Context())
+	defer end()
+	var told []string
+	usage := app.NewLLMUsage(g, secret.NewLedger(secretsqlite.New(db)), func(context.Context) error { return nil },
+		func(_ context.Context, hosts []string) { told = append(told, hosts...); end() }, slog.New(slog.DiscardHandler))
+	// An errand's step reads the records before the reading of the app
+	// does.
+	require.NoError(t, usage.Step(ctx))
+	usage.Run(ctx)
+	assert.Equal(t, []string{"nas.example", "model.example"}, told, "each once")
 }

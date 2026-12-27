@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -756,4 +757,80 @@ func TestNewKeeper_RunsNoProgramOfAnotherGeneration(t *testing.T) {
 	require.NoError(t, err)
 	_, err = egress.NewKeeper(p.programs[1], r.Dir(), slog.New(slog.DiscardHandler))
 	assert.Error(t, err)
+}
+
+// An address the owner takes back is left to no connection of before,
+// and one that is confirmed still costs none.
+func TestKeeper_AnAddressThatIsConfirmedNoMoreIsLeftToNoConnection(t *testing.T) {
+	key := modelKey("ann")
+	at := addresses("10.9.0.5")
+	var unread error
+	begin := func(t *testing.T, release int) (now *app, bot *open) {
+		t.Helper()
+		at, unread = addresses("10.9.0.5"), nil
+		p := newPC(t, soon)
+		before := p.kept(0)
+		before.up()
+		setAll(t, egress.New(before.Dir(), owner(&at, &unread)), []secret.Copy{key})
+		require.NoError(t, before.Synced(true))
+		bot = p.open("ann")
+		_, err := bot.asks(key)
+		require.NoError(t, err)
+		before.end()
+		require.NoError(t, before.Leave())
+		now = p.kept(release)
+		now.up()
+		return now, bot
+	}
+	goesOn := func(t *testing.T, bot *open, why string) {
+		t.Helper()
+		said, err := bot.asks(key)
+		require.NoError(t, err, why)
+		assert.Contains(t, said, carried, why)
+	}
+	t.Run("another release of the gateway", func(t *testing.T) {
+		now, bot := begin(t, 1)
+		g := egress.New(now.Dir(), owner(&at, &unread))
+		setAll(t, g, []secret.Copy{key})
+		require.NoError(t, now.Synced(true))
+		goesOn(t, bot, "the same address")
+		at = addresses("10.9.0.5", "10.9.0.6")
+		require.NoError(t, g.Again(t.Context()))
+		goesOn(t, bot, "one more")
+		unread = errors.New("not read")
+		require.NoError(t, g.Again(t.Context()))
+		goesOn(t, bot, "one that could not be read")
+		at, unread = addresses("10.9.0.6"), nil
+		require.NoError(t, g.Again(t.Context()))
+		_, err := bot.asks(key)
+		require.Error(t, err)
+	})
+	for name, release := range map[string]int{"the same gateway": 0, "another release of it": 1} {
+		t.Run("by an app that gave no table, "+name, func(t *testing.T) {
+			now, bot := begin(t, release)
+			g := egress.New(now.Dir(), owner(&at, &unread))
+			require.NoError(t, g.Again(t.Context()))
+			goesOn(t, bot, "the same address")
+			at = addresses("10.9.0.6")
+			require.NoError(t, g.Again(t.Context()))
+			now.pc.refuses(bot, key)
+		})
+	}
+	// An update ends no connection of a bot's.
+	t.Run("a gateway of a version that wrote none down", func(t *testing.T) {
+		now, bot := begin(t, 1)
+		held, err := filepath.Glob(filepath.Join(now.pc.home, "*", "addresses"))
+		require.NoError(t, err)
+		require.Len(t, held, 1)
+		require.NoError(t, os.Remove(held[0]))
+		at = addresses("10.9.0.6")
+		setAll(t, egress.New(now.Dir(), owner(&at, &unread)), []secret.Copy{key})
+		require.NoError(t, now.Synced(true))
+		goesOn(t, bot, "it ends with its last connection")
+	})
+}
+
+// owner is one who confirmed at of every name.
+func owner(at *[]netip.Addr, unread *error) egress.Confirmed {
+	return func(context.Context, string) ([]netip.Addr, error) { return *at, *unread }
 }

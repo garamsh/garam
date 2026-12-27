@@ -43,6 +43,11 @@ const (
 	versionFile = "version"
 	// grantedFile lists what the table lets the bots use.
 	grantedFile = "granted"
+	// addressesFile lists the addresses inside a network that the table
+	// lets the bots reach. It is a file of its own, since a version of
+	// garam before ADR-0454 ends a gateway that grants what it cannot
+	// read.
+	addressesFile = "addresses"
 )
 
 // generationName is what the folder of a generation is called: short,
@@ -165,6 +170,30 @@ func grantsOf(table egressapi.Table) []string {
 	return slices.Compact(grants)
 }
 
+// addressesOf are the addresses inside a network that a table lets the
+// bots reach: a line each, of the host and the address.
+func addressesOf(table egressapi.Table) []string {
+	lines := []string{}
+	add := func(site string, addresses []string) {
+		host, _, _ := strings.Cut(site, ":")
+		for _, a := range addresses {
+			lines = append(lines, host+" "+a)
+		}
+	}
+	for _, s := range table.Secrets {
+		for _, host := range s.Hosts {
+			add(host, s.Addresses)
+		}
+	}
+	for _, w := range table.Workspaces {
+		for site, addresses := range w.InternalAddresses {
+			add(site, addresses)
+		}
+	}
+	slices.Sort(lines)
+	return slices.Compact(lines)
+}
+
 // pausedWord begins what a grant is of where it holds only from until on.
 func pausedWord(until time.Time) string {
 	return "paused " + until.UTC().Format(time.RFC3339) + " "
@@ -186,52 +215,53 @@ func unpaused(grant string) string {
 	return strings.Join([]string{at[0], at[1], at[4]}, " ")
 }
 
-// granted reads what the generation dir may grant: nothing where it was
-// given no table. known is false where that cannot be read.
-func granted(dir string) (grants []string, known bool) {
-	raw, err := os.ReadFile(filepath.Join(dir, grantedFile)) //nolint:gosec // a generation's folder
+// held reads the lines of file of the generation dir, grantedFile or
+// addressesFile: none where it was given no table. known is false where
+// they cannot be read.
+func held(dir, file string) (lines []string, known bool) {
+	raw, err := os.ReadFile(filepath.Join(dir, file)) //nolint:gosec // a generation's folder
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, true
 	}
-	if err != nil || json.Unmarshal(raw, &grants) != nil {
+	if err != nil || json.Unmarshal(raw, &lines) != nil {
 		return nil, false
 	}
-	return grants, true
+	return lines, true
 }
 
-func writeGranted(dir string, grants []string) error {
-	raw, err := json.Marshal(grants)
+func writeHeld(dir, file string, lines []string) error {
+	raw, err := json.Marshal(lines)
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, grantedFile), raw, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, file), raw, 0o600); err != nil {
 		return errorOf("write what the gateway grants", err)
 	}
 	return nil
 }
 
-// willGrant writes down that dir may grant these too, before its
+// willHold writes down that dir may hold these lines too, before its
 // gateway takes them: one that is cut off between the two is not taken
 // for a gateway that grants less.
-func willGrant(dir string, grants []string) error {
-	had, known := granted(dir)
+func willHold(dir, file string, lines []string) error {
+	had, known := held(dir, file)
 	if !known {
 		return nil // It counts as granting anything.
 	}
-	all := append(slices.Clone(had), grants...)
+	all := append(slices.Clone(had), lines...)
 	slices.Sort(all)
-	return writeGranted(dir, slices.Compact(all))
+	return writeHeld(dir, file, slices.Compact(all))
 }
 
-// endOthers ends each generation beside dir that grants something kept
-// does not hold: what was taken back from a bot is not left to it on a
-// connection that is still open.
-func endOthers(dir string, kept func(grant string) bool) error {
+// endOthers ends each generation beside dir that has a line in file
+// that kept does not hold: what was taken back from a bot is not left
+// to it on a connection that is still open.
+func endOthers(dir, file string, kept func(line string) bool) error {
 	if !generationName.MatchString(filepath.Base(dir)) {
 		return nil
 	}
 	for _, other := range generations(filepath.Dir(dir)) {
-		if other == dir || grantsOnly(other, kept) {
+		if other == dir || holdsOnly(other, file, kept) {
 			continue
 		}
 		if err := end(other); err != nil {
@@ -242,10 +272,10 @@ func endOthers(dir string, kept func(grant string) bool) error {
 	return nil
 }
 
-// grantsOnly says whether everything the generation dir may grant is
+// holdsOnly says whether every line of file of the generation dir is
 // kept. What cannot be read is not.
-func grantsOnly(dir string, kept func(grant string) bool) bool {
-	had, known := granted(dir)
+func holdsOnly(dir, file string, kept func(line string) bool) bool {
+	had, known := held(dir, file)
 	return known && !slices.ContainsFunc(had, func(g string) bool { return !kept(g) })
 }
 

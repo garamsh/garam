@@ -114,7 +114,7 @@ export function TryRules({
         action={
           create &&
           read.data?.mayCreate && (
-            <Button size="lg" onClick={create}>
+            <Button size="lg" className="px-3.5" onClick={create}>
               {t("rules.new")}
             </Button>
           )

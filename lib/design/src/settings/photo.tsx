@@ -10,7 +10,8 @@ import { createPortal } from "react-dom";
 
 import { useMedia } from "../hooks/use-media";
 import { cn } from "../lib/class-names";
-import { orgColor, orgInitial } from "../lib/org-color";
+import { orgColor } from "../lib/org-color";
+import { personInitials } from "../lib/person-initials";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,
@@ -103,16 +104,20 @@ export function ProfilePhoto({
   }
 
   const mark = url ? (
-    <img alt="" src={url} className="size-22 rounded-full object-cover" />
+    <img
+      alt=""
+      src={url}
+      className="size-22 rounded-full object-cover max-md:size-17"
+    />
   ) : (
     <span
       aria-hidden
       className={cn(
-        "grid size-22 place-items-center rounded-full text-2xl font-semibold",
+        "grid size-22 place-items-center rounded-full text-2xl font-semibold max-md:size-17 max-md:text-xl",
         orgColor(name),
       )}
     >
-      {orgInitial(name)}
+      {personInitials(name)}
     </span>
   );
   if (!photo) return <span className="shrink-0">{mark}</span>;

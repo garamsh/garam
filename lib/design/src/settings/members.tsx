@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
 import { cn } from "../lib/class-names";
+import { personInitials } from "../lib/person-initials";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import { Button } from "../ui/button";
 import {
@@ -58,16 +59,6 @@ export interface MemberRow {
 
 // The value of a filter that narrows nothing.
 export const ANY = "any";
-
-// A Korean name's first character; otherwise the first letters of two
-// words, or of the one word there is.
-function initials(name: string) {
-  const words = name.trim().split(/\s+/);
-  if (/^\p{Script=Hangul}/u.test(words[0])) return words[0][0];
-  return (
-    words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)
-  ).toUpperCase();
-}
 
 // The organization's people: looked through by name, narrowed by team
 // and role, each with their role and what may be done to them.
@@ -199,7 +190,7 @@ export function MembersSettings({
                 leading={
                   <Avatar aria-hidden className="size-8">
                     <AvatarFallback className="text-xs font-normal">
-                      {initials(one.name)}
+                      {personInitials(one.name)}
                     </AvatarFallback>
                   </Avatar>
                 }

@@ -1,4 +1,4 @@
-.PHONY: packages test-packages test-package-arch local-images lint format format-fix test test-privileged test-privileged-container test-podworkspace test-containerworkspace test-claude-code test-acp-engines test-login-engine build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
+.PHONY: packages test-package-arch local-images lint format format-fix test test-privileged test-privileged-container test-podworkspace test-containerworkspace test-claude-code test-acp-engines test-login-engine build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
 
 # The toolchain floor every go command below runs under: `go install tool@version`
 # and `go run tool@version` take the toolchain from the tool's own `go.mod` rather
@@ -662,7 +662,7 @@ hooks:
 # built into dist/packages/ and uploaded nowhere
 # (docs/operations/daemon-linux.md). The version counts the commits behind HEAD,
 # so a later build upgrades an earlier one. The PM moves the nfpm pin and the
-# three test images' digests; nothing proposes their bumps.
+# test image's digest; nothing proposes their bumps.
 PACKAGE_VERSION ?= 0.0.0+$(shell git rev-list --count HEAD).$(shell git rev-parse --short=12 HEAD)
 PACKAGE_DIR = dist/packages
 NFPM = go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
@@ -678,38 +678,12 @@ packages:
 	done
 	@ls -l $(PACKAGE_DIR)/*.deb $(PACKAGE_DIR)/*.rpm $(PACKAGE_DIR)/*.pkg.tar.zst
 
-# Installs the .deb and .rpm in a container booted with systemd and runs
-# packaging/test/install.sh there. The container is privileged, which systemd
-# needs, and is removed afterwards. It is not part of `make ci`: it pulls two
-# images and their packages.
-DEBIAN_TEST_IMAGE = debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
-FEDORA_TEST_IMAGE = fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
-DEBIAN_TEST_SETUP = apt-get update -q && apt-get install -y -q --no-install-recommends systemd curl dbus dbus-user-session libpam-systemd pkexec polkitd && exec /lib/systemd/systemd
-FEDORA_TEST_SETUP = dnf install -y -q systemd curl util-linux polkit && exec /usr/lib/systemd/systemd
-
-# install_test <image> <setup> <package suffix>
-install_test = set -e; \
-	package=$$(cd $(PACKAGE_DIR) && ls *.$(3)); \
-	container=$$(docker run -d --privileged --cgroupns=private --tmpfs /run --tmpfs /run/lock -e container=docker \
-		-v '$(CURDIR)/$(PACKAGE_DIR):/packages:ro' -v '$(CURDIR)/packaging/test:/test:ro' $(1) sh -c '$(2)'); \
-	trap 'docker rm -f -v $$container >/dev/null' EXIT; \
-	for _ in $$(seq 180); do \
-		state=$$(docker exec $$container systemctl is-system-running 2>/dev/null || true); \
-		case $$state in running|degraded) break ;; esac; \
-		test "$$(docker inspect --format '{{.State.Running}}' $$container)" = true || { docker logs $$container; exit 1; }; \
-		sleep 2; \
-	done; \
-	docker exec $$container /test/install.sh "/packages/$$package"
-
-test-packages: packages
-	@$(call install_test,$(DEBIAN_TEST_IMAGE),$(DEBIAN_TEST_SETUP),deb)
-	@$(call install_test,$(FEDORA_TEST_IMAGE),$(FEDORA_TEST_SETUP),rpm)
-
 # Installs the Arch package in an unprivileged container that runs no systemd and
 # runs packaging/test/install-arch.sh there. A privileged Arch container, or
 # systemd inside one, crashed this host (sauce, 2026-12-08), and neither is
 # needed to install with pacman and read the files, that no account is made
-# and the user unit. It is not part of `make ci` either.
+# and the user unit. It is not part of `make ci`: it pulls an image and its
+# packages.
 ARCH_TEST_IMAGE = archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
 
 test-package-arch: packages

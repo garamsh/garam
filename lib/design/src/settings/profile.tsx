@@ -15,6 +15,7 @@ import {
   SHOWN,
 } from "./frame";
 import { NameForm, useNameDraft } from "./name-row";
+import { ProfilePhoto, type ProfilePhotoPort } from "./photo";
 import { PROFILE_BUTTON, ProfileBlock, ProfileLine } from "./profile-parts";
 
 export type ProfileAccount =
@@ -28,6 +29,8 @@ export type ProfileAccount =
       signedIn: true;
       name?: string;
       rename?: (name: string) => Promise<void>;
+      // The person's picture, where the app keeps one.
+      photo?: ProfilePhotoPort;
       // The organizations the person is in.
       organizations?: readonly { id: string; name: string }[];
       signOut: () => void;
@@ -123,60 +126,56 @@ type SignedIn = Extract<ProfileAccount, { signedIn: true }>;
 // The person's mark, name and organizations.
 function Identity({ account }: { account: SignedIn }) {
   const { t } = useEnv();
-  const { name, rename, organizations } = account;
+  const { name, rename, organizations, photo } = account;
+  const [notice, setNotice] = useState<HTMLElement | null>(null);
   const { draft, setDraft, saving, failure, save, close } = useNameDraft(
     name,
     rename,
   );
   return (
-    <div
-      data-setting="name"
-      tabIndex={-1}
-      className={cn(
-        "flex flex-wrap items-center gap-x-5.5 gap-y-3 pb-7",
-        SHOWN,
-      )}
-    >
-      <span
-        aria-hidden
+    <>
+      <div ref={setNotice} />
+      <div
+        data-setting="name"
+        tabIndex={-1}
         className={cn(
-          "grid size-22 shrink-0 place-items-center rounded-full text-2xl font-semibold",
-          orgColor(name ?? ""),
+          "flex flex-wrap items-center gap-x-5.5 gap-y-3 pb-7",
+          SHOWN,
         )}
       >
-        {orgInitial(name ?? "")}
-      </span>
-      <div className="min-w-0 flex-1 basis-48">
-        {draft !== undefined ? (
-          <NameForm
-            label={t("prefs.name")}
-            draft={draft}
-            setDraft={setDraft}
-            saving={saving}
-            save={save}
-            close={close}
-          />
-        ) : (
-          <h2 className="text-xl font-[650] break-words">
-            {name ?? t("prefs.nameUnreadable")}
-          </h2>
+        <ProfilePhoto name={name ?? ""} photo={photo} notice={notice} />
+        <div className="min-w-0 flex-1 basis-48">
+          {draft !== undefined ? (
+            <NameForm
+              label={t("prefs.name")}
+              draft={draft}
+              setDraft={setDraft}
+              saving={saving}
+              save={save}
+              close={close}
+            />
+          ) : (
+            <h2 className="text-xl font-[650] break-words">
+              {name ?? t("prefs.nameUnreadable")}
+            </h2>
+          )}
+          {organizations?.length ? (
+            <p className="text-sm text-muted-foreground">
+              {organizations.map((org) => org.name).join(", ")}
+            </p>
+          ) : null}
+          {failure && <SettingsFailure>{failure}</SettingsFailure>}
+        </div>
+        {draft === undefined && rename && name !== undefined && (
+          <SettingsButton
+            className={PROFILE_BUTTON}
+            onClick={() => setDraft(name)}
+          >
+            {t("prefs.rename")}
+          </SettingsButton>
         )}
-        {organizations?.length ? (
-          <p className="text-sm text-muted-foreground">
-            {organizations.map((org) => org.name).join(", ")}
-          </p>
-        ) : null}
-        {failure && <SettingsFailure>{failure}</SettingsFailure>}
       </div>
-      {draft === undefined && rename && name !== undefined && (
-        <SettingsButton
-          className={PROFILE_BUTTON}
-          onClick={() => setDraft(name)}
-        >
-          {t("prefs.rename")}
-        </SettingsButton>
-      )}
-    </div>
+    </>
   );
 }
 

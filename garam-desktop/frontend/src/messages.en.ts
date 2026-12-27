@@ -128,6 +128,7 @@ export const en = {
   "aiAccounts.openRecords": "Open the records that could not be moved",
   "aiAccounts.openRecordsFailed": "Could not open the folder.",
   "transcript.notBegun": "Not started",
+  "transcript.noSandbox": "Stopped, since it runs without isolation",
   "transcript.automationOnLogin":
     "Stopped: the bot runs on a login now, and an automation needs an API key",
   "transcript.signInLost": "The login was lost, so this stopped",

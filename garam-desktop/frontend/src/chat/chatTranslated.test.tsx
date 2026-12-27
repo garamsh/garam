@@ -166,12 +166,21 @@ test("words from another device that did not begin say so", () => {
           task: "failed",
           reason: "notBegun",
         } as never,
+        {
+          id: "2",
+          sender: "me",
+          recipient: "b",
+          body: "hi",
+          task: "failed",
+          reason: "noSandbox",
+        } as never,
       ]}
       left="b"
       names={(id) => (id === "b" ? "Ada" : "나")}
     />,
   );
   expect(container.textContent).toContain("시작하지 않음");
+  expect(container.textContent).toContain("격리 없이 실행되어 멈췄습니다");
 });
 
 test("a request for a grant is in Korean", () => {

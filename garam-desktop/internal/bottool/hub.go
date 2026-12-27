@@ -219,15 +219,27 @@ func (m messagesAs) TeamMail(ctx context.Context) ([]hubtool.Mail, bool, error) 
 func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 	all, err := m.service.messages.Inbox(ctx, m.call.Bot)
 	out := make([]hubtool.Mail, 0, len(all))
-	given, outside := m.gives(), false
+	given, marks := m.gives(), message.Marks(0)
 	for _, one := range all {
 		// A registered bot's mail is all garam-server's. The list of
 		// another's inbox withholds what is marked, and read_mail gives it.
 		body := one.Body
-		if !m.limited && one.Marks.Outside() && m.call.Name != hubtool.ReadMail {
-			body = hidden
-		} else {
-			outside = outside || (m.limited || one.Marks.Outside()) && given(one)
+		switch {
+		case !given(one):
+			// The answer leaves it out.
+			body = ""
+		case m.limited:
+			marks |= one.Marks | message.MarkOutside
+		case m.call.Name == hubtool.ReadMail:
+			marks |= one.Marks
+		default:
+			instead, err := m.service.stands(ctx, m.call, one.Marks)
+			if err != nil {
+				return nil, err
+			}
+			if instead != "" {
+				body = instead
+			}
 		}
 		out = append(out, hubtool.Mail{
 			ID: one.ID, From: one.Sender, Group: one.Group, ReplyTo: one.RepliedTo, Standing: string(one.Standing),
@@ -238,7 +250,7 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 	if err != nil {
 		return out, err
 	}
-	return out, m.service.took(ctx, m.call, outside)
+	return out, m.service.tookMarked(ctx, m.call, marks)
 }
 
 // gives says of each mail of the inbox whether the call answers with
@@ -359,11 +371,11 @@ func (a coworkAs) listed(
 // withheld is n as a list answers it: without its words where it is
 // marked.
 func (a coworkAs) withheld(ctx context.Context, n hubtool.Node) (hubtool.Node, error) {
-	marked, err := a.service.withheld(ctx, n.ID)
-	if err != nil || !marked {
+	instead, err := a.service.withheld(ctx, a.call, n.ID)
+	if err != nil || instead == "" {
 		return n, err
 	}
-	return hubtool.Node{ID: n.ID, Type: n.Type, Name: hidden, Version: n.Version, ChangedAt: n.ChangedAt}, nil
+	return hubtool.Node{ID: n.ID, Type: n.Type, Name: instead, Version: n.Version, ChangedAt: n.ChangedAt}, nil
 }
 
 // gaveNode marks the turn by the node it was answered with, which is

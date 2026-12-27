@@ -230,6 +230,21 @@ func TestGive_AsksForASuggestionOnlyOfADaemonThatHasOne(t *testing.T) {
 	}
 }
 
+// A daemon before the release would take the message and run it with no
+// sandbox.
+func TestGive_GivesATaskForASandboxAloneToNoDaemonThatCannotKeepIt(t *testing.T) {
+	alone := message.Given{Content: "hello", SandboxOnly: true}
+	d := startDaemon(t, "0.53.0")
+	require.NoError(t, daemon.New(place.New(nil)).Give(t.Context(), "ann", "m1", alone))
+	assert.Equal(t, []v1alpha1.NewMessage{{Content: "hello", SandboxOnly: true}}, d.given())
+
+	d = startDaemon(t, "0.52.0")
+	bots := daemon.New(place.New(nil))
+	require.ErrorIs(t, bots.Give(t.Context(), "ann", "m1", alone), message.ErrNoSandboxOnly)
+	assert.Empty(t, d.given())
+	require.NoError(t, bots.Give(t.Context(), "ann", "m2", message.Given{Content: "hello"}))
+}
+
 func TestGive_NamesTheConversationOnlyToADaemonThatContinuesOne(t *testing.T) {
 	for release, continues := range map[string]bool{"0.46.0": true, "0.45.0": false} {
 		d := startDaemon(t, release)

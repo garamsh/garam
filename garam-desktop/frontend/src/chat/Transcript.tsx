@@ -227,6 +227,11 @@ export function Transcript({
               {t("transcript.notBegun")}
             </span>
           )}
+          {entry.task === "failed" && entry.reason === "noSandbox" && (
+            <span className="text-xs text-muted-foreground">
+              {t("transcript.noSandbox")}
+            </span>
+          )}
           {wait && (
             <span className="text-xs text-muted-foreground">
               {wait === "transcript.usageLimit" && limitEnds

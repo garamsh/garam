@@ -33,6 +33,15 @@ type Marks uint32
 // server carried it, or what sent it was marked.
 const MarkOutside Marks = 1 << 0
 
+// MarkAway says the message began away from this PC: another of the
+// owner's devices sent it, or what sent it was marked (ADR-0457 decision
+// 22). It holds back nothing but a bot that those devices may not know
+// of.
+const MarkAway Marks = 1 << 1
+
+// Away says whether MarkAway is among m.
+func (m Marks) Away() bool { return m&MarkAway != 0 }
+
 // Outside says whether MarkOutside is among m. What holds a message
 // back or asks the owner is asked of that reason, never of m being
 // empty: a set may hold reasons that hold back nothing.
@@ -401,6 +410,9 @@ const (
 	// the owner's asked for it, and the bot is one that those may not have
 	// at work now. The hub names it, and no daemon.
 	ReasonNotBegun = "notBegun"
+	// ReasonNoSandbox is such a task that the daemon ended, as the bot's
+	// workspace has no sandbox now. It may have begun before.
+	ReasonNoSandbox = "noSandbox"
 )
 
 // EventKind says what happened in a conversation besides a message.
@@ -502,6 +514,10 @@ var (
 	// without a name or one on a message that is not the owner's chat.
 	ErrFiles = errorx.New(errorx.KindInvalidArgument,
 		"a chat carries up to 10 named files, each up to 10 MiB and all up to 25 MiB")
+	// ErrNoSandboxOnly is a task for a sandbox alone and a daemon that
+	// cannot be told so, which is given none.
+	ErrNoSandboxOnly = errorx.New(errorx.KindFailedPrecondition,
+		"the bots' daemon is too old to keep the task in a sandbox")
 	// ErrFilesUnsupported is a message with files for a daemon older than
 	// the release that takes them; the message is not given, and the
 	// person updates the daemon or sends it without the files.

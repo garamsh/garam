@@ -309,11 +309,25 @@ The app around them is [desktop-app.md](./desktop-app.md).
     the bot has left are the same, since developer mode is fixed for a
     run. Where they are not, what is not known to be of the new run
     stays here, and so does all from before remote use was turned on.
-  - **A task that began on another device is looked at once more** as
-    the hub is to give it to a bot, through another bot too. Where the
-    bot is not shown by then it is not given, and the chat says that it
-    was not started. `message.WithHeld` asks and `BegunAwayHeld` in
-    `internal/app/` answers.
+  - **What began on another device bears a mark,** `message.MarkAway`,
+    a bit beside "began outside" that every way of that mark carries: a
+    message, a result, a letter and the wake by it, and what a turn
+    writes in the Cowork, a document or its memory. The words of a
+    device are given it as they are written into the chat, and it holds
+    back nothing for a bot that the devices are shown.
+    - **A task with the mark is looked at once more** as the hub is to
+      give it to a bot. Where the bot is not shown by then it is not
+      given, and the chat says that it was not started. `KeptHere` in
+      `internal/app/` answers, by the rule of what is shown.
+    - **The daemon holds it from there on.** It is given such a task as
+      one for a sandbox alone, and ends it where the bot's workspace has
+      none as the task is to run, also after it started anew in
+      developer mode (interface 12's MSG-17). The chat says so. An older
+      daemon, which cannot be told that, is given no such task.
+    - **A list gives an item with the mark, and marks the turn,** as
+      reading it does. A bot that is not shown is given none of it in
+      any turn: a list says that it is hidden, and a read and a write of
+      it fail.
   - **What waits ends with what it came through:** once the device was
     removed, the browser is served no more, remote use is off or this PC
     is another device, it does not begin and its text is deleted. The
@@ -1058,8 +1072,9 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   - Built of it: the mark on a message. The core sets it in
     `messages.marks`, a bit for each reason, on a webhook's request, on
     what the message server carried and on all a marked task sends; a
-    card's press and sending again keep it. Only whether a wake chain
-    began outside reads it yet.
+    card's press and sending again keep it. Whether a wake chain began
+    outside reads it. What began on another of the owner's devices has a
+    bit of its own and is no outside content.
   - A hub tool that gives a turn outside content marks the turn, in
     `tasks.marks`, before it answers: a marked item read by its ID,
     what garam-server or an organization's Cowork answers, a comment on

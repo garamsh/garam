@@ -5,9 +5,11 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -36,10 +38,54 @@ func (f trustFile) Publish(_ context.Context, bundle []byte) error {
 	return os.Rename(next, string(f))
 }
 
-// connectorAt serves a connector at address, its pins in stores, and answers what stops it.
-func connectorAt(t *testing.T, address, namespace string, bots applied, trust trustFile, stores keypins.Stores) (string, func()) {
+// front is the address the bot's process keeps over a restart. It is listened at for the whole test, so
+// nothing else takes it while no connector runs, and it joins each connection to the connector behind it.
+type front struct {
+	listener net.Listener
+	behind   atomic.Pointer[string]
+}
+
+func newFront(t *testing.T) *front {
 	t.Helper()
-	listener, err := net.Listen("tcp", address)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = listener.Close() })
+	f := &front{listener: listener}
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go f.join(conn)
+		}
+	}()
+	return f
+}
+
+// join closes conn where no connector runs, as a port nothing listens at refuses it.
+func (f *front) join(conn net.Conn) {
+	defer func() { _ = conn.Close() }()
+	behind := f.behind.Load()
+	if behind == nil {
+		return
+	}
+	connector, err := net.Dial("tcp", *behind)
+	if err != nil {
+		return
+	}
+	defer func() { _ = connector.Close() }()
+	go func() {
+		_, _ = io.Copy(connector, conn)
+		_ = connector.Close()
+	}()
+	_, _ = io.Copy(conn, connector)
+}
+
+// connector serves a connector behind the front, its pins in stores, and answers what stops it.
+func (f *front) connector(t *testing.T, namespace string, bots applied, trust trustFile, stores keypins.Stores) func() {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	service := &service{}
 	tokens := bottoken.NewService(bottoken.Config{
@@ -51,11 +97,13 @@ func connectorAt(t *testing.T, address, namespace string, bots applied, trust tr
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- tokens.Serve(ctx, listener) }()
-	stop := func() {
+	behind := listener.Addr().String()
+	f.behind.Store(&behind)
+	return func() {
+		f.behind.Store(nil)
 		cancel()
 		require.NoError(t, <-done)
 	}
-	return listener.Addr().String(), stop
 }
 
 // A bot's process whose token garam refused while the connector was down has one again within a minute of
@@ -91,7 +139,8 @@ func TestService_ABotHasATokenWithinAMinuteOfTheConnectorsRestart(t *testing.T) 
 			}
 			dir := t.TempDir()
 			trust := trustFile(filepath.Join(dir, "ca.crt"))
-			address, stop := connectorAt(t, "127.0.0.1:0", namespace, bots, trust, stores())
+			front := newFront(t)
+			stop := front.connector(t, namespace, bots, trust, stores())
 			// The trust is published just before the connector answers.
 			published := func() {
 				require.Eventually(t, func() bool {
@@ -111,7 +160,7 @@ func TestService_ABotHasATokenWithinAMinuteOfTheConnectorsRestart(t *testing.T) 
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			state := "running"
-			_, port, err := net.SplitHostPort(address)
+			_, port, err := net.SplitHostPort(front.listener.Addr().String())
 			require.NoError(t, err)
 			// wait stands for the process's waits: it moves the test's time on by each and does what falls in it.
 			source, err = bot.NewTokenSource("https://localhost:"+port, string(trust), credentialFile, key, time.Now,
@@ -128,7 +177,7 @@ func TestService_ABotHasATokenWithinAMinuteOfTheConnectorsRestart(t *testing.T) 
 					case "down":
 						if waited += d; waited >= test.down {
 							require.NoError(t, os.Remove(string(trust)))
-							_, stop = connectorAt(t, address, namespace, bots, trust, stores())
+							stop = front.connector(t, namespace, bots, trust, stores())
 							published()
 							state, upAt = "up", test.down
 						}

@@ -4,8 +4,10 @@ library;
 
 import 'bot_look.dart';
 import 'chat.dart';
+import 'home.dart';
 
 export 'chat.dart';
+export 'home.dart';
 
 abstract interface class HostPort {
   /// The chats of the owner's bots, the latest first, and again each time
@@ -25,6 +27,23 @@ abstract interface class HostPort {
 
   /// Sends again words that were not delivered.
   Future<void> sendAgain(String chatId, String wordsId);
+
+  /// What waits and what is being done, and again each time it changes.
+  Stream<Home> watchHome();
+
+  /// Answers the card that showed [digest] with the button [pick]. It
+  /// completes once this phone holds the answer.
+  Future<void> answer(String cardId, String digest, String pick);
+
+  /// Takes back an answer a PC that is off has not received.
+  Future<void> takeBackAnswer(String cardId);
+
+  /// Asks the PC for the whole of what a `send` card would send. It
+  /// works only while the PC is on.
+  Future<SendValue> openSend(String cardId);
+
+  /// Approves or refuses what [value] showed. Nothing is held for later.
+  Future<void> answerSend(SendValue value, SendButton button);
 }
 
 sealed class ChatList {

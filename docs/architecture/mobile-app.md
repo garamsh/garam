@@ -5,9 +5,9 @@ is for and what a viewer may do are in
 [remote-devices.md](./remote-devices.md).
 
 **Built in part, and released to nobody.** The app opens, shows its
-bottom menu of Home, Chat and Cowork, draws the list of chats and one
-chat, and takes words written there. It links to no PC, and says so on
-each screen.
+bottom menu of Home, Chat and Cowork, draws what waits for the owner,
+the list of chats and one chat, and takes answers and words written
+there. It links to no PC, and says so on each screen.
 
 ## Current decisions
 
@@ -24,6 +24,10 @@ each screen.
   it names shows its description.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
+- **Home is drawn from each PC's latest view** and its waiting entries
+  (`specs/remote-devices`). A card offers its buttons only where this
+  phone may answer it. A `send` is read whole from the PC before a
+  button is offered, and nothing of it is held for a PC that is off.
 - **A release holds nothing of `demo/`.** `test/` walks what
   `lib/main.dart` reaches, and `make check-android` searches the built
   release.

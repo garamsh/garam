@@ -183,23 +183,21 @@ Each is added on what is met, and none changes the above.
 - A build over 3 GiB fails until the bot asks for it to be big.
 - A command may wait, or be refused, on a PC that is short of memory
   for other reasons than bots.
-- A build sees every core while it has two, so it may start more jobs
-  than it can feed.
+- A build sees every core while it has two, and may start too many jobs.
 - **Disk is not bounded:** a user manager is not given `io` by default.
 
 ## Signs the decision was wrong
 
-- Bots ask for `garam-big` as a habit.
-- Commands are refused for room in ordinary use.
+- Bots ask for `garam-big` as a habit, or commands are refused for room
+  in ordinary use.
 - The PC stutters with the limits on.
 
 ## Options considered
 
 - **One limit for a bot's unit.** The kernel then picks among engine and
   build by size, and the conversation has no bound of its own.
-- **A queue the bot calls for large work.** It misses what runs in the
-  conversation, which is where an unbounded build runs.
-- **A scope of the user manager for each command.** A sandbox reaches no
-  bus, and the runner already holds the unit.
-- **A shared group for all commands of a bot.** One limit for three
-  builds at once ends one of them by another's growth.
+- **A queue the bot calls for large work.** It misses a build run in the
+  conversation.
+- **A scope for each command.** A sandbox reaches no bus.
+- **One group for all of a bot's commands.** One command's growth would
+  end another.

@@ -1,7 +1,10 @@
 # ADR 0447: An owner talks with the bots of their PC from their other devices through garam, which carries only what the devices sealed for each other
 
-> Status: proposed, not built; supersedes nothing: ADR-0323 stands, and
-> a personal bot still runs on its owner's PC alone
+> Status: proposed, not built; supersedes in part, once accepted,
+> [ADR-0417](./0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
+> decision 10: a work's name was the one word to leave the PC, and is
+> now sealed for the owner's devices and not told to garam while remote
+> use is on
 > Date: 2026-12-27
 
 A draft for the owner's decision. §Open questions holds what is not
@@ -51,6 +54,9 @@ read at d3d7c2b309a52114cd0c7d74d9d41fdc22f29373.
   `listMySessions` and `revokeMySession` list and end sessions. garam
   issues those sessions, so a session alone proves nothing to a device
   that does not take garam's word.
+- **A bot still runs on its owner's PC alone**
+  ([ADR-0323](./0323-a-personal-bot-runs-only-on-its-owners-pc-and-servers-and-clusters-hold-an-organizations-things-alone.md)).
+  This record moves words and no bot.
 - **A question of a bot is a card** whose press names a digest of what
   was shown, and whose first answer stands on a second device
   ([ADR-0432](./0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
@@ -65,77 +71,150 @@ the chat, checks each request and does it.
 
 1. **Remote use is off until the owner turns it on, at the PC itself.**
    No viewer and no answer of garam turns it on.
-2. **A device has two key pairs that it makes itself.** An identity key
-   (ECDSA P-256) signs. A receiving key (X25519) is what others seal to.
-   The identity key is kept in the Secure Enclave or the Android
-   Keystore on a phone and in the keyring on a PC. It is not the
-   session's key, so signing in again does not make a new device.
-3. **The devices are a signed list and not garam's rows.** Each entry
-   adds or removes one device, names the hash of the entry before it and
-   is signed by the identity key of a device the list holds. The first
-   entry is signed by the first device itself. garam stores and hands
-   out the list. A device follows only entries that go on from the last
-   it has seen, and keeps that place across restarts.
-4. **garam alone can therefore approve nothing.** An entry it writes has
-   no signature of a listed device. A list it makes from nothing does
-   not go on from the one a device holds, and is refused. An older list
-   is refused for the same reason. A session garam makes gives a caller
-   the sealed bytes and no key.
-5. **A new device is approved on one in use, after the person's unlock**
-   there (fingerprint, face or the system's password), in one of two
-   ways:
+2. **A device has three key pairs that it makes itself:**
+
+   | Key | For | Used |
+   |---|---|---|
+   | Identity, ECDSA P-256 | signs envelopes, receipts and key documents | in the background too |
+   | Approval, ECDSA P-256 | signs an entry of the list and the approval of a `send` card, and nothing else | only as the person unlocks it, each time |
+   | Receiving, X25519 | what others seal to | changed weekly (§2.6) |
+
+   None is the session's key, so signing in again makes no new device,
+   and none goes into a backup.
+3. **What holds the approval key to its rule differs by device**, and
+   the app says so:
+   - **iPhone:** the first two keys are in the Secure Enclave, which
+     holds P-256 keys alone. The approval key is made with
+     `userPresence`, so the system asks for the face, the finger or the
+     passcode at each use. The others are readable after the first
+     unlock since the restart, for work in the background.
+   - **Android:** both are in the Android Keystore, in secure hardware
+     where the phone has it. The approval key asks for the person at
+     each use (`setUserAuthenticationParameters` with 0 seconds, which
+     takes the screen lock's code too from Android 11 on). Taking the
+     screen lock away destroys it, and the phone is approved anew.
+   - **A PC is weaker.** Its keys are in the keyring. garam asks for the
+     system's password before it uses the approval key, but the keyring
+     itself does not: a program that runs as the person could use it. It
+     could read the chats on that PC as well. The list shows which
+     device approved which, and an approval made on a PC proves less.
+4. **The devices are a signed list and not garam's rows.** An entry adds
+   or removes one device. It names the hash of the entry before it and
+   is signed by the approval key of a listed device. An entry that adds
+   one holds its identity and approval keys, its first key document, its
+   name, its kind, its suites and its **role**: host, viewer or both.
+   The first entry is signed by the first device itself. garam stores
+   and hands out the list. A device follows only entries that go on from
+   the last it has seen, and keeps that place across restarts.
+5. **A role is signed and binds.** A viewer takes chats, receipts and
+   answers from a host alone, and a host takes requests from a viewer
+   alone. So a phone cannot pose as the PC. A role changes only by a new
+   approval.
+6. **A receiving key is vouched for by its device.** It comes in a key
+   document: the device, the suite, the key's number, a sequence that
+   only rises and the time, signed by the identity key. Others refuse a
+   document with a lower sequence than the last they took, and one with
+   the same sequence and other bytes. An envelope names the key's
+   number. A garam that hands out a key of its own is refused, and one
+   that hands out an old key gets an envelope the recipient answers with
+   its newest document, to which the sender seals again.
+7. **garam alone can therefore approve nothing and read nothing.** An
+   entry it writes has no signature of a listed device. A list it makes
+   from nothing does not go on from the one a device holds, and an older
+   one is behind it; both are refused. A session garam makes gives a
+   caller the sealed bytes and no key.
+8. **An approval begins in Settings of a device in use**, never from a
+   notice, a link or the phone's camera app. It lasts two minutes and
+   works once. **Both sides check each other**, in one of two ways:
    - **By QR, where one of the two has a camera.** The device that shows
-     the code puts in it the hash of its keys and a fresh 256-bit
-     secret, which garam never sees. The other checks the keys garam
-     carried against the hash, and proves its own keys and the list's
-     latest hash with an HMAC under that secret. One scan so proves both
-     sides.
-   - **By a number of six digits, between two PCs.** The new device
-     first sends a hash of its keys and a random value, then the old one
-     sends its own, and only then does the new one show what it hashed.
-     Both work the number out from all of it. The new device shows it
-     and the person types it on the old one, which refuses any other.
-     This is the commitment of ZRTP (RFC 6189) and of Matrix's
-     `m.sas.v1`: something in between has one guess in a million and
-     every guess is a refused approval that the person sees. Five
-     refusals in an hour end approvals for that hour.
-   - What the person confirms is one thing: that the device in their
-     hand is the one being added. The screen says its name, its kind and
-     that it will read every chat of the PCs, and has no "always allow".
-6. **Every device tells of a new one**, by a notice that does not go
-   away by itself, with a button that removes it.
-7. **With every device lost, the list starts anew.** After signing in, a
-   person may begin a new list, which every host of the old one ignores
-   until its owner adds the host again at that PC. Nothing waiting at
-   garam can be opened, and it is deleted. The chats are on the PC, so
-   what is lost with a PC is what is lost today. Where one device is
-   left, it approves the next. There is no recovery code.
+     the code puts in it a fresh 256-bit secret, which garam never sees,
+     and the hash of its keys, name, kind and role. The other checks
+     what garam carried against that hash, and answers with its own of
+     these and an HMAC over all of it under the secret. The one in use
+     adds the list's latest hash to its part. So the one that scans
+     knows whose code it was, and the one that shows knows who scanned.
+   - **By two numbers of six digits, between two PCs.** The new device
+     sends a hash of its keys, name, kind, role and a random value. The
+     old one sends its own of these and the list's latest hash. Only
+     then does the new one show what it hashed. Both work two numbers
+     out from all of it. The new device shows the first, and the person
+     types it on the old one. The old one then shows the second, and the
+     person types it on the new one. Each refuses any other number.
+9. **The new device takes only the list that it checked.** It must go on
+   from the hash it was told, and the entry that adds it must be signed
+   by the approval key it checked in that same approval. A garam that
+   plays the old device to it is refused there.
+10. **What this rests on.** The hash sent first is the commitment of
+    ZRTP (RFC 6189): something in between has one guess in a million on
+    each side, and a wrong one ends the approval. Five in an hour end
+    approvals for that hour, counted by the device itself. It is not
+    Matrix's `m.sas.v1`, in which each person compares what both devices
+    show and says that it matches. Here each number is typed, since a
+    press of "It matches" can be made without looking.
+11. **The person then confirms on both.** On the device in use it takes
+    the approval key. The screen names the new device, its kind and its
+    role, and says that it will read every chat of the PCs and that
+    nobody else asks for this. The new one names the device it is about
+    to follow. There is no "always allow". That is what stands against a
+    stranger who has the owner scan the stranger's code, or who
+    photographs the owner's.
+12. **Every device tells of a new one**, by a notice that does not go
+    away by itself, with a button that removes it.
+13. **With every device lost, the list starts anew.** After signing in,
+    a person begins a new list on a new device.
+    - **A PC is added to it by the approval above**, both ways, once it
+      was begun in that PC's Settings too, after the system's password.
+      The PC then leaves its old list.
+    - **The PC never asks first.** Word from garam that there is a new
+      list opens no window, no notice and no button there. Settings
+      shows which list the PC follows and when each of its devices was
+      heard.
+    - What waited at garam cannot be opened, and is deleted. The chats
+      are on the PC, so what is lost with a PC is what is lost today.
+      Where one device is left, it approves the next. There is no
+      recovery code.
 
 ### 2. Removing a device
 
-1. **Any listed device, or the PC, removes another** with an entry in
-   the list, after the unlock. garam then also ends that device's
-   session, closes its stream at once and deletes what waits for it.
+1. **Any listed device, or the PC, removes another** with an entry
+   signed by its approval key. garam then also ends that device's
+   session, closes its stream at once, ends its other tokens, the
+   notification extension's among them (§7.4), and deletes what waits
+   for it.
 2. **The host stops by itself.** From the entry on it opens nothing from
    the device and seals nothing to it, whatever garam goes on doing. No
    key is shared by the devices, so none has to change.
 3. **Removed is shown only as the host says so.** The host answers with
    a sealed receipt of the entry. Until it comes the screen says "Not
    confirmed by <PC> yet" and that turning remote use off at that PC
-   works without garam. So a garam that hides a removal is seen by the
-   person who made it.
-4. **A hidden removal does not last.** Every envelope carries the hash
-   of the newest entry its sender knows. A host that sees one it was not
-   given stops all remote use and says why, until it has the entries.
-   Two lists that part from each other stop it for good, and the owner
-   chooses at the PC.
+   works without garam.
+4. **A removal that garam hides is noticed only where another word gets
+   through.** Every envelope carries the hash of the newest entry its
+   sender knows. A host that sees one it was not given stops all remote
+   use and says why, until it has the entries. A garam that holds back
+   the removal and every envelope of the devices that know of it keeps
+   the host in the dark for as long as it does so. What tells the person
+   is the missing receipt, and what helps is the switch at the PC.
 5. **What the device had received stays readable to whoever opens it.**
    The app deletes its copy when it learns of its removal. A device that
    is never on again does not, and the screen says that.
-6. **A receiving key lasts a week**, and its private half is destroyed a
-   week after its successor, when nothing sealed to it can wait any
-   more. A stolen device's keys open nothing older that somebody
-   recorded. The chats kept on it are another matter (§6).
+6. **A receiving key is changed weekly by a device that is on.** The
+   device first takes what waits, then tells its new key, and destroys
+   the old private half 8 days later. So whoever steals a device's keys
+   and has recorded its envelopes opens those of about the last two
+   weeks, and of the time the device was off beyond that. The chats kept
+   on it are another matter (§6).
+7. **Two changes at once are put in order by garam and by the hash.**
+   garam takes an entry only where it names the newest one. The device
+   that comes second reads and checks the new entries, shows the person
+   what changed and signs again, with a new unlock. An entry of a device
+   that was removed meanwhile is void. Two devices that remove each
+   other leave the first entry standing. Two lists that part from each
+   other can only come from garam or from a copied key: a host that sees
+   them stops all remote use for good, and the owner chooses at the PC.
+8. **A device that starts reads the list first**, then the key documents
+   and only then the envelopes. It opens none before it has checked the
+   entries it was given.
 
 ### 3. Sealing between devices
 
@@ -143,24 +222,33 @@ the chat, checks each request and does it.
    identity key signs it.** The suite is DHKEM(X25519, HKDF-SHA256),
    HKDF-SHA256 and ChaCha20-Poly1305. An envelope for three devices is
    three envelopes.
-2. **The signature covers all of it**: the version, the account, the
-   sender, the recipient, the sender's list hash, a counter for the
-   pair, the time, the encapsulated key and the ciphertext, as the bytes
-   that were sent. The same fields are HPKE's `info`. The recipient
-   checks the list, the signature and the counter before it opens
-   anything.
-3. **One way for everything.** A word that waits a day and a step that
+2. **An envelope is a head and a body.** The head holds the version, the
+   account, the sender, the recipient and the number of its key, the
+   sender's list hash, the kind and its counter, the time, the end, the
+   encapsulated key and the hash of the ciphertext. The signature is
+   over the head, as the bytes that were sent. The head without its last
+   two fields is HPKE's `info`. The recipient checks the list, the
+   signature and the counter before it opens anything.
+3. **Every signature says what it is for.** An entry of the list, a key
+   document, an envelope, a step of an approval and the approval of a
+   `send` card each begin with a text of their own, the version in it.
+   What was signed as one is refused as another.
+4. **One way for everything.** A word that waits a day and a step that
    is shown at once are the same envelope, so there is one format to
    review and test, and no session to set up or resume.
-4. **What is ours is small and is reviewed from outside.** The
+5. **Times are the sender's, so they have a tolerance** of 5 minutes. A
+   host and a viewer that are both connected compare their clocks. Where
+   they are further apart, both say that a clock is wrong, and what ends
+   within minutes is refused. garam's clock is not asked.
+6. **What is ours is small and is reviewed from outside.** The
    primitives and HPKE come from the platforms' libraries. The list, the
-   approval, the envelope's fields and the key's weekly change are
-   composed here. An outside cryptographer reviews them before the first
-   release that carries them, and the test vectors every client is held
-   to are published with the format.
-5. **The suite has a number, in the device's entry.** The hybrid with
-   ML-KEM-768 (X-Wing) becomes a second number once each client's
-   library has it (§The protocols compared).
+   key document, the approval and the envelope's head are composed here.
+   An outside cryptographer reviews them before the first release that
+   carries them, and the test vectors every client is held to are
+   published with the format.
+7. **The suite has a number, in the device's entry and its key
+   documents.** The hybrid with ML-KEM-768 (X-Wing) becomes a second
+   number once each client's library has it (§The protocols compared).
 
 ### 4. The way through garam
 
@@ -173,32 +261,47 @@ the chat, checks each request and does it.
    process that holds the recipient's stream reads the row and sends it.
    Any process may take either call, so two Pods or ten make no
    difference, and one that stops loses nothing.
-3. **Two kinds.** A `kept` envelope stays until the recipient's receipt
-   or its end (§5). A `live` one, for steps and for what changed, is
-   deleted as it is sent or after a minute, and may be dropped.
-4. **The host's own record repairs every loss.** The hub gives each
-   change of a chat a rising number. A viewer asks for what changed
-   after the last it has, a page at a time. A dropped `live` envelope, a
-   new device and a day without network are all that one question.
-5. **In order and once.** The counter shows a gap or a repeat. A request
-   carries the message's ID, drawn by the viewer, which is unique in
-   `hub.db` and at the daemon, so sending again after a lost answer
-   does nothing twice. The counter is kept in the same transaction as
-   what the envelope did.
-6. **Progress is sent only to who looks.** A viewer says that a chat is
+3. **Two kinds, each with a counter of its own** for each sender and
+   recipient, kept in the same transaction as what the envelope did:
+
+   | | `kept` | `live` |
+   |---|---|---|
+   | For | words, answers, receipts, taking back | steps, what changed, a stop, a `send` approval |
+   | Kept by garam | until the recipient's receipt or its end | until it is sent, or its end of one or two minutes |
+   | A number that was seen | done once, answered with the same receipt | dropped |
+   | A number that is missing | told to the sender and the person | nothing: 4 repairs it |
+
+4. **The host's own record repairs every loss of a `live` one.** The hub
+   gives each change of a chat a rising number. A viewer asks for what
+   changed after the last it has, a page at a time. A dropped envelope,
+   a new device and a day without network are all that one question.
+5. **A missing `kept` one is sent again by its sender**, which keeps the
+   same bytes until the receipt. What only ran out is not missing: garam
+   deletes the body at its end and keeps the signed head for 30 days,
+   from which the recipient sees the number and that its time was over.
+6. **Nothing is done twice.** A request carries the message's ID, drawn
+   by the viewer, which is unique in `hub.db` and at the daemon, so
+   sending again after a lost answer does nothing twice.
+7. **Progress is sent only to who looks.** A viewer says that a chat is
    open and says so again every 30 seconds. While it does, the host
    sends its works and changed steps, gathered for half a second. No
    step leaves the PC otherwise.
-7. **A lost stream is opened again** after one second, doubling to 30,
+8. **A stop ends after one minute** and names the work. A host that gets
+   it later, or once that work has ended, does nothing and says so.
+9. **A lost stream is opened again** after one second, doubling to 30,
    with a random part. garam writes a comment every 30 seconds, and a
    device that hears nothing for 90 opens it anew, as for Cowork.
+10. **A device put back to an earlier copy of itself** counts from a
+    number that was used, and is refused. It is approved anew.
 
 ### 5. Words for a PC that is off
 
 1. **They wait at garam, sealed, for 7 days**, at most 200 for a host
    and 32 MiB for an account, 64 KiB each. A full box refuses the next
-   and the viewer keeps it and says so. The end is inside the seal too:
-   the host does not act on one that comes later.
+   and the viewer keeps it and says so. The end is signed with the
+   envelope: the host does not act on one that comes later, by its own
+   clock and 5 minutes of tolerance. Until its end garam can hold a word
+   back and give it late.
 2. **What the person sees names who says it:**
 
    | Shown | Known from |
@@ -209,20 +312,30 @@ the chat, checks each request and does it.
    | Working, Done, Failed | the host's record |
    | Not delivered | its 7 days ended, with a button to send again |
 
-   One that waits can be taken back or changed on the device that wrote
-   it, until the receipt.
+   One that waits can be taken back on the device that wrote it, until
+   the receipt. Taking back is a signed `kept` envelope that names the
+   message, and not a request that garam delete a row. The screen says
+   "Taken back" once the host's receipt says so. A change is a taking
+   back and a new word.
 3. **They are the owner's chat.** The host adds them in the order they
    were written, marked with the device, as turns of the one
    conversation
    ([ADR-0446](./0446-the-owners-chat-with-a-bot-on-their-pc-is-one-conversation-and-goes-on-from-the-chats-latest-messages-where-the-engine-cannot.md)).
    They are not mail and not a notice to a bot.
-4. **Words that waited start their turn as the PC connects**, in their
-   order and one turn at a time, as those typed at the PC do. The engine
-   makes no difference. The decision on waking bots defines one switch
-   that stops all that starts by itself. This record uses it and defines
-   none: while it is on, words that waited stand in the chat with a
-   "Start" button, on every device, and words that come while the PC is
-   connected start as always.
+4. **The host reads all that waited before it does any of it**, up to
+   the last number garam names. What was taken back is so never begun.
+   Where a number of a device is missing, what waited from that device
+   stands in the chat under "Something before this has not arrived",
+   with a "Start" button, until the number comes. garam can keep back a
+   last envelope with nothing after it, and the host cannot see that
+   until that device's next one.
+5. **Then the words start their turns**, in their order and one turn at
+   a time, as those typed at the PC do. The engine makes no difference.
+   The decision on waking bots defines one switch that stops all that
+   starts by itself. This record uses it and defines none: while it is
+   on, words that waited stand in the chat with a "Start" button, on
+   every device, and words that come while the PC is connected start as
+   always.
 
 ### 6. Chats on a viewer
 
@@ -262,10 +375,14 @@ the chat, checks each request and does it.
      about 10 seconds, so it leaves the fetch to an expedited
      WorkManager job. It must show a notification each time, or later
      ones may lose their priority.
-4. **The extension is native and small.** It holds a token that reads
-   this device's envelopes and nothing else. It never refreshes the
-   session, since a refresh token is spent once. It leaves the envelope
-   for the app to acknowledge.
+4. **The extension is native and small.** App and extension are in one
+   App Group, whose shared Keychain items hold what the extension needs:
+   the receiving keys, the newest checked list and a token that reads
+   this device's envelopes and nothing else. The identity key and the
+   approval key are not in the group. garam ends the token in the same
+   transaction that takes the removal of the device, and at sign-out.
+   The extension never refreshes the session, since a refresh token is
+   spent once, and leaves the envelope for the app to acknowledge.
 5. **A press opens the chat or the question** by an ID that is in the
    envelope and not in the push.
 
@@ -290,11 +407,22 @@ change of this record's kind and not of a setting.
 | Secrets, model keys, connectors, engine sign-ins, grants | no |
 | Approve or remove a device | yes, by the list (§1, §2) |
 
-- **A `send` card is what a bot can do harm with.** The viewer draws the
-  recipient and the whole text, asks for the unlock and names the card's
-  digest. The host checks the digest against its own row and does what
-  the row says. A viewer that cannot draw the whole of it offers no
-  button.
+- **A `send` card is approved for this moment and once.** As the viewer
+  opens the card, the host gives it a random value for that card and
+  that device, which works once and ends 2 minutes later by the host's
+  own clock. The viewer draws the recipient and the whole text. The
+  approval key signs the card, its digest, the button and the value, as
+  the person unlocks it. The host checks all of it against its own row
+  and does what the row says. So an approval that garam holds back is
+  worth nothing when it comes. A viewer that cannot draw the whole card
+  offers no button. The values are kept in memory alone, and a restart
+  ends them.
+- **The table does not limit what a bot does when it is asked.** Whoever
+  holds an unlocked phone can have a bot read files of its workspace and
+  say what is in them, within what that bot may do at the PC. What
+  stands against that is an app lock, which the app offers at its first
+  start, and the phone's removal. Only a `send` asks for the person
+  again.
 - **An organization's Inbox, Cowork and cluster bots** are read from
   garam by the phone's own session, as the console and the desktop do,
   and are no part of this channel. The personal Cowork is on the PC, and
@@ -346,8 +474,8 @@ The phone opens on Home: "Your turn", what waits for the owner, and
      answered or the new card, and nothing is done twice.
    - Which kinds have a button is the table of §8. The others stand in
      the list and say "Answer it on <PC>".
-   - A `send` card is answered only while the PC is connected. An answer
-     to it does not wait, since the person would take it as sent.
+   - A `send` card is answered only while the PC is connected, by the
+     host's value of §8. An answer to it does not wait.
 6. **With the PC off, Home says what it knows and since when:**
 
    | | Shown |
@@ -389,7 +517,8 @@ What Home draws was held against the code at the commit named above.
 |---|---|
 | The account and its devices: keys, names, kinds, when each was added, by which and when removed | Any word of a chat, a question, an answer or a step |
 | When each device is connected, and its network address | Which bot or chat an envelope is of |
-| Which device sent to which, when, and whether a push was asked for | Whether an envelope is a word, an answer or a page of old chat |
+| Which device sent to which, when, and whether a push was asked for | Whether an envelope is a word, an answer or a receipt |
+| The kind of each envelope, `kept` or `live`, its number and when it ends | What it asks for |
 | The size of each envelope, rounded up to 1, 4, 16 or 64 KiB | Its exact size |
 
 garam knows the names of the owner's bots and that one is working by
@@ -398,8 +527,9 @@ so it can guess from the times which bot was spoken with. Apart from
 this channel, a PC's works are to be told to garam by the short names
 the bots give them, for their owner's other screens
 ([ADR-0417](./0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
-decision 10). garam can read those names. Home does not use them for a
-PC it is connected to by this channel.
+decision 10). garam could read those names. A PC with remote use on
+tells it none and takes back those it told, by the empty report the
+route already has, so the web says "Working" without a name.
 
 garam can delay or drop envelopes. It cannot change, repeat or invent
 one unseen. garam also makes the apps: who does not trust its releases
@@ -430,9 +560,10 @@ says there was none.
 - HPKE says nothing of who sent. Go's package has its base mode alone,
   so the identity key signs, which the phones' hardware can do.
 - What HPKE lacks beside MLS and the Double Ratchet is a new secret for
-  every message. The weekly receiving key bounds that to two weeks. The
-  chats are on the same device for longer than that, so a finer secret
-  protects little that the device does not give away itself.
+  every message. The weekly receiving key bounds that to about two
+  weeks, and to longer for a device that was off. The chats are on the
+  same device for longer than that, so a finer secret protects little
+  that the device does not give away itself.
 - MLS is what to take if a chat ever holds more than one person's
   devices. The three lines of §Context rule that out.
 - X-Wing is in Go's package, in CryptoKit from iOS 26 and in `hpke-js`.
@@ -487,32 +618,52 @@ says there was none.
 
 ## Order of the work
 
-Each row is one pull request. Lines are a guess, tests included.
+Each row is one pull request, and 8 is two. Lines are a guess, tests
+included. The format is whole from the first row: the head, the
+counters, the key document, the roles, both approvals and the `send`
+approval are written down with test vectors before anything uses them,
+so no later step changes what is on the wire.
 
 | # | Repository | What | Lines |
 |---|---|---|---|
-| 1 | garam | `lib/remote`: list, approval, envelope, table, vectors | 2,500 |
-| 2 | garam | `api/`: a device's list, envelopes, stream; both clients generated | 900 |
-| 3 | garam-server | rows, routes, stream, limits, sweep, removal | 2,500 |
+| | | **Step A, for ourselves: two PCs, both on, words alone** | |
+| 1 | garam | `lib/remote`: the format whole, the list, key documents, envelopes, the approval by two numbers, vectors | 2,200 |
+| 2 | garam | `api/`: a device's list, key documents, envelopes, stream; both clients generated | 800 |
+| 3 | garam-server | rows, routes, stream, the append by hash, removal | 1,700 |
 | 4 | garam | a chat's rising number and reads by page in the hub | 900 |
-| 5 | garam | the host: on and off, the table, receipts, the checks of a login | 2,500 |
-| 6 | garam | Settings, Devices: list, approve by number, remove | 1,500 |
-| 7 | garam | the viewer: another PC's bots in the chat list, the sealed copy, words that wait | 2,500 |
-| | | **First release: one PC's app talks with another PC's bots** | |
-| 8 | garam | what waits and what runs as one list of the core with a number and a rule; the desktop's Inbox reads it; a card's title | 1,800 |
-| 9 | garam-server | pushes to Apple and Google, the extension's token; cluster bots' works in every organization | 1,700 |
-| 10 | garam | the phone app: sign-in, QR, Home, chats, questions, progress | by the choice of its framework |
-| 11 | garam | the phones' extensions and the words on the lock screen | 1,000 |
-| 12 | garam | an organization's Cowork on the phone, read only, from garam | by the framework |
-| 13 | garam | a personal Cowork page as a row of the table, read only | 600 |
-| 14 | garam (`bot/`) | an answer's words as they are written: a release of interfaces 9 and 12, with a record of its own | 1,500 |
+| 5 | garam | the host: on and off, chats and words, receipts, the weekly key, the checks of a login | 1,900 |
+| 6 | garam | Settings, Devices: list, approve, remove and its receipt, join a new list | 1,500 |
+| 7 | garam | the viewer: another PC's bots in the chat list, their chats and writing | 1,400 |
+| | | **Step B, the first release between two PCs, after the outside review** | |
+| 8 | garam and garam-server, one each | words that wait 7 days, taking back, heads kept, limits and sweep | 1,800 |
+| 9 | garam | works and steps as they go, a stop | 1,000 |
+| 10 | garam | the viewer's sealed copy | 800 |
+| 11 | garam | questions answered from a viewer, the `send` card and its value | 1,300 |
+| | | **Step C, the phone** | |
+| 12 | garam | what waits and what runs as one list of the core with a number and a rule; the desktop's Inbox reads it; a card's title | 1,800 |
+| 13 | garam-server | pushes to Apple and Google, the extension's token; cluster bots' works in every organization | 1,700 |
+| 14 | garam | the phone app: sign-in, the approval by QR, Home, chats, questions, progress | by the choice of its framework |
+| 15 | garam | the phones' extensions and the words on the lock screen | 1,000 |
+| 16 | garam | an organization's Cowork on the phone, read only, from garam | by the framework |
+| 17 | garam | a personal Cowork page as a row of the table, read only | 600 |
+| 18 | garam (`bot/`) | an answer's words as they are written: a release of interfaces 9 and 12, with a record of its own | 1,500 |
 
-- 1 and 4 begin at once, and 2 follows 1. 3 and 5 follow 2. The outside
-  review reads 1 while 3 to 7 are built.
+- **Step A is used by us and released to nobody.** It holds two PCs, the
+  approval, the removal with its receipt, the change of a key and words
+  while both are on. A word for a PC that is off is not taken. The
+  switch is not in a released app.
+- 1 and 4 begin at once, 2 follows 1, and 3 and 5 follow 2. The outside
+  review reads 1 as soon as it is there, and Step B is not released
+  before its findings are settled.
 - 7 is tested with two apps, a garam and a daemon in one run, in which
   the network is cut, a Pod is stopped, an envelope is dropped, repeated
-  and changed, and a removal is hidden.
-- 8 and 14 help the PC's own screens as much, so they need not wait for
+  and changed, a key document is swapped, a removal is hidden and a
+  false device is put between the two. 8 and 11 add an envelope held
+  back until after its end and an approval given late.
+- Before 14, a phone of each kind shows that the approval key asks at
+  each use, and that the extension reads the shared items while the
+  phone is locked.
+- 12 and 18 help the PC's own screens as much, so they need not wait for
   the phone.
 
 ## Rejected alternatives
@@ -535,8 +686,15 @@ Each row is one pull request. Lines are a guess, tests included.
 - **Forwarding the hub's calls or the daemon's API.** They hold
   settings, secrets and sign-ins, and each new one would be open from
   outside by default.
-- **A press of "Yes, that's me" without a number.** A press is made
-  without looking, and garam could send the question.
+- **A press of "Yes, that's me" alone.** A press is made without
+  looking, and garam could send the question.
+- **A number typed on one side alone.** It tells the old device who the
+  new one is, and leaves the new one to believe whoever answers it.
+- **One key for signing, behind a prompt the app draws.** The key signs
+  receipts in the background, so nothing but the app's word would say
+  that the person was there.
+- **An approval of a `send` with an end by the phone's clock.** garam
+  could give it at any time until then, and clocks differ.
 - **A list of what waits kept at garam or on the phone.** garam would
   read it, and a second list says that a question waits after it was
   answered.
@@ -561,8 +719,10 @@ Each row is one pull request. Lines are a guess, tests included.
 - People turn remote use on and then wait for a PC that sleeps.
 - Rows for `live` envelopes are more than a tenth of the database's
   writes. The step after is a relay between Pods.
-- People type the six digits wrong more than once in twenty, or approve
-  a device they did not hold.
+- People type a number wrong more than once in twenty, or approve a
+  device they did not hold.
+- Numbers of `kept` envelopes go missing without anybody holding them
+  back.
 - A row is asked for that would carry a login, a file or a setting.
 - People answer a question on Home and find that it was another one.
 - The outside review changes more than the fields of the envelope.
@@ -571,19 +731,20 @@ Each row is one pull request. Lines are a guess, tests included.
 
 | # | Question | Choices | Proposed |
 |---|---|---|---|
-| 1 | Which bots are reached | the owner's personal ones; also those with a seat in an organization | personal ones first; a seat's bot with a switch of the organization's |
-| 2 | "Allow from now on" and `skill` or `connector` cards from a viewer | at the PC alone; after the unlock | at the PC alone |
-| 3 | How long words wait | 1, 7 or 30 days | 7 |
-| 4 | Words on the lock screen at first | shown; "New message" | "New message" |
-| 5 | Pictures from the phone | in its first release; after | after, as sealed parts |
-| 6 | An answer's words as they are written | before the phone's release; after | before it: a phone chat without them feels slow |
-| 7 | X-Wing | from the start; as a second suite | second suite, before the phone's release if its library has it |
-| 8 | The outside review | before the first release between two PCs; before the phone's | before the first of either |
-| 9 | How long an unused device stays listed | for good; 90 days as its session | listed for good and shown as unused, since its session has ended |
-| 10 | The oldest iPhone and Android | iOS 17 and Android 10; newer | iOS 17, which CryptoKit's HPKE needs; Android with the framework |
-| 11 | Work names told to garam (ADR-0417 decision 10) once the phone gets them sealed | go on, for the web; stop with remote use on | go on, and the screen that turns remote use on says it |
-| 12 | A question's title | a new field the bot gives; the first line of its words | the new field, with the first line where it is empty |
-| 13 | An answer to a `choose` card for a PC that is off | waits as words do; refused | waits: the digest keeps it from answering anything else |
+| 1 | An approval by a press alone, which the owner had named beside the QR code | a press; a QR code or two typed numbers | a QR code or two numbers, since garam could send the question a press answers |
+| 2 | Which bots are reached | the owner's personal ones; also those with a seat in an organization | personal ones first; a seat's bot with a switch of the organization's |
+| 3 | The outside review | before the first release between two PCs; before the phone's | before the first of either; Step A goes on without it |
+| 4 | Work names told to garam (ADR-0417 decision 10) with remote use on | go on, for the web; stop | stop: garam is not to read what a bot does, and the web then says "Working" |
+| 5 | Words on the lock screen at first | shown; "New message" | "New message" |
+| 6 | "Allow from now on" and `skill` or `connector` cards from a viewer | at the PC alone; after the unlock | at the PC alone |
+| 7 | How long words wait | 1, 7 or 30 days | 7 |
+| 8 | Pictures from the phone | in its first release; after | after, as sealed parts |
+| 9 | An answer's words as they are written | before the phone's release; after | before it: a phone chat without them feels slow |
+| 10 | X-Wing | from the start; as a second suite | second suite, before the phone's release if its library has it |
+| 11 | How long an unused device stays listed | for good; 90 days as its session | listed for good and shown as unused, since its session has ended |
+| 12 | The oldest iPhone and Android | iOS 17 and Android 11; newer | iOS 17, which CryptoKit's HPKE needs, and Android 11, from which a key asks for the person or the screen lock's code at each use |
+| 13 | A question's title | a new field the bot gives; the first line of its words | the new field, with the first line where it is empty |
+| 14 | An answer to a `choose` card for a PC that is off | waits as words do; refused | waits: the digest keeps it from answering anything else |
 
 The switch that stops what starts by itself (§5) is the other
 decision's. The phone's framework is being tried apart.
@@ -608,3 +769,19 @@ decision's. The phone's framework is being tried apart.
 - [Receiving a message on Android](https://firebase.google.com/docs/cloud-messaging/android/receive)
   and
   [its priority](https://firebase.google.com/docs/cloud-messaging/android-message-priority)
+- Keys on an iPhone:
+  [the Secure Enclave](https://developer.apple.com/documentation/security/protecting-keys-with-the-secure-enclave),
+  [`userPresence`](https://developer.apple.com/documentation/security/secaccesscontrolcreateflags/userpresence),
+  [items read after the first unlock](https://developer.apple.com/documentation/security/ksecattraccessibleafterfirstunlockthisdeviceonly)
+  and
+  Keychain items an app and its extension share,
+  <https://support.apple.com/guide/security/app-protection-and-app-groups-sec1a976c067/web>
+- Keys on Android:
+  the Keystore,
+  <https://developer.android.com/privacy-and-security/keystore>, and
+  [`setUserAuthenticationParameters`](https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec.Builder)
+- Keys on a Linux PC:
+  [the Secret Service specification](https://specifications.freedesktop.org/secret-service/latest-single/),
+  which mandates no form of access control
+- Matrix's `m.sas.v1`,
+  <https://spec.matrix.org/latest/client-server-api/#short-authentication-string-sas-verification>

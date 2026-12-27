@@ -3223,4 +3223,5 @@ ADRs:
   — an owner talks with the bots of their PC from another PC's app and
   the phone app; the devices sign their own list, seal every word for
   each other and garam carries it unread; the phone's Home is a view of
-  the PC's Inbox and states; proposed, not built
+  the PC's Inbox and states; supersedes 0417 in part once accepted;
+  proposed, not built

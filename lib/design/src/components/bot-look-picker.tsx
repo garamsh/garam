@@ -8,10 +8,33 @@ import {
   BOT_FACES,
   BOT_HEADWEAR,
   BOT_TOOLS,
+  type BotCharacter,
+  type BotColor,
+  type BotFace,
+  type BotHeadwear,
   type BotLook,
+  type BotTool,
 } from "../lib/bot-look";
 import { cn } from "../lib/utils";
 import { BotAvatar } from "./bot-avatar";
+
+/** The words the picker draws, which each app answers in its language. */
+export interface BotLookPickerWords {
+  preview: string;
+  character: string;
+  color: string;
+  headwear: string;
+  face: string;
+  tool: string;
+  noHeadwear: string;
+  noFace: string;
+  noTool: string;
+  characters: Record<BotCharacter, string>;
+  colors: Record<BotColor, string>;
+  heads: Record<BotHeadwear, string>;
+  faces: Record<BotFace, string>;
+  tools: Record<BotTool, string>;
+}
 
 interface Option {
   label: string;
@@ -23,18 +46,13 @@ function slotOptions<Slot extends "head" | "face" | "tool">(
   look: BotLook,
   slot: Slot,
   none: string,
+  names: Record<NonNullable<BotLook[Slot]>, string>,
   parts: readonly NonNullable<BotLook[Slot]>[],
 ): Option[] {
   return [null, ...parts].map((part) => ({
-    label: part ? title(part) : none,
+    label: part ? names[part] : none,
     look: { ...look, [slot]: part },
   }));
-}
-
-function title(word: string): string {
-  return word === "hardhat"
-    ? "Hard hat"
-    : word[0].toUpperCase() + word.slice(1);
 }
 
 function sameLook(a: BotLook, b: BotLook): boolean {
@@ -54,44 +72,52 @@ function sameLook(a: BotLook, b: BotLook): boolean {
 export function BotLookPicker({
   value,
   onChange,
+  words,
   className,
 }: {
   value: BotLook;
   onChange: (look: BotLook) => void;
+  words: BotLookPickerWords;
   className?: string;
 }) {
   const name = useId();
   const groups: { label: string; options: Option[] }[] = [
     {
-      label: "Character",
+      label: words.character,
       options: BOT_CHARACTERS.map((character) => ({
-        label: character.name,
+        label: words.characters[character.name],
         look: character.look,
       })),
     },
     {
-      label: "Color",
+      label: words.color,
       options: BOT_COLORS.map((color) => ({
-        label: title(color),
+        label: words.colors[color],
         look: { ...value, color },
       })),
     },
     {
-      label: "Headwear",
-      options: slotOptions(value, "head", "No headwear", BOT_HEADWEAR),
+      label: words.headwear,
+      options: slotOptions(
+        value,
+        "head",
+        words.noHeadwear,
+        words.heads,
+        BOT_HEADWEAR,
+      ),
     },
     {
-      label: "Face",
-      options: slotOptions(value, "face", "Nothing on the face", BOT_FACES),
+      label: words.face,
+      options: slotOptions(value, "face", words.noFace, words.faces, BOT_FACES),
     },
     {
-      label: "Tool",
-      options: slotOptions(value, "tool", "No tool", BOT_TOOLS),
+      label: words.tool,
+      options: slotOptions(value, "tool", words.noTool, words.tools, BOT_TOOLS),
     },
   ];
   return (
     <div className={cn("flex flex-wrap items-start gap-6", className)}>
-      <BotAvatar look={value} size={144} label="Preview" />
+      <BotAvatar look={value} size={144} label={words.preview} />
       <div className="flex flex-col gap-3">
         {groups.map((group, index) => (
           <fieldset

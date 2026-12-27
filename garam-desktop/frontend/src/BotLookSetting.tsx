@@ -1,4 +1,7 @@
-import { BotLookPicker } from "@garam/design/components/bot-look-picker";
+import {
+  BotLookPicker,
+  type BotLookPickerWords,
+} from "@garam/design/components/bot-look-picker";
 import { parseBotLook } from "@garam/design/lib/bot-look";
 import { Button } from "@garam/design/ui/button";
 import { useContext, useState } from "react";
@@ -7,6 +10,54 @@ import type { HubCore } from "./hub";
 import { LooksContext } from "./HubAvatar";
 import { useT } from "./i18n";
 import { message } from "./message";
+
+// The picker's words, from this app's messages.
+function useBotLookWords(): BotLookPickerWords {
+  const t = useT();
+  return {
+    preview: t("botLook.preview"),
+    character: t("botLook.character"),
+    color: t("botLook.color"),
+    headwear: t("botLook.headwear"),
+    face: t("botLook.face"),
+    tool: t("botLook.tool"),
+    noHeadwear: t("botLook.noHeadwear"),
+    noFace: t("botLook.noFace"),
+    noTool: t("botLook.noTool"),
+    characters: {
+      Loa: t("botLook.characters.Loa"),
+      Reviewer: t("botLook.characters.Reviewer"),
+      Researcher: t("botLook.characters.Researcher"),
+      Ops: t("botLook.characters.Ops"),
+      Writer: t("botLook.characters.Writer"),
+      Guide: t("botLook.characters.Guide"),
+    },
+    colors: {
+      indigo: t("botLook.colors.indigo"),
+      amber: t("botLook.colors.amber"),
+      teal: t("botLook.colors.teal"),
+      orange: t("botLook.colors.orange"),
+      rose: t("botLook.colors.rose"),
+      lime: t("botLook.colors.lime"),
+    },
+    heads: {
+      headset: t("botLook.heads.headset"),
+      hardhat: t("botLook.heads.hardhat"),
+      cap: t("botLook.heads.cap"),
+      beanie: t("botLook.heads.beanie"),
+      antenna: t("botLook.heads.antenna"),
+    },
+    faces: {
+      glasses: t("botLook.faces.glasses"),
+    },
+    tools: {
+      clipboard: t("botLook.tools.clipboard"),
+      magnifier: t("botLook.tools.magnifier"),
+      wrench: t("botLook.tools.wrench"),
+      pencil: t("botLook.tools.pencil"),
+    },
+  };
+}
 
 // Changes how a bot of the hub looks. A bot put on this PC from garam
 // is not the hub's, and has no look to keep.
@@ -24,6 +75,7 @@ export function BotLookSetting({
   // The look being tried on, absent while the picker is closed.
   const [draft, setDraft] = useState<ReturnType<typeof parseBotLook>>();
   const t = useT();
+  const words = useBotLookWords();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   if (kept === undefined) return null;
@@ -59,7 +111,7 @@ export function BotLookSetting({
       aria-label={t("botLook.title")}
       className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
     >
-      <BotLookPicker value={draft} onChange={setDraft} />
+      <BotLookPicker value={draft} onChange={setDraft} words={words} />
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {failure}

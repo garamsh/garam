@@ -33,6 +33,10 @@ export type BotHeadwear = (typeof BOT_HEADWEAR)[number];
 export type BotFace = (typeof BOT_FACES)[number];
 export type BotTool = (typeof BOT_TOOLS)[number];
 
+/** The names of the ready-made characters. */
+export type BotCharacter =
+  "Loa" | "Reviewer" | "Researcher" | "Ops" | "Writer" | "Guide";
+
 /** How one bot is drawn. `null` leaves that slot empty. */
 export interface BotLook {
   color: BotColor;
@@ -42,7 +46,10 @@ export interface BotLook {
 }
 
 /** The ready-made looks a person starts from. */
-export const BOT_CHARACTERS: readonly { name: string; look: BotLook }[] = [
+export const BOT_CHARACTERS: readonly {
+  name: BotCharacter;
+  look: BotLook;
+}[] = [
   {
     name: "Loa",
     look: { color: "indigo", head: "headset", face: null, tool: null },

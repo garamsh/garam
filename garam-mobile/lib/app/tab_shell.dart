@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../chat/chat_list_screen.dart';
+import '../chat/chat_screen.dart';
 import '../cowork/cowork_screen.dart';
 import '../design/measures.dart';
 import '../home/home_screen.dart';
@@ -64,6 +65,13 @@ class _TabShellState extends State<TabShell> {
     }
   }
 
+  void _open(String chatId) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          ChatScreen(host: widget.host, chatId: chatId, now: widget.now),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
@@ -93,6 +101,7 @@ class _TabShellState extends State<TabShell> {
                       chats: chats,
                       now: widget.now,
                       scroll: _scrolls[AppTab.chat]!,
+                      onOpen: _open,
                     ),
                     CoworkScreen(chats: chats),
                   ],

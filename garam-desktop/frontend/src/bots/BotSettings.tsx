@@ -15,6 +15,7 @@ import { BotWaking } from "./BotWaking";
 import { BotScreenSetting } from "./BotScreenSetting";
 import { BotPermissions } from "./BotPermissions";
 import { EngineSetting } from "./EngineSetting";
+import { KeySetting } from "./KeySetting";
 import { SuggestionSetting, suggests } from "./SuggestionSetting";
 import { useT } from "../i18n";
 import type { Bot, Core } from "../core/place";
@@ -65,6 +66,11 @@ export function BotSettings({
           bot={bot}
           now={now}
           changed={changed}
+        />
+        <KeySetting
+          key={`key-${name}-${bot.harness ?? ""}`}
+          core={core}
+          bot={bot}
         />
         <AccountSetting key={`account-${name}`} core={core} bot={bot} />
         {suggests(bot.harness) && (

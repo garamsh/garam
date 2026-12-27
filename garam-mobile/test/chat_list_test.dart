@@ -5,11 +5,12 @@ import 'package:garam_mobile/chat/chat_row.dart';
 import 'package:garam_mobile/design/bot_avatar.dart';
 import 'package:garam_mobile/host/bot_look.dart';
 import 'package:garam_mobile/host/host_port.dart';
+import 'package:garam_mobile/host/unlinked_host.dart';
 
 import '../demo/fake_host.dart';
 import 'pumped_app.dart';
 
-class _Many implements HostPort {
+class _Many extends UnlinkedHost {
   const _Many();
 
   @override

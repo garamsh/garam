@@ -3,6 +3,8 @@
 # source, which each app compiles. Its verbs are every module's
 # (#1661); `make -C lib/remote-ts ci` is its gate.
 
+SEALED := $(CURDIR)/build/sealed.json
+
 .PHONY: ci install format lint test
 
 ci: install format lint test
@@ -23,5 +25,11 @@ format:
 	@test -n '$(FILES)' || { echo 'format: nothing to check — git lists no file under lib/remote-ts'; exit 1; }
 	pnpm format
 
+# The tests run both ways against lib/remote: they open what it sealed,
+# from the vectors, and write $(SEALED) for it to open.
 test:
+	rm -f $(SEALED)
 	pnpm test
+	cd ../remote && go test -count=1 -v . \
+		-run '^TestOpen_WhatAnotherImplementationSealed$$' -sealed=$(SEALED) \
+		| tee /dev/stderr | grep '^--- PASS: ' >/dev/null

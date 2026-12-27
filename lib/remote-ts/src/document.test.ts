@@ -10,6 +10,7 @@ import {
   readSigned,
   type Purpose,
 } from "./document";
+import { readEnvelope } from "./envelope";
 import { any } from "./shape";
 import { reasonOf, vectors } from "./testing";
 
@@ -29,6 +30,7 @@ type Vectors = {
   }[];
   outer: {
     signed: { name: string; json: string; read: unknown }[];
+    envelopes: { name: string; json: string; read: unknown }[];
   };
 };
 
@@ -58,6 +60,10 @@ describe("documents.json", () => {
 
   it.each(file.outer.signed)("outer $name", (c) => {
     expect(readSigned(c.json)).toEqual(c.read);
+  });
+
+  it.each(file.outer.envelopes)("outer envelope $name", (c) => {
+    expect(readEnvelope(c.json)).toEqual(c.read);
   });
 });
 

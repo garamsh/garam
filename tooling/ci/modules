@@ -55,8 +55,8 @@ lib/design
 # tests read the return-path vectors in api/.
 lib/platform-sdk-ts api
 # What an approved browser signs and seals, in TypeScript (ADR-0467),
-# held to the vectors of its specification.
-lib/remote-ts specs/remote-devices
+# held to the vectors of its specification and to lib/remote.
+lib/remote-ts specs/remote-devices lib/remote
 # The desktop app's page builds into the dist/ its core embeds (ADR-0202).
 garam-desktop/frontend
 garam-desktop/engine

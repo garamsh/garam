@@ -9,6 +9,8 @@
   PC. It decides the browser's keys, its suite, and that HPKE is put
   together from WebCrypto's calls in a module of ours, with no
   cryptography library loaded.
+  The versions it names that have X25519 are Chrome 133, Firefox 130
+  and Safari 17; none has ChaCha20-Poly1305 or HPKE as one call.
 - It leaves open where that code lives and how much of the format it
   holds. The page is served by garam-server, and `specs/remote-devices/`
   is here.

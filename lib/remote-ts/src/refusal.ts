@@ -16,7 +16,25 @@ export type Reason =
   | "fork"
   | "older"
   | "sequence_low"
-  | "sequence_same";
+  | "sequence_same"
+  | "recipient"
+  | "sender"
+  | "role"
+  | "list_unknown"
+  | "suite"
+  | "ciphertext"
+  | "class"
+  | "clock"
+  | "ended"
+  | "not_ended"
+  | "seen"
+  | "key"
+  | "open"
+  | "unknown_word"
+  | "word"
+  | "number_used"
+  | "id_used"
+  | "again";
 
 /** What this library refuses something with. */
 export class Refusal extends Error {

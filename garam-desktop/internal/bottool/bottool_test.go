@@ -28,6 +28,13 @@ import (
 // told. It allows a connector's call to the bots given it, and asks the
 // owner for any other.
 type messages struct {
+	happened []string
+	// woken says the turn is one a wake started.
+	woken bool
+	// turns are the turns marked, by bot and task, and items what was.
+	turns, items map[string]message.Marks
+	// markFails is what keeping an item's mark answers.
+	markFails error
 	exchanged []message.Mail
 	inbox     []message.Mail
 	// kept guards what calls at once record.
@@ -88,6 +95,53 @@ func (m *messages) RecordToolUse(_ context.Context, bot, task, tool string) erro
 	return m.recordFails
 }
 
+func (m *messages) MarkTurn(_ context.Context, bot, task string, marks message.Marks) error {
+	m.kept.Lock()
+	defer m.kept.Unlock()
+	if m.turns == nil {
+		m.turns = map[string]message.Marks{}
+	}
+	m.turns[bot+"/"+task] |= marks
+	return nil
+}
+
+func (m *messages) TurnMarked(_ context.Context, bot, task string) (message.Marks, error) {
+	m.kept.Lock()
+	defer m.kept.Unlock()
+	return m.turns[bot+"/"+task], nil
+}
+
+func (m *messages) MarkItems(_ context.Context, items []string, marks message.Marks) error {
+	m.kept.Lock()
+	defer m.kept.Unlock()
+	if m.markFails != nil {
+		return m.markFails
+	}
+	if m.items == nil {
+		m.items = map[string]message.Marks{}
+	}
+	for _, i := range items {
+		if i != "" {
+			m.items[i] |= marks
+		}
+	}
+	return nil
+}
+
+func (m *messages) Woken(context.Context, string, string) (bool, error) {
+	return m.woken, nil
+}
+
+func (m *messages) ItemsMarked(_ context.Context, items []string) (message.Marks, error) {
+	m.kept.Lock()
+	defer m.kept.Unlock()
+	var all message.Marks
+	for _, i := range items {
+		all |= m.items[i]
+	}
+	return all, nil
+}
+
 func (m *messages) NameWork(_ context.Context, bot, task, name string, _, _ *int) error {
 	m.named = append(m.named, [3]string{bot, task, name})
 	return m.nameFails
@@ -108,6 +162,18 @@ func (m *messages) Send(_ context.Context, d message.Draft) (message.Message, er
 	}
 	return message.Message{ID: "m1", State: cmp.Or(m.state, message.StateSent)}, nil
 }
+
+func (m *messages) Origin(context.Context, string, string) (message.Origin, error) {
+	return message.Origin{}, nil
+}
+
+func (m *messages) Happened(_ context.Context, from, to, page string, _ message.Origin) error {
+	m.happened = append(m.happened, from+" "+to+" "+page)
+	return nil
+}
+
+func (m *messages) Seen(context.Context, string, string, int64) error { return nil }
+func (m *messages) Changes(context.Context) (int64, error)            { return 0, nil }
 
 func (m *messages) Inbox(context.Context, string) ([]message.Mail, error) { return m.inbox, nil }
 
@@ -213,6 +279,8 @@ var coworkTools = []string{
 // only suggest changes to, records who writes what, and refuses as it
 // is told.
 type documents struct {
+	// suggested is the document each suggestion is of.
+	suggested map[string]string
 	document.Service
 	held    document.Document
 	writers []string
@@ -237,6 +305,23 @@ func (d *documents) List(context.Context) ([]document.Summary, error) {
 
 func (d *documents) Images(context.Context, string) ([]document.Image, error) {
 	return d.images, nil
+}
+
+func (d *documents) Suggestion(_ context.Context, id string) (document.Suggestion, error) {
+	if of, ok := d.suggested[id]; ok {
+		return document.Suggestion{ID: id, Document: of}, nil
+	}
+	return document.Suggestion{}, document.ErrUnknown
+}
+
+func (d *documents) Suggestions(context.Context, string) ([]document.Suggestion, error) {
+	return nil, nil
+}
+
+func (d *documents) Copies(context.Context, string) ([]document.Copy, error) { return nil, nil }
+
+func (d *documents) History(context.Context, string) ([]document.Version, error) {
+	return nil, nil
 }
 
 func (d *documents) Get(_ context.Context, id string) (document.Document, error) {

@@ -18,6 +18,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -257,8 +258,11 @@ func TestCoworkShareService_KeepsTheCopyInStepAndTakesInWhatARecipientWrote(t *t
 	require.NoError(t, err)
 	platform := newPlatformCopies()
 	var told []app.CoworkNamed
-	s := app.NewCoworkShareService(store, platform, store.Shares(), store,
+	theirs := marks{}
+	s := app.NewCoworkShareService(store, platform, store.Shares(), store, theirs,
 		func(_ string, data any) { told = append(told, data.(app.CoworkNamed)) })
+	// The app syncs as it starts, before the person shares anything.
+	require.NoError(t, s.SyncCoworkShares(ctx))
 
 	body := "line one\nline two\n"
 	page, err := store.CreateNode(ctx, participant.OwnerID, document.NodeDraft{Name: "Diary", Body: &body})
@@ -286,6 +290,8 @@ func TestCoworkShareService_KeepsTheCopyInStepAndTakesInWhatARecipientWrote(t *t
 	require.NoError(t, s.SyncCoworkShares(ctx))
 	assert.Equal(t, owner, platform.copies[page.ID].Body)
 
+	assert.False(t, theirs[page.ID].Outside(), "a page only the owner wrote bears no mark")
+
 	// A recipient writes the other line while the owner writes too: both
 	// are kept.
 	platform.write(page.ID, "line one, by the owner\nline two, by bob\n")
@@ -297,6 +303,7 @@ func TestCoworkShareService_KeepsTheCopyInStepAndTakesInWhatARecipientWrote(t *t
 	require.NoError(t, err)
 	assert.Equal(t, "line zero\nline one, by the owner\nline two, by bob\n", got.Body)
 	assert.Equal(t, got.Body, platform.copies[page.ID].Body, "the merged page goes up")
+	assert.True(t, theirs[page.ID].Outside(), "what a recipient wrote marks the page")
 	assert.Equal(t, []app.CoworkNamed{{Node: page.ID}}, told)
 
 	// The same place changed on both sides: the recipient's text is the
@@ -328,7 +335,7 @@ func TestCoworkShareService_StopsSharingAPageDeletedForGood(t *testing.T) {
 	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	platform := newPlatformCopies()
-	s := app.NewCoworkShareService(store, platform, store.Shares(), store, func(string, any) {})
+	s := app.NewCoworkShareService(store, platform, store.Shares(), store, &marks{}, func(string, any) {})
 	page, err := store.CreateNode(ctx, participant.OwnerID, document.NodeDraft{Name: "Gone"})
 	require.NoError(t, err)
 	_, err = s.SetCoworkShares(ctx, page.ID, []document.ShareDraft{{Recipient: "grn:acme/iam/user/bob"}})
@@ -341,4 +348,43 @@ func TestCoworkShareService_StopsSharingAPageDeletedForGood(t *testing.T) {
 	require.NoError(t, store.PurgeNode(ctx, page.ID))
 	require.NoError(t, s.SyncCoworkShares(ctx))
 	assert.Empty(t, platform.copies)
+}
+
+func TestCoworkShareService_MarksOnceThePagesAlreadyShared(t *testing.T) {
+	ctx := t.Context()
+	store, err := disk.Open(ctx, filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	platform := newPlatformCopies()
+	page, err := store.CreateNode(ctx, participant.OwnerID, document.NodeDraft{Name: "Shared before"})
+	require.NoError(t, err)
+	before := app.NewCoworkShareService(store, platform, store.Shares(), store, marks{}, func(string, any) {})
+	_, err = before.SetCoworkShares(ctx, page.ID, []document.ShareDraft{{Recipient: "grn:acme/iam/user/bob"}})
+	require.NoError(t, err)
+
+	kept := marks{}
+	s := app.NewCoworkShareService(store, platform, store.Shares(), store, kept, func(string, any) {})
+	require.NoError(t, s.SyncCoworkShares(ctx))
+	assert.True(t, kept[page.ID].Outside())
+
+	delete(kept, page.ID)
+	require.NoError(t, s.SyncCoworkShares(ctx))
+	assert.False(t, kept[page.ID].Outside(), "the pages are looked over once")
+}
+
+// marks is the marks of each item.
+type marks map[string]message.Marks
+
+func (m marks) MarkItems(_ context.Context, items []string, add message.Marks) error {
+	for _, item := range items {
+		m[item] |= add
+	}
+	return nil
+}
+
+func (m marks) ItemsMarked(_ context.Context, items []string) (message.Marks, error) {
+	var all message.Marks
+	for _, item := range items {
+		all |= m[item]
+	}
+	return all, nil
 }

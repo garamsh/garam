@@ -387,7 +387,12 @@ func WithCards(s *MessageService, cards *cardask.Service) *MessageService {
 type cardedParticipants struct {
 	participant.Service
 	cards *lateCards
+	wakes *lateWakes
 }
+
+// lateWakes is what forgets a bot's wakes, which the messages do and
+// are made after the participants.
+type lateWakes struct{ messages message.Service }
 
 // lateCards is the cards, which are made after the participants.
 type lateCards struct{ service *cardask.Service }
@@ -396,6 +401,12 @@ type lateCards struct{ service *cardask.Service }
 func (p cardedParticipants) Retire(ctx context.Context, id string) error {
 	if p.cards.service != nil {
 		if err := p.cards.service.Forget(ctx, id); err != nil {
+			return err
+		}
+	}
+	if p.wakes.messages != nil {
+		// A later bot may take the identifier.
+		if err := p.wakes.messages.ForgetWakes(ctx, id); err != nil {
 			return err
 		}
 	}

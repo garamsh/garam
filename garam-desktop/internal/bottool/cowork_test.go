@@ -173,6 +173,10 @@ func (n named) Node(_ context.Context, _, id string) (document.Node, error) {
 	return document.Node{ID: id, Name: n.name, Path: "Plans/" + n.name, Type: document.NodePage, Body: body}, nil
 }
 
+func (n named) Children(context.Context, string, string) ([]document.Node, error) {
+	return []document.Node{{ID: "plans", Name: "Plans", Type: document.NodeDrawer}}, nil
+}
+
 func (n named) Backlinks(ctx context.Context, bot, _ string) ([]document.Node, error) {
 	one, err := n.Node(ctx, bot, "r")
 	return []document.Node{one}, err

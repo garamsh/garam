@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/google/uuid"
+
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -152,7 +154,8 @@ func (s *service) tasksFor(ctx context.Context, c Call, limited bool) (checkedTa
 	if owners {
 		chat = c.Task
 	}
-	return checkedTasks{Tasks: all.As(c.Bot, chat), all: all, service: s, bot: c.Bot, limited: limited, owners: owners}, nil
+	marked := markedTasks{Tasks: all.As(c.Bot, chat), service: s, call: c, limited: limited}
+	return checkedTasks{Tasks: marked, all: all, service: s, bot: c.Bot, limited: limited, owners: owners, call: c}, nil
 }
 
 // errHeld is a write that waits for the owner in place of being done.
@@ -174,6 +177,7 @@ type checkedTasks struct {
 	bot     string
 	limited bool
 	owners  bool
+	call    Call
 }
 
 // Give implements tasktool.Tasks.
@@ -237,7 +241,20 @@ func (t checkedTasks) hold(ctx context.Context, k keptTask) (tasktool.Task, erro
 	if t.limited {
 		k.Scope = ScopeOrganization
 	}
-	if err := t.service.held.hold(ctx, k); err != nil {
+	// The approval comes outside the turn, so what it is to write is
+	// marked before it is kept: the page moved, or the one a new task
+	// takes.
+	var err error
+	if k.ID, err = t.service.keyed(ctx, t.call, uuid.NewString); err != nil {
+		return tasktool.Task{}, err
+	}
+	if err := t.service.left(ctx, t.call, k.Page); err != nil {
+		return tasktool.Task{}, err
+	}
+	if k.Origin, err = t.service.messages.Origin(ctx, t.bot, t.call.Task); err != nil {
+		return tasktool.Task{}, err
+	}
+	if _, err := t.service.held.hold(ctx, k); err != nil {
 		return tasktool.Task{}, err
 	}
 	return tasktool.Task{}, errHeld
@@ -350,7 +367,7 @@ func (s *service) askInTask(ctx context.Context, c Call, a askOwnerArguments) (t
 		}
 		// The question is the bot's own, so the bot is who asked for the
 		// task, in the owner's chat too: it finishes it once answered.
-		tasks.Tasks = s.coworks.PersonalTasks.As(c.Bot, "")
+		tasks.Tasks = markedTasks{Tasks: s.coworks.PersonalTasks.As(c.Bot, ""), service: s, call: c}
 		t, err = tasks.Give(ctx, tasktool.Draft{Title: a.Title, Body: a.Body, Assignee: participant.OwnerID, Ask: ask})
 	}
 	if err != nil {

@@ -47,6 +47,8 @@ type botNotifications struct {
 	gate     *app.NotifyGate
 	list     func(context.Context) ([]place.Bot, error)
 	messages message.Service
+	// participants names the bot a notification is about.
+	participants app.Named
 	// organizations is read for the stops that tell the person's
 	// organizations' administrators.
 	organizations organization.Service
@@ -100,6 +102,9 @@ func (b *botNotifications) ServiceStartup(ctx context.Context, options applicati
 		log.Printf("notify: %v", err)
 	})
 	go app.NewReplyNotifier(b.messages, send, place.ClockSleep, b.speech).Run(ctx, func(err error) {
+		log.Printf("notify: %v", err)
+	})
+	go app.NewWakeNotifier(b.messages, b.participants, send, place.ClockSleep, b.speech).Run(ctx, func(err error) {
 		log.Printf("notify: %v", err)
 	})
 	return nil

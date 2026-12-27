@@ -92,6 +92,15 @@ type Repository interface {
 	Running(ctx context.Context, bot string) (Task, bool, error)
 	// Wakes counts the wakes of chain.
 	Wakes(ctx context.Context, chain string) (int, error)
+	// MarkTurn adds marks to the turn of bot that is task. TurnMarks
+	// answers its marks, those of its message among them. Both are
+	// ErrNoTask where bot has no such task.
+	MarkTurn(ctx context.Context, bot, task string, marks Marks) error
+	TurnMarks(ctx context.Context, bot, task string) (Marks, error)
+	// MarkItems adds marks to each item, and ItemsMarked answers the
+	// marks of them together. An empty item is none.
+	MarkItems(ctx context.Context, items []string, marks Marks) error
+	ItemsMarked(ctx context.Context, items []string) (Marks, error)
 	// BegunOutside answers whether chain holds a request that came from
 	// outside.
 	BegunOutside(ctx context.Context, chain string) (bool, error)
@@ -198,6 +207,62 @@ type Repository interface {
 	// Notified records that the person was told of the message id. It
 	// reports false for one that was recorded before.
 	Notified(ctx context.Context, id string) (bool, error)
+	// Queued answers the letters that wait for their sender's hour, the
+	// oldest first.
+	Queued(ctx context.Context) ([]Message, error)
+	// Queues reports whether a letter of sender's still waits.
+	Queues(ctx context.Context, sender string) (bool, error)
+	// DropQueued refuses a letter that waits, as the hub and not the
+	// owner: it says nothing of what the owner allows.
+	DropQueued(ctx context.Context, id string, at time.Time) error
+	// SendQueued sends a letter that waits, and keeps at as when.
+	SendQueued(ctx context.Context, id string, at time.Time) error
+	// SettleWakes drops what a wake whose turn ended announced and what
+	// the bot read before any wake, releases what a wake that did not
+	// end announced, and forgets the wakes no limit counts at now.
+	SettleWakes(ctx context.Context, now time.Time) error
+	// WakeOff says whether the owner turned off that other bots wake bot.
+	WakeOff(ctx context.Context, bot string) (bool, error)
+	SetWakeOff(ctx context.Context, bot string, off bool) error
+	// AddTaskEvent keeps a task's event, and SeenTask drops those of
+	// the page that wait to wake bot.
+	AddTaskEvent(ctx context.Context, e WakeEvent) error
+	SeenTask(ctx context.Context, bot, page string, upTo int64) error
+	// LastWakeEvent answers the newest event kept, 0 for none.
+	LastWakeEvent(ctx context.Context) (int64, error)
+	// EventsOf answers what the wake announced, and TakeBackWake drops
+	// the wake, releasing what it announced.
+	EventsOf(ctx context.Context, wake string) ([]WakeEvent, error)
+	TakeBackWake(ctx context.Context, wake string) error
+	// WakeFailures answers how many wakes of bot failed in a row, and
+	// when the last of them ended.
+	WakeFailures(ctx context.Context, bot string) (int, time.Time, error)
+	// ForgetWakes drops what is kept of waking a bot that is gone.
+	ForgetWakes(ctx context.Context, bot string) error
+	// WakeEvents answers what waits to be announced to a bot with no
+	// task, the oldest first.
+	WakeEvents(ctx context.Context) ([]WakeEvent, error)
+	// DropWakeEvents forgets events that wake nobody.
+	DropWakeEvents(ctx context.Context, ids []int64) error
+	// AddWake keeps the wake m with its task, as the announcement of
+	// events, counted against each of senders.
+	AddWake(ctx context.Context, m Message, events []int64, senders []string) error
+	// WakesSince counts the wakes of bot made after since, and
+	// WakesNaming those that named sender.
+	WakesSince(ctx context.Context, bot string, since time.Time) (int, error)
+	WakesNaming(ctx context.Context, bot, sender string, since time.Time) (int, error)
+	// OwnersWord is when the owner last wrote to bot themselves, zero for
+	// never.
+	OwnersWord(ctx context.Context, bot string) (time.Time, error)
+	// Announced reports whether the wake named the message ref.
+	Announced(ctx context.Context, wake, ref string) (bool, error)
+	// Limit keeps whether the hold of kind is on bot's wakes at now.
+	Limit(ctx context.Context, bot string, kind LimitKind, held bool, now time.Time) error
+	// ClaimLimited answers the holds the owner has not been told of.
+	ClaimLimited(ctx context.Context, now time.Time) ([]Limited, error)
+	// Unqueue ends a letter's waiting for the hour and leaves it held,
+	// counted in the hour of at.
+	Unqueue(ctx context.Context, id string, at time.Time) error
 }
 
 // Permission is the one check, and the grant the owner's approval adds.

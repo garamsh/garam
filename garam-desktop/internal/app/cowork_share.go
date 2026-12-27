@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -98,6 +100,17 @@ type ShareStates interface {
 	Forget(ctx context.Context, id string) error
 }
 
+// ItemMarks keeps which pages bear the outside mark (ADR-0450
+// decisions 9 and 13).
+type ItemMarks interface {
+	MarkItems(ctx context.Context, items []string, marks message.Marks) error
+	ItemsMarked(ctx context.Context, items []string) (message.Marks, error)
+}
+
+// sharesMarked is the item whose mark says that the pages shared before
+// marks were kept have been marked. No page has such an ID.
+const sharesMarked = "pages-shared-before-marks"
+
 // syncEvery is how often this PC brings the shared personal pages in
 // step when nothing asks it to sooner.
 const syncEvery = 30 * time.Second
@@ -110,6 +123,7 @@ type CoworkShareService struct {
 	copies SharedCopies
 	states ShareStates
 	own    OwnComments
+	marks  ItemMarks
 	emit   func(event string, data any)
 	wake   chan struct{}
 	// locks keeps, for each page, a sync, a comment and a change of who
@@ -128,8 +142,8 @@ func (s *CoworkShareService) lock(id string) func() {
 // NewCoworkShareService returns the service over the personal Cowork,
 // the platform's copies, this PC's record of them and the comments it
 // keeps, which sends the page each change a sync makes through emit.
-func NewCoworkShareService(pages SharedPages, copies SharedCopies, states ShareStates, own OwnComments, emit func(event string, data any)) *CoworkShareService {
-	return &CoworkShareService{pages: pages, copies: copies, states: states, own: own, emit: emit, wake: make(chan struct{}, 1)}
+func NewCoworkShareService(pages SharedPages, copies SharedCopies, states ShareStates, own OwnComments, marks ItemMarks, emit func(event string, data any)) *CoworkShareService {
+	return &CoworkShareService{pages: pages, copies: copies, states: states, own: own, marks: marks, emit: emit, wake: make(chan struct{}, 1)}
 }
 
 // page reads a personal page that is shared and exported.
@@ -442,11 +456,28 @@ func (s *CoworkShareService) touch() {
 	}
 }
 
+// markShared marks, once, the pages this PC already shares: what others
+// wrote into them before marks were kept cannot be told apart.
+func (s *CoworkShareService) markShared(ctx context.Context) error {
+	done, err := s.marks.ItemsMarked(ctx, []string{sharesMarked})
+	if err != nil || done != 0 {
+		return err
+	}
+	shared, err := s.states.Shared(ctx)
+	if err != nil {
+		return err
+	}
+	return s.marks.MarkItems(ctx, append(slices.Collect(maps.Keys(shared)), sharesMarked), message.MarkOutside)
+}
+
 // SyncCoworkShares brings every shared personal page and its copy in
 // step: what a recipient wrote comes down into the page, merged into
 // what the owner wrote since, and what the page holds goes up. A page
 // deleted for good stops being shared; one in the trash waits.
 func (s *CoworkShareService) SyncCoworkShares(ctx context.Context) error {
+	if err := s.markShared(ctx); err != nil {
+		return err
+	}
 	states, err := s.states.Shared(ctx)
 	if err != nil {
 		return err
@@ -550,6 +581,11 @@ func (s *CoworkShareService) takeIn(ctx context.Context, n document.Node, state 
 		merged = theirs
 	}
 	if merged != n.Body {
+		// What another wrote comes into the page, so it is marked first
+		// (ADR-0450 decision 9).
+		if err := s.marks.MarkItems(ctx, []string{n.ID}, message.MarkOutside); err != nil {
+			return n, state, err
+		}
 		p, err := s.pages.ChangePage(ctx, participant.OwnerID, n.ID, document.CoworkPageEdit{Body: &merged, Version: n.Version})
 		if err != nil {
 			return n, state, err

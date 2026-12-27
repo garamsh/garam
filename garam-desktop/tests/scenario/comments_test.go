@@ -15,6 +15,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
@@ -38,7 +39,7 @@ func TestComments_OnThePersonalCoworkTellABotAndStartNoTask(t *testing.T) {
 	cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	s := beginWith(t, func(p *app.HubParts) { p.Cowork, p.Tasks, p.HeldTasks, p.Comments = cowork, cowork, cowork, cowork })
-	comments := app.NewCoworkCommentService(app.NewCoworkShareService(cowork, nil, cowork.Shares(), cowork, func(string, any) {}))
+	comments := app.NewCoworkCommentService(app.NewCoworkShareService(cowork, nil, cowork.Shares(), cowork, noMarks{}, func(string, any) {}))
 	s.hub.BotComments.Through(comments)
 	ctx := t.Context()
 	mira, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "mira", SOUL: "You help."})
@@ -132,4 +133,12 @@ func TestComments_OfAnOrganizationTellABotAndStartNoTask(t *testing.T) {
 	assert.Contains(t, org.bearers, "notices:acme:reg-1")
 	s.end(t, bot, task.id, "")
 	s.asleep(t, bot)
+}
+
+// noMarks keeps no page's marks, which no comment scenario reads.
+type noMarks struct{}
+
+func (noMarks) MarkItems(context.Context, []string, message.Marks) error { return nil }
+func (noMarks) ItemsMarked(context.Context, []string) (message.Marks, error) {
+	return 0, nil
 }

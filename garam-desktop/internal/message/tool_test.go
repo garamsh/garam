@@ -96,8 +96,8 @@ func TestUseTool_ADenialSaysWhyWhereTheOrganizationDenies(t *testing.T) {
 
 // TestReachInTask_WaitsAndCountsAsTheBotsMailWould holds that what a
 // bot sends another in a task waits as its mail to them does, asks for
-// no grant of its own, and is counted with the mail to one hourly
-// limit.
+// no grant of its own, and is counted to one hourly limit with the
+// mail that is no letter to a bot.
 func TestReachInTask_WaitsAndCountsAsTheBotsMailWould(t *testing.T) {
 	h := team(t)
 	start, err := h.ask(t, "mira", "start")
@@ -120,9 +120,9 @@ func TestReachInTask_WaitsAndCountsAsTheBotsMailWould(t *testing.T) {
 	_, err = h.ReachInTask(t.Context(), "mira", "nobody")
 	require.Error(t, err)
 
-	_, err = h.act(t, start, message.KindMail, "noor", "the fourth", "")
+	_, err = h.act(t, start, message.KindMail, participant.OwnerID, "the fourth", "")
 	require.NoError(t, err)
-	_, err = h.act(t, start, message.KindMail, "noor", "one too many", "")
+	_, err = h.act(t, start, message.KindMail, participant.OwnerID, "one too many", "")
 	require.ErrorIs(t, err, message.ErrDenied, "tasks count to the mail's limit")
 	_, err = h.ReachInTask(t.Context(), "mira", "noor")
 	require.ErrorIs(t, err, message.ErrDenied, "and the mail to the tasks'")

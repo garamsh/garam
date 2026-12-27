@@ -43,6 +43,9 @@ type Message struct {
 	To      string
 	Text    string
 	ReplyTo string
+	// StatusOnly says the message only tells where things stand and asks
+	// for nothing, so a hub that wakes for mail wakes nobody for it.
+	StatusOnly bool
 }
 
 // Sent is what a send came to. Note says what the state does not.

@@ -79,12 +79,12 @@ func (h registeredHub) DeveloperMode(ctx context.Context) (on, known bool) {
 }
 
 // isolatedBots says whether a bot of this PC runs isolated now: the
-// daemon runs all of them one way, and one that cannot be read, or that
-// does not say, counts as not (ADR-0453).
-func isolatedBots(seats SeatPlace) func(ctx context.Context, bot string) bool {
-	return func(ctx context.Context, _ string) bool {
-		on, known := registeredHub{seats: seats}.DeveloperMode(ctx)
-		return known && !on
+// daemon runs all of them one way. One that cannot be read, or that does
+// not say, leaves it unknown, which counts as not (ADR-0453).
+func isolatedBots(seats SeatPlace) func(ctx context.Context, bot string) (on, known bool) {
+	return func(ctx context.Context, _ string) (bool, bool) {
+		developer, known := registeredHub{seats: seats}.DeveloperMode(ctx)
+		return known && !developer, known
 	}
 }
 

@@ -1,0 +1,61 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
+
+import { LanguageProvider } from "../i18n";
+import { Transcript } from "./Transcript";
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+const line = "[From garam, not the owner] 2 new messages: Ada.";
+
+const wake = (woke: object) =>
+  ({
+    id: "w",
+    sender: "owner",
+    recipient: "b",
+    body: line,
+    repliedTo: "",
+    sentAt: new Date().toISOString(),
+    task: "failed",
+    woke,
+  }) as never;
+
+const korean = (woke: object) => {
+  localStorage.setItem("garam-desktop:language", "ko");
+  return render(
+    <LanguageProvider
+      core={{ language: async () => "ko", setLanguage: async () => "ko" }}
+    >
+      <Transcript
+        entries={[wake(woke)]}
+        left="b"
+        names={(id) => id}
+        again={() => {}}
+        reply={() => {}}
+      />
+    </LanguageProvider>,
+  );
+};
+
+test("a wake is the app's own line, not the owner's words", () => {
+  korean({ messages: 2, tasks: 0, names: ["Ada"] });
+
+  expect(screen.getByText("Ada의 메시지 2개를 보고 시작했습니다")).toBeTruthy();
+  expect(screen.queryByText(line, { exact: false })).toBeNull();
+  // Nothing of the line can be copied, quoted or sent again as the
+  // owner's.
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("a wake counts task changes with messages", () => {
+  korean({ messages: 1, tasks: 3, names: ["Ada", "Nova"] });
+
+  expect(
+    screen.getByText(
+      "Ada, Nova의 메시지 1개와 작업 변화 3개를 보고 시작했습니다",
+    ),
+  ).toBeTruthy();
+});

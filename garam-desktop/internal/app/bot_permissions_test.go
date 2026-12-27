@@ -48,8 +48,9 @@ type noHistory struct{}
 func (noHistory) Received(context.Context, string, string) (string, bool, error) {
 	return "", false, nil
 }
-func (noHistory) MailsSince(context.Context, string, time.Time) (int, error) { return 0, nil }
-func (noHistory) RefusedMail(context.Context, string, string) (bool, error)  { return false, nil }
+func (noHistory) MailsSince(context.Context, string, time.Time) (int, error)   { return 0, nil }
+func (noHistory) LettersSince(context.Context, string, time.Time) (int, error) { return 0, nil }
+func (noHistory) RefusedMail(context.Context, string, string) (bool, error)    { return false, nil }
 
 func botPermissions(t *testing.T) (*app.BotPermissionService, permission.Service, participant.Service) {
 	t.Helper()

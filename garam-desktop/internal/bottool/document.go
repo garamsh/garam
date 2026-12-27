@@ -2,6 +2,7 @@ package bottool
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -307,7 +308,15 @@ func (s *service) listDocuments(ctx context.Context, c Call) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		documents = append(documents, listedOf(d, access))
+		one := listedOf(d, access)
+		withheld, err := s.withheld(ctx, d.ID)
+		if err != nil {
+			return nil, err
+		}
+		if withheld {
+			one.Title, one.Description = hidden, ""
+		}
+		documents = append(documents, one)
 	}
 	made, _, err := s.documents.Folders(ctx)
 	if err != nil {
@@ -380,8 +389,12 @@ func (s *service) createDocument(ctx context.Context, c Call) (any, error) {
 	if err := arguments(c, &a); err != nil {
 		return nil, err
 	}
+	key, err := s.keyed(ctx, c, rand.Text)
+	if err != nil {
+		return nil, err
+	}
 	d, err := s.documents.Create(ctx, c.Bot, document.Draft{
-		Title: a.Title, Description: a.Description, Format: a.Format, Content: a.Content, Folder: a.Folder,
+		Key: key, Title: a.Title, Description: a.Description, Format: a.Format, Content: a.Content, Folder: a.Folder,
 	})
 	if err != nil {
 		return nil, err

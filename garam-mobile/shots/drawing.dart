@@ -145,3 +145,26 @@ final sendTexts = <(String, double, int, int)>[
   ('title', 25, 700, _foreground),
   ('to name', 16, 600, _foreground),
 ];
+
+// Settings (b-settings), without its device rows, which come with a
+// linked PC: the security section sits where the first section does.
+const settingsIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 48, 64.8, null, 28.5),
+  ('section', 0, 111, null, 41),
+  ('row', 0, 152, 500, 68),
+  ('switch', 434, 171, 50, 30),
+  ('name', 16, 162.8, null, 24.8),
+];
+
+const settingsAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('row', 0, 145, 500, 68),
+  ('switch', 434, 164, 50, 30),
+];
+
+final settingsTexts = <(String, double, int, int)>[
+  ('title', 19, 650, _foreground),
+  ('name', 16.5, 600, _foreground),
+  ('note', 14.5, 400, _muted),
+];

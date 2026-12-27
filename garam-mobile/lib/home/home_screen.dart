@@ -22,6 +22,7 @@ class HomeScreen extends StatelessWidget {
     required this.scroll,
     required this.onOpenChat,
     required this.onOpenSend,
+    required this.onOpenSettings,
   });
 
   /// Null until the port has answered.
@@ -31,6 +32,7 @@ class HomeScreen extends StatelessWidget {
   final ScrollController scroll;
   final void Function(String chatId) onOpenChat;
   final void Function(String cardId) onOpenSend;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +42,19 @@ class HomeScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ScreenHeader(words.titleYourTurn, count: waiting > 0 ? waiting : null),
+        ScreenHeader(
+          words.titleYourTurn,
+          count: waiting > 0 ? waiting : null,
+          action: IconButton(
+            onPressed: onOpenSettings,
+            tooltip: words.settings,
+            icon: Line(
+              LineIcon.settings,
+              size: HeaderMeasures.icon,
+              color: paletteOf(context).mutedForeground,
+            ),
+          ),
+        ),
         Expanded(
           child: switch (home) {
             null => const SizedBox.shrink(),

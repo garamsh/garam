@@ -13,6 +13,7 @@ abstract final class HeaderMeasures {
   static const double minHeight = 60;
   static const double start = 16;
   static const double end = 8;
+  static const double icon = 23;
 
   /// How far the title grows with the phone's text size.
   static const double maxTextScale = 1.6;
@@ -279,4 +280,38 @@ abstract final class SendMeasures {
   static const toLabel = TextSpec(size: 15);
   static const toName = TextSpec(size: 16, weight: 600);
   static const body = TextSpec(size: 16, height: 1.6);
+}
+
+abstract final class LockMeasures {
+  static const double side = 24;
+  static const double bottom = 14;
+  static const double tile = 88;
+  static const double tileRadius = 26;
+  static const double icon = 40;
+  static const double titleTop = 26;
+  static const double bodyTop = 6;
+  static const title = TextSpec(
+    size: 23,
+    weight: 650,
+    height: 1.35,
+    letterSpacing: -0.02,
+  );
+  static const body = TextSpec(size: 15.5);
+}
+
+abstract final class SettingsMeasures {
+  static const double side = 16;
+  static const double sectionTop = 16;
+  static const double sectionBottom = 4;
+  static const double rowMin = 68;
+  static const double rowPad = 8;
+  static const double gap = 14;
+  static const double switchWidth = 50;
+  static const double switchHeight = 30;
+  static const double switchInset = 3;
+  static const double knob = 24;
+  static const title = TextSpec(size: 19, weight: 650, letterSpacing: -0.01);
+  static const section = TextSpec(size: 14);
+  static const name = TextSpec(size: 16.5, weight: 600);
+  static const note = TextSpec(size: 14.5);
 }

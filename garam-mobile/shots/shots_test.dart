@@ -10,6 +10,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
+import 'package:garam_mobile/auth/lock_port.dart';
+import 'package:garam_mobile/design/back_arrow.dart';
+import 'package:garam_mobile/settings/settings_screen.dart';
 import 'package:garam_mobile/chat/chat_header.dart';
 import 'package:garam_mobile/chat/composer.dart';
 import 'package:garam_mobile/chat/reply.dart';
@@ -28,6 +31,7 @@ import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
 import '../demo/fake_host.dart';
+import '../demo/fake_lock.dart';
 import 'drawing.dart' as drawing;
 
 const _screen = Key('screen');
@@ -68,6 +72,7 @@ Future<void> _show(
   ThemeMode theme = ThemeMode.light,
   double textScale = 1,
   HostPort? host,
+  LockPort? lock,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -81,6 +86,7 @@ Future<void> _show(
       key: _screen,
       child: GaramApp(
         host: host ?? FakeHost(),
+        lock: lock ?? FakeLock(on: false),
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -257,6 +263,47 @@ Future<void> _showChat(
   await tester.pump();
 }
 
+Future<void> _showSettings(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    // The drawing has the lock on; this one lets the person through.
+    lock: FakeLock(),
+  );
+  await tester.tap(find.byTooltip('설정'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Map<String, Finder> _settingsParts() {
+  final screen = find.byType(SettingsScreen);
+  final row = find.ancestor(
+    of: find.text('앱 잠금'),
+    matching: find.byType(InkWell),
+  );
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'title': _within(screen, find.text('설정')),
+    'section': find
+        .ancestor(of: find.text('보안'), matching: find.byType(Padding))
+        .first,
+    'row': row,
+    'switch': _within(row, find.byType(AnimatedContainer)),
+    'name': find.text('앱 잠금'),
+    'note': find.text('앱을 열 때 본인을 확인합니다'),
+  };
+}
+
 /// The rows are found by what they say: above the centre of the scroll
 /// the latest is first in the tree.
 Map<String, Finder> _chatParts() {
@@ -343,6 +390,25 @@ void main() {
           await _showSend(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-send-${theme.name}$size');
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _showSettings(tester, phone, theme: theme, textScale: scale);
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-settings-${theme.name}$size');
+          for (final (state, lock) in [
+            ('locked', FakeLock(passes: false)),
+            ('no-screen-lock', FakeLock(screenLock: false)),
+          ]) {
+            await _show(
+              tester,
+              phone,
+              theme: theme,
+              textScale: scale,
+              lock: lock,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
         }
       }
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {
@@ -454,6 +520,13 @@ void main() {
       drawing.sendTexts,
       (phone) => _showSend(tester, phone, size: framed),
       _sendParts,
+    );
+    await measure(
+      'settings',
+      [(_iphone, drawing.settingsIos), (_android, drawing.settingsAndroid)],
+      drawing.settingsTexts,
+      (phone) => _showSettings(tester, phone, size: framed),
+      _settingsParts,
     );
     debugDefaultTargetPlatformOverride = null;
     tester.view.reset();

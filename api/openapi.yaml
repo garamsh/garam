@@ -22237,6 +22237,12 @@ components:
           $ref: '#/components/schemas/IamPolicyBody'
         createdBy:
           type: string
+        createdAt:
+          type: string
+          format: date-time
+          description: >-
+            When the version was stored. Absent where the policy service
+            answers none.
     IamPolicyDetail:
       type: object
       required: [policy, versions]

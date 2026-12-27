@@ -7,7 +7,6 @@ import { type ReactNode, useCallback, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
 import { cn } from "../lib/class-names";
-import { lineDiff } from "../lib/line-diff";
 import { useRead } from "../skills/env";
 import {
   AlertDialog,
@@ -28,9 +27,12 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { Input } from "../ui/input";
+import { changeNote } from "./change-note";
 import { CodePanel } from "./code-panel";
+import { Compared } from "./compared";
 import { EffectMark } from "./effect";
 import { useEnv } from "./env";
+import { History } from "./history";
 import { Unread } from "./unread";
 import { targetLabel } from "./labels";
 import {
@@ -46,6 +48,7 @@ import type {
   RuleDetail,
   RuleVersion,
 } from "./port";
+import { stamp } from "./stamp";
 
 function Fact({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -257,55 +260,6 @@ function Permissions({
   );
 }
 
-// A version's text, which a role is said as too, to compare.
-function textOf(body: RuleBody): string {
-  return body.kind === "text"
-    ? body.text
-    : [body.role, body.subject, body.over].join("\n");
-}
-
-function Compared({
-  version,
-  current,
-}: {
-  version: RuleVersion;
-  current?: RuleVersion;
-}) {
-  const { t } = useEnv();
-  if (!current || current.version === version.version) {
-    return version.body.kind === "text" ? (
-      <CodePanel text={version.body.text} />
-    ) : (
-      <pre className="text-sm whitespace-pre-wrap">{textOf(version.body)}</pre>
-    );
-  }
-  return (
-    <pre
-      aria-label={t("rules.view.changes")}
-      className="max-h-96 overflow-auto rounded-md border p-3 text-sm whitespace-pre-wrap"
-    >
-      {lineDiff(textOf(current.body), textOf(version.body)).map((one, at) => (
-        <div
-          key={at}
-          className={cn(
-            one.mark === "+" && "bg-ok/10",
-            one.mark === "-" && "bg-danger/10",
-          )}
-        >
-          {one.mark !== " " && (
-            <span className="sr-only">
-              {t(
-                one.mark === "+" ? "rules.view.added" : "rules.view.removed",
-              )}{" "}
-            </span>
-          )}
-          {one.mark} {one.line}
-        </div>
-      ))}
-    </pre>
-  );
-}
-
 function Versions({
   detail,
   onUse,
@@ -313,11 +267,15 @@ function Versions({
   detail: RuleDetail;
   onUse: (version: number) => void;
 }) {
-  const { t } = useEnv();
+  const env = useEnv();
+  const { t } = env;
   const [picked, setPicked] = useState<number>();
   const [open, setOpen] = useState<RuleVersion>();
   const versions = [...detail.versions].sort((a, b) => b.version - a.version);
   const current = versions.find((one) => one.version === detail.current);
+  const dated = versions.some((one) => one.at);
+  const now = new Date();
+  const locale = env.locale ?? navigator.language;
   const chosen = versions.find(
     (one) => one.version === picked && one.version !== detail.current,
   );
@@ -354,14 +312,22 @@ function Versions({
             <th className="px-3 text-left font-normal">
               {t("rules.view.version")}
             </th>
+            <th className="px-3 text-left font-normal max-md:hidden">
+              {t("rules.view.change")}
+            </th>
             <th className="px-3 text-left font-normal">
               {t("rules.view.author")}
             </th>
+            {dated && (
+              <th className="px-3 text-left font-normal max-md:hidden">
+                {t("rules.view.written")}
+              </th>
+            )}
             <th className="w-24" />
           </tr>
         </thead>
         <tbody>
-          {versions.map((one) => {
+          {versions.map((one, at) => {
             const inUse = one.version === detail.current;
             return (
               <tr
@@ -389,7 +355,15 @@ function Versions({
                     )}
                   </span>
                 </td>
+                <td className="px-3 wrap-anywhere max-md:hidden">
+                  {changeNote(env, detail.names, one, versions[at + 1])}
+                </td>
                 <td className="px-3 text-muted-foreground">{one.author}</td>
+                {dated && (
+                  <td className="px-3 text-muted-foreground max-md:hidden">
+                    {one.at && stamp(one.at, now, locale)}
+                  </td>
+                )}
                 <td className="px-3">
                   <Button
                     variant="link"
@@ -409,7 +383,7 @@ function Versions({
           <DialogHeader>
             <DialogTitle>v{open?.version}</DialogTitle>
           </DialogHeader>
-          {open && <Compared version={open} current={current} />}
+          {open && <Compared version={open} base={current} />}
         </DialogContent>
       </Dialog>
     </div>
@@ -421,6 +395,8 @@ type Asked =
   | { what: "stop" }
   | { what: "delete" }
   | { what: "use"; version: number };
+
+type Tab = "permissions" | "versions" | "history";
 
 // One rule: what it comes to, and the versions it has had.
 export function RuleView({
@@ -439,14 +415,24 @@ export function RuleView({
   edit: () => void;
   test: () => void;
 }) {
-  const { t, why } = useEnv();
+  const env = useEnv();
+  const { t, why } = env;
   const load = useCallback(() => port.rule(org, rule), [port, org, rule]);
   const read = useRead(load, undefined, {
     org,
     screen: "permissions",
     id: rule,
   });
-  const [tab, setTab] = useState<"permissions" | "versions">("permissions");
+  const loadHistory = useCallback(
+    async () => (await port.history?.(org, rule)) ?? null,
+    [port, org, rule],
+  );
+  const history = useRead(loadHistory, undefined, {
+    org,
+    screen: "permissions",
+    id: `${rule}/history`,
+  });
+  const [tab, setTab] = useState<Tab>("permissions");
   const [code, setCode] = useState(false);
   const [asked, setAsked] = useState<Asked>();
   const [failure, setFailure] = useState<string>();
@@ -470,6 +456,11 @@ export function RuleView({
     detail.rule.origin === undefined;
   const current = detail.versions.find((one) => one.version === detail.current);
   const body = current?.body;
+  // Not shown to a caller who may not read the audit.
+  const hasHistory =
+    !!port.history &&
+    history.data !== null &&
+    (history.data !== undefined || history.failure !== undefined);
   const run = async (what: Asked) => {
     setAsked(undefined);
     setFailure(undefined);
@@ -483,6 +474,7 @@ export function RuleView({
         return;
       }
       read.reload();
+      history.reload();
     } catch (error) {
       setFailure(why(error));
     }
@@ -503,10 +495,7 @@ export function RuleView({
       {t(word)}
     </button>
   );
-  const tabButton = (
-    value: "permissions" | "versions",
-    children: ReactNode,
-  ) => (
+  const tabButton = (value: Tab, children: ReactNode) => (
     <button
       type="button"
       aria-current={tab === value ? "page" : undefined}
@@ -600,10 +589,20 @@ export function RuleView({
       <Summary
         body={body}
         names={detail.names}
-        current={t("rules.view.currentValue", {
-          version: String(detail.current),
-          author: current?.author ?? "",
-        })}
+        current={t(
+          current?.at ? "rules.view.currentDated" : "rules.view.currentValue",
+          {
+            version: String(detail.current),
+            author: current?.author ?? "",
+            ...(current?.at && {
+              at: stamp(
+                current.at,
+                new Date(),
+                env.locale ?? navigator.language,
+              ),
+            }),
+          },
+        )}
       />
       <nav aria-label={detail.rule.name} className="flex gap-8 border-b">
         {tabButton("permissions", t("rules.view.tab.permissions"))}
@@ -616,7 +615,18 @@ export function RuleView({
             </span>
           </>,
         )}
+        {hasHistory && tabButton("history", t("rules.view.tab.history"))}
       </nav>
+      {tab === "history" && hasHistory && (
+        <History
+          detail={detail}
+          first={history.data ?? undefined}
+          failure={history.failure}
+          older={async (page) =>
+            (await port.history?.(org, rule, page)) ?? null
+          }
+        />
+      )}
       {tab === "versions" && (
         <Versions
           detail={detail}

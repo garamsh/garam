@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { type PermissionsEnv, PermissionsProvider } from "../env";
-import type { PermissionsPort, RuleDetail } from "../port";
+import type { PermissionsPort, RuleChange, RuleDetail } from "../port";
 import { RuleView } from "../rule";
 
 afterEach(cleanup);
@@ -56,7 +56,11 @@ const detail = (of: Partial<RuleDetail> = {}): RuleDetail => ({
   ...of,
 });
 
-function open(of?: Partial<RuleDetail>, stop?: PermissionsPort["stop"]) {
+function open(
+  of?: Partial<RuleDetail>,
+  stop?: PermissionsPort["stop"],
+  history?: PermissionsPort["history"],
+) {
   const port: PermissionsPort = {
     rules: vi.fn(),
     names: vi.fn(),
@@ -66,6 +70,7 @@ function open(of?: Partial<RuleDetail>, stop?: PermissionsPort["stop"]) {
     use: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     stop,
+    history,
   };
   const back = vi.fn();
   render(
@@ -186,5 +191,116 @@ describe("stopping a rule", () => {
     await choose(of, stops);
     expect(screen.getByRole("menu")).toBeInTheDocument();
     expect(item()).toBeNull();
+  });
+});
+
+describe("the history of a rule", () => {
+  const change = (
+    id: string,
+    did: RuleChange["did"],
+    by = "Sam",
+  ): RuleChange => ({ id, at: "2026-01-02T03:04:00Z", by, did });
+  const tab = () =>
+    screen.queryByRole("button", { name: "rules.view.tab.history" });
+
+  test("says what was done, and compares a version with the one before", async () => {
+    const user = userEvent.setup();
+    open(undefined, undefined, async () => ({
+      items: [
+        change("2", { kind: "versionAdded", version: 2 }),
+        change("1", { kind: "created" }, "Jo"),
+      ],
+    }));
+
+    await user.click(
+      await screen.findByRole("button", { name: "rules.view.tab.history" }),
+    );
+    expect(
+      screen.getByRole("cell", { name: /rules.view.history.versionAdded 2/ }),
+    ).toHaveTextContent("rules.view.note.text");
+    expect(
+      screen.getByRole("cell", { name: /rules.view.history.created/ }),
+    ).toHaveTextContent("Jo");
+    await user.click(
+      screen.getByRole("button", { name: "rules.view.compare v2" }),
+    );
+
+    const changes = screen.getByLabelText("rules.view.changes");
+    expect(changes).toHaveTextContent("- old");
+    expect(changes).toHaveTextContent("+ new");
+  });
+
+  test("reads the older records after the first ones", async () => {
+    const user = userEvent.setup();
+    const history = vi.fn(async (_org: string, _rule: string, page?: string) =>
+      page
+        ? { items: [change("1", { kind: "removed" })] }
+        : { items: [change("2", { kind: "stopped" })], next: "older" },
+    );
+    open(undefined, undefined, history);
+
+    await user.click(
+      await screen.findByRole("button", { name: "rules.view.tab.history" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "rules.view.history.older" }),
+    );
+
+    expect(history).toHaveBeenLastCalledWith(expect.any(String), "r1", "older");
+    expect(screen.getAllByRole("row")).toHaveLength(3);
+    expect(
+      screen.queryByRole("button", { name: "rules.view.history.older" }),
+    ).toBeNull();
+  });
+
+  test("is not offered to one who may not read the audit", async () => {
+    const history = vi.fn(async () => null);
+    open(undefined, undefined, history);
+
+    await screen.findByRole("heading", { name: "refunds" });
+    await vi.waitFor(() => expect(history).toHaveBeenCalled());
+    expect(tab()).toBeNull();
+  });
+
+  test("is not offered by an app that cannot read it", async () => {
+    open();
+
+    await screen.findByRole("heading", { name: "refunds" });
+    expect(tab()).toBeNull();
+  });
+});
+
+describe("a version of a rule", () => {
+  test("says when it was written and what it changed", async () => {
+    const user = userEvent.setup();
+    const [first, second] = detail().versions;
+    const named = (version: typeof second, actions: string[]) => ({
+      ...version,
+      body: {
+        kind: "text" as const,
+        text: actions.join(),
+        choices: { who: [], where: [], when: [], actions },
+      },
+    });
+    open({
+      versions: [
+        named({ ...first, at: "2020-03-04T09:05:00Z" }, ["iam:document.read"]),
+        named({ ...second, at: "2020-03-05T09:05:00Z" }, [
+          "iam:document.read",
+          "iam:document.write",
+        ]),
+      ],
+    });
+
+    await user.click(
+      await screen.findByRole("button", { name: /rules.view.tab.versions/ }),
+    );
+
+    const [, newest, oldest] = screen.getAllByRole("row");
+    expect(newest).toHaveTextContent(
+      "rules.view.note.added iam:document.write",
+    );
+    expect(newest).toHaveTextContent("2020");
+    expect(oldest).toHaveTextContent("rules.view.note.first");
   });
 });

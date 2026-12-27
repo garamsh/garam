@@ -43,7 +43,36 @@ export interface RuleVersion {
   version: number;
   // Who wrote it, by name.
   author: string;
+  // When it was written; absent where the app is not told.
+  at?: string;
   body: RuleBody;
+}
+
+// One thing done to a rule.
+export type RuleDid =
+  | { kind: "created" }
+  | { kind: "versionAdded"; version: number }
+  // A version put in use, whether the draft was applied or the current
+  // version changed; `from` is the one in use before, where another was.
+  | { kind: "used"; version: number; from?: number }
+  | { kind: "stopped" }
+  // The names are absent on a record that holds none.
+  | { kind: "renamed"; from?: string; to?: string }
+  | { kind: "removed" };
+
+export interface RuleChange {
+  id: string;
+  at: string;
+  // Who did it, by name.
+  by: string;
+  did: RuleDid;
+}
+
+export interface RuleHistory {
+  // Newest first.
+  items: RuleChange[];
+  // Reads the older ones; absent at the end.
+  next?: string;
 }
 
 export interface RuleDetail {
@@ -73,6 +102,13 @@ export interface PermissionsPort {
     question: TrialQuestion,
   ) => Promise<TrialOutcome>;
   rule: (org: string, rule: string) => Promise<RuleDetail>;
+  // What was done to the rule, a page at a time. Null where the caller
+  // may not read the organization's audit; absent where the app cannot.
+  history?: (
+    org: string,
+    rule: string,
+    page?: string,
+  ) => Promise<RuleHistory | null>;
   // Puts a draft in use.
   activate: (org: string, rule: string) => Promise<void>;
   // Makes a rule in use a draft again, which decides nothing until it is

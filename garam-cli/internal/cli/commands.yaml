@@ -14,6 +14,7 @@ exclude:
   oauthFormCallback: the provider's form post back to the browser
   completeConnection: an app provider's redirect back to the browser that started connecting it (ADR-0342)
   loginPassword: the CLI never sees a password (ADR-0120)
+  createAppSession: a phone app's sign-in; the CLI signs in by the device grant (ADR-0120, garam-server ADR-0452)
   registerPassword: the CLI never sees a password (ADR-0120)
   changeMyPassword: the CLI never sees a password, and only a browser session may call it
   requestEmailCode: the first step of a browser's sign-in; the CLI signs in by the device grant (ADR-0120, ADR-0421)

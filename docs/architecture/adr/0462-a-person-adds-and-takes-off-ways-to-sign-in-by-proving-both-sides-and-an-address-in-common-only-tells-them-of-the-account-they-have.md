@@ -33,6 +33,11 @@ garam-server's ADR-0453.
 - **Apple asks that its tokens be revoked when an account is deleted**
   (technote TN3194, and "Revoke tokens" of its REST API, which takes a
   refresh token or an access token).
+- **Apple tells a server of what a person does at Apple** ("Processing
+  changes for Sign in with Apple accounts"): that they stopped using
+  their Apple Account with garam, deleted it, or turned the forwarding
+  of its address off or on. The notice is a signed token, sent to one
+  address.
 
 ## Decision
 
@@ -58,9 +63,18 @@ garam-server's ADR-0453.
    refused with `sign_in_again`.
 5. **The console's Sign-ins page lists the ways, and one page of the
    site changes them**, on the host a person signs in on. Google and
-   Apple are added by going to them: the start of it is a request of garam's own
-   page alone, and is tied to the sign-in it was made on. What comes back signs nobody in and makes no account: it is
-   held as decision 9 has it, and only that sign-in adds it.
+   Apple are added by going to them: the start of it is a request of
+   garam's own page alone, and is tied to the sign-in it was made on.
+   What comes back signs nobody in and makes no account: it is held as
+   decision 9 has it, and only that sign-in adds it.
+   - The phone app lists, adds and takes off on its own screens. It adds
+     Google and Apple by the provider's ID token it holds (decision 14),
+     which is checked as a sign-in in the app is, bound to the key of
+     its session. No other session gives a token. garam does not store
+     it, and the same one sent again changes nothing.
+   - Ten minutes are counted from when the person signed in, on a phone
+     too, and not from when its tokens were renewed.
+   - An account whose deletion was asked for adds and takes off nothing.
 6. **An email address is added by the code mailed to it**, the code of
    ADR-0421 with its bounds, and a password.
    - An account with a username has a password already. It keeps it, for
@@ -129,10 +143,10 @@ garam-server's ADR-0453.
 
 ### Telling the person
 
-16. **A change is recorded, and told on every other sign-in.** Each
-    screen of the account shows it, on browsers, PCs and phones, for
-    thirty days or until the person closes it there. This is what they
-    can rely on.
+16. **A change is recorded, and told on every other sign-in**, one made
+    later too. Each screen of the account shows it, on browsers, PCs and
+    phones, for thirty days or until the person closes it there. This is
+    what they can rely on.
 17. **It is mailed where garam has an address at hand**: the one the
     person signed in with, held as decision 6 has it. garam keeps none,
     so a change made elsewhere is not mailed.
@@ -148,6 +162,23 @@ garam-server's ADR-0453.
     the Apple Account, as TN3194 has it. Taking Apple off an account
     revokes nothing at Apple: the address Apple gave may be the
     account's email way.
+
+### What Apple tells garam
+
+20. **garam takes Apple's notices** at `POST
+    /api/v1/auth/apple/notifications` of the site. One is taken with
+    Apple's signature, its issuer, an audience garam signs in with, on
+    the web or in the app, and a time that is not ahead. Anything else
+    changes nothing, and the body is bounded.
+21. **Consent taken back, or the Apple Account deleted, ends the
+    sign-ins that came by Apple** up to the time the notice gives, with
+    what was opened from them, as decision 8 counts them. A later
+    sign-in stays. The account and its ways stay: the person may allow
+    garam again, and the way is theirs to take off. The same notice sent
+    twice ends the same sign-ins, so none is stored to be known again.
+22. **Forwarding turned off or on is logged and answered 200.** garam
+    keeps no address to mark, and mail that comes back says it where
+    somebody mails to it.
 
 ### Words
 
@@ -209,6 +240,9 @@ garam-server's ADR-0453.
   no longer works.
 - **Holding the proof in the browser, signed or sealed.** Nothing would
   be stored, and nothing would make it good once.
+- **Taking the Apple way off when consent is taken back.** An account
+  with no other way would be left with none, and its person with no way
+  back.
 - **Keeping Apple's refresh token from the first sign-in.** Every
   deletion could then revoke. It is a secret for each account, kept for
   years, for one request.

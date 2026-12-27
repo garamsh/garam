@@ -875,6 +875,13 @@ on them and never on `detail`, and one that does not know a code reads
 the kind as before. A reason the policy service gives is the code the
 API answers unchanged.
 
+**garam's own app signs in by one operation.** `POST
+/v1/auth/app/session` takes a password, a registration, a mailed code
+or a provider's ID token and answers the tokens of a device session
+bound to the key that proved the request, with no redirect and no
+cookie (garam-server ADR-0452). `api/openapi.yaml` is authoritative for
+who may call it and what it refuses.
+
 **A provider sign-in can land on a console path or an authorization
 request.** `POST /v1/auth/login/{provider}` starts the same flow as
 `GET` and takes `next` in its form body: `/console` or a path below it,

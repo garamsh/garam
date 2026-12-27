@@ -34,7 +34,13 @@ export type Reason =
   | "word"
   | "number_used"
   | "id_used"
-  | "again";
+  | "again"
+  | "offer"
+  | "kind"
+  | "proof"
+  | "number"
+  | "tries"
+  | "approval_list";
 
 /** What this library refuses something with. */
 export class Refusal extends Error {

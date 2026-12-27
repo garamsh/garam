@@ -1,6 +1,6 @@
 # ADR 0467: The approved browser's format is a TypeScript package of its own that holds the viewer's part alone and loads no library
 
-> Status: accepted, built in part
+> Status: accepted
 > Date: 2026-12-28
 
 ## Context
@@ -30,7 +30,10 @@
 3. **Every vector a viewer can be given runs in its tests,** those it
    refuses with them. What only a host or a relay refuses, of a send
    approval and of a session claim, has no code here: of those two files
-   the tests check the bytes a browser writes and signs.
+   the tests check the bytes a browser writes and signs. A browser
+   approves no device and scans no code, so of `approvals.json` the tests
+   run what a new device makes and is given, and the listed device's
+   checks of an offer and the reading of a code have no code here.
 4. **Values are as the documents write them:** hashes, keys and
    signatures are base64url text. A list is a value that does not
    change, so a refused entry leaves nothing half taken.

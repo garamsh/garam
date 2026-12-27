@@ -42,9 +42,10 @@ phone app itself is built is [mobile-app.md](./mobile-app.md).
   [`lib/remote-ts/`](../../lib/remote-ts/)**
   ([ADR-0467](./adr/0467-the-approved-browsers-format-is-a-typescript-package-of-its-own-that-holds-the-viewers-part-alone-and-loads-no-library.md)):
   the viewer's part alone, over WebCrypto with no library, which the web
-  takes by a commit. So far it reads documents, lists and key documents,
-  signs a browser's own, and seals and opens envelopes and their words,
-  which its tests hand to `lib/remote/` to open. No screen uses it.
+  takes by a commit. It reads documents, lists and key documents, signs a
+  browser's own, takes a browser through its approval, and seals and
+  opens envelopes and their words, which its tests hand to `lib/remote/`
+  to open. No screen uses it.
 - **Words for a PC that is off wait at garam, sealed, for 7 days.** They
   are the owner's chat and start their turn once the PC has read all
   that waited.

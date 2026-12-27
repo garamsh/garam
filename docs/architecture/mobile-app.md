@@ -30,10 +30,12 @@ each screen.
 - **What it signs and seals is a package of its own,**
   `garam-mobile/remote/`, which draws, stores and connects nothing
   ([ADR-0461](./adr/0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)).
-  BoringSSL does the computing and one file calls it. Built so far are
-  HPKE as the envelopes use it, P-256 signatures and the ports the
-  private keys come in through. The app does not use it yet, and the
-  keys' places in the two systems are not built.
+  BoringSSL does the computing and one file calls it. Built so far are,
+  by `specs/remote-devices/`, the list and the leavings, key documents,
+  both approvals, and HPKE as the envelopes use it. Its tests read the
+  specification's vectors in their place. The private keys come in
+  through two ports. The app does not use it yet, and the keys' places
+  in the two systems are not built.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from

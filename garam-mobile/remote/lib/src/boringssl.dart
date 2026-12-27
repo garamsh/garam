@@ -219,6 +219,43 @@ Pointer<EVP_AEAD_CTX> _keyed(BoringArena arena, Aead aead, Uint8List key) {
   return arena.register(context, EVP_AEAD_CTX_free);
 }
 
+/// HMAC with SHA-256.
+Uint8List hmacSha256(Uint8List key, Uint8List data) =>
+    BoringArena.using((arena) {
+      final out = arena<Uint8>(sha256Bytes);
+      final done = HMAC(
+        EVP_sha256(),
+        arena.copyBytes<Void>(key),
+        key.length,
+        arena.copyBytes(data),
+        data.length,
+        out,
+        arena<UnsignedInt>(),
+      );
+      _must(done != nullptr, 'HMAC');
+      return _copy(out, sha256Bytes);
+    });
+
+/// Whether two texts of bytes are the same, in a time that tells only
+/// whether their lengths are.
+bool sameSecret(Uint8List a, Uint8List b) =>
+    a.length == b.length &&
+    BoringArena.using(
+      (arena) =>
+          CRYPTO_memcmp(
+            arena.copyBytes<Void>(a),
+            arena.copyBytes<Void>(b),
+            a.length,
+          ) ==
+          0,
+    );
+
+Uint8List randomBytes(int length) => BoringArena.using((arena) {
+  final out = arena<Uint8>(length);
+  _must(RAND_bytes(out, length) == 1, 'RAND_bytes');
+  return _copy(out, length);
+});
+
 /// Whether [signature], two numbers of 32 bytes, is that of the P-256 key
 /// at [point] over the SHA-256 of [message].
 bool verifyP256(Uint8List point, Uint8List message, Uint8List signature) {
@@ -276,4 +313,49 @@ Uint8List? p256Signature(Uint8List der) => BoringArena.using((arena) {
     return null;
   }
   return _copy(out, p256SignatureBytes);
+});
+
+/// What a passkey signs with.
+enum PasskeyKind { es256, rs256 }
+
+/// What the key of [spki], a SubjectPublicKeyInfo, signs with: P-256, or
+/// RSA of 2048 to 4096 bits with the exponent 65537. It is null for any
+/// other key and for any other writing of one.
+PasskeyKind? passkeyKind(Uint8List spki) => BoringArena.using((arena) {
+  final rest = arena.cbs(spki);
+  final key = EVP_parse_public_key(rest);
+  if (key == nullptr) {
+    ERR_clear_error();
+    return null;
+  }
+  arena.register(key, EVP_PKEY_free);
+  final again = arena.cbb();
+  if (rest.ref.len != 0 || EVP_marshal_public_key(again, key) != 1) {
+    ERR_clear_error();
+    return null;
+  }
+  final written = again.toBytes();
+  if (written.length != spki.length) return null;
+  for (final (at, byte) in written.indexed) {
+    if (spki[at] != byte) return null;
+  }
+  switch (EVP_PKEY_id(key)) {
+    case EVP_PKEY_EC:
+      final curve = EC_GROUP_get_curve_name(
+        EC_KEY_get0_group(EVP_PKEY_get0_EC_KEY(key)),
+      );
+      // A compressed point is a second writing, which is shorter.
+      return curve == NID_X9_62_prime256v1 && spki.length == 91
+          ? PasskeyKind.es256
+          : null;
+    case EVP_PKEY_RSA:
+      final rsa = EVP_PKEY_get0_RSA(key);
+      final bits = RSA_bits(rsa);
+      return bits >= 2048 &&
+              bits <= 4096 &&
+              BN_is_word(RSA_get0_e(rsa), 65537) == 1
+          ? PasskeyKind.rs256
+          : null;
+  }
+  return null;
 });

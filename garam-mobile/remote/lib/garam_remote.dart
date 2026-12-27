@@ -3,5 +3,15 @@
 /// draws nothing.
 library;
 
+export 'src/approval.dart' hide checkNumber;
+export 'src/codec.dart'
+    show Hash, Json, RandomId, fromBase64, toBase64, validName;
+export 'src/device.dart';
+export 'src/device_list.dart';
+export 'src/document.dart' show Signed;
+export 'src/key_document.dart' hide aeadOf;
 export 'src/keys.dart'
     show AgreementKey, ReadAgreementKey, SigningKey, newAgreementKey;
+export 'src/offer.dart' show ListPlace;
+export 'src/refusal.dart';
+export 'src/send.dart';

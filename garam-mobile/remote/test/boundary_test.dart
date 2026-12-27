@@ -33,9 +33,12 @@ Set<String> _naming(String start) => {
 };
 
 void main() {
-  test('one file calls BoringSSL', () {
+  test('one file calls BoringSSL, and the tests\' own key', () {
     expect(_named(), contains('lib/main.dart'), reason: 'the app is read');
-    expect(_naming('package:boring/'), {'remote/lib/src/boringssl.dart'});
+    expect(_naming('package:boring/'), {
+      'remote/lib/src/boringssl.dart',
+      'remote/test/software_key.dart',
+    });
     expect(
       File('${_app.path}/pubspec.yaml').readAsLinesSync(),
       isNot(contains(matches(r'^\s*boring:'))),

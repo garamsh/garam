@@ -260,18 +260,31 @@ func (s *RemoteScreenService) Cancel(ctx context.Context) error {
 
 // Remove removes the device of id from the list.
 func (s *RemoteScreenService) Remove(ctx context.Context, id string) error {
-	raw, err := hex.DecodeString(id)
-	var device format.Hash
-	if err != nil || len(raw) != len(device) {
-		return errorx.New(errorx.KindInvalidArgument, "no such device")
+	device, err := deviceID(id)
+	if err != nil {
+		return err
 	}
-	copy(device[:], raw)
 	return worded(s.remote.Remove(ctx, device))
 }
 
-// Seen records that the person saw every device added so far.
-func (s *RemoteScreenService) Seen(ctx context.Context) error {
-	err := s.remote.Told(ctx)
+// deviceID reads a device's ID as the page holds it.
+func deviceID(id string) (format.Hash, error) {
+	raw, err := hex.DecodeString(id)
+	var device format.Hash
+	if err != nil || len(raw) != len(device) {
+		return device, errorx.New(errorx.KindInvalidArgument, "no such device")
+	}
+	copy(device[:], raw)
+	return device, nil
+}
+
+// Seen records that the person saw that device was added.
+func (s *RemoteScreenService) Seen(ctx context.Context, device string) error {
+	id, err := deviceID(device)
+	if err != nil {
+		return err
+	}
+	err = s.remote.Told(ctx, id)
 	if errors.Is(err, remote.ErrOff) || errors.Is(err, remote.ErrOtherAccount) {
 		return nil
 	}

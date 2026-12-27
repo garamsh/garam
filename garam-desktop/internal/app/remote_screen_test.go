@@ -22,6 +22,7 @@ type screened struct {
 	status  remote.Status
 	way     format.Way
 	removed format.Hash
+	seen    format.Hash
 	// approval is what Approval answers, and asked and typed what the
 	// last answer to one named.
 	approval *remote.Approval
@@ -42,7 +43,10 @@ func (s *screened) Remove(_ context.Context, id format.Hash) error {
 	return s.err
 }
 
-func (s *screened) Told(context.Context) error { return s.err }
+func (s *screened) Told(_ context.Context, device format.Hash) error {
+	s.seen = device
+	return s.err
+}
 
 func TestRemoteScreen_SaysWhoAllowedEachDevice(t *testing.T) {
 	first, second := format.Hash{1}, format.Hash{2}
@@ -103,7 +107,10 @@ func TestRemoteScreen_WordsTheErrorsItHasWordsFor(t *testing.T) {
 	assert.Equal(t, "remote_not_confirmed", code)
 
 	service.err = remote.ErrOff
-	assert.NoError(t, screen.Seen(t.Context()), "looking at the list of no device")
+	device := format.Hash{7}
+	assert.NoError(t, screen.Seen(t.Context(), hex.EncodeToString(device[:])), "looking at the list of no device")
+	assert.Equal(t, device, service.seen)
+	assert.Error(t, screen.Seen(t.Context(), "07"), "no device's ID")
 }
 
 func (s *screened) TypeNumber(_ context.Context, id format.RandomID, number string) (remote.Approval, error) {

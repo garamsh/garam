@@ -299,24 +299,25 @@ describe("the devices of remote use", () => {
     expect(await screen.findByText("an hour")).toBeDefined();
   });
 
-  it("marks a new device until the person presses for it", async () => {
+  it("marks a new device until the person presses for that one", async () => {
     const [self, phone] = listed.devices;
     const { port } = fake({
       ...listed,
       devices: [
         self!,
         { ...phone!, fresh: true },
+        { ...phone!, id: "bb2", name: "slate", fresh: true },
         { ...phone!, id: "cc", name: "old tab", kind: "browser", left: true },
         { ...phone!, id: "dd", name: "idle", released: true },
       ],
     });
     show(port);
-    expect(await screen.findByText(/^remote.fresh · /)).toBeDefined();
+    expect(await screen.findAllByText(/^remote.fresh · /)).toHaveLength(2);
     expect(screen.getByText("remote.signedOut")).toBeDefined();
     expect(screen.getByText("remote.released")).toBeDefined();
     expect(port.seen).not.toHaveBeenCalled();
-    await userEvent.click(await button("remote.seen: pocket"));
-    expect(port.seen).toHaveBeenCalledOnce();
+    await userEvent.click(await button("remote.seen: slate"));
+    expect(port.seen).toHaveBeenCalledExactlyOnceWith("bb2");
   });
 
   it("turns web use on and says it is needed until then", async () => {

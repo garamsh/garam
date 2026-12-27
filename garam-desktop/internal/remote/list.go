@@ -41,6 +41,29 @@ func (d device) listed() ([]Listed, error) {
 	return devices, nil
 }
 
+// additions are the numbers, in the list, of the entries that added
+// device.
+func (d device) additions(device format.Hash) ([]int64, error) {
+	var numbers []int64
+	for i, entry := range d.entries {
+		of, err := entry.read()
+		if err != nil {
+			return nil, err
+		}
+		if of.Op != format.OpAdd {
+			continue
+		}
+		var one format.Device
+		if err := json.Unmarshal(of.Device, &one); err != nil {
+			return nil, errorx.Wrap(err, "read a device of the list")
+		}
+		if one.ID() == device {
+			numbers = append(numbers, int64(i)+1)
+		}
+	}
+	return numbers, nil
+}
+
 // follow takes the entries garam has after the last one d has, at the
 // place garam names, and keeps them (Section 5.3). change is held. It
 // answers ErrOff where they removed this PC, whose keys are then

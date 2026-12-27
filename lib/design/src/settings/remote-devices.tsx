@@ -363,7 +363,7 @@ export function RemoteDevices({
                   <SettingsButton
                     aria-label={`${t("remote.seen")}: ${device.name}`}
                     disabled={pending}
-                    onClick={() => void act(() => port.seen())}
+                    onClick={() => void act(() => port.seen(device.id))}
                   >
                     {t("remote.seen")}
                   </SettingsButton>

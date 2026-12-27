@@ -40,7 +40,7 @@ func TestAnotherAccount_ChangesAndSeesNothingOfWhoWasBefore(t *testing.T) {
 		assert.Empty(t, a.status(t).Devices)
 		assert.ErrorIs(t, a.ServeWeb(t.Context(), true), remote.ErrOtherAccount)
 		assert.ErrorIs(t, a.ServeWeb(t.Context(), false), remote.ErrOtherAccount)
-		assert.ErrorIs(t, a.Told(t.Context()), remote.ErrOtherAccount)
+		assert.ErrorIs(t, a.Told(t.Context(), format.Hash{}), remote.ErrOtherAccount)
 		assert.ErrorIs(t, a.GoOn(t.Context()), remote.ErrOtherAccount)
 		said, err := a.Waiting(t.Context())
 		require.NoError(t, err)

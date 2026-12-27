@@ -1009,15 +1009,20 @@ func TestStatus_TellsOfANewDeviceUntilThePersonSawIt(t *testing.T) {
 		assert.False(t, b.status(t).Devices[0].New, "a new PC is not told of those that were there")
 		phone := newOther(t, format.KindPhone, "Phone")
 		phone.add(t, a)
+		tablet := newOther(t, format.KindPhone, "Tablet")
+		tablet.add(t, a)
 		for _, one := range []*pc{a, b} {
 			one.restart()
 			devices := one.status(t).Devices
-			require.Len(t, devices, 3)
+			require.Len(t, devices, 4)
 			assert.True(t, devices[2].New)
 			assert.Equal(t, a.self(t), devices[2].By)
 			assert.False(t, devices[2].Added.IsZero())
-			require.NoError(t, one.Told(t.Context()))
-			assert.False(t, one.status(t).Devices[2].New)
+			require.NoError(t, one.Told(t.Context(), devices[2].ID))
+			one.restart()
+			devices = one.status(t).Devices
+			assert.False(t, devices[2].New)
+			assert.True(t, devices[3].New, "the person said nothing of this one")
 		}
 	})
 }

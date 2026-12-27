@@ -74,13 +74,13 @@ func (s *service) server(ctx context.Context, id string) (Connector, Token, erro
 	return c, token, nil
 }
 
+// refreshWait bounds a token's renewal, which outlives a cancelled call.
+const refreshWait = 10 * time.Second
+
 // refresh answers a token for c in place of refused, which its server
 // refused: one another call refreshed meanwhile, or else one its
 // provider issues for its refresh token. A connector with no refresh
 // token, or one its provider no longer accepts, needs signing in again.
-// refreshWait bounds a token's renewal, which outlives a cancelled call.
-const refreshWait = 10 * time.Second
-
 func (s *service) refresh(ctx context.Context, c Connector, refused Token) (Token, error) {
 	s.refreshing.Lock()
 	defer s.refreshing.Unlock()

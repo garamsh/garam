@@ -38,6 +38,14 @@ phone app itself is built is [mobile-app.md](./mobile-app.md).
   ([ADR-0459](./adr/0459-what-an-owners-devices-exchange-is-fixed-in-a-public-spec-as-one-form-of-json-that-gives-the-same-bytes-in-every-language.md)):
   the list, the approval, the envelope and its three classes, every word
   with its schema, and the limits. That spec rules over the code.
+- **The browser's form of the format is
+  [`lib/remote-ts/`](../../lib/remote-ts/)**
+  ([ADR-0467](./adr/0467-the-approved-browsers-format-is-a-typescript-package-of-its-own-that-holds-the-viewers-part-alone-and-loads-no-library.md)):
+  the viewer's part alone, over WebCrypto with no library, which the web
+  takes by a commit. It reads documents, lists and key documents, signs a
+  browser's own, takes a browser through its approval, and seals and
+  opens envelopes and their words, which its tests hand to `lib/remote/`
+  to open. No screen uses it.
 - **Words for a PC that is off wait at garam, sealed, for 7 days.** They
   are the owner's chat and start their turn once the PC has read all
   that waited.

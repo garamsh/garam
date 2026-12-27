@@ -3347,3 +3347,7 @@ ADRs:
   — a pull request runs every module's fast gate in three jobs, takes
   unchanged Go tests from the cache, and only the slow checks are chosen
   by path; supersedes 0460 and 0392 in part; accepted
+- [0467](./adr/0467-the-approved-browsers-format-is-a-typescript-package-of-its-own-that-holds-the-viewers-part-alone-and-loads-no-library.md)
+  — the browser's form of `specs/remote-devices/` is the package
+  `lib/remote-ts/`, which holds the viewer's part alone, loads no
+  library and runs every vector a viewer can be given; accepted

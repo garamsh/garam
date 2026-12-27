@@ -3238,5 +3238,7 @@ ADRs:
   — a sandboxed bot has logins of its own, never a copy of the owner's,
   and reaches a private network by passages: one name in the sandbox and
   one address and port outside, held by a program of garam's with the
-  tunnel's key; `kubectl` runs as it is with a token of one hour; adds
-  to 0220, 0324 and 0366; proposed, not built
+  tunnel's key; `kubectl` runs as it is with a token of one hour; a turn
+  garam started opens only what its rule names; the first step, a
+  cluster by a tunnel the PC has, is what is built now; adds to 0220,
+  0324 and 0366; accepted, not built

@@ -152,6 +152,20 @@ func chatWords(t Tongue, sender string, replied bool) (title, body string) {
 	return sender + " wrote to you", "Open garam to read it."
 }
 
+// unansweredWords words an owner's answer that is none of a card's
+// buttons: closed, or declined.
+func unansweredWords(t Tongue, closed bool) string {
+	switch {
+	case t == Korean && closed:
+		return "닫음"
+	case t == Korean:
+		return "하지 않음"
+	case closed:
+		return "Closed"
+	}
+	return "Not now"
+}
+
 // failingWords words the wakes of bot that keep failing.
 func failingWords(t Tongue, bot string) (title, body string) {
 	if t == Korean {

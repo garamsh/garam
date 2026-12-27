@@ -320,7 +320,7 @@ func (r *Repository) Name(ctx context.Context, now remote.Shown, at int64) (name
 			"UPDATE remote_said SET state = 'undelivered', body = '' WHERE state = 'waiting' AND bot IN " + hidden,
 			"UPDATE remote_outbox SET name = '" + format.SayTakenBack + "', answers = NULL, data = '' WHERE name = '" + format.SayReceipt +
 				"' AND json_extract(data, '$.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ")",
-			"UPDATE remote_used SET receipt = json_remove(receipt, '$.data.chat', '$.data.message') WHERE receipt <> '' " +
+			"UPDATE remote_used SET receipt = json_remove(receipt, '$.data.chat', '$.data.message', '$.data.entry') WHERE receipt <> '' " +
 				"AND json_extract(receipt, '$.data.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ")",
 			"DELETE FROM remote_chats WHERE bot IN " + hidden,
 			"DELETE FROM remote_spans WHERE bot IN " + hidden,

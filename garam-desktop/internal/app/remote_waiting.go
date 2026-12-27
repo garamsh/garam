@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"strings"
 
 	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
@@ -24,14 +26,25 @@ const (
 	waitingTask  = "task"
 )
 
+var _ WaitCards = (*cardask.Service)(nil)
+
+// WaitCards are the bots' cards. *ask.Service is it.
+type WaitCards interface {
+	OpenCards(ctx context.Context) ([]cardask.Card, error)
+	Cards(ctx context.Context, bot string) ([]cardask.Card, error)
+	AnswerAway(
+		ctx context.Context, id, revision string, a card.Answer, said string, from cardask.Away,
+	) (cardask.Card, error)
+}
+
 // Waits are the parts that hold what waits for the owner on this PC.
 // Nothing here is read from garam: what an organization has waiting, a
 // device reads there itself.
 type Waits struct {
-	// Cards are the bots' cards, *ask.Service.
-	Cards interface {
-		OpenCards(ctx context.Context) ([]cardask.Card, error)
-	}
+	Cards WaitCards
+	// Speech picks the language in which the chat says what was answered
+	// on another device, nil for English.
+	Speech *Speech
 	// Inbox are the lists of the Inbox, each without what a card holds.
 	// *MessageService is it.
 	Inbox interface {
@@ -58,6 +71,8 @@ type Waits struct {
 
 type waitingReads interface {
 	read(ctx context.Context) ([]remote.Waiting, error)
+	cardsOf(ctx context.Context, bot string) ([]remote.Waiting, error)
+	answer(ctx context.Context, press remote.Press) error
 }
 
 // WithWaiting has h tell the devices what waits for the owner in w.
@@ -72,6 +87,22 @@ func (h *RemoteHub) Waiting(ctx context.Context) ([]remote.Waiting, error) {
 		return nil, nil
 	}
 	return h.waits.read(ctx)
+}
+
+// Cards implements remote.Hub.
+func (h *RemoteHub) Cards(ctx context.Context, bot string) ([]remote.Waiting, error) {
+	if h.waits == nil {
+		return nil, nil
+	}
+	return h.waits.cardsOf(ctx, bot)
+}
+
+// Answer implements remote.Hub.
+func (h *RemoteHub) Answer(ctx context.Context, press remote.Press) error {
+	if h.waits == nil {
+		return remote.ErrNoBot
+	}
+	return h.waits.answer(ctx, press)
 }
 
 type waiting struct {
@@ -158,26 +189,104 @@ func (w waiting) cards(ctx context.Context, _ map[string]string, to recipients) 
 		if c.RefKind == cardask.RefQuestion || c.Unread && c.RefKind != "" {
 			continue
 		}
-		one := remote.Waiting{
-			Key: "card:" + c.ID, Kind: string(c.Kind), Bot: c.Bot, InChat: true, Also: to[c.RefKind][c.Ref],
-			Text: c.Message, At: c.AskedAt,
-		}
-		for _, f := range c.Facts {
-			switch {
-			case c.Kind == card.KindSend && f.Name == cardask.FactText:
-				one.Text = f.Value
-			case c.Kind == card.KindSend && f.Name == cardask.FactTitle:
-				one.Title = f.Value
-			default:
-				one.Facts = append(one.Facts, format.Fact{Name: f.Name, Value: f.Value, Of: f.Of})
-			}
-		}
-		for _, b := range c.Choices {
-			one.Buttons = append(one.Buttons, format.Button{Const: b.Const, Title: b.Title, Note: b.Note})
-		}
-		all = append(all, one)
+		all = append(all, waitingCard(c, to))
 	}
 	return all, nil
+}
+
+// cardKey begins the Key of a card.
+const cardKey = "card:"
+
+// waitingCard is c as the devices may be told of it. Whom a contact card
+// offers is told by name, as whom a held send is to.
+func waitingCard(c cardask.Card, to recipients) remote.Waiting {
+	one := remote.Waiting{
+		Key: cardKey + c.ID, Kind: string(c.Kind), Bot: c.Bot, InChat: true, Turn: c.Task,
+		Also: slices.Concat(to[c.RefKind][c.Ref], c.Contacts),
+		Text: c.Message, At: c.AskedAt, Digest: c.Revision, State: string(c.State), Press: c.Press,
+	}
+	for _, f := range c.Facts {
+		switch {
+		case c.Kind == card.KindSend && f.Name == cardask.FactText:
+			one.Text = f.Value
+		case c.Kind == card.KindSend && f.Name == cardask.FactTitle:
+			one.Title = f.Value
+		default:
+			one.Facts = append(one.Facts, format.Fact{Name: f.Name, Value: f.Value, Of: f.Of})
+		}
+	}
+	for _, b := range c.Choices {
+		one.Buttons = append(one.Buttons, format.Button{Const: b.Const, Title: b.Title, Note: b.Note})
+	}
+	if a := c.Answer; a != nil {
+		one.Answer = &format.EntryAnswer{
+			Action: string(a.Action), Pick: a.Pick, Words: a.Words, At: a.At.UnixMilli(), Device: c.Device,
+		}
+	}
+	return one
+}
+
+// cardsOf are the choices of the chat with bot. Whom a send that is
+// decided was to is not known here any more, so it is not among them.
+func (w waiting) cardsOf(ctx context.Context, bot string) ([]remote.Waiting, error) {
+	cards, err := w.Cards.Cards(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	var all []remote.Waiting
+	for _, c := range cards {
+		if c.RefKind == "" {
+			all = append(all, waitingCard(c, nil))
+		}
+	}
+	return all, nil
+}
+
+func (w waiting) answer(ctx context.Context, press remote.Press) error {
+	cards, err := w.Cards.Cards(ctx, press.Bot)
+	if err != nil {
+		return err
+	}
+	at := slices.IndexFunc(cards, func(c cardask.Card) bool { return cardKey+c.ID == press.Card })
+	if at < 0 {
+		return remote.ErrNoBot
+	}
+	c := cards[at]
+	answer := card.Answer{Action: card.Action(press.Action), Pick: press.Pick, Words: press.Words}
+	_, err = w.Cards.AnswerAway(ctx, c.ID, press.Digest, answer, saidOf(c, answer, w.Speech.Tongue(ctx)),
+		cardask.Away{Device: press.Device, Press: press.ID})
+	switch {
+	case errors.Is(err, card.ErrChanged), errors.Is(err, card.ErrAnswered), errors.Is(err, card.ErrWithdrawn):
+		return remote.ErrCardChanged
+	case errors.Is(err, cardask.ErrHere):
+		return remote.ErrAnswerHere
+	case errors.Is(err, card.ErrAnswer), errors.Is(err, cardask.ErrSaid):
+		return format.ErrWord
+	}
+	return err
+}
+
+// saidOf is what the chat says of an answer to a choice, as the card's
+// screen words it (chosen in lib/design's chat/card/port.ts). A press of
+// no button of c says nothing, and is refused.
+func saidOf(c cardask.Card, a card.Answer, t Tongue) string {
+	switch {
+	case a.Action != card.Accept:
+		return unansweredWords(t, a.Action == card.Cancel)
+	case a.Words != "":
+		return a.Words
+	}
+	for _, f := range c.Facts {
+		if f.Name == card.FactName && f.Of == a.Pick {
+			return f.Value
+		}
+	}
+	for _, b := range c.Choices {
+		if b.Const == a.Pick {
+			return b.Title
+		}
+	}
+	return ""
 }
 
 // named is the fact that says whom ids are, none where one of them has

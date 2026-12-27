@@ -38,6 +38,20 @@ type Card struct {
 	// Unread is set on an open card whose asked text could not be read
 	// just now, so what it points at is listed where it waits too.
 	Unread bool `json:"unread"`
+	// Device names the other device of the owner's that the card was
+	// answered on, empty for this PC.
+	Device string `json:"device,omitempty"`
+	// Press is Away's, empty for an answer on this PC.
+	Press string `json:"-"`
+	// Contacts are the IDs a contact card's buttons stand for, by place.
+	Contacts []string `json:"-"`
+}
+
+// Away is where an answer from another device of the owner's was given.
+type Away struct {
+	// Device is what that device is called, and Press names the one press
+	// on it, so that one that comes again is known.
+	Device, Press string
 }
 
 // Row is a Card as it is kept.
@@ -58,6 +72,7 @@ type Writes struct {
 	// Card is the ID of the card answered, which is still open.
 	Card   string
 	Answer card.Answer
+	Away
 	// Grant is given for good.
 	Grant *permission.Grant
 	// Effect, where set, is kept in place of the card's.
@@ -127,6 +142,9 @@ var (
 	// ErrHasSkill is a skill the bot is given already.
 	ErrHasSkill = errorx.New(errorx.KindFailedPrecondition,
 		"you are already given one of those skills: read it with read_skill")
+	// ErrHere is an answer from another device to a card that only this
+	// PC's own screen answers.
+	ErrHere = errorx.New(errorx.KindPermissionDenied, "this card is answered on the PC of the bot")
 	// ErrSaid is an answer with nothing to say in the chat.
 	ErrSaid = errorx.New(errorx.KindInvalidArgument, "an answer says in the chat what was answered")
 )

@@ -223,7 +223,7 @@ func (s *service) begun(ctx context.Context) (device, error) {
 	defer s.change.Unlock()
 	s.tidy(ctx)
 	// What was not taken garam gives once more.
-	s.deferred, s.settled = nil, false
+	s.deferred, s.settled, s.held = nil, false, nil
 	clear(s.sent)
 	d, err := s.active(ctx)
 	if err != nil {

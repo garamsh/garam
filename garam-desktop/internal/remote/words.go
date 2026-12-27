@@ -33,7 +33,55 @@ type heard struct {
 func (s *service) receive(ctx context.Context, e format.Envelope, acts bool) error {
 	s.change.Lock()
 	defer s.change.Unlock()
-	return s.receiveOne(ctx, e, acts, acts)
+	if err := s.receiveOne(ctx, e, acts, acts); err != nil {
+		return err
+	}
+	return s.answerHeld(ctx)
+}
+
+// heldAnswer is an answer to a card that was not taken yet: garam keeps
+// it, and gives it again on the next connection.
+type heldAnswer struct {
+	from     format.Hash
+	number   int64
+	envelope format.Envelope
+}
+
+// hold keeps an answer to a card until all that waited has come, and
+// then until each number before its own has (Section 9.5).
+func (s *service) hold(ctx context.Context, h *heard, e format.Envelope, acts bool) error {
+	s.held = slices.DeleteFunc(s.held, func(one heldAnswer) bool { return one.from == h.head.From && one.number == h.head.Number })
+	s.held = append(s.held, heldAnswer{h.head.From, h.head.Number, e})
+	if !acts {
+		return nil
+	}
+	return s.askMissing(ctx, h.d, h.head.From, h.head.Number-1)
+}
+
+// answerHeld takes the held answers that nothing stands before any more.
+// change is held.
+func (s *service) answerHeld(ctx context.Context) error {
+	for at := 0; s.settled && at < len(s.held); {
+		d, err := s.active(ctx)
+		if err != nil {
+			return err
+		}
+		one := s.held[at]
+		peer, err := s.repository.Peer(ctx, d.Folder, one.from)
+		if err != nil {
+			return err
+		}
+		if _, ok := d.list.Reachable(one.from); ok && peer.Marks.Through < one.number-1 {
+			at++
+			continue
+		}
+		s.held = slices.Delete(s.held, at, at+1)
+		if err := s.receiveOne(ctx, one.envelope, true, true); err != nil {
+			return err
+		}
+		at = 0
+	}
+	return nil
 }
 
 // receiveOne is receive with change held. judges says that it is known
@@ -75,6 +123,9 @@ func (s *service) receiveOne(ctx context.Context, e format.Envelope, acts, judge
 	}
 	if refusal == nil {
 		refusal = s.serves(ctx, h, judges)
+	}
+	if refusal == nil && h.word.Name == format.SayCardAnswer && (!acts || h.took.Change.Marks.Through < h.head.Number) {
+		return s.hold(ctx, h, e, acts)
 	}
 	if h.head.Class != format.ClassKept {
 		if err := s.repository.Take(ctx, d.Folder, h.took); err != nil {
@@ -270,7 +321,7 @@ func (s *service) receiveEnded(ctx context.Context, e format.Envelope) error {
 		return err
 	}
 	s.took(ctx, d, head)
-	return nil
+	return s.answerHeld(ctx)
 }
 
 // took has garam delete an envelope. Where that fails garam gives it
@@ -341,7 +392,10 @@ func (s *service) arrived(ctx context.Context, ready Ready) error {
 	if !self.Role.Hosts() {
 		return nil
 	}
-	return s.beginSaid(ctx, d, "")
+	if err := s.beginSaid(ctx, d, ""); err != nil {
+		return err
+	}
+	return s.answerHeld(ctx)
 }
 
 // withdraw has the devices delete what they are no longer served, also
@@ -364,7 +418,9 @@ func (s *service) askMissing(ctx context.Context, d device, id format.Hash, last
 		return err
 	}
 	peer.Marks.Known = max(peer.Marks.Known, last)
-	missing := format.ReadNumbers(peer.Marks, rows).Missing(askAgain)
+	missing := slices.DeleteFunc(format.ReadNumbers(peer.Marks, rows).Missing(askAgain), func(number int64) bool {
+		return slices.ContainsFunc(s.held, func(one heldAnswer) bool { return one.from == id && one.number == number })
+	})
 	if len(missing) == 0 {
 		return nil
 	}

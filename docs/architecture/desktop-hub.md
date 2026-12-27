@@ -342,9 +342,24 @@ The app around them is [desktop-app.md](./desktop-app.md).
     is given 500 messages in any hour and 2,000 in any 24, and not after
     30 days without its page. Nothing but what it is to delete is sealed
     to it 5 minutes after it last asked.
-  - **Served so far:** the lists, a chat, one message, the owner's words
-    and what they read. A card, a letter, the steps of a work, stopping
-    one and approving a send are answered as unavailable.
+  - **A choice is answered on another device as on this PC's screen,**
+    once and only as it was shown: the device names the digest of what
+    it was given, and the first answer stands. `internal/ask/` keeps
+    which device answered, and the press, so that an answer that comes
+    again after a crash is told from a second one. The turn that goes on
+    bears `message.MarkAway`, also where a press on the PC starts it and
+    it is told of the other device's answer. Only a `choose` or a
+    `contact` card that the device was given whole has buttons there,
+    and a task's question and every other kind are answered on the PC.
+    - An answer waits for all that the PC was not given yet, and for
+      each number of that device before its own. Until then garam keeps
+      it, so nothing is done of one whose connection ended.
+    - A card is told of only where the message whose turn asked it is,
+      and where no bot that it offers by name stays on this PC.
+  - **Served so far:** the lists, a chat, one message, the owner's words,
+    what they read and an answer to a choice. A letter, taking words
+    back, the steps of a work, stopping one and approving a send are
+    answered as unavailable.
   - A test holds that the package reaches none of those that hold a
     login ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
     §What keeps a login on its PC).

@@ -26,7 +26,7 @@ func New(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
-const columns = "id, bot, task, kind, message, choices, facts, effect, revision, state, answer, ref_kind, ref, told, asked_at, gone, unsent"
+const columns = "id, bot, task, kind, message, choices, facts, effect, revision, state, answer, ref_kind, ref, told, asked_at, gone, unsent, device, press"
 
 func (r *Repository) write(ctx context.Context, change func(*sql.Tx) error) error {
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -59,7 +59,7 @@ func (r *Repository) Add(ctx context.Context, row ask.Row, withdraw bool) error 
 			}
 		}
 		_, err := tx.ExecContext(ctx,
-			"INSERT INTO cards ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, ?, 0, 0)",
+			"INSERT INTO cards ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, ?, 0, 0, '', '')",
 			row.ID, row.Bot, row.Task, row.Kind, row.Message, string(choices), string(facts), row.Effect,
 			row.Revision, row.State, row.RefKind, row.Ref, row.AskedAt.UnixMilli())
 		return err
@@ -75,7 +75,7 @@ func scan(row interface{ Scan(...any) error }) (ask.Row, error) {
 	var choices, facts, answer string
 	var askedAt int64
 	if err := row.Scan(&r.ID, &r.Bot, &r.Task, &r.Kind, &r.Message, &choices, &facts, &r.Effect,
-		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt, &r.Gone, &r.Unsent); err != nil {
+		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt, &r.Gone, &r.Unsent, &r.Device, &r.Press); err != nil {
 		return ask.Row{}, err
 	}
 	r.AskedAt = time.UnixMilli(askedAt).UTC()
@@ -195,8 +195,8 @@ func (r *Repository) Commit(ctx context.Context, w ask.Writes) (bool, error) {
 	}
 	err = r.write(ctx, func(tx *sql.Tx) error {
 		done, err := tx.ExecContext(ctx,
-			"UPDATE cards SET state = ?, answer = ?, answered_at = ? WHERE id = ? AND state = ?",
-			card.StateAnswered, string(answer), w.Answer.At.UnixMilli(), w.Card, card.StateOpen)
+			"UPDATE cards SET state = ?, answer = ?, answered_at = ?, device = ?, press = ? WHERE id = ? AND state = ?",
+			card.StateAnswered, string(answer), w.Answer.At.UnixMilli(), w.Device, w.Press, w.Card, card.StateOpen)
 		if err != nil {
 			return err
 		}

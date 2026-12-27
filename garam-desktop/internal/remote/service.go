@@ -94,6 +94,8 @@ type service struct {
 	// waited was given, and settled says that it has.
 	deferred []format.Envelope
 	settled  bool
+	// held are the answers to cards that wait for what came before them.
+	held []heldAnswer
 	// sent are the kept words that garam took on this connection, resent
 	// is when a device was last sent again what it missed, and dropped when
 	// this PC last looked for words to forget.

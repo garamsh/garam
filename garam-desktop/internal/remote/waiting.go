@@ -27,7 +27,15 @@ const (
 type entry struct {
 	kind string
 	data format.WaitingEntry
+	of   Waiting
 }
+
+// The states of an entry.
+const (
+	EntryOpen      = "open"
+	EntryAnswered  = "answered"
+	EntryWithdrawn = "withdrawn"
+)
 
 // entries are what waits for the owner that a device may be told of,
 // the latest first. One that is of, or to, a bot the device may not
@@ -38,21 +46,78 @@ func (v served) entries(ctx context.Context) ([]entry, error) {
 		return nil, err
 	}
 	slices.SortStableFunc(all, func(a, b Waiting) int { return cmp.Compare(b.At.UnixMilli(), a.At.UnixMilli()) })
+	return v.told(ctx, all)
+}
+
+// told are the entries of those of all that a device may be told of.
+func (v served) told(ctx context.Context, all []Waiting) ([]entry, error) {
+	turns := map[string][]string{}
+	all = slices.DeleteFunc(all, func(one Waiting) bool {
+		if v.has(one.Bot) != nil || slices.ContainsFunc(one.Also, func(bot string) bool { return v.hidden[bot] }) {
+			return true
+		}
+		if one.Turn != "" {
+			turns[one.Bot] = append(turns[one.Bot], one.Turn)
+		}
+		return false
+	})
+	shown := map[string]bool{}
+	for bot, ids := range turns {
+		found, err := v.messages(ctx, bot, ids)
+		if err != nil {
+			return nil, err
+		}
+		for id, m := range found {
+			is, _ := stands(v.names.Spans[bot], m.Place, m.At, v.at)
+			shown[id] = is == standsShown
+		}
+	}
 	var told []entry
 	for _, one := range all {
-		if v.has(one.Bot) != nil || slices.ContainsFunc(one.Also, func(bot string) bool { return v.hidden[bot] }) {
-			continue
+		if one.Turn == "" || shown[one.Turn] {
+			told = append(told, v.entry(one))
 		}
-		told = append(told, v.entry(one))
 	}
 	return told, nil
 }
 
-// entry is one as a device is given it. No device answers it.
+// card is the entry that a device knows by an ID, also one that waits no
+// more.
+func (v served) card(ctx context.Context, id string) (entry, error) {
+	is := func(one entry) bool { return one.data.ID == id }
+	open, err := v.entries(ctx)
+	if err != nil {
+		return entry{}, err
+	}
+	if at := slices.IndexFunc(open, is); at >= 0 {
+		return open[at], nil
+	}
+	for _, bot := range v.bots {
+		all, err := v.hub.Cards(ctx, bot.ID)
+		if err != nil {
+			return entry{}, err
+		}
+		cards, err := v.told(ctx, all)
+		if err != nil {
+			return entry{}, err
+		}
+		if at := slices.IndexFunc(cards, is); at >= 0 {
+			return cards[at], nil
+		}
+	}
+	return entry{}, ErrNoBot
+}
+
+// answered are the kinds of card that a device answers with a word of
+// its own (Section 10.5).
+var answered = []string{"choose", "contact"}
+
+// entry is one as a device is given it. The device answers it where it
+// was given the whole.
 func (v served) entry(one Waiting) entry {
 	data := format.WaitingEntry{
 		ID: v.entryID(one), Kind: one.Kind, Bot: v.names.Bot[one.Bot], At: one.At.UnixMilli(),
-		State: "open",
+		State: cmp.Or(one.State, EntryOpen),
 	}
 	if at := slices.IndexFunc(v.bots, func(b Bot) bool { return b.ID == one.Bot }); at >= 0 {
 		data.Space = v.bots[at].Space
@@ -60,30 +125,40 @@ func (v served) entry(one Waiting) entry {
 	if one.InChat {
 		data.Chat = v.names.Chat[one.Bot]
 	}
-	data.Title, _ = cut(conceal(one.Title), entryTitleBytes)
-	text := conceal(one.Text)
-	var whole bool
-	if data.Text, whole = cut(text, entryTextBytes); !whole {
-		data.TextBytes = int64(len(text))
-	}
-	short := func(s string) string {
-		s, _ = cut(conceal(s), entryFactBytes)
+	all := len(one.Buttons) <= entryFacts && len(one.Facts) <= entryFacts
+	short := func(s string, size int) string {
+		s, whole := cut(conceal(s), size)
+		all = all && whole
 		return s
 	}
+	data.Title = short(one.Title, entryTitleBytes)
+	text := conceal(one.Text)
+	if data.Text = short(one.Text, entryTextBytes); len(data.Text) < len(text) {
+		data.TextBytes = int64(len(text))
+	}
 	for _, b := range one.Buttons[:min(len(one.Buttons), entryFacts)] {
-		data.Buttons = append(data.Buttons, format.Button{Const: b.Const, Title: short(b.Title), Note: short(b.Note)})
+		data.Buttons = append(data.Buttons, format.Button{Const: b.Const, Title: short(b.Title, entryFactBytes), Note: short(b.Note, entryFactBytes)})
 	}
 	for _, f := range one.Facts[:min(len(one.Facts), entryFacts)] {
-		data.Facts = append(data.Facts, format.Fact{Name: f.Name, Value: short(f.Value), Of: f.Of})
+		data.Facts = append(data.Facts, format.Fact{Name: f.Name, Value: short(f.Value, entryFactBytes), Of: f.Of})
 	}
 	if !fits(data) {
-		data.Buttons, data.Facts = nil, nil
+		data.Buttons, data.Facts, all = nil, nil, false
+	}
+	if slices.Contains(answered, one.Kind) {
+		data.Digest = one.Digest
+		data.Here = all && data.Digest != "" && data.State == EntryOpen
+	}
+	if one.Answer != nil {
+		given := *one.Answer
+		given.Words, given.Device = conceal(given.Words), conceal(given.Device)
+		data.Answer = &given
 	}
 	kind := "card"
 	if one.Kind == "task" {
 		kind = "task"
 	}
-	return entry{kind: kind, data: data}
+	return entry{kind: kind, data: data, of: one}
 }
 
 // entryID is the ID a device knows a waiting thing by. It is drawn from

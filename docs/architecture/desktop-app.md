@@ -408,8 +408,13 @@ screen, so what was written and not yet kept, a refused write and a
 conflict left undecided are there when the page is opened again. An
 organization's port is one account's: it is neither shown nor written
 under another, and nothing of it until the core says who is signed in.
+The core also keeps, sealed with what is unsent, a record of the
+writing on a page that its store has not taken, which the screens put
+back and the Cowork home lists
+([ADR-0455](./adr/0455-the-desktop-app-keeps-unsaved-writing-on-a-cowork-page-in-its-core-sealed-with-the-coworks-other-files-and-closes-on-what-it-has-kept.md)).
 Closing the window or quitting is held while the page writes what is
-left, and the person is asked only where that cannot be written. Signing
+left, and the person is asked only where that cannot be written or
+kept. Signing
 out asks the same of the organizations' writing and then forgets it; the
 personal space's is this PC's and stays. An app ended by a signal asks
 nothing, writes for at most five seconds and ends; one that is killed is
@@ -1564,6 +1569,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0455](./adr/0455-the-desktop-app-keeps-unsaved-writing-on-a-cowork-page-in-its-core-sealed-with-the-coworks-other-files-and-closes-on-what-it-has-kept.md)
+  — unsaved writing on a Cowork page is kept by the core, and the app
+  closes on what it has kept; accepted
 - [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
   — accepted, not built: the app as the
   host of the owner's other devices, or as one of them

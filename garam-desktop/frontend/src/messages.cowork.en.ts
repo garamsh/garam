@@ -56,6 +56,8 @@ export const coworkEn = {
   "cowork.run.done": "Done",
   "cowork.run.failed": "Failed",
   "cowork.empty": "No pages yet",
+  "cowork.unsaved": "Unsaved writing",
+  "cowork.unsaved.discard": "Discard",
   "cowork.newPage": "New page",
   "cowork.justNow": "just now",
   "cowork.reading": "Reading the pages",

@@ -4,6 +4,7 @@
 export {
     ExportFormat,
     FieldKind,
+    Keeping,
     NodeType,
     Reserved,
     RunOutcome,
@@ -92,5 +93,7 @@ export type {
     TaskQuestionDraft,
     Todo,
     TodoRun,
-    Unread
+    Unread,
+    Writing,
+    WritingPage
 } from "./models.js";

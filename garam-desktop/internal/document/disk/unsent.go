@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/lib/errorx"
@@ -23,6 +24,7 @@ import (
 type Unsent struct {
 	vault *page.Vault
 	left  *leftAccount
+	now   func() time.Time
 	mu    sync.Mutex
 }
 
@@ -79,7 +81,7 @@ func blobOf(space string) string {
 }
 
 // Unsent answers what is kept unsent beside this Cowork's pages.
-func (s *Store) Unsent() *Unsent { return &Unsent{vault: s.vault, left: &s.left} }
+func (s *Store) Unsent() *Unsent { return &Unsent{vault: s.vault, left: &s.left, now: s.now} }
 
 // unsent is the record, keyed inside it since a reply's key holds
 // spaces and slashes and names no file.
@@ -241,9 +243,9 @@ func (u *Unsent) KeepFor(account string) error {
 	all.Account = account
 	if err := u.write(orgsBlob, all); err != nil {
 		// Another account's records must not stay to be read.
-		return errors.Join(err, u.vault.RemoveBlob(orgsBlob))
+		return errors.Join(err, u.vault.RemoveBlob(orgsBlob), u.vault.RemoveBlob(orgsWritingBlob))
 	}
-	return nil
+	return u.keepWritingFor(account)
 }
 
 // ForgetOrganizations forgets what is kept of every organization, which
@@ -254,5 +256,5 @@ func (u *Unsent) ForgetOrganizations() error {
 	if u.left.keep(u.vault, func() { u.left.forget, u.left.account = true, "" }) {
 		return nil
 	}
-	return u.vault.RemoveBlob(orgsBlob)
+	return errors.Join(u.vault.RemoveBlob(orgsBlob), u.vault.RemoveBlob(orgsWritingBlob))
 }

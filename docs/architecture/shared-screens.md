@@ -32,7 +32,8 @@ console draw, and how one drawing serves both.
   a `drafts` store: `cowork/page/use-page.ts` says what is kept, when it
   goes and how it is put back onto the page, and the app's store how it
   is sealed, how much and how long (garam-server ADR-0440). A port
-  without one keeps the writing in memory alone; neither app's has one
+  without one keeps the writing in memory alone. The desktop's is its
+  core's ([desktop-app.md](./desktop-app.md)); the console has none
   yet.
 - **A screen left holds where the person was.** What they chose, wrote
   and how far they scrolled is held by `hooks/use-held.ts`, by account,

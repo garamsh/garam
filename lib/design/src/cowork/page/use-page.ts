@@ -378,6 +378,17 @@ export async function keepAll(port: CoworkPort): Promise<boolean> {
   return !holdsAny(port);
 }
 
+// Writes the record of everything not kept, and says whether the draft
+// store now holds all of it: an app may close on what it cannot write,
+// which the next run shows again. Writing on a page the person lost is
+// in memory alone.
+export async function noteAll(port: CoworkPort): Promise<boolean> {
+  if (!port.drafts || lostOn(port).size > 0) return false;
+  const owing = sessionsOf(port).filter(owes);
+  await Promise.all(owing.map((s) => note(port, s)));
+  return owing.every((s) => s.kept === "kept" && !s.held && !s.gone);
+}
+
 // How long leaving a page, or closing the app, waits for its last write.
 const LEAVE_WAIT = 3000;
 

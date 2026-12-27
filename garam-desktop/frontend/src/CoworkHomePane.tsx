@@ -1,6 +1,9 @@
 import { CoworkHome, type HomeRow } from "@garam/design/cowork/home/home";
+import { useUnsaved } from "@garam/design/cowork/page/use-page";
 import type { Page } from "@garam/design/cowork/port/model";
+import type { CoworkPort } from "@garam/design/cowork/port/port";
 import { PaperclipIcon } from "lucide-react";
+import type { ComponentProps } from "react";
 
 import { kindIcon } from "./CoworkPicker";
 import type { Person } from "./coworkCore";
@@ -28,8 +31,11 @@ export function HomePane({
   kindOf,
   ours,
   create,
+  port,
   ...listing
 }: Listing & {
+  // Whose draft store names the pages with unsaved writing.
+  port: CoworkPort;
   title: string;
   // The space's pages, without tasks and the files under pages.
   pages: Page[];
@@ -39,6 +45,8 @@ export function HomePane({
   create: () => void;
 }) {
   const t = useT();
+  const unsaved = useUnsaved(port);
+  const titles = new Map(pages.map((page) => [page.id, page.title]));
   const latest = pages
     .filter((page) => !page.folder && !page.trashed)
     .sort((a, b) => b.at - a.at)
@@ -53,6 +61,17 @@ export function HomePane({
       ours={ours}
       empty={t("cowork.empty")}
       create={{ label: t("cowork.newPage"), run: create }}
+      unsaved={{
+        title: t("cowork.unsaved"),
+        discard: t("cowork.unsaved.discard"),
+        // A page the space no longer lists is not named; its writing
+        // goes after its seven days.
+        rows: unsaved.pages.flatMap(({ page }) => {
+          const title = titles.get(page);
+          return title === undefined ? [] : [{ id: page, title }];
+        }),
+        drop: (id) => void unsaved.discard(id),
+      }}
     />
   );
 }
@@ -92,7 +111,9 @@ function Rows({
   again,
   create,
   open,
+  unsaved,
 }: Listing & {
+  unsaved?: ComponentProps<typeof CoworkHome>["unsaved"];
   title: string;
   pages: Page[];
   all: Page[];
@@ -133,6 +154,7 @@ function Rows({
       failed={failed}
       again={again}
       create={create}
+      unsaved={unsaved}
       open={(id, className, children) => (
         <button type="button" className={className} onClick={() => open(id)}>
           {children}

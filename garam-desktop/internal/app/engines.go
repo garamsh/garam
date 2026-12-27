@@ -29,7 +29,7 @@ type engines struct {
 	gateway string
 }
 
-// modelKeys is the provider whose model key each engine that may run on
+// modelKeys is the provider whose model API each engine that may run on
 // a login of the PC runs on instead.
 var modelKeys = map[string]secret.Provider{
 	"claude-code": secret.ProviderAnthropic,
@@ -89,8 +89,10 @@ func (e engines) key(ctx context.Context, bot string) (given bool, allowed secre
 	if err != nil {
 		return false, "", err
 	}
+	// A bot given a key of its own runs on that, and on no cloud's.
+	cloud, onCloud := false, false
 	for _, k := range kept {
-		if k.Kind != secret.KindModel || k.Provider != provider {
+		if k.Kind != secret.KindModel || k.Provider.API() != provider {
 			continue
 		}
 		bots, err := e.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
@@ -100,10 +102,18 @@ func (e engines) key(ctx context.Context, bot string) (given bool, allowed secre
 		if !slices.Contains(bots, bot) {
 			continue
 		}
+		names := len(k.AllowedModels) > 0
+		if k.Provider != provider {
+			cloud, onCloud = true, onCloud || names
+			continue
+		}
 		given = true
-		if len(k.AllowedModels) > 0 {
+		if names {
 			return true, provider, nil
 		}
 	}
-	return given, "", nil
+	if !given && onCloud {
+		return true, provider, nil
+	}
+	return given || cloud, "", nil
 }

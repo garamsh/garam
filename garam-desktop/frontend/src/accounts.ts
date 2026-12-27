@@ -1,7 +1,12 @@
 import { createContext, useContext } from "react";
 
 import type { Word } from "./messages.en";
-import type { AccountsAnswer, EngineAccount, LoginSession } from "./place";
+import type {
+  AccountsAnswer,
+  CloudAccount,
+  EngineAccount,
+  LoginSession,
+} from "./place";
 
 // The engines the app shows accounts of, in the screen's order, by the
 // names their makers give them. opencode has none: its bots run on a
@@ -115,6 +120,18 @@ export interface AccountSwitching {
   settle(on: boolean): Promise<void>;
   // Has a bot kept to accounts of its own run on the one in use.
   follow?(bot: string): Promise<void>;
+}
+
+// The clouds Claude Code's settings on this PC name (bot ADR 0137). Each
+// call answers them as they are then.
+export interface Clouds {
+  list(): Promise<CloudAccount[]>;
+  // Has every bot on Claude Code run on the cloud.
+  use(): Promise<CloudAccount[]>;
+  // Has them run on the logins again.
+  leave(): Promise<CloudAccount[]>;
+  // The clouds of those settings that no bot can run on yet.
+  coming(): Promise<string[]>;
 }
 
 // An account nothing runs on until the person signs in to it. One the

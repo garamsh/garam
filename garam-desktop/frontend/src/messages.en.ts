@@ -87,6 +87,11 @@ export const en = {
   "aiAccounts.apiKey": "API key",
   "aiAccounts.inUse": "In use",
   "aiAccounts.use": "Switch",
+  "aiAccounts.cloudLeave": "Stop using",
+  "aiAccounts.cloudGone":
+    "Claude Code’s settings do not name this resource or cannot be read, so the bots wait.",
+  "aiAccounts.cloudComing":
+    "Your Claude Code runs on {cloud}. Bots cannot use it yet. They run on an account you sign in to here or an API key.",
   "aiAccounts.ofBot": "AI account",
   "aiAccounts.kept": "This bot stays on this account",
   "aiAccounts.keptSeveral": "This bot stays on the accounts set for it",

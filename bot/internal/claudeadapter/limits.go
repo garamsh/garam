@@ -115,7 +115,7 @@ const homePlugin = "bot-home"
 // adapterSettings are the members of a home's settings.json the Bot's settings file does not take
 // from it: the permission rules, which are the Bot's own (garam#3004), and the members that set the
 // harness's environment or credential, which are the adapter's alone (MODEL-1).
-var adapterSettings = []string{"permissions", "env", "apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "forceLoginMethod", "forceLoginOrgUUID"}
+var adapterSettings = []string{"permissions", "env", "apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "gcpAuthRefresh", "forceLoginMethod", "forceLoginOrgUUID"}
 
 // confinedHome is home as a confined session is given it: its skills, and the CLAUDE.md the prompt
 // carries. The settings, whose hooks and permissions are the home's own, and the agents and commands

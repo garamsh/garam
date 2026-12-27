@@ -261,11 +261,14 @@ function ModelOptions({
   const t = useT();
   return (
     <>
-      <AllowedModels
-        provider={provider}
-        models={models}
-        setModels={setModels}
-      />
+      {/* A Foundry resource's are what Claude Code's settings name. */}
+      {provider !== SecretProvider.ProviderFoundry && (
+        <AllowedModels
+          provider={provider}
+          models={models}
+          setModels={setModels}
+        />
+      )}
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t("secrets.tokensField")}
         <Input

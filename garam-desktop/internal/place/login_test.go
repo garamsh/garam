@@ -320,3 +320,24 @@ func TestLogin_CodexIsAskedToComeBackFromTheBrowserOfADaemonThatCan(t *testing.T
 		})
 	}
 }
+
+// A daemon before 0.49.0 has a bot ask for the model it declares, whatever
+// its key is for (WS-4).
+func TestRunsKeyModels_OfAnOlderDaemonIsUnsupported(t *testing.T) {
+	for release, runs := range map[string]bool{"0.45.0": false, "0.48.0": false, "0.49.0": true, "0.50.0": true} {
+		t.Run(release, func(t *testing.T) {
+			serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"` + release + `"}]}`))
+			}))
+
+			err := place.New(nil).RunsKeyModels(t.Context())
+
+			if runs {
+				require.NoError(t, err)
+			} else {
+				require.ErrorIs(t, err, place.ErrDaemonOlder)
+			}
+		})
+	}
+}

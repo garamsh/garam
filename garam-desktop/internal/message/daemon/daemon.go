@@ -49,6 +49,7 @@ func (b *Bots) Converses(ctx context.Context) (bool, error) {
 func (b *Bots) Give(ctx context.Context, bot, id string, given message.Given) error {
 	m := v1alpha1.NewMessage{
 		Content: given.Content, Suggest: given.Suggest, Conversation: given.Conversation, Earlier: given.Earlier,
+		SandboxOnly: given.SandboxOnly,
 	}
 	if len(given.Files) > 0 {
 		// A refused message ends its task: the daemon would drop the
@@ -60,7 +61,13 @@ func (b *Bots) Give(ctx context.Context, bot, id string, given message.Given) er
 	for _, f := range given.Files {
 		m.Files = append(m.Files, v1alpha1.MessageFile{Name: f.Name, Type: f.Type, Data: f.Data})
 	}
-	return translate(b.client.GiveMessage(ctx, bot, id, m))
+	err := b.client.GiveMessage(ctx, bot, id, m)
+	// A daemon that cannot be asked now is waited for, and one that would
+	// run the task with no sandbox is not.
+	if given.SandboxOnly && errors.Is(err, place.ErrUnsupported) {
+		return message.ErrNoSandboxOnly
+	}
+	return translate(err)
 }
 
 // Read implements message.Bots.

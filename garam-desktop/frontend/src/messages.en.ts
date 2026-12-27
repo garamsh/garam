@@ -127,7 +127,9 @@ export const en = {
   "aiAccounts.retry": "Try again",
   "aiAccounts.openRecords": "Open the records that could not be moved",
   "aiAccounts.openRecordsFailed": "Could not open the folder.",
-  "transcript.notBegun": "Not started",
+  "transcript.notBegun": "Not started. Write it anew on this PC",
+  "transcript.noSandbox":
+    "Stopped, since it runs without isolation. Write it anew on this PC",
   "transcript.automationOnLogin":
     "Stopped: the bot runs on a login now, and an automation needs an API key",
   "transcript.woke": "Started on seeing {what} from {names}",

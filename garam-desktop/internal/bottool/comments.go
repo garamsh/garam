@@ -220,12 +220,12 @@ func (a commentsAs) Notices(ctx context.Context, unread bool) ([]hubtool.Notice,
 			By: a.person(document.CommentPerson{ID: n.By.ID, Name: n.By.Name, Bot: n.By.Bot}, !a.limited), At: n.At, Read: n.Read,
 		}
 		if !a.limited && n.Page != "" {
-			withheld, err := a.service.withheld(ctx, n.Page)
+			instead, err := a.service.withheld(ctx, a.call, n.Page)
 			if err != nil {
 				return nil, false, err
 			}
-			if withheld {
-				one.Title, one.By.Name = hidden, ""
+			if instead != "" {
+				one.Title, one.By.Name = instead, ""
 			}
 		}
 		if !a.limited && n.Comment != "" {

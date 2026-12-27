@@ -429,7 +429,28 @@ func (s *service) providerOfLocked(bot *declaration.Bot) string {
 // lacksSandboxLocked reports whether the Bot requires a sandbox and its provider runs its workspaces with
 // none. s.mu is held.
 func (s *service) lacksSandboxLocked(bot *declaration.Bot) bool {
-	return s.opts.UnsandboxedProvider != "" && sandboxRequired(bot) && s.providerOfLocked(bot) == s.opts.UnsandboxedProvider
+	return sandboxRequired(bot) && s.declaredUnsandboxedLocked(bot)
+}
+
+// declaredUnsandboxedLocked reports whether the provider the Bot's workspace is declared at runs it with no
+// sandbox. s.mu is held.
+func (s *service) declaredUnsandboxedLocked(bot *declaration.Bot) bool {
+	return s.opts.UnsandboxedProvider != "" && s.providerOfLocked(bot) == s.opts.UnsandboxedProvider
+}
+
+// unsandboxedLocked is declaredUnsandboxedLocked, and true also while the Bot holds a workspace with no
+// sandbox that it leaves at its next acquire. s.mu is held.
+func (s *service) unsandboxedLocked(bot *declaration.Bot) bool {
+	if s.declaredUnsandboxedLocked(bot) {
+		return true
+	}
+	for _, ws := range s.workspaces {
+		if s.opts.UnsandboxedProvider != "" && ws.Provider == s.opts.UnsandboxedProvider && ws.For == (v1alpha1.Ref{Kind: v1alpha1.KindBot, Name: bot.Name}) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // refreshLocked writes a Bot's status where its Available condition is no longer what it holds, so a

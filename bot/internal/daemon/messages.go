@@ -72,6 +72,9 @@ func (s *service) GiveMessage(name, id string, given v1alpha1.NewMessage) (v1alp
 	if err == nil && given.Suggest {
 		err = records.AsksSuggestion(id)
 	}
+	if err == nil && given.SandboxOnly {
+		err = records.ForSandboxAlone(id)
+	}
 	if err == nil && given.Conversation != "" {
 		err = records.TurnOf(id, given.Conversation, given.Earlier)
 	}
@@ -119,6 +122,14 @@ func (s *service) MessageEnvironment(name, id string) (map[string]string, error)
 		if err := s.endStoppedLocked(records, name, id); err != nil {
 			return nil, err
 		}
+		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
+	}
+	// Every run of the task asks first, one after a restart of the daemon or on another account included.
+	if decl, ok := s.botLocked(name); record.SandboxOnly && ok && s.unsandboxedLocked(decl) {
+		if err := s.endLocked(records, name, id, records.FinishNoSandbox(id, s.clock())); err != nil {
+			return nil, err
+		}
+		s.log.Info("a message for a sandbox alone ended: the bot's workspace has none", "bot", name, "task", id)
 		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
 	}
 	if s.holding[name] > 0 {
@@ -475,7 +486,9 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 		m.Outcome = v1alpha1.OutcomeCancelled
 	default:
 		m.Outcome = v1alpha1.OutcomeFailed
-		if r.LoginEnded {
+		if r.NoSandbox {
+			m.Reason = v1alpha1.ReasonNoSandbox
+		} else if r.LoginEnded {
 			m.Reason = v1alpha1.ReasonSignInLost
 		} else if r.CredentialRefused {
 			m.Reason = v1alpha1.ReasonCredentialRefused

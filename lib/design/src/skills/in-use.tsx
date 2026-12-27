@@ -39,7 +39,9 @@ export function useUsedWords(bots: LibraryBot[] | undefined) {
     // A bot that was not read is counted and not named.
     return names.every(Boolean)
       ? names.join(", ")
-      : t("library.used.count", { count: String(used.length) });
+      : used.length === 1
+        ? t("library.used.one")
+        : t("library.used.count", { count: String(used.length) });
   };
 }
 

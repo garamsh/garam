@@ -269,17 +269,19 @@ func (s *service) give(ctx context.Context, task Task) error {
 	if err != nil {
 		return err
 	}
-	given := Given{Content: content, Files: files, Suggest: suggest}
+	away := task.Sends().Away()
+	given := Given{Content: content, Files: files, Suggest: suggest, SandboxOnly: away}
 	if err := s.converse(ctx, task, &given); err != nil {
 		return err
 	}
-	if s.held != nil {
-		// Last, since what a bot may have at work changes meanwhile.
-		held, err := s.held(ctx, task.Message.Chain, task.Bot)
+	if away && s.keptHere != nil {
+		// Last, since what a bot may have at work changes meanwhile. The
+		// daemon holds SandboxOnly from here on.
+		kept, err := s.keptHere(ctx, task.Bot)
 		if err != nil {
 			return err
 		}
-		if held {
+		if kept {
 			return s.notRun(ctx, id, ReasonNotBegun)
 		}
 	}
@@ -289,6 +291,8 @@ func (s *service) give(ctx context.Context, task Task) error {
 	// record.
 	case err == nil, errors.Is(err, ErrGiven):
 		return s.repository.Given(ctx, id)
+	case errors.Is(err, ErrNoSandboxOnly):
+		return s.notRun(ctx, id, ReasonNotBegun)
 	case errors.Is(err, ErrGone), errors.Is(err, ErrRefused):
 		return s.fail(ctx, id, err)
 	}
@@ -421,6 +425,10 @@ func whyFailed(reason string) string {
 	if reason == ReasonKeyLimit {
 		return "[The task did not finish: the tokens a day that the bot may use of its model key are used up. " +
 			"Ask again once the next day by UTC has begun.]"
+	}
+	if reason == ReasonNoSandbox {
+		return "[The task did not finish: it began on another of the owner's devices, and the bot runs without isolation now. " +
+			"The owner can ask again at the PC.]"
 	}
 	if reason == ReasonKeyRefused {
 		return "[The task did not finish: the provider refused its model key. " +

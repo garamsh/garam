@@ -462,12 +462,6 @@ func (s *service) forgetSaid(ctx context.Context) {
 	s.dropped = s.now()
 }
 
-// BegunAway implements Service.
-func (s *service) BegunAway(ctx context.Context, message string) (bool, error) {
-	said, err := s.repository.SaidIn(ctx, []string{message})
-	return len(said) > 0, err
-}
-
 // sentFor is how long a kept word may be taken (Section 8.5).
 const sentFor = 7 * 24 * time.Hour
 

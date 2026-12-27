@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -39,8 +40,13 @@ type ring struct {
 	read []string
 	// refuse is what each call answers, nil for none.
 	refuse error
-	// lose has it say that it kept a value that it did not.
-	lose bool
+	// lose has it say that it kept a value that it did not, and mix that
+	// it kept another.
+	lose, mix bool
+	// absent and locked are what Available and Unlock answer.
+	absent, locked error
+	// room is how many more values it keeps, no limit where it is nil.
+	room *int
 }
 
 func (r *ring) refused() error {
@@ -49,8 +55,8 @@ func (r *ring) refused() error {
 	return r.refuse
 }
 
-func (r *ring) Available(context.Context) error { return r.refused() }
-func (r *ring) Unlock(context.Context) error    { return r.refused() }
+func (r *ring) Available(context.Context) error { return errors.Join(r.absent, r.refused()) }
+func (r *ring) Unlock(context.Context) error    { return errors.Join(r.locked, r.refused()) }
 
 func (r *ring) Get(_ context.Context, ref string) (remote.Secret, error) {
 	r.mu.Lock()
@@ -71,6 +77,15 @@ func (r *ring) Set(_ context.Context, ref string, value remote.Secret) error {
 	defer r.mu.Unlock()
 	if r.refuse != nil {
 		return r.refuse
+	}
+	if r.room != nil {
+		if *r.room == 0 {
+			return remote.ErrKeyring
+		}
+		*r.room--
+	}
+	if r.mix {
+		value += "A"
 	}
 	if !r.lose {
 		r.values[ref] = value
@@ -308,6 +323,12 @@ func (o other) document(t *testing.T, sequence int64) format.Signed {
 // add has a take a device that is no PC, whose side the test plays.
 func (o other) add(t *testing.T, a *pc) {
 	t.Helper()
+	o.tryAdd(t, a, nil)
+}
+
+// tryAdd is add whose last step answers want.
+func (o other) tryAdd(t *testing.T, a *pc, want error) {
+	t.Helper()
 	_, err := a.Approve(t.Context(), o.Kind, format.WayNumbers)
 	require.NoError(t, err)
 	carried, err := a.relay.OpenApproval(t.Context())
@@ -325,7 +346,7 @@ func (o other) add(t *testing.T, a *pc) {
 	_, err = a.TypeNumber(t.Context(), first)
 	require.NoError(t, err)
 	_, err = a.ConfirmApproval(t.Context())
-	require.NoError(t, err)
+	require.ErrorIs(t, err, want)
 	synctest.Wait()
 }
 
@@ -386,9 +407,11 @@ func TestRun_AsksNothingAndMakesNoKeyWhileOff(t *testing.T) {
 func TestTurnOff_EndsTheConnectionAndAsksNothing(t *testing.T) {
 	around(t, func(t *testing.T, g *garam, a *pc) {
 		a.turnOn(t)
+		require.Equal(t, 1, g.connected())
 		require.NoError(t, a.TurnOff(t.Context()))
 		synctest.Wait()
 		assert.False(t, a.status(t).Connected)
+		assert.Zero(t, g.connected())
 		asked := g.count()
 		later(48 * time.Hour)
 		a.restart()
@@ -408,12 +431,12 @@ func TestTurnOff_EndsTheConnectionAndAsksNothing(t *testing.T) {
 func TestTurnOn_NeedsTheKeyringAndThePerson(t *testing.T) {
 	around(t, func(t *testing.T, g *garam, a *pc) {
 		begin := remote.Begin{Name: "Studio", Role: format.RoleHost}
-		for _, refusal := range []error{remote.ErrNoKeyring, remote.ErrKeyringLocked} {
-			a.ring.refuseWith(refusal)
-			assert.ErrorIs(t, a.TurnOn(t.Context(), begin), refusal)
-		}
+		a.ring.absent = remote.ErrNoKeyring
+		assert.ErrorIs(t, a.TurnOn(t.Context(), begin), remote.ErrNoKeyring)
+		a.ring.absent, a.ring.locked = nil, remote.ErrKeyringLocked
+		assert.ErrorIs(t, a.TurnOn(t.Context(), begin), remote.ErrKeyringLocked)
 		assert.Empty(t, a.person.asked)
-		a.ring.refuseWith(nil)
+		a.ring.locked = nil
 		a.person.refuse = errorx.New(errorx.KindPermissionDenied, "no")
 		assert.ErrorIs(t, a.TurnOn(t.Context(), begin), a.person.refuse)
 		assert.Zero(t, g.count())
@@ -432,6 +455,11 @@ func TestTurnOn_KeyringThatLosesAKeyIsNoneToBeginWith(t *testing.T) {
 	around(t, func(t *testing.T, g *garam, a *pc) {
 		a.ring.lose = true
 		assert.ErrorIs(t, a.TurnOn(t.Context(), remote.Begin{Name: "Studio", Role: format.RoleHost}), remote.ErrKeyGone)
+		a.ring.lose, a.ring.mix = false, true
+		assert.ErrorIs(t, a.TurnOn(t.Context(), remote.Begin{Name: "Studio", Role: format.RoleHost}), remote.ErrKeyring)
+		a.ring.mix, a.ring.room = false, new(2)
+		assert.ErrorIs(t, a.TurnOn(t.Context(), remote.Begin{Name: "Studio", Role: format.RoleHost}), remote.ErrKeyring)
+		assert.Empty(t, a.ring.refs(), "the keys it did keep are deleted at once")
 		assert.Zero(t, g.counted("begin"), "garam is told of no key that is not kept")
 		assert.False(t, a.status(t).On)
 	})
@@ -905,6 +933,10 @@ func TestFollow_AForkStopsRemoteUseUntilThePersonChooses(t *testing.T) {
 		synctest.Wait()
 		assert.False(t, b.status(t).Connected, "nor by its switch")
 		assert.ErrorIs(t, b.Remove(t.Context(), phone.ID()), remote.ErrStopped)
+		b.person.refuse = errorx.New(errorx.KindPermissionDenied, "no")
+		assert.ErrorIs(t, b.GoOn(t.Context()), b.person.refuse)
+		assert.Equal(t, remote.StoppedFork, b.status(t).Stopped)
+		b.person.refuse = nil
 		require.NoError(t, b.GoOn(t.Context()))
 		synctest.Wait()
 		assert.True(t, b.status(t).Connected)
@@ -1061,8 +1093,11 @@ func TestConnect_WithoutItsKeysItAsksNothing(t *testing.T) {
 		a.ring.mu.Unlock()
 		asked := g.count()
 		a.start()
-		later(time.Hour)
+		later(time.Minute)
 		assert.ErrorIs(t, a.status(t).Problem, remote.ErrKeyGone)
+		read := len(a.ring.read)
+		later(time.Hour)
+		assert.Len(t, a.ring.read, read, "the keyring is not asked again and again")
 		assert.Equal(t, asked, g.count())
 
 		// Forgetting it is the way on, and then an approval.
@@ -1082,6 +1117,11 @@ func TestConnect_AnotherAccountIsNotMixedIn(t *testing.T) {
 		later(time.Minute)
 		assert.ErrorIs(t, a.status(t).Problem, remote.ErrOtherAccount)
 		assert.Equal(t, claimed, g.counted("claim"))
+		assert.ErrorIs(t, a.Remove(t.Context(), a.self(t)), remote.ErrOtherAccount)
+		assert.Zero(t, g.counted("append"))
+		asked := g.count()
+		later(time.Hour)
+		assert.LessOrEqual(t, g.count()-asked, 5, "it is not asked again and again")
 		a.stop()
 		a.relay.account = account
 		a.start()
@@ -1242,6 +1282,7 @@ func TestForget_DeletesTheKeysOnceTheKeyringLetsThem(t *testing.T) {
 		require.NoError(t, a.Forget(t.Context()))
 		synctest.Wait()
 		assert.False(t, a.status(t).On)
+		assert.Zero(t, g.connected())
 		assert.Len(t, a.ring.refs(), 3)
 		a.ring.refuseWith(nil)
 		asked := g.count()
@@ -1285,5 +1326,155 @@ func TestLearn_TakesNoKeyThatTheDeviceDidNotSign(t *testing.T) {
 		assert.True(t, b.status(t).Connected)
 		give(phone.document(t, 5))
 		assert.NotEqual(t, string(third.Document), kept(), "control")
+	})
+}
+
+func TestTurnKeys_ANewerDocumentOfItsOwnEndsTheConnection(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		g.set(func() { g.answer["publish"] = func() error { return remote.ErrSequence } })
+		later(7*24*time.Hour + time.Hour)
+		assert.ErrorIs(t, a.status(t).Problem, remote.ErrEarlierCopy)
+		assert.Zero(t, g.connected())
+		asked := g.count()
+		later(24 * time.Hour)
+		assert.Equal(t, asked, g.count())
+	})
+}
+
+func TestLearn_GivesItsKeyAgainToAGaramThatLostIt(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		self := a.self(t)
+		later(7*24*time.Hour + time.Hour)
+		newest := g.documents[self]
+		first, _ := g.list.Device(self)
+		require.NotEqual(t, newest, first.KeyDocument)
+		g.set(func() { g.documents[self] = first.KeyDocument })
+		a.restart()
+		assert.Equal(t, newest, g.documents[self])
+	})
+}
+
+func TestFollow_TakesNoOtherList(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		at := *g.at()
+		at.ID[0]++
+		g.set(func() { g.place = &at })
+		a.restart()
+		assert.ErrorIs(t, a.status(t).Problem, remote.ErrOtherList)
+		assert.False(t, a.status(t).Connected)
+	})
+}
+
+func TestFollow_KeepsWhatHeldBeforeWhatDidNot(t *testing.T) {
+	around2(t, func(t *testing.T, g *garam, a, b *pc) {
+		b.stop()
+		phone := newOther(t, format.KindPhone, "Phone")
+		phone.add(t, a)
+		entries := g.list.Entries()
+		broken, err := g.list.SignRemove(phone.ID(), time.Now().UnixMilli(), a.self(t), newOther(t, format.KindPhone, "").approval)
+		require.NoError(t, err)
+		g.set(func() {
+			g.place = &remote.Place{ID: g.list.ID(), Hash: format.PurposeListEntry.Hash(broken.Document), Sequence: 4}
+			g.served = func(after int64) []format.Signed { return append(slices.Clone(entries), broken)[after:] }
+		})
+		b.start()
+		synctest.Wait()
+		assert.False(t, b.status(t).Connected)
+		assert.Equal(t, []string{"Studio", "Laptop", "Phone"}, b.names(t))
+	})
+}
+
+// garam says that it took an entry and gives out a list without it.
+func TestRemove_IsDoneOnlyOnceTheListHasIt(t *testing.T) {
+	around2(t, func(t *testing.T, g *garam, a, b *pc) {
+		at := g.at()
+		g.set(func() { g.place = at })
+		assert.ErrorIs(t, a.Remove(t.Context(), b.self(t)), remote.ErrListMoved)
+		assert.Equal(t, []string{"Studio", "Laptop"}, a.names(t))
+	})
+}
+
+// The app ended while a new device was being approved.
+func TestRun_DiscardsADeviceThatWasNeverApproved(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.stop()
+		kept := sqlite.New(a.db)
+		require.NoError(t, kept.Make(t.Context(), "made", account))
+		require.NoError(t, a.ring.Set(t.Context(), "remote-device/made/identity", "key"))
+		a.start()
+		synctest.Wait()
+		assert.Empty(t, a.ring.refs())
+		assert.Zero(t, g.count())
+	})
+}
+
+func TestApproval_ThatAnotherTookThePlaceOfIsOver(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		_, err := a.Approve(t.Context(), format.KindPC, format.WayNumbers)
+		require.NoError(t, err)
+		g.set(func() { g.approval = &remote.Carried{ID: format.NewRandomID(), Way: format.WayNumbers} })
+		later(3 * time.Second)
+		assert.Equal(t, remote.StepEnded, a.Approval().Step)
+	})
+}
+
+func TestApproval_EndsOnTheNewDeviceAtTheSameTime(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		b := newPC(t, g, "Laptop")
+		defer b.close()
+		_, err := a.Approve(t.Context(), format.KindPC, format.WayNumbers)
+		require.NoError(t, err)
+		a.stop()
+		_, err = b.Join(t.Context(), "Laptop", format.RoleBoth)
+		require.NoError(t, err)
+		open := *g.approval
+		g.set(func() { g.answer["open approval"] = func() error { g.approval = &open; return nil } })
+		later(format.ApprovalLasts + 2*time.Second)
+		assert.Equal(t, remote.StepEnded, b.Approval().Step)
+		assert.Empty(t, b.ring.refs())
+	})
+}
+
+func TestApproval_CancelledWhileThePersonIsAskedAddsNothing(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		a.person.during = func() {
+			if a.person.last().Kind == remote.ActAdd {
+				assert.NoError(t, a.CancelApproval(t.Context()))
+			}
+		}
+		newOther(t, format.KindPhone, "Phone").tryAdd(t, a, format.ErrEnded)
+		assert.Equal(t, []string{"Studio"}, a.names(t))
+	})
+}
+
+func TestApproval_ANewDeviceThatWasRemovedAtOnceIsNone(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		b := newPC(t, g, "Laptop")
+		defer b.close()
+		_, err := a.Approve(t.Context(), format.KindPC, format.WayNumbers)
+		require.NoError(t, err)
+		_, err = b.Join(t.Context(), "Laptop", format.RoleBoth)
+		require.NoError(t, err)
+		later(5 * time.Second)
+		listed, err := a.TypeNumber(t.Context(), b.Approval().Show)
+		require.NoError(t, err)
+		_, err = b.TypeNumber(t.Context(), listed.Show)
+		require.NoError(t, err)
+		added, err := a.ConfirmApproval(t.Context())
+		require.NoError(t, err)
+		require.NoError(t, a.Remove(t.Context(), added.Other.ID()))
+		_, err = b.ConfirmApproval(t.Context())
+		require.NoError(t, err)
+		later(5 * time.Minute)
+		assert.Equal(t, remote.StepEnded, b.Approval().Step)
+		assert.Empty(t, b.ring.refs())
+		assert.False(t, b.status(t).On)
 	})
 }

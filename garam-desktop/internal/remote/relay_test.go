@@ -84,6 +84,13 @@ func (g *garam) counted(name string) int {
 	return g.calls[name]
 }
 
+// connected is how many devices hold their stream.
+func (g *garam) connected() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return len(g.streams)
+}
+
 // set changes what g answers.
 func (g *garam) set(change func()) {
 	g.mu.Lock()

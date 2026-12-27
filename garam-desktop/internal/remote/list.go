@@ -202,10 +202,6 @@ func (s *service) learn(ctx context.Context) error {
 			}
 		}
 		held := d.document(one.Device, of)
-		if one.Device == d.Device && !d.documents[d.Device].Published {
-			// turnKeys gives it once what waits was taken.
-			continue
-		}
 		if slices.Equal(held.Document, one.Document.Document) {
 			continue
 		}

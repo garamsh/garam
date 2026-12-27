@@ -173,9 +173,10 @@ type runnerEgress struct {
 	Dir   hostText `json:"dir"`
 	Any   bool     `json:"any,omitempty"`
 	Login []string `json:"login,omitempty"`
-	// RenewsAt, LoginFile and RenewsWithin are the host, file and time of a renewal (renewing).
+	// RenewsAt, LoginFile, RenewsUnder and RenewsWithin are the host, file, lock and time of a renewal (renewing).
 	RenewsAt     string        `json:"renewsAt,omitempty"`
 	LoginFile    hostText      `json:"loginFile,omitempty"`
+	RenewsUnder  hostText      `json:"renewsUnder,omitempty"`
 	RenewsWithin time.Duration `json:"renewsWithin,omitempty"`
 	// GatewayDir and GatewayBot are the way through the PC's egress gateway (gatewayRoute).
 	GatewayDir hostText `json:"gatewayDir,omitempty"`

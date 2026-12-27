@@ -149,6 +149,9 @@ func (r *Repository) ForgetChat(ctx context.Context, with string) error {
 			"(SELECT 1 FROM messages WHERE (kind = 'chat' OR result = 1) AND (sender = ?1 OR recipient = ?1))", with); err != nil {
 		return fmt.Errorf("drop the chat's settings: %w", err)
 	}
+	if _, err := r.db.ExecContext(ctx, "DELETE FROM chat_conversations WHERE bot = ?", with); err != nil {
+		return fmt.Errorf("drop the chat's conversation: %w", err)
+	}
 	return nil
 }
 

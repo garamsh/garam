@@ -94,6 +94,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   same words as the owner's own says it again, and quotes what that
   one quoted
   ([ADR 0418](./adr/0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)).
+  What the owner writes there themselves is given to the bot as the next
+  turn of one conversation, under the random name `chat_conversations`
+  holds, with the chat's latest messages for an engine that cannot go on
+  with it (`turn.go`); a mail, a task, an automation's firing and a
+  request from outside are each a conversation of their own. An entry
+  says `forgot` where the conversation began anew and older words of the
+  chat were left out
+  ([ADR 0446](./adr/0446-the-owners-chat-with-a-bot-on-their-pc-is-one-conversation-and-goes-on-from-the-chats-latest-messages-where-the-engine-cannot.md)).
   `internal/app/` binds sending, conversations, the inbox, held
   messages, grant requests and the settings to the page. A chat a bot
   sent the owner is unread until the page shows the chat

@@ -296,7 +296,7 @@ func (s *service) accountFailedLocked(decl *declaration.Bot, name, task, message
 		return
 	}
 	if guard := s.guard; limited && guard != nil {
-		confirm := guard.Suspect(f.harness, f.account)
+		confirm := guard.Suspect(f.harness, f.account, f.verdict.Cause == accounts.CauseUnauthorized)
 		guard.work.Go(func() { s.confirmFailure(confirm, f) })
 		return
 	}
@@ -625,6 +625,9 @@ func accountView(a accounts.Account) v1alpha1.Account {
 	for _, u := range a.Usage {
 		view.Usage = append(view.Usage, v1alpha1.AccountUsage(u))
 	}
+	if a.Console {
+		view.Method = v1alpha1.MethodConsole
+	}
 
 	return view
 }
@@ -821,7 +824,7 @@ func (s *service) RemoveAccount(harness, id string) error {
 		return accountError(err)
 	}
 	if guard != nil {
-		s.settleInUse(harness, guard)
+		s.settleInUse(harness, guard, "")
 	}
 	s.afterAccountChange(harness)
 

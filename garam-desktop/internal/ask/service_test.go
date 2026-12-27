@@ -41,9 +41,9 @@ type daemonBots struct {
 	login *atomic.Bool
 }
 
-func (d daemonBots) Give(ctx context.Context, bot, id, content string, files []message.Upload, suggest bool) error {
-	d.given.Store(id, content)
-	return d.Bots.Give(ctx, bot, id, content, files, suggest)
+func (d daemonBots) Give(ctx context.Context, bot, id string, given message.Given) error {
+	d.given.Store(id, given.Content)
+	return d.Bots.Give(ctx, bot, id, given)
 }
 
 func (d daemonBots) RunsUnattended(context.Context, string) (bool, error) {

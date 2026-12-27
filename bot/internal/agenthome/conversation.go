@@ -37,6 +37,9 @@ func NewConversation(root, name string) Conversation {
 	return Conversation{root: root, name: name, key: hex.EncodeToString(sum[:16])}
 }
 
+// Folder is the name of the conversation's worktree among the home's, a hash that names it to no one.
+func (c Conversation) Folder() string { return c.key }
+
 // Dir is the conversation's worktree.
 func (c Conversation) Dir() string { return filepath.Join(c.root, conversationsFolder, c.key) }
 

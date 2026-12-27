@@ -92,3 +92,9 @@ func TestDecodeNewMessage_ReadsContentEnvironmentAndFilesAndIgnoresWhatItDoesNot
 	_, err = v1alpha1.DecodeNewMessage([]byte(`{"files":[{"data":"!!"}]}`))
 	assert.Error(t, err, "control: a file whose bytes are not base64 is refused")
 }
+
+func TestDecodeNewMessage_ReadsTheConversationAndWhetherItAsksForASuggestion(t *testing.T) {
+	got, err := v1alpha1.DecodeNewMessage([]byte(`{"content":"hi","suggest":true,"conversation":"c","earlier":"e"}`))
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.NewMessage{Content: "hi", Suggest: true, Conversation: "c", Earlier: "e"}, got)
+}

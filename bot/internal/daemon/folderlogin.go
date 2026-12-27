@@ -59,7 +59,8 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 		s.dropEmails(harness, guard)
 		s.matchGuard(harness, guard)
 		s.dropUnfinished(harness, guard)
-		s.settleInUse(harness, guard)
+		s.fillLogins(harness, guard)
+		s.settleInUse(harness, guard, "")
 		s.refreshFolderLogin(harness)
 		guard.lookFit(harness)
 		list, err := s.opts.Accounts.List(harness)
@@ -153,8 +154,34 @@ func (s *service) dropUnfinished(harness string, guard *LoginGuard) {
 	}
 }
 
+// fillLogins keeps of each account that was signed in to and whose record is from before the kind of its
+// login was kept which that is, as its login folder tells.
+func (s *service) fillLogins(harness string, guard *LoginGuard) {
+	list, err := s.opts.Accounts.List(harness)
+	if err != nil {
+		s.log.Warn("the accounts of an engine could not be read", "harness", harness, "error", err)
+		return
+	}
+	for _, a := range list {
+		if s.opts.Accounts.LoginOf(harness, a.ID) != "" || !guard.SignedInOnce(harness, a.ID) {
+			continue
+		}
+		login := accounts.LoginSubscription
+		if guard.opts.Engine.Console(harness, a.ID) {
+			login = accounts.LoginConsole
+		}
+		if err := s.opts.Accounts.SetLogin(harness, a.ID, login); err != nil {
+			s.log.Warn("what an account is signed in with was not kept", "harness", harness, "account", a.ID, "error", err)
+		}
+	}
+}
+
 // signedIn lists the account where a sign-in made it, and marks it ready.
 func (s *service) signedIn(harness, account string, guard *LoginGuard) error {
+	// First, so that no Bot goes on with a Console account before it is known for one.
+	if err := s.opts.Accounts.SetLogin(harness, account, guard.signedInWith(harness, account)); err != nil {
+		return errors.New("what the account is signed in with could not be kept")
+	}
 	if err := s.opts.Accounts.Complete(harness, account); err != nil && !errors.Is(err, accounts.ErrNotFound) {
 		return errors.New("the account could not be listed after its sign-in")
 	}
@@ -164,14 +191,15 @@ func (s *service) signedIn(harness, account string, guard *LoginGuard) error {
 	if err := guard.listed(harness, account); err != nil {
 		return errors.New("the account's sign-in could not be noted")
 	}
-	s.settleInUse(harness, guard)
+	s.settleInUse(harness, guard, account)
 
 	return nil
 }
 
 // settleInUse has the first account that was signed in to be the one in use, where the person chose none:
-// the engine's own, which every place has, may never be.
-func (s *service) settleInUse(harness string, guard *LoginGuard) {
+// the engine's own, which every place has, may never be. now is the account the person just signed in to,
+// empty for none.
+func (s *service) settleInUse(harness string, guard *LoginGuard, now string) {
 	list, err := s.opts.Accounts.List(harness)
 	var signedIn []string
 	for _, a := range list {
@@ -179,7 +207,7 @@ func (s *service) settleInUse(harness string, guard *LoginGuard) {
 			signedIn = append(signedIn, a.ID)
 		}
 	}
-	if err := errors.Join(err, s.opts.Accounts.Settle(harness, signedIn)); err != nil {
+	if err := errors.Join(err, s.opts.Accounts.Settle(harness, signedIn, now)); err != nil {
 		s.log.Warn("the account in use was not kept", "harness", harness, "error", err)
 	}
 }
@@ -417,7 +445,10 @@ func (s *service) refreshFolderLoginLocked(harness string) {
 
 // folderSignInLocked is the sign-in a session of an engine with login folders starts. An account made
 // for it is removed again where it does not complete. s.mu is held.
-func (s *service) folderSignInLocked(harness, account string) (func(context.Context) (LoginSignIn, error), error) {
+func (s *service) folderSignInLocked(harness, account, method string) (func(context.Context) (LoginSignIn, error), error) {
+	if method != "" && (method != v1alpha1.MethodConsole || harness != hostworkspace.ClaudeHarness) {
+		return nil, fmt.Errorf("%w: %s has no sign-in %q", ErrInvalidRequest, harness, method)
+	}
 	store, err := s.accountsOf(harness)
 	if err != nil {
 		return nil, err
@@ -446,7 +477,7 @@ func (s *service) folderSignInLocked(harness, account string) (func(context.Cont
 			}
 		}
 
-		return guard.signIn(ctx, harness, id, func() bool { return store.Holds(harness, id) }, func(signedIn bool) error {
+		return guard.signIn(ctx, harness, id, method, func() bool { return store.Holds(harness, id) }, func(signedIn bool) error {
 			if !signedIn {
 				if made {
 					return store.Remove(harness, id)

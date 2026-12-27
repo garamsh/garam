@@ -240,6 +240,11 @@ export function Transcript({
               {t("transcript.restarted")}
             </span>
           )}
+          {entry.forgot && !held && (
+            <span className="text-xs text-muted-foreground">
+              {t("transcript.forgot")}
+            </span>
+          )}
           {entry.movedTo && !held && (
             <span className="text-xs text-muted-foreground">
               {t("transcript.movedTo", {

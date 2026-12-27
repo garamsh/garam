@@ -68,7 +68,7 @@ void main() {
     for (final one in casesOf(file['cases'])) {
       test(one['name'], () async {
         final held = Signed.of(one['held']);
-        var sequence = KeyDocument.read(held, account, device).sequence;
+        int? sequence;
         await expectRefused(one['refused'], () {
           final next = Signed.of(one['next']);
           sequence = KeyDocument.next(held, next, account, device).sequence;

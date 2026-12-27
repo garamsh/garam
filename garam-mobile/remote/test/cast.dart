@@ -25,10 +25,11 @@ const specification = '../../specs/remote-devices';
 T vectors<T>(String name) =>
     jsonDecode(File('$specification/vectors/$name').readAsStringSync()) as T;
 
-/// The cases of a file, which has some.
+/// The cases of a file, which has some. Tests are made of them, and nothing
+/// can be expected before a test runs.
 List<Json> casesOf(Object? list) {
   final cases = (list! as List<Object?>).cast<Json>();
-  expect(cases, isNotEmpty);
+  if (cases.isEmpty) throw StateError('no cases');
   return cases;
 }
 

@@ -294,11 +294,12 @@ void main() {
     final newcomer = showing.next.offer(by.own, by.proof, now);
     await expectOver((now) => showing.next.offer(by.own, by.proof, now));
 
-    // Where another entry came first, the person is asked again and it is
-    // signed anew.
+    // Where garam took another entry first, it refuses this one, and the
+    // person is asked again and it is signed anew. From garam it would be
+    // a fork.
     final entry = await p.list.signAdd(newcomer, now, p.cast.pc.approval);
     p.list.take(await signAdd(p.list, p.cast.browser, p.cast.pc));
-    await expectThrows(Refusal.previous, () => p.list.take(entry));
+    await expectThrows(Refusal.fork, () => p.list.take(entry));
     await p.joins(newcomer, by.sponsor);
   });
 

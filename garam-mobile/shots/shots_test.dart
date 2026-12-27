@@ -1,0 +1,237 @@
+// Draws the screens on a made-up PC into build/shots/ and measures the
+// chat list against the approved drawing: `make shots`.
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/app/garam_app.dart';
+import 'package:garam_mobile/app/tab_shell.dart';
+import 'package:garam_mobile/chat/chat_row.dart';
+import 'package:garam_mobile/chat/space_mark.dart';
+import 'package:garam_mobile/design/bot_avatar.dart';
+import 'package:garam_mobile/design/icons.dart';
+import 'package:garam_mobile/design/screen_header.dart';
+import 'package:garam_mobile/design/type.dart';
+import 'package:garam_mobile/host/host_port.dart';
+import 'package:garam_mobile/host/unlinked_host.dart';
+
+import '../demo/fake_host.dart';
+import 'drawing.dart' as drawing;
+
+const _screen = Key('screen');
+final _out = Directory('build/shots');
+
+/// A phone as the drawings frame it, in logical pixels.
+typedef Phone = ({
+  String name,
+  TargetPlatform platform,
+  Size size,
+  double top,
+  double bottom,
+  double largest,
+});
+
+const Phone _iphone = (
+  name: 'ios',
+  platform: TargetPlatform.iOS,
+  size: Size(390, 844),
+  top: 47,
+  bottom: 34,
+  largest: 3.12,
+);
+const Phone _android = (
+  name: 'android',
+  platform: TargetPlatform.android,
+  size: Size(412, 915),
+  top: 40,
+  bottom: 24,
+  largest: 2,
+);
+
+Future<void> _show(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  AppTab tab = AppTab.chat,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  HostPort host = const FakeHost(),
+}) async {
+  tester.view.devicePixelRatio = 2;
+  tester.view.physicalSize = (size ?? phone.size) * 2;
+  final padding = FakeViewPadding(top: phone.top * 2, bottom: phone.bottom * 2);
+  tester.view.padding = padding;
+  tester.view.viewPadding = padding;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  await tester.pumpWidget(const SizedBox());
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _screen,
+      child: GaramApp(
+        host: host,
+        startTab: tab,
+        themeMode: theme,
+        locale: const Locale('ko'),
+        now: () => demoNow,
+      ),
+    ),
+  );
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate().toList()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pump();
+}
+
+Future<void> _save(WidgetTester tester, String name) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(_screen),
+  );
+  await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: 2);
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    File('${_out.path}/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+  });
+}
+
+Finder _within(Finder of, Finder matching) =>
+    find.descendant(of: of, matching: matching).first;
+
+Map<String, Finder> _parts() {
+  final row = find.byType(ChatRow).first;
+  final face = _within(row, find.byType(BotAvatar));
+  return {
+    'title': _within(find.byType(ScreenHeader), find.text('채팅')),
+    'first row': row,
+    'face': face,
+    'state dot': _within(face, find.byType(Positioned)),
+    'name': _within(row, find.text('로아')),
+    'time': _within(row, find.text('14:40')),
+    'space mark': _within(row, find.byType(SpaceMark)),
+    'preview': _within(row, find.text('내일 회의 자료 초안을 올려 뒀어요.')),
+    'question icon': find
+        .byWidgetPredicate((w) => w is Line && w.icon == LineIcon.question)
+        .first,
+    'home tab': find.byKey(const ValueKey(AppTab.home)),
+    'chat icon': _within(
+      find.byKey(const ValueKey(AppTab.chat)),
+      find.byType(Line),
+    ),
+    'home label': _within(
+      find.byKey(const ValueKey(AppTab.home)),
+      find.text('홈'),
+    ),
+    'chat label': _within(
+      find.byKey(const ValueKey(AppTab.chat)),
+      find.text('채팅'),
+    ),
+  };
+}
+
+String _n(double? value) =>
+    value == null ? '–' : value.toStringAsFixed(1).replaceAll('.0', '');
+
+void main() {
+  setUpAll(() async {
+    _out.createSync(recursive: true);
+    await (FontLoader(
+      fontFamily,
+    )..addFont(rootBundle.load('assets/fonts/PretendardVariable.ttf'))).load();
+  });
+
+  for (final phone in [_iphone, _android]) {
+    testWidgets('screens: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        await _show(tester, phone, theme: theme);
+        await _save(tester, '${phone.name}-chat-${theme.name}');
+        await _show(tester, phone, theme: theme, textScale: phone.largest);
+        expect(tester.takeException(), isNull);
+        await _save(tester, '${phone.name}-chat-${theme.name}-largest');
+        for (final tab in [AppTab.home, AppTab.cowork]) {
+          await _show(
+            tester,
+            phone,
+            theme: theme,
+            tab: tab,
+            host: const UnlinkedHost(),
+          );
+          await _save(tester, '${phone.name}-${tab.name}-${theme.name}-nopc');
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+      tester.view.reset();
+      tester.platformDispatcher.clearAllTestValues();
+    });
+  }
+
+  testWidgets('the chat list measures as drawn', (tester) async {
+    final table = [
+      '| screen | part | drawing x y w h | app x y w h | off |',
+      '|---|---|---|---|---|',
+    ];
+    final wrong = <String>[];
+    for (final (phone, drawn) in [
+      (_iphone, drawing.ios),
+      (_android, drawing.android),
+    ]) {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      await _show(tester, phone, size: const Size(500, 900));
+      final parts = _parts();
+      for (final (part, x, y, w, h) in drawn) {
+        final rect = tester.getRect(parts[part]!);
+        final expected = [x, y, w, h];
+        final actual = [rect.left, rect.top, rect.width, rect.height];
+        var off = 0.0;
+        for (var i = 0; i < 4; i++) {
+          final difference = expected[i] == null
+              ? 0.0
+              : (actual[i] - expected[i]!).abs();
+          if (difference > off) off = difference;
+        }
+        table.add(
+          '| ${phone.name} | $part | ${expected.map(_n).join(' ')} | '
+          '${actual.map(_n).join(' ')} | ${_n(off)} |',
+        );
+        if (off > 2) wrong.add('${phone.name} $part is off by ${_n(off)}px');
+      }
+    }
+
+    table.addAll([
+      '',
+      '| text | drawing size weight colour | app size weight colour |',
+      '|---|---|---|',
+    ]);
+    final parts = _parts();
+    for (final (part, size, weight, colour) in drawing.texts) {
+      final style = tester
+          .renderObject<RenderParagraph>(
+            find.descendant(
+              of: parts[part]!,
+              matching: find.byType(RichText),
+              matchRoot: true,
+            ),
+          )
+          .text
+          .style!;
+      final drawn = '$size $weight ${colour.toRadixString(16)}';
+      final app =
+          '${style.fontSize} '
+          '${style.fontVariations!.single.value.round()} '
+          '${style.color!.toARGB32().toRadixString(16)}';
+      table.add('| $part | $drawn | $app |');
+      if (drawn != app) wrong.add('$part is $app, drawn $drawn');
+    }
+    debugDefaultTargetPlatformOverride = null;
+    tester.view.reset();
+    File('${_out.path}/measure.md').writeAsStringSync('${table.join('\n')}\n');
+    debugPrint(table.join('\n'));
+    expect(wrong, isEmpty);
+  });
+}

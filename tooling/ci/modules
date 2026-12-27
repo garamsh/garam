@@ -31,6 +31,9 @@ lib/grn
 lib/pluginregistry
 # The Go client generates from api/openapi.yaml and api/machine.yaml.
 lib/platform-sdk-go api
+# What an owner's devices sign and seal, held to the vectors of its
+# specification (ADR-0459).
+lib/remote
 # The sign-in the CLI and the desktop app share (ADR-0202).
 lib/session
 # The rules of a skill's text (ADR-0431).
@@ -56,3 +59,8 @@ garam-desktop/engine
 # daemon, which the Go module cache supplies. Its gen builds
 # garam-desktop/engine's bundle into internal/ (ADR-0228).
 garam-desktop garam-desktop/frontend garam-desktop/engine
+# The phone app (ADR-0458). It reads lib/design's stylesheet and bot
+# characters and the desktop page's primary colour; affected.sh selects
+# it for a change to those files alone, as an edge to their modules
+# would run its builds for every change to them.
+garam-mobile

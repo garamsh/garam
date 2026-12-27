@@ -75,6 +75,11 @@ func (s *service) follow(ctx context.Context, d *device, at Place) error {
 		if err := s.repository.Follow(ctx, d.Folder, taken, d.list.Leavings(), d.list.Devices()); err != nil {
 			return err
 		}
+		if _, still := d.self(); still {
+			if err := s.confirmList(ctx, *d, taken); err != nil {
+				return err
+			}
+		}
 	}
 	if errors.Is(refused, format.ErrFork) {
 		if err := s.repository.Stop(ctx, StoppedFork); err != nil {
@@ -226,7 +231,7 @@ func (s *service) learn(ctx context.Context) error {
 
 // Remove implements Service.
 func (s *service) Remove(ctx context.Context, id format.Hash) error {
-	return s.sign(ctx, func(d device) (Act, error) {
+	err := s.sign(ctx, []format.Hash{id}, func(d device) (Act, error) {
 		one, ok := d.list.Device(id)
 		if !ok {
 			return Act{}, format.ErrDeviceUnknown
@@ -235,14 +240,27 @@ func (s *service) Remove(ctx context.Context, id format.Hash) error {
 	}, func(d device, approval crypto.Signer) (format.Signed, error) {
 		return d.list.SignRemove(id, s.now().UnixMilli(), d.Device, approval)
 	})
+	if err != nil {
+		return err
+	}
+	use, err := s.repository.Use(ctx)
+	if err != nil || use.Stopped != StoppedEntry || use.By != id {
+		return err
+	}
+	// The device whose word stopped remote use is gone.
+	if err := s.repository.Go(ctx); err != nil {
+		return err
+	}
+	s.look()
+	return nil
 }
 
 // sign has the person confirm what act says of the list as garam has it,
 // and only then reads the approval key and gives garam the entry that
 // entry signs. Where the list changed while the person was asked it
 // answers ErrListMoved and signs nothing (Section 5.2).
-func (s *service) sign(ctx context.Context, act func(device) (Act, error), entry func(device, crypto.Signer) (format.Signed, error)) error {
-	shown, err := s.newest(ctx)
+func (s *service) sign(ctx context.Context, removing []format.Hash, act func(device) (Act, error), entry func(device, crypto.Signer) (format.Signed, error)) error {
+	shown, err := s.newest(ctx, removing...)
 	if err != nil {
 		return err
 	}
@@ -265,7 +283,7 @@ func (s *service) sign(ctx context.Context, act func(device) (Act, error), entry
 	}
 	s.change.Lock()
 	defer s.change.Unlock()
-	d, err := s.active(ctx)
+	d, err := s.active(ctx, removing...)
 	if err != nil {
 		return err
 	}
@@ -294,10 +312,10 @@ func (s *service) sign(ctx context.Context, act func(device) (Act, error), entry
 }
 
 // newest is the device with the list as garam has it now.
-func (s *service) newest(ctx context.Context) (device, error) {
+func (s *service) newest(ctx context.Context, removing ...format.Hash) (device, error) {
 	s.change.Lock()
 	defer s.change.Unlock()
-	d, err := s.active(ctx)
+	d, err := s.active(ctx, removing...)
 	if err != nil {
 		return device{}, err
 	}

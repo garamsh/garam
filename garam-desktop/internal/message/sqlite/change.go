@@ -132,6 +132,16 @@ func (r *Repository) History(ctx context.Context, a, b string, before int64) (pa
 	return page, nil
 }
 
+// ChatEntries answers those of ids that are messages of the chat between
+// a and b, oldest first.
+func (r *Repository) ChatEntries(ctx context.Context, a, b string, ids []string) ([]message.PlacedEntry, error) {
+	all, err := r.placed(ctx, inChat+" AND m.id IN (SELECT value FROM json_each(?3))", a, b, list(ids))
+	if err != nil {
+		return nil, fmt.Errorf("read messages of the chat: %w", err)
+	}
+	return all, nil
+}
+
 // placed answers the entries of chats where holds, oldest first, as
 // Conversation shows each.
 func (r *Repository) placed(ctx context.Context, where string, args ...any) (all []message.PlacedEntry, err error) {

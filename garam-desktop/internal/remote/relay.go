@@ -2,6 +2,7 @@ package remote
 
 import (
 	"context"
+	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
 	format "github.com/garamsh/garam/lib/remote"
@@ -18,6 +19,8 @@ var (
 	ErrSignInAgain = errorx.New(errorx.KindPermissionDenied, "sign in again to begin a new list of devices")
 	// ErrSequence is a key document that is not newer than garam's.
 	ErrSequence = errorx.New(errorx.KindAborted, "garam has a newer key document")
+	// ErrBoxFull is a device for which too much waits at garam.
+	ErrBoxFull = errorx.New(errorx.KindResourceExhausted, "too much waits for the device at garam")
 )
 
 // Place is where a list stands.
@@ -50,8 +53,28 @@ type Event struct {
 	Keys bool
 	// Leaving is of a browser that signed out.
 	Leaving *format.Signed
+	// Envelope is sealed to this PC, and Ended the head of one whose time
+	// is over.
+	Envelope, Ended *format.Envelope
 	// Ready says that all that waited was given.
-	Ready bool
+	Ready *Ready
+}
+
+// Ready is where garam and the other devices stand once all that waited
+// was given.
+type Ready struct {
+	// Now is garam's time.
+	Now time.Time
+	// Kept is the last kept number garam has of each sender.
+	Kept map[format.Hash]int64
+}
+
+// Name names an envelope to garam.
+type Name struct {
+	From           format.Hash
+	Class          format.Class
+	Number         int64
+	CiphertextHash format.Hash
 }
 
 // Carried is an approval with the parts that garam was given so far.
@@ -94,6 +117,10 @@ type Relay interface {
 	// Follow hands each event of the device's connection to on, and
 	// returns once the connection ends or on fails.
 	Follow(ctx context.Context, device format.Hash, on func(Event) error) error
+	// Send gives garam an envelope, or answers ErrBoxFull.
+	Send(ctx context.Context, e format.Envelope) error
+	// Taken has garam delete envelopes that the device took.
+	Taken(ctx context.Context, device format.Hash, taken []Name) error
 
 	BeginApproval(ctx context.Context, id format.RandomID, way format.Way) error
 	// OpenApproval answers ErrNoApproval where none is open.

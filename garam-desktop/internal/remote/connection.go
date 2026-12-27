@@ -175,7 +175,14 @@ func (s *service) connect(ctx context.Context) (wasReady bool, err error) {
 			return s.learn(ctx)
 		case e.Leaving != nil:
 			return s.takeLeaving(ctx, *e.Leaving)
-		case e.Ready && !wasReady:
+		case e.Envelope != nil:
+			return s.receive(ctx, *e.Envelope, wasReady)
+		case e.Ended != nil:
+			return s.receiveEnded(ctx, *e.Ended)
+		case e.Ready != nil && !wasReady:
+			if err := s.arrived(ctx, *e.Ready); err != nil {
+				return err
+			}
 			wasReady = true
 			s.mu.Lock()
 			s.connected, s.problem = true, nil

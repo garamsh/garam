@@ -213,6 +213,11 @@ func (s *service) publish(ctx context.Context, d Document) error {
 	return err
 }
 
+// keyOver says whether the time of a key that was replaced is over.
+func (s *service) keyOver(one Receiving) bool {
+	return !one.Replaced.IsZero() && s.now().Sub(one.Replaced) >= format.KeyKept
+}
+
 // destroy deletes the private halves whose time is over.
 func (s *service) destroy(ctx context.Context, folder string) error {
 	receiving, err := s.repository.Receiving(ctx, folder)
@@ -220,7 +225,7 @@ func (s *service) destroy(ctx context.Context, folder string) error {
 		return err
 	}
 	for _, one := range receiving {
-		if one.Replaced.IsZero() || s.now().Sub(one.Replaced) < format.KeyKept {
+		if !s.keyOver(one) {
 			continue
 		}
 		if err := s.keyring.Delete(ctx, receivingRef(folder, one.Number)); err != nil {

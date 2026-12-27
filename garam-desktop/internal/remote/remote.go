@@ -63,10 +63,21 @@ type Stopped string
 // (Section 5.3).
 const StoppedFork Stopped = "fork"
 
+// StoppedEntry is an entry that a device named and garam's list does not
+// have (Section 8.4, check 6).
+const StoppedEntry Stopped = "entry"
+
 // Use says whether remote use is on.
 type Use struct {
 	On      bool
 	Stopped Stopped
+	// By is the device that named the entry of a StoppedEntry.
+	By format.Hash
+	// Web says that this PC serves the browsers of the list.
+	Web bool
+	// Agreed is the latest time of this PC's clock while garam's agreed
+	// with it, in milliseconds.
+	Agreed int64
 	// Removed is when another device removed this PC, zero where none
 	// did since remote use was last turned on.
 	Removed time.Time
@@ -152,7 +163,10 @@ type Status struct {
 	// Problem is why it is not connected, nil where it is or where remote
 	// use is off.
 	Problem error
-	Devices []Listed
+	// ClockWrong says that this PC's clock and garam's are more than 5
+	// minutes apart.
+	ClockWrong bool
+	Devices    []Listed
 }
 
 // Act is what the person is asked to confirm with the system's password.

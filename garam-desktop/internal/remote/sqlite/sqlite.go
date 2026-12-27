@@ -49,11 +49,14 @@ func flag(b bool) int {
 func (r *Repository) Use(ctx context.Context) (remote.Use, error) {
 	var u remote.Use
 	var removed int64
-	err := r.db.QueryRowContext(ctx, "SELECT is_on, stopped, removed_at FROM remote_use").Scan(&u.On, &u.Stopped, &removed)
+	var by []byte
+	err := r.db.QueryRowContext(ctx, "SELECT is_on, stopped, removed_at, stopped_by, web, agreed_at FROM remote_use").
+		Scan(&u.On, &u.Stopped, &removed, &by, &u.Web, &u.Agreed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return remote.Use{}, nil
 	}
 	u.Removed = at(removed)
+	copy(u.By[:], by)
 	return u, errorx.Wrap(err, "read whether remote use is on")
 }
 
@@ -79,7 +82,7 @@ func (r *Repository) Stop(ctx context.Context, why remote.Stopped) error {
 
 // Go implements remote.Repository.
 func (r *Repository) Go(ctx context.Context) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE remote_use SET stopped = ''")
+	_, err := r.db.ExecContext(ctx, "UPDATE remote_use SET stopped = '', stopped_by = NULL")
 	return errorx.Wrap(err, "keep that remote use goes on")
 }
 
@@ -173,7 +176,7 @@ func (r *Repository) endListed(ctx context.Context, tx *sql.Tx) error {
 // dropFollowed deletes what the devices that ended followed. The numbers
 // of their receiving keys stay until the keys are deleted.
 func dropFollowed(ctx context.Context, tx *sql.Tx) error {
-	for _, table := range []string{"remote_entries", "remote_leavings", "remote_key_documents"} {
+	for _, table := range []string{"remote_entries", "remote_leavings", "remote_key_documents", "remote_peers"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE folder IN (SELECT folder FROM remote_devices WHERE state = ?)", remote.StateEnded); err != nil {
 			return err
 		}
@@ -228,8 +231,12 @@ func (r *Repository) Follow(ctx context.Context, folder string, added []remote.E
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, "DELETE FROM remote_key_documents WHERE folder = ? AND lower(hex(device)) NOT IN (SELECT value FROM json_each(?))", folder, string(ids))
-		return err
+		for _, table := range []string{"remote_key_documents", "remote_peers"} {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE folder = ? AND lower(hex(device)) NOT IN (SELECT value FROM json_each(?))", folder, string(ids)); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

@@ -2,6 +2,7 @@ package remote
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	format "github.com/garamsh/garam/lib/remote"
@@ -10,6 +11,8 @@ import (
 // Repository keeps what this PC knows of its devices, and none of their
 // private keys.
 type Repository interface {
+	WordStore
+
 	Use(ctx context.Context) (Use, error)
 	// TurnOn records that remote use is on, with nothing stopped and no
 	// removal.
@@ -60,4 +63,162 @@ type Repository interface {
 	Published(ctx context.Context, folder string, id format.Hash, number int64, at time.Time) error
 	// ForgetReceiving deletes the row of a key, once the key is deleted.
 	ForgetReceiving(ctx context.Context, folder string, number int64) error
+}
+
+// WordStore keeps what passes between this PC and its owner's other
+// devices. A device is counted for from the first word on.
+type WordStore interface {
+	// SetWeb has this PC serve browsers, or not.
+	SetWeb(ctx context.Context, on bool) error
+	// Agreed records that garam's clock agreed with this PC's at now.
+	Agreed(ctx context.Context, now int64) error
+	// StopBy is Stop where a device named an entry that garam lacks.
+	StopBy(ctx context.Context, by format.Hash) error
+
+	// Peer is what is counted for a device, zero for one never heard of.
+	Peer(ctx context.Context, folder string, id format.Hash) (Peer, error)
+	Used(ctx context.Context, folder string, id format.Hash) ([]format.Row, error)
+	// Take keeps all that an envelope did at once.
+	Take(ctx context.Context, folder string, t Took) error
+	// Receipt is the one that a used number was given, nil for none.
+	Receipt(ctx context.Context, folder string, id format.Hash, number int64) (*Queued, error)
+
+	// Queue keeps a kept word for a device under its next number.
+	Queue(ctx context.Context, folder string, to format.Hash, word Queued) error
+	// Outbox are the kept words a device does not have, by number.
+	Outbox(ctx context.Context, folder string, to format.Hash) ([]Queued, error)
+	// Ends records when a kept word ends.
+	Ends(ctx context.Context, folder string, to format.Hash, number, until int64) error
+	// Expire drops the kept words that ended before a time.
+	Expire(ctx context.Context, folder string, to format.Hash, before int64) error
+	// Stamp gives the time of the next envelope to a device and, but for
+	// a kept one, its number. again is format.NextAt's.
+	Stamp(ctx context.Context, folder string, to format.Hash, class format.Class, now int64) (number, at int64, again bool, err error)
+	// Renew has every kept word to a device end anew.
+	Renew(ctx context.Context, folder string, to format.Hash, until int64) error
+
+	// Said are the words from other devices in a state, as they came.
+	Said(ctx context.Context, state SaidState) ([]Said, error)
+	SetSaid(ctx context.Context, message string, state SaidState) error
+	// SaidIn are the words from other devices that messages are.
+	SaidIn(ctx context.Context, messages []string) (map[string]Said, error)
+
+	// Name gives each bot of shown and its chat a random ID, once. The IDs
+	// of every other bot are dropped, are to be deleted on each device
+	// that was told of it, and its words that wait are undelivered.
+	// withdrawn says that there were any.
+	Name(ctx context.Context, shown []string) (names Names, withdrawn bool, err error)
+
+	// Chat is how far a device was told of a chat, which is counted from
+	// then on.
+	Chat(ctx context.Context, folder string, to format.Hash, bot string) (Told, error)
+	// Number gives changes the device's own numbers and places. through
+	// is the hub's number they reach to.
+	Number(ctx context.Context, folder string, to format.Hash, bot string, changes []MessageChange, through int64) error
+	// Items are at most limit items of a chat: those changed after, the
+	// first first, or those before a place, the last first.
+	Items(ctx context.Context, folder string, to format.Hash, bot string, q ItemQuery) ([]ToldItem, error)
+
+	// Erase numbers all that a device is to delete, and answers it.
+	Erase(ctx context.Context, folder string, to format.Hash, number int64) (Erase, error)
+
+	// Given are how many messages a device was given since a time.
+	Given(ctx context.Context, folder string, to format.Hash, since int64) (int, error)
+	Give(ctx context.Context, folder string, to format.Hash, now int64, messages int) error
+}
+
+// Peer is what is counted for another device, times in milliseconds.
+type Peer struct {
+	Marks format.Marks
+	// Kept is the last number given to a kept word, and Oldest the lowest
+	// that is still kept, or the next.
+	Kept, Oldest int64
+	// AskedAt is when an envelope of its was last taken.
+	AskedAt int64
+	// OpenedAt is when a browser's page was last opened, 0 for never, and
+	// Void says that it is served no more.
+	OpenedAt int64
+	Void     bool
+	// Erase is the number of the word to delete that it has not
+	// confirmed, and Unsaid says that there is more to delete.
+	Erase  int64
+	Unsaid bool
+}
+
+// Queued is one of this PC's own kept words.
+type Queued struct {
+	Number  int64            `json:"-"`
+	ID      format.RandomID  `json:"-"`
+	Name    string           `json:"name"`
+	Answers *format.RandomID `json:"answers,omitempty"`
+	Data    json.RawMessage  `json:"data,omitempty"`
+	// Until is when it ends, 0 for one that was never sealed.
+	Until int64 `json:"-"`
+}
+
+// Took is what one envelope did.
+type Took struct {
+	From   format.Hash
+	Change format.Change
+	Now    int64
+	// Number is that of a kept one, and Receipt what it is answered.
+	Number  int64
+	Receipt *Queued
+	// Said are the owner's words in it.
+	Said *Said
+	// Erased is the number of the word to delete that was carried out.
+	Erased int64
+	// Opened is when a browser's page was opened, and Void ends it.
+	Opened int64
+	Void   bool
+}
+
+// SaidState is how far the words from another device are.
+type SaidState string
+
+// The states of those words.
+const (
+	// SaidWaiting is not in the chat yet.
+	SaidWaiting SaidState = "waiting"
+	SaidBegun   SaidState = "begun"
+	// SaidUndelivered will not be, and SaidTold says that the device
+	// knows.
+	SaidUndelivered SaidState = "undelivered"
+	SaidTold        SaidState = "told"
+)
+
+// Said are the owner's words from another device.
+type Said struct {
+	Words
+	Device format.Hash
+	// Name is the device's.
+	Name   string
+	Number int64
+	Word   format.RandomID
+}
+
+// Told is how far a device was told of a chat: by the hub's number, and
+// by the device's own.
+type Told struct{ Through, Change, Place int64 }
+
+// ToldItem is a message with the device's own numbers.
+type ToldItem struct {
+	Message       string
+	Change, Place int64
+	Gone          bool
+}
+
+// ItemQuery has After or Before, or neither for the latest.
+type ItemQuery struct {
+	After, Before *int64
+	// Message is the one asked for alone, empty for a page.
+	Message string
+	Limit   int
+}
+
+// Erase is what a device is to delete, and which of its words will not
+// be done.
+type Erase struct {
+	Items       []format.ItemRef
+	Undelivered []format.RandomID
 }

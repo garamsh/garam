@@ -315,6 +315,9 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	defer s.deciding.Unlock()
 
 	m := s.message(d.Kind, sender.ID, recipient.ID, d.Body, d.RepliedTo)
+	if d.ID != "" {
+		m.ID, m.Chain = d.ID, d.ID
+	}
 	m.Uploads, m.Automation = uploads, d.Automation
 	m.Card, m.CardNote = d.Card, d.CardNote
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut

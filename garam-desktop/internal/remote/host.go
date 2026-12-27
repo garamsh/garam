@@ -1,0 +1,548 @@
+package remote
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	format "github.com/garamsh/garam/lib/remote"
+)
+
+const (
+	// pageItems is how many messages a page of a chat has (Section 12),
+	// and textBytes how much of each.
+	pageItems = 50
+	textBytes = 16384
+	// previewBytes is how much of a chat's last message a list shows.
+	previewBytes = 300
+	// changesAtOnce is how many changes are read of the hub at a time.
+	changesAtOnce = 500
+	// browserHour and browserDay are how many messages a browser is given
+	// (Section 10.7).
+	browserHour = 500
+	browserDay  = 2000
+)
+
+// serves says whether this PC may do what a device's word asks, before
+// it is looked at which word it is.
+func (s *service) serves(ctx context.Context, h *heard) error {
+	if h.from.Kind != format.KindBrowser {
+		return nil
+	}
+	use, err := s.repository.Use(ctx)
+	if err != nil {
+		return err
+	}
+	peer, err := s.repository.Peer(ctx, h.d.Folder, h.from.ID())
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	apart := s.apart
+	s.mu.Unlock()
+	if apart {
+		return refusal{format.ReasonClock}
+	}
+	// A clock that went back gives a browser no more time.
+	now := max(h.took.Now, use.Agreed)
+	last := peer.OpenedAt
+	if last == 0 {
+		last = h.d.added(h.from.ID())
+	}
+	if peer.Void || format.BrowserVoid(last, now) {
+		h.took.Void = true
+		return refusal{format.ReasonReleased}
+	}
+	if h.word.Name == format.SayOpened {
+		h.took.Opened = min(h.head.At, now)
+		return nil
+	}
+	if !use.Web {
+		return refusal{format.ReasonWebOff}
+	}
+	return nil
+}
+
+// added is when an entry added a listed device, in milliseconds.
+func (d device) added(id format.Hash) int64 {
+	devices, err := d.listed()
+	if err != nil {
+		return 0
+	}
+	at := slices.IndexFunc(devices, func(l Listed) bool { return l.ID == id })
+	if at < 0 {
+		return 0
+	}
+	return devices[at].Added.UnixMilli()
+}
+
+// keptWord does what a kept word asks and writes its receipt into h. All
+// of it is stored at once.
+func (s *service) keptWord(ctx context.Context, h *heard, id format.RandomID) error {
+	switch h.word.Name {
+	case format.SayErased:
+		var data format.ErasedData
+		if err := h.word.Read(&data); err != nil {
+			return err
+		}
+		h.took.Erased = data.Number
+		return nil
+	case format.SayChatWrite:
+		answer, err := s.write(ctx, h, id)
+		if err != nil {
+			h.took.Said = nil
+			answer = format.ReceiptData{Outcome: format.OutcomeRefused, Reason: refusedFor(err)}
+		}
+		return h.receipt(id, answer)
+	case format.SayChatTakeBack, format.SayCardAnswer, format.SayLetter:
+		return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeRefused, Reason: format.ReasonUnavailable})
+	}
+	return nil
+}
+
+// write takes the owner's words to a bot. They are in the receipt's
+// transaction, and go into the chat after it.
+func (s *service) write(ctx context.Context, h *heard, id format.RandomID) (format.ReceiptData, error) {
+	v, err := s.serve(ctx, h.d)
+	if err != nil {
+		return format.ReceiptData{}, err
+	}
+	var data format.ChatWriteData
+	if err := h.word.Read(&data); err != nil {
+		return format.ReceiptData{}, err
+	}
+	bot, err := v.bot(data.Bot, data.Chat)
+	if err != nil {
+		return format.ReceiptData{}, err
+	}
+	if strings.TrimSpace(data.Text) == "" {
+		return format.ReceiptData{}, format.ErrWord
+	}
+	if data.RepliesTo != "" {
+		if _, err := s.told(ctx, h, v, bot, data.RepliesTo); err != nil {
+			return format.ReceiptData{}, err
+		}
+	}
+	message := newMessage()
+	h.took.Said = &Said{
+		Words:  Words{Message: message, Bot: bot, Text: data.Text, RepliesTo: data.RepliesTo},
+		Device: h.from.ID(), Name: h.from.Name, Number: h.head.Number, Word: id,
+	}
+	return format.ReceiptData{Outcome: format.OutcomeReceived, Chat: v.names.Chat[bot], Message: message}, nil
+}
+
+// told is a message of a chat that the device was told of.
+func (s *service) told(ctx context.Context, h *heard, v served, bot, message string) (Message, error) {
+	items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), bot, ItemQuery{Message: message, Limit: 1})
+	if err != nil {
+		return Message{}, err
+	}
+	if len(items) == 0 {
+		return Message{}, ErrNoBot
+	}
+	found, err := v.messages(ctx, bot, []string{message})
+	if err != nil {
+		return Message{}, err
+	}
+	one, ok := found[message]
+	if !ok {
+		return Message{}, ErrNoBot
+	}
+	return one, nil
+}
+
+// answer does what a live or latest word asks. A request that is not
+// served is answered with why, and what is not this PC's to answer with
+// nothing.
+func (s *service) answer(ctx context.Context, h *heard, id *format.RandomID, refused error) error {
+	if refused == nil {
+		refused = s.request(ctx, h, *id)
+	}
+	if refused == nil || id == nil {
+		return nil
+	}
+	if self, _ := h.d.self(); !self.Role.Hosts() || !h.from.Role.Views() {
+		return nil
+	}
+	reason := refusedFor(refused)
+	if reason == format.ReasonUnavailable {
+		s.log.InfoContext(ctx, "a device's request was not answered", "word", h.word.Name, "err", refused)
+	}
+	return s.say(ctx, h.d, h.from.ID(), format.SayRefused, id, format.RefusedData{Reason: reason})
+}
+
+func (s *service) request(ctx context.Context, h *heard, id format.RandomID) error {
+	switch h.word.Name {
+	case format.SayAck, format.SayOpened:
+		return nil
+	case format.SayResend:
+		return s.resend(ctx, h)
+	case format.SayViewGet, format.SayViewOpen:
+		return s.view(ctx, h, id)
+	case format.SayChatGet, format.SayChatOpen:
+		return s.page(ctx, h, id)
+	case format.SayChatRead:
+		return s.read(ctx, h)
+	case format.SayMessageGet:
+		return s.part(ctx, h, id)
+	case format.SayStepsGet, format.SayWorkStop, format.SaySendOpen, format.SaySendAnswer:
+		return refusal{format.ReasonUnavailable}
+	}
+	return nil
+}
+
+// resend seals again what a device misses, to its newer key where it
+// gives one.
+func (s *service) resend(ctx context.Context, h *heard) error {
+	var data format.ResendData
+	if err := h.word.Read(&data); err != nil {
+		return err
+	}
+	if data.KeyDocument != nil {
+		held := h.d.document(h.from.ID(), h.from)
+		if _, err := format.NextKeyDocument(held, *data.KeyDocument, h.d.Account, h.from); err != nil {
+			s.log.WarnContext(ctx, "a device's key document was refused", "device", h.from.ID(), "err", err)
+			return nil
+		}
+		one := Document{Device: h.from.ID(), Signed: *data.KeyDocument, Published: true}
+		if err := s.repository.KeepDocument(ctx, h.d.Folder, one); err != nil {
+			return err
+		}
+		h.d.documents[one.Device] = one
+	}
+	return s.flush(ctx, h.d, h.from.ID())
+}
+
+// view answers all that a device may keep of the bots and their chats.
+func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error {
+	v, err := s.serve(ctx, h.d)
+	if err != nil {
+		return err
+	}
+	chats, err := v.conversations(ctx)
+	if err != nil {
+		return err
+	}
+	var parts []func(*format.ViewData)
+	add := func(part func(*format.ViewData)) { parts = append(parts, part) }
+	have := func(kind, id string) {
+		add(func(p *format.ViewData) { p.Have = append(p.Have, format.ItemRef{Kind: kind, ID: id}) })
+	}
+	for _, bot := range v.bots {
+		// Counted as told of it from now on.
+		if _, err := s.repository.Chat(ctx, h.d.Folder, h.from.ID(), bot.ID); err != nil {
+			return err
+		}
+		one := format.Bot{ID: v.names.Bot[bot.ID], Name: conceal(bot.Name), Look: bot.Look, State: bot.State}
+		add(func(p *format.ViewData) { p.Bots = append(p.Bots, one) })
+		have("bot", one.ID)
+	}
+	for _, chat := range chats {
+		told, err := s.follows(ctx, h, v, chat.Bot)
+		if err != nil {
+			return err
+		}
+		last, _ := cut(conceal(chat.Last.Text), previewBytes)
+		title := chat.Name
+		if title == "" {
+			title = v.name(chat.Bot)
+		}
+		one := format.Chat{
+			ID: v.names.Chat[chat.Bot], Title: conceal(title), Bots: []string{v.names.Bot[chat.Bot]},
+			Change: told.Change, Unread: int64(chat.Unread), Archived: chat.Archived,
+			Last: &format.Preview{Text: last, At: chat.Last.At.UnixMilli()},
+		}
+		add(func(p *format.ViewData) { p.Chats = append(p.Chats, one) })
+		have("chat", one.ID)
+	}
+	number, pages, err := s.viewPages(ctx, h, parts)
+	if err != nil {
+		return err
+	}
+	for i, page := range pages {
+		page.Number, page.Whole, page.At = number, true, h.took.Now
+		page.Page, page.Pages = int64(i+1), int64(len(pages))
+		if err := s.say(ctx, h.d, h.from.ID(), format.SayView, &id, page); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (v served) name(bot string) string {
+	at := slices.IndexFunc(v.bots, func(b Bot) bool { return b.ID == bot })
+	if at < 0 {
+		return ""
+	}
+	return v.bots[at].Name
+}
+
+// viewPages puts parts into as few pages as hold them, under the number
+// of the word that asks, which rises.
+func (s *service) viewPages(_ context.Context, h *heard, parts []func(*format.ViewData)) (int64, []format.ViewData, error) {
+	pages := []format.ViewData{{}}
+	for _, part := range parts {
+		last := &pages[len(pages)-1]
+		grown := *last
+		part(&grown)
+		if !fits(grown) && (len(last.Bots) > 0 || len(last.Chats) > 0 || len(last.Have) > 0) {
+			var next format.ViewData
+			part(&next)
+			pages = append(pages, next)
+			continue
+		}
+		*last = grown
+	}
+	return h.head.Number, pages, nil
+}
+
+// room is what is left of a word for its data beside its frame.
+const room = format.MaxWord - 1024
+
+func fits(data any) bool {
+	raw, err := json.Marshal(data)
+	return err == nil && len(raw) <= room
+}
+
+// follows gives a device its own numbers of what changed in a chat, and
+// answers how far they reach.
+func (s *service) follows(ctx context.Context, h *heard, v served, bot string) (Told, error) {
+	folder, to := h.d.Folder, h.from.ID()
+	told, err := s.repository.Chat(ctx, folder, to, bot)
+	if err != nil {
+		return Told{}, err
+	}
+	var all []MessageChange
+	through := told.Through
+	for more := true; more; {
+		var changes []MessageChange
+		changes, through, more, err = v.changes(ctx, bot, through, changesAtOnce)
+		if err != nil {
+			return Told{}, err
+		}
+		all = append(all, changes...)
+	}
+	if through == told.Through {
+		return told, nil
+	}
+	if err := s.repository.Number(ctx, folder, to, bot, all, through); err != nil {
+		return Told{}, err
+	}
+	return s.repository.Chat(ctx, folder, to, bot)
+}
+
+// page answers a page of a chat.
+func (s *service) page(ctx context.Context, h *heard, id format.RandomID) error {
+	v, err := s.serve(ctx, h.d)
+	if err != nil {
+		return err
+	}
+	var data format.ChatGetData
+	if err := h.word.Read(&data); err != nil {
+		return err
+	}
+	if data.After != nil && data.Before != nil {
+		return format.ErrWord
+	}
+	bot, err := v.bot("", data.Chat)
+	if err != nil {
+		return err
+	}
+	limit := pageItems
+	if data.Limit > 0 {
+		limit = int(min(data.Limit, pageItems))
+	}
+	if limit, err = s.allowed(ctx, h, limit); err != nil {
+		return err
+	}
+	told, err := s.follows(ctx, h, v, bot)
+	if err != nil {
+		return err
+	}
+	items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), bot, ItemQuery{After: data.After, Before: data.Before, Limit: limit + 1})
+	if err != nil {
+		return err
+	}
+	page := format.ChatPageData{Chat: data.Chat, Change: told.Change}
+	if len(items) > limit {
+		items, page.More = items[:limit], true
+	}
+	ids := make([]string, len(items))
+	for i, one := range items {
+		ids[i] = one.Message
+	}
+	found, err := v.messages(ctx, bot, ids)
+	if err != nil {
+		return err
+	}
+	away, err := s.repository.SaidIn(ctx, ids)
+	if err != nil {
+		return err
+	}
+	last := int64(0)
+	for _, one := range items {
+		grown := page
+		message, there := found[one.Message]
+		switch {
+		case one.Gone:
+			grown.Gone = append(slices.Clone(page.Gone), one.Message)
+		case there:
+			item := h.item(v, bot, one, message, away)
+			for size := textBytes; ; size /= 2 {
+				grown.Items = append(slices.Clone(page.Items), item(size))
+				if len(page.Items)+len(page.Gone) > 0 || size < 64 || fits(grown) {
+					break
+				}
+			}
+		}
+		if !fits(grown) {
+			page.More = true
+			break
+		}
+		page, last = grown, one.Change
+	}
+	if data.After != nil && page.More {
+		page.Change = last
+	}
+	if err := s.gave(ctx, h, len(page.Items)); err != nil {
+		return err
+	}
+	return s.say(ctx, h.d, h.from.ID(), format.SayChatPage, &id, page)
+}
+
+// item is a message as the device is given it, with its text cut to a
+// size.
+func (h *heard) item(v served, bot string, told ToldItem, m Message, away map[string]Said) func(size int) format.Item {
+	text := conceal(m.Text)
+	one := format.Item{
+		Place: told.Place, Change: told.Change, ID: m.ID, From: v.names.Bot[bot],
+		At: m.At.UnixMilli(), RepliesTo: m.RepliesTo, Files: int64(m.Files), State: m.State,
+	}
+	if m.FromOwner {
+		one.From = "owner"
+	}
+	if said, ok := away[m.ID]; ok {
+		one.Device = said.Name
+		if said.Device == h.from.ID() {
+			one.SentID = &said.Word
+		}
+	}
+	return func(size int) format.Item {
+		item := one
+		short, whole := cut(text, size)
+		item.Text = &short
+		if !whole {
+			item.TextBytes = int64(len(text))
+		}
+		return item
+	}
+}
+
+// cut is the beginning of text of at most size bytes, at a character,
+// and says whether that is all of it.
+func cut(text string, size int) (string, bool) {
+	if len(text) <= size {
+		return text, true
+	}
+	for size > 0 && !utf8.RuneStart(text[size]) {
+		size--
+	}
+	return text[:size], false
+}
+
+// part answers a message's text from a byte on.
+func (s *service) part(ctx context.Context, h *heard, id format.RandomID) error {
+	v, err := s.serve(ctx, h.d)
+	if err != nil {
+		return err
+	}
+	var data format.MessageGetData
+	if err := h.word.Read(&data); err != nil {
+		return err
+	}
+	bot, err := v.bot("", data.Chat)
+	if err != nil {
+		return err
+	}
+	message, err := s.told(ctx, h, v, bot, data.Message)
+	if err != nil {
+		return err
+	}
+	text := conceal(message.Text)
+	if data.From < 0 || data.From > int64(len(text)) || data.From < int64(len(text)) && !utf8.RuneStart(text[data.From]) {
+		return format.ErrWord
+	}
+	if _, err := s.allowed(ctx, h, 1); err != nil {
+		return err
+	}
+	answer := format.MessagePartData{Chat: data.Chat, Message: data.Message, From: data.From, TextBytes: int64(len(text))}
+	for size := room; ; size /= 2 {
+		if answer.Text, _ = cut(text[data.From:], size); fits(answer) {
+			break
+		}
+	}
+	if err := s.gave(ctx, h, 1); err != nil {
+		return err
+	}
+	return s.say(ctx, h.d, h.from.ID(), format.SayMessagePart, &id, answer)
+}
+
+// read marks a chat read up to the place the device names, as the hub
+// has it.
+func (s *service) read(ctx context.Context, h *heard) error {
+	v, err := s.serve(ctx, h.d)
+	if err != nil {
+		return err
+	}
+	var data format.ChatReadData
+	if err := h.word.Read(&data); err != nil {
+		return err
+	}
+	bot, err := v.bot("", data.Chat)
+	if err != nil {
+		return err
+	}
+	before := data.Place + 1
+	items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), bot, ItemQuery{Before: &before, Limit: 1})
+	if err != nil {
+		return err
+	}
+	if len(items) == 0 {
+		return ErrNoBot
+	}
+	message, err := s.told(ctx, h, v, bot, items[0].Message)
+	if err != nil {
+		return err
+	}
+	return v.markRead(ctx, bot, message.Place)
+}
+
+// allowed is how many of so many messages a device may be given now. A
+// browser is given 500 in any hour and 2,000 in any 24, also across a
+// restart.
+func (s *service) allowed(ctx context.Context, h *heard, messages int) (int, error) {
+	if h.from.Kind != format.KindBrowser {
+		return messages, nil
+	}
+	for within, most := range map[time.Duration]int{time.Hour: browserHour, 24 * time.Hour: browserDay} {
+		given, err := s.repository.Given(ctx, h.d.Folder, h.from.ID(), h.took.Now-within.Milliseconds())
+		if err != nil {
+			return 0, err
+		}
+		messages = min(messages, most-given)
+	}
+	if messages <= 0 {
+		return 0, errLimit
+	}
+	return messages, nil
+}
+
+func (s *service) gave(ctx context.Context, h *heard, messages int) error {
+	if h.from.Kind != format.KindBrowser || messages == 0 {
+		return nil
+	}
+	return s.repository.Give(ctx, h.d.Folder, h.from.ID(), h.took.Now, messages)
+}

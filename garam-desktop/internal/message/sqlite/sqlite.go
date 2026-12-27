@@ -173,6 +173,14 @@ func (r *Repository) ReadChat(ctx context.Context, recipient, sender string) err
 	return nil
 }
 
+// ReadChatThrough is ReadChat of the messages up to a place alone.
+func (r *Repository) ReadChatThrough(ctx context.Context, recipient, sender string, place int64) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE messages SET read = 1 WHERE kind = 'chat' AND state = 'sent' AND read = 0 "+
+			"AND recipient = ? AND sender = ? AND seq <= ?", recipient, sender, place)
+	return errorx.Wrap(err, "mark the chat read")
+}
+
 // Heads implements message.Repository.
 func (r *Repository) Heads(ctx context.Context) ([]message.Task, error) {
 	if r.logHeld.Load() {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
 	"github.com/garamsh/garam/lib/errorx"
@@ -33,6 +34,13 @@ type garam struct {
 	served func(after int64) []format.Signed
 	// place stands in for where the list is said to stand.
 	place *remote.Place
+	// waiting is what each device is still to take, and sent every
+	// envelope garam was given, in order.
+	waiting map[format.Hash][]format.Envelope
+	ended   map[format.Hash][]format.Envelope
+	sent    []format.Envelope
+	// skew is how far garam's clock is from the devices'.
+	skew time.Duration
 }
 
 func newGaram() *garam {
@@ -40,6 +48,7 @@ func newGaram() *garam {
 		documents: map[format.Hash]format.Signed{}, leavings: map[format.Hash]format.Signed{},
 		claimed: map[string]format.Hash{}, streams: map[format.Hash]chan remote.Event{},
 		calls: map[string]int{}, answer: map[string]func() error{}, after: map[string]func() error{},
+		waiting: map[format.Hash][]format.Envelope{}, ended: map[format.Hash][]format.Envelope{},
 	}
 }
 
@@ -258,7 +267,7 @@ func (r sessionOf) Claim(_ context.Context, id format.Hash, claim format.Signed)
 }
 
 func (r sessionOf) Follow(ctx context.Context, id format.Hash, on func(remote.Event) error) error {
-	stream := make(chan remote.Event, 64)
+	stream := make(chan remote.Event, 1024)
 	r.mu.Lock()
 	err := r.did("follow")
 	if err == nil && r.claimed[r.session] != id {
@@ -267,7 +276,18 @@ func (r sessionOf) Follow(ctx context.Context, id format.Hash, on func(remote.Ev
 	if err == nil {
 		r.streams[id] = stream
 		stream <- remote.Event{Moved: r.at()}
-		stream <- remote.Event{Ready: true}
+		var later []format.Envelope
+		for _, e := range r.waiting[id] {
+			stream <- remote.Event{Envelope: &e}
+			if head, _ := format.ReadHead(e); head.Class != format.ClassLive {
+				later = append(later, e)
+			}
+		}
+		r.waiting[id] = later
+		for _, e := range r.ended[id] {
+			stream <- remote.Event{Ended: &e}
+		}
+		stream <- remote.Event{Ready: r.ready(id)}
 	}
 	r.mu.Unlock()
 	if err != nil {
@@ -361,4 +381,72 @@ func (r sessionOf) EndApproval(_ context.Context, id format.RandomID) error {
 		r.approval = nil
 	}
 	return nil
+}
+
+func (r sessionOf) Send(_ context.Context, e format.Envelope) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.did("send"); err != nil {
+		return err
+	}
+	head, err := format.ReadHead(e)
+	if err != nil {
+		return err
+	}
+	from, ok := r.list.Reachable(head.From)
+	if !ok || r.claimed[r.session] != head.From {
+		return errorx.New(errorx.KindPermissionDenied, "other device")
+	}
+	if _, ok := r.list.Reachable(head.To); !ok {
+		return errorx.New(errorx.KindInvalidArgument, "recipient")
+	}
+	if err := e.CheckSignature(from); err != nil {
+		return err
+	}
+	r.carry(head, e)
+	return r.done("send")
+}
+
+// carry holds an envelope for its recipient and gives it to its stream.
+// mu is held.
+func (g *garam) carry(head format.Head, e format.Envelope) {
+	g.sent = append(g.sent, e)
+	stream := g.streams[head.To]
+	if stream != nil {
+		stream <- remote.Event{Envelope: &e}
+	}
+	if head.Class == format.ClassLive && stream != nil {
+		return
+	}
+	g.waiting[head.To] = append(slices.DeleteFunc(g.waiting[head.To], func(o format.Envelope) bool {
+		other, _ := format.ReadHead(o)
+		return other.From == head.From && other.Class == head.Class && (other.Number == head.Number || head.Class == format.ClassLatest)
+	}), e)
+}
+
+func (r sessionOf) Taken(_ context.Context, id format.Hash, taken []remote.Name) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.did("taken"); err != nil {
+		return err
+	}
+	for _, name := range taken {
+		r.waiting[id] = slices.DeleteFunc(r.waiting[id], func(o format.Envelope) bool {
+			head, _ := format.ReadHead(o)
+			return head.From == name.From && head.Class == name.Class && head.Number == name.Number && *head.CiphertextHash == name.CiphertextHash
+		})
+	}
+	return nil
+}
+
+// ready is what a stream says once all that waited was given. mu is
+// held.
+func (g *garam) ready(id format.Hash) *remote.Ready {
+	ready := &remote.Ready{Now: time.Now().Add(g.skew), Kept: map[format.Hash]int64{}}
+	for _, e := range slices.Concat(g.sent, g.ended[id]) {
+		if head, _ := format.ReadHead(e); head.To == id && head.Class == format.ClassKept {
+			ready.Kept[head.From] = max(ready.Kept[head.From], head.Number)
+		}
+	}
+	return ready
 }

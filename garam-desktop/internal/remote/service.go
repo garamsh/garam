@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -45,6 +46,12 @@ type Service interface {
 	Forget(ctx context.Context) error
 	// Remove removes a device from the list, this PC too.
 	Remove(ctx context.Context, id format.Hash) error
+	// ServeWeb has this PC serve the browsers of the list, or not.
+	ServeWeb(ctx context.Context, on bool) error
+	// BegunAway says whether a message of the hub's came from another
+	// device. It is asked of the message that began a chain of wakes, so
+	// that what a bot does for it is known as begun away from this PC.
+	BegunAway(ctx context.Context, message string) (bool, error)
 	// Told records that the person saw every device added so far.
 	Told(ctx context.Context) error
 
@@ -69,6 +76,7 @@ type service struct {
 	keyring    Keyring
 	relay      Relay
 	confirmer  Confirmer
+	hub        Hub
 	now        func() time.Time
 	log        *slog.Logger
 
@@ -81,6 +89,8 @@ type service struct {
 	connected bool
 	problem   error
 	approving *approving
+	// apart says that garam's clock and this PC's do not agree.
+	apart bool
 }
 
 // Config is what a Service is made of.
@@ -89,6 +99,7 @@ type Config struct {
 	Keyring    Keyring
 	Relay      Relay
 	Confirmer  Confirmer
+	Hub        Hub
 	// Now is the clock, nil for the system's.
 	Now func() time.Time
 	Log *slog.Logger
@@ -98,7 +109,7 @@ type Config struct {
 // before Run or a step of the person's.
 func NewService(c Config) Service {
 	s := &service{
-		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer,
+		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub,
 		now: c.Now, log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
 	}
 	if s.now == nil {
@@ -140,15 +151,16 @@ func (s *service) load(ctx context.Context) (device, error) {
 	return d, err
 }
 
-// active is load where remote use is on and not stopped.
-func (s *service) active(ctx context.Context) (device, error) {
+// active is load where remote use is on and not stopped. A stop for what
+// a device named does not hold for removing that device.
+func (s *service) active(ctx context.Context, removing ...format.Hash) (device, error) {
 	use, err := s.repository.Use(ctx)
 	switch {
 	case err != nil:
 		return device{}, err
 	case !use.On:
 		return device{}, ErrOff
-	case use.Stopped != "":
+	case use.Stopped != "" && !(use.Stopped == StoppedEntry && slices.Contains(removing, use.By)):
 		return device{}, ErrStopped
 	}
 	return s.load(ctx)
@@ -163,7 +175,7 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 	status := Status{Use: use}
 	if use.On {
 		s.mu.Lock()
-		status.Connected, status.Problem = s.connected, s.problem
+		status.Connected, status.Problem, status.ClockWrong = s.connected, s.problem, s.connected && s.apart
 		s.mu.Unlock()
 	}
 	d, err := s.load(ctx)
@@ -175,6 +187,11 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 	}
 	status.Devices, err = d.listed()
 	return status, err
+}
+
+// ServeWeb implements Service.
+func (s *service) ServeWeb(ctx context.Context, on bool) error {
+	return s.repository.SetWeb(ctx, on)
 }
 
 // Told implements Service.

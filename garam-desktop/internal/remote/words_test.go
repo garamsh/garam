@@ -722,7 +722,7 @@ func TestErase_IsSaidUntilItIsDone(t *testing.T) {
 		said := erases()
 		require.NotEmpty(t, said)
 		assert.ElementsMatch(t, []format.ItemRef{{Kind: "bot", ID: bot}, {Kind: "chat", ID: chat}}, said[0].Items)
-		assert.Equal(t, []format.RandomID{sent.ID}, said[len(said)-1].Undelivered)
+		assert.Equal(t, []format.RandomID{sent.ID}, said[0].Undelivered, "with what is deleted")
 		assert.Empty(t, a.hub.wrote())
 		a.restart()
 		require.NotEmpty(t, erases(), "at each connection")

@@ -110,6 +110,9 @@ func TestStops_AreKeptApart(t *testing.T) {
 		require.NoError(t, repository.StopBy(t.Context(), second.ID()))
 		assert.Equal(t, v.ID(), a.status(t).By, "the first to tell")
 
+		require.NoError(t, repository.Go(t.Context(), remote.Use{Stopped: remote.StoppedEntry, By: second.ID()}))
+		assert.Equal(t, entry, a.status(t).Use, "the stop that another brought about")
+
 		require.NoError(t, repository.Stop(t.Context(), remote.StoppedFork))
 		fork := a.status(t).Use
 		assert.Equal(t, remote.StoppedFork, fork.Stopped)

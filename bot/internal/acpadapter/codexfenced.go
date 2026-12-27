@@ -115,13 +115,13 @@ func checkCodexVersion(dir string) error {
 	for _, part := range strings.Split(core, ".") {
 		n, err := strconv.Atoi(part)
 		if err != nil {
-			return fmt.Errorf("Codex's version %q is not a version", manifest.Version)
+			return fmt.Errorf("the Codex version %q is not a version", manifest.Version)
 		}
 		version = append(version, n)
 	}
 	order := slices.Compare(version, codexChecked)
 	if order < 0 || order == 0 && prerelease {
-		return fmt.Errorf("Codex %s is older than the one checked", manifest.Version)
+		return fmt.Errorf("the Codex version %s is older than the one checked", manifest.Version)
 	}
 
 	return nil

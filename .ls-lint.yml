@@ -13,7 +13,3 @@ ls:
     .*: regex:!(util|utils|common|shared|helpers|helper|misc)
     .*.*: regex:!(util|utils|common|shared|helpers|helper|misc)
     .*.*.*: regex:!(util|utils|common|shared|helpers|helper|misc)
-
-# Goes when garam#3738, which empties this folder, is merged.
-ignore:
-  - bot/operator/test/utils

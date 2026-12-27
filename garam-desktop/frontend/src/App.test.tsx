@@ -890,3 +890,22 @@ test("goes back and forward between the screens of the menu", async () => {
   fireEvent.keyDown(document.body, { key: "ArrowRight", altKey: true });
   await waitFor(() => expect(heading()).toBe("reviewer"));
 });
+
+test("keeps the screens shown before the account was read", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  let answer = () => {};
+  const late = new Promise<void>((done) => (answer = done));
+  const base = coreOf(async () => [bot("reviewer"), bot("helper")]);
+  render(<App core={{ ...base, me: async () => (await late, base.me()) }} />);
+  toBots();
+  await screen.findByRole("heading", { level: 1 });
+  const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
+  const bots = heading();
+  fireEvent.pointerDown(pick(/^reviewer/));
+  fireEvent.click(pick(/^reviewer/));
+  await waitFor(() => expect(heading()).toBe("reviewer"));
+
+  await act(async () => answer());
+  fireEvent.keyDown(document.body, { key: "ArrowLeft", altKey: true });
+  await waitFor(() => expect(heading()).toBe(bots));
+});

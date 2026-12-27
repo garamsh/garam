@@ -294,10 +294,12 @@ workflows that build and test them (ADR-0334).
   way; its two suites too short for a runner each, the ACP engines and
   the privileged Exec cases, share `engines-privileged`
   (`make -k test-acp-engines test-privileged-container`). A draft runs
-  none of these jobs, or `cache.yml`'s: `ci-ok` and `bot-ok` alone run
-  on it and fail, and marking it ready for review runs the checks on
-  the same head. Requiring `ci-ok` is a repository
-  setting and so the account owner's
+  none of these jobs, or `cache.yml`'s, `ci-ok` and `bot-ok` included,
+  and marking it ready for review runs the checks on the same head.
+  Each gate's name is an expression over the event, which a skipped job leaves unevaluated,
+  so no `ci-ok` or `bot-ok` check is on a head before a run has read
+  it. Requiring `ci-ok` is a repository setting and so the account
+  owner's
   ([ADR-0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)).
 - **Caches are saved on `dev` and restored elsewhere (ADR-0392).**
   `.github/workflows/cache.yml` runs on a push to `dev` and saves the

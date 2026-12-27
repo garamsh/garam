@@ -14,6 +14,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
+	"github.com/garamsh/garam/bot/api/engineprograms"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
@@ -296,7 +297,7 @@ func personsOwn(cfg daemonConfig, uid int) daemonConfig {
 			}
 		}
 	}
-	cfg.sandbox.claudeCommand = filepath.Join(home, claudeInstalled)
+	cfg.sandbox.claudeCommand = filepath.Join(home, engineprograms.ClaudeInstalled)
 	cfg.sandbox.personHome = home
 
 	return cfg
@@ -305,9 +306,6 @@ func personsOwn(cfg daemonConfig, uid int) daemonConfig {
 // claudeAccounts is the folder of the whole Claude Code folders of further accounts below the state folder of the person's
 // own service.
 const claudeAccounts = "claude-accounts"
-
-// claudeInstalled is the link Claude Code's installer makes to the person's claude, below their home.
-const claudeInstalled = ".local/bin/claude"
 
 // linkHostSandbox links the host sandbox provider for the place, and the one whose workspaces send
 // nothing out beside it where the place's network is on: a workspace whose spec has no egress rule

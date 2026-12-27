@@ -4,13 +4,21 @@ import { BOT_CHARACTERS } from "@garam/design/lib/bot-look";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { CornerDownLeftIcon } from "lucide-react";
-import { type FormEvent, useContext, useMemo, useRef, useState } from "react";
+import {
+  type FormEvent,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  useCallback,
+} from "react";
 
 import { unready } from "../auth/accounts";
 import { BotWorkspaceSignIn } from "./BotWorkspaceSignIn";
 import { ClaudeLogin } from "../auth/ClaudeLogin";
 import type { Participant } from "../core/hub";
 import { useT } from "../i18n";
+import { NewBotEngine, noEngine } from "./NewBotEngine";
 import { message } from "../lib/message";
 import {
   type Core,
@@ -26,6 +34,10 @@ import { WorkspaceKind, worksApart } from "./workspaceKind";
 // it, and how often it is asked.
 const STARTED_WAIT_MS = 15_000;
 const STARTED_EVERY_MS = 500;
+
+// The engine a PC's first bot is made on: the first it can run.
+const offered = (catalog: Engine[]) =>
+  catalog.find((each) => each.installed && !unready(each));
 
 // The first screen of a PC with no bot (ADR-0364, S10·1): the bot's
 // face and its name, nothing else. Enter makes it; the bot service is
@@ -48,18 +60,34 @@ export function FirstBot({
     () =>
       BOT_CHARACTERS[Math.floor(Math.random() * BOT_CHARACTERS.length)]!.look,
   );
+  const [catalog, setCatalog] = useState<Engine[]>([]);
+  const [apart, setApart] = useState(false);
+  const readCatalog = useCallback(
+    () =>
+      core.engines().then(
+        (all) => {
+          setCatalog(all);
+          return all;
+        },
+        () => [] as Engine[],
+      ),
+    [core],
+  );
   // What the bot is made on and where it works by default, read once
   // and waited for when Enter is pressed.
   const setup = useMemo(
     () =>
       Promise.all([
-        core.engines().then(
-          (all) => all.find((each) => each.installed && !unready(each)),
+        readCatalog(),
+        core.workspaceDefault().then(
+          (kind) => {
+            setApart(worksApart(kind));
+            return kind;
+          },
           () => undefined,
         ),
-        core.workspaceDefault().catch(() => undefined),
       ]),
-    [core],
+    [core, readCatalog],
   );
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -154,7 +182,12 @@ export function FirstBot({
         }
         started = true;
       }
-      const [engine, workspace] = await setup;
+      const [first, workspace] = await setup;
+      // The catalog as of the last "Check again".
+      const all = catalog.length ? catalog : first;
+      // The card shows what to install.
+      if (noEngine(all) && !worksApart(workspace)) return;
+      const engine = offered(all);
       await after(await make(engine, started), engine, workspace);
     })()
       .catch((error: unknown) =>
@@ -217,6 +250,15 @@ export function FirstBot({
               Enter
             </span>
           </form>
+          <div className="flex w-full max-w-md flex-col items-center gap-3 text-left">
+            <NewBotEngine
+              catalog={catalog}
+              engine={offered(catalog)}
+              apart={apart}
+              openLink={core.openLink}
+              onCheck={readCatalog}
+            />
+          </div>
           {busy && (
             <p role="status" className="text-sm text-muted-foreground">
               {place === ListingState.ListingDown

@@ -1502,3 +1502,31 @@ test("says a sign-in failed for want of Codex on this PC", async () => {
     "Codex isn’t installed on this PC.",
   );
 });
+
+test("says Claude Code is lacked before anyone asked the daemon, until it is installed", async () => {
+  let installed = false;
+  await show(
+    core([account({ state: "missing" })], {
+      engines: async () =>
+        catalog.map((each) =>
+          each.id === "claude-code"
+            ? { ...each, installed, missing: installed ? [] : ["claude"] }
+            : each,
+        ),
+    }),
+  );
+
+  expect(
+    screen.getByText("Claude Code isn’t installed on this PC."),
+  ).toBeDefined();
+  expect(
+    screen.getByText("curl -fsSL https://claude.ai/install.sh | bash"),
+  ).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+
+  installed = true;
+  await click("Check again");
+
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+});

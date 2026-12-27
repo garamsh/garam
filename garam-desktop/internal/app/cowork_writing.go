@@ -35,6 +35,6 @@ func (s *CoworkUnsentService) DiscardWriting(space, account, page string) error 
 }
 
 // WritingAccess says whether the page is the person's to write.
-func (s *CoworkUnsentService) WritingAccess(space, account, page string, writes bool) error {
+func (s *CoworkUnsentService) WritingAccess(space, account, page string, writes bool) (bool, error) {
 	return s.store.WritingAccess(space, account, page, writes)
 }

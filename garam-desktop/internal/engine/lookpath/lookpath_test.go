@@ -37,6 +37,22 @@ func TestFinder_HoldsABotsProgramsToTheSystemsPaths(t *testing.T) {
 		assert.Equal(t, []string{"opencode"}, missing)
 	}
 	assert.True(t, f.Elsewhere([]string{"opencode"}))
-	_, named = f.Missing("claude-code")
+	_, named = f.Missing("antigravity")
 	assert.False(t, named)
+}
+
+// The claude Claude Code's installer links counts with a PATH that does
+// not hold its folder.
+func TestFinder_FindsTheClaudeItsInstallerLinks(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", t.TempDir())
+	bin := filepath.Join(home, ".local", "bin")
+	require.NoError(t, os.MkdirAll(bin, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\n"), 0o700))
+
+	missing, named := lookpath.Finder{}.Missing("claude-code")
+
+	assert.True(t, named)
+	assert.Empty(t, missing)
 }

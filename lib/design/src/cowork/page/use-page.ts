@@ -78,6 +78,9 @@ interface Session {
   record: string | null;
   kept: Keeping | null;
   noting: Promise<void>;
+  // A confirmed refusal deleted the record, and none is written until
+  // the server answers for the page again.
+  dropped: boolean;
   due?: ReturnType<typeof setTimeout>;
   // The records kept from before that are still to be put back, and
   // those whose writing has no place on the page.
@@ -117,6 +120,7 @@ const opened = (id: string): Session => ({
   record: null,
   kept: null,
   noting: Promise.resolve(),
+  dropped: false,
   queue: [],
   unplaced: [],
   restoring: false,
@@ -198,7 +202,11 @@ function note(port: CoworkPort, s: Session): Promise<void> {
           untitled,
         ));
       if (s.taken) return;
-      if (draft) {
+      // What a confirmed refusal deleted is not kept again until the
+      // server has answered for the page.
+      if (draft && s.dropped) {
+        s.kept = "off";
+      } else if (draft) {
         s.record ??= crypto.randomUUID();
         s.kept = await drafts.keep({
           id: s.record,
@@ -232,6 +240,20 @@ const access = async (port: CoworkPort, page: string, writes: boolean) => {
 
 const drop = (port: CoworkPort, record: string | null | undefined) => {
   if (record) void port.drafts?.drop(record).catch(() => undefined);
+};
+
+// A page with writing on it was refused. Where the store deleted what it
+// held for that, the screen says it is not kept.
+const refused = (port: CoworkPort, s: Session) => {
+  s.noting = s.noting
+    .then(async () => {
+      if ((await port.drafts?.access(s.id, false)) !== true) return;
+      s.dropped = true;
+      s.record = null;
+      s.kept = unkept(s) ? "off" : null;
+      s.tell?.();
+    })
+    .catch(() => undefined);
 };
 
 // All that a record holds, where none of it can be put back.
@@ -512,6 +534,9 @@ export function usePage(port: CoworkPort, id: string) {
           s.out = null;
           s.arrived = null;
           s.gone = false;
+          // A refusal noted before this write was taken is past.
+          s.dropped = false;
+          void access(port, s.id, true);
           // What was typed while the write was out stays, over what the
           // answer holds of others' writing.
           settle(s, s.pending && { base: sent, change: s.pending }, to);
@@ -520,7 +545,7 @@ export function usePage(port: CoworkPort, id: string) {
           const fresh = s.arrived;
           s.failed = refusalOf(e);
           s.gone = unreachable(e);
-          if (s.gone) access(port, s.id, false);
+          if (s.gone) refused(port, s);
           s.pending = was?.change ?? null;
           s.out = null;
           s.arrived = null;
@@ -607,10 +632,13 @@ export function usePage(port: CoworkPort, id: string) {
             settle(s, unkept(s), fresh);
           s.failed = null;
           s.gone = false;
+          s.dropped = false;
+          // Nothing is left to write, so no write will say so.
+          if (!s.pending && !s.found) void access(port, s.id, true);
         } catch (e) {
           s.failed = refusalOf(e);
           s.gone = unreachable(e);
-          if (s.gone) access(port, s.id, false);
+          if (s.gone) refused(port, s);
           say(s, s.failed);
           return;
         }

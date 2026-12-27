@@ -1,0 +1,17 @@
+{
+  "@@locale": "en",
+  "tabHome": "Home",
+  "tabChat": "Chat",
+  "tabCowork": "Cowork",
+  "titleYourTurn": "Your turn",
+  "titleChats": "Chats",
+  "noHost": "No PC is connected.",
+  "noChats": "No chats yet.",
+  "yesterday": "Yesterday",
+  "personalMark": "M",
+  "personalSpace": "Mine",
+  "botIdle": "On",
+  "botWorking": "Working",
+  "botOff": "Off",
+  "questionWaiting": "Waiting for your answer"
+}

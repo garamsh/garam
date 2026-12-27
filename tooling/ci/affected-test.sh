@@ -175,6 +175,24 @@ has '  tooling: the public skills, changed (skills/catalog/one/entry.yaml)'
 has 'affected: 1 of 4 modules'
 has 'affected: no package — only documents, tests or test data changed'
 
+# The phone app reads files of other modules that no edge names: such a
+# file selects it, another file of the same module does not, and no
+# package is built for the app itself.
+cases=$((cases + 1))
+mkdir -p "$repo/garam-mobile" "$repo/lib/design/src/styles"
+printf 'ci:\n' >"$repo/garam-mobile/Makefile"
+echo garam-mobile >>"$repo/tooling/ci/modules"
+git add -A
+git commit -qm mobile
+change lib/design/src/styles/globals.css
+has '  garam-mobile: reads lib/design/src/styles/globals.css'
+change lib/lib.go
+grep -q '^  garam-mobile:' "$out" && fail "a file the phone app does not read selected it: $(cat "$out")"
+change garam-mobile/main.dart
+has '  garam-mobile: changed (garam-mobile/main.dart)'
+has 'affected: 1 of 5 modules'
+has 'affected: no package — only documents, tests or test data changed'
+
 # A module given a job of its own that the table does not list is
 # refused, so one renamed there does not join the others unseen.
 cases=$((cases + 1))

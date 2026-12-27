@@ -54,6 +54,9 @@ edges no workspace file declares.
   ([desktop-app.md](./desktop-app.md),
   [desktop-hub.md](./desktop-hub.md),
   [ADR-0202](./adr/0202-the-desktop-app-is-a-wails-application-in-garam-desktop-with-a-go-core-and-two-clients-that-never-meet.md)).
+- **`garam-mobile/`**, the app for iPhone and Android, in Flutter
+  ([mobile-app.md](./mobile-app.md),
+  [ADR-0458](./adr/0458-the-phone-app-is-a-flutter-app-in-garam-mobile.md)).
 - **`garam-cli/`**, the one client CLI, the `garam` binary
   ([cli.md](./cli.md),
   [ADR-0133](./adr/0133-garam-is-the-one-client-cli-and-carries-every-services-commands-from-garam-cli.md)).
@@ -138,8 +141,8 @@ edges no workspace file declares.
 The rules the tree keeps:
 
 - **A top-level folder is one responsibility**, of one of two kinds
-  here (ADR-0132): an executable unit (`garam-desktop/`, `garam-cli/`,
-  `garam-launch/`, `bot/`), or a supporting responsibility (`api/`,
+  here (ADR-0132): an executable unit (`garam-desktop/`,
+  `garam-mobile/`, `garam-cli/`, `garam-launch/`, `bot/`), or a supporting responsibility (`api/`,
   `lib/`, `packaging/`, `skills/`, `tooling/`, `docs/`).
 - **`lib/` holds code libraries, and no binary.** Each package in it is
   named for what it is. A Go library is a module of its own, its
@@ -222,6 +225,7 @@ reach the site, and then a package `main.go` calls
   `cmd/release-facts` beside it prints what a release says of the app
   and is no part of one.
 - **`garam-launch/`**: `garam-launch/cmd/garam-launch/main.go`.
+- **`garam-mobile/`**: `garam-mobile/lib/main.dart`.
 - **`bot/`**: each binary under `bot/cmd/`, and the operator's under
   `bot/operator/cmd/`, as garam-bot's own documents state.
 

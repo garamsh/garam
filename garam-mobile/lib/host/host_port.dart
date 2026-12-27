@@ -1,0 +1,80 @@
+/// What the app reads of the owner's PCs, the hosts of ADR-0447. Every
+/// screen reaches their data through this one port.
+library;
+
+import 'bot_look.dart';
+
+abstract interface class HostPort {
+  /// The chats of the owner's bots, the latest first, and again each time
+  /// they change.
+  Stream<ChatList> watchChats();
+}
+
+sealed class ChatList {
+  const ChatList();
+}
+
+/// No PC has been linked to this phone.
+final class NoHost extends ChatList {
+  const NoHost();
+}
+
+final class HostChats extends ChatList {
+  const HostChats(this.chats);
+
+  final List<ChatSummary> chats;
+}
+
+/// One row of the chat list (ADR-0447 §8).
+final class ChatSummary {
+  const ChatSummary({
+    required this.id,
+    required this.botName,
+    required this.look,
+    required this.state,
+    required this.space,
+    required this.latest,
+    required this.at,
+  });
+
+  final String id;
+  final String botName;
+  final BotLook look;
+  final BotState state;
+  final Space space;
+  final Latest latest;
+  final DateTime at;
+}
+
+enum BotState { idle, working, off }
+
+/// The space a bot is shown under.
+sealed class Space {
+  const Space();
+}
+
+final class Personal extends Space {
+  const Personal();
+}
+
+final class Organization extends Space {
+  const Organization(this.name);
+
+  final String name;
+}
+
+/// What a chat's row shows under the bot's name.
+sealed class Latest {
+  const Latest(this.text);
+
+  final String text;
+}
+
+final class LatestMessage extends Latest {
+  const LatestMessage(super.text);
+}
+
+/// A question of the bot that waits for the owner.
+final class OpenQuestion extends Latest {
+  const OpenQuestion(super.text);
+}

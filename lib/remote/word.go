@@ -1,8 +1,10 @@
 package remote
 
 import (
-	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"reflect"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -19,7 +21,7 @@ type Word struct {
 	Received int64 `json:"received"`
 	Oldest   int64 `json:"oldest"`
 	// Data is one of the Data types, by the name.
-	Data json.RawMessage `json:"data,omitempty"`
+	Data jsontext.Value `json:"data,omitempty"`
 }
 
 // The words, a closed table.
@@ -70,42 +72,55 @@ func between(from, to Device) bool {
 func byBrowser(from, to Device) bool { return from.Kind == KindBrowser && toHost(from, to) }
 func fromHost(from, to Device) bool  { return toViewer(from, to) || between(from, to) }
 
+// answers says whether a word names one that it answers.
+type answers int
+
+const (
+	never answers = iota
+	may
+	must
+)
+
+// words is the table. data checks the shape of a word's data, nil for a
+// word that has none.
 var words = map[string]struct {
-	class Class
-	way   way
+	class   Class
+	way     way
+	data    func(jsontext.Value) error
+	answers answers
 }{
-	SayChatWrite:     {ClassKept, toHost},
-	SayChatTakeBack:  {ClassKept, toHost},
-	SayCardAnswer:    {ClassKept, toHost},
-	SayErased:        {ClassKept, toHost},
-	SayViewGet:       {ClassLive, toHost},
-	SayViewOpen:      {ClassLive, toHost},
-	SayChatGet:       {ClassLive, toHost},
-	SayChatOpen:      {ClassLive, toHost},
-	SayChatRead:      {ClassLive, toHost},
-	SayMessageGet:    {ClassLive, toHost},
-	SayStepsGet:      {ClassLive, toHost},
-	SayWorkStop:      {ClassLive, toHost},
-	SaySendOpen:      {ClassLive, toHost},
-	SaySendAnswer:    {ClassLive, toHost},
-	SayOpened:        {ClassLatest, byBrowser},
-	SayReceipt:       {ClassKept, fromHost},
-	SayNews:          {ClassKept, toViewer},
-	SayListConfirmed: {ClassKept, fromHost},
-	SayTakenBack:     {ClassKept, fromHost},
-	SayView:          {ClassLive, toViewer},
-	SayChatPage:      {ClassLive, toViewer},
-	SayMessagePart:   {ClassLive, toViewer},
-	SaySteps:         {ClassLive, toViewer},
-	SayWorkStopped:   {ClassLive, toViewer},
-	SaySendValue:     {ClassLive, toViewer},
-	SaySendResult:    {ClassLive, toViewer},
-	SayRefused:       {ClassLive, toViewer},
-	SayErase:         {ClassLatest, toViewer},
-	SayLetter:        {ClassKept, between},
-	SayNames:         {ClassKept, between},
-	SayResend:        {ClassLive, either},
-	SayAck:           {ClassLive, either},
+	SayChatWrite:     {ClassKept, toHost, shape[ChatWriteData], never},
+	SayChatTakeBack:  {ClassKept, toHost, shape[ChatTakeBackData], never},
+	SayCardAnswer:    {ClassKept, toHost, shape[CardAnswerData], never},
+	SayErased:        {ClassKept, toHost, shape[ErasedData], never},
+	SayViewGet:       {ClassLive, toHost, shape[ViewGetData], never},
+	SayViewOpen:      {ClassLive, toHost, shape[ViewGetData], never},
+	SayChatGet:       {ClassLive, toHost, shape[ChatGetData], never},
+	SayChatOpen:      {ClassLive, toHost, shape[ChatOpenData], never},
+	SayChatRead:      {ClassLive, toHost, shape[ChatReadData], never},
+	SayMessageGet:    {ClassLive, toHost, shape[MessageGetData], never},
+	SayStepsGet:      {ClassLive, toHost, shape[StepsGetData], never},
+	SayWorkStop:      {ClassLive, toHost, shape[WorkStopData], never},
+	SaySendOpen:      {ClassLive, toHost, shape[SendOpenData], never},
+	SaySendAnswer:    {ClassLive, toHost, shape[SendAnswerData], never},
+	SayOpened:        {ClassLatest, byBrowser, nil, never},
+	SayReceipt:       {ClassKept, fromHost, shape[ReceiptData], must},
+	SayNews:          {ClassKept, toViewer, shape[NewsData], never},
+	SayListConfirmed: {ClassKept, fromHost, shape[ListConfirmedData], never},
+	SayTakenBack:     {ClassKept, fromHost, nil, never},
+	SayView:          {ClassLive, toViewer, shape[ViewData], may},
+	SayChatPage:      {ClassLive, toViewer, shape[ChatPageData], may},
+	SayMessagePart:   {ClassLive, toViewer, shape[MessagePartData], must},
+	SaySteps:         {ClassLive, toViewer, shape[StepsData], may},
+	SayWorkStopped:   {ClassLive, toViewer, shape[WorkStopData], must},
+	SaySendValue:     {ClassLive, toViewer, shape[SendValueData], must},
+	SaySendResult:    {ClassLive, toViewer, shape[SendResultData], must},
+	SayRefused:       {ClassLive, toViewer, shape[RefusedData], must},
+	SayErase:         {ClassLatest, toViewer, shape[EraseData], never},
+	SayLetter:        {ClassKept, between, shape[LetterData], never},
+	SayNames:         {ClassKept, between, shape[NamesData], never},
+	SayResend:        {ClassLive, either, shape[ResendData], never},
+	SayAck:           {ClassLive, either, nil, never},
 }
 
 // NewWord writes a word. data is one of the Data types, nil for a word
@@ -115,7 +130,7 @@ func NewWord(name string, answers *RandomID, data any) (Word, error) {
 	if data == nil {
 		return w, nil
 	}
-	raw, err := json.Marshal(data)
+	raw, err := jsonv1.Marshal(data)
 	if err != nil {
 		return Word{}, errorx.Wrap(err, "write the word "+name, errorx.KindInvalidArgument)
 	}
@@ -125,7 +140,7 @@ func NewWord(name string, answers *RandomID, data any) (Word, error) {
 
 // Bytes is the word as it is sealed.
 func (w Word) Bytes() ([]byte, error) {
-	b, err := json.Marshal(w)
+	b, err := jsonv1.Marshal(w)
 	if err != nil {
 		return nil, errorx.Wrap(err, "write the word "+w.Name, errorx.KindInvalidArgument)
 	}
@@ -135,40 +150,56 @@ func (w Word) Bytes() ([]byte, error) {
 	return b, nil
 }
 
-// Read reads the word's data into data, a pointer to one of the Data
-// types. A member that is not known is passed over. The limits the schema
-// sets beside the types are for the caller to hold.
+// Read reads the word's data into data, a pointer to the Data type of
+// its name. Open checked before that it has the shape of the schema.
+// The limits the schema sets on a text or a number are for the caller to
+// hold.
 func (w Word) Read(data any) error {
-	if !bytes.HasPrefix(w.Data, []byte("{")) || json.Unmarshal(w.Data, data) != nil {
-		return ErrWord
+	if err := readData(w.Data, data); err != nil {
+		return err
 	}
 	return nil
 }
 
-func readWord(b []byte) (Word, error) {
-	var w Word
-	// A missing member would read as a zero that means something.
-	var given struct {
-		ID       *RandomID `json:"id"`
-		Received *int64    `json:"received"`
+// readWord reads a word as Section 10.1 says: a member that is not
+// known is passed over, and one that is repeated at any depth, or
+// written in other capitals, does not count as the one it looks like.
+// id is answered beside an error too, where it could be read.
+func readWord(b []byte) (w Word, id *RandomID, err error) {
+	var members map[string]jsontext.Value
+	if json.Unmarshal(b, &members) != nil {
+		return Word{}, nil, ErrWord
 	}
-	if json.Unmarshal(b, &w) != nil || json.Unmarshal(b, &given) != nil {
-		return Word{}, ErrWord
+	if json.Unmarshal(members["id"], &id) != nil {
+		id = nil
 	}
-	if w.Name == "" || given.ID == nil || given.Received == nil || w.Oldest < 1 || w.Received < 0 {
-		return Word{}, ErrWord
+	if !complete(reflect.TypeFor[Word](), b) || json.Unmarshal(b, &w) != nil {
+		return Word{}, id, ErrWord
+	}
+	if w.Oldest < 1 || w.Oldest > maxInteger || w.Received < 0 || w.Received > maxInteger {
+		return Word{}, id, ErrWord
 	}
 	if _, known := words[w.Name]; !known {
-		return w, ErrUnknownWord
+		return w, id, ErrUnknownWord
 	}
-	return w, nil
+	return w, id, nil
 }
 
-// allowed says whether from may say w to to in an envelope of class.
+// allowed says whether from may say w to to in an envelope of class, and
+// whether w has the shape its name asks for.
 func (w Word) allowed(class Class, from, to Device) error {
 	rule := words[w.Name]
 	if rule.class != class || !rule.way(from, to) {
 		return ErrWord
 	}
-	return nil
+	if w.Answers == nil && rule.answers == must || w.Answers != nil && rule.answers == never {
+		return ErrWord
+	}
+	if rule.data == nil {
+		if w.Data != nil {
+			return ErrWord
+		}
+		return nil
+	}
+	return rule.data(w.Data)
 }

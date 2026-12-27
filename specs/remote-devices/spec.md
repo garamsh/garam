@@ -343,10 +343,10 @@ A device MUST check in this order and stop at the first that fails. Nothing is o
 | 6 | `list` is the hash of an entry the device took | `list_unknown`, and Section 5.3 |
 | 7 | `suite` is in `suites` of the device's own entry | `suite` |
 | 8 | `ciphertextHash` is that of the ciphertext | `ciphertext` |
-| 9 | The times and the number are right (Sections 8.5 and 9) | `clock`, `ended`, `class`, `seen` |
+| 9 | The times and the number are right (Sections 8.5 and 9) | `class`, `clock`, `ended`, `seen`, in this order |
 | 10 | The device has the private key `key` for the suite | `key`, and Section 9.4 |
 | 11 | HPKE opens it, and the length and every zero byte are right | `open` |
-| 12 | The word is known, and one the sender may say in this class ([Section 10](#10-words)) | `unknown_word`, `word` |
+| 12 | The word is known, has the shape of [words.schema.json](words.schema.json) and is one the sender may say in this class ([Section 10](#10-words)) | `unknown_word`, `word` |
 
 ### 8.5 Times
 
@@ -381,6 +381,9 @@ A `number` that is not higher than the highest taken of its class and sender is 
 - The word's `id` stands for the message. The sender keeps the word, and sends it again under the same number and the same `id` until it knows that it was taken, sealed anew where the recipient's key changed.
 - A used number that comes again is opened and its `id` compared. The same `id` gets the same receipt and nothing is done again. Another is refused with `number_used` and without a receipt. The sender has then lost its counters, and has to be approved anew.
 - An `id` that this sender used under another number is refused with the receipt `id_used`.
+- Where a word is refused, its `id` is still kept and named in the receipt, if it could be read. Where it could not, there is no receipt, and the number is used all the same.
+- A device keeps the `id`, the `until` and the receipt of a used number, found by the sender and the number, until `received` is not lower than the number and `until` is more than 5 minutes behind its clock. It then forgets them: check 9 refuses whatever comes with that number, because an envelope that is sealed again keeps its `until`. Where one is sealed again with a later `until` (Section 8.5), the later one counts. A number up to `received` that has nothing kept is refused with `ended`. So what is kept is about 7 days of words.
+- What an envelope changes is stored in one transaction: the highest number of its class, what is kept of a used number with its receipt, `received` and `oldest` as they came, and what the word did. The next envelope of that sender is opened after that.
 - A sender MAY put another word under the number and `id` of one that the recipient has not taken: `taken_back` ([Section 10.8](#108-withdrawing)). The relay puts it in the place of the first.
 
 ### 9.4 What arrived, and what is missing
@@ -392,7 +395,7 @@ Every word carries two numbers about `kept`:
 
 Both only rise. A device that is given a lower value than before, by a word that was overtaken, keeps the higher one.
 
-A number is **missing** where a higher one, or a higher `oldest`, is known and it neither came nor ended. A head whose body the relay deleted at its end shows that the number has ended. The recipient asks for what is missing with the word `resend`.
+A number is **missing** where a higher one, or a higher `oldest`, is known and it neither came nor ended. A head whose ciphertext the relay deleted at its end shows that the number has ended. The device MUST check it as an envelope: the form of the head, and checks 2 to 7 and 9 of Section 8.4. It ends the number only where the class is `kept` and `until` is more than 5 minutes behind the device's clock. A head of another class is refused with `class`, and one that came before that time with `not_ended`, since its envelope may still be taken. A number that was used stays used. The recipient asks for what is missing with the word `resend`.
 
 A device that is sent an envelope for a receiving key it no longer has answers `resend` with that number and its newest key document. The sender seals to the new key, with the same number and `id`.
 
@@ -407,7 +410,13 @@ A device that took a `kept` envelope and has nothing to say sends `ack` within a
 
 ### 10.1 Frame
 
-A word is a JSON object, UTF-8 encoded. It is read as any JSON and need not have the form of Section 3.1.
+A word is a JSON object, UTF-8 encoded. It need not have the form of Section 3.1, and is read so:
+
+- A member that is not known is passed over, at any depth.
+- An object in which a name is repeated, at any depth and known or not, refuses the word with `word`. So does text that is not well-formed Unicode.
+- Names are compared as they are written. `Outside` is not `outside`.
+- A member that the schema requires and that is missing, a member it names that is `null` or of another type, and members that do not go together by it refuse the word with `word`. Nothing is taken as a value that was left out.
+- An `id` that could be read is used for the receipt also where the word is refused.
 
 | Member | Value |
 |---|---|
@@ -508,11 +517,11 @@ A message a bot wants to send is approved for the moment, once.
 1. The viewer asks `send.open` for the card. The host answers `send.value` with the recipient, the whole text, the digest and a value of 32 random bytes, which it keeps in memory for this card and this device for 2 minutes of its own clock.
 2. The person reads it and presses a button: `allow_once` or `reject_once`. A viewer that cannot show the whole of it offers no button. A text too long for one word is not approved from a viewer: the answer is `answer_on_host`.
 3. The approval key signs the **send approval**, a document of `account`, `button`, `card`, `device` (the viewer's ID), `digest`, `host` (the host's ID), `v` and `value`.
-4. The host builds that document from its own rows and checks the signature over it. It spends the value at the first try, whatever comes of it, and does what its own row says.
+4. The host builds that document from its own rows and checks the signature over it. It marks the value as spent before it checks anything, so that one is tried once whatever comes of it, and does what its own row says.
 
 A `p256` key signs the input of purpose `send-approval`, and `approval` has `signature`. A passkey signs a WebAuthn assertion [WEBAUTHN-3] whose challenge is SHA-256 of that input. `approval` then has `authenticatorData`, `clientDataJSON` and `signature`, as the browser gave them. The host checks that:
 
-- `type` is `webauthn.get`, `challenge` is right, `origin` is that of the approval key and `crossOrigin` is not true;
+- `clientDataJSON` begins with `{"type":"webauthn.get","challenge":"`, the challenge, `","origin":"`, the origin of the approval key and `"`, byte for byte and followed by `,` or `}`. [WEBAUTHN-3] Section 5.8.1.1 fixes this order. It is JSON in which no name is repeated, and its `crossOrigin` is not true;
 - the first 32 bytes of `authenticatorData` are SHA-256 of `rpId`, and the flags UP and UV are both set;
 - the signature is by the key, over `authenticatorData ‖ SHA-256(clientDataJSON)`: for ES256 in its ASN.1 form, for RS256 with PKCS #1 v1.5 and SHA-256.
 

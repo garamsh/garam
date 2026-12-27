@@ -66,7 +66,7 @@ var (
 	ErrCiphertext  = refuse(errorx.KindDataLoss, "ciphertext", "the ciphertext is not the one that was signed for")
 	ErrClass       = refuse(errorx.KindInvalidArgument, "class", "the class does not allow this number or end")
 	ErrClock       = refuse(errorx.KindFailedPrecondition, "clock", "a clock is wrong")
-	ErrEnded       = refuse(errorx.KindDeadlineExceeded, "ended", "the envelope's time is over")
+	ErrNotEnded    = refuse(errorx.KindFailedPrecondition, "not_ended", "the envelope may still come")
 	ErrSeen        = refuse(errorx.KindAlreadyExists, "seen", "a later number was taken")
 	ErrKey         = refuse(errorx.KindNotFound, "key", "this device does not have the key any longer")
 	ErrOpen        = refuse(errorx.KindPermissionDenied, "open", "the envelope does not open")
@@ -78,5 +78,8 @@ var (
 var (
 	ErrNumberUsed = refuse(errorx.KindDataLoss, "number_used", "the number was used for another word: approve the device anew")
 	ErrIDUsed     = refuse(errorx.KindAlreadyExists, "id_used", "the word's ID was used under another number")
-	ErrApproval   = refuse(errorx.KindPermissionDenied, "approval", "the approval does not hold")
+	// ErrAgain says that the word was taken before: it gets the receipt
+	// it got then, and nothing is done.
+	ErrAgain    = refuse(errorx.KindAlreadyExists, "again", "the word was taken before")
+	ErrApproval = refuse(errorx.KindPermissionDenied, "approval", "the approval does not hold")
 )

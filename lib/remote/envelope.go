@@ -59,9 +59,10 @@ type Head struct {
 
 // Envelope is one sealed word as it travels.
 type Envelope struct {
-	Head       Bytes `json:"head"`
-	Signature  Bytes `json:"signature"`
-	Ciphertext Bytes `json:"ciphertext"`
+	Head      Bytes `json:"head"`
+	Signature Bytes `json:"signature"`
+	// Ciphertext is missing where garam deleted it at the envelope's end.
+	Ciphertext Bytes `json:"ciphertext,omitempty"`
 }
 
 // The sizes a word is padded to, and the bytes sealing adds.
@@ -165,8 +166,12 @@ func ReadHead(e Envelope) (Head, error) {
 	if !slices.Contains(bodySizes, len(e.Ciphertext)-tagSize) {
 		return Head{}, ErrSize
 	}
+	return readHead(e.Head)
+}
+
+func readHead(document []byte) (Head, error) {
 	var head Head
-	if err := decode(e.Head, &head); err != nil {
+	if err := decode(document, &head); err != nil {
 		return Head{}, err
 	}
 	if head.CiphertextHash == nil || head.Enc == nil {
@@ -178,8 +183,9 @@ func ReadHead(e Envelope) (Head, error) {
 // CheckTimes refuses a head whose times or number its class does not
 // allow at now, in milliseconds.
 func (h Head) CheckTimes(now int64) error {
-	most, known := lasts[h.Class]
-	if !known || h.Number < 1 {
+	// A class that is not known lasts no time, so every end is too late.
+	most := lasts[h.Class]
+	if h.Number < 1 {
 		return ErrClass
 	}
 	if h.Until == 0 && h.Class != ClassLatest {
@@ -191,7 +197,7 @@ func (h Head) CheckTimes(now int64) error {
 	if h.At > now+ClockTolerance.Milliseconds() {
 		return ErrClock
 	}
-	if h.Until != 0 && h.Until < now-ClockTolerance.Milliseconds() {
+	if h.Until != 0 && past(h.Until, now) {
 		return ErrEnded
 	}
 	return nil
@@ -210,79 +216,170 @@ type Recipient struct {
 	Account string
 	Self    Hash
 	List    *List
-	// Key answers the private key of that number, nil for one the device
-	// does not have.
-	Key func(number int64) *ecdh.PrivateKey
-	// Highest answers the highest number taken of a sender and a class.
-	// It is asked for live and latest alone.
-	Highest func(from Hash, class Class) int64
+	// Key answers the private key of that number and suite, nil for one
+	// the device does not have.
+	Key func(number, suite int64) *ecdh.PrivateKey
+	// Numbers answers what is kept of a sender, nil where nothing is.
+	Numbers func(from Hash) *Numbers
 	// Void says whether this host voided a browser. Nil voids none.
 	Void func(Hash) bool
 }
 
-// Open checks e in the order of the specification and opens it. With
-// ErrUnknownWord or ErrWord the envelope was opened and a kept number is
-// used, so what was read is answered beside the error.
-func (r Recipient) Open(e Envelope, now int64) (Head, Word, error) {
-	head, err := r.check(e, now)
-	if err != nil {
-		return Head{}, Word{}, err
+// Taken is an envelope that was opened. Its number is used, also where
+// the word is refused.
+type Taken struct {
+	Head Head
+	// ID is the word's, nil where none could be read. It is there for a
+	// refused word too, so that a receipt can name it.
+	ID *RandomID
+	// Change is to be stored whatever Word answers.
+	Change Change
+
+	word Word
+	err  error
+}
+
+// Word is what the envelope says, where it may be acted on. ErrAgain
+// says that it was taken before: the caller finds the receipt it gave by
+// the sender and the number, and gives it again. Every other error is
+// the reason a receipt or an answer refuses the word with.
+func (t Taken) Word() (Word, error) {
+	if t.err != nil {
+		return Word{}, t.err
 	}
-	private := r.Key(head.Key)
+	return t.word, nil
+}
+
+// Open checks e in the order of the specification and opens it, by the
+// clock now in milliseconds. With an error the envelope is dropped and
+// nothing is stored.
+//
+// Else the caller stores in one transaction: Taken.Change, what the word
+// did, and for a kept word the receipt, beside the row of its number.
+// Once that is stored it calls Numbers.Apply, and only then opens the
+// next envelope of that sender. Where the transaction fails nothing was
+// taken, and the envelope is opened anew.
+func (r Recipient) Open(e Envelope, now int64) (Taken, error) {
+	if !slices.Contains(bodySizes, len(e.Ciphertext)-tagSize) {
+		return Taken{}, ErrSize
+	}
+	head, from, self, err := r.check(e)
+	if err != nil {
+		return Taken{}, err
+	}
+	if *head.CiphertextHash != Hash(sha256.Sum256(e.Ciphertext)) {
+		return Taken{}, ErrCiphertext
+	}
+	if err := head.CheckTimes(now); err != nil {
+		return Taken{}, err
+	}
+	numbers := r.numbers(head.From)
+	change := Change{Marks: numbers.Marks}
+	switch head.Class {
+	case ClassLive:
+		if head.Number <= numbers.Live {
+			return Taken{}, ErrSeen
+		}
+		change.Marks.Live = head.Number
+	case ClassLatest:
+		if head.Number <= numbers.Latest {
+			return Taken{}, ErrSeen
+		}
+		change.Marks.Latest = head.Number
+	}
+	private := r.Key(head.Key, head.Suite)
 	if private == nil {
-		return Head{}, Word{}, ErrKey
+		return Taken{}, ErrKey
 	}
 	body, err := open(head, private, e.Ciphertext)
 	if err != nil {
-		return Head{}, Word{}, err
+		return Taken{}, err
 	}
-	word, err := readWord(body)
-	if err != nil {
-		return head, word, err
+	word, id, refused := readWord(body)
+	if refused == nil {
+		refused = word.allowed(head.Class, from, self)
 	}
-	from, _ := r.List.Device(head.From)
-	self, _ := r.List.Device(r.Self)
-	return head, word, word.allowed(head.Class, from, self)
+	if head.Class == ClassKept {
+		switch err := numbers.take(&change, head.Number, head.Until, id); err {
+		case nil:
+		case ErrAgain, ErrIDUsed:
+			refused = err
+		default:
+			return Taken{}, err
+		}
+	}
+	change.Marks.Received = max(change.Marks.Received, word.Received)
+	numbers.settle(&change, word.Oldest, now)
+	return Taken{Head: head, ID: id, Change: change, word: word, err: refused}, nil
 }
 
-func (r Recipient) check(e Envelope, now int64) (Head, error) {
-	head, err := ReadHead(e)
+// Ended checks the head of a kept envelope whose ciphertext garam
+// deleted, and answers the change that ends its number. It is the only
+// way to end one but the oldest number a word names. A head that could
+// still come with its ciphertext is refused with ErrNotEnded. The change
+// is stored and applied as that of Open.
+func (r Recipient) Ended(e Envelope, now int64) (Head, Change, error) {
+	if len(e.Ciphertext) > 0 {
+		return Head{}, Change{}, ErrSize
+	}
+	head, _, _, err := r.check(e)
 	if err != nil {
-		return Head{}, err
+		return Head{}, Change{}, err
+	}
+	if head.Class != ClassKept {
+		return Head{}, Change{}, ErrClass
+	}
+	switch err := head.CheckTimes(now); err {
+	case nil:
+		return Head{}, Change{}, ErrNotEnded
+	case ErrEnded:
+	default:
+		return Head{}, Change{}, err
+	}
+	numbers := r.numbers(head.From)
+	change := Change{Marks: numbers.Marks}
+	numbers.end(&change, head.Number, head.Until)
+	numbers.settle(&change, 0, now)
+	return head, change, nil
+}
+
+func (r Recipient) numbers(from Hash) *Numbers {
+	if n := r.Numbers(from); n != nil {
+		return n
+	}
+	return &Numbers{}
+}
+
+// check is what an envelope and a head alone have to keep alike: the
+// checks up to the suite, but for the size.
+func (r Recipient) check(e Envelope) (head Head, from, self Device, err error) {
+	refuse := func(err error) (Head, Device, Device, error) { return Head{}, Device{}, Device{}, err }
+	if head, err = readHead(e.Head); err != nil {
+		return refuse(err)
 	}
 	if head.Account != r.Account || head.To != r.Self {
-		return Head{}, ErrRecipient
+		return refuse(ErrRecipient)
 	}
-	from, ok := r.List.Device(head.From)
-	if !ok || r.List.Left(head.From) || r.Void != nil && r.Void(head.From) {
-		return Head{}, ErrSender
+	from, ok := r.List.Reachable(head.From)
+	if !ok || r.Void != nil && r.Void(head.From) {
+		return refuse(ErrSender)
 	}
-	self, ok := r.List.Device(r.Self)
-	if !ok {
-		return Head{}, ErrRecipient
+	if self, ok = r.List.Device(r.Self); !ok {
+		return refuse(ErrRecipient)
 	}
 	if !from.Role.Hosts() && !self.Role.Hosts() {
-		return Head{}, ErrRole
+		return refuse(ErrRole)
 	}
 	if err := e.CheckSignature(from); err != nil {
-		return Head{}, err
+		return refuse(err)
 	}
 	if !r.List.Has(head.List) {
-		return Head{}, ErrListUnknown
+		return refuse(ErrListUnknown)
 	}
 	if _, known := aead(head.Suite); !known || !slices.Contains(self.Suites, head.Suite) {
-		return Head{}, ErrSuite
+		return refuse(ErrSuite)
 	}
-	if *head.CiphertextHash != Hash(sha256.Sum256(e.Ciphertext)) {
-		return Head{}, ErrCiphertext
-	}
-	if err := head.CheckTimes(now); err != nil {
-		return Head{}, err
-	}
-	if head.Class != ClassKept && head.Number <= r.Highest(head.From, head.Class) {
-		return Head{}, ErrSeen
-	}
-	return head, nil
+	return head, from, self, nil
 }
 
 func open(head Head, private *ecdh.PrivateKey, ciphertext []byte) ([]byte, error) {

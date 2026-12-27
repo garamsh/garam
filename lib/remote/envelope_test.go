@@ -22,7 +22,8 @@ type envelopeCase struct {
 	To   remote.Hash `json:"to"`
 	// Now is the recipient's clock.
 	Now int64 `json:"now"`
-	// Highest is the highest number taken of the sender and class.
+	// Highest is the highest number taken of the sender and class. Of
+	// kept, all up to it are used or have ended, and their rows are gone.
 	Highest int64 `json:"highest,omitempty"`
 	// Void is a browser the recipient voided.
 	Void     *remote.Hash    `json:"void,omitempty"`
@@ -40,9 +41,11 @@ type envelopeVectors struct {
 	Entries []remote.Signed         `json:"entries"`
 	Leaving remote.Signed           `json:"leaving"`
 	Cases   []envelopeCase          `json:"cases"`
+	// Ended are heads whose ciphertext garam deleted.
+	Ended []envelopeCase `json:"ended"`
 }
 
-const minute, day = int64(60_000), int64(24 * 60 * 60_000)
+const day = 24 * 60 * minute
 
 // head is a head from one actor to another that nothing is wrong with.
 func head(from, to actor, list *remote.List, class remote.Class) remote.Head {
@@ -97,22 +100,24 @@ func TestOpen_Vectors(t *testing.T) {
 	c := newCast(t, 8)
 	l := listed(t, c.pc, c.laptop, c.phone, c.browser)
 	otherPhone := newActor(t, remote.KindPhone, remote.RoleViewer, "Second phone", []int64{1})
+	future := newActor(t, remote.KindPhone, remote.RoleViewer, "Newer phone", []int64{1, 9})
 	gone := newActor(t, remote.KindPhone, remote.RoleViewer, "Removed phone", []int64{1})
 	left := newActor(t, remote.KindBrowser, remote.RoleViewer, "Left browser", []int64{2})
 	take := func(entry remote.Signed, err error) {
 		require.NoError(t, err)
 		require.NoError(t, l.Take(entry))
 	}
-	take(l.SignAdd(otherPhone.device, now, c.pc.id(), c.pc.approval))
-	take(l.SignAdd(gone.device, now, c.pc.id(), c.pc.approval))
+	take(l.SignAddUnchecked(otherPhone.device, now, c.pc.id(), c.pc.approval))
+	take(l.SignAddUnchecked(future.device, now, c.pc.id(), c.pc.approval))
+	take(l.SignAddUnchecked(gone.device, now, c.pc.id(), c.pc.approval))
 	take(l.SignRemove(gone.id(), now, c.pc.id(), c.pc.approval))
-	take(l.SignAdd(left.device, now, c.pc.id(), c.pc.approval))
+	take(l.SignAddUnchecked(left.device, now, c.pc.id(), c.pc.approval))
 	entry, _ := l.Newest()
 	leaving, err := remote.Leaving{Account: account, Device: left.id(), Entry: entry}.Sign(left.identity)
 	require.NoError(t, err)
 
 	made := envelopeVectors{Account: account, Entries: l.Entries(), Leaving: leaving, Keys: map[string]remote.Bytes{}}
-	for _, one := range []actor{c.pc, c.laptop, c.phone, c.browser, otherPhone} {
+	for _, one := range []actor{c.pc, c.laptop, c.phone, c.browser, otherPhone, future} {
 		made.Keys[one.id().String()] = one.receiving.Bytes()
 	}
 	add := func(name string, to actor, e remote.Envelope, word, refused string, change ...func(*envelopeCase)) {
@@ -173,13 +178,17 @@ func TestOpen_Vectors(t *testing.T) {
 	headless.Head, headless.Signature = signed.Document, signed.Signature
 	add("a head without its last two members", c.pc, headless, "", "form")
 	rewrite := func(oldNew ...string) remote.Envelope {
-		changed := good
-		s := resign(t, "envelope", remote.Signed{Document: good.Head}, c.phone.identity, oldNew...)
-		changed.Head, changed.Signature = s.Document, s.Signature
-		return changed
+		return rehead(t, good, c.phone, oldNew...)
 	}
 	add("a head of version 2", c.pc, rewrite(`"v":1`, `"v":2`), "", "version")
 	add("a head with another member", c.pc, rewrite(`"v":1`, `"v":1,"x":1`), "", "form")
+
+	read, err := remote.ReadHead(good)
+	require.NoError(t, err)
+	_, err = remote.ReadHead(cut)
+	requireRefused(t, "size", err)
+	add("a head without the ciphertext's hash", c.pc, rewrite(`"ciphertextHash":"`+read.CiphertextHash.String()+`",`, ""), "", "form")
+	add("a head without the encapsulated key", c.pc, rewrite(`"enc":"`+string(must(t, read.Enc))+`",`, ""), "", "form")
 
 	// Who and to whom.
 	add("for another device", c.laptop, good, "", "recipient")
@@ -205,6 +214,7 @@ func TestOpen_Vectors(t *testing.T) {
 	suite.Suite = 2
 	add("of a suite the recipient's entry does not name", c.phone, seal(suite, refusal, c.pc, c.phone), "", "suite")
 	add("of a suite nobody knows", c.pc, rewrite(`"suite":1`, `"suite":7`), "", "suite")
+	add("of a suite the recipient's entry names and this version has not", future, rehead(t, seal(head(c.pc, future, l, remote.ClassLive), refusal, c.pc, future), c.pc, `"suite":1`, `"suite":9`), "", "suite")
 	changed := good
 	changed.Ciphertext = append([]byte(nil), good.Ciphertext...)
 	changed.Ciphertext[0] ^= 1
@@ -243,7 +253,7 @@ func TestOpen_Vectors(t *testing.T) {
 	add("a live number that was seen", c.pc, seal(second, ask, c.phone, c.pc), "", "seen", highest(2))
 	seen := head(c.pc, c.phone, l, remote.ClassLatest)
 	add("a latest number that was seen", c.phone, seal(seen, erase, c.pc, c.phone), "", "seen", highest(1))
-	add("a kept number that was seen is opened", c.pc, seal(kept, write, c.phone, c.pc), write, "", highest(1))
+	add("a kept number that has ended", c.pc, seal(kept, write, c.phone, c.pc), "", "ended", highest(1))
 
 	// Opening.
 	oldKey := live
@@ -281,16 +291,110 @@ func TestOpen_Vectors(t *testing.T) {
 	nameless := strings.Replace(ask, `"oldest":1`, `"oldest":0`, 1)
 	add("a word whose oldest number is 0", c.pc, seal(live, nameless, c.phone, c.pc), "", "word")
 
+	// Two things wrong at once: the earlier check gives the reason.
+	twice := func(name, refused string, to actor, e remote.Envelope, change ...func(*envelopeCase)) {
+		add("two faults, "+name, to, e, "", refused, change...)
+	}
+	change := func(h remote.Head, f func(*remote.Head)) remote.Head { f(&h); return h }
+	spoilt := func(e remote.Envelope) remote.Envelope {
+		e.Ciphertext = append([]byte(nil), e.Ciphertext...)
+		e.Ciphertext[0] ^= 1
+		return e
+	}
+	signedBy := func(e remote.Envelope, key actor) remote.Envelope {
+		e.Signature = signRaw(t, "envelope", e.Head, key.identity).Signature
+		return e
+	}
+	long := headless
+	long.Ciphertext = cut.Ciphertext
+	twice("the size and the form", "size", c.pc, long)
+	twice("the form and the account", "form", c.pc, rewrite(`"v":1`, `"v":1,"x":1`, "user/1000", "user/1001"))
+	twice("the recipient and the sender", "recipient", c.laptop, seal(head(stranger, c.pc, l, remote.ClassLive), ask, stranger, c.pc))
+	twice("the sender and the roles", "sender", c.phone, seal(head(stranger, c.phone, l, remote.ClassLive), ask, stranger, c.phone))
+	twice("the roles and the signature", "role", otherPhone, signedBy(seal(head(c.phone, otherPhone, l, remote.ClassLive), ask, c.phone, otherPhone), c.laptop))
+	twice("the signature and the list", "signature", c.pc, signedBy(seal(unknown, ask, c.phone, c.pc), c.laptop))
+	listAndSuite := unknown
+	listAndSuite.Suite = 2
+	twice("the list and the suite", "list_unknown", c.phone, seal(change(listAndSuite, func(h *remote.Head) { h.From, h.To = c.pc.id(), c.phone.id() }), refusal, c.pc, c.phone))
+	twice("the suite and the ciphertext", "suite", c.phone, spoilt(seal(suite, refusal, c.pc, c.phone)))
+	late := func(one *envelopeCase) { one.Now = live.Until + 6*minute }
+	twice("the ciphertext and the end", "ciphertext", c.pc, spoilt(good), late)
+	twice("the class and the clock", "class", c.pc, seal(change(live, func(h *remote.Head) { h.At += 6 * minute; h.Number = 0; h.Until += 6 * minute }), ask, c.phone, c.pc))
+	twice("the end and the number", "ended", c.pc, good, late, highest(1))
+	twice("the end and the key", "ended", c.pc, seal(oldKey, ask, c.phone, c.pc), late)
+	twice("the number and the key", "seen", c.pc, seal(oldKey, ask, c.phone, c.pc), highest(1))
+	twice("the key and the opening", "key", c.pc, seal(oldKey, ask, c.phone, c.laptop))
+	twice("the opening and the word", "open", c.pc, seal(live, odd, c.phone, c.laptop))
+	twice("the number that ended and the word", "ended", c.pc, seal(kept, ask, c.phone, c.pc), highest(1))
+
+	// Heads alone.
+	ended := func(name, refused string, to actor, e remote.Envelope, now int64, f ...func(*envelopeCase)) {
+		e.Ciphertext = nil
+		one := envelopeCase{Name: name, To: to.id(), Now: now, Envelope: e, Refused: refused}
+		for _, change := range f {
+			change(&one)
+		}
+		made.Ended = append(made.Ended, one)
+	}
+	keptOne, over := seal(kept, write, c.phone, c.pc), kept.Until+5*minute+1
+	keptOf := func(f func(*remote.Head)) remote.Envelope { return seal(change(kept, f), write, c.phone, c.pc) }
+	ended("a head that ended", "", c.pc, keptOne, over)
+	ended("a head that ended a year ago", "", c.pc, keptOne, over+365*day)
+	ended("a head that ended, sealed to a key that is gone", "", c.pc, keptOf(func(h *remote.Head) { h.Key = 9 }), over)
+	ended("5 minutes after its end", "not_ended", c.pc, keptOne, over-1)
+	ended("a head that is still worth something", "not_ended", c.pc, keptOne, now)
+	ended("a live head", "class", c.pc, good, over)
+	ended("a latest head without an end", "class", c.phone, seal(endless, erase, c.pc, c.phone), over)
+	ended("a kept head without an end", "class", c.pc, keptOf(func(h *remote.Head) { h.Until = 0 }), over)
+	ended("a kept head of more than 7 days", "class", c.pc, keptOf(func(h *remote.Head) { h.Until++ }), over+1)
+	ended("a kept head that ends before it begins", "class", c.pc, keptOf(func(h *remote.Head) { h.Until = 1 }), over)
+	ended("a kept head with the number 0", "class", c.pc, keptOf(func(h *remote.Head) { h.Number = 0 }), over)
+	withBody := keptOne
+	endedCount := len(made.Ended)
+	ended("a head that has its ciphertext", "size", c.pc, keptOne, over)
+	made.Ended[endedCount].Envelope = withBody
+	badForm := keptOne
+	badForm.Head = append([]byte(" "), keptOne.Head...)
+	ended("a head in another form", "form", c.pc, signedBy(badForm, c.phone), over)
+	ended("a head for another device", "recipient", c.laptop, keptOne, over)
+	ended("a head from a device that is not listed", "sender", c.pc, seal(head(stranger, c.pc, l, remote.ClassKept), write, stranger, c.pc), over)
+	ended("a head from a browser that left", "sender", c.pc, seal(change(byLeft, func(h *remote.Head) { h.Class, h.Until = remote.ClassKept, kept.Until }), write, left, c.pc), over)
+	ended("a head from a browser this host voided", "sender", c.pc,
+		seal(change(byBrowser, func(h *remote.Head) { h.Class, h.Until = remote.ClassKept, kept.Until }), write, c.browser, c.pc), over,
+		func(one *envelopeCase) { one.Void = &browser })
+	ended("a head between two phones", "role", otherPhone, seal(head(c.phone, otherPhone, l, remote.ClassKept), write, c.phone, otherPhone), over)
+	ended("a head that another device signed", "signature", c.pc, signedBy(keptOne, c.laptop), over)
+	ended("a head that names an unknown entry", "list_unknown", c.pc, keptOf(func(h *remote.Head) { h.List = stranger.id() }), over)
+
 	file := vectors(t, "envelopes.json", made)
+	for _, tc := range file.Ended {
+		t.Run("ended/"+tc.Name, func(t *testing.T) {
+			l, err := remote.ReadList(file.Account, file.Entries, []remote.Signed{file.Leaving})
+			require.NoError(t, err)
+			numbers := remote.ReadNumbers(remote.Marks{Known: 1}, nil)
+			r := remote.Recipient{
+				Account: file.Account, Self: tc.To, List: l, Numbers: func(remote.Hash) *remote.Numbers { return numbers },
+				Void: func(id remote.Hash) bool { return tc.Void != nil && *tc.Void == id },
+			}
+			h, change, err := r.Ended(tc.Envelope, tc.Now)
+			requireRefused(t, tc.Refused, err)
+			if err != nil {
+				require.Zero(t, change)
+				return
+			}
+			require.Equal(t, int64(1), h.Number)
+			numbers.Apply(change)
+			require.Equal(t, int64(1), numbers.Through)
+		})
+	}
 	for _, tc := range file.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
-			l, err := remote.ReadList(file.Account, file.Entries)
+			l, err := remote.ReadList(file.Account, file.Entries, []remote.Signed{file.Leaving})
 			require.NoError(t, err)
-			require.NoError(t, l.Leave(file.Leaving))
 			opened := false
 			r := remote.Recipient{
 				Account: file.Account, Self: tc.To, List: l,
-				Key: func(number int64) *ecdh.PrivateKey {
+				Key: func(number, _ int64) *ecdh.PrivateKey {
 					opened = true
 					if number != 1 {
 						return nil
@@ -299,15 +403,37 @@ func TestOpen_Vectors(t *testing.T) {
 					require.NoError(t, err)
 					return key
 				},
-				Highest: func(remote.Hash, remote.Class) int64 { return tc.Highest },
-				Void:    func(id remote.Hash) bool { return tc.Void != nil && *tc.Void == id },
+				Numbers: func(remote.Hash) *remote.Numbers {
+					return remote.ReadNumbers(remote.Marks{Live: tc.Highest, Latest: tc.Highest, Through: tc.Highest}, nil)
+				},
+				Void: func(id remote.Hash) bool { return tc.Void != nil && *tc.Void == id },
 			}
-			h, word, err := r.Open(tc.Envelope, tc.Now)
-			requireRefused(t, tc.Refused, err)
+			taken, err := r.Open(tc.Envelope, tc.Now)
+			wordRefused := tc.Refused == "word" || tc.Refused == "unknown_word"
+			word, refused := remote.Word{}, error(nil)
+			if wordRefused {
+				require.NoError(t, err, "the envelope is taken")
+				_, refused = taken.Word()
+				requireRefused(t, tc.Refused, refused)
+			} else {
+				requireRefused(t, tc.Refused, err)
+			}
 			afterOpening := map[string]bool{"": true, "key": true, "open": true, "word": true, "unknown_word": true}
-			require.Equal(t, afterOpening[tc.Refused], opened, "whether the key was asked for")
-			if tc.Word != "" {
-				require.Equal(t, tc.To, h.To)
+			if tc.Refused != "ended" {
+				require.Equal(t, afterOpening[tc.Refused], opened, "whether the key was asked for")
+			}
+			if err != nil {
+				require.Zero(t, taken)
+				return
+			}
+			marks := taken.Change.Marks
+			number := map[remote.Class]int64{remote.ClassKept: marks.Through, remote.ClassLive: marks.Live, remote.ClassLatest: marks.Latest}
+			require.Equal(t, taken.Head.Number, number[taken.Head.Class], "the number is used, also where the word is refused")
+			if tc.Refused == "" {
+				word, refused = taken.Word()
+				require.NoError(t, refused)
+				require.Equal(t, tc.To, taken.Head.To)
+				require.Equal(t, word.ID, *taken.ID)
 				got, err := json.Marshal(word)
 				require.NoError(t, err)
 				require.JSONEq(t, tc.Word, string(got))
@@ -330,7 +456,7 @@ func TestRecipient_ThatIsNotListed(t *testing.T) {
 	l := listed(t, c.pc, c.phone)
 	e, err := remote.Seal(head(c.pc, c.laptop, l, remote.ClassKept), []byte("{}"), c.laptop.receiving.PublicKey().Bytes(), c.pc.identity)
 	require.NoError(t, err)
-	_, _, err = remote.Recipient{Account: account, Self: c.laptop.id(), List: l}.Open(e, now)
+	_, err = remote.Recipient{Account: account, Self: c.laptop.id(), List: l}.Open(e, now)
 	requireRefused(t, "recipient", err)
 }
 
@@ -420,6 +546,10 @@ func TestOpen_TheTableOfWords(t *testing.T) {
 	c := newCast(t, 12)
 	guest := newActor(t, remote.KindPC, remote.RoleViewer, "Viewer", []int64{1})
 	l := listed(t, c.pc, c.laptop, c.phone, c.browser, guest)
+	texts := map[string]string{}
+	for _, one := range written(t) {
+		texts[one.Name] = one.Word
+	}
 	for _, pair := range []struct {
 		from, to actor
 		ways     string
@@ -433,20 +563,13 @@ func TestOpen_TheTableOfWords(t *testing.T) {
 		{c.pc, c.laptop, "viewer to host, PC to PC"},
 		{c.laptop, c.pc, "host to viewer, PC to PC"},
 	} {
-		r := remote.Recipient{
-			Account: account, Self: pair.to.id(), List: l,
-			Key: keyOf(pair.to), Highest: noneTaken,
-		}
 		for word, rule := range rules {
 			for _, class := range []remote.Class{remote.ClassKept, remote.ClassLive, remote.ClassLatest} {
 				may := false
 				for way := range strings.SplitSeq(rule.ways, ", ") {
 					may = may || way == "either" || strings.Contains(pair.ways, way)
 				}
-				h := head(pair.from, pair.to, l, class)
-				e, err := remote.Seal(h, []byte(say(t, word, nil)), pair.to.receiving.PublicKey().Bytes(), pair.from.identity)
-				require.NoError(t, err)
-				_, _, err = r.Open(e, now)
+				_, err := sayTo(t, l, pair.from, pair.to, class, texts[word])
 				if may && string(class) == rule.class {
 					require.NoError(t, err, "%s from %s to %s", word, pair.from.device.Name, pair.to.device.Name)
 				} else {
@@ -463,8 +586,29 @@ func TestBrowserVoid(t *testing.T) {
 	require.True(t, remote.BrowserVoid(now, last.Add(30*24*time.Hour).UnixMilli()))
 }
 
-func keyOf(a actor) func(int64) *ecdh.PrivateKey {
-	return func(int64) *ecdh.PrivateKey { return a.receiving }
+// sayTo seals text from one device to another and answers what the
+// other reads.
+func sayTo(t *testing.T, l *remote.List, from, to actor, class remote.Class, text string) (remote.Word, error) {
+	t.Helper()
+	e, err := remote.Seal(head(from, to, l, class), []byte(text), to.receiving.PublicKey().Bytes(), from.identity)
+	require.NoError(t, err)
+	taken, err := remote.Recipient{
+		Account: account, Self: to.id(), List: l,
+		Key:     keyOf(to),
+		Numbers: func(remote.Hash) *remote.Numbers { return nil },
+	}.Open(e, now)
+	require.NoError(t, err)
+	return taken.Word()
 }
 
-func noneTaken(remote.Hash, remote.Class) int64 { return 0 }
+func keyOf(a actor) func(int64, int64) *ecdh.PrivateKey {
+	return func(int64, int64) *ecdh.PrivateKey { return a.receiving }
+}
+
+// rehead changes the text of an envelope's head and signs it again.
+func rehead(t *testing.T, e remote.Envelope, by actor, oldNew ...string) remote.Envelope {
+	t.Helper()
+	s := resign(t, "envelope", remote.Signed{Document: e.Head}, by.identity, oldNew...)
+	e.Head, e.Signature = s.Document, s.Signature
+	return e
+}

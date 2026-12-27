@@ -57,3 +57,28 @@ func (l *List) SignAddUnchecked(device Device, at int64, signer Hash, approval c
 func TypeNumber(right, number string, now time.Time, tries *Tries) error {
 	return typing{&approval{began: now}, right}.typed(0, number, now, tries)
 }
+
+// TakeNumber takes an opened kept word whose sender still keeps oldest.
+func (n *Numbers) TakeNumber(number, until int64, id *RandomID, oldest, now int64) (Change, error) {
+	c := Change{Marks: n.Marks}
+	err := n.take(&c, number, until, id)
+	if err == nil || err == ErrAgain || err == ErrIDUsed {
+		n.settle(&c, oldest, now)
+	}
+	return c, err
+}
+
+// EndNumber ends a number whose head was checked.
+func (n *Numbers) EndNumber(number, until, now int64) Change {
+	c := Change{Marks: n.Marks}
+	n.end(&c, number, until)
+	n.settle(&c, 0, now)
+	return c
+}
+
+// OldestNumber takes the oldest number of a word that is not kept.
+func (n *Numbers) OldestNumber(oldest, now int64) Change {
+	c := Change{Marks: n.Marks}
+	n.settle(&c, oldest, now)
+	return c
+}

@@ -1,6 +1,13 @@
 package remote
 
-import "encoding/json"
+import (
+	"encoding"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"reflect"
+	"strings"
+)
 
 // The shapes below are those of words.schema.json. No type here has a
 // member for a sign-in, a secret, a key or an environment, and a host
@@ -14,7 +21,7 @@ func (a Array[T]) MarshalJSON() ([]byte, error) {
 	if a == nil {
 		return []byte("[]"), nil
 	}
-	return json.Marshal([]T(a))
+	return jsonv1.Marshal([]T(a))
 }
 
 // Reason is why a request is not served.
@@ -371,3 +378,92 @@ type (
 		KeyDocument *Signed `json:"keyDocument,omitempty"`
 	}
 )
+
+// shape checks that raw has the shape of T.
+func shape[T any](raw jsontext.Value) error {
+	var data T
+	return readData(raw, &data)
+}
+
+// readData reads raw into data and refuses it where a member the schema
+// requires is missing, one is null, repeated or of another type, or two
+// do not go together.
+func readData(raw jsontext.Value, data any) error {
+	if raw == nil || !complete(reflect.TypeOf(data), raw) || json.Unmarshal(raw, data) != nil {
+		return ErrWord
+	}
+	if one, ok := data.(interface{ goesTogether() bool }); ok && !one.goesTogether() {
+		return ErrWord
+	}
+	return nil
+}
+
+// complete says whether raw, a value for the type t, has every member
+// that t does not leave out, and null nowhere in what t names.
+func complete(t reflect.Type, raw jsontext.Value) bool {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if raw.Kind() == 'n' {
+		return false
+	}
+	if t == reflect.TypeFor[jsontext.Value]() || reflect.PointerTo(t).Implements(reflect.TypeFor[encoding.TextUnmarshaler]()) {
+		return true
+	}
+	switch t.Kind() {
+	case reflect.Struct:
+		var members map[string]jsontext.Value
+		if json.Unmarshal(raw, &members) != nil {
+			return false
+		}
+		for field := range t.Fields() {
+			name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
+			value, given := members[name]
+			if !given && options == "" || given && !complete(field.Type, value) {
+				return false
+			}
+		}
+	case reflect.Slice:
+		var values []jsontext.Value
+		if json.Unmarshal(raw, &values) != nil {
+			return false
+		}
+		for _, value := range values {
+			if !complete(t.Elem(), value) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (d ChatWriteData) goesTogether() bool { return (d.Bot == "") != (d.Chat == "") }
+
+func (d CardAnswerData) goesTogether() bool {
+	if d.Action != "accept" {
+		return d.Pick == "" && d.Words == ""
+	}
+	return (d.Pick == "") != (d.Words == "")
+}
+
+func (d ChatGetData) goesTogether() bool { return d.After == nil || d.Before == nil }
+
+func (d SendAnswerData) goesTogether() bool {
+	return (d.Approval.AuthenticatorData == nil) == (d.Approval.ClientDataJSON == nil)
+}
+
+func (d ReceiptData) goesTogether() bool { return d.Outcome != OutcomeRefused || d.Reason != "" }
+
+func (d ResendData) goesTogether() bool {
+	return d.Numbers != nil || d.OldKey != 0 && d.KeyDocument != nil
+}
+
+func (d ChatPageData) goesTogether() bool {
+	for _, item := range d.Items {
+		message := item.ID != "" && item.From != "" && item.At != 0 && item.Text != nil
+		if message == (item.Line == StaysOnHost) {
+			return false
+		}
+	}
+	return true
+}

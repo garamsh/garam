@@ -34,6 +34,11 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **DEV-28.** A sender whose last `at` is more than 5 minutes ahead of its clock counts from the clock again, and seals anew the `kept` envelopes that were not taken, under their numbers, and its last `erase`. After a clock that was a year ahead for one envelope, the next one is taken.
 - **DEV-29.** A key document that has another key under a number the last one had, or a new key with a lower number, is refused with `device`.
 - **DEV-30.** A browser that left is still one that left after a restart, and nothing is sealed to it.
+- **DEV-31.** A head without its ciphertext ends a number only where its form, both devices, their roles, the signature and the list entry hold, its class is `kept` and its `until` is more than 5 minutes past. One that is not over is refused with `not_ended`.
+- **DEV-32.** A word that lacks a member the schema requires, has `null` for one, repeats a name or writes it in other capitals is refused with `word`. A `letter` without `outside` is one.
+- **DEV-33.** The `id` and the receipt of a used number are kept until its envelope ended, and forgotten then. A number that was forgotten is refused with `ended`.
+- **DEV-34.** Where the app stops before what an envelope changed was stored, the same envelope is taken anew, and once.
+- **DEV-35.** Of two checks that both fail, the earlier one of Section 8.4 gives the reason.
 
 ## Approval (APP)
 
@@ -70,6 +75,7 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **HST-20.** An `erase` that does not fit in one word has `all`, with `undelivered` still given.
 - **HST-21.** A thing that is served again is not in the next `erase`.
 - **HST-22.** What has the form of a secret is not in a command or an output that leaves the host.
+- **HST-23.** Client data in another order, with a repeated name or with white space is refused, and so is a signature in the form of the other algorithm.
 
 ## Viewer (VWR)
 

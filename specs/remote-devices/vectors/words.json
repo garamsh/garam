@@ -230,6 +230,165 @@
     "refused": "word"
   },
   {
+    "name": "with a received above the highest integer",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":9007199254740992,\"oldest\":1}",
+    "refused": "word"
+  },
+  {
+    "name": "with an oldest above the highest integer",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":9007199254740992}",
+    "refused": "word"
+  },
+  {
+    "name": "with a repeated member",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"oldest\":2}",
+    "refused": "word"
+  },
+  {
+    "name": "with a repeated member nobody knows",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"new\":1,\"new\":2}",
+    "refused": "word"
+  },
+  {
+    "name": "with a repeated member inside one nobody knows",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"new\":{\"a\":1,\"a\":1}}",
+    "refused": "word"
+  },
+  {
+    "name": "with a member in capitals in place of its own",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"Oldest\":1}",
+    "refused": "word"
+  },
+  {
+    "name": "with a member in capitals beside its own, that nobody knows",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"Oldest\":0}"
+  },
+  {
+    "name": "with half a character",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"new\":\"\\ud83d\"}",
+    "refused": "word"
+  },
+  {
+    "name": "a letter without outside",
+    "word": "{\"word\":\"letter\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"bot\":\"b1\",\"name\":\"Ada\",\"to\":\"b2\",\"text\":\"Hello\"}}",
+    "refused": "word"
+  },
+  {
+    "name": "a letter whose outside is null",
+    "word": "{\"word\":\"letter\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"bot\":\"b1\",\"name\":\"Ada\",\"to\":\"b2\",\"text\":\"Hello\",\"outside\":null}}",
+    "refused": "word"
+  },
+  {
+    "name": "a letter whose outside is in capitals",
+    "word": "{\"word\":\"letter\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"bot\":\"b1\",\"name\":\"Ada\",\"to\":\"b2\",\"text\":\"Hello\",\"Outside\":true}}",
+    "refused": "word"
+  },
+  {
+    "name": "a letter whose outside is a text",
+    "word": "{\"word\":\"letter\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"bot\":\"b1\",\"name\":\"Ada\",\"to\":\"b2\",\"text\":\"Hello\",\"outside\":\"true\"}}",
+    "refused": "word"
+  },
+  {
+    "name": "a word without its data",
+    "word": "{\"word\":\"erased\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1}",
+    "refused": "word"
+  },
+  {
+    "name": "a word whose data is null",
+    "word": "{\"word\":\"erased\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":null}",
+    "refused": "word"
+  },
+  {
+    "name": "a word whose data is a list",
+    "word": "{\"word\":\"erased\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":[]}",
+    "refused": "word"
+  },
+  {
+    "name": "data where the word has none",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{}}",
+    "refused": "word"
+  },
+  {
+    "name": "a receipt that answers nothing",
+    "word": "{\"word\":\"receipt\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"outcome\":\"received\"}}",
+    "refused": "word"
+  },
+  {
+    "name": "a question that answers",
+    "word": "{\"word\":\"view.get\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"answers\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{}}",
+    "refused": "word"
+  },
+  {
+    "name": "a member of a list without what it needs",
+    "word": "{\"word\":\"erase\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"items\":[{\"kind\":\"chat\"}]}}",
+    "refused": "word"
+  },
+  {
+    "name": "a list that is null",
+    "word": "{\"word\":\"erase\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"items\":null}}",
+    "refused": "word"
+  },
+  {
+    "name": "an optional member that is null",
+    "word": "{\"word\":\"view.get\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"after\":null}}",
+    "refused": "word"
+  },
+  {
+    "name": "a refusal without a reason",
+    "word": "{\"word\":\"receipt\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"answers\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"outcome\":\"refused\"}}",
+    "refused": "word"
+  },
+  {
+    "name": "words to a bot and a chat",
+    "word": "{\"word\":\"chat.write\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"bot\":\"b1\",\"chat\":\"c1\",\"text\":\"Hi\",\"writtenAt\":1}}",
+    "refused": "word"
+  },
+  {
+    "name": "words to nobody",
+    "word": "{\"word\":\"chat.write\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"text\":\"Hi\",\"writtenAt\":1}}",
+    "refused": "word"
+  },
+  {
+    "name": "a pick and words",
+    "word": "{\"word\":\"card.answer\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"card\":\"k1\",\"digest\":\"d\",\"action\":\"accept\",\"pick\":\"0\",\"words\":\"No\"}}",
+    "refused": "word"
+  },
+  {
+    "name": "an answer that accepts nothing",
+    "word": "{\"word\":\"card.answer\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"card\":\"k1\",\"digest\":\"d\",\"action\":\"accept\"}}",
+    "refused": "word"
+  },
+  {
+    "name": "a pick that declines",
+    "word": "{\"word\":\"card.answer\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"card\":\"k1\",\"digest\":\"d\",\"action\":\"decline\",\"pick\":\"0\"}}",
+    "refused": "word"
+  },
+  {
+    "name": "a page in both directions",
+    "word": "{\"word\":\"chat.get\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"chat\":\"c1\",\"after\":1,\"before\":2}}",
+    "refused": "word"
+  },
+  {
+    "name": "a question for nothing",
+    "word": "{\"word\":\"resend\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{}}",
+    "refused": "word"
+  },
+  {
+    "name": "an old key without the new document",
+    "word": "{\"word\":\"resend\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"oldKey\":1}}",
+    "refused": "word"
+  },
+  {
+    "name": "a message without its text",
+    "word": "{\"word\":\"chat.page\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"chat\":\"c1\",\"change\":1,\"items\":[{\"place\":1,\"change\":1,\"id\":\"m1\",\"from\":\"owner\",\"at\":1}],\"more\":false}}",
+    "refused": "word"
+  },
+  {
+    "name": "half of a passkey's approval",
+    "word": "{\"word\":\"send.answer\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"card\":\"k1\",\"digest\":\"d\",\"button\":\"allow_once\",\"value\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"approval\":{\"clientDataJSON\":\"e30\",\"signature\":\"AAAA\"}}}",
+    "refused": "word"
+  },
+  {
     "name": "cut",
     "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\"",
     "refused": "word"

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -102,23 +103,18 @@ func said(t *testing.T) []struct {
 	}
 }
 
-var answering = []string{
-	remote.SayReceipt, remote.SayView, remote.SayChatPage, remote.SayMessagePart, remote.SaySteps,
-	remote.SayWorkStopped, remote.SaySendValue, remote.SaySendResult, remote.SayRefused,
-}
-
-func TestWord_Vectors(t *testing.T) {
-	types := map[string]reflect.Type{}
+// written is a word for each of said, as it is sealed.
+func written(t *testing.T) []wordCase {
+	t.Helper()
+	answering := []string{
+		remote.SayReceipt, remote.SayView, remote.SayChatPage, remote.SayMessagePart, remote.SaySteps,
+		remote.SayWorkStopped, remote.SaySendValue, remote.SaySendResult, remote.SayRefused,
+	}
 	var made []wordCase
 	for _, one := range said(t) {
-		if one.data != nil {
-			types[one.name] = reflect.TypeOf(one.data)
-		}
 		var answers *remote.RandomID
-		for _, name := range answering {
-			if name == one.name {
-				answers = ptr(remote.NewRandomID())
-			}
+		if slices.Contains(answering, one.name) {
+			answers = ptr(remote.NewRandomID())
 		}
 		word, err := remote.NewWord(one.name, answers, one.data)
 		require.NoError(t, err)
@@ -127,6 +123,17 @@ func TestWord_Vectors(t *testing.T) {
 		require.NoError(t, err)
 		made = append(made, wordCase{Name: one.name, Word: string(b)})
 	}
+	return made
+}
+
+func TestWord_Vectors(t *testing.T) {
+	types := map[string]reflect.Type{}
+	for _, one := range said(t) {
+		if one.data != nil {
+			types[one.name] = reflect.TypeOf(one.data)
+		}
+	}
+	made := written(t)
 	drawn := remote.NewRandomID()
 	id := `"id":"` + string(must(t, drawn[:])) + `"`
 	taken := func(name, word string) { made = append(made, wordCase{Name: name, Word: word}) }
@@ -143,6 +150,42 @@ func TestWord_Vectors(t *testing.T) {
 	refused("with a negative received", `{"word":"ack",`+id+`,"received":-1,"oldest":1}`, "word")
 	refused("with a fraction", `{"word":"ack",`+id+`,"received":0.5,"oldest":1}`, "word")
 	refused("an array", `[]`, "word")
+	refused("with a received above the highest integer", `{"word":"ack",`+id+`,"received":9007199254740992,"oldest":1}`, "word")
+	refused("with an oldest above the highest integer", `{"word":"ack",`+id+`,"received":0,"oldest":9007199254740992}`, "word")
+	refused("with a repeated member", `{"word":"ack",`+id+`,"received":0,"oldest":1,"oldest":2}`, "word")
+	refused("with a repeated member nobody knows", `{"word":"ack",`+id+`,"received":0,"oldest":1,"new":1,"new":2}`, "word")
+	refused("with a repeated member inside one nobody knows", `{"word":"ack",`+id+`,"received":0,"oldest":1,"new":{"a":1,"a":1}}`, "word")
+	refused("with a member in capitals in place of its own", `{"word":"ack",`+id+`,"received":0,"Oldest":1}`, "word")
+	taken("with a member in capitals beside its own, that nobody knows", `{"word":"ack",`+id+`,"received":0,"oldest":1,"Oldest":0}`)
+	refused("with half a character", `{"word":"ack",`+id+`,"received":0,"oldest":1,"new":"\ud83d"}`, "word")
+	data := func(name, word, answers, data string) {
+		refused(name, `{"word":"`+word+`",`+id+answers+`,"received":0,"oldest":1`+data+`}`, "word")
+	}
+	answer := `,"answers":"` + string(must(t, drawn[:])) + `"`
+	data("a letter without outside", "letter", "", `,"data":{"bot":"b1","name":"Ada","to":"b2","text":"Hello"}`)
+	data("a letter whose outside is null", "letter", "", `,"data":{"bot":"b1","name":"Ada","to":"b2","text":"Hello","outside":null}`)
+	data("a letter whose outside is in capitals", "letter", "", `,"data":{"bot":"b1","name":"Ada","to":"b2","text":"Hello","Outside":true}`)
+	data("a letter whose outside is a text", "letter", "", `,"data":{"bot":"b1","name":"Ada","to":"b2","text":"Hello","outside":"true"}`)
+	data("a word without its data", "erased", "", "")
+	data("a word whose data is null", "erased", "", `,"data":null`)
+	data("a word whose data is a list", "erased", "", `,"data":[]`)
+	data("data where the word has none", "ack", "", `,"data":{}`)
+	data("a receipt that answers nothing", "receipt", "", `,"data":{"outcome":"received"}`)
+	data("a question that answers", "view.get", answer, `,"data":{}`)
+	data("a member of a list without what it needs", "erase", "", `,"data":{"items":[{"kind":"chat"}]}`)
+	data("a list that is null", "erase", "", `,"data":{"items":null}`)
+	data("an optional member that is null", "view.get", "", `,"data":{"after":null}`)
+	data("a refusal without a reason", "receipt", answer, `,"data":{"outcome":"refused"}`)
+	data("words to a bot and a chat", "chat.write", "", `,"data":{"bot":"b1","chat":"c1","text":"Hi","writtenAt":1}`)
+	data("words to nobody", "chat.write", "", `,"data":{"text":"Hi","writtenAt":1}`)
+	data("a pick and words", "card.answer", "", `,"data":{"card":"k1","digest":"d","action":"accept","pick":"0","words":"No"}`)
+	data("an answer that accepts nothing", "card.answer", "", `,"data":{"card":"k1","digest":"d","action":"accept"}`)
+	data("a pick that declines", "card.answer", "", `,"data":{"card":"k1","digest":"d","action":"decline","pick":"0"}`)
+	data("a page in both directions", "chat.get", "", `,"data":{"chat":"c1","after":1,"before":2}`)
+	data("a question for nothing", "resend", "", `,"data":{}`)
+	data("an old key without the new document", "resend", "", `,"data":{"oldKey":1}`)
+	data("a message without its text", "chat.page", "", `,"data":{"chat":"c1","change":1,"items":[{"place":1,"change":1,"id":"m1","from":"owner","at":1}],"more":false}`)
+	data("half of a passkey's approval", "send.answer", "", `,"data":{"card":"k1","digest":"d","button":"allow_once","value":"`+strings.Repeat("A", 43)+`","approval":{"clientDataJSON":"e30","signature":"AAAA"}}`)
 	refused("cut", `{"word":"ack",`+id, "word")
 
 	c := newCast(t, 16)
@@ -151,14 +194,10 @@ func TestWord_Vectors(t *testing.T) {
 		t.Run(tc.Name, func(t *testing.T) {
 			// The one pair that may say this word in this class.
 			var got remote.Word
-			var err error
 			for _, pair := range [][2]actor{{c.browser, c.pc}, {c.pc, c.browser}, {c.pc, c.laptop}} {
 				for _, class := range []remote.Class{remote.ClassKept, remote.ClassLive, remote.ClassLatest} {
-					r := remote.Recipient{Account: account, Self: pair[1].id(), List: l, Key: keyOf(pair[1]), Highest: noneTaken}
-					e, sealErr := remote.Seal(head(pair[0], pair[1], l, class), []byte(tc.Word), pair[1].receiving.PublicKey().Bytes(), pair[0].identity)
-					require.NoError(t, sealErr)
-					var word remote.Word
-					if _, word, err = r.Open(e, now); err == nil {
+					word, err := sayTo(t, l, pair[0], pair[1], class, tc.Word)
+					if err == nil {
 						got = word
 					} else if tc.Refused != "" {
 						requireRefused(t, tc.Refused, err)
@@ -177,7 +216,7 @@ func TestWord_Vectors(t *testing.T) {
 			}
 			require.JSONEq(t, tc.Word, string(again))
 			if got.Data == nil {
-				require.ErrorIs(t, got.Read(&struct{}{}), remote.ErrWord)
+				require.ErrorIs(t, got.Read(&remote.ErasedData{}), remote.ErrWord)
 				return
 			}
 			// The Go type keeps every member.

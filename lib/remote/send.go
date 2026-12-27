@@ -7,13 +7,17 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
-	"encoding/json"
+	"encoding/json/v2"
 	"time"
 )
 
 // SendValueLasts is how long a host's value for a send is taken, by the
 // host's own clock.
 const SendValueLasts = 2 * time.Minute
+
+// BrowserSends is how many approvals a host takes from one browser in
+// any 24 hours.
+const BrowserSends = 20
 
 // The buttons of a send that a viewer has.
 const (
@@ -58,6 +62,12 @@ func (a SendApproval) Challenge() (Hash, error) {
 
 // Check refuses an approval that is not by the approval key of device
 // for exactly a.
+//
+// The caller marks a.Value as spent before it calls Check, and so spends
+// it whatever Check answers. It is also the caller that draws the value
+// for one card and one device, refuses it after SendValueLasts, and
+// counts the approvals of a browser, of which it takes BrowserSends in
+// any 24 hours, across restarts.
 func (a SendApproval) Check(device Device, given Approved) error {
 	a.V = Version
 	document, err := Encode(a)
@@ -80,15 +90,16 @@ func (a SendApproval) Check(device Device, given Approved) error {
 // checkAssertion checks a WebAuthn assertion over challenge.
 func (k *ApprovalKey) checkAssertion(challenge Hash, given Approved) error {
 	var client struct {
-		Type        string `json:"type"`
-		Challenge   string `json:"challenge"`
-		Origin      string `json:"origin"`
-		CrossOrigin bool   `json:"crossOrigin"`
+		CrossOrigin bool `json:"crossOrigin"`
 	}
-	if json.Unmarshal(given.ClientDataJSON, &client) != nil {
+	// WebAuthn fixes the order of the first members, and that they are
+	// written so. A name that is repeated is refused.
+	start := `{"type":"webauthn.get","challenge":"` + challenge.String() + `","origin":` + string(appendString(nil, k.Origin))
+	rest, ok := bytes.CutPrefix(given.ClientDataJSON, []byte(start))
+	if !ok || !bytes.HasPrefix(rest, []byte(",")) && !bytes.HasPrefix(rest, []byte("}")) {
 		return ErrApproval
 	}
-	if client.Type != "webauthn.get" || client.Challenge != challenge.String() || client.Origin != k.Origin || client.CrossOrigin {
+	if json.Unmarshal(given.ClientDataJSON, &client) != nil || client.CrossOrigin {
 		return ErrApproval
 	}
 	const present, verified = 0x01, 0x04

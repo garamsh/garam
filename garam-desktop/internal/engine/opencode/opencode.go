@@ -85,8 +85,29 @@ func ask(ctx context.Context, home string, question []string) (string, error) {
 	} {
 		cmd.Env = append(cmd.Env, name+"="+filepath.Join(home, folder))
 	}
-	endWhole(cmd)
+	out := &answer{}
+	cmd.Stdout = out
+	defer endWhole(cmd)()
 	cmd.WaitDelay = time.Second
-	out, err := cmd.Output()
-	return string(out), err
+	err := cmd.Run()
+	// It ended well, and something it started holds its output still.
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil
+	}
+	return out.String(), err
+}
+
+// maxAnswer bounds what is read of opencode's answer.
+const maxAnswer = 1 << 20
+
+var errLong = errorx.New(errorx.KindResourceExhausted, "opencode's answer is too long")
+
+// answer is opencode's output, which refuses what is past maxAnswer.
+type answer struct{ strings.Builder }
+
+func (a *answer) Write(p []byte) (int, error) {
+	if a.Len()+len(p) > maxAnswer {
+		return 0, errLong
+	}
+	return a.Builder.Write(p)
 }

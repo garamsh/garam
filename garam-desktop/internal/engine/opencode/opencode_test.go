@@ -3,9 +3,14 @@
 package opencode_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -72,6 +77,31 @@ func TestList_GivesOpencodeNoKeyAndNothingOfThePersons(t *testing.T) {
 
 func TestList_IsAnErrorWhereOpencodeNamesNone(t *testing.T) {
 	install(t, "exit 1")
+
+	ids, err := opencode.Models{}.List(t.Context())
+
+	assert.Error(t, err)
+	assert.Empty(t, ids)
+}
+
+func TestList_EndsWhatOpencodeLeftRunning(t *testing.T) {
+	left := filepath.Join(t.TempDir(), "left")
+	install(t, "sleep 300 & echo $! > '"+left+"'; echo opencode/one-free")
+
+	ids, err := opencode.Models{}.List(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"opencode/one-free"}, ids)
+	raw, err := os.ReadFile(left)
+	require.NoError(t, err)
+	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	assert.Eventually(t, func() bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) }, 5*time.Second, 10*time.Millisecond)
+}
+
+func TestList_ReadsNoEndlessAnswer(t *testing.T) {
+	install(t, "echo opencode/one-free; yes")
 
 	ids, err := opencode.Models{}.List(t.Context())
 

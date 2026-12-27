@@ -106,20 +106,21 @@ variable.
   the bots of a stopped slice again. Stopping the daemon alone ends
   them through the lease below.
 
-**Decided, not built: the bots run under a limit**
-([ADR-0469](./adr/0469-the-pcs-bots-run-under-a-memory-and-cpu-limit-that-their-user-manager-holds-and-a-build-is-ended-first.md)).
+**Decided, not built: the bots run under limits**
+([ADR-0469](./adr/0469-a-bots-conversation-and-its-commands-are-limited-apart-each-command-in-a-group-of-its-own-that-is-ended-first.md)).
 
-- The daemon sets on the user manager, with no root, what all bots
-  together and one bot may use of memory and CPU: by default half the
-  PC's memory for all and half of that for one, at least 4 GiB. The
-  owner changes the number in Settings › This PC.
-- A bot's unit holds everything it started. Where the system delegates
-  no memory controller, or a runner is no unit, bots run unbounded and
-  Settings says so.
-- Short of memory, the kernel ends a command of a bot first, then the
-  engine, and never the daemon or the app before them. The bot is told
-  by the command's output, and the person by a line in the chat.
-- Large builds wait for no queue.
+- A bot's unit is delegated. The runner keeps the engine in a group for
+  the conversation and moves each command the engine starts, inside the
+  sandbox or not, into a group of its own before it runs.
+- The groups have ceilings on memory and CPU; all bots together have
+  half the PC's memory by default, which the owner changes in Settings ›
+  This PC, and may be put under a slice the owner names.
+- The daemon alone has a new command wait while memory is short.
+- Short of memory, the kernel ends a command first, then a
+  conversation, and not the daemon or the app before them. The bot and
+  the person are told.
+- Where the system delegates no memory controller, or a runner is no
+  unit, bots run unbounded and Settings says so.
 
 ## What the runner keeps closed
 
@@ -983,7 +984,7 @@ seen, and no account is used.
 
 ## Decisions this rests on
 
-- [ADR-0469](./adr/0469-the-pcs-bots-run-under-a-memory-and-cpu-limit-that-their-user-manager-holds-and-a-build-is-ended-first.md)
+- [ADR-0469](./adr/0469-a-bots-conversation-and-its-commands-are-limited-apart-each-command-in-a-group-of-its-own-that-is-ended-first.md)
   — the limit on what bots use
 - [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — the design above

@@ -3351,8 +3351,8 @@ ADRs:
   — the browser's form of `specs/remote-devices/` is the package
   `lib/remote-ts/`, which holds the viewer's part alone, loads no
   library and runs every vector a viewer can be given; accepted
-- [0469](./adr/0469-the-pcs-bots-run-under-a-memory-and-cpu-limit-that-their-user-manager-holds-and-a-build-is-ended-first.md)
-  — the PC's bots run under a memory and CPU limit that the user manager
-  holds, set from the PC's size and by the owner; short of memory a bot's
-  command is ended before its engine, and no large build waits in a
-  queue; accepted, not built
+- [0469](./adr/0469-a-bots-conversation-and-its-commands-are-limited-apart-each-command-in-a-group-of-its-own-that-is-ended-first.md)
+  — on a PC, a bot's conversation and each command of its engine have
+  limits of their own on memory and CPU, held by the user manager; a new
+  command waits for room, and short of memory a command is ended first;
+  accepted, not built

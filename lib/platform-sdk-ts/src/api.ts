@@ -12123,6 +12123,8 @@ export interface components {
              */
             now: string;
             list?: components["schemas"]["RemoteList"];
+            /** @description The device the caller's session has claimed, as the paths under `/v1/me/remote/devices/{device}` name it. Absent where it has claimed none. A session is one device, so a page that holds no keys for this one signs out before it is approved again. */
+            device?: string;
         };
         /** @description The first entry of a new list. */
         RemoteListBegin: {

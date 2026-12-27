@@ -26747,6 +26747,13 @@ components:
             garam's time.
         list:
           $ref: '#/components/schemas/RemoteList'
+        device:
+          type: string
+          description: >-
+            The device the caller's session has claimed, as the paths under
+            `/v1/me/remote/devices/{device}` name it. Absent where it has
+            claimed none. A session is one device, so a page that holds no
+            keys for this one signs out before it is approved again.
     RemoteListBegin:
       type: object
       description: >-

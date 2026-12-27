@@ -11300,6 +11300,9 @@ type RemoteState struct {
 	// Account What the documents name the account by. It is the same for every device of the person.
 	Account string `json:"account"`
 
+	// Device The device the caller's session has claimed, as the paths under `/v1/me/remote/devices/{device}` name it. Absent where it has claimed none. A session is one device, so a page that holds no keys for this one signs out before it is approved again.
+	Device *string `json:"device,omitempty"`
+
 	// List Where the account's list of devices stands.
 	List *RemoteList `json:"list,omitempty"`
 

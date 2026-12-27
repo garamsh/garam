@@ -607,8 +607,8 @@ Future<void> _showClosing(
       AccountDeletion(
         nickname: '샘',
         offered: true,
-        // As the drawing dates it.
-        dueAt: held ? DateTime(2027, 1, 1) : DateTime(2027, 1, 4, 12),
+        // Held once its day is past; otherwise as the drawing dates it.
+        dueAt: held ? DateTime(2026, 12, 20) : DateTime(2027, 1, 4, 12),
         handOver: held ? const [_miru] : const [],
       ),
     ),

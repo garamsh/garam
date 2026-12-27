@@ -44,7 +44,8 @@ class FakeSession with ChangeNotifier implements DeletionPort {
   /// How the account stands.
   AccountDeletion account;
 
-  /// Set, [deletion] answers nothing until it is completed.
+  /// Set, neither [deletion] nor what sends a request is answered until
+  /// it is completed.
   Completer<void>? held;
 
   /// Set, [deletion] is refused with it.
@@ -55,6 +56,12 @@ class FakeSession with ChangeNotifier implements DeletionPort {
 
   /// Whether the person is in an organization.
   bool member = false;
+
+  /// Whether the last sign-in with a provider came with the age.
+  bool? aged;
+
+  /// The password the last mailed code was used with.
+  String? used;
 
   /// What was asked, so a test reads it; each says [demoMarker].
   final asked = <String>[];
@@ -80,6 +87,7 @@ class FakeSession with ChangeNotifier implements DeletionPort {
   @override
   Future<MailedCode> mailCode(String email) async {
     asked.add('$demoMarker mail a code to $email');
+    await held?.future;
     if (refusal case final why?) throw SignInRefused(why);
     return _DemoCode(this);
   }
@@ -87,6 +95,7 @@ class FakeSession with ChangeNotifier implements DeletionPort {
   @override
   Future<NewAccount?> signInWith(SignInWith way, {bool aged = false}) async {
     asked.add('$demoMarker sign in with ${way.name}');
+    this.aged = aged;
     if (unmade case final name?) return _DemoAccount(this, name);
     _open();
     return null;
@@ -180,6 +189,8 @@ class _DemoCode implements MailedCode {
     String? name,
     bool separate = false,
   }) async {
+    _session.used = password;
+    await _session.held?.future;
     final doing = name == null ? 'replacing' : 'naming';
     _session.asked.add(
       '$demoMarker use code $code $doing${separate ? ' separately' : ''}',

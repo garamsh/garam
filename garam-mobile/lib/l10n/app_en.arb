@@ -239,5 +239,7 @@
   "notErasedYet": "Not erased yet because of:",
   "keepFirst": "Keep the account, hand these over or delete them, then ask again.",
   "keepAccount": "Keep account",
-  "otherAccount": "That is not the account you are using."
+  "otherAccount": "That is not the account you are using.",
+  "maybeMade": "No answer came. Your account may have been made, so try signing in.",
+  "addedRecently": "This email can reset the password seven days after it was added. Sign in with your username and password."
 }

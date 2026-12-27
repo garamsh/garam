@@ -27,6 +27,7 @@ class FormInput extends StatefulWidget {
     this.height = FormMeasures.fieldHeight,
     this.noteTop = FormMeasures.noteTop,
     this.text = FormMeasures.input,
+    this.locked = false,
   });
 
   final String label;
@@ -47,6 +48,9 @@ class FormInput extends StatefulWidget {
   final double height;
   final double noteTop;
   final TextSpec text;
+
+  /// Takes no typing, while what is in it is being sent.
+  final bool locked;
 
   @override
   State<FormInput> createState() => _FormInputState();
@@ -119,6 +123,7 @@ class _FormInputState extends State<FormInput> {
                       },
                       child: TextField(
                         controller: widget.controller,
+                        readOnly: widget.locked,
                         autofillHints: widget.hints,
                         keyboardType: widget.keyboard,
                         textInputAction: widget.action,

@@ -134,8 +134,13 @@ class _CodeScreenState extends State<CodeScreen> {
     });
   }
 
+  /// What was sent cannot be taken back, so no way out is open until it
+  /// is answered.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_busy, child: _page(context));
+
+  Widget _page(BuildContext context) {
     final words = Words.of(context);
     final palette = paletteOf(context);
     final sent = Padding(
@@ -203,7 +208,10 @@ class _CodeScreenState extends State<CodeScreen> {
               _sending ? words.sendingCode : words.sendCodeAgain,
               _sendAgain,
             ),
-            _link(words.otherEmail, () => Navigator.of(context).pop()),
+            _link(
+              words.otherEmail,
+              _busy ? null : () => Navigator.of(context).pop(),
+            ),
           ],
         ),
       ],
@@ -231,6 +239,7 @@ class _CodeScreenState extends State<CodeScreen> {
       const SizedBox(height: CodeMeasures.secondTop),
       WideButton(
         label: words.cancel,
+        busy: _busy,
         onPressed: () =>
             Navigator.of(context).popUntil((route) => route.isFirst),
       ),
@@ -295,9 +304,10 @@ class _CodeScreenState extends State<CodeScreen> {
     );
   }
 
-  Widget _link(String label, VoidCallback onPressed) => Semantics(
+  Widget _link(String label, VoidCallback? onPressed) => Semantics(
     container: true,
     button: true,
+    enabled: onPressed != null,
     child: InkWell(
       onTap: onPressed,
       child: ConstrainedBox(

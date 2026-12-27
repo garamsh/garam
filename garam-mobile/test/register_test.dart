@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/auth/code_screen.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/auth/tick_row.dart';
+import 'package:garam_mobile/design/back_arrow.dart';
 
 import '../demo/fake_session.dart';
 import 'pumped_app.dart';
@@ -136,4 +140,92 @@ void main() {
     expect(find.textContaining('iPhone이나 웹에서'), findsOneWidget);
     expect(find.text('Google 계정으로 로그인'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('no way out is open while a password is being changed', (
+    tester,
+  ) async {
+    final session = FakeSession(signedIn: false, email: true)
+      ..codeRefusal = SignInRefusal.accountExists;
+    await openRegister(tester, session);
+    await type(tester, ['sam@example.com', 'a password long enough', 'Sam']);
+    await tickBoth(tester);
+    await create(tester);
+    await tester.enterText(find.byType(TextField), '12345678');
+    await press(tester, find.text('확인'));
+    session.held = Completer<void>();
+    await press(tester, find.text('비밀번호 바꾸고 로그인'));
+
+    await press(tester, find.text('취소'));
+    await press(tester, find.byType(BackArrow));
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(CodeScreen), findsOneWidget);
+    session.held!.complete();
+  });
+
+  testWidgets('another address is not offered while the code is used', (
+    tester,
+  ) async {
+    final session = FakeSession(signedIn: false, email: true);
+    await openRegister(tester, session);
+    await type(tester, ['sam@example.com', 'a password long enough', 'Sam']);
+    await tickBoth(tester);
+    await create(tester);
+    await tester.enterText(find.byType(TextField), '12345678');
+    session.held = Completer<void>();
+    await press(tester, find.text('확인'));
+
+    await press(tester, find.text('다른 이메일 쓰기'));
+
+    expect(find.byType(CodeScreen), findsOneWidget);
+    session.held!.complete();
+  });
+
+  testWidgets('what is being sent cannot be changed', (tester) async {
+    final session = FakeSession(signedIn: false, email: true)
+      ..held = Completer<void>();
+    await openRegister(tester, session);
+    await type(tester, ['sam@example.com', 'a password long enough', 'Sam']);
+    await tickBoth(tester);
+    await create(tester);
+
+    await type(tester, ['eve@example.com', 'another password entirely', 'E']);
+    await tickBoth(tester);
+
+    for (final field in tester.widgetList<TextField>(find.byType(TextField))) {
+      expect(field.controller!.text, isNot(anyOf('E', 'eve@example.com')));
+    }
+    for (final row in tester.widgetList<TickRow>(find.byType(TickRow))) {
+      expect(row.checked, isTrue);
+    }
+
+    // What fills a field by itself does not ask whether it may.
+    for (final field in tester.widgetList<TextField>(find.byType(TextField))) {
+      field.controller!.text = 'filled in while waiting';
+    }
+
+    session.held!.complete();
+    session.held = null;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField), '12345678');
+    await press(tester, find.text('확인'));
+
+    expect(session.used, 'a password long enough');
+  });
+
+  testWidgets('one box alone sends no age with a provider', (tester) async {
+    final session = FakeSession(signedIn: false);
+    await openRegister(tester, session);
+    final box = find.byType(TickRow).first;
+    await tester.ensureVisible(box);
+    await tester.tapAt(tester.getTopLeft(box) + const Offset(10, 10));
+    await tester.pump();
+
+    await press(tester, find.text('Google 계정으로 계속하기'));
+
+    expect(session.aged, isFalse);
+  });
 }

@@ -33,6 +33,11 @@ func (s *service) Call(ctx context.Context, id string, call Call) (Answer, error
 	return answer, err
 }
 
+// WithToken implements Service.
+func (s *service) WithToken(ctx context.Context, id string, call func(Token) error) error {
+	return s.withToken(ctx, id, func(_ Connector, token Token) error { return call(token) })
+}
+
 // withToken makes call with the connector id and its token, read from
 // the keyring now. Where its server refuses the token of a provider's
 // connector, the token is refreshed and call made once again.

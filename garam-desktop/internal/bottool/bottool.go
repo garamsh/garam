@@ -130,6 +130,7 @@ type service struct {
 	board        Board
 	coworks      Coworks
 	connectors   Connectors
+	github       GitHubWaits
 	secrets      Secrets
 	// restricted says whether a bot is served the messaging tools alone.
 	restricted Restricted

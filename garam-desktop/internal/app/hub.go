@@ -31,6 +31,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/errand"
 	erranddaemon "github.com/garamsh/garam/garam-desktop/internal/errand/daemon"
 	errandsqlite "github.com/garamsh/garam/garam-desktop/internal/errand/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/githubwait"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
 	materialsqlite "github.com/garamsh/garam/garam-desktop/internal/material/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -69,6 +70,8 @@ type Hub struct {
 	Messages     message.Service
 	// WakeBarrier says why a bot can neither wake nor be woken.
 	WakeBarrier WakeBarrier
+	// GitHubWaits ends bots' waits for GitHub while the app runs it.
+	GitHubWaits *githubwait.Service
 	Automations automation.Service
 	Documents   document.Service
 	// Tasks are the personal Cowork's (ADR-0377 decision 18), nil on a
@@ -448,6 +451,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		toolOptions = append(toolOptions, bottool.WithAppConnections(appConnections{binder: apps}))
 	}
 	restricted := registeredBots{registered}.Registered
+	awaited := githubwait.New(messages, connected, func(ctx context.Context, bot, id string) (bool, error) {
+		answer, err := permissions.Check(ctx, bot, permission.ActionToolCall, id, permission.About{})
+		return answer == permission.AnswerAllow, err
+	}, githubwait.API, parts.Now)
+	toolOptions = append(toolOptions, bottool.WithGitHubWaits(awaited))
 	board := boardOf(platform2, registered)
 	coworks := bottool.Coworks{
 		Organization: coworkOf(platform2, registered), OrganizationTasks: botTasksOf(platform2, registered),
@@ -518,6 +526,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Permissions:      permissions,
 		Messages:         gated,
 		WakeBarrier:      wakeBarrier,
+		GitHubWaits:      awaited,
 		Registered:       registered,
 		Applications:     applications,
 		Access:           access,

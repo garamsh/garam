@@ -1030,8 +1030,19 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     one step deeper in the chain of the turn that made it, and it counts
     in the bot's 60 an hour. A registered bot is not served the tools,
     a bot that garam does not wake is refused one, as is a turn that
-    read outside content. Waits for a pull request or a CI run are not
-    built.
+    read outside content.
+  - The same tool waits for a GitHub pull request, until it is closed,
+    merged or made or unmade a draft, or for the check runs of a
+    commit, branch or tag, until every one has finished; the deadline
+    is 7 days unless it says. `internal/githubwait` asks GitHub's REST
+    API with the sign-in the GitHub connector keeps, only for a bot
+    given that connector, checked before each request, at most once a
+    minute for a wait and with the last `ETag`, and follows no
+    redirect. It keeps of an answer the state alone, and the wake names
+    what the bot itself named. A wait also ends, and says so, once the
+    bot is no longer given the connector or the thing cannot be read.
+    Nothing is asked while the stop switch is on. A commit with more
+    than 100 check runs is not watched.
   - The wake is a chat in the owner's chat with the bot that carries
     how many messages and task changes came and from whom, a turn of
     that conversation and not the owner's word: the turn and a later

@@ -131,8 +131,8 @@ export const ko: Record<Word, string> = {
   "transcript.automationOnLogin":
     "봇이 이제 로그인으로 돌아 자동화를 멈췄습니다",
   "transcript.woke": "{names}의 {what}를 보고 시작했습니다",
-  "transcript.woke.wait": "기다리던 시간이 되어 시작했습니다",
-  "transcript.woke.andWait": "{seen} (기다리던 시간도 되었습니다)",
+  "transcript.woke.wait": "기다림이 끝나 시작했습니다",
+  "transcript.woke.andWait": "{seen} (기다림도 끝났습니다)",
   "transcript.woke.meeting": "{title} 회의가 시작해 시작했습니다",
   "transcript.woke.message": "메시지 1개",
   "transcript.woke.messages": "메시지 {count}개",

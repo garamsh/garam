@@ -81,7 +81,7 @@ with the texts in ASCII.
 
 ECDSA is P-256 with SHA-256 [FIPS186-5] over the input. What was signed for one purpose is therefore refused for another. The version in the text is the version of the format, and changes with the member `v`.
 
-A **signed document** travels as a JSON object with two members, `document` (the document's bytes) and `signature`, both as text by Section 3.2. This outer object is not itself signed, and its form is free.
+A **signed document** travels as a JSON object with two members, `document` (the document's bytes) and `signature`, both as text by Section 3.2. This outer object is not itself signed, and its form is free: a device that reads one MUST pass over a member it does not know. The `keyDocument` of a device object ([Section 4.2](#42-the-device-object)) is part of a document, so Section 3.1 holds for its two members.
 
 ### 3.4 Versions
 
@@ -327,7 +327,7 @@ The plaintext is the length of the word in bytes, as 4 bytes big-endian, the wor
 2. Seal the plaintext to the recipient's key in base mode, as one message, with empty `aad`. This gives `enc` and the ciphertext.
 3. Put `enc` and `ciphertextHash` into the head and sign it with the identity key.
 
-An envelope travels as an object of `head` and `signature` (a signed document's two members, `head` in place of `document`) and `ciphertext`, all as text by Section 3.2.
+An envelope travels as an object of `head` and `signature` (a signed document's two members, `head` in place of `document`) and `ciphertext`, all as text by Section 3.2. The form of this object is free too, and a device that reads one MUST pass over a member it does not know.
 
 ### 8.4 Opening
 
@@ -421,6 +421,7 @@ A word is a JSON object, UTF-8 encoded. It need not have the form of Section 3.1
 
 - A member that is not known is passed over, at any depth.
 - An object in which a name is repeated, at any depth and known or not, refuses the word with `word`. So does text that is not well-formed Unicode.
+- Objects and lists stand in one another at most 10,000 deep, the word itself counted. A word that goes deeper, in a member that is not known too, is refused with `word`. So is one with a byte order mark before it.
 - Names are compared as they are written. `Outside` is not `outside`.
 - A member that the schema requires and that is missing, a member it names that is `null` or of another type, and members that do not go together by it refuse the word with `word`. Nothing is taken as a value that was left out.
 - An `id` that could be read is used for the receipt also where the word is refused.
@@ -506,6 +507,7 @@ A device MUST read a reason it does not know as `unavailable`.
 - At most 50 entries and 50 works are given, with `entriesTotal` and `worksTotal`.
 - A **space** has a `kind`, `personal` for the owner's own or `organization`, and for an organization its `name`. A personal one has no `name`: anyone can name an organization as they like, so a viewer tells the two apart by the kind and says the personal one in words of its own. One without a kind, an organization without a name and a personal one with a name are refused with `word`. A kind the viewer does not know is read as a space that is not known, and its name MUST NOT be shown.
 - An entry's `sender` has the name of the person who sent the task, the comment or the meeting that waits. The host leaves it out where no person sent it or it does not know who did. It MUST NOT put an address or an identifier of the person there.
+- A name in a word, of a bot, a space, a sender or the recipient of a send, may hold characters that turn the direction of a text. They are no reason to refuse the word. A viewer MUST show each such name set apart from what stands beside it, so that it turns nothing but itself, and no character of the name may end that.
 - `view.open` says that the list is on the screen. `chat.open` says so of a chat. Each is said again every 30 seconds, and holds for 60 seconds. While one holds, the host sends changes, gathered for half a second.
 - A chat's items have a `place`, in the order they are shown, and a `change` that rises over the chat with each change of an item. `chat.get` asks for items with a higher `change` than `after`, lowest first, or for those before the place `before`, latest first. A page has at most 50 items and `more` where there are further ones. `gone` names items that were deleted.
 - A page holds as many items as fit in one word, and at least one. A text of more than 16,384 bytes of UTF-8, or one that does not fit, is cut at a character, and its item has `textBytes`, the size of the whole. `message.get` reads on from the byte `from`.
@@ -525,6 +527,7 @@ A message a bot wants to send is approved for the moment, once.
 
 1. The viewer asks `send.open` for the card. The host answers `send.value` with the recipient, the whole text, the digest and a value of 32 random bytes, which it keeps in memory for this card and this device for 2 minutes of its own clock.
 2. The person reads it and presses a button: `allow_once` or `reject_once`. A viewer that cannot show the whole of it offers no button. A text too long for one word is not approved from a viewer: the answer is `answer_on_host`. `recipientSpace` is the space the recipient is in, so that the person sees where the message goes. A host that does not know it leaves it out and MUST NOT guess. A viewer then says that it is not known, and MUST NOT show it as the owner's own. The digest covers the space, so that a changed one is refused.
+   The viewer signs for what this one `send.value` said, as it was shown, and for no button that its `buttons` does not name.
 3. The approval key signs the **send approval**, a document of `account`, `button`, `card`, `device` (the viewer's ID), `digest`, `host` (the host's ID), `v` and `value`.
 4. The host builds that document from its own rows and checks the signature over it. It marks the value as spent before it checks anything, so that one is tried once whatever comes of it, and does what its own row says.
 

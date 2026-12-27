@@ -156,6 +156,54 @@ test("copies a page from its row and opens the copy", async () => {
   expect(await screen.findByText("Ship it.")).toBeTruthy();
 });
 
+test("a copy of the open page holds what was just typed", async () => {
+  const space = fakeCowork([
+    coworkNode("Monday", NodeType.NodePage, { body: "Agenda" }),
+  ]);
+  show(space)({ id: "n-Monday" });
+  await screen.findByText("Agenda");
+  const line = screen.getAllByRole("textbox", { name: "Text" }).at(-1)!;
+  line.textContent = "Agenda and notes";
+  fireEvent.input(line);
+  // A copy of the open page is asked for by its keys, Ctrl+Alt+D.
+  fireEvent.keyDown(document.body, {
+    key: "d",
+    code: "KeyD",
+    ctrlKey: true,
+    altKey: true,
+  });
+
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: "Title" }).textContent).toBe(
+      "Monday (copy)",
+    ),
+  );
+  expect(await screen.findByText("Agenda and notes")).toBeTruthy();
+});
+
+test("a page saved as a template holds what was just typed", async () => {
+  const space = fakeCowork([
+    coworkNode("Monday", NodeType.NodePage, { body: "Agenda" }),
+  ]);
+  const save = vi.spyOn(space.pages, "saveTemplate");
+  const change = vi.spyOn(space.pages, "change");
+  show(space)({ id: "n-Monday" });
+  await screen.findByText("Agenda");
+  const line = screen.getAllByRole("textbox", { name: "Text" }).at(-1)!;
+  line.textContent = "Agenda and notes";
+  fireEvent.input(line);
+  await more();
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: /Save as template/ }),
+  );
+
+  expect(await screen.findByText("Saved as a template")).toBeTruthy();
+  expect(change).toHaveBeenCalled();
+  expect(change.mock.invocationCallOrder[0]).toBeLessThan(
+    save.mock.invocationCallOrder[0],
+  );
+});
+
 test("opens on the pages changed last, its column holding the pages alone", async () => {
   show(sample());
 

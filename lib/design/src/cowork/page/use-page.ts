@@ -66,9 +66,10 @@ interface Session {
   // The writing that goes on now, and the try to write again.
   running: Promise<void> | null;
   trying: Promise<void> | null;
-  // Typing waits for `quiet`, since `since` at the longest; while
-  // `hurry` all that is written goes at once.
+  // Typing waits for the pause `quiet`, and for `cap` since `since` at
+  // the longest; while `hurry` what is written next goes at once.
   quiet?: ReturnType<typeof setTimeout>;
+  cap?: ReturnType<typeof setTimeout>;
   since?: number;
   hurry: boolean;
   // Someone else has their caret in the page.
@@ -368,7 +369,8 @@ export function lose(port: CoworkPort, id: string) {
 // Nothing of the session waits for a pause any more.
 const settled = (s: Session) => {
   clearTimeout(s.quiet);
-  s.quiet = s.since = undefined;
+  clearTimeout(s.cap);
+  s.quiet = s.cap = s.since = undefined;
 };
 
 // Ends an opening: nothing of it is written or counted as unwritten.
@@ -435,6 +437,10 @@ export async function noteAll(port: CoworkPort): Promise<boolean> {
   await Promise.all(owing.map((s) => note(port, s)));
   return owing.every((s) => s.kept === "kept" && !s.held && !s.gone);
 }
+
+// Whether the element is a line of a page, or within one.
+const inLine = (of: EventTarget | null) =>
+  of instanceof Element && !!of.closest('[contenteditable="true"]');
 
 // How long leaving a page, or closing the app, waits for its last write.
 const LEAVE_WAIT = 3000;
@@ -552,6 +558,7 @@ export function usePage(port: CoworkPort, id: string) {
         const sent = s.latest;
         s.pending = null;
         s.out = change;
+        s.hurry = false;
         say(s, "waiting");
         const slow = setTimeout(() => say(s, "saving"), SAVING_AFTER);
         void note(port, s);
@@ -609,14 +616,26 @@ export function usePage(port: CoworkPort, id: string) {
   const heard = useCallback(
     (s: Session, next: Page) => {
       if (ses.current !== s) return;
-      // The person's own writing is ahead of what the server says until
-      // it has been kept.
-      if (unkept(s)) {
-        s.missed = true;
-        return;
-      }
-      if (s.latest && next.version < s.latest.version) return;
-      settle(s, null, next);
+      const take = () => {
+        // A write that is out is over the page as it was, and its
+        // answer says what of it is left to put onto this one.
+        if (s.running || s.out || s.found || s.failed) {
+          if (unkept(s)) {
+            s.missed = true;
+            return;
+          }
+        }
+        if (s.latest && next.version < s.latest.version) return;
+        const was = unkept(s);
+        // Where both changed one thing, the person is not stopped while
+        // they type: the write that follows asks them.
+        if (was && rebase(was.base, was.change, next).conflict) return;
+        settle(s, was, next);
+      };
+      // What waits to be sent takes it in once the character being
+      // composed is in its line.
+      if (unkept(s)) composing.after(next, take);
+      else take();
     },
     [settle],
   );
@@ -644,7 +663,6 @@ export function usePage(port: CoworkPort, id: string) {
         // Written after the last answer and before this.
         if (s.pending && !s.quiet && !s.failed && !s.found && !s.taken)
           return start(s);
-        s.hurry = false;
         if (ses.current !== s) park(port, s);
         else if (!unkept(s)) {
           catchUp(s);
@@ -663,31 +681,31 @@ export function usePage(port: CoworkPort, id: string) {
     (s: Session): Promise<void> => {
       settled(s);
       if (s.failed || s.found) return Promise.resolve();
-      s.hurry = true;
+      s.hurry = !!s.pending;
       return start(s);
     },
     [start],
   );
 
-  // Leaves what was typed to be sent at the next pause, or once it has
-  // waited long enough, and never in the middle of a character.
+  // Leaves what was typed to be sent at the next pause, which a
+  // character being composed puts off, or once it has waited long
+  // enough, which it does not: what is finished goes then.
   const hold = useCallback(
     (s: Session) => {
       if (s.failed || s.found || s.hurry) return;
       const pause = s.together ? SAVE_TOGETHER : SAVE_PAUSE;
       const within = s.together ? SAVE_TOGETHER : SAVE_WITHIN;
+      const due = () => {
+        // Sent meanwhile.
+        if (!s.quiet) return;
+        settled(s);
+        void start(s);
+      };
       s.since ??= Date.now();
       clearTimeout(s.quiet);
-      s.quiet = setTimeout(
-        () =>
-          composing.after(s, () => {
-            // Sent meanwhile.
-            if (!s.quiet) return;
-            settled(s);
-            void start(s);
-          }),
-        Math.max(0, Math.min(pause, s.since + within - Date.now())),
-      );
+      clearTimeout(s.cap);
+      s.quiet = setTimeout(() => composing.after(s, due), pause);
+      s.cap = setTimeout(due, Math.max(0, s.since + within - Date.now()));
       say(s, "waiting");
     },
     [start, say],
@@ -922,18 +940,32 @@ export function usePage(port: CoworkPort, id: string) {
     };
     const save = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
-      if (e.key.toLowerCase() !== "s") return;
+      // By the key too, for a layout that types no Latin letter.
+      if (e.key.toLowerCase() !== "s" && e.code !== "KeyS") return;
       e.preventDefault();
       const s = ses.current;
       if (s) void s.keep?.();
     };
+    // The focus leaving the lines, for a menu that signs out say, is the
+    // person done with them. Where it goes is known once it got there.
+    let left: ReturnType<typeof setTimeout> | undefined;
+    const out = (e: FocusEvent) => {
+      if (!inLine(e.target)) return;
+      clearTimeout(left);
+      left = setTimeout(() => {
+        if (!inLine(document.activeElement)) now();
+      });
+    };
     addEventListener("beforeunload", warn);
+    addEventListener("focusout", out);
     addEventListener("blur", now);
     addEventListener("pagehide", now);
     addEventListener("keydown", save);
     document.addEventListener("visibilitychange", hidden);
     return () => {
+      clearTimeout(left);
       removeEventListener("beforeunload", warn);
+      removeEventListener("focusout", out);
       removeEventListener("blur", now);
       removeEventListener("pagehide", now);
       removeEventListener("keydown", save);

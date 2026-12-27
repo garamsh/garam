@@ -27,6 +27,7 @@ function server() {
   let slow: Promise<void> | null = null;
   let cursors: (c: PageCursor[], body: string) => void = () => {};
   let lost: (error: Error) => void = () => {};
+  let heard: (page: Page) => void = () => {};
   const changePage = vi.fn(async (_: string, change: Partial<Page>) => {
     await slow;
     now = { ...now, ...change, version: now.version + 1 };
@@ -38,11 +39,12 @@ function server() {
     listShares: async () => [],
     openLive: (
       _: string,
-      __: unknown,
+      onChange: (page: Page) => void,
       onLost: (error: Error) => void,
       onCursors: (c: PageCursor[], body: string) => void,
     ) => {
       lost = onLost;
+      heard = onChange;
       cursors = onCursors;
       return { close: () => {} };
     },
@@ -53,6 +55,10 @@ function server() {
     changePage,
     text: () => now.blocks[0].text,
     lose: () => lost(new Error("lost")),
+    wrote: (change: Partial<Page>) => {
+      now = { ...now, ...change, version: now.version + 1 };
+      heard(structuredClone(now));
+    },
     someone: () => cursors([{ id: "o", name: "O", color: 0, at: 0 }], ""),
     stall: () => {
       let done = () => {};
@@ -154,14 +160,34 @@ describe("when what is typed is sent", () => {
     expect(at.text()).toBe("typed");
   });
 
-  it("does not send in the middle of a character", async () => {
+  const composed = (on: "start" | "end") =>
+    act(() => {
+      document.dispatchEvent(new Event(`composition${on}`, { bubbles: true }));
+    });
+
+  it("waits out a character being composed, to the cap only", async () => {
     const at = server();
     const { result } = await open(at);
     act(() => result.current.setBlocks(words("가")));
-    act(() => void document.dispatchEvent(new Event("compositionstart")));
-    await passed(6000);
+    composed("start");
+    await passed(4999);
     expect(at.changePage).not.toHaveBeenCalled();
-    act(() => void dispatchEvent(new Event("compositionend")));
+    // What is finished goes; the character being composed is in no line.
+    await passed(1);
+    expect(at.text()).toBe("가");
+    composed("end");
+    await passed(6000);
+    expect(at.changePage).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends what waits the pause out as the character ends", async () => {
+    const at = server();
+    const { result } = await open(at);
+    act(() => result.current.setBlocks(words("가")));
+    composed("start");
+    await passed(2000);
+    expect(at.changePage).not.toHaveBeenCalled();
+    composed("end");
     await passed(0);
     expect(at.text()).toBe("가");
   });
@@ -173,6 +199,128 @@ describe("when what is typed is sent", () => {
     act(() => result.current.setBlocks(words("typed")));
     await passed(300);
     expect(at.text()).toBe("typed");
+  });
+
+  it("waits again for what is typed once the urgent has gone", async () => {
+    const at = server();
+    const { result } = await open(at);
+    const answer = at.stall();
+    act(() => result.current.setBlocks(words("typed")));
+    await passed(1000);
+    // Ticked while the write is out, so it follows the answer at once.
+    act(() =>
+      result.current.setBlocks([
+        line("a", "typed"),
+        { ...first.blocks[1], checked: true },
+      ]),
+    );
+    await act(async () => answer());
+    await passed(0);
+    expect(at.changePage).toHaveBeenCalledTimes(2);
+    const again = at.stall();
+    act(() =>
+      result.current.setBlocks([
+        line("a", "typed on"),
+        { ...first.blocks[1], checked: true },
+      ]),
+    );
+    await act(async () => again());
+    await passed(500);
+    expect(at.changePage).toHaveBeenCalledTimes(2);
+    await passed(500);
+    expect(at.changePage).toHaveBeenCalledTimes(3);
+  });
+
+  it("sends what is typed while a write is out in one that follows", async () => {
+    const at = server();
+    const { result } = await open(at);
+    const answer = at.stall();
+    act(() => result.current.setBlocks(words("one")));
+    await passed(1000);
+    act(() => result.current.setBlocks(words("one two")));
+    await passed(1000);
+    expect(at.changePage).toHaveBeenCalledTimes(1);
+    await act(async () => answer());
+    await passed(0);
+    expect(at.changePage).toHaveBeenCalledTimes(2);
+    expect(at.text()).toBe("one two");
+    expect(result.current.page?.blocks[0].text).toBe("one two");
+    expect(result.current.save).toBe("saved");
+  });
+
+  it("takes in what another wrote while typing waits", async () => {
+    const at = server();
+    const { result } = await open(at);
+    act(() => result.current.setBlocks(words("typed")));
+    act(() => at.wrote({ title: "Theirs" }));
+    expect(result.current.page?.title).toBe("Theirs");
+    expect(result.current.page?.blocks[0].text).toBe("typed");
+    await passed(1000);
+    // Sent over their version, so nothing refuses it.
+    expect(at.changePage).toHaveBeenCalledWith("p", expect.anything(), 4);
+  });
+
+  it("takes it in once the character being composed ends", async () => {
+    const at = server();
+    const { result } = await open(at);
+    act(() => result.current.setBlocks(words("typed")));
+    composed("start");
+    act(() => at.wrote({ title: "Theirs" }));
+    expect(result.current.page?.title).toBe("First");
+    composed("end");
+    expect(result.current.page?.title).toBe("Theirs");
+  });
+
+  it("runs a write of the app's own after what was just typed", async () => {
+    const at = server();
+    const { result } = await open(at);
+    act(() => result.current.setBlocks(words("typed")));
+    const seen: string[] = [];
+    await act(() =>
+      result.current.afterSaves(async () => {
+        seen.push(at.text()!);
+        return at.port.getPage("p");
+      }),
+    );
+    expect(seen).toEqual(["typed"]);
+  });
+
+  it.each([
+    ["the save keys", { ctrlKey: true, key: "s" }],
+    [
+      "the save keys of a Korean layout",
+      { metaKey: true, key: "ㄴ", code: "KeyS" },
+    ],
+  ])("sends on %s", async (_, keys) => {
+    const at = server();
+    const { result } = await open(at);
+    act(() => result.current.setBlocks(words("typed")));
+    const press = new KeyboardEvent("keydown", { ...keys, cancelable: true });
+    act(() => void dispatchEvent(press));
+    await passed(0);
+    expect(at.text()).toBe("typed");
+    expect(press.defaultPrevented).toBe(true);
+  });
+
+  it("sends once the focus leaves the lines, not between them", async () => {
+    const at = server();
+    const { result } = await open(at);
+    const [one, two] = [0, 1].map(() => {
+      const made = document.createElement("div");
+      made.setAttribute("contenteditable", "true");
+      made.tabIndex = 0;
+      return document.body.appendChild(made);
+    });
+    const menu = document.body.appendChild(document.createElement("button"));
+    act(() => one.focus());
+    act(() => result.current.setBlocks(words("typed")));
+    act(() => two.focus());
+    await passed(0);
+    expect(at.changePage).not.toHaveBeenCalled();
+    act(() => menu.focus());
+    await passed(0);
+    expect(at.text()).toBe("typed");
+    for (const made of [one, two, menu]) made.remove();
   });
 
   it("says it is saving only of a write that takes long", async () => {
@@ -213,6 +361,17 @@ describe("a title written among others", () => {
       await passed(500);
     }
     expect(setTitle).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["pagehide", "hidden"])("is kept on %s", async (leaving) => {
+    const setTitle = vi.fn();
+    const { result } = renderHook(() => useTitle(first, setTitle));
+    act(() => result.current.write("A"));
+    if (leaving === "hidden") {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+      act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    } else act(() => void dispatchEvent(new Event("pagehide")));
+    expect(setTitle).toHaveBeenCalledWith("p", "A");
   });
 });
 

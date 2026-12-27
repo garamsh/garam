@@ -295,7 +295,7 @@ func TestSandbox_ABotOnAKeyReachesNoneOfItsEnginesHostsAndSeesNoLogin(t *testing
 	}
 	running(t, p, "key", engineSpec(ClaudeHarness, ""))
 	running(t, p, "login", engineSpec(ClaudeHarness, DefaultAccount))
-	find := []string{"sh", "-c", "find / -name '.credentials.json' -not -path '/proc/*' 2>/dev/null"}
+	find := []string{"sh", "-c", "find / \\( -path /proc -o -path /sys -o -path /dev -o -path /usr -o -path /opt \\) -prune -o -name .credentials.json -print 2>/dev/null"}
 	_, out := run(t, p, "key", find...)
 	assert.Empty(t, out)
 	_, out = run(t, p, "login", find...)

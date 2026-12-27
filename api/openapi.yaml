@@ -742,11 +742,21 @@ paths:
         the challenge, the `nonce` and the sign-in. No consent screen is
         shown: every client is the deployment's own.
 
+        A native client's redirect URI that is not a loopback address is
+        one another app on the device could claim (RFC 8252 §8.6), so a
+        sign-in to it is never finished without the person. `state` is
+        required, and a signed-in browser is sent to the site's
+        `/oauth/confirm` with `request`, this request's query, and
+        `confirmation`, good once for ten minutes, for that request on
+        that sign-in. The page sends both to `answerAuthorization`. With
+        `prompt=none` the answer is `interaction_required`.
+
         An unknown client or a redirect URI the client did not register
         is answered 400 here and never redirected (RFC 6749 §4.1.2.1).
         Every other refusal redirects to `redirect_uri` with `error`
         (`invalid_request`, `unsupported_response_type`,
-        `invalid_scope` or `login_required`), `state` and `iss`.
+        `invalid_scope`, `login_required` or `interaction_required`),
+        `state` and `iss`.
       security: []
       parameters:
         - name: response_type
@@ -797,13 +807,58 @@ paths:
       responses:
         '302':
           description: >-
-            To `redirect_uri` with the code or an error, or to the
-            site's `/login` to sign in first.
+            To `redirect_uri` with the code or an error, to the site's
+            `/login` to sign in first, or to the site's
+            `/oauth/confirm` to ask the person.
           headers:
             Location:
               schema:
                 type: string
         '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: The issuer is not configured here.
+    post:
+      operationId: answerAuthorization
+      tags: [issuer]
+      summary: Answer the question of a sign-in that waits for the person.
+      description: >-
+        What the site's `/oauth/confirm` page sends when the person
+        presses a button. `request` is checked again as `authorize`
+        checks it, and nothing the page was told is taken as checked.
+        `cancel` redirects to `redirect_uri` with `access_denied` and
+        `state`. `approve` redirects there with a code only where
+        `confirmation` was made for this request and this browser
+        sign-in, is unused and not lapsed, and `account` is who is
+        signed in; otherwise it redirects to `authorize` with `request`,
+        which asks again, so a code is never for another account than
+        the page named.
+
+        The sign-in is the `garam_session` cookie, never a bearer. A
+        request one another site's page sent, by its `Origin`, is 403.
+        A request no page would be shown for, to a client or address
+        that is not asked about, is 400.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthorizationDecision'
+      responses:
+        '303':
+          description: >-
+            To `redirect_uri` with the code or an error, to the site's
+            `/login`, or back to `authorize`.
+          headers:
+            Location:
+              schema:
+                type: string
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
         '404':
           description: The issuer is not configured here.
@@ -18871,6 +18926,22 @@ components:
         interval:
           type: integer
           description: With `slow_down`, the seconds to wait between polls from here.
+    AuthorizationDecision:
+      type: object
+      required: [request, decision]
+      properties:
+        request:
+          type: string
+          description: The query of the authorization request the page was asked about.
+        confirmation:
+          type: string
+          description: What the page was given; required to approve.
+        account:
+          type: string
+          description: The `grn` of the account the page named; required to approve.
+        decision:
+          type: string
+          enum: [approve, cancel]
     DeviceDecision:
       type: object
       required: [userCode, approve]

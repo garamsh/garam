@@ -869,6 +869,13 @@ on them and never on `detail`, and one that does not know a code reads
 the kind as before. A reason the policy service gives is the code the
 API answers unchanged.
 
+**A sign-in to an app another could stand in for waits for the
+person.** A native client's redirect URI that is not a loopback address
+may be claimed by another app on the device, so `GET /oauth/authorize`
+makes no code for it: it sends the browser to the site's
+`/oauth/confirm`, and `POST /oauth/authorize` makes the code once the
+person presses yes. `api/openapi.yaml` is authoritative for both.
+
 **A provider sign-in can land on a console path or an authorization
 request.** `POST /v1/auth/login/{provider}` starts the same flow as
 `GET` and takes `next` in its form body: `/console` or a path below it,

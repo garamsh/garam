@@ -205,7 +205,7 @@ jobs:
   # would have it wait for a runner first, and the run that replaces
   # this one waits for that.
   bot-ok:
-    name: ${{ 'bot-ok' }}
+    name: ${{ github.event.pull_request.draft && 'draft, not checked (bot-ok)' || 'bot-ok' }}
     if: ${{ !cancelled() && !github.event.pull_request.draft }}
     needs: [changes, ci, docker, engines-privileged, operator-checks]
     runs-on: ubuntu-24.04

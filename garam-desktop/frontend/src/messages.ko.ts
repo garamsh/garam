@@ -71,6 +71,7 @@ export const ko: Record<Word, string> = {
     "이 PC의 garam-bot을 업데이트하면 Console 계정으로 로그인할 수 있습니다.",
   "aiAccounts.subscription": "Claude 구독으로 로그인",
   "aiAccounts.openAgain": "브라우저 다시 열기",
+  "aiAccounts.useCode": "안 되면 코드로 로그인",
   "aiAccounts.codeNotSent": "코드를 보내지 못했습니다. 다시 보내 주세요.",
   "aiAccounts.wrongCode": "코드가 맞지 않습니다",
   "aiAccounts.signInFailed": "로그인하지 못했습니다",

@@ -82,8 +82,9 @@ export function Start(): $CancellablePromise<$models.LoginAnswer> {
 /**
  * StartAccountLogin starts a sign-in of harness that adds a further
  * account (account is "new") or signs the account of that id in again.
- * method is "console" for a Claude Console account (LOGIN-13), and empty
- * for the engine's usual sign-in.
+ * method is "console" for a Claude Console account (LOGIN-13), "code" for
+ * Codex's sign-in by a code, and empty for the engine's usual sign-in,
+ * which for Codex comes back from the browser (LOGIN-14).
  */
 export function StartAccountLogin(harness: string, account: string, method: string): $CancellablePromise<$models.LoginAnswer> {
     return $Call.ByID(3177899572, harness, account, method);

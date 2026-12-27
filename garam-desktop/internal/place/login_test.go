@@ -293,6 +293,34 @@ func TestLogin_ABotCancelNeedsADaemonOfTheSessionsRelease(t *testing.T) {
 	assert.False(t, asked, "an older daemon would end the place's session, not the Bot's")
 }
 
+func TestLogin_CodexIsAskedToComeBackFromTheBrowserOfADaemonThatCan(t *testing.T) {
+	for name, tt := range map[string]struct{ release, method, sent string }{
+		"a daemon without it":   {"0.46.0", "", `{"account":"default"}`},
+		"a daemon with it":      {"0.47.0", "", `{"account":"default","method":"browser"}`},
+		"the code is asked for": {"0.47.0", place.MethodCode, `{"account":"default"}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var sent string
+			serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.Method != http.MethodPost {
+					_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"` + tt.release + `"}]}`))
+					return
+				}
+				raw, _ := io.ReadAll(r.Body)
+				sent = string(raw)
+				w.WriteHeader(http.StatusCreated)
+				_, _ = w.Write([]byte(`{"harness":"codex","state":"missing"}`))
+			}))
+
+			_, err := place.New(nil).StartAccountLogin(t.Context(), "codex", "default", tt.method)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.sent, sent)
+		})
+	}
+}
+
 // A daemon before 0.49.0 has a bot ask for the model it declares, whatever
 // its key is for (WS-4).
 func TestRunsKeyModels_OfAnOlderDaemonIsUnsupported(t *testing.T) {

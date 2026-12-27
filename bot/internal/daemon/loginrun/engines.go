@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"regexp"
 	"slices"
@@ -44,6 +45,9 @@ type Engines struct {
 	Provider, Isolated *hostworkspace.Provider
 	// OwnerTimeout is ownerTimeout where it is zero.
 	OwnerTimeout time.Duration
+	// Callback is the loopback address a browser sign-in is returned to, codexCallbackHost where it is
+	// empty.
+	Callback string
 
 	mu sync.Mutex
 	// fits is the Claude Code that was last seen to take a login from a login folder.
@@ -621,16 +625,69 @@ func (a *rpcAnswers) of(id int) []byte {
 // session's own ten minutes (v1alpha1.CodeWait, LOGIN-8) to finish the login.
 const signInTimeout = 60 * time.Second
 
-// SignIn starts the engine's own sign-in: Claude Code's, which takes the code its page shows, since no
-// browser reaches the sandbox, or Codex's device sign-in, which ends by itself. method is
-// v1alpha1.MethodConsole for Claude Code's sign-in to a Console account, and empty for the engine's usual one.
+// SignIn starts the engine's own sign-in: Claude Code's, which takes the code its page shows, or
+// Codex's, which ends by itself. method is v1alpha1.MethodConsole for Claude Code's sign-in to a Console
+// account, v1alpha1.MethodBrowser for Codex's that returns the person's browser to this PC, and empty for
+// the engine's usual one, which for Codex is its device sign-in. The browser's is the device sign-in too
+// where the port is taken or the engine names another address than the daemon listens at (bot ADR 0139).
 func (e *Engines) SignIn(ctx context.Context, harness, account, method string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
+	if method != v1alpha1.MethodBrowser {
+		return e.signIn(ctx, harness, account, method, hooks, nil)
+	}
+	// The browser is taken back from the user who asked alone.
+	owner, known := v1alpha1.Peer(ctx)
+	if !known {
+		return e.signIn(ctx, harness, account, "", hooks, nil)
+	}
+	address := e.Callback
+	if address == "" {
+		address = codexCallbackHost
+	}
+	back, err := listenCallback(address, owner)
+	if err != nil {
+		// Something else holds the port.
+		return e.signIn(ctx, harness, account, "", hooks, nil)
+	}
+	run, err := e.signIn(ctx, harness, account, "", hooks, back)
+	switch {
+	case err == nil && comesBack(run.URL()):
+		return run, nil
+	case err == nil:
+		run.End()
+	case ctx.Err() != nil:
+		return nil, errors.Join(err, hooks.Ended(false))
+	}
+
+	return e.signIn(ctx, harness, account, "", hooks, nil)
+}
+
+// comesBack says that the sign-in page at address is the provider's and sends the browser back to where
+// the daemon listens.
+func comesBack(address string) bool {
+	page, err := url.Parse(address)
+
+	return err == nil && page.Scheme == "https" && page.Host == codexPageHost && page.Query().Get("redirect_uri") == codexRedirect
+}
+
+// signIn runs one sign-in of the engine, returned to by way of back where that is not nil, which it
+// closes. A run returned to that way whose address does not come back there ends nothing: hooks.Ended
+// is not called for it, so that another sign-in can take its place.
+func (e *Engines) signIn(ctx context.Context, harness, account, method string, hooks daemon.LoginSignInHooks, back *callback) (daemon.LoginSignIn, error) {
+	closeBack := func() {
+		if back != nil {
+			back.close()
+		}
+	}
 	in, codes, err := os.Pipe()
 	if err != nil {
+		closeBack()
+		if back != nil {
+			return nil, err
+		}
 		return nil, errors.Join(err, hooks.Ended(false))
 	}
 	run := &engineSignIn{codes: codes, seen: make(chan struct{}), left: make(chan struct{}), done: make(chan struct{})}
-	c := hostworkspace.EngineCommand{Harness: harness, Account: account, Stdin: in, Stdout: run, Stderr: run, Place: hooks.Place, Left: func() { close(run.left) }}
+	c := hostworkspace.EngineCommand{Harness: harness, Account: account, Stdin: in, Stdout: run, Stderr: run, Place: hooks.Place, Left: func() { closeBack(); close(run.left) }}
 	device := harness != hostworkspace.ClaudeHarness
 	var console *consoleTalk
 	switch {
@@ -638,6 +695,9 @@ func (e *Engines) SignIn(ctx context.Context, harness, account, method string, h
 		console = &consoleTalk{run: run, to: codes}
 		run.hand = console.code
 		c.Console, c.Args, c.Env, c.Stdout, c.Stderr = true, consoleArgs, map[string]string{}, console, nil
+	case back != nil:
+		c.Args, c.Env = []string{"login"}, map[string]string{}
+		c.Loopback, c.Reach = codexCallbackPort, back.reach
 	case device:
 		c.Args, c.Env = []string{"login", "--device-auth"}, map[string]string{}
 		run.code = deviceCode
@@ -658,9 +718,14 @@ func (e *Engines) SignIn(ctx context.Context, harness, account, method string, h
 		defer close(run.done)
 		defer cancel()
 		code, err := e.Provider.SignIn(runCtx, c, others...)
+		closeBack()
 		_, _ = in.Close(), codes.Close()
 		if err == nil && code != 0 {
 			err = fmt.Errorf("the sign-in ended with %d", code)
+		}
+		if back != nil && !comesBack(run.URL()) {
+			run.err = err
+			return
 		}
 		run.err, run.endErr = err, hooks.Ended(err == nil)
 	}()

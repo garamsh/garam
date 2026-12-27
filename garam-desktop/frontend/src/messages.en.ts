@@ -70,6 +70,7 @@ export const en = {
     "Update garam-bot on this PC to sign in with a Console account.",
   "aiAccounts.subscription": "Sign in with a Claude subscription",
   "aiAccounts.openAgain": "Open the browser again",
+  "aiAccounts.useCode": "Use a code instead",
   "aiAccounts.codeNotSent": "The code did not get through. Send it again.",
   "aiAccounts.wrongCode": "That code did not work",
   "aiAccounts.signInFailed": "Could not sign in",

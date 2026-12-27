@@ -19,6 +19,7 @@ import {
   ACCOUNTS_EVERY,
   ADDS,
   AccountsContext,
+  CODE,
   CONSOLE,
   type EngineAccounts,
   engineName,
@@ -493,6 +494,16 @@ export function SignInStep({
               onClick={() => openAgain(harness)}
             >
               {t("aiAccounts.openAgain")}
+            </Button>
+          )}
+          {/* Codex's sign-in in the browser shows no code and takes none. */}
+          {harness === "codex" && !session.userCode && !session.takesCode && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => signIn(harness, account, CODE)}
+            >
+              {t("aiAccounts.useCode")}
             </Button>
           )}
           {giveUp}

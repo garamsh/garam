@@ -131,7 +131,13 @@ export async function seal(
       "deriveBits",
     ])) as CryptoKeyPair);
   const enc = await raw(pair.publicKey);
-  const secret = await shared(pair.privateKey, recipient, enc, recipient);
+  let secret: Bytes;
+  try {
+    secret = await shared(pair.privateKey, recipient, enc, recipient);
+  } catch {
+    // A key that gives no shared secret is as no suite (spec 4.3).
+    return refuse("suite");
+  }
   const { key, nonce } = await schedule(aead, secret, info);
   return { enc, ciphertext: await aead.seal(key, nonce, plain, aad) };
 }

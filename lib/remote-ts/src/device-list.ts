@@ -39,7 +39,8 @@ function validAccount(account: string): boolean {
 /**
  * Signs the leaving a browser gives garam as it is approved, for the
  * time it is signed out. `entry` is the hash of the entry that added
- * it.
+ * it, as `joined` answers it: after another entry, the newest hash is
+ * not that one, and every device would refuse the leaving.
  */
 export function signLeaving(
   account: string,

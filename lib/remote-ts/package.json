@@ -4,7 +4,17 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./*": "./src/*.ts"
+    "./approval": "./src/approval.ts",
+    "./bytes": "./src/bytes.ts",
+    "./device": "./src/device.ts",
+    "./device-list": "./src/device-list.ts",
+    "./document": "./src/document.ts",
+    "./envelope": "./src/envelope.ts",
+    "./key-document": "./src/key-document.ts",
+    "./keys": "./src/keys.ts",
+    "./numbers": "./src/numbers.ts",
+    "./refusal": "./src/refusal.ts",
+    "./word": "./src/word.ts"
   },
   "scripts": {
     "lint": "eslint",

@@ -162,5 +162,7 @@ export function newWord(
 export function writeWord(word: Word): Bytes {
   const written = utf8(JSON.stringify(word));
   if (written.length > MAX_WORD) refuse("size");
+  // Half a character is refused here, before a number is spent on it.
+  parseStrict(written);
   return written;
 }

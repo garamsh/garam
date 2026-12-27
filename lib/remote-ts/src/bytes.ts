@@ -46,6 +46,16 @@ export function concat(...parts: Uint8Array[]): Bytes {
   return all;
 }
 
+/**
+ * Whether two byte strings of one length are equal, in a time that does
+ * not tell where they differ.
+ */
+export function equalSecrets(a: Uint8Array, b: Uint8Array): boolean {
+  let difference = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
+}
+
 /** Whether two byte strings are equal. Not constant time. */
 export function same(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, i) => byte === b[i]);

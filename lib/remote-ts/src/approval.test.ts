@@ -1,28 +1,25 @@
 import { describe, expect, it } from "vitest";
 
+import { beginNumbers, joined, sendChallenge, showCode } from "./approval";
 import {
   APPROVAL_LASTS,
-  beginNumbers,
   codeText,
   commitmentOf,
   compareTyped,
-  joined,
   numbersOf,
   offerHash,
   proofOf,
   readListedOffer,
-  sendChallenge,
-  showCode,
   signOffer,
   triesOpen,
   type AsNew,
   type Tries,
   type Way,
-} from "./approval";
-import { fromBase64, toBase64, utf8 } from "./bytes";
+} from "./approval-steps";
+import { equalSecrets, fromBase64, toBase64, utf8 } from "./bytes";
 import { deviceId, type Device } from "./device";
 import { DeviceList } from "./device-list";
-import { sign, verify, VERSION, type Signed } from "./document";
+import { hashOf, sign, verify, VERSION, type Signed } from "./document";
 import { signKeyDocument } from "./key-document";
 import { generateDeviceKeys, publicKey } from "./keys";
 import { reasonOf, vectors } from "./testing";
@@ -153,8 +150,8 @@ const now = 1_800_000_000_000;
 const id = "AAECAwQFBgcICQoLDA0ODw";
 
 async function actor(kind: string, role: string) {
-  const identity = await generateDeviceKeys();
-  const approval = await generateDeviceKeys();
+  const identity = await generateDeviceKeys(now);
+  const approval = await generateDeviceKeys(now);
   const identityKey = await publicKey(identity.identity);
   const deviceID = await deviceId(identityKey);
   const device: Device = {
@@ -172,7 +169,7 @@ async function actor(kind: string, role: string) {
         device: deviceID,
         keys: [
           {
-            key: await publicKey(identity.receiving),
+            key: await publicKey(identity.receiving[0].pair),
             number: 1,
             suites: [1, 2],
           },
@@ -319,7 +316,11 @@ describe("the list an approval ends in", () => {
     const without = await change(first, { device: phone.device, op: "add" });
     const removed = await change(without, { device: phone.id, op: "remove" });
     const added = await change(removed, { device: as.device, op: "add" });
-    expect(await reasonOf(() => joined(added, sponsor))).toBe("");
+    const another = await actor("phone", "viewer");
+    const later = await change(added, { device: another.device, op: "add" });
+    // The entry that added the browser, which is not the newest.
+    const own = fromBase64(added.entries.at(-1)!.document);
+    expect(await joined(later, sponsor)).toBe(await hashOf("list-entry", own));
   });
 
   it("does not count an entry from before the place", async () => {
@@ -430,6 +431,25 @@ describe("an approval by a code", () => {
     const b = await signOffer(as, approval, now);
     expect(a.document).not.toBe(b.document);
   });
+});
+
+it("signs no offer of an approval whose ID is not 16 bytes", async () => {
+  const { as } = await approved();
+  for (const short of ["", "a", `${id}A`]) {
+    expect(await reasonOf(() => showCode(as, short, now))).toBe("form");
+    expect(await reasonOf(() => beginNumbers(as, short, now, open()))).toBe(
+      "form",
+    );
+  }
+});
+
+it("compares secrets by every byte and by length", () => {
+  const a = new Uint8Array([1, 2, 3]);
+  expect(equalSecrets(a, new Uint8Array([1, 2, 3]))).toBe(true);
+  expect(equalSecrets(a, new Uint8Array([1, 2, 4]))).toBe(false);
+  expect(equalSecrets(a, new Uint8Array([0, 2, 3]))).toBe(false);
+  expect(equalSecrets(a, new Uint8Array([1, 2]))).toBe(false);
+  expect(equalSecrets(a, new Uint8Array([1, 2, 3, 0]))).toBe(false);
 });
 
 type SendVectors = {

@@ -10,7 +10,7 @@ import {
   readSigned,
   type Purpose,
 } from "./document";
-import { readEnvelope } from "./envelope";
+import { readEnvelope, readHead } from "./envelope";
 import { any } from "./shape";
 import { reasonOf, vectors } from "./testing";
 
@@ -74,4 +74,42 @@ describe("base64url", () => {
       expect(await reasonOf(() => fromBase64(t))).toBe("form");
     },
   );
+});
+
+describe("what is no object", () => {
+  it.each(["", "{", "null", "1", '"a"'])(
+    "is refused as a signed document and as an envelope: %j",
+    async (text) => {
+      expect(await reasonOf(() => readSigned(text))).toBe("form");
+      expect(await reasonOf(() => readEnvelope(text))).toBe("form");
+    },
+  );
+});
+
+it("refuses a document that nests deeper than the stack takes", async () => {
+  const deep = utf8("[".repeat(8_000) + "]".repeat(8_000));
+  expect(await reasonOf(() => decode(deep, any))).toBe("form");
+});
+
+it("refuses a head with an empty enc", async () => {
+  const hash = toBase64(new Uint8Array(32));
+  const head = {
+    account: "a",
+    at: 1,
+    ciphertextHash: hash,
+    class: "live",
+    enc: "AAAA",
+    from: hash,
+    key: 1,
+    list: hash,
+    number: 1,
+    suite: 2,
+    to: hash,
+    until: 2,
+    v: 1,
+  };
+  const read = (enc: string) => () =>
+    readHead(toBase64(encode({ ...head, enc })));
+  expect(await reasonOf(read("AAAA"))).toBe("");
+  expect(await reasonOf(read(""))).toBe("form");
 });

@@ -60,11 +60,14 @@ function given(v: unknown): boolean {
   return v !== undefined && v !== "" && v !== 0;
 }
 
-const space = object({ kind: text }, { name: text }, (o) =>
-  o.kind === "organization"
-    ? given(o.name)
-    : o.kind !== "personal" || !given(o.name),
-);
+// A kind that is not known is a space that is not known, whose name is
+// dropped here so that no screen can show it (spec 10.4).
+const space = object({ kind: text }, { name: text }, (o) => {
+  if (o.kind === "organization") return given(o.name);
+  if (o.kind === "personal") return !given(o.name);
+  delete o.name;
+  return true;
+});
 
 const signed = object({ document: binary, signature: binary });
 

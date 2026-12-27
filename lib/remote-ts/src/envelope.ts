@@ -13,7 +13,17 @@ import {
 } from "./key-document";
 import { CLOCK_TOLERANCE, Numbers, past, type Change } from "./numbers";
 import { Refusal, refuse, type Reason } from "./refusal";
-import { bytes, hash, int, obj, opt, str, type Of } from "./shape";
+import {
+  bytes,
+  filledBytes,
+  hash,
+  int,
+  members,
+  obj,
+  opt,
+  str,
+  type Of,
+} from "./shape";
 import { MAX_WORD, readWord, type Class, type Word } from "./word";
 
 const head = obj({
@@ -21,7 +31,7 @@ const head = obj({
   at: int,
   ciphertextHash: opt(hash),
   class: str,
-  enc: opt(bytes),
+  enc: opt(filledBytes),
   from: hash,
   key: int,
   list: hash,
@@ -54,8 +64,7 @@ const travelling = obj({
  * that is not known is passed over.
  */
 export function readEnvelope(text: string): Envelope {
-  const given = JSON.parse(text) as Partial<Record<keyof Envelope, unknown>>;
-  const { head: h, signature, ciphertext } = given;
+  const { head: h, signature, ciphertext } = members(text);
   return travelling({
     head: h,
     signature,
@@ -119,7 +128,22 @@ export async function sealEnvelope(
 ): Promise<Required<Envelope>> {
   const body = pad(word);
   if (unsealed.suite !== SUITE_AES) refuse("suite");
-  const bare = { ...unsealed, v: VERSION };
+  // Named one by one: a head that was read, sealed again, would else
+  // bring its old `enc` and `ciphertextHash` into the info.
+  const { account, at, from, list, number, suite, to } = unsealed;
+  const bare = {
+    account,
+    at,
+    class: unsealed.class,
+    from,
+    key: unsealed.key,
+    list,
+    number,
+    suite,
+    to,
+    until: unsealed.until,
+    v: VERSION,
+  };
   const sealed = await seal(
     aes256gcm,
     fromBase64(key),

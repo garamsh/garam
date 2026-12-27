@@ -7,6 +7,21 @@ export type Shape<T> = (value: unknown) => T;
 /** The type a shape reads. */
 export type Of<S> = S extends Shape<infer T> ? T : never;
 
+/**
+ * The members of the JSON object a text holds, or refuses with `form`.
+ */
+export function members(text: string): Record<string, unknown> {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    refuse("form");
+  }
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)
+    : refuse("form");
+}
+
 /** Says whether a string holds no half of a pair. */
 export function wellFormed(text: string): boolean {
   return !/\p{Surrogate}/u.test(text);
@@ -30,6 +45,9 @@ export const bytes: Shape<string> = (v) => {
   fromBase64(str(v));
   return v as string;
 };
+
+/** Bytes that are left out where there are none. */
+export const filledBytes: Shape<string> = (v) => bytes(v) || refuse("form");
 
 /** 32 bytes: a hash, a device's ID or a random value. */
 export const hash: Shape<string> = (v) =>

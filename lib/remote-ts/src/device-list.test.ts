@@ -5,7 +5,7 @@ import { checkDevice, deviceId, type Device } from "./device";
 import { DeviceList, signClaim, signLeaving } from "./device-list";
 import { sign, verify, VERSION, type Signed } from "./document";
 import { nextKeyDocument, signKeyDocument } from "./key-document";
-import { generateDeviceKeys, publicKey } from "./keys";
+import { generateDeviceKeys, generateReceivingKey, publicKey } from "./keys";
 import { reasonOf, vectors } from "./testing";
 
 type ListVectors = {
@@ -134,7 +134,7 @@ describe("what a browser signs", () => {
       at: number;
       device: string;
     };
-    const { identity } = await generateDeviceKeys();
+    const { identity } = await generateDeviceKeys(0);
     const claim = await signClaim(
       file.account,
       given.at,
@@ -147,8 +147,8 @@ describe("what a browser signs", () => {
   });
 
   it("has keys that cannot be read", async () => {
-    const keys = await generateDeviceKeys();
-    for (const pair of [keys.identity, keys.receiving]) {
+    const keys = await generateDeviceKeys(0);
+    for (const pair of [keys.identity, keys.receiving[0].pair]) {
       expect(pair.privateKey.extractable).toBe(false);
       await expect(
         crypto.subtle.exportKey("pkcs8", pair.privateKey),
@@ -156,11 +156,19 @@ describe("what a browser signs", () => {
     }
   });
 
+  it("numbers a new receiving key, which cannot be read", async () => {
+    const next = await generateReceivingKey(2, 5);
+    expect(next).toMatchObject({ number: 2, madeAt: 5 });
+    expect(next.pair.privateKey.extractable).toBe(false);
+    const { receiving } = await generateDeviceKeys(5);
+    expect(receiving).toMatchObject([{ number: 1, madeAt: 5 }]);
+  });
+
   it("signs a key document and a leaving that the reader takes", async () => {
-    const keys = await generateDeviceKeys();
+    const keys = await generateDeviceKeys(0);
     const identityKey = await publicKey(keys.identity);
     const id = await deviceId(identityKey);
-    const receiving = await publicKey(keys.receiving);
+    const receiving = await publicKey(keys.receiving[0].pair);
     const at = 1_800_000_000_000;
     const make = (sequence: number) =>
       signKeyDocument(
@@ -195,7 +203,7 @@ describe("what no vector holds", () => {
   });
 
   it("refuses an identity key that is no point", async () => {
-    const { identity, receiving } = await generateDeviceKeys();
+    const { identity, receiving } = await generateDeviceKeys(0);
     const owner = {
       id: await deviceId(await publicKey(identity)),
       identityKey: await publicKey(identity),
@@ -208,7 +216,9 @@ describe("what no vector holds", () => {
           account: "a",
           at: 0,
           device: owner.id,
-          keys: [{ key: await publicKey(receiving), number: 1, suites: [2] }],
+          keys: [
+            { key: await publicKey(receiving[0].pair), number: 1, suites: [2] },
+          ],
           sequence: 1,
         },
         identity.privateKey,
@@ -226,8 +236,8 @@ describe("what no vector holds", () => {
 
 describe("an entry of an unknown op", () => {
   it("is refused beside the add that is taken", async () => {
-    const { identity, receiving } = await generateDeviceKeys();
-    const approval = await generateDeviceKeys();
+    const { identity, receiving } = await generateDeviceKeys(0);
+    const approval = await generateDeviceKeys(0);
     const identityKey = await publicKey(identity);
     const id = await deviceId(identityKey);
     const host: Device = {
@@ -239,7 +249,11 @@ describe("an entry of an unknown op", () => {
           at: 0,
           device: id,
           keys: [
-            { key: await publicKey(receiving), number: 1, suites: [1, 2] },
+            {
+              key: await publicKey(receiving[0].pair),
+              number: 1,
+              suites: [1, 2],
+            },
           ],
           sequence: 1,
         },

@@ -47,7 +47,7 @@ describe("a value no document holds", () => {
   });
 
   it("is not signed past the size of a document", async () => {
-    const { identity } = await generateDeviceKeys();
+    const { identity } = await generateDeviceKeys(0);
     const signing = (length: number) => () =>
       sign("leaving", "a".repeat(length), identity.privateKey);
     expect(await reasonOf(signing(16382))).toBe("");

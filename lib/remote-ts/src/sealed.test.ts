@@ -4,18 +4,20 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
-import { toBase64, utf8 } from "./bytes";
+import { fromBase64, toBase64, utf8 } from "./bytes";
 import { deviceId, type Device } from "./device";
 import { DeviceList, signLeaving } from "./device-list";
-import { sign, VERSION } from "./document";
+import { encode, hashOf, input, sign, VERSION } from "./document";
 import {
   chooseKey,
   nextAt,
   openEnvelope,
+  readHead,
   sealEnvelope,
   until,
   type Unsealed,
 } from "./envelope";
+import { aes256gcm, open } from "./hpke";
 import { readKeyDocument, signKeyDocument } from "./key-document";
 import { generateDeviceKeys, publicKey } from "./keys";
 import { reasonOf } from "./testing";
@@ -25,8 +27,8 @@ const account = "grn:example/iam/user/1000";
 const now = 1_800_000_000_000;
 
 async function actor(kind: string, role: string, suites: number[]) {
-  const identity = await generateDeviceKeys();
-  const approval = await generateDeviceKeys();
+  const identity = await generateDeviceKeys(now);
+  const approval = await generateDeviceKeys(now);
   // lib/remote is handed this private key to open what was sealed to
   // it.
   const receiving = (await crypto.subtle.generateKey("X25519", true, [
@@ -152,7 +154,8 @@ it("writes envelopes for lib/remote to open", async () => {
       leaving: await signLeaving(
         account,
         browser.id,
-        list!.newest.hash,
+        // The entry that added the browser.
+        await hashOf("list-entry", fromBase64(entries[2].document)),
         browser.identity,
       ),
       cases,
@@ -161,26 +164,58 @@ it("writes envelopes for lib/remote to open", async () => {
   expect(cases).toHaveLength(6);
 });
 
+// A head that says one hash for every hash a head has.
+const headOf = (key: string): Unsealed => ({
+  account,
+  at: now,
+  class: "live",
+  from: key,
+  key: 1,
+  list: key,
+  number: 1,
+  suite: 2,
+  to: key,
+  until: now + 1,
+});
+
 it("refuses a word over the size of a body, and another suite", async () => {
-  const { identity, receiving } = await generateDeviceKeys();
-  const key = await publicKey(receiving);
-  const unsealed: Unsealed = {
-    account,
-    at: now,
-    class: "live",
-    from: key,
-    key: 1,
-    list: key,
-    number: 1,
-    suite: 2,
-    to: key,
-    until: now + 1,
-  };
+  const { identity, receiving } = await generateDeviceKeys(now);
+  const key = await publicKey(receiving[0].pair);
+  const unsealed = headOf(key);
   const sealing = (head: Unsealed, length: number) => () =>
     sealEnvelope(head, utf8("a".repeat(length)), key, identity.privateKey);
   expect(await reasonOf(sealing(unsealed, MAX_WORD))).toBe("");
   expect(await reasonOf(sealing(unsealed, MAX_WORD + 1))).toBe("size");
   expect(await reasonOf(sealing({ ...unsealed, suite: 1 }, 1))).toBe("suite");
+});
+
+it("seals a head that was read by the members a head has", async () => {
+  const { identity, receiving } = await generateDeviceKeys(now);
+  const key = await publicKey(receiving[0].pair);
+  const seal = (head: Unsealed) =>
+    sealEnvelope(head, utf8("again"), key, identity.privateKey);
+  const first = readHead((await seal(headOf(key))).head);
+  const again = await seal(first);
+  const { enc, ciphertextHash, ...bare } = readHead(again.head);
+  expect(ciphertextHash).not.toBe(first.ciphertextHash);
+  // What a recipient derives from the head has to open it.
+  const opened = await open(
+    aes256gcm,
+    receiving[0].pair,
+    fromBase64(enc),
+    input("seal", encode(bare)),
+    fromBase64(again.ciphertext),
+  );
+  expect(opened.length).toBeGreaterThan(0);
+});
+
+it("seals nothing to a key that gives no shared secret", async () => {
+  const { identity, receiving } = await generateDeviceKeys(now);
+  const key = await publicKey(receiving[0].pair);
+  const zeros = toBase64(new Uint8Array(32));
+  const seal = () =>
+    sealEnvelope(headOf(key), utf8("a"), zeros, identity.privateKey);
+  expect(await reasonOf(seal)).toBe("suite");
 });
 
 it("refuses to seal to a device that does not take suite 2", async () => {
@@ -224,7 +259,9 @@ it("refuses to open as a device that is not listed", async () => {
       until: now + 1,
     },
     writeWord(newWord("ack")),
-    await publicKey(await generateDeviceKeys().then((k) => k.receiving)),
+    await publicKey(
+      await generateDeviceKeys(now).then((k) => k.receiving[0].pair),
+    ),
     pc.identity,
   );
   const opening = () =>

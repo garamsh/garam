@@ -1,6 +1,6 @@
 import { concat, fromBase64, same, toBase64, utf8, type Bytes } from "./bytes";
 import { refuse } from "./refusal";
-import { bytes, obj, wellFormed, type Shape } from "./shape";
+import { bytes, members, obj, wellFormed, type Shape } from "./shape";
 
 /** The version of the format, the member v of a document. */
 export const VERSION = 1;
@@ -37,8 +37,7 @@ export const signed: Shape<Signed> = obj({
  * member that is not known is passed over.
  */
 export function readSigned(text: string): Signed {
-  const given = JSON.parse(text) as Partial<Record<keyof Signed, unknown>>;
-  const { document, signature } = given;
+  const { document, signature } = members(text);
   return signed({ document, signature });
 }
 
@@ -94,7 +93,14 @@ export function decode<T>(document: Uint8Array, shape: Shape<T>): T {
   if (typeof v === "number" && Number.isSafeInteger(v) && v >= 0) {
     if (v !== VERSION) refuse("version");
   }
-  if (!same(encode(value), document)) refuse("form");
+  let written: Bytes;
+  try {
+    written = encode(value);
+  } catch {
+    // Also what nests deeper than the stack takes.
+    return refuse("form");
+  }
+  if (!same(written, document)) refuse("form");
   return shape(value);
 }
 

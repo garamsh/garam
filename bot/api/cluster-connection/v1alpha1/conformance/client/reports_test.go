@@ -168,10 +168,11 @@ func goesOnAfter413(t *testing.T) {
 	h := newHarness(t)
 	ns := h.watched[0]
 	h.setIntercept(answeringReports(http.StatusRequestEntityTooLarge, "report_too_large", ""))
-	h.declare("", bot(ns, "a", "reviewer"))
+	id := h.declare("", bot(ns, "a", "reviewer"))
 	h.start()
-	h.applied(ns, "a")
-	require.Eventually(t, func() bool { return len(h.sent(reportsPath)) > 0 }, eventually, tick)
+	// A client may report before it applies, and that view then changes.
+	h.report(func(r map[string]any) bool { return carries("a")(r) && hasOutcome(id, "applied")(r) },
+		"the view with the declaration applied is reported")
 	sent := len(h.sent(reportsPath))
 
 	require.Never(t, func() bool { return len(h.sent(reportsPath)) > sent }, 5*time.Second, tick,
@@ -241,11 +242,13 @@ func reportsSendDegradedFormWhenOver4MiB(t *testing.T) {
 		})
 	}
 
-	degraded := h.report(func(r map[string]any) bool { return r["objectsOmitted"] != nil },
-		"REP-6: a report over 4 MiB is sent in the degraded form")
+	// The view is over 4 MiB before the last Bot is in it, so an earlier degraded report leaves out fewer.
+	degraded := h.report(func(r map[string]any) bool {
+		omitted, _ := r["objectsOmitted"].(float64)
+		return omitted >= 80
+	}, "REP-6: a report over 4 MiB is sent in the degraded form, with the count of objects left out")
 
 	assert.Empty(t, degraded["objects"], "REP-6: no object is sent")
-	assert.GreaterOrEqual(t, degraded["objectsOmitted"], float64(80), "REP-6: the count of objects left out")
 	assert.NotEmpty(t, degraded["declarations"], "REP-6: the outcomes are kept")
 }
 

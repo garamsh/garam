@@ -30,7 +30,8 @@ func InboxDir(stateDir string) string { return filepath.Join(stateDir, inboxName
 // MessagesDir is where the state directory stateDir holds the Bots' message records.
 func MessagesDir(stateDir string) string { return filepath.Join(stateDir, messagesName) }
 
-func (s *service) GiveMessage(name, id, content string, env map[string]string, files []v1alpha1.MessageFile, suggest bool) (v1alpha1.Message, error) {
+func (s *service) GiveMessage(name, id string, given v1alpha1.NewMessage) (v1alpha1.Message, error) {
+	content, env, files := given.Content, given.Environment, given.Files
 	switch {
 	case !bot.ValidTaskID(id):
 		return v1alpha1.Message{}, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
@@ -45,15 +46,19 @@ func (s *service) GiveMessage(name, id, content string, env map[string]string, f
 	if err := v1alpha1.CheckFiles(files); err != nil {
 		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrInvalidRequest, err)
 	}
+	// What it says repeats neither (MSG-16).
+	if err := agent.CheckTurn(given.Conversation, given.Earlier); err != nil {
+		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrInvalidRequest, err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	records, err := s.recordsLocked(name)
 	if err != nil {
 		return v1alpha1.Message{}, err
 	}
-	given := s.clock()
+	at := s.clock()
 	// The record comes first, so the host child never runs a message whose result it has nowhere to keep.
-	if err := records.Create(id, given); errors.Is(err, bot.ErrMessageHeld) {
+	if err := records.Create(id, at); errors.Is(err, bot.ErrMessageHeld) {
 		return v1alpha1.Message{}, fmt.Errorf("%w: %s", ErrMessageHeld, id)
 	} else if err != nil {
 		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, err)
@@ -64,8 +69,11 @@ func (s *service) GiveMessage(name, id, content string, env map[string]string, f
 	// not kept (MSG-10).
 	inbox := filepath.Join(InboxDir(s.opts.StateDir), name)
 	err = s.keepFilesLocked(name, id, files)
-	if err == nil && suggest {
+	if err == nil && given.Suggest {
 		err = records.AsksSuggestion(id)
+	}
+	if err == nil && given.Conversation != "" {
+		err = records.TurnOf(id, given.Conversation, given.Earlier)
 	}
 	if err == nil {
 		err = os.MkdirAll(inbox, 0o770)
@@ -82,7 +90,7 @@ func (s *service) GiveMessage(name, id, content string, env map[string]string, f
 		}
 		s.environments[name][id] = maps.Clone(env)
 	}
-	return v1alpha1.Message{ID: id, State: v1alpha1.MessageWaiting, GivenAt: given}, nil
+	return v1alpha1.Message{ID: id, State: v1alpha1.MessageWaiting, GivenAt: at}, nil
 }
 
 // MessageEnvironment is asked for as the message's task is given to the adapter, so it keeps that the
@@ -295,22 +303,34 @@ func (s *service) TaskInHand(name string, begun []string) bool {
 	})
 }
 
+// Forgotten is what is to be removed of messages that are forgotten.
+type Forgotten struct {
+	// Runs are the identifiers the messages' tasks may have run under, none where the Bot was given none
+	// of them.
+	Runs []string
+	// Conversations are the conversations the messages are turns of. A harness's record of one is one for
+	// all its turns, so it goes whole (MSG-16).
+	Conversations []string
+	// MayRun says that the adapter may run a task of one still, or of another turn of Conversations.
+	MayRun bool
+}
+
 // EndForgottenMessages ends the messages of the Bot name whose records are to be removed, so that no
-// task of one begins, and answers the identifiers their tasks may have run under, none where the Bot
-// was given none of them, and whether the adapter may run one still (MSG-13). A task of one in hand is
+// task of one begins, and answers what is to be removed of them (MSG-13). A task of one in hand is
 // ended with it, and a pending stop then completes as at any task's end. Where the adapter may run one
 // still while the Bot works on a task that is none of them, which ending that run would cut, they are
-// refused and none is ended.
-func (s *service) EndForgottenMessages(name string, ids []string) (runs []string, mayRun bool, err error) {
+// refused and none is ended. Another turn of their conversation that waits loses what it carries of
+// what was said before.
+func (s *service) EndForgottenMessages(name string, ids []string) (forgotten Forgotten, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	records, err := s.recordsLocked(name)
 	if err != nil {
-		return nil, false, err
+		return Forgotten{}, err
 	}
 	for _, id := range ids {
 		if !bot.ValidTaskID(id) {
-			return nil, false, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
+			return Forgotten{}, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
 		}
 	}
 	a := s.activity[name]
@@ -322,38 +342,54 @@ func (s *service) EndForgottenMessages(name string, ids []string) (runs []string
 			continue
 		}
 		if err != nil {
-			return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+			return Forgotten{}, fmt.Errorf("%w: %v", ErrNotKept, err)
 		}
 		held = append(held, record)
 		if record.Outcome == "" && a.message() == id {
-			inHand, mayRun = true, true
+			inHand, forgotten.MayRun = true, true
 		}
-		// A task stopped is no proof that the adapter's run of it has returned.
-		if record.StartedAt == nil || record.Outcome != "" && record.Outcome != agent.OutcomeStopped {
-			continue
+		mayRun, err := mayRunStill(records, record)
+		if err != nil {
+			return Forgotten{}, err
 		}
-		returned := false
-		if record.DoneAt != nil {
-			if returned, err = records.RanAfter(*record.DoneAt); err != nil {
-				return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
-			}
+		forgotten.MayRun = forgotten.MayRun || mayRun
+		if c := record.Conversation; c != "" && !slices.Contains(forgotten.Conversations, c) {
+			forgotten.Conversations = append(forgotten.Conversations, c)
 		}
-		mayRun = mayRun || !returned
 	}
-	if mayRun && a.busy() && !inHand {
-		return nil, false, fmt.Errorf("%w: %s works on another task, so a task that may run still cannot be ended yet", ErrNotKept, name)
+	turns, err := records.TurnsOf(forgotten.Conversations)
+	if err != nil {
+		return Forgotten{}, fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+	for _, turn := range turns {
+		mayRun, err := mayRunStill(records, turn)
+		if err != nil {
+			return Forgotten{}, err
+		}
+		forgotten.MayRun = forgotten.MayRun || mayRun || a.message() == turn.ID
+	}
+	if forgotten.MayRun && a.busy() && !inHand {
+		return Forgotten{}, fmt.Errorf("%w: %s works on another task, so a task that may run still cannot be ended yet", ErrNotKept, name)
 	}
 	for _, record := range held {
 		// The host may set a message aside after its records were last removed.
 		if err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), record.ID); err != nil {
-			return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+			return Forgotten{}, fmt.Errorf("%w: %v", ErrNotKept, err)
 		}
 		delete(s.suggestions[name], record.ID)
-		runs = append(runs, records.RunsOf(record.ID)...)
+		forgotten.Runs = append(forgotten.Runs, records.RunsOf(record.ID)...)
 		if record.Outcome == "" {
 			if err := records.Finish(record.ID, agent.OutcomeStopped, "", s.clock()); err != nil {
-				return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+				return Forgotten{}, fmt.Errorf("%w: %v", ErrNotKept, err)
 			}
+		}
+	}
+	for _, turn := range turns {
+		if turn.Earlier == "" || slices.Contains(ids, turn.ID) {
+			continue
+		}
+		if err := records.DropEarlier(turn.ID); err != nil {
+			return Forgotten{}, fmt.Errorf("%w: %v", ErrNotKept, err)
 		}
 	}
 	if s.stops[name] == stopPending && !a.busy() && slices.Contains(ids, s.awaited[name]) {
@@ -369,7 +405,24 @@ func (s *service) EndForgottenMessages(name string, ids []string) (runs []string
 		}
 		s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
 	}
-	return runs, mayRun, nil
+	return forgotten, nil
+}
+
+// mayRunStill reports whether the adapter may run a task of the message of record still. A task stopped is
+// no proof that the adapter's run of it has returned.
+func mayRunStill(records *bot.MessageRecords, record bot.MessageRecord) (bool, error) {
+	if record.StartedAt == nil || record.Outcome != "" && record.Outcome != agent.OutcomeStopped {
+		return false, nil
+	}
+	if record.DoneAt == nil {
+		return true, nil
+	}
+	returned, err := records.RanAfter(*record.DoneAt)
+	if err != nil {
+		return false, fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+
+	return !returned, nil
 }
 
 // LoginStops keeps that the Bot's workspace is about to be stopped over its engine's login, so that a
@@ -406,7 +459,7 @@ func (s *service) recordLocked(name, id string) (*bot.MessageRecords, bot.Messag
 
 // message is a record as the API answers it, its outcome in ACT-4's words.
 func message(r bot.MessageRecord) v1alpha1.Message {
-	m := v1alpha1.Message{ID: r.ID, State: v1alpha1.MessageWaiting, GivenAt: r.GivenAt, Restarted: r.Restarted}
+	m := v1alpha1.Message{ID: r.ID, State: v1alpha1.MessageWaiting, GivenAt: r.GivenAt, Restarted: r.Restarted, ConversationStarted: r.ConversationStarted}
 	if r.StartedAt != nil {
 		started := r.StartedAt.Truncate(time.Second)
 		m.StartedAt = &started

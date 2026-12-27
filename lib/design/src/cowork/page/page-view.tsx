@@ -62,7 +62,7 @@ import { type MoreItem, moreItems } from "./more";
 import { sameLines } from "./rebase";
 import { useWide, type WideStore } from "./use-wide";
 import { ReplaceTemplateDialog } from "./replace-template-dialog";
-import { Templates } from "./templates";
+import { type TemplateCard, Templates } from "./templates";
 import { NotSaved } from "./use-page";
 
 // What a page's screen does to the data around it: each call is one
@@ -89,6 +89,12 @@ export interface PageActions {
   duplicate?: () => void;
   // Absent where the app keeps no templates.
   saveTemplate?: () => void;
+  // Saving makes a template of its own and writes over none, so nothing
+  // is asked first (ADR-0436).
+  copiesTemplate?: boolean;
+  // Makes a template to be written from nothing. Absent where the app
+  // makes none.
+  newTemplate?: () => void;
   applyTemplate: (id: string) => void;
   // What starting from a built-in template writes. Absent where the
   // page takes no lines: none is offered there.
@@ -96,7 +102,7 @@ export interface PageActions {
     // The title and the lines, as one change, made from the page as it
     // is when written, which may not be drawn yet.
     write: (make: (now: Page) => { title?: string; blocks?: Block[] }) => void;
-    // Makes the page show the pages inside it, opening as a table, once
+    // Makes the page show the pages inside it, opening as `layout`, once
     // what was written is kept, and then writes what `make` answers of
     // the page as it then is, though the person has left it. Answers what
     // puts its views back, unless they were changed again since. Rejects,
@@ -104,6 +110,12 @@ export interface PageActions {
     // where what was written is not kept, else with why, in the person's
     // words.
     gather: (
+      make: (now: Page) => { title?: string; blocks?: Block[] },
+      layout: "table" | "board",
+    ) => Promise<() => void>;
+    // Makes the page a folder, as `gather` makes it show its pages.
+    // Absent where this page cannot be one.
+    folder?: (
       make: (now: Page) => { title?: string; blocks?: Block[] },
     ) => Promise<() => void>;
   };
@@ -128,6 +140,11 @@ interface Started {
   // The page has come to say what was written.
   matched?: boolean;
 }
+
+// Out of sight until the head of the page is pointed at or holds the
+// focus, and always in sight with a finger.
+const QUIET =
+  "pointer:opacity-0 pointer:group-hover/head:opacity-100 pointer:focus-within:opacity-100";
 
 // One page, written where it is read. Its header keeps the few things
 // that have no place in the text, always in sight: who changed it and
@@ -200,7 +217,7 @@ export function PageView({
   closePreview: () => void;
   // The templates the page above keeps, which saving one there writes
   // over. Absent where the app keeps no templates.
-  templates?: { id: string; name: string }[];
+  templates?: TemplateCard[];
   titleRef: RefObject<HTMLDivElement | null>;
   actions: PageActions;
   // The page's lines, as the page (or the version) shows them.
@@ -415,7 +432,9 @@ export function PageView({
       saveTemplate:
         actions.saveTemplate &&
         (() =>
-          templates?.length ? setReplacing(page.id) : actions.saveTemplate?.()),
+          !actions.copiesTemplate && templates?.length
+            ? setReplacing(page.id)
+            : actions.saveTemplate?.()),
     },
     moreExtra,
   );
@@ -480,13 +499,17 @@ export function PageView({
       return change;
     };
     let putBack: (() => void) | undefined;
-    if (!template.gathers) starts.write(make);
+    const makes = template.makes;
+    if (!makes) starts.write(make);
     else {
       // The view goes first: where it cannot be written nothing is, and
       // the templates stay to be picked again.
       applying.current = page.id;
       try {
-        putBack = await starts.gather(make);
+        putBack =
+          makes === "folder"
+            ? await starts.folder?.(make)
+            : await starts.gather(make, makes);
       } catch (error) {
         const why =
           error instanceof NotSaved
@@ -514,13 +537,6 @@ export function PageView({
         actions.starts?.write(() => before);
       putBack?.();
     });
-  // The page's own come first: they were made for what is under it.
-  const offered = [
-    ...(templates ?? []),
-    ...(actions.starts
-      ? BUILTIN_TEMPLATES.map((b) => ({ id: b.id, name: t(b.name) }))
-      : []),
-  ];
 
   const latestMore = useRef(keyed);
   const latestTakeBack = useRef(takeBack);
@@ -597,7 +613,12 @@ export function PageView({
         {body(preview ? preview.blocks : page.blocks, readOnly)}
       </CollectionContext.Provider>
     </TitleContext.Provider>
-  ) : readOnly ? null : (
+  ) : null;
+  // A folder stands as its title and what it holds: who changed it and
+  // the offer to write about it come to a pointer or the focus and take
+  // no line of their own. A reader's line stays, for it says they read.
+  const quiet = !!page.folder && !readOnly;
+  const writeAbout = (
     <button
       type="button"
       onClick={() => {
@@ -615,6 +636,69 @@ export function PageView({
       {t("folder.writeAbout")}
     </button>
   );
+  const meta = (
+    <>
+      {/* Who changed it last opens what changed: the versions. */}
+      <button
+        type="button"
+        onClick={showHistory}
+        disabled={!openHistory}
+        title={t("history")}
+        className="-mx-1 inline-flex h-8 items-center gap-1.5 rounded px-1 hover:bg-muted hover:text-foreground touch:h-11"
+      >
+        <Face id={page.by} size={16} />
+        {t("editedBy", { who: name(page.by), when: ago(t, page.at) })}
+      </button>
+      {readOnly && (
+        <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-px text-xs text-foreground/80">
+          <EyeIcon className="size-3.5" />
+          {t("readOnly", {
+            role: role ? t(`role.${role}`) : t("role.none"),
+          })}
+        </span>
+      )}
+      {readOnly && askWho && (
+        <span className="block pt-1 text-xs text-muted-foreground">
+          {t("readOnlyWhy", { who: askWho })}
+        </span>
+      )}
+      {/* Faint until the top of the page is pointed at or holds the
+              focus, and always in sight with a finger. */}
+      {mayAdd && (
+        <AddProp
+          unset={unset}
+          take={(prop) => {
+            added.current = prop;
+            take(prop);
+          }}
+          add={defines}
+          className={reveal(design, "head")}
+        />
+      )}
+    </>
+  );
+  const builtins: TemplateCard[] = actions.starts
+    ? BUILTIN_TEMPLATES.filter(
+        (b) => b.makes !== "folder" || actions.starts?.folder,
+      ).map((b) => ({
+        id: b.id,
+        name: t(b.name),
+        about: t(b.about),
+        lines: b.lines.map(([type]) => type),
+        makes: b.makes,
+        further: b.id === "builtin:todo",
+      }))
+    : [];
+  const startable =
+    blank &&
+    !readOnly &&
+    !unstarted &&
+    (builtins.length + (templates?.length ?? 0) > 0 || !!actions.newTemplate);
+  // A page opened blank keeps the width its cards stand in until it is
+  // left, so that the first letter typed moves nothing.
+  const [fresh, setFresh] = useState<string>();
+  if (startable && fresh !== page.id) setFresh(page.id);
+  const roomy = fresh === page.id && !wide && !page.folder;
   return (
     <div
       data-page-area
@@ -682,6 +766,7 @@ export function PageView({
           // What an app says above the title stands 45rem wide, with
           // the page under it on the same left line.
           !!notice && !wide && "max-w-202",
+          roomy && "max-w-250 px-10 pt-10 pointer:pl-10",
           // A folder's cards take the width, and its buttons the end of
           // the title's line.
           !!page.folder && "max-w-none px-10 pt-7 pointer:pl-10",
@@ -700,13 +785,13 @@ export function PageView({
             <button
               type="button"
               onClick={closePreview}
-              className="inline-flex min-h-7 items-center rounded px-2 font-medium underline underline-offset-2 hover:bg-background touch:min-h-11"
+              className="inline-flex min-h-8 items-center rounded px-2 font-medium underline underline-offset-2 hover:bg-background touch:min-h-11"
             >
               {t("backToNow")}
             </button>
           </p>
         )}
-        <div className="group/head">
+        <div className="group/head relative">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div
               // Narrower than this beside a folder's buttons, they go under.
@@ -736,50 +821,42 @@ export function PageView({
                     first?.focus();
                   }
                 }}
-                className="screen-title data-[empty=true]:before:content-[attr(data-placeholder)]"
+                className={cn(
+                  page.folder ? "screen-title" : "page-title",
+                  "data-[empty=true]:before:content-[attr(data-placeholder)]",
+                )}
               />
             </div>
+            {quiet && (
+              <div
+                className={cn(
+                  "flex items-center gap-2 text-sm text-muted-foreground",
+                  QUIET,
+                )}
+              >
+                {meta}
+                {offersWords && writeAbout}
+              </div>
+            )}
             {!!page.folder && <div ref={setTools} />}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-            {/* Who changed it last opens what changed: the versions. */}
-            <button
-              type="button"
-              onClick={showHistory}
-              disabled={!openHistory}
-              title={t("history")}
-              className="-mx-1 inline-flex h-7 items-center gap-1.5 rounded px-1 hover:bg-muted hover:text-foreground touch:h-11"
+          {!quiet && (
+            <div
+              className={cn(
+                "mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground",
+                // On a page opened blank the line comes to a pointer or
+                // the focus and takes no room, so the writing stands
+                // under the title.
+                roomy &&
+                  cn(
+                    QUIET,
+                    "pointer:absolute pointer:inset-x-0 pointer:top-full pointer:-mt-1",
+                  ),
+              )}
             >
-              <Face id={page.by} size={16} />
-              {t("editedBy", { who: name(page.by), when: ago(t, page.at) })}
-            </button>
-            {readOnly && (
-              <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-px text-xs text-foreground/80">
-                <EyeIcon className="size-3.5" />
-                {t("readOnly", {
-                  role: role ? t(`role.${role}`) : t("role.none"),
-                })}
-              </span>
-            )}
-            {readOnly && askWho && (
-              <span className="block pt-1 text-xs text-muted-foreground">
-                {t("readOnlyWhy", { who: askWho })}
-              </span>
-            )}
-            {/* Faint until the top of the page is pointed at or holds the
-              focus, and always in sight with a finger. */}
-            {mayAdd && (
-              <AddProp
-                unset={unset}
-                take={(prop) => {
-                  added.current = prop;
-                  take(prop);
-                }}
-                add={defines}
-                className={reveal(design, "head")}
-              />
-            )}
-          </div>
+              {meta}
+            </div>
+          )}
 
           {shownProps.length > 0 && (
             <dl className="mt-5 grid w-full grid-cols-[9rem_1fr] items-center gap-x-2 gap-y-0.5">
@@ -825,7 +902,7 @@ export function PageView({
           )}
         </div>
 
-        <div className={page.folder ? "mt-2" : "mt-6"}>
+        <div className={page.folder ? (offersWords ? "mt-5" : "mt-2") : "mt-6"}>
           {comments ? comments.over(lines) : lines}
         </div>
         {footer}
@@ -835,10 +912,12 @@ export function PageView({
           </p>
         )}
 
-        {blank && !readOnly && !unstarted && (
+        {startable && (
           <Templates
             key={page.id}
-            templates={offered}
+            own={templates ?? []}
+            builtins={builtins}
+            create={actions.newTemplate}
             failed={refused?.page === page.id ? refused.why : undefined}
             apply={(id) => {
               const builtin = BUILTIN_TEMPLATES.find((b) => b.id === id);

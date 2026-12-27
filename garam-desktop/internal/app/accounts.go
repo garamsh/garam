@@ -77,25 +77,32 @@ func (s *EngineAccountService) Use(ctx context.Context, harness, id string) (Acc
 }
 
 // Auto answers whether a bot goes on with another account at a usage
-// limit (ACCT-11), and nothing where the place has no such switch.
-func (s *EngineAccountService) Auto(ctx context.Context) (*bool, error) {
+// limit (ACCT-11), and nothing where the place has no such switches.
+func (s *EngineAccountService) Auto(ctx context.Context) (*place.AccountSwitching, error) {
 	ctx, cancel := context.WithTimeout(ctx, accountsWait)
 	defer cancel()
-	on, err := s.client.AccountAuto(ctx)
+	read, err := s.client.AccountAuto(ctx)
 	switch {
 	case errors.Is(err, place.ErrUnsupported):
 		return nil, nil
 	case err != nil:
 		return nil, err
 	}
-	return &on, nil
+	return &read, nil
 }
 
-// SetAuto sets what Auto answers.
-func (s *EngineAccountService) SetAuto(ctx context.Context, on bool) error {
+// SetAuto sets what Auto answers for the engine harness.
+func (s *EngineAccountService) SetAuto(ctx context.Context, harness string, on bool) error {
 	ctx, cancel := context.WithTimeout(ctx, accountsWait)
 	defer cancel()
-	return s.client.SetAccountAuto(ctx, on)
+	return s.client.SetAccountAuto(ctx, harness, on)
+}
+
+// SettleAuto sets Claude's switch where nothing has set it.
+func (s *EngineAccountService) SettleAuto(ctx context.Context, on bool) error {
+	ctx, cancel := context.WithTimeout(ctx, accountsWait)
+	defer cancel()
+	return s.client.SettleAccountAuto(ctx, on)
 }
 
 // Follow has the bot run on the account in use, after its current task,

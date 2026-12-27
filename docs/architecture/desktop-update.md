@@ -265,10 +265,10 @@ the task has ended (interface 12's STOP-10).
   link there names the one in use. It moves once the new one has a
   table, and each new request of a bot goes where it points. The old one
   ends when its last connection has, or at once where its table grants a
-  bot something that the new one does not: a secret, a host, a model or
-  a wider limit. What a table grants is written down before `sluice`
-  takes it, so a change that is cut off leaves none that grants more
-  than is known.
+  bot something that the new one does not: a secret, a host or a model.
+  A model key whose limit of the day is reached is granted no more.
+  What a table grants is written down before `sluice` takes it, so a
+  change that is cut off leaves none that grants more than is known.
 - **What was taken back is gone, whoever gave it.** The new app may not
   put its table yet, as where the keyring is locked. Where a secret is
   taken back meanwhile, or an organization denies one, it empties
@@ -575,7 +575,9 @@ pressed.
    no name in the file system for another program to open. Nothing of
    the view is written to disk or a log, because a personal page's words
    are not. A field for a secret is never in it. The launcher passes the
-   descriptor on (`GARAM_HANDOVER`) and reads nothing from it.
+   descriptor on (`GARAM_HANDOVER`) and reads nothing from it. Where the
+   launcher has not said `begins` after 3 seconds, the picture says that
+   the data is being copied, until it does.
 4. **The new version shows itself.** The launcher copies the data and
    starts the version, which migrates it, opens its window on the same
    view and says over the pair that its page is drawn. Then the old

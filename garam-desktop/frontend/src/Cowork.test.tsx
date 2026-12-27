@@ -164,7 +164,7 @@ test("opens on the pages changed last, its column holding the pages alone", asyn
   expect(await row("Readme")).toBeTruthy();
   const column = within(screen.getByRole("navigation", { name: "You" }));
   // The one + stands on the "Pages" title line.
-  expect(column.getAllByRole("button", { name: "New page" })).toHaveLength(1);
+  expect(column.getAllByRole("button", { name: "Make" })).toHaveLength(1);
   expect(column.queryByRole("button", { name: "Trash" })).toBeNull();
   expect(screen.queryByText("Stored on this PC")).toBeNull();
 });
@@ -1151,8 +1151,12 @@ const newPage = async () => {
 };
 const columns = () =>
   screen.queryAllByRole("columnheader").map((c) => c.textContent);
-const start = async (name: string) =>
+const start = async (name: string) => {
+  // The to-do stands behind "See all".
+  if (name === "To-do")
+    fireEvent.click(await screen.findByRole("button", { name: "See all" }));
   fireEvent.click(await screen.findByRole("button", { name }));
+};
 const takeBack = () =>
   fireEvent.keyDown(document.body, { code: "KeyZ", ctrlKey: true });
 
@@ -1205,11 +1209,10 @@ test("Ctrl+Z leaves views another writer changed, and a built-in column is not m
 test("a new page starts from a built-in template, which Ctrl+Z takes back", async () => {
   const { made } = await newPage();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Project" }));
+  await start("To-do");
   await waitFor(async () => {
     const page = await made();
-    expect(page.title).toBe("Project");
-    expect(page.body).toContain("## Goals");
+    expect(page.title).toBe("To-do");
     expect(page.sheet.views?.[0]).toMatchObject({
       id: "shown",
       layout: "table",
@@ -1220,17 +1223,47 @@ test("a new page starts from a built-in template, which Ctrl+Z takes back", asyn
     expect(columns().join(" ")).toMatch(/Status.*Assignee.*Due/),
   );
 
-  fireEvent.keyDown(document.body, { code: "KeyZ", ctrlKey: true });
+  takeBack();
   await waitFor(async () => {
     const page = await made();
     expect(page.title).toBe("");
-    expect(page.body).toBe("");
     expect(page.sheet.views?.[0]?.id).toBe("table");
   });
   expect(columns()).toEqual([]);
   expect(screen.getByRole("button", { name: "Project" })).toBeTruthy();
 });
+test("a project opens its pages as a board by status", async () => {
+  const { made } = await newPage();
 
+  await start("Project");
+
+  await waitFor(async () => {
+    const page = await made();
+    expect(page.body).toContain("## Goals");
+    expect(page.sheet.views?.[0]).toMatchObject({
+      id: "shown",
+      layout: "board",
+      groupBy: "status",
+    });
+  });
+});
+test("a materials folder marks the page, which Ctrl+Z takes back", async () => {
+  const { made } = await newPage();
+
+  await start("Materials folder");
+
+  await waitFor(async () => {
+    const page = await made();
+    expect(page.sheet.folder).toBe(true);
+    expect(page.title).toBe("Materials folder");
+  });
+  takeBack();
+  await waitFor(async () => {
+    const page = await made();
+    expect(page.sheet.folder).toBeFalsy();
+    expect(page.title).toBe("");
+  });
+});
 test("the built-in templates are named in the person's language", async () => {
   localStorage.setItem("garam-desktop:language", "ko");
   const screenOf = (opening?: CoworkOpening) => (
@@ -1250,8 +1283,8 @@ test("the built-in templates are named in the person's language", async () => {
   const { rerender } = render(screenOf());
   await row("Readme");
   rerender(screenOf({ ask: "top" }));
-  expect(await screen.findByText("템플릿에서 시작")).toBeTruthy();
-  for (const name of ["회의록", "할 일", "프로젝트", "주간 보고"])
+  expect(await screen.findByText("기본 템플릿")).toBeTruthy();
+  for (const name of ["회의록", "프로젝트", "자료 폴더", "주간 보고"])
     expect(screen.getByRole("button", { name })).toBeTruthy();
   localStorage.removeItem("garam-desktop:language");
 });
@@ -1719,104 +1752,81 @@ test("files sent into a folder have the pages read once, after the last", async 
   expect(started).toHaveLength(3);
 });
 
-test("a page is saved as its parent's template and another page there starts from it", async () => {
+test("the template a parent keeps is offered first to a blank page there", async () => {
+  const space = fakeCowork([coworkNode("Notes"), coworkNode("Notes/Tuesday")]);
+  const above = await space.pages.get("n-Notes");
+  await space.pages.setSheet(
+    "n-Notes",
+    { ...above.sheet, template: "Agenda" },
+    above.version,
+  );
+  show(space)({ id: "n-Notes/Tuesday" });
+
+  // The page's own comes before the built-in ones.
+  const list = await screen.findByRole("region", { name: "My templates" });
+  fireEvent.click(
+    within(list).getByRole("button", { name: "Template of Notes" }),
+  );
+  await waitFor(async () =>
+    expect((await space.pages.get("n-Notes/Tuesday")).body).toContain("Agenda"),
+  );
+});
+
+test("a page of one's own is saved as a template and leaves its parent's alone", async () => {
   const space = fakeCowork([
     coworkNode("Notes"),
     coworkNode("Notes/Monday", NodeType.NodePage, { body: "Agenda" }),
-    coworkNode("Notes/Tuesday"),
   ]);
-  const open = show(space, "You", "");
-  open({ id: "n-Notes/Monday" });
+  const above = await space.pages.get("n-Notes");
+  await space.pages.setSheet(
+    "n-Notes",
+    { ...above.sheet, template: "Kept" },
+    above.version,
+  );
+  const save = vi.spyOn(space.pages, "saveTemplate");
+  show(space)({ id: "n-Notes/Monday" });
   await screen.findByText("Agenda");
   await more();
   fireEvent.click(
     await screen.findByRole("menuitem", { name: /Save as template/ }),
   );
+
   expect(await screen.findByText("Saved as a template")).toBeTruthy();
-  expect((await space.pages.get("n-Notes")).sheet.template).toContain("Agenda");
-
-  open({ id: "n-Notes/Tuesday" });
-  // The page's own comes before the built-in ones.
-  const list = (await screen.findByText("Meeting notes")).closest("ul")!;
-  const first = within(list).getAllByRole("button")[0]!;
-  expect(first.textContent).toBe("Template of Notes");
-  fireEvent.click(first);
-  await waitFor(async () =>
-    expect((await space.pages.get("n-Notes/Tuesday")).body).toContain("Agenda"),
-  );
-  expect(screen.queryByText("Saved as a template")).toBeNull();
+  expect(save).toHaveBeenCalledWith("n-Notes/Monday");
+  expect((await space.pages.get("n-Notes")).sheet.template).toBe("Kept");
 });
 
-test("a page with none above it is not offered to be saved as a template", async () => {
+test("a blank page of one's own offers the templates saved there", async () => {
   const space = fakeCowork([
-    coworkNode("Plan", NodeType.NodePage, { body: "Agenda" }),
+    coworkNode("Visit", NodeType.NodePage, { body: "Agenda" }),
+    coworkNode("Blank", NodeType.NodePage, { name: "" }),
   ]);
-  show(space)({ id: "n-Plan" });
-  await screen.findByText("Agenda");
-  await more();
-  await screen.findByRole("menuitem", { name: /Version history/ });
+  await space.pages.saveTemplate("n-Visit");
+  show(space)({ id: "n-Blank" });
+
+  const list = await screen.findByRole("region", { name: "My templates" });
   expect(
-    screen.queryByRole("menuitem", { name: /Save as template/ }),
-  ).toBeNull();
+    await within(list).findByRole("button", { name: "Visit" }),
+  ).toBeTruthy();
 });
 
-test("saving over a template asks first and keeps it on a no", async () => {
+test("a page in the trash is not offered to be saved as a template", async () => {
   const space = fakeCowork([
-    coworkNode("Notes"),
-    coworkNode("Notes/Monday", NodeType.NodePage, { body: "Agenda" }),
+    coworkNode("Monday", NodeType.NodePage, { body: "Agenda" }),
   ]);
-  const before = await space.pages.get("n-Notes");
-  await space.pages.setSheet(
-    "n-Notes",
-    { ...before.sheet, template: "Kept" },
-    before.version,
-  );
-  show(space)({ id: "n-Notes/Monday" });
-  await screen.findByText("Agenda");
-  const save = async () => {
-    await more();
-    fireEvent.click(
-      await screen.findByRole("menuitem", { name: /Save as template/ }),
-    );
-    return screen.findByRole("dialog", { name: "Replace Template of Notes?" });
-  };
-  const kept = async () => (await space.pages.get("n-Notes")).sheet.template;
-  fireEvent.click(
-    within(await save()).getByRole("button", { name: "Keep it" }),
-  );
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(await kept()).toBe("Kept");
-  fireEvent.click(
-    within(await save()).getByRole("button", { name: "Replace" }),
-  );
-  await waitFor(async () => expect(await kept()).toContain("Agenda"));
-});
-
-test.each([
-  ["under a page the person may only view", { role: "view" }],
-  ["in the trash", { trashed: true }],
-])("a page %s is not offered to be saved as a template", async (_, how) => {
-  const space = fakeCowork([
-    coworkNode("Notes"),
-    coworkNode("Notes/Monday", NodeType.NodePage, { body: "Agenda" }),
-  ]);
-  const at = "role" in how ? "n-Notes" : "n-Notes/Monday";
-  const as = <T extends { id: string }>(page: T): T =>
-    page.id !== at
-      ? page
-      : {
-          ...page,
-          ...("role" in how ? how : { trashedAt: "2026-12-01T00:00:00Z" }),
-        };
+  const trashed = <T extends { id: string }>(page: T): T => ({
+    ...page,
+    trashedAt: "2026-12-01T00:00:00Z",
+  });
   const { get, list } = space.pages;
   vi.spyOn(space.pages, "get").mockImplementation(async (id) =>
-    as(await get.call(space.pages, id)),
+    trashed(await get.call(space.pages, id)),
   );
   vi.spyOn(space.pages, "list").mockImplementation(async (...of) => {
     const read = await list.apply(space.pages, of);
-    return { ...read, pages: read.pages.map(as) };
+    return { ...read, pages: read.pages.map(trashed) };
   });
-  show(space)({ id: "n-Notes/Monday" });
+  show(space)({ id: "n-Monday" });
   await screen.findByText("Agenda");
   await more();
   await screen.findByRole("menu");
@@ -1909,4 +1919,199 @@ test("a folder hidden from the menu is kept hidden for the person, and moved now
     await screen.findByRole("button", { name: "1 hidden folders" }),
   ).toBeTruthy();
   expect(move).not.toHaveBeenCalled();
+});
+
+test("a page is saved as a template, and a blank page starts from it", async () => {
+  const space = fakeCowork([
+    coworkNode("Notes"),
+    coworkNode("Notes/Visit", NodeType.NodePage, { body: "Agenda" }),
+    coworkNode("Blank", NodeType.NodePage, { name: "" }),
+  ]);
+  // The page above keeps a template too, which saving writes over no more.
+  const above = await space.pages.get("n-Notes");
+  await space.pages.setSheet(
+    above.id,
+    { ...above.sheet!, template: "Old" },
+    above.version,
+  );
+  const save = vi.spyOn(space.pages, "saveTemplate");
+  const startFrom = vi.spyOn(space.pages, "startTemplate");
+  const open = show(space, "Acme", "acme");
+  open({ id: "n-Notes/Visit" });
+  await screen.findByText("Agenda");
+  await more();
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: /Save as template/ }),
+  );
+  expect(await screen.findByText("Saved as a template")).toBeTruthy();
+  expect(save).toHaveBeenCalledWith("n-Notes/Visit");
+
+  open({ id: "n-Blank" });
+  const list = await screen.findByRole("region", { name: "My templates" });
+  const card = await within(list).findByRole("button", { name: "Visit" });
+  const about = card.getAttribute("aria-describedby")!;
+  expect(document.getElementById(about)?.textContent).toBe("My template");
+  fireEvent.click(card);
+
+  await waitFor(() => expect(startFrom).toHaveBeenCalled());
+  expect(startFrom.mock.calls[0].slice(1)).toEqual(["", "n-Blank"]);
+  // The blank page it was picked on goes to the trash.
+  await waitFor(async () =>
+    expect((await space.pages.list(true)).pages.map((p) => p.id)).toEqual([
+      "n-Blank",
+    ]),
+  );
+  expect(await screen.findByText("Agenda")).toBeTruthy();
+});
+
+test("a blank page makes a new template and opens it", async () => {
+  const space = fakeCowork([coworkNode("Blank")]);
+  const save = vi.spyOn(space.pages, "saveTemplate");
+  const get = vi.spyOn(space.pages, "get");
+  show(space)({ id: "n-Blank" });
+
+  fireEvent.click(await screen.findByRole("button", { name: "New template" }));
+
+  await waitFor(() => expect(save).toHaveBeenCalledWith("n-Blank"));
+  const made = (await save.mock.results[0].value).id;
+  await waitFor(() => expect(get).toHaveBeenCalledWith(made));
+});
+
+test("a blank template offers no other template in its place", async () => {
+  const space = fakeCowork([
+    coworkNode("Visit", NodeType.NodePage, { body: "Agenda" }),
+    coworkNode("Blank", NodeType.NodePage, { name: "" }),
+  ]);
+  const source = await space.pages.saveTemplate("n-Visit");
+  const blank = await space.pages.get("n-Blank");
+  const get = space.pages.get;
+  space.pages.get = async (id) => {
+    const page = await get(id);
+    return id === blank.id
+      ? { ...page, sheet: { ...page.sheet!, asTemplate: true } }
+      : page;
+  };
+  const listed = vi.spyOn(space.pages, "templates");
+  show(space)({ id: "n-Blank" });
+
+  await screen.findByRole("button", { name: "Meeting notes" });
+  expect(
+    screen.queryByRole("button", { name: source.title || "Untitled" }),
+  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "New template" })).toBeNull();
+  expect(listed).not.toHaveBeenCalled();
+});
+
+test("a template shared with the whole organization says so on its card", async () => {
+  const space = fakeCowork([
+    coworkNode("Visit", NodeType.NodePage, { body: "Agenda" }),
+    coworkNode("Blank"),
+  ]);
+  const visit = await space.pages.get("n-Visit");
+  vi.spyOn(space.pages, "templates").mockResolvedValue([visit]);
+  const get = space.pages.get;
+  space.pages.get = async (id) => ({
+    ...(await get(id)),
+    ...(id === "n-Visit" && { shared: true }),
+  });
+  show(space, "Acme", "acme")({ id: "n-Blank" });
+
+  const list = await screen.findByRole("region", { name: "My templates" });
+  const card = await within(list).findByRole("button", { name: "Visit" });
+  await waitFor(() => {
+    const about = card.getAttribute("aria-describedby")!;
+    expect(document.getElementById(about)?.textContent).toBe(
+      "Whole organization",
+    );
+  });
+});
+
+// Starts from the one template of a space on its page "Blank".
+const startOnBlank = async (
+  space: ReturnType<typeof fakeCowork>,
+  before?: () => Promise<unknown>,
+) => {
+  const source = await space.pages.saveTemplate("n-Visit");
+  const startFrom = vi.spyOn(space.pages, "startTemplate");
+  show(space, "Acme", "acme")({ id: "n-Blank" });
+  const list = await screen.findByRole("region", { name: "My templates" });
+  const card = await within(list).findByRole("button", { name: source.title });
+  // What another writes into the page while the cards stand.
+  await before?.();
+  fireEvent.click(card);
+  await waitFor(() => expect(startFrom).toHaveBeenCalled());
+  const made = (await startFrom.mock.results[0].value).id;
+  return { made };
+};
+const visit = () => coworkNode("Visit", NodeType.NodePage, { body: "Agenda" });
+const trashedIds = async (space: ReturnType<typeof fakeCowork>) =>
+  (await space.pages.list(true)).pages.map((p) => p.id);
+
+test.each([
+  ["a page", coworkNode("Blank/Inside")],
+  ["a file", coworkNode("Blank/scan.pdf", NodeType.NodeFile)],
+])(
+  "a blank page that got %s inside stays when a template is started",
+  async (_, inside) => {
+    const space = fakeCowork([
+      visit(),
+      coworkNode("Blank", NodeType.NodePage, { name: "" }),
+    ]);
+    const get = vi.spyOn(space.pages, "get");
+
+    const { made } = await startOnBlank(space, async () => {
+      space.nodes.push(inside);
+    });
+
+    await waitFor(() => expect(get).toHaveBeenCalledWith(made));
+    expect(await trashedIds(space)).toEqual([]);
+  },
+);
+
+test("a blank page another gave a title stays when a template is started", async () => {
+  const blank = coworkNode("Blank", NodeType.NodePage, { name: "" });
+  const space = fakeCowork([visit(), blank]);
+  const get = vi.spyOn(space.pages, "get");
+
+  const { made } = await startOnBlank(space, async () => {
+    space.nodes.find((n) => n.id === blank.id)!.name = "Theirs";
+  });
+
+  await waitFor(() => expect(get).toHaveBeenCalledWith(made));
+  expect(await trashedIds(space)).toEqual([]);
+});
+
+test("a blank page given a title not yet kept stays when a template is started", async () => {
+  const space = fakeCowork([
+    visit(),
+    coworkNode("Blank", NodeType.NodePage, { name: "" }),
+  ]);
+  vi.spyOn(space.pages, "change").mockReturnValue(new Promise(() => {}));
+  const trash = vi.spyOn(space.pages, "trash");
+
+  await startOnBlank(space, async () => {
+    const title = screen.getByRole("textbox", { name: "Title" });
+    title.textContent = "Mine";
+    fireEvent.input(title);
+  });
+
+  // Time for the page to be read and, were it taken for empty, moved.
+  await new Promise((done) => setTimeout(done, 200));
+  expect(trash).not.toHaveBeenCalled();
+});
+
+test("the page made of a template opens though the blank one does not go", async () => {
+  const space = fakeCowork([
+    visit(),
+    coworkNode("Blank", NodeType.NodePage, { name: "" }),
+  ]);
+  const trash = vi
+    .spyOn(space.pages, "trash")
+    .mockRejectedValue(new Error("no"));
+  const get = vi.spyOn(space.pages, "get");
+
+  const { made } = await startOnBlank(space);
+
+  await waitFor(() => expect(trash).toHaveBeenCalledWith("n-Blank"));
+  await waitFor(() => expect(get).toHaveBeenCalledWith(made));
 });

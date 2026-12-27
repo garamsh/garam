@@ -51,8 +51,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/engine/` holds the catalog of engines a bot runs on
   (ADR-0226): Claude Code, Codex, opencode, Google Antigravity and pi,
   each with the program it runs as, whether `PATH` holds that program,
-  how it signs in, and the hosts it reaches its model at, which only
-  Claude Code's names yet. `internal/app/`'s `EngineService` binds it.
+  how it signs in, and the hosts it reaches its model at, which
+  Claude Code's and opencode's name yet. `internal/app/`'s
+  `EngineService` binds it. The models of opencode that need no key are
+  the ones the installed opencode lists when it is asked with an empty
+  home and no key (`internal/engine/opencode/`): once an hour at most,
+  a page waits three seconds for the first answer, and until there is
+  one `opencode/big-pickle` alone is listed. `keylessKnown` says whether
+  there was an answer.
   A participant keeps its bot's engine, which the Bot declares as
   `spec.agent.harness`; an engine the catalog does not hold is refused,
   and so is a bot given no hosts whose engine names none. Bots kept
@@ -93,6 +99,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   same words as the owner's own says it again, and quotes what that
   one quoted
   ([ADR 0418](./adr/0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)).
+  What the owner writes there themselves is given to the bot as the next
+  turn of one conversation, under the random name `chat_conversations`
+  holds, with the chat's latest messages for an engine that cannot go on
+  with it (`turn.go`); a mail, a task, an automation's firing and a
+  request from outside are each a conversation of their own. An entry
+  says `forgot` where the conversation began anew and older words of the
+  chat were left out
+  ([ADR 0446](./adr/0446-the-owners-chat-with-a-bot-on-their-pc-is-one-conversation-and-goes-on-from-the-chats-latest-messages-where-the-engine-cannot.md)).
   `internal/app/` binds sending, conversations, the inbox, held
   messages, grant requests and the settings to the page. A chat a bot
   sent the owner is unread until the page shows the chat
@@ -383,9 +397,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   name, its kind (a model key, an http secret or another, ADR-0247), the sites
   the value may be sent to and the value; a model key also keeps its
   provider, which fixes its one site, the models it allows and the
-  owner's own limits for their bot, none of them a plan limit; the
-  LLM gateway applies them to a bot on mvmd (#2715), and the screen says
-  they are not applied in normal mode. Its
+  tokens the owner lets each bot use of it on a day, which is no plan
+  limit and which the app holds (ADR-0444, below). A model
+  key's value is an API key: `Add` and `Change` answer
+  `secret.ErrOAuthToken` to an OAuth token (`sk-ant-oat`). Its
   SQLite code is in
   `sqlite/` and its keyring in `keyring/`. `hub.db` keeps the name and
   the sites, the Secret Service keyring the value under `secret/` and
@@ -440,7 +455,22 @@ The app around them is [desktop-app.md](./desktop-app.md).
   of the caller `garam`
   named by `secret.GatewayName`, its value sealed with `sealed` to the
   first key `GET /v1/keys` answers, under every other field of it; a
-  model key is an `llm` secret with its model API, models and limits.
+  model key is an `llm` secret with its model API and models.
+  A workspace's `internal` list holds each site of the owner's HTTP
+  secrets and of the services this PC's settings name, `<host>:<port>`,
+  443 where the site has none. The gateway reaches those on the owner's
+  own network too, and every other destination at a public address
+  alone, whatever the table says. A site written `*.` is not listed,
+  nor is a host an organization's app connection or a model key names,
+  and loopback and the PC's own addresses stay closed to a listed one
+  too
+  ([ADR-0442](./adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)
+  decision 13).
+  The app starts the gateway with `--fake-ip-range 198.18.0.0/15`, since
+  a VPN or a proxy on a PC may answer names from that range instead of
+  their addresses. It is taken for a name the workspace has, and for no
+  other. A gateway of another release that still runs is given no
+  table: it may refuse one whole for a field it does not know.
   Each bot binds `secret.StandIn` to each copy, which the bot sends in
   place of the value, and its engine as its model key; a bot in the
   host sandbox or on mvmd gets each HTTP secret's stand-in in its
@@ -506,7 +536,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   Where the app finds no gateway program, the hub asks nothing of a
   gateway.
 - The page's secrets screen, under Settings, lists each secret with its
-  kind, its sites or its model key's models and limits, and the bots
+  kind, its sites or its model key's models and limit, and the bots
   given it, each "Kept outside the bot", explained when it is pressed,
   with a take-back; a secret of another kind shows that no bot can use
   it and no place (ADR-0324). It lists each Claude bot's login as
@@ -514,7 +544,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   works apart from the PC or on the host sandbox (bot ADR 0077 decision
   6), and never a value. It asks the kind, a model
   key or an HTTP secret, when it adds a secret, changes a secret's
-  sites, or a model key's models and limits, and removes it once the
+  sites, or a model key's models and limit, and removes it once the
   owner confirms; it changes no name and no value, and gives none.
   Below, `app.OrgKeyService.List` lists each organization the owner is
   in with its model routes' names, providers, clusters and states from
@@ -522,24 +552,40 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `True` cannot be used: the organization registers its routes and
   keys on its cluster, and no desktop route takes a key's value
   (ADR-0324, ADR-0341). Under each bot given a model key it shows, by
-  model, the requests, the tokens in and out and the requests refused
-  that the egress gateway recorded for that bot's binding, since when,
-  and the last limit it reached, as information that never counts
-  toward a plan; a bot with no report shows nothing (ADR-0304).
-- `egress.Gateway.Usage` reads the gateway's records (`GET
-  /v1/records`, by epoch and the last sequence kept) and keeps their
-  `llmUsage` and `llmLimit` records of the caller `garam`; a binding
-  is the copy name `secret.GatewayName` of one bot's model key.
-  `app.LLMUsage` reads them at the app's start and each minute after
-  into `secret.Ledger`, which sums each binding's usage by model in
-  memory and keeps the last limit reached, and has the gateway forget
-  each page it kept (`DELETE /v1/records`); a gateway started again
-  numbers its records anew under another epoch, so nothing is counted
-  twice. The ledger is in memory by decision, as the usage is information
-  only: an app started again counts from zero what it reads from the
-  gateway from then on.
-  `secret.Service.List` puts each bot's usage on its use of a
-  model key. Nothing of it reaches `hub.db` or a plan limit.
+  model, the requests that run a model, the tokens in and out and the
+  requests refused that the egress gateway recorded for that bot's
+  binding, and since when, and how many requests' tokens the gateway
+  could not read, which are not in the count, as information that never counts toward a plan; a bot with no
+  report shows nothing (ADR-0304). It says which bot used up the day's
+  limit, and where the use could not be read, that the limit may not
+  hold.
+- `egress.Gateway.Usage` reads the records of the gateway in use, and
+  of each one of before that a connection is still open to (`GET
+  /v1/records`, by epoch and the last sequence kept), and keeps the
+  `llmUsage` records of the caller `garam`; a binding is the copy name
+  `secret.GatewayName` of one bot's model key. `app.LLMUsage` reads them
+  at the app's start and every ten seconds after into `secret.Ledger`,
+  and has the gateway forget each page it counted (`DELETE
+  /v1/records`). The ledger sums each binding's usage by model in memory
+  for the owner to read, from the app's start on. `hub.db` keeps the
+  tokens of each binding on the day by UTC, and with them how far the
+  records of an epoch are counted, so that none is counted twice.
+- The owner's limit of tokens a day is held against that count
+  ([ADR-0444](./adr/0444-the-desktop-holds-a-model-keys-limit-of-a-day-itself-from-the-use-it-keeps-and-the-limit-of-requests-a-minute-goes.md)).
+  `secret.Service.HoldLimits`, after each read, pauses the key of a bot
+  that reached it in the gateway's table until the day ends, with the
+  keyring locked too, and takes the pause back once the owner raised the
+  limit; a start gives a table with it. The gateway answers a paused
+  key's requests 429 with why, and sends none on. The bot's workspace
+  and list of model keys stay, so the daemon runs the bot on. A message
+  whose task fails meanwhile, for no other reason that the daemon knows,
+  says in the chat that the key's limit of the day was used up. That is a little
+  over two minutes after the limit is reached at the latest: the gateway
+  gives the records of a minute once a minute, after it is over. A
+  gateway without an app, two minutes at the most while the app is
+  replaced, is read by the app that follows. No key is taken where the
+  records cannot be read, which the secrets screen says. No count enters
+  a plan limit.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_contacts`,
   `find_contacts`, `list_skills`, `read_skill`, `find_skills`,
@@ -1186,7 +1232,10 @@ hub decides is how a bot reaches them:
   `document.TaskService` and `account.BotTasks` from the platform, with
   a delegated token for `iam:document.read` to list, read and answer,
   `iam:document.write` for the rest, and `iam:message.send` beside it
-  where a task goes to anyone but the bot. What others wrote is in an
+  where a task goes to anyone but the bot. Sharing the task's page with
+  whoever it goes to is part of giving it: no token names
+  `iam:document.manage` for it, and the platform decides it by what the
+  bot and its owner both may do. What others wrote is in an
   answer only under `material`, quoted, with its writer's standing.
   `read_node` quotes every line of a body, those of the nodes it follows
   too, and puts a page's questions and answers after their lines outside
@@ -1664,6 +1713,13 @@ signs.
   no answer. A bind declares again a record that does not show it, as
   for the name. A page draws an errand's bot with the look garam answers
   there, and a bot of this PC anywhere else with the look kept here.
+- A Sync tells an organization the look of each registered bot it has on
+  this PC, that of the personal bot it is shown as one with where there
+  is one, so that its people see the face its owner sees
+  ([ADR-0403](./adr/0403-a-personal-bots-record-holds-the-look-it-is-drawn-with-as-names-of-parts-and-an-errand-keeps-it-as-picked.md)).
+  Only a changed look is told again, and a garam without the route is
+  told once it has it. Teams, the Cowork's people and a chat room draw a
+  bot with the look garam answers.
 - A declaration carries, as `ai`, the engine the bot runs on and the
   model where one is set, which garam shows the owner and decides
   nothing by

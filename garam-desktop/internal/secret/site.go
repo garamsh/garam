@@ -136,7 +136,7 @@ func shape(kind Kind, provider Provider, raw []string, models []string, limits L
 	if provider != ProviderAnthropic && provider != ProviderOpenAI {
 		return Secret{}, ErrKind
 	}
-	if limits.RequestsPerMinute < 0 || limits.TokensPerDay < 0 {
+	if limits.TokensPerDay < 0 {
 		return Secret{}, ErrLimits
 	}
 	for _, m := range models {
@@ -153,6 +153,14 @@ func shape(kind Kind, provider Provider, raw []string, models []string, limits L
 	}
 	shaped.Provider, shaped.Limits, shaped.Sites = provider, limits, []string{provider.host()}
 	return shaped, nil
+}
+
+// oauthPrefix starts an OAuth token Anthropic gives a sign-in.
+const oauthPrefix = "sk-ant-oat"
+
+// isOAuthToken reports whether value is such a token.
+func isOAuthToken(value string) bool {
+	return strings.HasPrefix(strings.TrimSpace(value), oauthPrefix)
 }
 
 // isModel reports whether m names a model as mvmd's LLM gateway reads

@@ -14,9 +14,8 @@ const (
 	// workspace sees the host's files, other bots' folders included.
 	GapDeveloperMode Gap = "developer-mode"
 	// GapShellReadsLogin is the host sandbox's engine, whose shell shares
-	// the engine's sandbox: neither Claude Code's Bash sandbox nor
-	// opencode's can run inside it, so the shell reads the PC's login
-	// folder (bot ADR 0099).
+	// the engine's sandbox: Claude Code's Bash sandbox cannot run inside
+	// it, so the shell reads the PC's login folder (bot ADR 0099).
 	GapShellReadsLogin Gap = "shell-reads-login"
 	// GapUnknown is a daemon whose release does not say whether the host
 	// sandbox is in developer mode, so the sandbox cannot be vouched for.

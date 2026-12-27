@@ -17,7 +17,7 @@ import {
   type LoginAnswer,
   LoginState,
 } from "./place";
-import type { ShownAccount } from "./accounts";
+import { ENGINES, type ShownAccount } from "./accounts";
 import { LanguageProvider } from "./i18n";
 import { AccountsProvider, SignInNeeded } from "./SignIns";
 import { stubCore } from "./stubCore";
@@ -77,6 +77,20 @@ const pasting = session("waitingForCode", {
   url: "https://auth.example/a",
   takesCode: true,
 });
+
+// A place's switches, both engines' alike.
+const switches = (on: boolean | null, setAuto = vi.fn(async () => {})) => ({
+  auto: async () => ({ claude: on, codex: on === true }),
+  setAuto,
+  settle: vi.fn(async () => {}),
+});
+// A core whose Codex has two accounts and no other engine any.
+const codexCore = (over: Partial<Core>) =>
+  core([], {
+    listAccounts: async (harness: string) =>
+      harness === "codex" ? read([account(), second]) : none,
+    ...over,
+  });
 
 async function show(one: Core, chat?: string) {
   render(
@@ -156,7 +170,7 @@ test("shows the usage, the limit's end and the account in use", async () => {
           ],
         },
       ],
-      { accountSwitching: { use, auto: async () => false, setAuto: vi.fn() } },
+      { accountSwitching: { use, ...switches(false) } },
     ),
   );
 
@@ -171,13 +185,13 @@ test("shows the usage, the limit's end and the account in use", async () => {
   expect(use).toHaveBeenCalledWith("claude-code", "b");
 });
 
-test("asks once before moving on by itself, then offers the order", async () => {
+test("asks once before Codex moves on by itself, then offers the order", async () => {
   const setAuto = vi.fn(async () => {});
   const orderAccounts = vi.fn(async () => read([second, account()]));
   await show(
-    core([account(), second], {
+    codexCore({
       orderAccounts,
-      accountSwitching: { auto: async () => false, setAuto },
+      accountSwitching: switches(false, setAuto),
     }),
   );
 
@@ -186,7 +200,7 @@ test("asks once before moving on by itself, then offers the order", async () => 
   expect(setAuto).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: /^Move / })).toBeNull();
   await click("Turn on");
-  expect(setAuto).toHaveBeenCalledWith(true);
+  expect(setAuto).toHaveBeenCalledWith("codex", true);
   // The rows follow the switch at once, both ways.
   expect(
     screen.getByRole("button", { name: "Move sam@example.com" }),
@@ -197,9 +211,9 @@ test("asks once before moving on by itself, then offers the order", async () => 
 
   cleanup();
   await show(
-    core([account(), second], {
+    codexCore({
       orderAccounts,
-      accountSwitching: { auto: async () => true, setAuto },
+      accountSwitching: switches(true, setAuto),
     }),
   );
   fireEvent.keyDown(
@@ -207,7 +221,88 @@ test("asks once before moving on by itself, then offers the order", async () => 
     { key: "ArrowDown" },
   );
   await act(async () => {});
-  expect(orderAccounts).toHaveBeenCalledWith("claude-code", ["b", "default"]);
+  expect(orderAccounts).toHaveBeenCalledWith("codex", ["b", "default"]);
+});
+
+test("turns Claude's switch off and on again without asking", async () => {
+  const setAuto = vi.fn(async () => {});
+  await show(
+    core([account(), second], {
+      accountSwitching: switches(true, setAuto),
+    }),
+  );
+
+  fireEvent.click(screen.getByRole("switch"));
+  await act(async () => {});
+  expect(setAuto).toHaveBeenLastCalledWith("claude-code", false);
+  fireEvent.click(screen.getByRole("switch"));
+  await act(async () => {});
+  expect(setAuto).toHaveBeenLastCalledWith("claude-code", true);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("has no switch for one account", async () => {
+  await show(core([account()], { accountSwitching: switches(true) }));
+
+  expect(screen.queryByRole("switch")).toBeNull();
+});
+
+// What the app settles Claude's switch to where nothing has set it, by
+// what an older app left on this PC.
+test.each([
+  ["never turned on", undefined, true],
+  ["turned on, then off", "garam-desktop:account-auto-switch-asked", false],
+  ["turned off here", "garam-desktop:account-auto-switch-claude-off", false],
+])("settles a PC that %s", async (_, key, on) => {
+  if (key) localStorage.setItem(key, "1");
+  let claude: boolean | null = null;
+  const settle = vi.fn(async (to: boolean) => {
+    claude = to;
+  });
+  await show(
+    core([account(), second], {
+      accountSwitching: {
+        auto: async () => ({ claude, codex: false }),
+        setAuto: vi.fn(),
+        settle,
+      },
+    }),
+  );
+
+  expect(settle).toHaveBeenCalledWith(on);
+  expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe(
+    String(on),
+  );
+});
+
+test("settles a PC whose marks cannot be read to off", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new Error("storage is blocked");
+  });
+  const settle = vi.fn(async () => {});
+  await show(
+    core([account(), second], {
+      accountSwitching: { ...switches(null), settle },
+    }),
+  );
+
+  expect(settle).toHaveBeenCalledWith(false);
+});
+
+test("shows no switch the app could not settle", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await show(
+    core([account(), second], {
+      accountSwitching: {
+        ...switches(null),
+        settle: vi.fn(async () => {
+          throw new Error("the daemon is gone");
+        }),
+      },
+    }),
+  );
+
+  expect(screen.queryByRole("switch")).toBeNull();
 });
 
 test("a switch the place did not take stays as it was and says so", async () => {
@@ -217,7 +312,7 @@ test("a switch the place did not take stays as it was and says so", async () => 
     .mockRejectedValueOnce(new Error("the daemon is gone"));
   await show(
     core([account(), second], {
-      accountSwitching: { auto: async () => true, setAuto },
+      accountSwitching: switches(true, setAuto),
     }),
   );
 
@@ -274,6 +369,103 @@ test("a pasted code goes at once, and a wrong one asks for another", async () =>
   expect(openLink).toHaveBeenCalledTimes(1);
   await click("Open the browser again");
   expect(openLink).toHaveBeenCalledTimes(2);
+});
+
+test("a sign-in to Claude under way becomes one to a Console account, and stays one after a wrong code", async () => {
+  const openLink = vi.fn();
+  let runs = false;
+  const startAccountLogin = vi.fn(
+    async (_harness: string, _account: string, method?: string) => {
+      if (runs) return { state: LoginState.LoginBusy, detail: "" };
+      runs = true;
+      return session("waitingForCode", {
+        id: method ? "s2" : "s1",
+        url: `https://auth.example/${method ?? "claude"}`,
+        takesCode: true,
+      });
+    },
+  );
+  const cancelAccountLogin = vi.fn(async () => {
+    runs = false;
+    return session("cancelled");
+  });
+  const answerAccountLogin = vi.fn(async () => {
+    runs = false;
+    return session("failed", { id: "s2" });
+  });
+  await show(
+    core([account({ state: "missing" })], {
+      openLink,
+      startAccountLogin,
+      cancelAccountLogin,
+      answerAccountLogin,
+    }),
+  );
+  await click("Sign in");
+  expect(screen.getByText("You pay for what you use")).toBeDefined();
+  startAccountLogin.mockClear();
+  await click("Sign in with a Claude Console account");
+
+  expect(cancelAccountLogin).toHaveBeenCalledTimes(1);
+  expect(startAccountLogin).toHaveBeenLastCalledWith(
+    "claude-code",
+    "default",
+    "console",
+  );
+  expect(openLink).toHaveBeenLastCalledWith("https://auth.example/console");
+  const toConsole = { name: "Sign in with a Claude Console account" };
+  expect(screen.queryByRole("button", toConsole)).toBeNull();
+
+  fireEvent.paste(screen.getByLabelText("Paste the code"), {
+    clipboardData: { getData: () => "abc" },
+  });
+  await act(async () => {});
+  expect(answerAccountLogin).toHaveBeenCalledWith("claude-code", "s2", "abc");
+  expect(startAccountLogin).toHaveBeenCalledTimes(3);
+  expect(startAccountLogin).toHaveBeenLastCalledWith(
+    "claude-code",
+    "default",
+    "console",
+  );
+});
+
+test("a Console account says so and is signed in again the same way, or by the usual one", async () => {
+  const startAccountLogin = vi.fn(async () => pasting);
+  await show(
+    core([account({ state: "expired", method: "console" })], {
+      startAccountLogin,
+      cancelAccountLogin: async () => session("cancelled"),
+    }),
+  );
+  expect(screen.getByText("Console")).toBeDefined();
+
+  await click("Sign in");
+  expect(startAccountLogin).toHaveBeenLastCalledWith(
+    "claude-code",
+    "default",
+    "console",
+  );
+  await click("Sign in with a Claude subscription");
+  expect(startAccountLogin).toHaveBeenLastCalledWith("claude-code", "default");
+});
+
+test("a daemon too old for a Console account keeps the sign-in that runs", async () => {
+  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
+  await show(
+    core([account({ state: "missing" })], {
+      startAccountLogin: async (_harness, _account, method) =>
+        method ? { state: LoginState.LoginDaemonOlder, detail: "" } : pasting,
+      cancelAccountLogin,
+    }),
+  );
+  await click("Sign in");
+  await click("Sign in with a Claude Console account");
+
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Update garam-bot on this PC to sign in with a Console account.",
+  );
+  expect(cancelAccountLogin).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("Paste the code")).toBeDefined();
 });
 
 test("a device sign-in shows its code and ends by itself", async () => {
@@ -532,7 +724,7 @@ test("the code field keeps its own menu, and only the handle drags", async () =>
   await show(
     core([account(), second], {
       startAccountLogin: async () => pasting,
-      accountSwitching: { auto: async () => true, setAuto: vi.fn() },
+      accountSwitching: switches(true),
     }),
   );
   await openMenu("team@example.com");
@@ -674,6 +866,35 @@ test("a message whose task ran again from its start says so in one line", () => 
   expect(screen.queryByText("Started again")).toBeNull();
 });
 
+test("a message its bot forgot the older chat with says so in one line", () => {
+  const draw = (forgot?: boolean) =>
+    render(
+      <Transcript
+        entries={
+          [
+            {
+              id: "1",
+              sender: "me",
+              recipient: "jin",
+              body: "hi",
+              task: "done",
+              forgot,
+            },
+          ] as never
+        }
+        left="jin"
+        names={(id) => id}
+      />,
+    );
+  const line = "The bot no longer remembers the older part of this chat";
+
+  draw(true);
+  expect(screen.getByText(line)).toBeDefined();
+  cleanup();
+  draw();
+  expect(screen.queryByText(line)).toBeNull();
+});
+
 test("a message that waits for a model key or its engine says so in one line", () => {
   for (const [reason, line] of Object.entries({
     modelKeysUnlisted: "Waiting: the keys can’t be read yet",
@@ -711,6 +932,41 @@ test("a message that waits for a model key or its engine says so in one line", (
     expect(screen.queryByText(line)).toBeNull();
     cleanup();
   }
+});
+
+test("a message to a bot that runs on a model key alone says why it waits and what to do", () => {
+  render(
+    <Transcript
+      entries={
+        [
+          {
+            id: "1",
+            sender: "me",
+            recipient: "jin",
+            body: "an earlier message",
+            task: "done",
+          },
+          {
+            id: "2",
+            sender: "me",
+            recipient: "jin",
+            body: "hi",
+            task: "pending",
+            reason: "noModelKey",
+          },
+        ] as never
+      }
+      left="jin"
+      names={(id) => id}
+      keyAlone
+    />,
+  );
+  expect(screen.getByText("an earlier message")).toBeDefined();
+  expect(
+    screen.getByText(
+      "Waiting: this bot runs on a model key alone. Choose its model and give it that model’s key",
+    ),
+  ).toBeDefined();
 });
 
 test("an engine that could not be read keeps its card, and can be tried again", async () => {
@@ -805,7 +1061,7 @@ test("offers up and down where no switch exists, one order at a time", async () 
 test("offers no order while the switch is off", async () => {
   await show(
     core([account({ inUse: true }), second], {
-      accountSwitching: { auto: async () => false, setAuto: vi.fn() },
+      accountSwitching: switches(false),
     }),
   );
 
@@ -1015,7 +1271,7 @@ test("reads the accounts again once a sign-in is given up", async () => {
   await act(async () => ended(session("cancelled")));
 
   // Each engine once.
-  expect(listAccounts.mock.calls.length).toBe(before + 3);
+  expect(listAccounts.mock.calls.length).toBe(before + ENGINES.length);
 });
 
 test("says in one line that a folder did not open", async () => {
@@ -1058,4 +1314,35 @@ test("says it is checking while Claude Code is being looked for", async () => {
 
   await act(async () => answer(missing));
   expect(screen.getByRole("button", { name: "Check again" })).toBeDefined();
+});
+
+test("a sign-in the installed Claude Code does not offer says so in one line", async () => {
+  await show(
+    core([account({ state: "missing" })], {
+      startAccountLogin: async (_harness, _account, method) =>
+        method ? session("failed", { reason: "unsupported" }) : pasting,
+      cancelAccountLogin: async () => session("cancelled"),
+    }),
+  );
+  await click("Sign in");
+  await click("Sign in with a Claude Console account");
+  expect(screen.getByRole("alert").textContent).toBe(
+    "This sign-in cannot be used now",
+  );
+});
+
+test("a Console account left alone waits for the person to choose it", async () => {
+  const use = vi.fn(async () => read([account({ method: "console" })]));
+  const place = core([account({ method: "console", inUse: false })]);
+  await show({
+    ...place,
+    accountSwitching: {
+      auto: async () => ({ claude: false, codex: false }),
+      setAuto: async () => {},
+      settle: async () => {},
+      use,
+    },
+  });
+  await click("Switch");
+  expect(use).toHaveBeenCalledWith("claude-code", "default");
 });

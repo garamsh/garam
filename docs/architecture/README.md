@@ -270,7 +270,11 @@ workflows that build and test them (ADR-0334).
   `v*` tag (ADR-0039); `bot-release.yml` on a `bot/v*` tag and
   `operator-release.yml` on a `bot/operator/v*` tag.
   `operator-checks.yml` runs only when
-  another workflow calls it. `dev` is the default branch, and every
+  another workflow calls it. `operator-connector-e2e.yml`, the
+  connector chart's end-to-end run, triggers by hand and on a pull
+  request into the same branches that changes what it covers, a draft
+  included; no required check needs it, and a connector release does
+  (`bot/operator/docs/architecture/integration.md`). `dev` is the default branch, and every
   pull request but the promotion pull request targets it
   (`docs/convention/git.md` §Promotion).
 - **A pull request runs the modules it can affect, and one check
@@ -2382,8 +2386,8 @@ ADRs:
   Machine API's event log as the caller it is, sums each binding's
   usage by model in memory, rebuilt from the log at every start, and
   the Secrets screen shows each bot's usage of a model key as
-  information, never in a plan limit; extends 0247 and 0296; accepted
-  (#2740)
+  information, never in a plan limit; extends 0247 and 0296;
+  superseded in part by 0444; accepted (#2740)
 - [0306](./adr/0306-the-desktop-reads-the-persons-own-codex-or-opencode-login-and-hands-it-to-garam-bots-engine-login-import-through-pkexec.md)
   — the first-run card gives the daemon the person's own Codex or
   opencode login: the core reads it as the person and hands it on
@@ -2400,7 +2404,7 @@ ADRs:
   placeholder (interface 12 LINK-6); the daemon draws one for each
   Machine and hands the bot's engine the LLM gateway's URL and that
   placeholder (garam-bot ADR 0092); builds 0263's model-key route,
-  amends 0247 path 1; accepted (#2796)
+  amends 0247 path 1; superseded in part by 0444; accepted (#2796)
 - [0281](./adr/0281-a-bot-asks-the-owner-a-choice-and-the-inbox-shows-it-with-the-answers-retry-leave-it-and-reply-in-chat.md)
   — a bot asks the owner a choice (retry, leave it, reply in chat) that
   the Inbox shows and the core answers; completes 0264; superseded by 0377 (#2826)
@@ -3192,3 +3196,20 @@ ADRs:
   most releases raise L; only the highest is latest; the package
   repositories take no pre-release above it; the download index lists
   the highest first; supersedes 0399; accepted
+- [0444](./adr/0444-the-desktop-holds-a-model-keys-limit-of-a-day-itself-from-the-use-it-keeps-and-the-limit-of-requests-a-minute-goes.md)
+  — the desktop counts the tokens a bot used of a model key on a day,
+  keeps the count in `hub.db`, and leaves the key out of the egress
+  gateway once the owner's limit is reached, a little over two minutes
+  later at the latest; the limit of requests a minute goes; supersedes
+  0304 and 0314 in part; accepted
+- [0445](./adr/0445-a-bots-engine-is-what-its-declaration-names-and-a-new-bots-default-is-the-servers-setting.md)
+  — a bot's engine is what its declaration names, and `claude-code`
+  for good where it names none; a new bot's default is one setting of
+  the server, written into the declaration and read from the model
+  routes; engine names are open; accepted, not built
+- [0446](./adr/0446-the-owners-chat-with-a-bot-on-their-pc-is-one-conversation-and-goes-on-from-the-chats-latest-messages-where-the-engine-cannot.md)
+  — the owner's own words in a chat with a bot on their PC are turns of
+  one conversation, under a random name, and nothing from outside is;
+  where the engine cannot go on, it is given the chat's latest messages
+  as material; deleting words deletes the engine's whole record of it;
+  adds to 0413 and 0418; accepted

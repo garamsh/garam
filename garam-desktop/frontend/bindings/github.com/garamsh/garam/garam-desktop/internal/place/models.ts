@@ -9,6 +9,18 @@ import * as v1alpha1$0 from "../../../bot/api/daemon/v1alpha1/models.js";
 import * as v1alpha1$1 from "../../../bot/api/declaration/v1alpha1/models.js";
 
 /**
+ * AccountSwitching is whether a bot goes on with another account at a
+ * usage limit (ACCT-11), by engine.
+ */
+export interface AccountSwitching {
+    /**
+     * Claude is nil where nothing has set it yet.
+     */
+    "claude": boolean | null;
+    "codex": boolean;
+}
+
+/**
  * Availability says whether a Bot can take a message, and why not.
  * Reason is open (VER-2): a reader that does not know it uses Status.
  */
@@ -314,9 +326,8 @@ export enum Gap {
 
     /**
      * GapShellReadsLogin is the host sandbox's engine, whose shell shares
-     * the engine's sandbox: neither Claude Code's Bash sandbox nor
-     * opencode's can run inside it, so the shell reads the PC's login
-     * folder (bot ADR 0099).
+     * the engine's sandbox: Claude Code's Bash sandbox cannot run inside
+     * it, so the shell reads the PC's login folder (bot ADR 0099).
      */
     GapShellReadsLogin = "shell-reads-login",
 

@@ -398,7 +398,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 			},
 			"an end": func(run daemon.LoginSignIn) { run.End() },
 		} {
-			run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount, hooks)
+			run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount, "", hooks)
 			require.NoError(t, err, name)
 			end(run)
 			after, err := engines.File(t.Context(), harness, hostworkspace.DefaultAccount)
@@ -406,7 +406,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 			assert.Equal(t, before, after, "%s leaves the login there was", name)
 		}
 
-		run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount, hooks)
+		run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount, "", hooks)
 		require.NoError(t, err)
 		assert.NotImplements(t, (*daemon.LoginDeviceSignIn)(nil), run)
 		state := signInState.FindStringSubmatch(run.URL())
@@ -419,7 +419,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 		t.Parallel()
 		p := hostworkspace.NewEnginePlace(t, "codex")
 		engines := &loginrun.Engines{Provider: p.Provider}
-		run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, hooks)
+		run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, "", hooks)
 		require.NoError(t, err)
 		device, ok := run.(daemon.LoginDeviceSignIn)
 		require.True(t, ok)

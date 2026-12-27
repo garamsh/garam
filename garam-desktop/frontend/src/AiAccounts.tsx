@@ -21,9 +21,9 @@ import {
 import { EllipsisIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
 import { useCallback, useContext, useEffect, useState } from "react";
 
+import { asked, markAsked, markClaude, settledSwitches } from "./autoSwitch";
 import { ClaudeInstall } from "./ClaudeInstall";
 import { ClaudeLogin } from "./ClaudeLogin";
-import { EngineLogo } from "./EngineLogo";
 import { useFormat, useT } from "./i18n";
 import { codeOf, message } from "./message";
 import type { Word } from "./messages.en";
@@ -32,6 +32,7 @@ import { PlaceStateContext } from "./PlaceState";
 import {
   ADDS,
   ACCOUNTS_EVERY,
+  CONSOLE,
   ENGINES,
   needsSignIn,
   NEW_ACCOUNT,
@@ -41,6 +42,7 @@ import {
   shownAccount,
   type UsageLimit,
   useAccounts,
+  type Switches,
 } from "./accounts";
 import { SIGN_IN, SignInButton, SignInStep } from "./SignIns";
 
@@ -66,7 +68,7 @@ export function AiAccounts({ core }: { core: Core }) {
   const { engines, refresh } = useAccounts();
   const [login, setLogin] = useState<LoginRead>();
   // Read once, so the switch and every card's order say the same.
-  const { auto, setAuto, failed: autoFailed } = useAuto(core);
+  const { switches, setAuto, failed: autoFailed } = useAuto(core);
   const [commands, setCommands] = useState<Record<string, string>>({});
 
   const readLogin = useCallback(() => {
@@ -138,17 +140,6 @@ export function AiAccounts({ core }: { core: Core }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      {core.accountSwitching &&
-        read.some((engine) => engine.accounts.length > 1) && (
-          <AutoSwitch
-            auto={auto}
-            setAuto={setAuto}
-            failed={autoFailed}
-            codexSeveral={read.some(
-              (e) => e.harness === "codex" && e.accounts.length > 1,
-            )}
-          />
-        )}
       {alone && <ClaudeLogin core={core} always checked={readLogin} />}
       {ENGINES.map((engine) => {
         const shown = read.find((one) => one.harness === engine.harness);
@@ -157,7 +148,13 @@ export function AiAccounts({ core }: { core: Core }) {
             <Engine
               key={engine.harness}
               core={core}
-              auto={auto}
+              auto={
+                engine.harness === "claude-code"
+                  ? (switches?.claude ?? undefined)
+                  : switches?.codex
+              }
+              setAuto={(on) => setAuto(engine.harness, on)}
+              autoFailed={autoFailed === engine.harness}
               {...shown}
               command={commands[engine.harness] ?? ""}
               notInstalled={engine.harness === ADDS && !!login?.notInstalled}
@@ -175,15 +172,7 @@ export function AiAccounts({ core }: { core: Core }) {
 }
 
 // The card of an engine whose accounts could not be read.
-function Unread({
-  harness,
-  name,
-  retry,
-}: {
-  harness: string;
-  name: string;
-  retry: () => void;
-}) {
+function Unread({ name, retry }: { name: string; retry: () => void }) {
   const t = useT();
   return (
     <section
@@ -191,7 +180,6 @@ function Unread({
       className="flex flex-col rounded-2xl border bg-card"
     >
       <div className="flex min-h-15 items-center gap-3 px-5">
-        <EngineLogo harness={harness} />
         <h2 className="flex-1 text-base font-title">{name}</h2>
       </div>
       <div role="alert" className="flex items-center gap-3 px-5 pb-4">
@@ -204,45 +192,34 @@ function Unread({
   );
 }
 
-// Whether the person has been asked about moving on by itself, which is
-// asked once on this PC.
-const ASKED = "garam-desktop:account-auto-switch-asked";
-
-function asked() {
-  try {
-    return localStorage.getItem(ASKED) === "1";
-  } catch {
-    return false;
-  }
-}
-
+// An engine's switch of moving on by itself. Turning one on asks
+// first, once on this PC, save Claude Code's.
 function AutoSwitch({
+  harness,
   auto,
   setAuto,
   failed,
-  codexSeveral,
 }: {
-  // Absent until the place has answered, or where it has no switch.
-  auto?: boolean;
+  harness: string;
+  auto: boolean;
   setAuto: (on: boolean) => void;
   // The place did not take the last change, so the switch stands as it was.
   failed: boolean;
-  codexSeveral: boolean;
 }) {
   const t = useT();
   const [asking, setAsking] = useState(false);
-  if (auto === undefined) return null;
+  const claude = harness === "claude-code";
+  const change = (on: boolean) => {
+    if (claude) markClaude(on);
+    setAuto(on);
+  };
   const turnOn = () => {
-    try {
-      localStorage.setItem(ASKED, "1");
-    } catch {
-      // Without storage the person is asked again.
-    }
+    markAsked();
     setAsking(false);
-    setAuto(true);
+    change(true);
   };
   return (
-    <div className="flex min-h-15 items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-2">
+    <div className="mx-5 flex min-h-15 items-center justify-between gap-3 border-t py-2">
       <div className="flex min-w-0 flex-col">
         <span className="text-name font-semibold">{t("aiAccounts.auto")}</span>
         {failed && (
@@ -255,9 +232,8 @@ function AutoSwitch({
         label={t("aiAccounts.auto")}
         checked={auto}
         onChange={(on) => {
-          if (!on) setAuto(false);
-          else if (asked()) setAuto(true);
-          else setAsking(true);
+          if (on && !claude && !asked()) setAsking(true);
+          else change(on);
         }}
       />
       <AlertDialog open={asking} onOpenChange={setAsking}>
@@ -266,7 +242,7 @@ function AutoSwitch({
             <AlertDialogTitle>{t("aiAccounts.auto")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("aiAccounts.autoAsk")}
-              {codexSeveral && ` ${t("aiAccounts.openaiTerms")}`}
+              {harness === "codex" && ` ${t("aiAccounts.openaiTerms")}`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -281,30 +257,37 @@ function AutoSwitch({
   );
 }
 
-// The place's own setting of moving on by itself, where it has one.
+// Claude Code's switch is its own, and the other engines share one.
+const switchOf = (harness: string) =>
+  harness === "claude-code" ? "claude" : "codex";
+
+// The place's own switches of moving on by itself, where it has them.
 function useAuto(core: Core) {
-  const [auto, set] = useState<boolean>();
+  const [switches, set] = useState<Switches>();
   const switching = core.accountSwitching;
   useEffect(() => {
-    void switching?.auto().then(set, console.error);
+    if (switching) void settledSwitches(switching).then(set, console.error);
   }, [switching]);
-  const [failed, setFailed] = useState(false);
-  const setAuto = (on: boolean) => {
-    setFailed(false);
-    void switching?.setAuto(on).then(
-      () => set(on),
+  // The engine whose last change the place did not take.
+  const [failed, setFailed] = useState<string>();
+  const setAuto = (harness: string, on: boolean) => {
+    setFailed(undefined);
+    void switching?.setAuto(harness, on).then(
+      () => set((old) => old && { ...old, [switchOf(harness)]: on }),
       (error: unknown) => {
         console.error(error);
-        setFailed(true);
+        setFailed(harness);
       },
     );
   };
-  return { auto, setAuto, failed };
+  return { switches, setAuto, failed };
 }
 
 function Engine({
   core,
   auto,
+  setAuto,
+  autoFailed,
   harness,
   name,
   accounts,
@@ -313,7 +296,10 @@ function Engine({
   onCheck,
 }: {
   core: Core;
+  // The engine's switch of moving on by itself, where there is one.
   auto?: boolean;
+  setAuto: (on: boolean) => void;
+  autoFailed: boolean;
   harness: string;
   name: string;
   accounts: ShownAccount[];
@@ -343,17 +329,19 @@ function Engine({
       setMoving(false),
     );
   };
-  // An older place has no account in use, and follows the order.
-  const switching = accounts.some((account) => account.inUse)
-    ? core.accountSwitching
-    : undefined;
+  // An older place has no account in use, and follows the order. One that
+  // knows Console accounts has none where the person is yet to choose one.
+  const inUse = accounts.some((account) => account.inUse);
+  const switching =
+    inUse || accounts.some((account) => account.method)
+      ? core.accountSwitching
+      : undefined;
   return (
     <section
       aria-label={name}
       className="flex flex-col rounded-2xl border bg-card"
     >
       <div className="flex min-h-15 items-center gap-3 px-5">
-        <EngineLogo harness={harness} />
         <h2 className="flex-1 text-base font-title">{name}</h2>
         {notInstalled ? null : none ? (
           signsIn && (
@@ -432,7 +420,9 @@ function Engine({
                   : undefined
               }
               use={
-                switching?.use && accounts.length > 1 && !account.inUse
+                switching?.use &&
+                (accounts.length > 1 || !inUse) &&
+                !account.inUse
                   ? () =>
                       void change(harness, () =>
                         switching.use!(harness, account.id),
@@ -456,6 +446,14 @@ function Engine({
           </p>
           <SignInStep harness={harness} account={NEW_ACCOUNT} />
         </div>
+      )}
+      {auto !== undefined && accounts.length > 1 && core.accountSwitching && (
+        <AutoSwitch
+          harness={harness}
+          auto={auto}
+          setAuto={setAuto}
+          failed={autoFailed}
+        />
       )}
       {changeFailed && (
         <p role="alert" className="px-5 pb-4 text-sm text-destructive">
@@ -564,8 +562,15 @@ function Row({
           </button>
         )}
         <div className="flex min-w-40 flex-1 flex-wrap items-center gap-2.5">
-          <span className="min-w-0 truncate text-sm font-choice">
-            {account.label}
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-sm font-choice">
+              {account.label}
+            </span>
+            {account.method === CONSOLE && (
+              <span className="text-xs text-muted-foreground">
+                {t("aiAccounts.consoleName")}
+              </span>
+            )}
           </span>
           {account.kind === "apiKey" && (
             <span className="text-xs text-muted-foreground">

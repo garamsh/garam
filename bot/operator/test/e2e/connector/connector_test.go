@@ -95,6 +95,9 @@ var _ = Describe("the connector chart on kind, against the reference server", Or
 	})
 
 	It("shows a garam-declared Bot as garam-owned, with its StatefulSet of one Ready and status Running", func() {
+		// A credential issued in the 30 seconds after a connector's first start is refused until the kubelet
+		// replaces it, about 8 minutes in (ADR 0131), so the Bot is declared after them.
+		time.Sleep(time.Until(env.installedAt.Add(35 * time.Second)))
 		env.declare("decl-garam-bot", botSpec("garam-bot-one"))
 		eventually(3*time.Minute, func() error {
 			report, _, err := env.latestReport()
@@ -109,18 +112,6 @@ var _ = Describe("the connector chart on kind, against the reference server", Or
 			return fmt.Errorf("the report holds no garam-owned Bot garam-bot-one")
 		}).Should(Succeed())
 		eventually(5*time.Minute, env.running("garam-bot-one")).Should(Succeed())
-
-		By("obtaining its garam token through the connector's exchange")
-		eventually(3*time.Minute, func() error {
-			s, err := env.status("garam-bot-one")
-			if err != nil {
-				return err
-			}
-			if s.Token == nil || s.Token.ObtainedAt == "" || s.Token.Stale {
-				return fmt.Errorf("the Bot holds no garam token: %+v", s.Token)
-			}
-			return nil
-		}).Should(Succeed())
 	})
 
 	It("shows a Bot applied by kubectl in garam as cluster-owned within a minute", func() {
@@ -209,6 +200,24 @@ spec:
 		Consistently(env.running("garam-bot-one")).WithTimeout(time.Minute).WithPolling(10 * time.Second).Should(Succeed())
 		env.mustKubectl("-n", releaseNS, "scale", "deployment", releaseName+"-connector", "--replicas=1")
 		env.mustKubectl("-n", releaseNS, "rollout", "status", "deployment", releaseName+"-connector", "--timeout=3m")
+	})
+
+	// The specs above run the Bot on its inbox, where it holds no token of garam's: only a Bot of garam's
+	// controller binding does (ADR 0113), and it reads its mailbox in place of its inbox. The reference
+	// server holds no mailbox, so what is read here is the token alone.
+	It("gives a garam-declared Bot its garam token through the connector's exchange, "+
+		"once the chart names garam's machine listener", func() {
+		env.setMachineListener()
+		eventually(5*time.Minute, func() error {
+			s, err := env.status("garam-bot-one")
+			if err != nil {
+				return err
+			}
+			if s.Token == nil || s.Token.ObtainedAt == "" || s.Token.Stale {
+				return fmt.Errorf("the Bot holds no garam token: %+v", s.Token)
+			}
+			return nil
+		}).Should(Succeed())
 	})
 
 	It("deletes a garam-declared Bot by its tombstone, "+

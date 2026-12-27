@@ -80,6 +80,9 @@ type Account struct {
 	RestGuessed bool `json:"restGuessed,omitempty"`
 	// Usage is what the account's engine last said of its usage limits that still holds.
 	Usage []Usage `json:"usage,omitempty"`
+	// Console is set where the account's login is of a Claude Console account, whose use is billed as the
+	// API's (bot ADR 0137).
+	Console bool `json:"console,omitempty"`
 	// rests is meta's ModelRests, those that are not over, and guesses is meta's Guessed.
 	rests   map[string]time.Time
 	guesses map[string]bool
@@ -103,13 +106,25 @@ func isOf(model, of string) bool {
 	return model == of || of != "" && strings.Contains(strings.ToLower(model), of)
 }
 
+// Login is what kind of login the person signed an account in with.
+type Login string
+
+// The kinds of login.
+const (
+	LoginSubscription Login = "subscription"
+	// LoginConsole is a Claude Console account's.
+	LoginConsole Login = "console"
+)
+
 type meta struct {
 	// Label is what the person named the account, and Email what its engine says its owner is known by,
 	// which names it where the person did not.
 	Label string `json:"label"`
 	Email string `json:"email,omitempty"`
 	// EmailOf is whose login gave the email, as the guard's digest.
-	EmailOf   string     `json:"emailOf,omitempty"`
+	EmailOf string `json:"emailOf,omitempty"`
+	// Login is empty for an account not signed in to yet, and in a record from before it was kept.
+	Login     Login      `json:"login,omitempty"`
 	State     State      `json:"state"`
 	RestUntil *time.Time `json:"restUntil,omitempty"`
 	// ModelRests is until when the account rests for the Bots on one model alone, by isOf's names.
@@ -304,7 +319,7 @@ func (s *Store) build(harness, id, label string, kind Kind) Account {
 		m.Email = ""
 	}
 	label = cmp.Or(m.Label, m.Email, label)
-	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil, Usage: s.usageOfLocked(harness, id)}
+	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil, Usage: s.usageOfLocked(harness, id), Console: m.Login == LoginConsole}
 	if a.State == StateResting && m.RestUntil != nil && !m.RestUntil.After(s.now()) {
 		a.State, a.RestUntil = StateReady, nil
 	}
@@ -747,6 +762,30 @@ func (s *Store) Renewed(harness, id string) error {
 	return s.readyLocked(harness, id, StateExpired)
 }
 
+// LoginOf is the kind of the account's login, empty where none is kept.
+func (s *Store) LoginOf(harness, id string) Login {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.readMeta(harness, id).Login
+}
+
+// SetLogin keeps the kind of login the account is signed in with.
+func (s *Store) SetLogin(harness, id string, login Login) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.known(harness); err != nil {
+		return err
+	}
+	m := s.readMeta(harness, id)
+	if m.Login == login {
+		return nil
+	}
+	m.Login = login
+
+	return s.writeMeta(harness, id, m)
+}
+
 // SignedIn records that the person signed the account in: one that is expired or rests is ready, and what
 // was known of its usage is forgotten, since the login may be another provider account's.
 func (s *Store) SignedIn(harness, id string) error {
@@ -813,26 +852,59 @@ func (s *Store) Home(harness string, wanted []string) (string, error) {
 	return ordered[0].ID, nil
 }
 
+// goesOnTo reports whether a Bot that reached a limit on from may go on
+// with to, where its engine's switch is on: the one condition on whom a
+// switch moves to. keys is that the switch moves between paid keys.
+func goesOnTo(from, to Account, keys bool) bool {
+	if from.Kind != to.Kind || from.Console || to.Console {
+		return false
+	}
+
+	return from.Kind == KindSubscription || from.Kind == KindAPIKey && keys
+}
+
 func (s *Store) orderedLocked(harness string, list []Account, wanted []string, model string) []Account {
 	own := s.ownLocked(harness, list, wanted)
 	if len(own) == 0 {
 		return nil
 	}
 	use := s.inUseLocked(harness, list)
-	i := max(0, slices.IndexFunc(own, func(a Account) bool { return a.ID == use.Account }))
+	i := slices.IndexFunc(own, func(a Account) bool { return a.ID == use.Account })
+	if i < 0 {
+		i = firstOf(own, wanted)
+	}
+	if i < 0 {
+		return nil
+	}
 	ordered, left := []Account{own[i].For(model)}, use.leftBy(own)
-	if !s.switchingLocked().Auto {
+	chosen := s.switchingLocked()
+	if !chosen.on(harness) {
 		return ordered
 	}
+	// Claude Code's switch is on until turned off, and that alone moves
+	// no Bot from one paid key to another (ADR 0136).
+	keys := harness != claudeHarness || chosen.ClaudeKeys
 	for j, a := range own {
-		// A subscription's limit has no Bot spend money, and one whose login was refused was left.
-		if j == i || a.Kind != own[i].Kind || a.State == StateExpired && slices.Contains(left, a.ID) {
+		// One whose login was refused was left.
+		if j == i || !goesOnTo(own[i], a, keys) || a.State == StateExpired && slices.Contains(left, a.ID) {
 			continue
 		}
 		ordered = append(ordered, a.For(model))
 	}
 
 	return ordered
+}
+
+// firstOf is which of own, the accounts of the Bot's list wanted, it runs on where that list has not the one
+// in use: the first that is no Console account, whose use costs money. A Console account is it only where the
+// person put nothing else in the list, and it is -1 where there is none or the list is empty.
+func firstOf(own []Account, wanted []string) int {
+	i := slices.IndexFunc(own, func(a Account) bool { return !a.Console })
+	if len(wanted) == 0 || i < 0 && len(own) < len(wanted) {
+		return -1
+	}
+
+	return max(0, i)
 }
 
 // Own are the harness's accounts a Bot's own list names, in its order, or all where it is empty.

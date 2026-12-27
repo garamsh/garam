@@ -44,7 +44,7 @@ func loginFoldersPlace(t *testing.T) *service {
 
 func TestStartLogin_APlaceWithoutClaudeAccountsRunsNoClaudeSignIn(t *testing.T) {
 	s := noClaudeSignInPlace(t)
-	_, err := s.StartLogin(context.Background(), "claude-code", v1alpha1.NewAccount)
+	_, err := s.StartLogin(context.Background(), "claude-code", v1alpha1.NewAccount, "")
 	require.ErrorIs(t, err, ErrInvalidRequest)
 }
 

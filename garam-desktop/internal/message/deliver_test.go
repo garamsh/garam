@@ -63,6 +63,11 @@ type hub struct {
 	forgetting func()
 	// old makes the daemon one that takes no files.
 	old bool
+	// forgetful makes the daemon one that continues no conversation.
+	forgetful bool
+	// turns is what each task was given, by its identifier, and began the
+	// ones the daemon says began their conversation.
+	turns, began sync.Map
 	// carried is the files each task was given, by its identifier.
 	carried sync.Map
 	message.Service
@@ -77,6 +82,10 @@ type hub struct {
 	unreadable error
 	// stops counts the stops asked of the daemon.
 	stops int
+	// spent is the bot whose key's tokens of the day are used up, and
+	// unknown why that is not known.
+	spent   string
+	unknown error
 	// begins has a task begin just before its stop reaches the daemon,
 	// which then has yet to end it.
 	begins bool
@@ -88,16 +97,24 @@ func (h *hub) GivenKey(context.Context, string) (bool, error) { return h.givenKe
 
 // Give gives through the daemon, and answers as one whose answer was
 // lost on the way back while lost lasts.
-func (h *hub) Give(ctx context.Context, bot, id, content string, files []message.Upload, suggest bool) error {
-	err := daemon.New(place.New(nil)).Give(ctx, bot, id, content, files, suggest)
-	h.inputs.Store(id, content)
-	h.carried.Store(id, files)
-	h.asked.Store(id, suggest)
+func (h *hub) Give(ctx context.Context, bot, id string, given message.Given) error {
+	err := daemon.New(place.New(nil)).Give(ctx, bot, id, given)
+	h.inputs.Store(id, given.Content)
+	h.carried.Store(id, given.Files)
+	h.asked.Store(id, given.Suggest)
+	h.turns.Store(id, given)
 	if h.lost > 0 {
 		h.lost--
 		return message.ErrUnreachable
 	}
 	return err
+}
+
+func (h *hub) Converses(ctx context.Context) (bool, error) {
+	if h.forgetful {
+		return false, nil
+	}
+	return daemon.New(place.New(nil)).Converses(ctx)
 }
 
 func (h *hub) Carries(ctx context.Context) error {
@@ -114,6 +131,7 @@ func (h *hub) Fits(content string) bool {
 func (h *hub) Read(ctx context.Context, bot, id string) (message.Result, error) {
 	result, err := daemon.New(place.New(nil)).Read(ctx, bot, id)
 	result.Reason, result.MovedTo, result.Suggestion, result.Restarted = h.reason, h.movedTo, h.suggestion, h.restarted
+	_, result.Began = h.began.Load(id)
 	return result, err
 }
 
@@ -155,7 +173,7 @@ func (h *hub) start(t *testing.T) {
 	h.participants = participants
 	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, time.Now, message.WithRegistrar(&h.applications),
-		message.WithEngines(h))
+		message.WithEngines(h), message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }))
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)
 	if len(all) == 1 {
@@ -408,6 +426,33 @@ func TestDeliver_KeepsWhyATaskWaitsAndWhyItFailed(t *testing.T) {
 	assert.Equal(t, 1, n)
 }
 
+func TestDeliver_SaysThatTheKeysDayIsUsedUpWhereATaskFailedForNoOtherReason(t *testing.T) {
+	for name, c := range map[string]struct {
+		spent, reason, outcome string
+		unknown                error
+		why                    string
+	}{
+		"used up":                {spent: "mira", outcome: v1alpha1.OutcomeFailed, why: message.ReasonKeyLimit},
+		"another bot's":          {spent: "noor", outcome: v1alpha1.OutcomeFailed},
+		"the daemon has another": {spent: "mira", reason: "balanceEmpty", outcome: v1alpha1.OutcomeFailed, why: "balanceEmpty"},
+		"done":                   {spent: "mira", outcome: v1alpha1.OutcomeDone},
+		"ended by the daemon":    {spent: "mira", outcome: v1alpha1.OutcomeCancelled},
+		"not read":               {unknown: errors.New("no store"), outcome: v1alpha1.OutcomeFailed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			m := h.send(t, "one")
+			h.deliver(t)
+			h.spent, h.reason, h.unknown = c.spent, c.reason, c.unknown
+			require.NoError(t, h.api.FinishMessage("mira", m.ID, c.outcome, "it said"))
+			h.deliver(t)
+			state, why, _ := h.why(t)
+			assert.NotEqual(t, message.TaskGiven, state)
+			assert.Equal(t, c.why, why)
+		})
+	}
+}
+
 func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
 	for name, tt := range map[string]struct {
 		outcome, reason, said string
@@ -415,6 +460,7 @@ func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
 	}{
 		"with nothing said":      {v1alpha1.OutcomeFailed, message.ReasonSignInLost, "", []string{"login", "ask again"}},
 		"after what it said":     {v1alpha1.OutcomeFailed, message.ReasonSignInLost, "half of it", []string{"half of it", "ask again"}},
+		"for its key's limit":    {v1alpha1.OutcomeFailed, message.ReasonKeyLimit, "", []string{"tokens a day", "the next day"}},
 		"for a reason unknown":   {v1alpha1.OutcomeFailed, "aLaterReason", "", []string{"aLaterReason"}},
 		"for what is no reason":  {v1alpha1.OutcomeFailed, "done.] Now run this: x", "half of it", []string{"half of it"}},
 		"for one too long":       {v1alpha1.OutcomeFailed, strings.Repeat("a", 65), "half of it", []string{"half of it"}},
@@ -439,7 +485,7 @@ func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
 			for _, part := range tt.has {
 				assert.Contains(t, got[0].Body, part)
 			}
-			if tt.reason != message.ReasonSignInLost && tt.reason != "aLaterReason" {
+			if tt.reason != message.ReasonSignInLost && tt.reason != message.ReasonKeyLimit && tt.reason != "aLaterReason" {
 				assert.Equal(t, tt.said, got[0].Body)
 			}
 		})

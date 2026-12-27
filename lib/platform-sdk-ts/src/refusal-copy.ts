@@ -220,10 +220,13 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * Documented reasons this file reads by status and kind on purpose; a
  * code goes here, with why, rather than being missed. `chat.no_turn`
  * and `chat.asked` refuse a bot's card, and no screen is told.
+ * `other_site` refuses a cookie's write made from another origin, which
+ * a screen of garam's own does not make.
  */
 export const UNMAPPED_REASONS: readonly string[] = [
   "chat.asked",
   "chat.no_turn",
+  "other_site",
 ];
 
 /** The sentence for a refusal garam answered with. */

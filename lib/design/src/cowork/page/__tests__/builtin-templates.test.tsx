@@ -14,6 +14,7 @@ import { Blocks } from "../../blocks/blocks";
 import type { Block, Page, Role } from "../../port/model";
 import type { CoworkPort } from "../../port/port";
 import { PageView, type PageActions } from "../page-view";
+import type { TemplateCard } from "../templates";
 import { usePage } from "../use-page";
 
 const empty: Block = { id: "b", type: "p", text: "", by: "me" };
@@ -57,16 +58,12 @@ function server(at: Partial<Page> = {}, role: Role = "edit") {
   return { port, changePage, writeView, writeOther, kept: () => kept };
 }
 
-const own = [
-  { id: "mine", name: "My template" },
-  { id: "other", name: "Another" },
-];
-
 const putBack = vi.fn();
 type Make = Parameters<NonNullable<PageActions["starts"]>["gather"]>[0];
 type Gathering = (
   p: ReturnType<typeof usePage>,
   make: Make,
+  layout?: "table" | "board",
 ) => Promise<() => void>;
 // Writes the view the page already has, and what follows it.
 const gather = vi.fn<Gathering>(async (p, make) => {
@@ -80,13 +77,16 @@ function Screen({
   apply,
   takesLines = true,
   gathering = gather,
+  foldering,
   editor = false,
 }: {
   port: CoworkPort;
-  templates?: typeof own;
+  templates?: TemplateCard[];
   apply?: (id: string) => void;
   takesLines?: boolean;
   gathering?: Gathering;
+  // What makes the page a folder; none where it cannot be one.
+  foldering?: Gathering;
   // The lines are drawn by the editor, to be typed in.
   editor?: boolean;
 }) {
@@ -107,7 +107,11 @@ function Screen({
     duplicate: none,
     applyTemplate: apply ?? none,
     ...(takesLines && {
-      starts: { write: p.write, gather: (make) => gathering(p, make) },
+      starts: {
+        write: p.write,
+        gather: (make, layout) => gathering(p, make, layout),
+        ...(foldering && { folder: (make) => foldering(p, make) }),
+      },
     }),
     setShare: none,
     retrySave: none,
@@ -162,8 +166,8 @@ function Screen({
   );
 }
 
-const offered = () => screen.queryByText("fromTemplate");
-const list = () => screen.getByText("fromTemplate").parentElement!;
+const offered = () => screen.queryByText("builtinTemplates");
+const mine = () => screen.getByRole("region", { name: "ownTemplates" });
 const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
 const takeBack = () =>
@@ -173,17 +177,21 @@ const title = () => screen.getByRole("textbox", { name: "title" }).textContent;
 
 const FOUR = [
   "template.meeting",
-  "template.todo",
   "template.project",
+  "template.folder",
   "template.weekly",
 ];
+const seeAll = () => press("allTemplates");
 
 describe("the built-in templates", () => {
   it("offers the four on an empty page until something is written", async () => {
-    mount(<Screen port={server().port} editor />);
+    mount(<Screen port={server().port} foldering={gather} editor />);
     await waitFor(() => expect(offered()).not.toBeNull());
     for (const name of FOUR)
       expect(screen.getByRole("button", { name })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "template.todo" })).toBeNull();
+    await seeAll();
+    expect(screen.getByRole("button", { name: "template.todo" })).toBeVisible();
     const line = screen.getByRole("textbox", { name: "block.p" });
     line.textContent = "x";
     fireEvent.input(line);
@@ -268,6 +276,7 @@ describe("the built-in templates", () => {
     const s = server({ title: "Mine" });
     mount(<Screen port={s.port} />);
     await waitFor(() => expect(offered()).not.toBeNull());
+    await seeAll();
     await press("template.todo");
     expect(gather).toHaveBeenCalledTimes(1);
     // Nothing of the body or the title is written.
@@ -345,6 +354,7 @@ describe("the built-in templates", () => {
     const field = screen.getByRole("textbox", { name: "title" });
     field.textContent = "Mine";
     fireEvent.input(field);
+    await seeAll();
     await press("template.todo");
     expect(await screen.findByRole("alert")).toBeVisible();
     expect(wrote).not.toHaveBeenCalled();
@@ -435,6 +445,7 @@ describe("the built-in templates", () => {
       />,
     );
     await waitFor(() => expect(offered()).not.toBeNull());
+    await seeAll();
     await press("template.todo");
     await waitFor(() => expect(offered()).toBeNull());
     act(() => adopt(s.writeView("board")));
@@ -446,21 +457,73 @@ describe("the built-in templates", () => {
 
   it("puts the app's own before the four, the rest behind one line", async () => {
     const apply = vi.fn();
-    mount(<Screen port={server().port} templates={own} apply={apply} />);
+    const five = [1, 2, 3, 4, 5].map((n) => ({
+      id: `own${n}`,
+      name: `Own ${n}`,
+    }));
+    mount(<Screen port={server().port} templates={five} apply={apply} />);
     await waitFor(() => expect(offered()).not.toBeNull());
-    expect(within(list()).getAllByRole("button")[0]?.textContent).toBe(
-      "My template",
-    );
-    // The ⋯ of the header goes by the same word, so the line is found
-    // among the templates.
-    await userEvent.click(within(list()).getByRole("button", { name: "more" }));
-    const rows = within(list()).getAllByRole("button");
-    expect([...rows].map((b) => b.textContent)).toEqual([
-      "My template",
-      "Another",
-      ...FOUR,
-    ]);
-    await press("My template");
-    expect(apply).toHaveBeenCalledWith("mine");
+    const regions = screen.getAllByRole("region").map((r) => r.ariaLabel);
+    expect(regions).toEqual(["ownTemplates", "builtinTemplates"]);
+    expect(within(mine()).getAllByRole("button")).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: "Own 5" })).toBeNull();
+    await seeAll();
+    await press("Own 5");
+    expect(apply).toHaveBeenCalledWith("own5");
+  });
+
+  it("offers a folder only where the page can be one", async () => {
+    mount(<Screen port={server().port} />);
+    await waitFor(() => expect(offered()).not.toBeNull());
+    expect(
+      screen.queryByRole("button", { name: "template.folder" }),
+    ).toBeNull();
+  });
+
+  it("makes the page a folder and names it, and Ctrl+Z takes it back", async () => {
+    putBack.mockClear();
+    const s = server();
+    const foldering = vi.fn<Gathering>(async (p, make) => {
+      await p.afterSaves(async () => p.page as Page, make);
+      return putBack;
+    });
+    mount(<Screen port={s.port} foldering={foldering} />);
+    await waitFor(() => expect(offered()).not.toBeNull());
+    await press("template.folder");
+    await waitFor(() => expect(s.kept().title).toBe("template.folder"));
+    expect(foldering).toHaveBeenCalledTimes(1);
+    expect(body()).toBe("p:");
+    takeBack();
+    await waitFor(() => expect(putBack).toHaveBeenCalledTimes(1));
+  });
+
+  it("opens a project as a board and a to-do as a table", async () => {
+    for (const [name, layout] of [
+      ["template.project", "board"],
+      ["template.todo", "table"],
+    ]) {
+      gather.mockClear();
+      const { unmount } = mount(<Screen port={server().port} />);
+      await waitFor(() => expect(offered()).not.toBeNull());
+      if (name === "template.todo") await seeAll();
+      await press(name);
+      await waitFor(() => expect(gather).toHaveBeenCalledTimes(1));
+      expect(gather.mock.calls[0][2]).toBe(layout);
+      unmount();
+    }
+  });
+
+  // The column is the wider one the cards stand in, and stays so as they
+  // leave, so the first letter typed moves nothing.
+  it("keeps the width of a page opened blank once something is written", async () => {
+    const column = () => document.querySelector("article")!.className;
+    mount(<Screen port={server().port} editor />);
+    await waitFor(() => expect(offered()).not.toBeNull());
+    expect(column()).toContain("max-w-250");
+    const line = screen.getByRole("textbox", { name: "block.p" });
+    line.textContent = "x";
+    fireEvent.input(line);
+    await waitFor(() => expect(offered()).toBeNull());
+    expect(column()).toContain("max-w-250");
   });
 });

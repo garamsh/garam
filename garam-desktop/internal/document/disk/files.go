@@ -257,6 +257,9 @@ func (s *Store) takesUnder(id string) error {
 	if s.inTrash(p) {
 		return document.ErrTrashed
 	}
+	if isTemplate(p) {
+		return cowork.ErrTemplate
+	}
 	return nil
 }
 

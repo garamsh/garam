@@ -3,7 +3,7 @@
 > Status: accepted
 > Date: 2026-12-23
 
-Decided for garamsh/garam#3400. It changes ADR 0059 decision 5 for a task that names a conversation, and adds to ADR 0105.
+Decided for garamsh/garam#3400. It changes ADR 0059 decision 5 for a task that names a conversation, and adds to ADR 0105. A chat on a PC follows it by ADR 0141, but for what forgetting leaves.
 
 ## Context
 
@@ -29,8 +29,8 @@ Decided for garamsh/garam#3400. It changes ADR 0059 decision 5 for a task that n
 6. **Length is the harness's to manage,** by its own compaction. Where that fails, decision 5 holds.
 7. **Deleting a chat forgets its conversation.** garam-server deletes its name with the chat, so the next message begins another whatever the workspace still holds. The Bot's process has the workspace remove the rest with `Driver.ForgetConversation`: the harness's records by the harness's own command, the worktree, the branch and the record. The Bot's process reads the deleted names from `listBotChatForgets`, calls this between tasks, while idle too, acknowledges each with `ackBotChatForget` only once it answered, and drops a turn of a forgotten name it already holds (garam ADR-0413). The adapter removes the todo lists of the conversation's sessions itself, which the harness's purge leaves.
 8. **An ACP harness follows the same rules** with `session/load` and `session/delete`, where it offers them.
-   - opencode 2.6.6 answers both in `initialize`. That it continues a conversation with a model was not verified.
-   - Codex's sessions are put on the volume, as its configuration folder is the adapter session's. That codex-acp offers and honours `session/load` or `session/delete` was not verified. Without the first, each turn begins anew and says so; without the second, `forget` fails and says why.
+   - opencode answers both in `initialize`, and continues a conversation by `session/load` (1.19.6, ADR 0141).
+   - Codex's sessions are put on the volume, as its configuration folder is the adapter session's. codex-acp 2.13.0 continues one by `session/load` (ADR 0141); that it honours `session/delete` was not verified. Without the first, a harness's turns each begin anew and say so; without the second, `forget` fails and says why.
    - A failure of such a harness while it answers a loaded conversation, its compaction's among them, is reported as the task's and replaces nothing, as no release's words for it were verified.
    - No image of an ACP harness is built for clusters, so no cluster chat reaches one today.
 

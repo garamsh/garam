@@ -80,6 +80,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "봇이 앱에 맡긴 일을 마치는 중입니다. 계속 쓰셔도 됩니다.",
   "update.waiting":
     "열어 둔 창이나 보내고 있는 것이 끝나면 새 버전으로 바뀝니다.",
+  "update.copying": "데이터를 복사하는 중입니다…",
   "update.changing": "garam {version}(으)로 바꾸고 있습니다…",
   "update.unsaved.about":
     "지금 업데이트하면 Cowork에 쓴 글 가운데 저장하지 못한 것이 사라집니다.",
@@ -122,6 +123,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.organization.signed_out": "조직을 읽으려면 로그인해 주세요.",
   "error.secret.name_required": "비밀 값에는 200자 이하의 이름이 필요합니다.",
   "error.secret.value_required": "비밀 값에는 16 KiB 이하의 값이 필요합니다.",
+  "error.secret.oauth_token":
+    "모델 키에는 OAuth 토큰이 아닌 API 키를 넣습니다.",
   "error.secret.not_found": "그런 비밀 값이 없습니다.",
   "error.secret.taken": "이미 다른 비밀 값이 이 식별자를 쓰고 있습니다.",
   "error.connector.name_required": "커넥터에는 이름이 필요합니다.",

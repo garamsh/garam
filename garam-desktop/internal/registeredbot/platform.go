@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
 // Platform is garam.sh as the registered bots use it: the owner's
@@ -25,6 +26,9 @@ type Platform interface {
 	// SetIsolation tells the organization how the bot is isolated on
 	// this PC now, isolated or on_this_pc.
 	SetIsolation(ctx context.Context, org, slug, isolation string) error
+	// SetLook tells the organization how the bot is drawn. A server
+	// without it is ErrUntold.
+	SetLook(ctx context.Context, org, slug string, look participant.Drawn) error
 	// SetAI tells the organization what the bot runs on now, and answers
 	// when garam was told. A server without it is ErrUntold.
 	SetAI(ctx context.Context, org, slug string, ai AI) (time.Time, error)

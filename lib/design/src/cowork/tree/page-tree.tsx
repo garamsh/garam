@@ -12,7 +12,10 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { pageTitle } from "./title";
+import { LitAbove } from "./lit-above";
 import {
+  useCallback,
+  useContext,
   type ComponentType,
   type KeyboardEvent,
   type ReactNode,
@@ -29,7 +32,8 @@ import {
 import { cn } from "../../lib/utils";
 import { droppedFiles } from "../files/folder-uploads";
 import { useKeeps } from "../files/use-keeps";
-import { useUploads } from "../files/upload";
+import { SendingLine } from "../files/sending-line";
+import { uploadsOf, useUploads } from "../files/upload";
 import { useLongPress } from "../../hooks/use-long-press";
 import { reveal } from "../env/design";
 import { useDesign, useEnv, useT } from "../env/env";
@@ -165,6 +169,11 @@ export function PageTree({
   // The folder whose + asked for files.
   const chooser = useRef<HTMLInputElement>(null);
   const chosenFor = useRef("");
+  // Asks for files to go into `into`, the top where that is empty.
+  const choose = useCallback((into: string) => {
+    chosenFor.current = into;
+    chooser.current?.click();
+  }, []);
 
   const move = (id: string, parent: string | null, before: string | null) =>
     onMove({
@@ -203,6 +212,9 @@ export function PageTree({
     run(p.id);
   };
 
+  const above = useContext(LitAbove);
+  // The row the tree lights: the open page, unless it is lit above.
+  const lit = current === above ? null : current;
   const parts = sections && shownSections(pages, sections.menu, current);
   // Every part's ID in the person's order, those hidden too.
   const order = sections
@@ -420,8 +432,8 @@ export function PageTree({
           }}
           style={{ paddingLeft: 12 + (depth - 1) * 20 }}
           className={cn(
-            "group/item relative flex h-8 cursor-pointer items-center gap-2.5 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
-            current === p.id
+            "group/item relative flex h-8 cursor-pointer items-center gap-2 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
+            lit === p.id
               ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
               : "text-sidebar-foreground hover:bg-sidebar-accent/60",
             dragging === p.id && "opacity-40",
@@ -435,8 +447,8 @@ export function PageTree({
           role="treeitem"
           aria-level={level}
           aria-expanded={kids.length ? unfolded : undefined}
-          aria-selected={current === p.id}
-          aria-current={current === p.id ? "page" : undefined}
+          aria-selected={lit === p.id}
+          aria-current={lit === p.id ? "page" : undefined}
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget) return;
             if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
@@ -707,7 +719,7 @@ export function PageTree({
             }}
             style={{ paddingLeft: 12 }}
             className={cn(
-              "flex h-8 cursor-pointer items-center gap-2.5 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
+              "flex h-8 cursor-pointer items-center gap-2 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
               skills.current
                 ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
                 : "text-sidebar-foreground hover:bg-sidebar-accent/60",
@@ -733,12 +745,14 @@ export function PageTree({
       </ul>
     );
 
-  const makeEntries = (p: Page): MenuEntry[] => [
+  // What + offers, on a folder's line and on the line over the pages
+  // under none.
+  const makeEntries = (parent: string | null): MenuEntry[] => [
     {
       id: "newPage",
       label: t("section.newPage"),
       icon: FileTextIcon,
-      run: () => onNewPage(p.id),
+      run: () => (parent ? onNewPage(parent) : sections.onNewTop()),
     },
     ...(sections.onNewFolder
       ? [
@@ -746,7 +760,7 @@ export function PageTree({
             id: "newFolder",
             label: t("newFolder"),
             icon: FolderIcon,
-            run: () => sections.onNewFolder!(p.id),
+            run: () => sections.onNewFolder!(parent),
           },
         ]
       : []),
@@ -756,10 +770,7 @@ export function PageTree({
             id: "upload",
             label: t("section.upload"),
             icon: UploadIcon,
-            run: () => {
-              chosenFor.current = p.id;
-              chooser.current?.click();
-            },
+            run: () => choose(parent ?? ""),
           },
         ]
       : []),
@@ -773,7 +784,7 @@ export function PageTree({
     const mark = drop?.id === p.id ? drop.where : null;
     const more: MenuEntry[] = [
       // What + offers stands here too, for the keyboard.
-      ...(editable ? makeEntries(p) : []),
+      ...(editable ? makeEntries(p.id) : []),
       {
         id: "up",
         label: t("moveUp"),
@@ -839,8 +850,8 @@ export function PageTree({
           tabIndex={p.id === tabStop ? 0 : -1}
           aria-level={1}
           aria-expanded={unfolded}
-          aria-selected={current === p.id}
-          aria-current={current === p.id ? "page" : undefined}
+          aria-selected={lit === p.id}
+          aria-current={lit === p.id ? "page" : undefined}
           label={p.title || t("untitledFolder")}
           onOpen={() => onOpen(p.id)}
           onKeyDown={(e) => {
@@ -858,7 +869,7 @@ export function PageTree({
             e.preventDefault();
           }}
           fold={{ open: unfolded, toggle: () => toggle(p) }}
-          add={editable ? makeEntries(p) : undefined}
+          add={editable ? makeEntries(p.id) : undefined}
           more={more}
           menu={
             menuFor === p.id ? "more" : menuFor === `+${p.id}` ? "add" : null
@@ -869,7 +880,7 @@ export function PageTree({
             )
           }
           className={cn(
-            current === p.id && "bg-sidebar-accent text-foreground",
+            lit === p.id && "bg-sidebar-accent text-foreground",
             dragging === p.id && "opacity-40",
             mark === "inside" && "bg-primary/10 ring-1 ring-primary/40",
             // The line between two parts stands in the gap above each.
@@ -908,8 +919,9 @@ export function PageTree({
               if (e.target === e.currentTarget && walk(e)) e.preventDefault();
             }}
             label={t("pages")}
-            addLabel={t("section.newPage")}
-            onAdd={sections.mayCreate ? sections.onNewTop : undefined}
+            add={sections.mayCreate ? makeEntries(null) : undefined}
+            menu={menuFor === "+" ? "add" : null}
+            setMenu={(which) => setMenuFor(which ? "+" : null)}
             onDragOver={(e) => {
               if (!dragging) return;
               if (!part(pages[dragging]) && pages[dragging].parent === null)
@@ -928,11 +940,18 @@ export function PageTree({
           </ul>
         </li>
       </ul>
+      {/* A folder says on its own page what is on its way into it; the
+          pages under none have no page, so their files stand here. */}
+      {sendings
+        .filter((s) => s.host === "")
+        .map((s) => (
+          <SendingLine key={s.key} s={s} uploads={uploadsOf(files!)} />
+        ))}
       {sections.mayCreate && sections.onNewFolder && (
         <button
           type="button"
           onClick={() => sections.onNewFolder!(null)}
-          className="mt-3.5 flex h-8 w-full items-center gap-1 rounded-lg px-3 text-left text-xs font-[450] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground touch:h-11"
+          className="mt-4 flex h-8 w-full items-center gap-1 rounded-lg px-3 text-left text-xs font-[450] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground touch:h-11"
         >
           <PlusIcon className="size-3.5" />
           {t("newFolder")}
@@ -967,7 +986,7 @@ export function PageTree({
                         ),
                       })
                     }
-                    className="flex h-8 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm text-muted-foreground hover:bg-sidebar-accent/60 touch:h-11"
+                    className="flex h-8 w-full items-center gap-2 rounded-md px-3 text-left text-sm text-muted-foreground hover:bg-sidebar-accent/60 touch:h-11"
                   >
                     <FolderIcon className="size-4 shrink-0" />
                     <span className="min-w-0 flex-1 truncate">
@@ -997,7 +1016,7 @@ export function PageTree({
       <div
         ref={ghost}
         aria-hidden
-        className="pointer-events-none fixed -left-[999px] top-0 flex h-[2.125rem] w-[15.625rem] -rotate-[1.5deg] items-center gap-2 rounded-lg border bg-popover px-3 text-xs font-[550] shadow-lg"
+        className="pointer-events-none fixed -left-[999px] top-0 flex h-8 w-[15.625rem] -rotate-[1.5deg] items-center gap-2 rounded-lg border bg-popover px-3 text-xs font-[550] shadow-lg"
       >
         <GripVerticalIcon className="size-3.5 text-muted-foreground" />
         <span className="truncate" />

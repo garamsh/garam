@@ -53,8 +53,10 @@ type daemon struct{}
 
 func (daemon) Fits(string) bool { return true }
 
-func (daemon) Carries(context.Context) error { return nil }
-func (daemon) Give(context.Context, string, string, string, []message.Upload, bool) error {
+func (daemon) Carries(context.Context) error           { return nil }
+func (daemon) Converses(context.Context) (bool, error) { return false, nil }
+
+func (daemon) Give(context.Context, string, string, message.Given) error {
 	return message.ErrGone
 }
 
@@ -253,7 +255,7 @@ func TestAdd_KeepsTheKindWithWhatItNeedsAndNothingElse(t *testing.T) {
 	model, err := h.secrets.Add(t.Context(), secret.NewSecret{
 		Name: "Claude key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
 		AllowedModels: []string{"claude-sonnet-5-5", " claude-haiku-5-5 ", "claude-sonnet-5-5"},
-		Limits:        secret.Limits{RequestsPerMinute: 30, TokensPerDay: 200000},
+		Limits:        secret.Limits{TokensPerDay: 200000},
 		Sites:         []string{"evil.example.com"},
 	})
 	require.NoError(t, err)
@@ -266,7 +268,7 @@ func TestAdd_KeepsTheKindWithWhatItNeedsAndNothingElse(t *testing.T) {
 	assert.Equal(t, secret.Secret{
 		ID: "claude-key", Name: "Claude key", Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
 		AllowedModels: []string{"claude-sonnet-5-5", "claude-haiku-5-5"},
-		Limits:        secret.Limits{RequestsPerMinute: 30, TokensPerDay: 200000},
+		Limits:        secret.Limits{TokensPerDay: 200000},
 		Sites:         []string{"api.anthropic.com"}, Uses: []secret.Use{},
 	}, model, "a model key goes to its provider's host alone")
 	assert.Equal(t, secret.Secret{
@@ -279,12 +281,12 @@ func TestAdd_KeepsTheKindWithWhatItNeedsAndNothingElse(t *testing.T) {
 	assert.Equal(t, []secret.Secret{model, http}, listed)
 
 	changed, err := h.secrets.Change(t.Context(), "claude-key", secret.Change{
-		Name: "Claude key", AllowedModels: []string{"claude-opus-5-5"}, Limits: secret.Limits{RequestsPerMinute: 5},
+		Name: "Claude key", AllowedModels: []string{"claude-opus-5-5"}, Limits: secret.Limits{TokensPerDay: 5},
 		Sites: []string{"evil.example.com"},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"claude-opus-5-5"}, changed.AllowedModels)
-	assert.Equal(t, secret.Limits{RequestsPerMinute: 5}, changed.Limits)
+	assert.Equal(t, secret.Limits{TokensPerDay: 5}, changed.Limits)
 	assert.Equal(t, secret.KindModel, changed.Kind, "a change keeps the kind")
 	assert.Equal(t, []string{"api.anthropic.com"}, changed.Sites)
 }
@@ -300,6 +302,12 @@ func TestAdd_RefusesWhatItCannotKeep(t *testing.T) {
 		{"a name too long", secret.NewSecret{Name: strings.Repeat("n", 201), Value: value}, false, secret.ErrNoName},
 		{"no value", secret.NewSecret{Name: "key"}, false, secret.ErrNoValue},
 		{"a value too long", secret.NewSecret{Name: "key", Value: strings.Repeat("v", 16<<10+1)}, false, secret.ErrNoValue},
+		{"an OAuth token as a model key", secret.NewSecret{
+			Name: "key", Value: "sk-ant-oat01-made-up", Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
+			AllowedModels: []string{"claude-opus"}}, false, secret.ErrOAuthToken},
+		{"an OAuth token behind space as a model key", secret.NewSecret{
+			Name: "key", Value: " \nsk-ant-oat01-made-up", Kind: secret.KindModel, Provider: secret.ProviderOpenAI,
+			AllowedModels: []string{"gpt"}}, false, secret.ErrOAuthToken},
 		{"a path in a site", secret.NewSecret{Name: "key", Value: value, Sites: []string{"api.example.com/v1"}}, false, secret.ErrSite},
 		{"a scheme in a site", secret.NewSecret{Name: "key", Value: value, Sites: []string{"https://api.example.com"}}, false, secret.ErrSite},
 		{"an unknown kind", secret.NewSecret{Name: "key", Value: value, Kind: "vault"}, false, secret.ErrKind},
@@ -687,4 +695,21 @@ func TestSend_IsRefusedWhereTheOrganizationDeniesTheHostBeforeTheValueIsRead(t *
 	require.ErrorIs(t, err, message.ErrDenied)
 	assert.Empty(t, s.requests(), "nothing is sent to a site the organization denies")
 	assert.Equal(t, reads, k.reads, "the value is not read from the keyring")
+}
+
+func TestChange_RefusesAnOAuthTokenAsAModelKeyAndKeepsTheKey(t *testing.T) {
+	h, _ := seeded(t, nil)
+	added, err := h.secrets.Add(t.Context(), secret.NewSecret{
+		Name: "key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
+		AllowedModels: []string{"claude-opus"}})
+	require.NoError(t, err)
+
+	_, err = h.secrets.Change(t.Context(), added.ID, secret.Change{
+		Name: "key", Value: "sk-ant-oat01-made-up", AllowedModels: added.AllowedModels})
+
+	require.ErrorIs(t, err, secret.ErrOAuthToken)
+	assert.NotContains(t, err.Error(), "made-up")
+	kept, err := h.keyring.Get(t.Context(), "secret/"+added.ID)
+	require.NoError(t, err)
+	assert.Equal(t, secret.Value(value), kept)
 }

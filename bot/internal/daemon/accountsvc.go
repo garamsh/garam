@@ -296,7 +296,7 @@ func (s *service) accountFailedLocked(decl *declaration.Bot, name, task, message
 		return
 	}
 	if guard := s.guard; limited && guard != nil {
-		confirm := guard.Suspect(f.harness, f.account)
+		confirm := guard.Suspect(f.harness, f.account, f.verdict.Cause == accounts.CauseUnauthorized)
 		guard.work.Go(func() { s.confirmFailure(confirm, f) })
 		return
 	}
@@ -625,6 +625,9 @@ func accountView(a accounts.Account) v1alpha1.Account {
 	for _, u := range a.Usage {
 		view.Usage = append(view.Usage, v1alpha1.AccountUsage(u))
 	}
+	if a.Console {
+		view.Method = v1alpha1.MethodConsole
+	}
 
 	return view
 }
@@ -745,36 +748,58 @@ func (s *service) UseAccount(harness, id string) error {
 	return nil
 }
 
-// AccountAuto reports whether a Bot goes on with another account at a usage limit (ACCT-11).
-func (s *service) AccountAuto() bool { return s.opts.Accounts != nil && s.opts.Accounts.Auto() }
+// AccountAuto reports whether a Bot goes on with another account at a
+// usage limit (ACCT-11).
+func (s *service) AccountAuto() v1alpha1.AccountSwitching {
+	out := v1alpha1.AccountSwitching{Claude: v1alpha1.ClaudeUnset}
+	store := s.opts.Accounts
+	if store == nil {
+		return out
+	}
+	out.Codex = store.Auto("codex")
+	if !store.ClaudeUnset() {
+		out.Claude = v1alpha1.ClaudeOff
+		if store.Auto("claude-code") {
+			out.Claude, out.Auto = v1alpha1.ClaudeOn, out.Codex
+		}
+	}
+
+	return out
+}
 
 // SetAccountAuto sets AccountAuto.
-func (s *service) SetAccountAuto(on bool) error {
-	if s.opts.Accounts == nil {
+func (s *service) SetAccountAuto(w v1alpha1.AccountSwitchingWrite) error {
+	store := s.opts.Accounts
+	if store == nil {
 		return fmt.Errorf("%w: the place keeps no accounts", ErrNotFound)
 	}
-	if err := s.opts.Accounts.SetAuto(on); err != nil {
+	claude, codex := w.Claude, w.Codex
+	if w.Auto != nil {
+		claude, codex = w.Auto, w.Auto
+	}
+	if err := store.SetAuto(claude, codex, w.IfUnset); err != nil {
 		return err
 	}
-	if !on {
-		s.broughtBack()
-	}
 	for harness := range hostworkspace.Profiles {
-		if s.opts.Accounts.Keeps(harness) {
-			s.afterAccountChange(harness)
+		if !store.Keeps(harness) {
+			continue
 		}
+		if !store.Auto(harness) {
+			s.broughtBack(harness)
+		}
+		s.afterAccountChange(harness)
 	}
 
 	return nil
 }
 
 // broughtBack notes with each Bot that the person ends the moves at a usage limit.
-func (s *service) broughtBack() {
+func (s *service) broughtBack(harness string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, o := range s.objects {
 		decl, ok := o.value.(*declaration.Bot)
-		if !ok {
+		if !ok || decl.Spec.Agent.Harness != harness {
 			continue
 		}
 		records, err := s.recordsLocked(decl.Name)
@@ -821,7 +846,7 @@ func (s *service) RemoveAccount(harness, id string) error {
 		return accountError(err)
 	}
 	if guard != nil {
-		s.settleInUse(harness, guard)
+		s.settleInUse(harness, guard, "")
 	}
 	s.afterAccountChange(harness)
 

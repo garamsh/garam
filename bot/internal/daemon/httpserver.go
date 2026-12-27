@@ -443,7 +443,7 @@ func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, fmt.Errorf("%w: %v", ErrInvalidRequest, err))
 		return
 	}
-	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment, given.Files, given.Suggest)
+	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -532,18 +532,18 @@ func (h *handler) forgetMessages(w http.ResponseWriter, r *http.Request) {
 	// began after the Bot was seen idle.
 	release := h.svc.HoldTasks(name)
 	defer release()
-	runs, mayRun, err := h.svc.EndForgottenMessages(name, request.IDs)
+	forgotten, err := h.svc.EndForgottenMessages(name, request.IDs)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
 	kept := ""
-	if len(runs) > 0 {
+	if len(forgotten.Runs) > 0 {
 		if h.records == nil {
 			h.fail(w, r, fmt.Errorf("%w: this place removes no task's records", ErrNotKept))
 			return
 		}
-		if kept, err = h.records.Forget(r.Context(), name, runs, mayRun); err != nil {
+		if kept, err = h.records.Forget(r.Context(), name, forgotten); err != nil {
 			h.fail(w, r, err)
 			return
 		}
@@ -721,10 +721,12 @@ func (h *handler) startLogin(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case body.Bot != "" && body.Account != "":
 		err = fmt.Errorf("%w: a session signs in a Bot's workspace or an account, not both", ErrInvalidRequest)
+	case body.Bot != "" && body.Method != "":
+		err = fmt.Errorf("%w: a Bot's workspace is signed in by the engine's usual sign-in", ErrInvalidRequest)
 	case body.Bot != "":
 		l, err = h.svc.StartBotLogin(r.Context(), r.PathValue("harness"), body.Bot)
 	default:
-		l, err = h.svc.StartLogin(r.Context(), r.PathValue("harness"), body.Account)
+		l, err = h.svc.StartLogin(r.Context(), r.PathValue("harness"), body.Account, body.Method)
 	}
 	if err != nil {
 		h.fail(w, r, err)
@@ -807,20 +809,18 @@ func (h *handler) putAccountInUse(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) getAccountSwitching(w http.ResponseWriter, _ *http.Request) {
-	answer(w, http.StatusOK, v1alpha1.AccountSwitching{Auto: h.svc.AccountAuto()})
+	answer(w, http.StatusOK, h.svc.AccountAuto())
 }
 
 // putAccountSwitching sets whether a Bot goes on with another account at a usage limit (ACCT-11).
 func (h *handler) putAccountSwitching(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Auto *bool `json:"auto"`
-	}
+	var body v1alpha1.AccountSwitchingWrite
 	err := decode(r, &body)
-	if err == nil && body.Auto == nil {
-		err = fmt.Errorf("%w: auto is required", ErrInvalidRequest)
+	if err == nil && body.Auto == nil && body.Claude == nil && body.Codex == nil {
+		err = fmt.Errorf("%w: auto, claude or codex is required", ErrInvalidRequest)
 	}
 	if err == nil {
-		err = h.svc.SetAccountAuto(*body.Auto)
+		err = h.svc.SetAccountAuto(body)
 	}
 	if err != nil {
 		h.fail(w, r, err)

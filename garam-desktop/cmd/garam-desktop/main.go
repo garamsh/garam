@@ -37,6 +37,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
+	"github.com/garamsh/garam/garam-desktop/internal/engine/opencode"
 	"github.com/garamsh/garam/garam-desktop/internal/fileserve"
 	"github.com/garamsh/garam/garam-desktop/internal/handover"
 	"github.com/garamsh/garam/garam-desktop/internal/launched"
@@ -248,6 +249,7 @@ func main() {
 			return handover.Start(run.Tool(), view, undoes)
 		},
 		Forward: links.Forward,
+		Copying: func(on bool) { wails.Event.Emit(app.DataCopying, on) },
 		Quit: func() {
 			time.AfterFunc(quitLimit, func() { os.Exit(0) })
 			wails.Quit()
@@ -282,7 +284,7 @@ func main() {
 			})),
 			app.Bound(accountService),
 			app.Bound(app.NewParticipantService(hub.Participants, personalBots, hub.Registered)),
-			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
+			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}, opencode.Models{}))),
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),

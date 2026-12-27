@@ -746,3 +746,41 @@ describe("where the pages inside are drawn", () => {
     ).toBe(true);
   });
 });
+
+describe("the head of a folder", () => {
+  const bare = {
+    folder: true,
+    blocks: [{ id: "b1", type: "p" as const, text: "", by: "me" }],
+  };
+  const changed = () => screen.getByRole("button", { name: /editedBy/ });
+  const quiet = "pointer:opacity-0";
+
+  it("shows who changed it and the offer to write only when pointed at", () => {
+    view({ at: bare });
+    const line = changed().parentElement!;
+    expect(line).toHaveClass(quiet);
+    expect(line).toContainElement(
+      screen.getByRole("button", { name: "folder.writeAbout" }),
+    );
+  });
+
+  it("keeps a reader's line in sight", () => {
+    view({ at: bare, role: "view" });
+    expect(changed().parentElement).not.toHaveClass(quiet);
+  });
+
+  it("leaves a page's line in sight", () => {
+    view();
+    expect(changed().parentElement).not.toHaveClass(quiet);
+    expect(screen.getByRole("textbox", { name: "title" })).toHaveClass(
+      "page-title",
+    );
+  });
+
+  it("titles a folder a step under a page", () => {
+    view({ at: bare });
+    expect(screen.getByRole("textbox", { name: "title" })).toHaveClass(
+      "screen-title",
+    );
+  });
+});

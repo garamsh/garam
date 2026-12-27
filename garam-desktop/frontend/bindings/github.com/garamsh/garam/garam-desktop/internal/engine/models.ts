@@ -38,11 +38,17 @@ export interface Engine {
 
     /**
      * Models are the models a bot on the engine may be given, the
-     * first the largest. Empty is an engine whose model depends on the
+     * first the largest, and after them those that need no key. Empty is an engine whose model depends on the
      * account its owner signs in with, which a bot of it leaves to the
      * engine.
      */
     "models": Model[] | null;
+
+    /**
+     * KeylessKnown reports whether opencode itself said which of Models
+     * need no key. Where it did not, a model it has may be missing.
+     */
+    "keylessKnown": boolean;
 }
 
 /**
@@ -63,8 +69,8 @@ export interface SignIn {
     "kind": SignInKind;
 
     /**
-     * Command is what the owner runs for a SignInCommand, empty for a
-     * SignInPlace.
+     * Command is what the owner runs for a SignInCommand, empty for the
+     * other kinds.
      */
     "command": string;
 }
@@ -91,4 +97,10 @@ export enum SignInKind {
      * the engine's own command in a terminal.
      */
     SignInCommand = "command",
+
+    /**
+     * SignInKey is no login: a bot on the engine runs on a model key
+     * alone (bot ADR 0138), whose provider its model names.
+     */
+    SignInKey = "key",
 };

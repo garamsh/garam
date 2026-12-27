@@ -70,9 +70,9 @@ func (p *Provider) resume() error {
 }
 
 // takeOver makes the run of the workspace's runner of before this provider's own, and answers it, nil where
-// there is none. A run that is not of the workspace's record, that cannot be asked, or that is of developer
-// mode where the place is not, or the other way round, ends, and any other of a newer protocol is asked to
-// finish.
+// there is none. A run that is not of the workspace's record, that cannot be asked, that is of developer
+// mode where the place is not, or the other way round, or that was given a login its engine gives no
+// workspace ends, and any other of a newer protocol is asked to finish.
 func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	if p.cfg.StartRunner == nil {
 		return nil
@@ -96,6 +96,8 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	p.mu.Lock()
 	p.live[name] = run
 	p.mu.Unlock()
+	rec, why := p.cfg.load(name)
+	withheld := why == nil && rec.Spec.Labels[LabelAccount] != "" && profileOf(rec.Spec).KeyOnly()
 	var version runnerVersion
 	err = runner.take(ctx)
 	if errors.Is(err, errRunnerEnds) {
@@ -107,8 +109,8 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 		err = runner.ask(ctx, http.MethodGet, runnerVersionPath, nil, nil, &version)
 	}
 	if err == nil && !speaks(version.Protocol) {
-		if version.Unsandboxed != p.cfg.Unsandboxed {
-			log.Warn("developer mode was turned on or off; the workspace ends", "sandbox", !version.Unsandboxed)
+		if version.Unsandboxed != p.cfg.Unsandboxed || withheld {
+			log.Warn(endsAt(withheld), "sandbox", !version.Unsandboxed)
 			run.runner.process.tell()
 			p.awaitEnd(run, name)
 			return run
@@ -124,15 +126,15 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	}
 	run.made = state.runnerMade
 	go p.follow(run, p.leftovers(name))
-	rec, why := p.cfg.load(name)
 	switch {
 	case err != nil:
 		log.Error("a workspace's runner cannot be taken over; it ends", "error", err)
 	case why != nil:
-	case state.Unsandboxed != p.cfg.Unsandboxed:
+	case state.Unsandboxed != p.cfg.Unsandboxed || withheld:
 		// With no sandbox it has the PC's files open to it for as long as it runs, and in one, its Bot may be
-		// one that this place runs no more.
-		log.Warn("developer mode was turned on or off; the workspace ends", "sandbox", !state.Unsandboxed)
+		// one that this place runs no more. One given a login its engine gives none ends too, as its mounts
+		// are those of its start.
+		log.Warn(endsAt(withheld), "sandbox", !state.Unsandboxed)
 		p.mu.Lock()
 		run.ends()
 		p.mu.Unlock()
@@ -152,6 +154,15 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	p.mu.Unlock()
 
 	return run
+}
+
+// endsAt is why a run ends as it is taken over: a login withheld from its engine, or developer mode.
+func endsAt(withheld bool) string {
+	if withheld {
+		return "the workspace was given a login that its engine gives no workspace; it ends"
+	}
+
+	return "developer mode was turned on or off; the workspace ends"
 }
 
 // leftovers names what a run of the workspace that another provider began leaves on the host.

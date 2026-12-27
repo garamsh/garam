@@ -57,6 +57,12 @@ export interface Account {
      * Bots are the ones whose next task runs on the account, or waits for it, sorted (ACCT-10). Since 0.34.0.
      */
     "bots"?: string[] | null;
+
+    /**
+     * Method is MethodConsole where the account is signed in to with it (LOGIN-13), and absent otherwise.
+     * Since 0.45.0.
+     */
+    "method"?: string;
 }
 
 /**
@@ -201,8 +207,8 @@ export interface LoginSession {
     "message"?: string;
 
     /**
-     * Reason is why a failed session failed, where a client acts on it: SessionCodeRefused or
-     * SessionTimedOut, and absent otherwise. Since 0.30.0.
+     * Reason is why a failed session failed, where a client acts on it: SessionCodeRefused,
+     * SessionTimedOut or SessionUnsupported, and absent otherwise. Since 0.30.0.
      */
     "reason"?: string;
     "createdAt": string;

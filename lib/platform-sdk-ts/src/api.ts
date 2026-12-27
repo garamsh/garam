@@ -733,14 +733,14 @@ export interface paths {
         post?: never;
         /**
          * Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
-         * @description Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`.
+         * @description Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`. Removing a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         delete: operations["removeOrgMember"];
         options?: never;
         head?: never;
         /**
          * Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
-         * @description An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role.
+         * @description An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role. Giving a role above member, to oneself included, and changing whoever holds one also require `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         patch: operations["updateOrgMember"];
         trace?: never;
@@ -755,13 +755,13 @@ export interface paths {
         get?: never;
         /**
          * Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
-         * @description A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+         * @description A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Suspending a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         put: operations["suspendOrgMember"];
         post?: never;
         /**
          * Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
-         * @description Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+         * @description Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Resuming a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         delete: operations["resumeOrgMember"];
         options?: never;
@@ -1856,7 +1856,7 @@ export interface paths {
         put?: never;
         /**
          * Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
-         * @description A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
+         * @description A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         post: operations["addGroupMember"];
         delete?: never;
@@ -3041,6 +3041,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/registered-bots/{bot}/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set how a registered bot is drawn. Requires being its owner.
+         * @description The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+         */
+        put: operations["setBotLook"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/registered-bots/{bot}/mail": {
         parameters: {
             query?: never;
@@ -3058,7 +3078,7 @@ export interface paths {
         put?: never;
         /**
          * Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
-         * @description Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
+         * @description Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another as itself, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
          */
         post: operations["sendRegisteredBotMail"];
         delete?: never;
@@ -3357,7 +3377,7 @@ export interface paths {
         };
         /**
          * List the model routes the organization's clusters reported. Requires the `member` role.
-         * @description Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+         * @description Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. The answer also carries the engine a new bot is made with (`defaultEngine`, ADR-0445): a Bot declared anew whose `agent` names no `harness` is written with it. Authorized as `iam:org.read` on the organization.
          */
         get: operations["listModelRoutes"];
         put?: never;
@@ -4264,7 +4284,7 @@ export interface paths {
         put?: never;
         /**
          * Create an invitation. Requires the `admin` role.
-         * @description Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`.
+         * @description Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`. An invitation to a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         post: operations["createInvitation"];
         delete?: never;
@@ -6094,7 +6114,7 @@ export interface paths {
         put?: never;
         /**
          * Make a task and give it to someone. Requires `iam:document.write`.
-         * @description Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+         * @description Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`. A bot its organization runs has no owner to manage a task without `parent` (garam-server ADR-0434): the one person whose chat turns it holds manages it and is its `requested_by`. With no such turn it is 400 `cowork.no_manager`, with turns of more than one person 409 `cowork.many_askers`, and where that person is not an active member who may make a page 403 `cowork.asker`.
          */
         post: operations["createCoworkTask"];
         delete?: never;
@@ -8194,7 +8214,7 @@ export interface components {
          */
         BotInternet: "open" | "listed";
         /**
-         * @description The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. A list sent takes the place of the one before. Absent from a garam that has no such setting.
+         * @description The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. `listed` covers every address a bot reaches: a screen target keeps the hosts that are here alone, and a tool or service whose server, or token endpoint, is on another host is left out of what the cluster is given, and a declaration naming one is refused. For a tool or service, garam's own hosts and those of the app servers its operator configured need not be here. A list sent takes the place of the one before. Absent from a garam that has no such setting.
          * @example [
          *       "github.com",
          *       "registry.npmjs.org"
@@ -9464,6 +9484,7 @@ export interface components {
             job?: string;
             isolation?: components["schemas"]["BotIsolation"];
             ai?: components["schemas"]["BotAI"];
+            look?: components["schemas"]["BotLook"];
             /** @description That the bot runs on its owner's PC, where the owner and their personal bot can open it. */
             notice?: string;
             /** @description The SOUL text. Only `getBotRegistration` answers it. */
@@ -10411,6 +10432,11 @@ export interface components {
         };
         ModelRouteList: {
             routes: components["schemas"]["ModelRoute"][];
+            /**
+             * @description The engine a new bot is made with where its maker names none, as a declaration's `spec.agent.harness` names it. It is the server's setting, the same for every organization, and a client takes a name it does not know as it stands. A server without the setting omits it, and the engine is then `claude-code` (ADR-0445).
+             * @example claude-code
+             */
+            defaultEngine?: string;
         };
         PluginCatalog: {
             plugins: components["schemas"]["PluginCatalogEntry"][];
@@ -10983,7 +11009,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster with `spec.agent.auth` `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster with `spec.agent.auth` `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -11925,6 +11951,7 @@ export interface components {
             /** @description Their nickname or the bot's name, empty where neither is kept. */
             name: string;
             bot: boolean;
+            look?: components["schemas"]["BotLook"];
         };
         CoworkMeeting: {
             id: string;
@@ -19053,6 +19080,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BotAIBody"];
+            };
+        };
+        responses: {
+            /** @description The registration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setBotLook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotLook"];
             };
         };
         responses: {

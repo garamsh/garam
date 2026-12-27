@@ -86,13 +86,13 @@ func (p *Provider) gatewayBot(spec v1alpha1.Spec) string {
 	return spec.Labels[LabelBotName]
 }
 
-// reachesLogin reports whether a workspace of spec runs on the person's login for its engine, and so
-// reaches the engine's own hosts whatever its rules say.
+// reachesLogin reports whether a workspace of spec runs on the person's login for its engine, or on a model
+// of the engine's own, and so reaches the engine's own hosts whatever its rules say.
 func (p *Provider) reachesLogin(spec v1alpha1.Spec) bool {
 	profile := profileOf(spec)
 	dir, err := p.namedLogin(spec)
 
-	return err == nil && dir != "" && profile.Login != "" && len(profile.Hosts) > 0
+	return err == nil && (dir != "" || p.cfg.Logins != "" && spec.Labels[LabelEngineHosts] != "") && profile.Login != "" && len(profile.Hosts) > 0
 }
 
 // sandbox is the workspace's sandbox: its folders, its socket directories, the login folder and
@@ -230,6 +230,12 @@ func (p *Provider) onCommandPath(name string) string {
 func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error {
 	repo := filepath.Join(l.data, workFolder)
 	if info, err := os.Lstat(repo); err == nil && info.IsDir() {
+		// A mount point is not renamed, so no other folder takes the place of one that holds the configuration.
+		for _, dir := range []string{"", ".git"} {
+			if info, err := os.Lstat(filepath.Join(repo, dir)); err == nil && info.IsDir() {
+				s.binds = append(s.binds, "--bind", filepath.Join(repo, dir), filepath.Join(v1alpha1.DataPath, workFolder, dir))
+			}
+		}
 		binds, _, err := configMounts(repo, filepath.Join(v1alpha1.DataPath, workFolder), WorkConfig, "", false)
 		if err != nil {
 			return err
@@ -288,8 +294,8 @@ type Engine struct {
 	// Entrypoint is the command each workspace of the harness starts.
 	Entrypoint []string
 	// LoginDir is the host folder of the person's own login for the engine, the one its Profile
-	// names below their home. Where Config.Logins is set, an engine with no account folders runs on it
-	// (bot ADR 0109 decision 9); no other engine's is shown to a workspace.
+	// names below their home, where the records of earlier runs are. No workspace is shown it. One of an
+	// engine that runs on a key alone (Profile.KeyOnly) is refused, since nothing is done in it.
 	LoginDir string
 	// Command is the engine's own program and the arguments it always takes, for a sign-in
 	// (Provider.RunEngine). Empty, the program of the harness's name on the workspace's PATH.

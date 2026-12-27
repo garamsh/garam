@@ -2,25 +2,26 @@ import { Blocks, type BlocksActions } from "@garam/design/cowork/blocks/blocks";
 import { Collection } from "@garam/design/cowork/collection/collection";
 import type { CollectionActions } from "@garam/design/cowork/collection/actions";
 import { useShownSort } from "@garam/design/cowork/collection/use-shown-sort";
-import { moveTargets } from "@garam/design/cowork/tree/tree";
+import { moveTargets, holdsFolder } from "@garam/design/cowork/tree/tree";
 import { useShownView } from "@garam/design/cowork/collection/use-shown-view";
 import { useName } from "@garam/design/cowork/env/env";
 import { FilePage } from "@garam/design/cowork/files/file-page";
 import { History } from "@garam/design/cowork/history/history";
 import { useVersions } from "@garam/design/cowork/history/use-versions";
-import { fromMarkdown, toMarkdown } from "@garam/design/cowork/editor/markdown";
+import { fromMarkdown } from "@garam/design/cowork/editor/markdown";
 import { LeaveDialog } from "@garam/design/cowork/page/leave-dialog";
 import type { MoreItem } from "@garam/design/cowork/page/more";
 import {
   PageView,
   type PageActions,
 } from "@garam/design/cowork/page/page-view";
+import { nothingIn } from "./nothingIn";
+import { useSavedTemplates } from "./useSavedTemplates";
 import { NotSaved, usePage } from "@garam/design/cowork/page/use-page";
 import type {
   Kind,
   Page,
   PropDef,
-  Role,
   Value,
   Version,
   ViewType,
@@ -240,6 +241,15 @@ export function PageScreen({
   };
   useEffect(() => shared(sharing), [sharing]);
 
+  const saved = useSavedTemplates(
+    port,
+    // Read where its cards are drawn: a blank page. A template offers
+    // none, since the one picked would take its place.
+    !port.stored(id)?.sheet?.asTemplate &&
+      !!p.page?.blocks.every(
+        (b) => b.type === "hidden" || (b.type === "p" && b.text === ""),
+      ),
+  );
   const shown = useShownView(p.page);
   const page = p.page && {
     ...p.page,
@@ -456,16 +466,12 @@ export function PageScreen({
   const sheetAbove = above
     ? [...(above.collection ? builtins : []), ...above.sheet]
     : [];
-  // A page's template is kept by the page above it, for the pages there.
+  // The page above may keep a template for the pages there, which is
+  // offered beside the saved ones (ADR-0436 decision 6).
   const template = parent ? port.stored(parent)?.sheet?.template : undefined;
-  const saveTemplate = (under: string) => {
+  const saveTemplate = () => {
     setTemplated(undefined);
-    const text = toMarkdown(page.blocks, (of) => all[of]?.title);
-    quietly(
-      changeSheet(under, (sheet) => ({ ...sheet, template: text })).then(() =>
-        setTemplated(id),
-      ),
-    );
+    return quietly(write(port.saveTemplate(id)).then(() => setTemplated(id)));
   };
   const choose = (choice: Parameters<Port["choose"]>[1]) => {
     port.choose(id, choice);
@@ -528,7 +534,10 @@ export function PageScreen({
     changed();
     return answered;
   };
-  const gather: NonNullable<PageActions["starts"]>["gather"] = async (make) => {
+  const gather: NonNullable<PageActions["starts"]>["gather"] = async (
+    make,
+    layout,
+  ) => {
     let before: Sheet["views"] = null;
     let wrote: Sheet;
     try {
@@ -536,14 +545,21 @@ export function PageScreen({
         const answered = await setSheet((sheet) => {
           before = sheet.views;
           const views = sheet.views ?? [];
-          const table = views.find((v) => String(v.layout) === "table");
+          const held = views.find((v) => String(v.layout) === layout);
           return {
             ...sheet,
             views: [
               // An untouched table first says nothing, so it takes
               // another ID.
-              { ...(table ?? { name: "table", layout: "table" }), id: "shown" },
-              ...views.filter((v) => v !== table),
+              {
+                ...(held ?? {
+                  name: layout,
+                  layout,
+                  ...(layout === "board" && { groupBy: "status" }),
+                }),
+                id: "shown",
+              },
+              ...views.filter((v) => v !== held),
             ] as Sheet["views"],
           };
         });
@@ -571,6 +587,37 @@ export function PageScreen({
         });
     return () => quietly(write(putBack()));
   };
+  // A page that is a folder shows what it holds (ADR-0439), so this is
+  // gathering with the sheet's mark in place of a view.
+  const toFolder: NonNullable<PageActions["starts"]>["folder"] = async (
+    make,
+  ) => {
+    const set = async (on: boolean) => {
+      const next = await port.setFolder!(id, on);
+      changed();
+      return next;
+    };
+    try {
+      await p.afterSaves(() => set(true), make);
+    } catch (error) {
+      if (error instanceof NotSaved) throw error;
+      throw new Error(
+        (error as { code?: string }).code === "cowork.folder_unknown"
+          ? t("cowork.noFolders")
+          : message(error, t),
+      );
+    }
+    return () => quietly(write(p.afterSaves(() => set(false))));
+  };
+  // What may be made a folder is what the tree's menu offers it for.
+  const folderable =
+    !!port.setFolder &&
+    port.folders() &&
+    stored?.kind === "page" &&
+    holdsFolder(all, page.parent) &&
+    !["assignee", "status", "accountable", "when"].some(
+      (of) => of in page.values,
+    );
   const actions: PageActions = {
     go: open,
     setTitle: p.setTitle,
@@ -629,19 +676,39 @@ export function PageScreen({
           }),
         ),
     }),
-    applyTemplate: () => {
-      if (template) p.setBlocks(fromMarkdown(template, port.viewer()));
+    applyTemplate: (of) => {
+      if (of === parent) {
+        if (template) p.setBlocks(fromMarkdown(template, port.viewer()));
+        return;
+      }
+      // A page of its own is made from the template, in one write that
+      // tells nobody it names. The blank one it was picked on goes where
+      // nothing at all is in it; the new one opens whether or not it did.
+      const narrowed = sharing?.listedOnly || sharing?.publicLink;
+      const titled = p.page?.title.trim();
+      quietly(
+        write(port.startTemplate(of, parent, id)).then(async (made) => {
+          if (!narrowed && !titled && (await nothingIn(port, id)))
+            await write(port.trashPage(id)).catch(() => undefined);
+          open(made.id);
+        }),
+      );
     },
     // A canvas has no lines.
     ...((stored?.kind ?? "page") === "page" && {
-      starts: { write: p.write, gather },
-      // Kept by the page above, so offered to whoever may change that
-      // one, and not from the trash.
-      ...(parent &&
-        !page.trashed &&
-        canEdit((port.stored(parent)?.role ?? null) as Role | null) && {
-          saveTemplate: () => saveTemplate(parent),
+      starts: {
+        write: p.write,
+        gather,
+        ...(folderable && { folder: toFolder }),
+      },
+      ...(!page.trashed && {
+        copiesTemplate: true,
+        saveTemplate,
+        ...(!stored?.sheet?.asTemplate && {
+          newTemplate: () =>
+            quietly(write(port.saveTemplate(id)).then((made) => open(made.id))),
         }),
+      }),
     }),
     setShare: (grants, restricted) =>
       quietly(
@@ -850,18 +917,22 @@ export function PageScreen({
       )}
       <PageView
         key={recovered}
-        templates={
-          parent && template && (stored?.kind ?? "page") === "page"
+        templates={[
+          ...(parent && template && (stored?.kind ?? "page") === "page"
             ? [
                 {
                   id: parent,
                   name: t("cowork.templateOf", {
                     name: all[parent]?.title ?? "",
                   }),
+                  lines: fromMarkdown(template, port.viewer()).map(
+                    (b) => b.type,
+                  ),
                 },
               ]
-            : []
-        }
+            : []),
+          ...saved,
+        ]}
         page={page}
         pages={all}
         notice={notice}

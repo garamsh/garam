@@ -11,6 +11,7 @@ import {
 import type { Role } from "../../port/model";
 import { held, memoryFiles, refusal } from "../../../testing/files";
 import { sendToFolder } from "../../files/folder-uploads";
+import { LitAbove } from "../lit-above";
 import { PageTree } from "../page-tree";
 import { countUnder } from "../tree";
 
@@ -79,6 +80,25 @@ describe("the tree of pages", () => {
     expect(row(/Alpha/)).toHaveAttribute("aria-expanded", "false");
     expect(row(/Beta/)).toHaveAttribute("aria-current", "page");
     expect(row(/Beta/)).not.toHaveAttribute("aria-expanded");
+  });
+
+  it("leaves unlit the open page a row above the tree is lit for", () => {
+    mount(
+      <LitAbove.Provider value="b">
+        <PageTree
+          pages={pages}
+          current="b"
+          roleOn={() => "view"}
+          rules={{ owner: "me", orgDefault: "view" }}
+          onOpen={() => {}}
+          onNewPage={() => {}}
+          onMove={() => {}}
+        />
+      </LitAbove.Provider>,
+    );
+    expect(row(/Beta/)).not.toHaveAttribute("aria-current");
+    expect(row(/Beta/)).toHaveAttribute("aria-selected", "false");
+    expect(row(/Beta/).className).not.toMatch(/(^| )bg-sidebar-accent( |$)/);
   });
 
   it("holds rows and their groups, with no list item between", () => {

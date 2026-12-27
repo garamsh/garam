@@ -37,6 +37,9 @@ type Config struct {
 	// Egress is whether the cluster's network plugin enforces NetworkPolicy. The Kubernetes API
 	// cannot say, so the place does, and Capabilities.Egress reports it (NET-1).
 	Egress bool
+	// KeepDisks has the provider grow no data volume and read no storage class, for a place that gave it no
+	// right to read them.
+	KeepDisks bool
 	// SnapshotClass is the VolumeSnapshotClass a snapshot names. Empty, the cluster's default for
 	// the volume's driver applies.
 	SnapshotClass string
@@ -110,16 +113,18 @@ func New(cfg Config) (*Provider, error) {
 
 // Capabilities reports egress as the place configured it, snapshots as the cluster serves them: the
 // VolumeSnapshot API is installed (SNAP-3), and a disk's growth as the cluster's default storage class
-// allows it (LIFE-8).
+// allows it (LIFE-8), none where the place keeps its disks.
 func (p *Provider) Capabilities(ctx context.Context) (v1alpha1.Capabilities, error) {
 	snapshot, err := p.snapshotsServed()
 	if err != nil {
 		return v1alpha1.Capabilities{}, err
 	}
 
-	class, err := p.defaultClass(ctx)
-	if err != nil {
-		return v1alpha1.Capabilities{}, err
+	var class classEntry
+	if !p.cfg.KeepDisks {
+		if class, err = p.defaultClass(ctx); err != nil {
+			return v1alpha1.Capabilities{}, err
+		}
 	}
 
 	return v1alpha1.Capabilities{Snapshot: snapshot, Egress: p.cfg.Egress, Stdin: true, Labels: true, BoundedRead: true, GrowDisk: class.expands}, nil

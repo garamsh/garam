@@ -270,6 +270,8 @@ type Task struct {
 	// MovedTo and Restarted are the Result's, as the hub last kept them.
 	MovedTo   string
 	Restarted bool
+	// Began is the Result's, as the hub last kept it.
+	Began bool
 	// StopAsked says the owner asked to stop it.
 	StopAsked bool
 	// NewsAt is the Result's, as the hub last kept it.
@@ -297,6 +299,10 @@ type Entry struct {
 	// Restarted says that the task ran again from its start, for what it
 	// was running in is gone.
 	Restarted bool `json:"restarted,omitempty"`
+	// Forgot says that the bot's engine could not go on with the chat's
+	// conversation from this message on, and that older words of the chat
+	// are lost to it.
+	Forgot bool `json:"forgot,omitempty"`
 }
 
 // The reasons of a task that this hub knows, as the bot's daemon names
@@ -308,6 +314,10 @@ const (
 	// ReasonSignInLost is a task that failed because that account's
 	// login ended after the task had used a tool.
 	ReasonSignInLost = "signInLost"
+	// ReasonKeyLimit is a task that failed while the tokens a day that the
+	// owner lets the bot use of its model key were used up. The hub names
+	// it, not the daemon.
+	ReasonKeyLimit = "keyLimit"
 	// ReasonModelKeysUnlisted is a task that waits until the hub has
 	// told the daemon of every bot's model key: the egress gateway does
 	// not run, or the keyring is locked.
@@ -421,6 +431,8 @@ type Result struct {
 	// Restarted says that the task ran again from its start, for what it
 	// was running in is gone.
 	Restarted bool
+	// Began says that the task's conversation began with it.
+	Began bool
 	// Cancelled says the task ended stopped.
 	Cancelled bool
 	// NewsAt is when the daemon last heard of anything the task did, zero

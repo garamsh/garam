@@ -427,6 +427,34 @@ func TestTakeOver_EndsAnotherVersionsRunnerWhereDeveloperModeWasTurnedOnOrOff(t 
 	}
 }
 
+// A run whose record names a login its engine gives no workspace does not go on (bot ADR 0138).
+func TestTakeOver_EndsAWorkspaceGivenALoginItsEngineGivesNone(t *testing.T) {
+	for name, later := range map[string]bool{"of this protocol": false, "of another": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for harness, ends := range map[string]bool{"opencode": true, "codex": false} {
+				cfg, u := outlivedConfig(t)
+				cfg.Engines = map[string]Engine{harness: {Entrypoint: cfg.Entrypoint}}
+				before := newTestProvider(t, cfg)
+				running(t, before, "one", engineSpec(harness, DefaultAccount))
+				says(t, before, "one", agent.SessionWorking)
+				processes := sandboxProcesses(t, runOf(before, "one"))
+				require.NoError(t, before.Close())
+				if later {
+					ofALaterProtocol(t, cfg, u)
+				}
+
+				newTestProvider(t, cfg)
+				if ends {
+					require.Eventually(t, func() bool { return left(processes) == 0 }, leaseGrace, 10*time.Millisecond, "its task is not waited for")
+				} else {
+					assert.NotZero(t, left(processes), "control: %s has a login of an account", harness)
+				}
+			}
+		})
+	}
+}
+
 func TestTakeOver_LeavesARunnerToldToEndTheTimeOfARenewal(t *testing.T) {
 	assert.Greater(t, runnerEnds, renewalWait+leaseGrace+stopMargin)
 }
@@ -703,15 +731,15 @@ func TestForgetRuns_DropsTheEndKeptOfARunOfThem(t *testing.T) {
 	running(t, p, "one", v1alpha1.Spec{})
 	path := filepath.Join(cfg.dir("one"), taskEndFile)
 	require.NoError(t, saveTaskEnd(path, []agent.Event{{Seq: 1, Task: "m1", Type: agent.EventTaskDone}}))
-	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2"}))
+	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2"}, nil))
 	assert.FileExists(t, path)
-	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2", "m1"}))
+	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2", "m1"}, nil))
 	assert.NoFileExists(t, path)
 
 	require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
 	_, err := p.TaskEnd("one")
 	require.Error(t, err)
-	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2"}))
+	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2"}, nil))
 	assert.NoFileExists(t, path, "one that cannot be read may be of them")
 }
 

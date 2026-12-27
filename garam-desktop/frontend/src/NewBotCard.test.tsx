@@ -22,6 +22,14 @@ stubLocalStorage();
 
 const openAccounts = vi.fn();
 
+// jsdom lays nothing out; the model list asks for both.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+Element.prototype.scrollIntoView = () => {};
+
 afterEach(() => {
   cleanup();
   openAccounts.mockClear();
@@ -56,8 +64,8 @@ test("words the worker model in Korean where the account speaks it", async () =>
   ).toBeDefined();
   for (const label of [
     "이름",
-    "무엇을 위한 봇인가요?",
-    "더 알려 줄 내용이 있나요? (선택)",
+    "무엇을 위한 봇입니까?",
+    "더 알려 줄 내용이 있습니까? (선택)",
   ]) {
     expect(screen.getByLabelText(label)).toBeDefined();
   }
@@ -126,12 +134,102 @@ test("names the command of an engine the app does not sign in", async () => {
     stubCore({
       engines: async () =>
         catalog
+          .filter((each) => each.id === "antigravity")
+          .map((each) => ({ ...each, installed: true })),
+    }),
+  );
+  expect(await screen.findByText(/run “agy”/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Open AI accounts" })).toBeNull();
+});
+
+test("asks for the model of an opencode bot, which runs on a model key alone, before it is made", async () => {
+  const createBot = vi.fn<Core["createBot"]>(async () => ({}) as never);
+  codexCard(
+    stubCore({
+      createBot,
+      engines: async () =>
+        catalog
           .filter((each) => each.id === "opencode")
           .map((each) => ({ ...each, installed: true })),
     }),
   );
-  expect(await screen.findByText(/run “opencode auth login”/)).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Open AI accounts" })).toBeNull();
+  expect(
+    await screen.findByText(
+      "opencode runs on a model key, not on your login. Choose a model, then give the bot that model’s key under Secrets in Settings. The free models of opencode need no key.",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByText(/opencode auth login/)).toBeNull();
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Loa" } });
+  fireEvent.change(screen.getByLabelText("What is it for?"), {
+    target: { value: "Plans my week" },
+  });
+  const create = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Create bot",
+  });
+  expect(create.disabled).toBe(true);
+  expect(screen.getByText("Choose a model.")).toBeDefined();
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Model" }));
+  expect(
+    screen.getAllByRole("option").map((option) => option.textContent),
+  ).toEqual(["Claude Opus 5.5", "Claude Sonnet 5.5", "big-pickle", "one-free"]);
+  fireEvent.click(screen.getByRole("option", { name: /Opus 5.5/ }));
+  fireEvent.click(create);
+
+  await waitFor(() => expect(createBot).toHaveBeenCalledOnce());
+  // The card forgets what was written once the bot is made.
+  await act(async () => {});
+  expect(createBot.mock.calls[0]![0]).toMatchObject({
+    harness: "opencode",
+    model: "anthropic/claude-opus-5-5",
+  });
+});
+
+test("makes an opencode bot on a free model, whose tasks run on none that needs a key", async () => {
+  const createBot = vi.fn<Core["createBot"]>(async () => ({}) as never);
+  codexCard(
+    stubCore({
+      createBot,
+      engines: async () =>
+        catalog
+          .filter((each) => each.id === "opencode")
+          .map((each) => ({ ...each, installed: true })),
+    }),
+  );
+  await screen.findByText(/opencode runs on a model key/);
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Loa" } });
+  fireEvent.change(screen.getByLabelText("What is it for?"), {
+    target: { value: "Plans my week" },
+  });
+  const choose = (field: string, model: RegExp) => {
+    fireEvent.click(screen.getByRole("combobox", { name: field }));
+    const offered = screen
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    fireEvent.click(screen.getByRole("option", { name: model }));
+    return offered;
+  };
+  fireEvent.click(screen.getByRole("button", { name: /More/ }));
+  choose("Model for its tasks", /Sonnet 5.5/);
+  choose("Model", /big-pickle/);
+
+  expect(screen.getByText(/This model is free and needs no key/)).toBeDefined();
+  expect(screen.queryByText(/opencode runs on a model key/)).toBeNull();
+  expect(choose("Model for its tasks", /one-free/)).toEqual([
+    "Same as its model",
+    "big-pickle",
+    "one-free",
+  ]);
+  choose("Model for its tasks", /Same as/);
+  fireEvent.click(screen.getByRole("button", { name: "Create bot" }));
+
+  await waitFor(() => expect(createBot).toHaveBeenCalledOnce());
+  await act(async () => {});
+  expect(createBot.mock.calls[0]![0]).toMatchObject({
+    harness: "opencode",
+    model: "opencode/big-pickle",
+    workerModel: "",
+  });
 });
 
 test("names no login of this PC for a Codex bot that works apart from it", async () => {

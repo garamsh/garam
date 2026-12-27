@@ -823,7 +823,7 @@ leave the core as they are.
 engine over interface 12 (ACCT-1 to ACCT-4, bot ADR 0070) and says which
 is in use (ACCT-10, ACCT-11, bot ADR 0114), and
 `internal/app/`'s `EngineAccountService` binds them. Settings > AI
-accounts shows a card for each of `claude-code`, `codex` and `opencode`
+accounts shows a card for each of `claude-code` and `codex`
 the place keeps accounts of, and a row for each account. A daemon older
 than release 0.10.0, or a place that keeps no accounts of an engine,
 shows nothing for it, save that Claude Code's one login on the PC is
@@ -834,12 +834,18 @@ an account.
 The screen draws what the daemon answers and nothing else: the account
 in use, a "Switch" on each other one, the two usage limits of an account
 (`usage`, release 0.31.0), and the setting that has bots go on with the
-next account at a limit. That setting is off until the person turns it
-on, which the app asks about once on each PC; while it is on, a row's
-menu and a drag handle order the accounts. A daemon older than release
-0.34.0 answers no account in use: the screen then shows no badge, no
-"Switch" and no setting, and the menu orders the accounts, in whose
-order such a daemon moves on by itself.
+next account at a limit, each engine's in its card where the engine has
+more than one account (release 0.48.0, bot ADR 0136). Claude Code's is
+on until the person turns it off. Every other engine's is off until they
+turn it on, which the app asks about once on each PC. While an engine's
+is on, a row's menu and a drag handle order its accounts. As it starts,
+the app settles Claude Code's where the daemon answers `unset`
+(`frontend/src/autoSwitch.ts`): off where an older app's mark says this
+PC was asked to turn the one switch on, or this app's says it was turned
+off, or the marks cannot be read, and on otherwise. A daemon older than release 0.48.0 shows no
+setting, and the menu orders the accounts. One older than release 0.34.0
+answers no account in use either: the screen then shows no badge and no
+"Switch", and such a daemon moves on by itself in that order.
 
 A bot's profile shows, under its model, the account the bot runs on,
 where its engine has more than one. A bot whose own list
@@ -864,9 +870,7 @@ A card of an engine with no login holds only "Sign in". Elsewhere "+"
 adds a further account of Claude Code (the session's account `new`,
 ACCT-5, release 0.11.0), and a row's menu, which a right click opens
 too, signs its account in again or disconnects it after a confirmation;
-the engine's own login is not disconnected. opencode is signed in with
-the engine's own command, which the row shows where a sign-in is
-needed.
+the engine's own login is not disconnected.
 
 A sign-in opens the address its session answers in the system's browser
 and shows, under the row, the one-time code of a device sign-in or a
@@ -895,10 +899,17 @@ the daemon's message as its sentence.
 
 On the first-run card, a place that keeps Claude accounts makes "Sign in
 with another account" add one (`new`) beside this PC's login instead of
-replacing it. For opencode, which the owner signs in to with its own
-command, the card says the bot uses this PC's own login of
-the engine, as the person uses it, and names that command for a PC not
-signed in yet. The app hands the daemon no login: Claude Code and Codex
+replacing it. An opencode bot is given no login and runs on a model key
+alone, or on a free model of opencode's, which needs none (bot ADR 0138).
+The card says so and has its model chosen before the bot is made, from a
+list and never typed; a bot given a key is offered the models that key
+allows, as `provider/model`, and the free ones. A free model is said to
+be one whose provider may use what is said with it. The model of a bot's
+tasks is offered of the same sort as the bot's own, since a bot reaches
+either. Under a message to one that has no model
+or no key, the chat says to choose the model and give its key. For an
+engine the owner signs in to with its own command, the card names that
+command. The app hands the daemon no login: Claude Code and Codex
 run on the login the person makes once for each account in a folder of
 the daemon's, which every bot of the account shares and which holds no
 conversation (garam-bot ADR 0109), and garam keeps, copies
@@ -927,8 +938,8 @@ back to `session` against a daemon that lists none.
 
 At a place whose bots run on login folders (bot ADR 0109), the daemon
 names on each account the sign-in it asks for and the bots that wait for
-it (interface 12 ACCT-6). The page reads the accounts of `claude-code`,
-`codex` and `opencode` every 10 seconds. The chat of a waiting bot shows
+it (interface 12 ACCT-6). The page reads the accounts of `claude-code`
+and `codex` every 10 seconds. The chat of a waiting bot shows
 one line with "Sign in" under its last message, and the settings button
 carries a dot. The line and the settings row are one sign-in, so a
 session started in one shows in the other. Nothing opens by itself, and
@@ -978,6 +989,16 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   with the daemon's message, cancelled or expired. A session still
   starting or verifying is read again every 2 seconds. A failed
   session is started again; a session takes one code (LOGIN-6).
+- While a sign-in to Claude waits for its code, here and under an
+  account's row or a chat's line, a link changes it to one to a Claude
+  Console account, and says that its use is billed: a session with the
+  `method` `console` is asked for (interface 12 LOGIN-13, bot ADR 0137),
+  and the running one is ended once the daemon says it is busy with it.
+  A daemon older than 0.45.0 keeps the one that runs, and the page says
+  that it has to be updated. The link of a sign-in to a Console account
+  leads back to the usual one. A wrong code keeps the method, and so does
+  a new sign-in to an account whose `method` says it was signed in to so
+  (ACCT-1), whose row says "Console" under its name.
 - The code is held in the page's field until it is sent, which empties
   the field first, and passes through the core in that one call. It is
   in no log, no store, no event and no error the app keeps or shows.

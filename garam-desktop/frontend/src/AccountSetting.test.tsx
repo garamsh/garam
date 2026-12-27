@@ -58,7 +58,12 @@ async function show(
       settings: { definition: { harness: "claude-code" } },
       accounts: own,
     }),
-    accountSwitching: { auto: async () => false, setAuto: vi.fn(), follow },
+    accountSwitching: {
+      auto: async () => ({ claude: true, codex: false }),
+      setAuto: vi.fn(),
+      settle: vi.fn(),
+      follow,
+    },
   } as unknown as Core;
   render(
     <WithAccounts accounts={accounts}>

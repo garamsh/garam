@@ -143,6 +143,11 @@ func TestShown_TheCopyOfTheDataCountsForNothing(t *testing.T) {
 	n, err := handover.Start(os.Args[0], nil, "")
 	require.NoError(t, err)
 	require.NoError(t, n.Shown(short))
+	select {
+	case <-n.Begun():
+	default:
+		t.Error("an app that was shown is not said to have begun")
+	}
 }
 
 func TestStart_WithNoLauncher(t *testing.T) {

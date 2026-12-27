@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -19,6 +20,7 @@ import (
 // environment is what the suite owns: a kind cluster, the registry its nodes pull from, and the two
 // stand-ins beside it. Everything is named after the cluster, so a run removes only what it made.
 type environment struct {
+	// root is bot/, which every image is built from.
 	root, operatorDir, dist string
 	cluster, kubeconfig     string
 	kindBin, helmBin        string
@@ -30,6 +32,8 @@ type environment struct {
 	refIP, gwIP, nodeIP string
 	// grn is the cluster record the registration token was minted for.
 	grn string
+	// installedAt is when the chart was installed, its connector started and Ready.
+	installedAt time.Time
 }
 
 func newEnvironment() (*environment, error) {
@@ -37,7 +41,7 @@ func newEnvironment() (*environment, error) {
 	if err != nil {
 		return nil, fmt.Errorf("find the repository: %w", err)
 	}
-	e := &environment{root: strings.TrimSpace(string(top)), images: map[string]string{}}
+	e := &environment{root: filepath.Join(strings.TrimSpace(string(top)), "bot"), images: map[string]string{}}
 	e.operatorDir = filepath.Join(e.root, "operator")
 	e.dist = filepath.Join(e.operatorDir, "dist", "connector-e2e")
 	if err := os.MkdirAll(e.dist, 0o750); err != nil {
@@ -104,17 +108,17 @@ func (e *environment) mustKubectl(args ...string) string {
 // e2e tag, which adds the stub model issuer no release carries.
 func (e *environment) buildImages() {
 	By("building the images")
-	build := func(name, dockerfile, context string, extra ...string) {
+	build := func(name, dockerfile string, extra ...string) {
 		args := append([]string{"build", "-q", "-f", dockerfile, "-t", e.local(name)}, extra...)
-		e.docker(append(args, context)...)
+		e.docker(append(args, e.root)...)
 	}
-	build("manager", filepath.Join(e.operatorDir, "Dockerfile"), e.operatorDir)
-	build("connector", filepath.Join(e.operatorDir, "build", "connector.Dockerfile"), e.operatorDir,
+	build("manager", filepath.Join(e.operatorDir, "Dockerfile"))
+	build("connector", filepath.Join(e.operatorDir, "build", "connector.Dockerfile"),
 		"--build-arg", "GOTAGS=e2e")
-	build("peers", filepath.Join(e.operatorDir, "test", "e2e", "connector", "peers.Dockerfile"), e.operatorDir)
-	build("runtime", filepath.Join(e.root, "build", "runtime.Dockerfile"), e.root)
-	build("workspacefile", filepath.Join(e.root, "build", "workspacefile.Dockerfile"), e.root)
-	build(harness, filepath.Join(e.root, "build", "claude-code.Dockerfile"), e.root)
+	build("peers", filepath.Join(e.operatorDir, "test", "e2e", "connector", "peers.Dockerfile"))
+	build("runtime", filepath.Join(e.root, "build", "runtime.Dockerfile"))
+	build("workspacefile", filepath.Join(e.root, "build", "workspacefile.Dockerfile"))
+	build(harness, filepath.Join(e.root, "build", "claude-code.Dockerfile"))
 }
 
 // local is the name an image is built under, before it is pushed.
@@ -250,13 +254,54 @@ func (e *environment) installChart() {
 	e.mustKubectl("-n", releaseNS, "create", "secret", "generic", "garam-connector-registration",
 		"--from-literal=token="+minted.RegistrationToken)
 
-	values := filepath.Join(e.dist, "values.yaml")
-	Expect(os.WriteFile(values, []byte(e.values()), 0o600)).To(Succeed())
-	_, err = sh(e.operatorDir, []string{"KUBECONFIG=" + e.kubeconfig}, "", e.helmBin, "install", releaseName,
-		filepath.Join("deploy", "charts", "garam-connector"), "-n", releaseNS, "-f", values, "--wait", "--timeout", "5m")
+	Expect(os.WriteFile(e.valuesFile(), []byte(e.values()), 0o600)).To(Succeed())
+	e.helm("install")
+	e.installedAt = time.Now()
+}
+
+// setMachineListener upgrades the release to name the reference server as garam's machine listener, which
+// puts each Bot garam declared on garam's controller binding.
+func (e *environment) setMachineListener() {
+	garam := "https://" + e.refIP + ":443"
+	e.helm("upgrade", "--set", "connector.garamMachine.url="+garam, "--set", "connector.garamMachine.origin="+garam)
+}
+
+func (e *environment) valuesFile() string { return filepath.Join(e.dist, "values.yaml") }
+
+// helm installs or upgrades the release from the suite's values.
+func (e *environment) helm(verb string, extra ...string) {
+	GinkgoHelper()
+	args := append([]string{verb, releaseName, filepath.Join("deploy", "charts", "garam-connector"),
+		"-n", releaseNS, "-f", e.valuesFile(), "--wait", "--timeout", "5m"}, extra...)
+	_, err := sh(e.operatorDir, []string{"KUBECONFIG=" + e.kubeconfig}, "", e.helmBin, args...)
+	if err != nil {
+		e.diagnose()
+	}
 	Expect(err).NotTo(HaveOccurred())
 }
 
+// diagnose writes what the cluster and the stand-ins hold to the log, since the run removes them when it
+// ends. It ignores a failure of each, so the rest is still written.
+func (e *environment) diagnose() {
+	for _, command := range []string{
+		"get pods,statefulsets,deployments -A -o wide",
+		"get events -A --sort-by=.lastTimestamp",
+		"-n " + botsNS + " get bots -o yaml",
+		"-n " + botsNS + " describe pods",
+		"-n " + workspacesNS + " describe pods",
+		"-n " + releaseNS + " logs deployment/" + releaseName + "-connector --tail=200",
+		"-n " + releaseNS + " logs deployment/" + releaseName + "-manager --tail=100",
+		"-n " + botsNS + " logs garam-bot-one-0 --all-containers --tail=100",
+	} {
+		_, _ = e.kubectl(strings.Fields(command)...)
+	}
+	for _, c := range []string{e.refName(), e.gwName()} {
+		_, _ = sh(e.root, nil, "", "docker", "logs", "--tail=100", c)
+	}
+}
+
+// values are the chart's. garam's URL and the workload proof's audience carry the port, as the reference
+// server names itself: it refuses a signature for another spelling.
 func (e *environment) values() string {
 	return fmt.Sprintf(`watchNamespaces: [%[1]s]
 images:
@@ -270,7 +315,10 @@ apiServer:
   cidr: %[7]s/32
   port: 6443
 connector:
-  garamURL: https://%[8]s
+  garamURL: https://%[8]s:443
+  garamAudience: https://%[8]s/api
+  workloadIdentity:
+    audience: https://%[8]s:443/oauth/token
   garamRoot:
     configMap: garam-root
   garamEgressCIDR: %[8]s/32

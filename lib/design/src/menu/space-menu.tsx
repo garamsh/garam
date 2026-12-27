@@ -198,7 +198,7 @@ export function SpaceMenu({
     <span
       aria-hidden
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-md text-xs leading-none font-normal",
+        "flex aspect-square shrink-0 items-center justify-center rounded-md px-1 text-xs leading-none font-normal",
         size,
         orgColor(one.id),
       )}
@@ -310,8 +310,8 @@ export function SpaceMenu({
               aria-label={t("shell.switchOrg", { name: org.name })}
               className="flex h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent"
             >
-              {badge(org, "size-6.5")}
-              <span className="min-w-0 truncate text-left text-name font-semibold">
+              {badge(org, "min-w-6.5")}
+              <span className="min-w-0 truncate text-left text-name font-semibold text-foreground">
                 {org.name}
               </span>
               <ChevronsUpDownIcon
@@ -335,7 +335,7 @@ export function SpaceMenu({
                     aria-current={one.id === org.id ? "true" : undefined}
                     data-org={one.id}
                   >
-                    {badge(one, "size-6")}
+                    {badge(one, "min-w-6")}
                     <span className="min-w-0 flex-1 truncate text-left">
                       {one.name}
                     </span>
@@ -465,13 +465,16 @@ function Row({ row }: { row: MenuRow }) {
   // gives way to that one, and what folds it shows on approach where
   // there is a pointer to approach with. What starts a chat stays.
   const quiet = out && row.key === "chat";
+  // The chats keep no arrow: what starts one stands at their row's end,
+  // and pressing the row or Left and Right fold the list.
+  const arrow = !!row.nests && row.key !== "chat";
   // The arrow lies over the row's end. A folded row with nothing beside
   // it gives it no room, so its count and unread mark, which give way to
   // the arrow, end where every other row's do. Where nothing can hover
   // the arrow is always shown, and every row gives it room.
-  const room = !!row.nests && (out || !!action);
+  const room = arrow && (out || !!action);
   const giveWay =
-    row.nests && !room
+    arrow && !room
       ? "group-focus-within/row:opacity-0 group-hover/row:opacity-0 touch:opacity-100!"
       : undefined;
   return (
@@ -526,7 +529,9 @@ function Row({ row }: { row: MenuRow }) {
             <span
               aria-hidden
               className={
-                action.buttons === 2 ? "w-13 max-md:w-23" : "w-6 max-md:w-11"
+                action.buttons === 2
+                  ? "w-13 max-md:w-23 md:touch:w-16"
+                  : "w-6 max-md:w-11"
               }
             />
           )}
@@ -535,13 +540,12 @@ function Row({ row }: { row: MenuRow }) {
             data-room
             className={cn("size-4 shrink-0", !room && "hidden touch:block")}
           />
-          {row.nests && (
+          {arrow && (
             <ChevronRightIcon
               aria-hidden
               className={cn(
                 "absolute right-2.5 size-4 text-muted-foreground opacity-0 transition-[opacity,rotate] duration-200 ease-out group-focus-within/row:opacity-100 group-hover/row:opacity-100 touch:opacity-100 motion-reduce:transition-none",
-                out && "rotate-90",
-                out && !quiet && "opacity-100",
+                out && "rotate-90 opacity-100",
               )}
             />
           )}
@@ -549,8 +553,10 @@ function Row({ row }: { row: MenuRow }) {
         {action && (
           <div
             className={cn(
-              "absolute top-1/2 flex -translate-y-1/2 items-center gap-1",
-              row.nests ? "right-7" : "right-1",
+              // Two 24px buttons are pressed 40px wide under a finger,
+              // so they stand that much further apart.
+              "absolute top-1/2 flex -translate-y-1/2 items-center gap-1 md:touch:gap-4",
+              arrow ? "right-7" : "right-1",
               // Under a finger it opens by holding the row instead.
               action.quiet &&
                 "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100 touch:pointer-events-none touch:opacity-0!",

@@ -916,3 +916,27 @@ test.each([
     expect(screen.queryByRole("tab", { name: "Public" })).toBeNull();
   }
 });
+
+const parts = (within_: Element) =>
+  [...within_.querySelectorAll("img")].map((image) => image.src).join(" ");
+
+test("a registered bot is drawn with the look garam answers", async () => {
+  show(
+    acme(
+      [team("launch")],
+      { launch: ["bot/kai"] },
+      {
+        teamBots: async () => [
+          {
+            id: "bot/kai",
+            name: "Kai",
+            look: { color: "lime", head: "hardhat" },
+          },
+        ],
+      },
+    ),
+  );
+  const launch = await card("launch");
+  await waitFor(() => expect(parts(launch)).toContain("body-lime"));
+  expect(parts(launch)).toContain("head-hardhat");
+});

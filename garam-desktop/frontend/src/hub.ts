@@ -29,6 +29,8 @@ import type * as secret from "../bindings/github.com/garamsh/garam/garam-desktop
 
 // app.DaemonChanged, as Go spells it.
 const DAEMON_CHANGED = "daemon-changed";
+// app.DataCopying, as Go spells it.
+const DATA_COPYING = "data-copying";
 
 // The types of what the hub takes and answers are generated from the
 // core's Go types (make -C garam-desktop gen); these are the page's
@@ -428,6 +430,10 @@ export const hubCore = {
   // Calls changed once the daemon was started anew.
   onDaemonChanged: (changed: () => void) =>
     Events.On(DAEMON_CHANGED, () => changed()),
+  // Calls copying with whether a change of version still waits on the
+  // copy of the data.
+  onDataCopying: (copying: (on: boolean) => void) =>
+    Events.On(DATA_COPYING, (event) => copying(event.data === true)),
   // The change of the app to a version that was brought, in the order
   // they are called: the first turns it on and finishes the bots' calls,
   // and the last starts it on what the page shows. `stayOnVersion` ends

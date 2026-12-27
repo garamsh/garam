@@ -34,6 +34,9 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 	if err != nil {
 		return Secret{}, err
 	}
+	if shaped.Kind == KindModel && isOAuthToken(n.Value) {
+		return Secret{}, ErrOAuthToken
+	}
 	if err := s.keyring.Available(ctx); err != nil {
 		return Secret{}, err
 	}
@@ -91,6 +94,7 @@ func (s *service) List(ctx context.Context) ([]Secret, error) {
 		if kept[i].Uses, err = s.uses(ctx, kept[i]); err != nil {
 			return nil, err
 		}
+		kept[i].Unread = s.usage != nil && kept[i].Limits.TokensPerDay > 0 && s.usage.Unread()
 	}
 	return kept, nil
 }
@@ -103,9 +107,14 @@ func (s *service) uses(ctx context.Context, k Secret) ([]Use, error) {
 	if err != nil {
 		return nil, err
 	}
+	spent, err := s.spentUses(ctx)
+	if err != nil {
+		return nil, err
+	}
 	uses := []Use{}
 	for _, bot := range bots {
-		use := Use{Bot: bot}
+		_, over := spent[use{bot: bot, secret: id}]
+		use := Use{Bot: bot, Spent: over}
 		if k.Kind == KindModel {
 			use.Usage = []ModelUsage{}
 			if s.usage != nil {
@@ -137,6 +146,9 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	if err != nil {
 		return Secret{}, err
 	}
+	if was.Kind == KindModel && isOAuthToken(c.Value) {
+		return Secret{}, ErrOAuthToken
+	}
 	if c.Value != "" {
 		if err := s.keyring.Set(ctx, ref(id), Value(c.Value)); err != nil {
 			return Secret{}, err
@@ -145,15 +157,6 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	changed.ID, changed.Name = id, name
 	if err := s.repository.Change(ctx, changed); err != nil {
 		return Secret{}, err
-	}
-	if s.usage != nil && changed.Limits != was.Limits {
-		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, id)
-		if err != nil {
-			return Secret{}, err
-		}
-		for _, bot := range bots {
-			s.usage.lift(GatewayName(id, bot), s.now())
-		}
 	}
 	if changed.Uses, err = s.uses(ctx, changed); err != nil {
 		return Secret{}, err

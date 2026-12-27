@@ -76,6 +76,8 @@ export function VersionChange({
   const t = useT();
   const [changing, setChanging] = useState<Changing>({ at: "none" });
   const [asking, setAsking] = useState<Written[]>();
+  const [copying, setCopying] = useState(false);
+  useEffect(() => core.onDataCopying(setCopying), [core]);
   const answer = useRef<(said: "lose" | "stay") => void>(undefined);
   // The change that goes on, which `stay` ends.
   const going = useRef<object>(undefined);
@@ -203,7 +205,10 @@ export function VersionChange({
           role="status"
           className="fixed right-4 bottom-4 z-70 max-w-90 rounded-toast border bg-popover p-4 text-sm text-popover-foreground shadow-toast"
         >
-          {changing.lost ?? t("update.changing", { version: changing.version })}
+          {changing.lost ??
+            (copying
+              ? t("update.copying")
+              : t("update.changing", { version: changing.version }))}
         </p>
       ) : (
         children

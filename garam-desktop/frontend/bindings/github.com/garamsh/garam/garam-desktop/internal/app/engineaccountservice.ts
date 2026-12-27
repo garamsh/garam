@@ -22,9 +22,9 @@ import * as $models from "./models.js";
 
 /**
  * Auto answers whether a bot goes on with another account at a usage
- * limit (ACCT-11), and nothing where the place has no such switch.
+ * limit (ACCT-11), and nothing where the place has no such switches.
  */
-export function Auto(): $CancellablePromise<boolean | null> {
+export function Auto(): $CancellablePromise<place$0.AccountSwitching | null> {
     return $Call.ByID(4070929531);
 }
 
@@ -81,10 +81,17 @@ export function Rename(harness: string, id: string, label: string): $Cancellable
 }
 
 /**
- * SetAuto sets what Auto answers.
+ * SetAuto sets what Auto answers for the engine harness.
  */
-export function SetAuto(on: boolean): $CancellablePromise<void> {
-    return $Call.ByID(2663579267, on);
+export function SetAuto(harness: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2663579267, harness, on);
+}
+
+/**
+ * SettleAuto sets Claude's switch where nothing has set it.
+ */
+export function SettleAuto(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2334693560, on);
 }
 
 /**

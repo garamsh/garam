@@ -35,22 +35,20 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.provider.openai": "OpenAI",
   "secrets.modelsPick": "허용할 모델 (하나 이상)",
   "secrets.modelsField": "허용할 모델 (한 줄에 하나, 하나 이상)",
-  "secrets.requestsField": "분당 요청 수 (비우면 제한 없음)",
   "secrets.tokensField": "하루 토큰 수 (비우면 제한 없음)",
   "secrets.allowedModels": "허용된 모델",
-  "secrets.limits": "한도",
-  "secrets.requestsLimit": "분당 요청 {count}개",
-  "secrets.tokensLimit": "하루 토큰 {count}개",
+  "secrets.tokensLimit": "하루 토큰 {count}개, 매일 {time}에 새로 셉니다",
+  "secrets.spent": "오늘 한도를 다 썼습니다",
   "secrets.changeOptions": "모델과 한도 변경",
   "secrets.editOptions": "모델과 한도 편집",
   "secrets.optionsFailed": "모델과 한도를 바꾸지 못했습니다: {reason}",
   "secrets.usage": "{bot}의 모델 사용량",
   "secrets.usageLine":
     "요청 {requests}개, 입력 토큰 {input}개, 출력 토큰 {output}개, 거절 {refused}개 ({since}부터)",
-  "secrets.limitReached": "{at}에 한도에 닿음",
-  "secrets.limitReachedNamed": "{at}에 {limit} 한도에 닿음",
-  "secrets.limitName.requests": "분당 요청",
-  "secrets.limitName.tokens": "하루 토큰",
+  "secrets.usageMissing":
+    "사용량을 읽지 못한 요청이 {requests}개 있어 실제 토큰은 더 많을 수 있습니다.",
+  "secrets.usageUnread":
+    "봇이 쓴 양을 읽지 못해 지금은 하루 한도가 지켜지지 않을 수 있습니다.",
   "secrets.usageNote":
     "모델 사용량은 LLM 게이트웨이가 알려 준 그대로이며 참고용입니다. 요금제 한도에는 세지 않습니다.",
   "secrets.modelKeyNote":
@@ -315,6 +313,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "model.changing": "변경하는 중…",
   "model.change": "모델 변경",
   "model.askBody": "모델을 변경하면 봇이 다시 시작됩니다.",
+  "model.free":
+    "키가 필요 없는 무료 모델입니다. 제공자가 주고받은 내용을 모델 개선에 쓸 수 있습니다.",
   "engine.notInstalled": "설치되지 않음",
   "engine.notSignedIn": "로그인되지 않음",
   "engine.unreadable": "엔진을 읽지 못했습니다: {reason}",
@@ -332,6 +332,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "engine.signInFirst": "먼저 봇 화면에서 {engine}에 로그인해 주세요.",
   "engine.signInSettings":
     "먼저 설정의 AI 계정에서 {engine}에 로그인해 주세요.",
+  "engine.runsOnKey":
+    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. 변경한 뒤 봇의 모델을 고르고 그 모델의 키를 주세요. opencode의 무료 모델은 키가 없어도 됩니다.",
   "engine.signInWith": "먼저 이 PC에서",
   "engine.onThisPc": "로 로그인해 주세요.",
   "workspace.hostSandbox": "OS 샌드박스",
@@ -494,7 +496,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "library.pickedFile": "직접 고른 파일",
   "library.license": "라이선스",
   "library.body": "봇이 읽는 글",
-  "library.who": "누가 쓰나요?",
+  "library.who": "누가 씁니까?",
   "library.who.mine": "내 봇",
   "library.who.org": "{org} 조직",
   "library.who.allBots": "모든 봇",

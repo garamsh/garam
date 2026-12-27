@@ -51,7 +51,7 @@ type Profile struct {
 	WorkHosts []string
 	// Account is how the engine shares one login folder among workspaces that each have an engine
 	// folder of their own (bot ADR 0109). Nil, the engine keeps its login among its conversations or
-	// where no sandbox shows it, and has no such folder.
+	// where no sandbox shows it, has no such folder, and no workspace is given its login (bot ADR 0138).
 	Account *AccountLogin
 	// Records is how the engine keeps the records of its runs apart by their working folder, one of
 	// the guest helper's kinds. Empty, it keeps them where they cannot be told apart.
@@ -89,7 +89,44 @@ type AccountLogin struct {
 	SignInVariable string
 	// Settings are the contents of configuration entries the engine is given read-only, by name.
 	Settings map[string]string
+	// Env is further environment that points the engine at the login.
+	Env map[string]string
+	// Beside are the contents of the engine's configuration files in the login folder itself, by their path
+	// there, each in a folder of its own. The sandbox shows them read-only over whatever is there, so that no
+	// Bot on the account configures the engine by them.
+	Beside map[string]string
+	// RenewsUnder is the folder the engine makes as a lock while it renews the login, relative to the
+	// account's folder, where RenewsAt is a host it reaches for its work too.
+	RenewsUnder string
+	// Console is how the same engine keeps a login of the other kind, nil where it has one kind.
+	Console *AccountLogin
 }
+
+// claudeConsole is how Claude Code (2.1.358) keeps a login of a Claude Console account that it made no API
+// key for: as a profile of Anthropic's configuration folder, whose configuration this is without the
+// organization, which the login names itself.
+// https://code.claude.com/docs/en/authentication#anthropic-profiles-and-federation-credentials
+var claudeConsole = AccountLogin{
+	Folder:   "credentials",
+	File:     "default.json",
+	Kept:     []string{"credentials/default.json.*.tmp"},
+	Locks:    []string{"credentials.lock", "configs"},
+	RenewsAt: "api.anthropic.com",
+	// Claude Code (2.1.358) gives one up after 10 seconds.
+	RenewsWithin: 15 * time.Second,
+	RenewsUnder:  "credentials.lock",
+	// A login of the other kind would go before this one. What is in this folder but the login is cleared
+	// before each start.
+	Variable: "CLAUDE_SECURESTORAGE_CONFIG_DIR",
+	Env:      map[string]string{"ANTHROPIC_CONFIG_DIR": loginMount, "ANTHROPIC_PROFILE": "default"},
+	Beside: map[string]string{
+		"configs/default.json": `{"version":"1.0","authentication":{"type":"user_oauth","client_id":"` + claudeConsoleClient + `"}}`,
+	},
+}
+
+// claudeConsoleClient is the public OAuth client Claude Code signs in to a Console account as, which a
+// renewal names.
+const claudeConsoleClient = "41077d10-94b8-4194-be48-d251e9eb21b4"
 
 // claudeTemp is what Claude Code ends the name of a file with before it renames it.
 const claudeTemp = "[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]"
@@ -123,6 +160,7 @@ var Profiles = map[string]Profile{
 			// Claude Code (2.1.354) gives one up after 30 seconds.
 			RenewsWithin: 35 * time.Second,
 			Variable:     "CLAUDE_SECURESTORAGE_CONFIG_DIR",
+			Console:      &claudeConsole,
 		},
 		Records: guest.RecordsByFolder,
 	},
@@ -148,8 +186,9 @@ var Profiles = map[string]Profile{
 		},
 		Records: guest.RecordsByFile,
 	},
-	// opencode keeps its login in its data folder; its configuration folder, ~/.config/opencode, is
-	// not bound at all.
+	// opencode keeps its login in the database of its conversations, so a workspace has a folder of its
+	// own there and no login (bot ADR 0138). Its configuration folder, ~/.config/opencode, is not bound
+	// at all.
 	"opencode": {
 		Login: ".local/share/opencode",
 		Hosts: []string{"opencode.ai", "models.dev"},
@@ -158,6 +197,10 @@ var Profiles = map[string]Profile{
 	// until its login is settled (garam#2635), and ~/.gemini is not bound.
 	"antigravity": {},
 }
+
+// KeyOnly reports whether the engine runs on a model key, or a model that needs none, alone: it keeps its
+// login in a folder of the person's, which no workspace is given (bot ADR 0138).
+func (p Profile) KeyOnly() bool { return p.Login != "" && p.Account == nil }
 
 // dataHome is the XDG base folder Profile.Login names an engine's data folder below: the person's
 // $XDG_DATA_HOME, which defaults to it.
@@ -183,11 +226,12 @@ func (p Profile) HostLogin(home string) string {
 }
 
 // WorkConfig are the entries of a work folder that hold configuration an engine or a tool would run
-// later: the sandbox binds each that exists read-only, so the person's own next run there runs
-// nothing the Bot wrote (bot ADR 0099 decision 3).
+// later: the sandbox binds each that exists read-only (bot ADR 0099 decision 3). Those of git are there at
+// every start (readyWork). They are the work folder's own alone: another repository the Bot makes in it, a
+// submodule among them, and the object stores it borrows from (alternates) are not kept.
 var WorkConfig = []string{
 	".claude/", ".mcp.json", ".codex/", "opencode.json", ".opencode/", ".agents/",
-	".git/hooks/", ".git/config",
+	".git/hooks/", ".git/config", ".git/commondir",
 }
 
 // profileOf is the profile of the harness the spec names, claude-code's where it names none.

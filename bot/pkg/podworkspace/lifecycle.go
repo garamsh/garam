@@ -169,6 +169,10 @@ func (p *Provider) createAgain(ctx context.Context, name v1alpha1.Name, spec v1a
 		if !v1alpha1.GrowsData(held, spec) {
 			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another data volume: %s", v1alpha1.ErrConflict, name, difference)
 		}
+		if p.cfg.KeepDisks {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s holds another data volume: %s: this place grows no data volume",
+				v1alpha1.ErrConflict, name, difference)
+		}
 		class, expands, err := p.claimExpands(ctx, claim)
 		if err != nil {
 			return v1alpha1.Workspace{}, false, err

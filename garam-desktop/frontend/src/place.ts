@@ -345,8 +345,9 @@ const calls = {
   // an account signed in again (its id), over the harness's one session.
   accountLogin: async (harness: string) =>
     await LoginService.AccountLogin(harness),
-  startAccountLogin: async (harness: string, account: string) =>
-    await LoginService.StartAccountLogin(harness, account),
+  // The method is CONSOLE, or none for the engine's usual sign-in.
+  startAccountLogin: async (harness: string, account: string, method = "") =>
+    await LoginService.StartAccountLogin(harness, account, method),
   answerAccountLogin: async (harness: string, id: string, code: string) =>
     await LoginService.AnswerAccountLogin(harness, id, code),
   cancelAccountLogin: async (harness: string) =>
@@ -366,7 +367,9 @@ const calls = {
     use: async (harness: string, account: string) =>
       await EngineAccountService.Use(harness, account),
     auto: async () => (await EngineAccountService.Auto()) ?? undefined,
-    setAuto: async (on: boolean) => await EngineAccountService.SetAuto(on),
+    setAuto: async (harness: string, on: boolean) =>
+      await EngineAccountService.SetAuto(harness, on),
+    settle: async (on: boolean) => await EngineAccountService.SettleAuto(on),
     // Has a bot kept to accounts of its own run on the one in use, after
     // its task in hand.
     follow: async (bot: string) => await EngineAccountService.Follow(bot),

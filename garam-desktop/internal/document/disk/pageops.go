@@ -131,7 +131,7 @@ func (s *Store) Pages(_ context.Context, trashed bool) ([]document.CoworkPage, e
 		if trashed {
 			listed = p.TrashedAt != nil
 		}
-		if listed && s.visible(p) {
+		if listed && !unlisted(p) && s.visible(p) {
 			out = append(out, s.coworkPage(p, false))
 		}
 	}
@@ -275,10 +275,8 @@ func (s *Store) createPage(author, parent, after string, sheet *cowork.Sheet) (d
 	if err := s.vault.Locked(); err != nil {
 		return document.CoworkPage{}, err
 	}
-	if parent != "" {
-		if _, err := s.pageByID(parent); err != nil {
-			return document.CoworkPage{}, err
-		}
+	if err := s.takesPages(parent); err != nil {
+		return document.CoworkPage{}, err
 	}
 	if sheet != nil && sheet.Marked() && !s.holdsFolder(parent) {
 		return document.CoworkPage{}, cowork.ErrFolder
@@ -442,6 +440,12 @@ func (s *Store) MovePage(_ context.Context, editor, id, parent, after string) (d
 			return document.CoworkPage{}, document.ErrIntoItself
 		}
 		at = up.Parent
+	}
+	if err := s.takesPages(parent); err != nil {
+		return document.CoworkPage{}, err
+	}
+	if isTemplate(p) && parent != "" {
+		return document.CoworkPage{}, cowork.ErrTemplate
 	}
 	if p.Sheet != nil && cowork.IsFolder(p.Kind, p.Sheet) && !s.holdsFolder(parent) {
 		return document.CoworkPage{}, cowork.ErrFolder

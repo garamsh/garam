@@ -33,22 +33,20 @@ export const settingsEn = {
   "secrets.provider.openai": "OpenAI",
   "secrets.modelsPick": "Allowed models (at least one)",
   "secrets.modelsField": "Allowed models (one per line, at least one)",
-  "secrets.requestsField": "Requests per minute (none for no limit)",
   "secrets.tokensField": "Tokens per day (none for no limit)",
   "secrets.allowedModels": "Allowed models",
-  "secrets.limits": "Limits",
-  "secrets.requestsLimit": "{count} requests per minute",
-  "secrets.tokensLimit": "{count} tokens per day",
-  "secrets.changeOptions": "Change models and limits",
-  "secrets.editOptions": "Edit models and limits",
-  "secrets.optionsFailed": "Couldn’t change the models and limits: {reason}",
+  "secrets.tokensLimit": "{count} tokens per day, counted anew at {time}",
+  "secrets.spent": "Today’s limit is used up",
+  "secrets.changeOptions": "Change models and limit",
+  "secrets.editOptions": "Edit models and limit",
+  "secrets.optionsFailed": "Couldn’t change the models and limit: {reason}",
   "secrets.usage": "{bot}’s model usage",
   "secrets.usageLine":
     "{requests} requests, {input} tokens in, {output} tokens out, {refused} refused, since {since}",
-  "secrets.limitReached": "reached a limit at {at}",
-  "secrets.limitReachedNamed": "reached its {limit} limit at {at}",
-  "secrets.limitName.requests": "requests per minute",
-  "secrets.limitName.tokens": "tokens per day",
+  "secrets.usageMissing":
+    "More tokens may have been used: the usage of {requests} requests could not be read.",
+  "secrets.usageUnread":
+    "What the bots used could not be read, so today’s limit may not hold.",
   "secrets.usageNote":
     "Model usage is as the LLM gateway reports it, for your information. It never counts toward a plan.",
   "secrets.modelKeyNote":
@@ -315,6 +313,8 @@ export const settingsEn = {
   "model.changing": "Changing…",
   "model.change": "Change model",
   "model.askBody": "Changing the model restarts the bot.",
+  "model.free":
+    "This model is free and needs no key. Its provider may use what is said with it to improve the model.",
   "engine.notInstalled": "not installed",
   "engine.notSignedIn": "not signed in",
   "engine.unreadable": "Couldn’t read the engine: {reason}",
@@ -332,6 +332,8 @@ export const settingsEn = {
   "engine.signInFirst": "Sign in to {engine} first, from a bot’s screen.",
   "engine.signInSettings":
     "Sign in to {engine} first, under AI accounts in Settings.",
+  "engine.runsOnKey":
+    "{engine} runs on a model key, not on your login. Afterwards, choose the bot’s model and give it that model’s key. The free models of opencode need no key.",
   "engine.signInWith": "Sign in first with",
   "engine.onThisPc": " on this PC.",
   "workspace.hostSandbox": "OS sandbox",

@@ -145,6 +145,11 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 			return nil, err
 		}
 	}
+	if result.Began && !task.Began {
+		if err := s.repository.Began(ctx, id); err != nil {
+			return nil, err
+		}
+	}
 	if !result.NewsAt.IsZero() && !result.NewsAt.Equal(task.NewsAt) {
 		if err := s.repository.News(ctx, id, result.NewsAt); err != nil {
 			return nil, err
@@ -172,6 +177,15 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	}
 	if stopped {
 		result.Failed, result.Reason = false, ""
+	}
+	if result.Failed && !result.Cancelled && result.Reason == "" && s.keySpent != nil {
+		spent, err := s.keySpent(ctx, task.Bot)
+		if err != nil {
+			slog.WarnContext(ctx, "what a bot used of its key was not read", "message", id, "bot", task.Bot, "error", err)
+		}
+		if spent {
+			result.Reason = ReasonKeyLimit
+		}
 	}
 	state := TaskDone
 	if result.Failed {
@@ -260,7 +274,11 @@ func (s *service) give(ctx context.Context, task Task, runs bool) error {
 	if err != nil {
 		return err
 	}
-	err = s.bots.Give(ctx, task.Bot, id, content, files, suggest)
+	given := Given{Content: content, Files: files, Suggest: suggest}
+	if err := s.converse(ctx, task, &given); err != nil {
+		return err
+	}
+	err = s.bots.Give(ctx, task.Bot, id, given)
 	switch {
 	// A given identifier is one an earlier run gave and did not
 	// record.
@@ -384,6 +402,10 @@ func whyFailed(reason string) string {
 	if reason == ReasonSignInLost {
 		return "[The task did not finish: the login its AI account runs on ended after the task had used a tool. " +
 			"It is not run again by itself. Once the person has signed in, ask again for what is left.]"
+	}
+	if reason == ReasonKeyLimit {
+		return "[The task did not finish: the tokens a day that the bot may use of its model key are used up. " +
+			"Ask again once the next day by UTC has begun.]"
 	}
 	return "[The task failed: " + reason + ".]"
 }

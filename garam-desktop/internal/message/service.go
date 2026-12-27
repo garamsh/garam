@@ -207,6 +207,9 @@ type service struct {
 	// openCard says whether a card the bot asked is open; nil says none
 	// is.
 	openCard func(ctx context.Context, bot string) (bool, error)
+	// keySpent says whether the bot used up a model key's tokens of the
+	// day; nil says that none did.
+	keySpent func(ctx context.Context, bot string) (bool, error)
 	now      func() time.Time
 }
 
@@ -234,6 +237,13 @@ type Engines interface {
 // runs on an API key as the task is to begin.
 func WithEngines(e Engines) Option {
 	return func(s *service) { s.engines = e }
+}
+
+// WithKeySpent has a task that failed with no reason of its daemon's say
+// that the day's limit of its bot's model key is used up, where spent
+// says so: the engines do not all pass on what the gateway answers them.
+func WithKeySpent(spent func(ctx context.Context, bot string) (bool, error)) Option {
+	return func(s *service) { s.keySpent = spent }
 }
 
 // NewService returns the Service over its parts, which tells the time

@@ -46,6 +46,8 @@ func TestMain(m *testing.M) {
 			os.Exit(egressConnect(os.Args[2]))
 		case "egress-get":
 			os.Exit(egressGet(os.Args[2]))
+		case "move-me":
+			os.Exit(moveMe(os.Args[2]))
 		case "unix-connect":
 			os.Exit(unixConnect(os.Args[2]))
 		case "key-calls":

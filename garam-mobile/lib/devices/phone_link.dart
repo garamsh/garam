@@ -25,7 +25,7 @@ class PhoneLink implements LinkPort {
         relay: Relay(call),
         store: SecureListStore(),
         keys: const PhoneJoiningKeys(),
-        forgetPeers: phonePeers().clear,
+        forgetPeers: forgetPeers,
         name: name,
         now: phoneMoment,
       );
@@ -65,7 +65,7 @@ DevicesPort phoneDevices(ApiCall call) {
       store: store,
       identity: (account) => PhoneKeys(account).identity(),
       destroyKeys: (account) => PhoneKeys(account).destroy(),
-      forgetPeers: phonePeers().clear,
+      forgetPeers: forgetPeers,
     ).follow,
     keys: const _PhoneAllowingKeys(),
     now: phoneMoment,

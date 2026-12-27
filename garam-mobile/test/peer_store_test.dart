@@ -52,7 +52,16 @@ void main() {
   Future<void> write(Hash peer, PeerState state) =>
       store.write(peer, state, since: store.cleared);
 
-  File file(Hash peer) => File('${directory.path}/${peer.text}');
+  File file(Hash peer, [int slot = 0]) =>
+      File('${directory.path}/${peer.text}.$slot');
+
+  /// As a write that the power ended leaves it.
+  Future<void> tear(File file) async {
+    final bytes = await file.readAsBytes();
+    await file.writeAsBytes(bytes.sublist(0, bytes.length ~/ 2));
+  }
+
+  PeerState at(int time) => PeerState(own: _other, lastAt: time);
 
   test('what was written is what is read', () async {
     final written = state();
@@ -63,28 +72,116 @@ void main() {
     expect(await store.read(_other), isNull);
   });
 
+  test('the two files are written over in turn', () async {
+    for (var time = 1; time <= 5; time++) {
+      await write(_peer, at(time));
+      expect((await store.read(_peer))!.lastAt, time);
+    }
+
+    expect(directory.listSync(), hasLength(2));
+  });
+
+  test('a file half written leaves the one before it', () async {
+    await write(_peer, at(1));
+    await write(_peer, at(2));
+
+    await tear(file(_peer, 1));
+
+    expect((await store.read(_peer))!.lastAt, 1);
+    await write(_peer, at(3));
+    expect((await store.read(_peer))!.lastAt, 3);
+    expect((await store.read(_peer))!.lastAt, 3);
+  });
+
+  test('two files that do not open are not read as new', () async {
+    await write(_peer, at(1));
+    await write(_peer, at(2));
+
+    await tear(file(_peer));
+    await tear(file(_peer, 1));
+
+    await expectLater(store.read(_peer), throwsA(isA<StateLost>()));
+  });
+
+  test('no key is made while a file of the one before is here', () async {
+    await write(_peer, state());
+    await const FlutterSecureStorage().delete(key: 'peer-key');
+
+    await expectLater(write(_other, state()), throwsA(isA<StateLost>()));
+
+    expect(await const FlutterSecureStorage().read(key: 'peer-key'), isNull);
+  });
+
   test('a file holds none of its words', () async {
     await write(_peer, state());
 
-    final bytes = await file(_peer).readAsBytes();
-    expect(latin1.decode(bytes), isNot(contains('chat.write')));
-    expect(directory.listSync(), hasLength(1));
+    for (final slot in [0, 1]) {
+      final bytes = await file(_peer, slot).readAsBytes();
+      expect(latin1.decode(bytes), isNot(contains('chat.write')));
+    }
+    expect(directory.listSync(), hasLength(2));
   });
 
-  test('a file that was changed is not read as new', () async {
+  test('files that were changed are not read as new', () async {
     await write(_peer, state());
-    final bytes = await file(_peer).readAsBytes();
-    bytes.last ^= 1;
-    await file(_peer).writeAsBytes(bytes);
+    for (final slot in [0, 1]) {
+      final bytes = await file(_peer, slot).readAsBytes();
+      bytes.last ^= 1;
+      await file(_peer, slot).writeAsBytes(bytes);
+    }
 
     await expectLater(store.read(_peer), throwsA(isA<StateLost>()));
   });
 
   test('a file put in another PC\'s place is not read', () async {
     await write(_peer, state());
-    await file(_peer).copy(file(_other).path);
+    for (final slot in [0, 1]) {
+      await file(_peer, slot).copy(file(_other, slot).path);
+    }
 
     await expectLater(store.read(_other), throwsA(isA<StateLost>()));
+  });
+
+  test('a first write that was torn was never stored', () async {
+    await write(_peer, at(1));
+    await file(_peer, 1).delete();
+
+    await tear(file(_peer));
+
+    expect(await store.read(_peer), isNull);
+    await write(_peer, at(2));
+    expect((await store.read(_peer))!.lastAt, 2);
+  });
+
+  test('a lone second file that does not open is not read as new', () async {
+    await write(_peer, at(1));
+    await file(_peer).delete();
+
+    await tear(file(_peer, 1));
+
+    await expectLater(store.read(_peer), throwsA(isA<StateLost>()));
+  });
+
+  test('zeros where the bytes did not arrive are a torn write', () async {
+    await write(_peer, at(1));
+    await write(_peer, at(2));
+    final length = await file(_peer, 1).length();
+
+    await file(_peer, 1).writeAsBytes(List.filled(length, 0));
+
+    expect((await store.read(_peer))!.lastAt, 1);
+  });
+
+  test('a file of a later format leaves the older one unread', () async {
+    await write(_peer, at(1));
+    await write(_peer, at(2));
+    final bytes = await file(_peer, 1).readAsBytes();
+    bytes.first = 2;
+
+    await file(_peer, 1).writeAsBytes(bytes);
+
+    await expectLater(store.read(_peer), throwsA(isA<StateLost>()));
+    await expectLater(write(_peer, at(3)), throwsA(isA<StateLost>()));
   });
 
   test('a file whose key is gone is not read as new', () async {
@@ -97,8 +194,9 @@ void main() {
   test('a write that cannot be stored throws and keeps the last', () async {
     final first = state();
     await write(_peer, first);
-    // Where the new file would be written is taken.
-    await Directory('${file(_peer).path}.half').create();
+    // Where the next one would be written is taken.
+    await file(_peer, 1).delete();
+    await Directory(file(_peer, 1).path).create();
 
     await expectLater(
       write(_peer, state()),

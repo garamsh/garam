@@ -162,12 +162,13 @@ final class Numbers {
     change.forget.forEach(_rows.remove);
   }
 
-  /// The numbers to ask for again, at most [limit] of them.
-  List<int> missing(int limit) {
+  /// The numbers to ask for again, at most [limit] of them, up to [last]
+  /// where the relay names a higher one than is known.
+  List<int> missing(int limit, {int last = 0}) {
     final missing = <int>[];
     for (
       var number = _marks.through + 1;
-      number <= _marks.known && missing.length < limit;
+      number <= max(_marks.known, last) && missing.length < limit;
       number++
     ) {
       if (!_rows.containsKey(number)) missing.add(number);

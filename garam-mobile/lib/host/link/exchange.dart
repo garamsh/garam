@@ -36,7 +36,9 @@ bool mayPass(Refusal refusal) =>
     refusal == Refusal.clock ||
     refusal == Refusal.listUnknown ||
     // Until the PC has sealed it to a key that is here.
-    refusal == Refusal.key;
+    refusal == Refusal.key ||
+    // It is another device's of this account, which may still take it.
+    refusal == Refusal.recipient;
 
 /// How many missing numbers one `resend` asks for.
 const _asksAtOnce = 100;
@@ -147,8 +149,9 @@ class Exchange {
   Future<List<Waiting>> waiting(Hash host) async =>
       (await _peer(host)).state.waiting;
 
-  /// The words the PC [host] left that were not said to be [done], in the
-  /// order they came: those the app ended before acting on among them.
+  /// The kept and latest words of the PC [host] that were not said to be
+  /// [done], in the order they came: those the app ended before acting on
+  /// among them.
   Future<List<Heard>> unhandled(Hash host) async => [
     for (final one in (await _peer(host)).state.inbox)
       (
@@ -156,7 +159,7 @@ class Exchange {
         word: one.word,
         at: one.at,
         number: one.number,
-        envelopeClass: EnvelopeClass.kept,
+        envelopeClass: one.envelopeClass,
       ),
   ];
 
@@ -413,9 +416,14 @@ class Exchange {
     );
   }
 
+  /// Asks the PC [host] for the kept words that neither came nor ended, up
+  /// to [last], the last number garam says it has of that PC.
+  Future<void> askMissing(Hash host, int last) async =>
+      _askAgain(await _peer(host), host, last: last);
+
   /// Takes an envelope that came. It answers the word to act on, null where
-  /// there is none. A kept one is stored with its number and stays in
-  /// [unhandled] until it is said to be [done]. A [Refusal] stores nothing,
+  /// there is none. A kept or latest one is stored with its number and stays
+  /// in [unhandled] until it is said to be [done]. A [Refusal] stores nothing,
   /// and [mayPass] says whether the envelope may be taken later; any other
   /// failure, as of a key that is locked, leaves it to be taken again.
   Future<Heard?> take(Envelope envelope) async {
@@ -522,14 +530,20 @@ class Exchange {
                   if (one.id != word!.answers) one,
               ];
             }
-            if (head.envelopeClass == EnvelopeClass.kept) {
+            if (head.envelopeClass != EnvelopeClass.live) {
               inbox = [
-                ...inbox,
+                for (final one in inbox)
+                  // A later latest word holds all an earlier one did.
+                  if (head.envelopeClass != EnvelopeClass.latest ||
+                      one.envelopeClass != EnvelopeClass.latest ||
+                      one.name != name)
+                    one,
                 Received(
                   number: head.number,
                   at: head.at,
                   id: word!.id,
                   name: name,
+                  envelopeClass: head.envelopeClass!,
                   answers: word.answers,
                   data: word.data,
                 ),
@@ -557,8 +571,8 @@ class Exchange {
     }
   }
 
-  Future<void> _askAgain(_Peer peer, Hash to) async {
-    final missing = peer.numbers.missing(_asksAtOnce);
+  Future<void> _askAgain(_Peer peer, Hash to, {int last = 0}) async {
+    final missing = peer.numbers.missing(_asksAtOnce, last: last);
     if (missing.isNotEmpty) {
       await _tell(peer, to, 'resend', data: {'numbers': missing});
     }

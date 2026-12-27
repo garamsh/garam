@@ -34,7 +34,8 @@ type PlaceService struct {
 	pauses Pauses
 	spent  func(ctx context.Context) (map[string]bool, error)
 	// seats is nil where no bot fills a seat.
-	seats SeatBots
+	seats   SeatBots
+	secrets botSecrets
 }
 
 // Pauses is what goes on for a bot beside its own work. errand.Service
@@ -66,6 +67,16 @@ type chatEnder interface {
 
 // WithChats has a delete end the Bot's chat with chats.
 func WithChats(chats chatEnder) PlaceOption { return func(s *PlaceService) { s.chats = chats } }
+
+// botSecrets are the grants of secrets to bots.
+type botSecrets interface {
+	TakeAllBack(ctx context.Context, bot string) error
+}
+
+// WithSecrets has a delete take back the secrets the Bot was given.
+func WithSecrets(secrets botSecrets) PlaceOption {
+	return func(s *PlaceService) { s.secrets = secrets }
+}
 
 // NewPlaceService returns the service over client. reveal opens a folder
 // in the system's file manager. A bot it makes is
@@ -381,7 +392,8 @@ func (s *PlaceService) CheckDelete(ctx context.Context, name string, permanent b
 // and returns then. Start undoes it until it has been deleted. Once it
 // has stopped, its folders go, as removal says, then its chat, deleted
 // where removal takes the conversations and archived, to be read only,
-// where it does not (ADR-0413), then the Bot.
+// where it does not (ADR-0413), then the Bot. No secret stays given to
+// a deleted Bot.
 func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string,
 	removal place.FolderRemoval) (DeleteAnswer, error) {
 	// Which bots are personal is read while the bot still exists.
@@ -413,6 +425,11 @@ func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string,
 	if err == nil && outcome == place.Deleted && s.seats != nil {
 		if err := s.seats.BotDeleted(context.WithoutCancel(ctx), name); err != nil {
 			slog.WarnContext(ctx, "the deleted bot's seat was not given up", "bot", name, "error", err)
+		}
+	}
+	if err == nil && outcome == place.Deleted && s.secrets != nil {
+		if err := s.secrets.TakeAllBack(context.WithoutCancel(ctx), name); err != nil {
+			slog.WarnContext(ctx, "the deleted bot's secrets were not all taken back", "bot", name, "error", err)
 		}
 	}
 	if err == nil && outcome == place.Deleted && personal {

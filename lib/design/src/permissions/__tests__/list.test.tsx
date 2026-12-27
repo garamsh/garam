@@ -124,6 +124,23 @@ describe("the permission rules", () => {
     expect(remove.mock.calls).toHaveLength(1);
   });
 
+  test("searches who a rule is about and what they may do", async () => {
+    const user = userEvent.setup();
+    open([
+      rule("one", { terms: ["Ada", "Delete projects"] }),
+      rule("two", { terms: ["Lin", "Read"] }),
+    ]);
+    const search = await screen.findByRole("searchbox", {
+      name: "rules.search",
+    });
+
+    await user.type(search, "ada");
+    expect(names()).toEqual(["one"]);
+    await user.clear(search);
+    await user.type(search, "read");
+    expect(names()).toEqual(["two"]);
+  });
+
   test("sorts by name, and the other way on a second press", async () => {
     const user = userEvent.setup();
     open([rule("beta"), rule("alpha")]);

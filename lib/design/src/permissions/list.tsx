@@ -166,7 +166,9 @@ export function RuleList({
   const shown = (rules ?? [])
     .filter(
       (rule) =>
-        rule.name.toLowerCase().includes(needle) &&
+        [rule.name, ...(rule.terms ?? [])].some((said) =>
+          said.toLowerCase().includes(needle),
+        ) &&
         (origin === "" || originWord(rule.origin) === origin) &&
         (effect === "" || rule.effect === effect) &&
         (state === "" || (rule.draft ? "draft" : "active") === state),

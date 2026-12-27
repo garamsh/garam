@@ -19,6 +19,9 @@ export interface Rule {
   // When it was last changed and, where a person wrote what it says, who
   // by name. Absent where the app is not told.
   changed?: { at: string; by?: string };
+  // What else the list is searched by: who the rule is about, what they
+  // may do and over what, each as the screen says it.
+  terms?: string[];
 }
 
 export type RuleBody =

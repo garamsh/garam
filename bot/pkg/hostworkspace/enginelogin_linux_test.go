@@ -492,6 +492,26 @@ func TestEngines_TellsAClaudeCodeThatTakesNoLoginFolder(t *testing.T) {
 	require.NoError(t, takes())
 	write("")
 	require.ErrorIs(t, takes(), daemon.ErrLoginUnsupported, "another version is asked again")
+}
+
+// A Bot of Codex needs the command its sign-in runs and its adapter's.
+func TestEngines_CodexIsInstalledWhereAWorkspaceFindsBothItsPrograms(t *testing.T) {
+	p := hostworkspace.NewProgramPlace(t, filepath.Join(t.TempDir(), "claude"))
+	dir := t.TempDir()
+	hostworkspace.SetCommandPath(p, dir)
+	engines := &loginrun.Engines{Provider: p}
+	put := func(name string) {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"), 0o700))
+	}
+
+	err := engines.Takes(t.Context(), "codex")
+	require.ErrorIs(t, err, daemon.ErrNoEngine)
+	assert.ErrorContains(t, err, "codex and codex-acp")
+	put("codex")
+	err = engines.Takes(t.Context(), "codex")
+	require.ErrorIs(t, err, daemon.ErrNoEngine)
+	assert.ErrorContains(t, err, ": codex-acp is not")
+	put("codex-acp")
 	require.NoError(t, engines.Takes(t.Context(), "codex"))
 }
 

@@ -1,6 +1,7 @@
 package hostworkspace
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/garamsh/garam/bot/api/engineprograms"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
@@ -28,7 +30,7 @@ const (
 	// workspace's alone.
 	agentRunDir = "/run/garam-bot"
 	// workspacePath is the PATH a workspace starts with.
-	workspacePath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+	workspacePath = engineprograms.SystemPath
 )
 
 // systemPaths are the host's paths a workspace sees read-only, or as the links they are.
@@ -184,6 +186,20 @@ func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
 	return nil
 }
 
+// MissingPrograms answers those of harness's programs that a workspace
+// finds no command of, none where the place names the engine's own
+// program (Engine.Command).
+func (p *Provider) MissingPrograms(harness string) []string {
+	if e, ok := p.cfg.Engines[harness]; ok && len(e.Command) > 0 {
+		return nil
+	}
+
+	return engineprograms.Missing(harness, p.searchPath())
+}
+
+// searchPath is the host's paths a workspace looks its commands up on.
+func (p *Provider) searchPath() string { return cmp.Or(p.commandPath, workspacePath) }
+
 // ClaudeProgram is the file a claude-code workspace runs Claude Code from, its links followed, and
 // ErrNoProgram where it has none.
 func (p *Provider) ClaudeProgram() (string, fs.FileInfo, error) {
@@ -212,11 +228,7 @@ var ErrNoProgram = errors.New("the engine's program is not on this PC")
 // onCommandPath is the executable file of that name on the host's paths a workspace looks its commands
 // up on, empty where they hold none.
 func (p *Provider) onCommandPath(name string) string {
-	path := p.commandPath
-	if path == "" {
-		path = workspacePath
-	}
-	for _, dir := range filepath.SplitList(path) {
+	for _, dir := range filepath.SplitList(p.searchPath()) {
 		file := filepath.Join(dir, name)
 		if info, err := os.Stat(file); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
 			return file

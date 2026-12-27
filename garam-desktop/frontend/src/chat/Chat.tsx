@@ -36,6 +36,7 @@ import {
   type Sent,
 } from "../core/hub";
 import { MessagesLoading } from "../components/Loading";
+import { saysUnreached } from "../core/unreached";
 import { message } from "../lib/message";
 import { NewChat } from "./NewChat";
 import { filled, useKept, useOrgsAlone } from "../orgs/orgAlone";
@@ -113,6 +114,7 @@ export function Chat({
   account,
   openCowork,
   openLink,
+  toldUnreached = false,
 }: {
   core: ChatCore;
   // The Cowork a task made from a message goes to; without tasks in it,
@@ -122,6 +124,8 @@ export function Chat({
   account?: string;
   openCowork?: (space: string, page: string, comment?: string) => void;
   openLink?: (url: string) => void;
+  // A notice on the window already says a server was not reached.
+  toldUnreached?: boolean;
   // The organizations joined.
   organizations?: readonly { id: string; name: string }[];
   opened?: OpenedChat;
@@ -905,6 +909,32 @@ export function Chat({
     }
     return null;
   };
+  // A server not reached fails every read at once, so their lines are
+  // one, with one retry that asks them all again.
+  const lost = (reason?: string) => !!reason && saysUnreached(reason, t);
+  const unreached = [
+    ...new Set(
+      [
+        whereFailure,
+        enginesFailure,
+        listing.failure,
+        chatsRead.failure,
+        ...failed.map((one) => one.reason),
+        orgChats.failure,
+        failure,
+      ].filter((reason) => lost(reason)),
+    ),
+  ];
+  const readAgain = () => {
+    read();
+    listing.refresh();
+    chatsRead.refresh();
+    orgChats.refresh();
+    for (const one of failed) {
+      readCluster(one.id);
+      alone.retry(one.id);
+    }
+  };
   return (
     <>
       <ChatList
@@ -949,16 +979,34 @@ export function Chat({
               {t("chat.missing", { name: missing })}
             </p>
           )}
+          {unreached.length > 0 && (
+            <div className="flex items-center gap-2 px-7 pt-3">
+              {!toldUnreached &&
+                unreached.map((reason) => (
+                  <p key={reason} role="alert" className="text-xs text-danger">
+                    {reason}
+                  </p>
+                ))}
+              <Button variant="outline" size="sm" onClick={readAgain}>
+                {t("chat.tryAgain")}
+              </Button>
+            </div>
+          )}
           {[
-            whereFailure && t("chat.whereFailed", { reason: whereFailure }),
+            whereFailure &&
+              !lost(whereFailure) &&
+              t("chat.whereFailed", { reason: whereFailure }),
             enginesFailure &&
+              !lost(enginesFailure) &&
               t("chat.enginesFailed", { reason: enginesFailure }),
             listing.failure &&
+              !lost(listing.failure) &&
               t("chat.workingFailed", { reason: listing.failure }),
             chatsRead.failure &&
+              !lost(chatsRead.failure) &&
               t("chat.chatsFailed", { reason: chatsRead.failure }),
           ]
-            .filter((line) => line)
+            .filter((line): line is string => !!line)
             .map((line) => (
               <p
                 key={line}
@@ -968,28 +1016,30 @@ export function Chat({
                 {line}
               </p>
             ))}
-          {failed.map((one) => (
-            <div key={one.id} className="flex items-center gap-2 px-7 pt-3">
-              <p role="alert" className="text-xs text-danger">
-                {t("chat.clusterFailed", {
-                  organization: one.name,
-                  reason: one.reason,
-                })}
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  readCluster(one.id);
-                  if (orgsUnread.some((unread) => unread.org === one.id))
-                    alone.retry(one.id);
-                }}
-              >
-                {t("chat.tryAgain")}
-              </Button>
-            </div>
-          ))}
-          {orgChats.failure && (
+          {failed
+            .filter((one) => !lost(one.reason))
+            .map((one) => (
+              <div key={one.id} className="flex items-center gap-2 px-7 pt-3">
+                <p role="alert" className="text-xs text-danger">
+                  {t("chat.clusterFailed", {
+                    organization: one.name,
+                    reason: one.reason,
+                  })}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    readCluster(one.id);
+                    if (orgsUnread.some((unread) => unread.org === one.id))
+                      alone.retry(one.id);
+                  }}
+                >
+                  {t("chat.tryAgain")}
+                </Button>
+              </div>
+            ))}
+          {orgChats.failure && !lost(orgChats.failure) && (
             <div className="flex items-center gap-2 px-7 pt-3">
               <p role="alert" className="text-xs text-danger">
                 {t("chat.chatsFailed", { reason: orgChats.failure })}
@@ -1012,7 +1062,7 @@ export function Chat({
                 />
               </div>
             ))}
-          {failure && (
+          {failure && !lost(failure) && (
             <div className="flex flex-col items-start gap-2 px-7 pt-3">
               <p role="alert" className="text-xs text-danger">
                 {t("chat.hereFailed", { reason: failure })}

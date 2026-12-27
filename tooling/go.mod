@@ -8,6 +8,7 @@ module github.com/garamsh/garam/tooling
 go 1.27.4
 
 tool (
+	github.com/loeffel-io/ls-lint/v2/cmd/ls_lint
 	github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
 	github.com/rhysd/actionlint/cmd/actionlint
 	golang.org/x/tools/cmd/goimports
@@ -21,13 +22,14 @@ require (
 )
 
 require (
-	github.com/bmatcuk/doublestar/v4 v4.10.0 // indirect
+	github.com/bmatcuk/doublestar/v4 v4.10.2 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/garamsh/garam/lib/errorx v0.0.0-00010101000000-000000000000 // indirect
 	github.com/getkin/kin-openapi v0.153.0 // indirect
 	github.com/go-openapi/jsonpointer v1.0.2 // indirect
 	github.com/google/renameio/v2 v2.0.2 // indirect
+	github.com/loeffel-io/ls-lint/v2 v2.3.2 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
 	github.com/mattn/go-runewidth v0.0.21 // indirect

@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import {
   onHandedChange,
@@ -164,7 +170,7 @@ const OVER = ["dialog", "alertdialog", "menu"]
 // Keeps the history of the window's screens. `leave` runs a move once
 // what is unsent may be left, `going` is told of the screen about to be
 // gone to, and `paused` holds the history still. It starts over for
-// another `account`. `buttons` tells of the side buttons of a mouse
+// another `account`; one not read yet is no other one. `buttons` tells of the side buttons of a mouse
 // where the page is told no press of them. The answer says that what
 // comes next is a move, made by something other than a touch on the
 // page.
@@ -185,6 +191,13 @@ export function usePlaces({
   useLayoutEffect(() => {
     now.current = { paused, leave, going };
   });
+  // The last account read, and how often another has taken its place.
+  const [known, setKnown] = useState({ account, others: 0 });
+  if (account !== undefined && account !== known.account)
+    setKnown({
+      account,
+      others: known.others + (known.account === undefined ? 0 : 1),
+    });
   const touched = useRef(0);
   const moved = useCallback(() => {
     touched.current = Date.now();
@@ -391,6 +404,6 @@ export function usePlaces({
       window.removeEventListener("mousedown", side);
       window.removeEventListener("mouseup", side);
     };
-  }, [account, buttons]);
+  }, [known.others, buttons]);
   return moved;
 }

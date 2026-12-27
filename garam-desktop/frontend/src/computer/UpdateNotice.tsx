@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PackageReason } from "../core/hub";
 import type { PreparedUpdate, Update } from "../core/hub";
 import { useFormat, useT } from "../i18n";
+import { message } from "../lib/message";
 import type { Word } from "../messages.en";
 import type { Core } from "../core/place";
 import { useUpdates } from "./updates";
@@ -171,7 +172,7 @@ function WentBackNotice({
       title={t(title, { version: back.from })}
       text={
         back.failed
-          ? t("update.failed", { reason: back.failed })
+          ? t("update.failed", { reason: message(back.failed, t) })
           : back.again
             ? t(again)
             : undefined
@@ -239,7 +240,7 @@ function UnpreparedNotice({ latest, why }: { latest: string; why: string }) {
     <Toast
       card
       title={t("update.available", { latest })}
-      text={t("update.failed", { reason: why })}
+      text={t("update.failed", { reason: message(why, t) })}
       close={() => setTold(() => latest)}
     />
   );

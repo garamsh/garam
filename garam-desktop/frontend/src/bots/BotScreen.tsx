@@ -104,7 +104,8 @@ function Target({
         (detail) => {
           stop.current = undefined;
           setWatching(false);
-          if (detail) setFailure(t("screen.watchEnded", { reason: detail }));
+          if (detail)
+            setFailure(t("screen.watchEnded", { reason: message(detail, t) }));
         },
       )
       .then((off) => {

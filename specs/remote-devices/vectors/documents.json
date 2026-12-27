@@ -1,0 +1,133 @@
+{
+  "encode": [
+    {
+      "name": "members are sorted and white space goes",
+      "json": "{ \"b\" : 1,\n \"a\" : [ true , false ], \"B\": {} }",
+      "document": "eyJCIjp7fSwiYSI6W3RydWUsZmFsc2VdLCJiIjoxfQ"
+    },
+    {
+      "name": "the escapes",
+      "json": "{\"s\":\"\\u0022 \\u005c \\u002f \\u0008\\u0009\\u000a\\u000c\\u000d \\u0001\\u001F \\u007f\"}",
+      "document": "eyJzIjoiXCIgXFwgLyBcYlx0XG5cZlxyIFx1MDAwMVx1MDAxZiB_In0"
+    },
+    {
+      "name": "no other character is escaped",
+      "json": "{\"s\":\"<&> \\u2028 \\ud83d\\udcf1 한\"}",
+      "document": "eyJzIjoiPCY-IOKAqCDwn5OxIO2VnCJ9"
+    },
+    {
+      "name": "the highest integer",
+      "json": "{\"n\":9007199254740991}",
+      "document": "eyJuIjo5MDA3MTk5MjU0NzQwOTkxfQ"
+    },
+    {
+      "name": "one above the highest integer",
+      "json": "{\"n\":9007199254740992}",
+      "refused": "form"
+    },
+    {
+      "name": "a negative number",
+      "json": "{\"n\":-1}",
+      "refused": "form"
+    },
+    {
+      "name": "a fraction",
+      "json": "{\"n\":1.0}",
+      "refused": "form"
+    },
+    {
+      "name": "an exponent",
+      "json": "{\"n\":1e3}",
+      "refused": "form"
+    },
+    {
+      "name": "null",
+      "json": "{\"n\":null}",
+      "refused": "form"
+    }
+  ],
+  "names": [
+    {
+      "name": "a",
+      "valid": true
+    },
+    {
+      "name": "내 PC (거실)",
+      "valid": true
+    },
+    {
+      "name": "",
+      "valid": false
+    },
+    {
+      "name": "0123456789012345678901234567890123456789012345678901234567890123",
+      "valid": true
+    },
+    {
+      "name": "01234567890123456789012345678901234567890123456789012345678901234",
+      "valid": false
+    },
+    {
+      "name": "가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아",
+      "valid": true
+    },
+    {
+      "name": "line\nbreak",
+      "valid": false
+    },
+    {
+      "name": "delete",
+      "valid": false
+    },
+    {
+      "name": "soft­hyphen",
+      "valid": false
+    },
+    {
+      "name": "arabic؜mark",
+      "valid": false
+    },
+    {
+      "name": "fillerᅟ",
+      "valid": false
+    },
+    {
+      "name": "zero​width",
+      "valid": false
+    },
+    {
+      "name": "right‮left",
+      "valid": false
+    },
+    {
+      "name": "word⁠joiner",
+      "valid": false
+    },
+    {
+      "name": "fillerㅤ",
+      "valid": false
+    },
+    {
+      "name": "mark﻿",
+      "valid": false
+    },
+    {
+      "name": "fillerﾠ",
+      "valid": false
+    }
+  ],
+  "purposes": [
+    {
+      "purpose": "device-id",
+      "data": "eyJ2IjoxfQ",
+      "input": "cmVtb3RlLWRldmljZXMvdjEvZGV2aWNlLWlkAHsidiI6MX0",
+      "hash": "evHCdHnyIqaYLCaEVsDVseiL_ig5vnOv_934L1ZT2EM"
+    },
+    {
+      "purpose": "list-entry",
+      "data": "eyJ2IjoxfQ",
+      "input": "cmVtb3RlLWRldmljZXMvdjEvbGlzdC1lbnRyeQB7InYiOjF9",
+      "hash": "K7B4jkJRePjs9ALZb5TuXa3m22UOWWbbpXudIY7VreM"
+    }
+  ]
+}

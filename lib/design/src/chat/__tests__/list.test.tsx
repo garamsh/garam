@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -127,4 +127,53 @@ test("draws nothing where there is nothing to list and it may hide", () => {
   const { container } = render(draw([], { hideEmpty: true }));
 
   expect(container).toBeEmptyDOMElement();
+});
+
+const startPicking = async (name: string) => {
+  await press(`Manage ${name}`);
+  await userEvent.click(screen.getByRole("menuitem", { name: "Select" }));
+};
+
+test.each([
+  ["English", words],
+  ["Korean", { ...words, picked: (count: number) => `${count}개 선택됨` }],
+])(
+  "keeps the bar one line of the same make at any count in %s",
+  async (_, said) => {
+    const chats = Array.from({ length: 100 }, (_, at) => chat(`bot${at}`));
+    render(draw(chats, { words: said }));
+    await startPicking("bot0");
+    const bar = () => screen.getByRole("status").parentElement!;
+    // Each element with its classes, which is all a height comes from.
+    const make = () =>
+      [bar(), ...bar().querySelectorAll("button, span")].map(
+        (one) => `${one.tagName} ${one.getAttribute("class")}`,
+      );
+    const boxes = screen.getAllByRole("checkbox");
+    const seen: string[][] = [];
+    let ticked = 1;
+    for (const count of [0, 1, 2, 10, 100]) {
+      if (count === 0) fireEvent.click(boxes[0]);
+      else
+        for (ticked = count === 1 ? 0 : ticked; ticked < count; ticked++)
+          fireEvent.click(boxes[ticked]);
+      expect(screen.getByRole("status")).toHaveTextContent(said.picked(count));
+      seen.push(make());
+    }
+    for (const one of seen) expect(one).toEqual(seen[0]);
+    expect(bar()).toHaveClass("h-11");
+    expect(bar()).not.toHaveClass("flex-wrap");
+    expect(screen.getByRole("status")).toHaveClass("truncate");
+  },
+);
+
+test("puts the bar after the rows, so picking moves none of them", async () => {
+  render(draw([chat("Ada"), chat("Bo")]));
+  await startPicking("Ada");
+
+  const rows = screen.getByRole("list", { name: "Chats" });
+  expect(
+    rows.compareDocumentPosition(screen.getByRole("status")) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
 });

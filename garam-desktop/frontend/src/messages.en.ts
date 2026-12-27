@@ -342,6 +342,8 @@ export const en = {
   "error.skill.tooBig": "The file is too large for a skill.",
   "error.skill.fileKind": "Choose a .md or .txt file.",
   "error.skill.fileRead": "Couldn’t read the file.",
+  "error.unreached.garam": "Couldn’t reach garam.sh.",
+  "error.unreached": "Couldn’t reach the server.",
   "error.internal": "The app hit an internal error. Restart it and try again.",
   ...settingsEn,
   ...chatEn,

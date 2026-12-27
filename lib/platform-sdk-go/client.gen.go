@@ -3236,6 +3236,81 @@ func (e RegistrationGoneRegistrationState) Valid() bool {
 	}
 }
 
+// Defines values for RemoteApprovalWay.
+const (
+	RemoteApprovalWayNumbers RemoteApprovalWay = "numbers"
+	RemoteApprovalWayQr      RemoteApprovalWay = "qr"
+)
+
+// Valid indicates whether the value is a known member of the RemoteApprovalWay enum.
+func (e RemoteApprovalWay) Valid() bool {
+	switch e {
+	case RemoteApprovalWayNumbers:
+		return true
+	case RemoteApprovalWayQr:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteApprovalBeginWay.
+const (
+	RemoteApprovalBeginWayNumbers RemoteApprovalBeginWay = "numbers"
+	RemoteApprovalBeginWayQr      RemoteApprovalBeginWay = "qr"
+)
+
+// Valid indicates whether the value is a known member of the RemoteApprovalBeginWay enum.
+func (e RemoteApprovalBeginWay) Valid() bool {
+	switch e {
+	case RemoteApprovalBeginWayNumbers:
+		return true
+	case RemoteApprovalBeginWayQr:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteEnvelopeNameClass.
+const (
+	Kept   RemoteEnvelopeNameClass = "kept"
+	Latest RemoteEnvelopeNameClass = "latest"
+	Live   RemoteEnvelopeNameClass = "live"
+)
+
+// Valid indicates whether the value is a known member of the RemoteEnvelopeNameClass enum.
+func (e RemoteEnvelopeNameClass) Valid() bool {
+	switch e {
+	case Kept:
+		return true
+	case Latest:
+		return true
+	case Live:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteEnvelopeStateState.
+const (
+	RemoteEnvelopeStateStateSent    RemoteEnvelopeStateState = "sent"
+	RemoteEnvelopeStateStateWaiting RemoteEnvelopeStateState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the RemoteEnvelopeStateState enum.
+func (e RemoteEnvelopeStateState) Valid() bool {
+	switch e {
+	case RemoteEnvelopeStateStateSent:
+		return true
+	case RemoteEnvelopeStateStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReportConnectorMode.
 const (
 	Apply      ReportConnectorMode = "apply"
@@ -3527,6 +3602,30 @@ func (e WorkState) Valid() bool {
 	}
 }
 
+// Defines values for RemoteApprovalPartName.
+const (
+	RemoteApprovalPartNameCommitment  RemoteApprovalPartName = "commitment"
+	RemoteApprovalPartNameListedOffer RemoteApprovalPartName = "listed-offer"
+	RemoteApprovalPartNameNewOffer    RemoteApprovalPartName = "new-offer"
+	RemoteApprovalPartNameProof       RemoteApprovalPartName = "proof"
+)
+
+// Valid indicates whether the value is a known member of the RemoteApprovalPartName enum.
+func (e RemoteApprovalPartName) Valid() bool {
+	switch e {
+	case RemoteApprovalPartNameCommitment:
+		return true
+	case RemoteApprovalPartNameListedOffer:
+		return true
+	case RemoteApprovalPartNameNewOffer:
+		return true
+	case RemoteApprovalPartNameProof:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuthorizeParamsCodeChallengeMethod.
 const (
 	AuthorizeParamsCodeChallengeMethodS256 AuthorizeParamsCodeChallengeMethod = "S256"
@@ -3536,6 +3635,30 @@ const (
 func (e AuthorizeParamsCodeChallengeMethod) Valid() bool {
 	switch e {
 	case AuthorizeParamsCodeChallengeMethodS256:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PutMyRemoteApprovalPartParamsPart.
+const (
+	PutMyRemoteApprovalPartParamsPartCommitment  PutMyRemoteApprovalPartParamsPart = "commitment"
+	PutMyRemoteApprovalPartParamsPartListedOffer PutMyRemoteApprovalPartParamsPart = "listed-offer"
+	PutMyRemoteApprovalPartParamsPartNewOffer    PutMyRemoteApprovalPartParamsPart = "new-offer"
+	PutMyRemoteApprovalPartParamsPartProof       PutMyRemoteApprovalPartParamsPart = "proof"
+)
+
+// Valid indicates whether the value is a known member of the PutMyRemoteApprovalPartParamsPart enum.
+func (e PutMyRemoteApprovalPartParamsPart) Valid() bool {
+	switch e {
+	case PutMyRemoteApprovalPartParamsPartCommitment:
+		return true
+	case PutMyRemoteApprovalPartParamsPartListedOffer:
+		return true
+	case PutMyRemoteApprovalPartParamsPartNewOffer:
+		return true
+	case PutMyRemoteApprovalPartParamsPartProof:
 		return true
 	default:
 		return false
@@ -4946,7 +5069,7 @@ type ChatCardRefusal struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account, or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -6887,7 +7010,7 @@ type CoworkQuestionConflict struct {
 	// Question A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 	Question *CoworkQuestion `json:"question,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account, or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -7894,7 +8017,7 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account, or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -10437,7 +10560,7 @@ type RegistrationGone struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account, or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// RegistrationState The registration ended. Absent where the caller is not told there is one.
@@ -10512,6 +10635,216 @@ type RegistryType struct {
 
 	// Parents The qualified types an entity of this type may be a member of.
 	Parents []string `json:"parents"`
+}
+
+// RemoteApproval An approval and the parts given so far.
+type RemoteApproval struct {
+	Approval string `json:"approval"`
+
+	// Commitment By numbers: the hash of the new device's offer, given first.
+	Commitment *string   `json:"commitment,omitempty"`
+	EndsAt     time.Time `json:"endsAt"`
+
+	// ListedOffer A document of `specs/remote-devices/spec.md` with its signature, both as base64url without padding. Which document it is follows from the route or the member.
+	ListedOffer *RemoteSignedDocument `json:"listedOffer,omitempty"`
+
+	// NewOffer A document of `specs/remote-devices/spec.md` with its signature, both as base64url without padding. Which document it is follows from the route or the member.
+	NewOffer *RemoteSignedDocument `json:"newOffer,omitempty"`
+
+	// Proof By QR code: the scanning device's proof.
+	Proof *string           `json:"proof,omitempty"`
+	Way   RemoteApprovalWay `json:"way"`
+}
+
+// RemoteApprovalWay defines model for RemoteApproval.Way.
+type RemoteApprovalWay string
+
+// RemoteApprovalBegin A new approval.
+type RemoteApprovalBegin struct {
+	// Approval 16 random bytes, drawn by the listed device.
+	Approval string                 `json:"approval"`
+	Way      RemoteApprovalBeginWay `json:"way"`
+}
+
+// RemoteApprovalBeginWay defines model for RemoteApprovalBegin.Way.
+type RemoteApprovalBeginWay string
+
+// RemoteApprovalPart One part. An offer has `document` and nothing else, and the other two `value`.
+type RemoteApprovalPart struct {
+	// Document A document of `specs/remote-devices/spec.md` with its signature, both as base64url without padding. Which document it is follows from the route or the member.
+	Document *RemoteSignedDocument `json:"document,omitempty"`
+
+	// Value The commitment or the proof.
+	Value *string `json:"value,omitempty"`
+}
+
+// RemoteDeviceId Names a device.
+type RemoteDeviceId struct {
+	// Device The device's ID.
+	Device string `json:"device"`
+}
+
+// RemoteDevicePage The listed devices, in the order they were added.
+type RemoteDevicePage struct {
+	Devices []RemoteDeviceState `json:"devices"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// RemoteDevicePresence Whether a device is connected. garam calls one gone after 90 seconds without its stream.
+type RemoteDevicePresence struct {
+	Connected bool `json:"connected"`
+
+	// Device The device's ID.
+	Device string `json:"device"`
+
+	// LastConnectedAt When it was last connected. Absent for one that is, and for one that never was.
+	LastConnectedAt *time.Time `json:"lastConnectedAt,omitempty"`
+}
+
+// RemoteDeviceState What garam knows of a listed device.
+type RemoteDeviceState struct {
+	Connected bool `json:"connected"`
+
+	// Device The device's ID.
+	Device string `json:"device"`
+
+	// KeyDocument A document of `specs/remote-devices/spec.md` with its signature, both as base64url without padding. Which document it is follows from the route or the member.
+	KeyDocument RemoteSignedDocument `json:"keyDocument"`
+
+	// LastConnectedAt When it was last connected. Absent for one that is, and for one that never was.
+	LastConnectedAt *time.Time `json:"lastConnectedAt,omitempty"`
+
+	// Leaving A document of `specs/remote-devices/spec.md` with its signature, both as base64url without padding. Which document it is follows from the route or the member.
+	Leaving *RemoteSignedDocument `json:"leaving,omitempty"`
+}
+
+// RemoteEndedEnvelope The head of a `kept` envelope whose time ended. garam deleted the rest, and keeps this for 30 days.
+type RemoteEndedEnvelope struct {
+	// Head The head's bytes, as they were signed.
+	Head string `json:"head"`
+
+	// Signature The sender's identity key over the head.
+	Signature string `json:"signature"`
+}
+
+// RemoteEntryPage Entries of a list, the first one first.
+type RemoteEntryPage struct {
+	Entries []RemoteSignedDocument `json:"entries"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// RemoteEnvelope One sealed envelope. garam reads its head and cannot open it.
+type RemoteEnvelope struct {
+	// Ciphertext 1,040, 4,112, 16,400 or 65,552 bytes, as base64url without padding.
+	Ciphertext string `json:"ciphertext"`
+
+	// Head The head's bytes, as they were signed.
+	Head string `json:"head"`
+
+	// Signature The sender's identity key over the head.
+	Signature string `json:"signature"`
+}
+
+// RemoteEnvelopeName Names one envelope to the device of the path.
+type RemoteEnvelopeName struct {
+	// CiphertextHash As the head has it.
+	CiphertextHash string                  `json:"ciphertextHash"`
+	Class          RemoteEnvelopeNameClass `json:"class"`
+
+	// From The sender's ID.
+	From   string `json:"from"`
+	Number int64  `json:"number"`
+}
+
+// RemoteEnvelopeNameClass defines model for RemoteEnvelopeName.Class.
+type RemoteEnvelopeNameClass string
+
+// RemoteEnvelopeSend An envelope to send.
+type RemoteEnvelopeSend struct {
+	// Envelope One sealed envelope. garam reads its head and cannot open it.
+	Envelope RemoteEnvelope `json:"envelope"`
+
+	// Wake Asks for a push to the recipient. Read from a host for a phone, and passed over otherwise. The push says one fixed sentence.
+	Wake *bool `json:"wake,omitempty"`
+}
+
+// RemoteEnvelopeState What garam did with an envelope.
+type RemoteEnvelopeState struct {
+	// State `sent` where the recipient's stream was open as garam took it, and `waiting` where not. Neither says that the recipient has it.
+	State RemoteEnvelopeStateState `json:"state"`
+}
+
+// RemoteEnvelopeStateState `sent` where the recipient's stream was open as garam took it, and `waiting` where not. Neither says that the recipient has it.
+type RemoteEnvelopeStateState string
+
+// RemoteKept The last `kept` number garam was given by a sender.
+type RemoteKept struct {
+	// From The sender's ID.
+	From   string `json:"from"`
+	Number int64  `json:"number"`
+}
+
+// RemoteList Where the account's list of devices stands.
+type RemoteList struct {
+	// Hash The hash of the last entry.
+	Hash string `json:"hash"`
+
+	// Id The hash of the first entry.
+	Id string `json:"id"`
+
+	// Sequence The `sequence` of the last entry.
+	Sequence int64 `json:"sequence"`
+}
+
+// RemoteListBegin The first entry of a new list.
+type RemoteListBegin struct {
+	// Entry A document of `specs/remote-devices/spec.md` with its signature, both as base64url without padding. Which document it is follows from the route or the member.
+	Entry RemoteSignedDocument `json:"entry"`
+
+	// Replaces The hash of the last entry of the list it takes the place of. Absent where the account has none.
+	Replaces *string `json:"replaces,omitempty"`
+}
+
+// RemoteReady All that waited was sent.
+type RemoteReady struct {
+	// Kept For each sender, its last `kept` number to this device.
+	Kept []RemoteKept `json:"kept"`
+
+	// Now garam's time, which a device compares with its own.
+	Now time.Time `json:"now"`
+}
+
+// RemoteSignedDocument A document of `specs/remote-devices/spec.md` with its signature, both as base64url without padding. Which document it is follows from the route or the member.
+type RemoteSignedDocument struct {
+	// Document The document's bytes, as they were signed.
+	Document string `json:"document"`
+
+	// Signature r and s, 32 bytes each.
+	Signature string `json:"signature"`
+}
+
+// RemoteState What a device needs before it signs anything.
+type RemoteState struct {
+	// Account What the documents name the account by. It is the same for every device of the person.
+	Account string `json:"account"`
+
+	// List Where the account's list of devices stands.
+	List *RemoteList `json:"list,omitempty"`
+
+	// Now garam's time.
+	Now time.Time `json:"now"`
+
+	// Session What a session claim names the caller's session by.
+	Session string `json:"session"`
+}
+
+// RemoteTaken The envelopes a device took.
+type RemoteTaken struct {
+	Envelopes []RemoteEnvelopeName `json:"envelopes"`
 }
 
 // ReportConnector defines model for ReportConnector.
@@ -11336,6 +11669,21 @@ type RegisteredBotSlug = string
 // RegistryHost defines model for registryHost.
 type RegistryHost = string
 
+// RemoteAfter defines model for remoteAfter.
+type RemoteAfter = int64
+
+// RemoteApprovalId defines model for remoteApproval.
+type RemoteApprovalId = string
+
+// RemoteApprovalPartName defines model for remoteApprovalPart.
+type RemoteApprovalPartName string
+
+// RemoteDeviceIdPath defines model for remoteDevice.
+type RemoteDeviceIdPath = string
+
+// RemoteListId defines model for remoteList.
+type RemoteListId = string
+
 // SeatSlug defines model for seat.
 type SeatSlug = string
 
@@ -11581,6 +11929,30 @@ type ListMyErrandsParams struct {
 type ListMyOrgMailParams struct {
 	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
 	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// PutMyRemoteApprovalPartParamsPart defines parameters for PutMyRemoteApprovalPart.
+type PutMyRemoteApprovalPartParamsPart string
+
+// ListMyRemoteDevicesParams defines parameters for ListMyRemoteDevices.
+type ListMyRemoteDevicesParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListMyRemoteEntriesParams defines parameters for ListMyRemoteEntries.
+type ListMyRemoteEntriesParams struct {
+	// After The `sequence` of the last entry the caller took.
+	After *RemoteAfter `form:"after,omitempty" json:"after,omitempty"`
 
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
@@ -12431,6 +12803,33 @@ type ChangeMyPasswordJSONRequestBody = PasswordChange
 // UpdateMyPreferencesJSONRequestBody defines body for UpdateMyPreferences for application/json ContentType.
 type UpdateMyPreferencesJSONRequestBody = PreferencesPatch
 
+// BeginMyRemoteApprovalJSONRequestBody defines body for BeginMyRemoteApproval for application/json ContentType.
+type BeginMyRemoteApprovalJSONRequestBody = RemoteApprovalBegin
+
+// PutMyRemoteApprovalPartJSONRequestBody defines body for PutMyRemoteApprovalPart for application/json ContentType.
+type PutMyRemoteApprovalPartJSONRequestBody = RemoteApprovalPart
+
+// PutMyRemoteKeyDocumentJSONRequestBody defines body for PutMyRemoteKeyDocument for application/json ContentType.
+type PutMyRemoteKeyDocumentJSONRequestBody = RemoteSignedDocument
+
+// PutMyRemoteLeavingJSONRequestBody defines body for PutMyRemoteLeaving for application/json ContentType.
+type PutMyRemoteLeavingJSONRequestBody = RemoteSignedDocument
+
+// ClaimMyRemoteDeviceJSONRequestBody defines body for ClaimMyRemoteDevice for application/json ContentType.
+type ClaimMyRemoteDeviceJSONRequestBody = RemoteSignedDocument
+
+// TookMyRemoteEnvelopesJSONRequestBody defines body for TookMyRemoteEnvelopes for application/json ContentType.
+type TookMyRemoteEnvelopesJSONRequestBody = RemoteTaken
+
+// SendMyRemoteEnvelopeJSONRequestBody defines body for SendMyRemoteEnvelope for application/json ContentType.
+type SendMyRemoteEnvelopeJSONRequestBody = RemoteEnvelopeSend
+
+// BeginMyRemoteListJSONRequestBody defines body for BeginMyRemoteList for application/json ContentType.
+type BeginMyRemoteListJSONRequestBody = RemoteListBegin
+
+// AppendMyRemoteEntryJSONRequestBody defines body for AppendMyRemoteEntry for application/json ContentType.
+type AppendMyRemoteEntryJSONRequestBody = RemoteSignedDocument
+
 // ReportMyRunnerJSONRequestBody defines body for ReportMyRunner for application/json ContentType.
 type ReportMyRunnerJSONRequestBody = RunnerReport
 
@@ -12895,6 +13294,9 @@ type GiveWorkJSONRequestBody = WorkDraft
 
 // ChangeWorkItemJSONRequestBody defines body for ChangeWorkItem for application/json ContentType.
 type ChangeWorkItemJSONRequestBody = WorkChange
+
+// LeaveRemoteJSONRequestBody defines body for LeaveRemote for application/json ContentType.
+type LeaveRemoteJSONRequestBody = RemoteSignedDocument
 
 // AskOrderChangesJSONRequestBody defines body for AskOrderChanges for application/json ContentType.
 type AskOrderChangesJSONRequestBody = OrderMessageDraft
@@ -14012,6 +14414,232 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /v1/me/preferences (the `UpdateMyPreferences` operationId).
 	UpdateMyPreferences(ctx context.Context, body UpdateMyPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyRemote Read which list the caller's devices follow.
+	//
+	// What a device needs before it signs anything: the `account` and the `session` it writes into its documents, and the last entry of the account's list. `list` is absent where none was begun (ADR-0447, ADR-0459). What the documents and envelopes of these routes hold is `specs/remote-devices/spec.md`.
+	//
+	// Every route of this tag is for the session of a person. A bot's token, a delegated one and a CLI's session are refused 403. A garam of before, and one where this is not turned on, answers 404 at each of them.
+	//
+	// Corresponds with GET /v1/me/remote (the `GetMyRemote` operationId).
+	GetMyRemote(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyOpenRemoteApproval Read the approval that is open now.
+	//
+	// What a new device finds the approval by. Both sides ask each second while it is open. With none open it is 404 `remote.no_approval`.
+	//
+	// Corresponds with GET /v1/me/remote/approvals (the `GetMyOpenRemoteApproval` operationId).
+	GetMyOpenRemoteApproval(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginMyRemoteApprovalWithBody Begin the approval of a new device.
+	//
+	// From the session of a listed device that is not a browser, with the ID it drew. It ends after 2 minutes and is then deleted with its parts. An account has one at a time: a new one ends the one before. garam only carries the parts, and what makes an approval hold is checked by the two devices.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/remote/approvals (the `BeginMyRemoteApproval` operationId).
+	BeginMyRemoteApprovalWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginMyRemoteApproval Begin the approval of a new device.
+	//
+	// From the session of a listed device that is not a browser, with the ID it drew. It ends after 2 minutes and is then deleted with its parts. An account has one at a time: a new one ends the one before. garam only carries the parts, and what makes an approval hold is checked by the two devices.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/remote/approvals (the `BeginMyRemoteApproval` operationId).
+	BeginMyRemoteApproval(ctx context.Context, body BeginMyRemoteApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndMyRemoteApproval End an approval.
+	//
+	// Either side ends it, where the person says no, a check fails or it is done. One that is over is 204 too.
+	//
+	// Corresponds with DELETE /v1/me/remote/approvals/{approval} (the `EndMyRemoteApproval` operationId).
+	EndMyRemoteApproval(ctx context.Context, remoteApprovalId RemoteApprovalId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyRemoteApprovalPartWithBody Give one part of an approval.
+	//
+	// A part is given once and never changed: the same bytes again are 200, and others 409 `remote.part_given`. The `commitment` and the `proof` have a `value` and the two offers a `document`. By numbers, `listed-offer` is taken only after the `commitment`, and `new-offer` only after `listed-offer`, else 409 `remote.part_order`. An approval that is over is 409 `remote.approval_over`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/remote/approvals/{approval}/parts/{part} (the `PutMyRemoteApprovalPart` operationId).
+	PutMyRemoteApprovalPartWithBody(ctx context.Context, remoteApprovalId RemoteApprovalId, remoteApprovalPartName PutMyRemoteApprovalPartParamsPart, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyRemoteApprovalPart Give one part of an approval.
+	//
+	// A part is given once and never changed: the same bytes again are 200, and others 409 `remote.part_given`. The `commitment` and the `proof` have a `value` and the two offers a `document`. By numbers, `listed-offer` is taken only after the `commitment`, and `new-offer` only after `listed-offer`, else 409 `remote.part_order`. An approval that is over is 409 `remote.approval_over`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/remote/approvals/{approval}/parts/{part} (the `PutMyRemoteApprovalPart` operationId).
+	PutMyRemoteApprovalPart(ctx context.Context, remoteApprovalId RemoteApprovalId, remoteApprovalPartName PutMyRemoteApprovalPartParamsPart, body PutMyRemoteApprovalPartJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyRemoteDevices List what garam knows of each listed device.
+	//
+	// Beside the signed list and never in its place: whether the device is connected and since when it is not, its newest key document, and a browser's leaving once it signed out. A screen reads names, kinds and roles from the entries.
+	//
+	// Corresponds with GET /v1/me/remote/devices (the `ListMyRemoteDevices` operationId).
+	ListMyRemoteDevices(ctx context.Context, params *ListMyRemoteDevicesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyRemoteKeyDocumentWithBody Publish a device's newest key document.
+	//
+	// From the session that claimed the device alone, else 403 `remote.other_device`. garam checks the signature. A `sequence` that is not higher than the last is 409 `remote.sequence`, and the same bytes sent again are kept as they are. Every connected device is told by a `keys` event.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/remote/devices/{device}/key-document (the `PutMyRemoteKeyDocument` operationId).
+	PutMyRemoteKeyDocumentWithBody(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyRemoteKeyDocument Publish a device's newest key document.
+	//
+	// From the session that claimed the device alone, else 403 `remote.other_device`. garam checks the signature. A `sequence` that is not higher than the last is 409 `remote.sequence`, and the same bytes sent again are kept as they are. Every connected device is told by a `keys` event.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/remote/devices/{device}/key-document (the `PutMyRemoteKeyDocument` operationId).
+	PutMyRemoteKeyDocument(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body PutMyRemoteKeyDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyRemoteLeavingWithBody Leave a browser's leaving with garam.
+	//
+	// Signed as the browser is approved, and kept until its session signs out, here or from another screen. garam then gives it to every device by a `leaving` event and in `listMyRemoteDevices`. A device that is not a browser is refused 400 `remote.leaving`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/remote/devices/{device}/leaving (the `PutMyRemoteLeaving` operationId).
+	PutMyRemoteLeavingWithBody(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyRemoteLeaving Leave a browser's leaving with garam.
+	//
+	// Signed as the browser is approved, and kept until its session signs out, here or from another screen. garam then gives it to every device by a `leaving` event and in `listMyRemoteDevices`. A device that is not a browser is refused 400 `remote.leaving`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/remote/devices/{device}/leaving (the `PutMyRemoteLeaving` operationId).
+	PutMyRemoteLeaving(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body PutMyRemoteLeavingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClaimMyRemoteDeviceWithBody Say with a signature that the caller's session is this device.
+	//
+	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/remote/devices/{device}/session (the `ClaimMyRemoteDevice` operationId).
+	ClaimMyRemoteDeviceWithBody(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClaimMyRemoteDevice Say with a signature that the caller's session is this device.
+	//
+	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/remote/devices/{device}/session (the `ClaimMyRemoteDevice` operationId).
+	ClaimMyRemoteDevice(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body ClaimMyRemoteDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StreamMyRemoteDevice Follow what is sent to a device.
+	//
+	// A `text/event-stream` for the session that claimed the device, else 403 `remote.other_device`. It begins with one `list` event, a `RemoteList`, then has one `envelope` or `ended` event for each that waits, and then one `ready` event, a `RemoteReady`. A device takes the entries and key documents it lacks before it opens an envelope, and does what waited only after `ready`.
+	//
+	// From then on `envelope` is a `RemoteEnvelope` and `ended` a `RemoteEndedEnvelope`, as they come; `list` a `RemoteList` that moved; `keys` a `RemoteDeviceId` with a newer key document; `device` a `RemoteDevicePresence` that changed; and `leaving` a `RemoteSignedDocument`. An envelope of the class `live` is sent once. The others are sent again on each stream until `tookMyRemoteEnvelopes` names them.
+	//
+	// garam writes a comment line every 30 seconds. A caller that hears nothing for 90 opens the stream anew, after one second at first and doubling to 30, with a random part. A device has one stream: a new one ends the one before. The stream ends where the device is removed.
+	//
+	// Corresponds with GET /v1/me/remote/devices/{device}/stream (the `StreamMyRemoteDevice` operationId).
+	StreamMyRemoteDevice(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TookMyRemoteEnvelopesWithBody Say which envelopes a device took, so that garam deletes them.
+	//
+	// Sent once what an envelope did is committed. An envelope that was replaced meanwhile has another `ciphertextHash` and stays, and one garam does not hold is passed over. From the session that claimed the device alone, else 403 `remote.other_device`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/remote/devices/{device}/taken (the `TookMyRemoteEnvelopes` operationId).
+	TookMyRemoteEnvelopesWithBody(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TookMyRemoteEnvelopes Say which envelopes a device took, so that garam deletes them.
+	//
+	// Sent once what an envelope did is committed. An envelope that was replaced meanwhile has another `ciphertextHash` and stays, and one garam does not hold is passed over. From the session that claimed the device alone, else 403 `remote.other_device`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/remote/devices/{device}/taken (the `TookMyRemoteEnvelopes` operationId).
+	TookMyRemoteEnvelopes(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body TookMyRemoteEnvelopesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendMyRemoteEnvelopeWithBody Send an envelope to another device.
+	//
+	// garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
+	//
+	// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+	//
+	// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
+	//
+	// The answer says that garam has it, and never that the recipient does.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/remote/envelopes (the `SendMyRemoteEnvelope` operationId).
+	SendMyRemoteEnvelopeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendMyRemoteEnvelope Send an envelope to another device.
+	//
+	// garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
+	//
+	// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+	//
+	// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
+	//
+	// The answer says that garam has it, and never that the recipient does.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/remote/envelopes (the `SendMyRemoteEnvelope` operationId).
+	SendMyRemoteEnvelope(ctx context.Context, body SendMyRemoteEnvelopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginMyRemoteListWithBody Begin a list of devices with its first entry.
+	//
+	// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/remote/lists (the `BeginMyRemoteList` operationId).
+	BeginMyRemoteListWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginMyRemoteList Begin a list of devices with its first entry.
+	//
+	// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/remote/lists (the `BeginMyRemoteList` operationId).
+	BeginMyRemoteList(ctx context.Context, body BeginMyRemoteListJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyRemoteEntries Read the entries of the list, the first one first.
+	//
+	// At most 100 a page. `after` leaves out every entry up to that `sequence`, so a device asks only for what it has not taken. A list that is not the account's present one is 404 `remote.other_list`.
+	//
+	// Corresponds with GET /v1/me/remote/lists/{list}/entries (the `ListMyRemoteEntries` operationId).
+	ListMyRemoteEntries(ctx context.Context, remoteListId RemoteListId, params *ListMyRemoteEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AppendMyRemoteEntryWithBody Add a signed entry to the list.
+	//
+	// Kept only where it names the last entry garam has and keeps the rules of the list, both of which garam checks. Otherwise nothing changes: 409 `remote.list_moved` where another came first, 400 `remote.entry` where a rule is broken. Sent again as the last entry, it answers as before.
+	//
+	// An entry that removes a device ends its session, stream and other tokens in the same transaction and deletes what waits for it. Every connected device is told by a `list` event.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/remote/lists/{list}/entries (the `AppendMyRemoteEntry` operationId).
+	AppendMyRemoteEntryWithBody(ctx context.Context, remoteListId RemoteListId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AppendMyRemoteEntry Add a signed entry to the list.
+	//
+	// Kept only where it names the last entry garam has and keeps the rules of the list, both of which garam checks. Otherwise nothing changes: 409 `remote.list_moved` where another came first, 400 `remote.entry` where a rule is broken. Sent again as the last entry, it answers as before.
+	//
+	// An entry that removes a device ends its session, stream and other tokens in the same transaction and deletes what waits for it. Every connected device is told by a `list` event.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/remote/lists/{list}/entries (the `AppendMyRemoteEntry` operationId).
+	AppendMyRemoteEntry(ctx context.Context, remoteListId RemoteListId, body AppendMyRemoteEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportMyRunnerWithBody Tell what the bots of the caller's PC are doing.
 	//
@@ -18662,6 +19290,24 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/registry/grn (the `DescribeGrn` operationId).
 	DescribeGrn(ctx context.Context, params *DescribeGrnParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// LeaveRemoteWithBody Take a browser out by its signed leaving alone.
+	//
+	// For a page whose sign-in ended or is another person's. The signature is all it takes, and no session is read. garam treats the browser as signed out and gives the leaving to every device. A leaving that does not hold and one of a browser that is not listed are both 204, so the answer tells nothing. At most 10 a minute from one address, then 429.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/remote/leavings (the `LeaveRemote` operationId).
+	LeaveRemoteWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LeaveRemote Take a browser out by its signed leaving alone.
+	//
+	// For a page whose sign-in ended or is another person's. The signature is all it takes, and no session is read. garam treats the browser as signed out and gives the leaving to every device. A leaving that does not hold and one of a browser that is not listed are both 204, so the answer tells nothing. At most 10 a minute from one address, then 429.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/remote/leavings (the `LeaveRemote` operationId).
+	LeaveRemote(ctx context.Context, body LeaveRemoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UploadOrderFileWithBody Upload a document to attach to an order. Requires a signed-in person.
 	//
 	// The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
@@ -20664,6 +21310,472 @@ func (c *Client) UpdateMyPreferencesWithBody(ctx context.Context, contentType st
 // Corresponds with PATCH /v1/me/preferences (the `UpdateMyPreferences` operationId).
 func (c *Client) UpdateMyPreferences(ctx context.Context, body UpdateMyPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateMyPreferencesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyRemote Read which list the caller's devices follow.
+//
+// What a device needs before it signs anything: the `account` and the `session` it writes into its documents, and the last entry of the account's list. `list` is absent where none was begun (ADR-0447, ADR-0459). What the documents and envelopes of these routes hold is `specs/remote-devices/spec.md`.
+//
+// Every route of this tag is for the session of a person. A bot's token, a delegated one and a CLI's session are refused 403. A garam of before, and one where this is not turned on, answers 404 at each of them.
+//
+// Corresponds with GET /v1/me/remote (the `GetMyRemote` operationId).
+func (c *Client) GetMyRemote(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyRemoteRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyOpenRemoteApproval Read the approval that is open now.
+//
+// What a new device finds the approval by. Both sides ask each second while it is open. With none open it is 404 `remote.no_approval`.
+//
+// Corresponds with GET /v1/me/remote/approvals (the `GetMyOpenRemoteApproval` operationId).
+func (c *Client) GetMyOpenRemoteApproval(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyOpenRemoteApprovalRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginMyRemoteApprovalWithBody Begin the approval of a new device.
+//
+// From the session of a listed device that is not a browser, with the ID it drew. It ends after 2 minutes and is then deleted with its parts. An account has one at a time: a new one ends the one before. garam only carries the parts, and what makes an approval hold is checked by the two devices.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/remote/approvals (the `BeginMyRemoteApproval` operationId).
+func (c *Client) BeginMyRemoteApprovalWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginMyRemoteApprovalRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginMyRemoteApproval Begin the approval of a new device.
+//
+// From the session of a listed device that is not a browser, with the ID it drew. It ends after 2 minutes and is then deleted with its parts. An account has one at a time: a new one ends the one before. garam only carries the parts, and what makes an approval hold is checked by the two devices.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/remote/approvals (the `BeginMyRemoteApproval` operationId).
+func (c *Client) BeginMyRemoteApproval(ctx context.Context, body BeginMyRemoteApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginMyRemoteApprovalRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndMyRemoteApproval End an approval.
+//
+// Either side ends it, where the person says no, a check fails or it is done. One that is over is 204 too.
+//
+// Corresponds with DELETE /v1/me/remote/approvals/{approval} (the `EndMyRemoteApproval` operationId).
+func (c *Client) EndMyRemoteApproval(ctx context.Context, remoteApprovalId RemoteApprovalId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndMyRemoteApprovalRequest(c.Server, remoteApprovalId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyRemoteApprovalPartWithBody Give one part of an approval.
+//
+// A part is given once and never changed: the same bytes again are 200, and others 409 `remote.part_given`. The `commitment` and the `proof` have a `value` and the two offers a `document`. By numbers, `listed-offer` is taken only after the `commitment`, and `new-offer` only after `listed-offer`, else 409 `remote.part_order`. An approval that is over is 409 `remote.approval_over`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/remote/approvals/{approval}/parts/{part} (the `PutMyRemoteApprovalPart` operationId).
+func (c *Client) PutMyRemoteApprovalPartWithBody(ctx context.Context, remoteApprovalId RemoteApprovalId, remoteApprovalPartName PutMyRemoteApprovalPartParamsPart, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyRemoteApprovalPartRequestWithBody(c.Server, remoteApprovalId, remoteApprovalPartName, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyRemoteApprovalPart Give one part of an approval.
+//
+// A part is given once and never changed: the same bytes again are 200, and others 409 `remote.part_given`. The `commitment` and the `proof` have a `value` and the two offers a `document`. By numbers, `listed-offer` is taken only after the `commitment`, and `new-offer` only after `listed-offer`, else 409 `remote.part_order`. An approval that is over is 409 `remote.approval_over`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/remote/approvals/{approval}/parts/{part} (the `PutMyRemoteApprovalPart` operationId).
+func (c *Client) PutMyRemoteApprovalPart(ctx context.Context, remoteApprovalId RemoteApprovalId, remoteApprovalPartName PutMyRemoteApprovalPartParamsPart, body PutMyRemoteApprovalPartJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyRemoteApprovalPartRequest(c.Server, remoteApprovalId, remoteApprovalPartName, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyRemoteDevices List what garam knows of each listed device.
+//
+// Beside the signed list and never in its place: whether the device is connected and since when it is not, its newest key document, and a browser's leaving once it signed out. A screen reads names, kinds and roles from the entries.
+//
+// Corresponds with GET /v1/me/remote/devices (the `ListMyRemoteDevices` operationId).
+func (c *Client) ListMyRemoteDevices(ctx context.Context, params *ListMyRemoteDevicesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyRemoteDevicesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyRemoteKeyDocumentWithBody Publish a device's newest key document.
+//
+// From the session that claimed the device alone, else 403 `remote.other_device`. garam checks the signature. A `sequence` that is not higher than the last is 409 `remote.sequence`, and the same bytes sent again are kept as they are. Every connected device is told by a `keys` event.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/remote/devices/{device}/key-document (the `PutMyRemoteKeyDocument` operationId).
+func (c *Client) PutMyRemoteKeyDocumentWithBody(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyRemoteKeyDocumentRequestWithBody(c.Server, remoteDeviceIdPath, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyRemoteKeyDocument Publish a device's newest key document.
+//
+// From the session that claimed the device alone, else 403 `remote.other_device`. garam checks the signature. A `sequence` that is not higher than the last is 409 `remote.sequence`, and the same bytes sent again are kept as they are. Every connected device is told by a `keys` event.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/remote/devices/{device}/key-document (the `PutMyRemoteKeyDocument` operationId).
+func (c *Client) PutMyRemoteKeyDocument(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body PutMyRemoteKeyDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyRemoteKeyDocumentRequest(c.Server, remoteDeviceIdPath, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyRemoteLeavingWithBody Leave a browser's leaving with garam.
+//
+// Signed as the browser is approved, and kept until its session signs out, here or from another screen. garam then gives it to every device by a `leaving` event and in `listMyRemoteDevices`. A device that is not a browser is refused 400 `remote.leaving`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/remote/devices/{device}/leaving (the `PutMyRemoteLeaving` operationId).
+func (c *Client) PutMyRemoteLeavingWithBody(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyRemoteLeavingRequestWithBody(c.Server, remoteDeviceIdPath, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyRemoteLeaving Leave a browser's leaving with garam.
+//
+// Signed as the browser is approved, and kept until its session signs out, here or from another screen. garam then gives it to every device by a `leaving` event and in `listMyRemoteDevices`. A device that is not a browser is refused 400 `remote.leaving`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/remote/devices/{device}/leaving (the `PutMyRemoteLeaving` operationId).
+func (c *Client) PutMyRemoteLeaving(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body PutMyRemoteLeavingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyRemoteLeavingRequest(c.Server, remoteDeviceIdPath, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClaimMyRemoteDeviceWithBody Say with a signature that the caller's session is this device.
+//
+// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/remote/devices/{device}/session (the `ClaimMyRemoteDevice` operationId).
+func (c *Client) ClaimMyRemoteDeviceWithBody(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClaimMyRemoteDeviceRequestWithBody(c.Server, remoteDeviceIdPath, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClaimMyRemoteDevice Say with a signature that the caller's session is this device.
+//
+// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/remote/devices/{device}/session (the `ClaimMyRemoteDevice` operationId).
+func (c *Client) ClaimMyRemoteDevice(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body ClaimMyRemoteDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClaimMyRemoteDeviceRequest(c.Server, remoteDeviceIdPath, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StreamMyRemoteDevice Follow what is sent to a device.
+//
+// A `text/event-stream` for the session that claimed the device, else 403 `remote.other_device`. It begins with one `list` event, a `RemoteList`, then has one `envelope` or `ended` event for each that waits, and then one `ready` event, a `RemoteReady`. A device takes the entries and key documents it lacks before it opens an envelope, and does what waited only after `ready`.
+//
+// From then on `envelope` is a `RemoteEnvelope` and `ended` a `RemoteEndedEnvelope`, as they come; `list` a `RemoteList` that moved; `keys` a `RemoteDeviceId` with a newer key document; `device` a `RemoteDevicePresence` that changed; and `leaving` a `RemoteSignedDocument`. An envelope of the class `live` is sent once. The others are sent again on each stream until `tookMyRemoteEnvelopes` names them.
+//
+// garam writes a comment line every 30 seconds. A caller that hears nothing for 90 opens the stream anew, after one second at first and doubling to 30, with a random part. A device has one stream: a new one ends the one before. The stream ends where the device is removed.
+//
+// Corresponds with GET /v1/me/remote/devices/{device}/stream (the `StreamMyRemoteDevice` operationId).
+func (c *Client) StreamMyRemoteDevice(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStreamMyRemoteDeviceRequest(c.Server, remoteDeviceIdPath)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TookMyRemoteEnvelopesWithBody Say which envelopes a device took, so that garam deletes them.
+//
+// Sent once what an envelope did is committed. An envelope that was replaced meanwhile has another `ciphertextHash` and stays, and one garam does not hold is passed over. From the session that claimed the device alone, else 403 `remote.other_device`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/remote/devices/{device}/taken (the `TookMyRemoteEnvelopes` operationId).
+func (c *Client) TookMyRemoteEnvelopesWithBody(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTookMyRemoteEnvelopesRequestWithBody(c.Server, remoteDeviceIdPath, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TookMyRemoteEnvelopes Say which envelopes a device took, so that garam deletes them.
+//
+// Sent once what an envelope did is committed. An envelope that was replaced meanwhile has another `ciphertextHash` and stays, and one garam does not hold is passed over. From the session that claimed the device alone, else 403 `remote.other_device`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/remote/devices/{device}/taken (the `TookMyRemoteEnvelopes` operationId).
+func (c *Client) TookMyRemoteEnvelopes(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body TookMyRemoteEnvelopesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTookMyRemoteEnvelopesRequest(c.Server, remoteDeviceIdPath, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendMyRemoteEnvelopeWithBody Send an envelope to another device.
+//
+// garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
+//
+// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+//
+// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
+//
+// The answer says that garam has it, and never that the recipient does.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/remote/envelopes (the `SendMyRemoteEnvelope` operationId).
+func (c *Client) SendMyRemoteEnvelopeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendMyRemoteEnvelopeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendMyRemoteEnvelope Send an envelope to another device.
+//
+// garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
+//
+// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+//
+// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
+//
+// The answer says that garam has it, and never that the recipient does.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/remote/envelopes (the `SendMyRemoteEnvelope` operationId).
+func (c *Client) SendMyRemoteEnvelope(ctx context.Context, body SendMyRemoteEnvelopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendMyRemoteEnvelopeRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginMyRemoteListWithBody Begin a list of devices with its first entry.
+//
+// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/remote/lists (the `BeginMyRemoteList` operationId).
+func (c *Client) BeginMyRemoteListWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginMyRemoteListRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginMyRemoteList Begin a list of devices with its first entry.
+//
+// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/remote/lists (the `BeginMyRemoteList` operationId).
+func (c *Client) BeginMyRemoteList(ctx context.Context, body BeginMyRemoteListJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginMyRemoteListRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyRemoteEntries Read the entries of the list, the first one first.
+//
+// At most 100 a page. `after` leaves out every entry up to that `sequence`, so a device asks only for what it has not taken. A list that is not the account's present one is 404 `remote.other_list`.
+//
+// Corresponds with GET /v1/me/remote/lists/{list}/entries (the `ListMyRemoteEntries` operationId).
+func (c *Client) ListMyRemoteEntries(ctx context.Context, remoteListId RemoteListId, params *ListMyRemoteEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyRemoteEntriesRequest(c.Server, remoteListId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AppendMyRemoteEntryWithBody Add a signed entry to the list.
+//
+// Kept only where it names the last entry garam has and keeps the rules of the list, both of which garam checks. Otherwise nothing changes: 409 `remote.list_moved` where another came first, 400 `remote.entry` where a rule is broken. Sent again as the last entry, it answers as before.
+//
+// An entry that removes a device ends its session, stream and other tokens in the same transaction and deletes what waits for it. Every connected device is told by a `list` event.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/remote/lists/{list}/entries (the `AppendMyRemoteEntry` operationId).
+func (c *Client) AppendMyRemoteEntryWithBody(ctx context.Context, remoteListId RemoteListId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAppendMyRemoteEntryRequestWithBody(c.Server, remoteListId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AppendMyRemoteEntry Add a signed entry to the list.
+//
+// Kept only where it names the last entry garam has and keeps the rules of the list, both of which garam checks. Otherwise nothing changes: 409 `remote.list_moved` where another came first, 400 `remote.entry` where a rule is broken. Sent again as the last entry, it answers as before.
+//
+// An entry that removes a device ends its session, stream and other tokens in the same transaction and deletes what waits for it. Every connected device is told by a `list` event.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/remote/lists/{list}/entries (the `AppendMyRemoteEntry` operationId).
+func (c *Client) AppendMyRemoteEntry(ctx context.Context, remoteListId RemoteListId, body AppendMyRemoteEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAppendMyRemoteEntryRequest(c.Server, remoteListId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -30548,6 +31660,44 @@ func (c *Client) DescribeGrn(ctx context.Context, params *DescribeGrnParams, req
 	return c.Client.Do(req)
 }
 
+// LeaveRemoteWithBody Take a browser out by its signed leaving alone.
+//
+// For a page whose sign-in ended or is another person's. The signature is all it takes, and no session is read. garam treats the browser as signed out and gives the leaving to every device. A leaving that does not hold and one of a browser that is not listed are both 204, so the answer tells nothing. At most 10 a minute from one address, then 429.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/remote/leavings (the `LeaveRemote` operationId).
+func (c *Client) LeaveRemoteWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLeaveRemoteRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LeaveRemote Take a browser out by its signed leaving alone.
+//
+// For a page whose sign-in ended or is another person's. The signature is all it takes, and no session is read. garam treats the browser as signed out and gives the leaving to every device. A leaving that does not hold and one of a browser that is not listed are both 204, so the answer tells nothing. At most 10 a minute from one address, then 429.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/remote/leavings (the `LeaveRemote` operationId).
+func (c *Client) LeaveRemote(ctx context.Context, body LeaveRemoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLeaveRemoteRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // UploadOrderFileWithBody Upload a document to attach to an order. Requires a signed-in person.
 //
 // The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
@@ -34300,6 +35450,688 @@ func NewUpdateMyPreferencesRequestWithBody(server string, contentType string, bo
 	}
 
 	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetMyRemoteRequest constructs an http.Request for the GetMyRemote method
+func NewGetMyRemoteRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMyOpenRemoteApprovalRequest constructs an http.Request for the GetMyOpenRemoteApproval method
+func NewGetMyOpenRemoteApprovalRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/approvals"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewBeginMyRemoteApprovalRequest calls the generic BeginMyRemoteApproval builder with application/json body
+func NewBeginMyRemoteApprovalRequest(server string, body BeginMyRemoteApprovalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBeginMyRemoteApprovalRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewBeginMyRemoteApprovalRequestWithBody constructs an http.Request for the BeginMyRemoteApproval method, with any body, and a specified content type
+func NewBeginMyRemoteApprovalRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/approvals"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewEndMyRemoteApprovalRequest constructs an http.Request for the EndMyRemoteApproval method
+func NewEndMyRemoteApprovalRequest(server string, remoteApprovalId RemoteApprovalId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "approval", remoteApprovalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/approvals/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutMyRemoteApprovalPartRequest calls the generic PutMyRemoteApprovalPart builder with application/json body
+func NewPutMyRemoteApprovalPartRequest(server string, remoteApprovalId RemoteApprovalId, remoteApprovalPartName PutMyRemoteApprovalPartParamsPart, body PutMyRemoteApprovalPartJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutMyRemoteApprovalPartRequestWithBody(server, remoteApprovalId, remoteApprovalPartName, "application/json", bodyReader)
+}
+
+// NewPutMyRemoteApprovalPartRequestWithBody constructs an http.Request for the PutMyRemoteApprovalPart method, with any body, and a specified content type
+func NewPutMyRemoteApprovalPartRequestWithBody(server string, remoteApprovalId RemoteApprovalId, remoteApprovalPartName PutMyRemoteApprovalPartParamsPart, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "approval", remoteApprovalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "part", remoteApprovalPartName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/approvals/" + pathParam0 + "/parts/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMyRemoteDevicesRequest constructs an http.Request for the ListMyRemoteDevices method
+func NewListMyRemoteDevicesRequest(server string, params *ListMyRemoteDevicesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/devices"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutMyRemoteKeyDocumentRequest calls the generic PutMyRemoteKeyDocument builder with application/json body
+func NewPutMyRemoteKeyDocumentRequest(server string, remoteDeviceIdPath RemoteDeviceIdPath, body PutMyRemoteKeyDocumentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutMyRemoteKeyDocumentRequestWithBody(server, remoteDeviceIdPath, "application/json", bodyReader)
+}
+
+// NewPutMyRemoteKeyDocumentRequestWithBody constructs an http.Request for the PutMyRemoteKeyDocument method, with any body, and a specified content type
+func NewPutMyRemoteKeyDocumentRequestWithBody(server string, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "device", remoteDeviceIdPath, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/devices/" + pathParam0 + "/key-document"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPutMyRemoteLeavingRequest calls the generic PutMyRemoteLeaving builder with application/json body
+func NewPutMyRemoteLeavingRequest(server string, remoteDeviceIdPath RemoteDeviceIdPath, body PutMyRemoteLeavingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutMyRemoteLeavingRequestWithBody(server, remoteDeviceIdPath, "application/json", bodyReader)
+}
+
+// NewPutMyRemoteLeavingRequestWithBody constructs an http.Request for the PutMyRemoteLeaving method, with any body, and a specified content type
+func NewPutMyRemoteLeavingRequestWithBody(server string, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "device", remoteDeviceIdPath, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/devices/" + pathParam0 + "/leaving"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewClaimMyRemoteDeviceRequest calls the generic ClaimMyRemoteDevice builder with application/json body
+func NewClaimMyRemoteDeviceRequest(server string, remoteDeviceIdPath RemoteDeviceIdPath, body ClaimMyRemoteDeviceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewClaimMyRemoteDeviceRequestWithBody(server, remoteDeviceIdPath, "application/json", bodyReader)
+}
+
+// NewClaimMyRemoteDeviceRequestWithBody constructs an http.Request for the ClaimMyRemoteDevice method, with any body, and a specified content type
+func NewClaimMyRemoteDeviceRequestWithBody(server string, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "device", remoteDeviceIdPath, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/devices/" + pathParam0 + "/session"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStreamMyRemoteDeviceRequest constructs an http.Request for the StreamMyRemoteDevice method
+func NewStreamMyRemoteDeviceRequest(server string, remoteDeviceIdPath RemoteDeviceIdPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "device", remoteDeviceIdPath, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/devices/" + pathParam0 + "/stream"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewTookMyRemoteEnvelopesRequest calls the generic TookMyRemoteEnvelopes builder with application/json body
+func NewTookMyRemoteEnvelopesRequest(server string, remoteDeviceIdPath RemoteDeviceIdPath, body TookMyRemoteEnvelopesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTookMyRemoteEnvelopesRequestWithBody(server, remoteDeviceIdPath, "application/json", bodyReader)
+}
+
+// NewTookMyRemoteEnvelopesRequestWithBody constructs an http.Request for the TookMyRemoteEnvelopes method, with any body, and a specified content type
+func NewTookMyRemoteEnvelopesRequestWithBody(server string, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "device", remoteDeviceIdPath, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/devices/" + pathParam0 + "/taken"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSendMyRemoteEnvelopeRequest calls the generic SendMyRemoteEnvelope builder with application/json body
+func NewSendMyRemoteEnvelopeRequest(server string, body SendMyRemoteEnvelopeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendMyRemoteEnvelopeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSendMyRemoteEnvelopeRequestWithBody constructs an http.Request for the SendMyRemoteEnvelope method, with any body, and a specified content type
+func NewSendMyRemoteEnvelopeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/envelopes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBeginMyRemoteListRequest calls the generic BeginMyRemoteList builder with application/json body
+func NewBeginMyRemoteListRequest(server string, body BeginMyRemoteListJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBeginMyRemoteListRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewBeginMyRemoteListRequestWithBody constructs an http.Request for the BeginMyRemoteList method, with any body, and a specified content type
+func NewBeginMyRemoteListRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/lists"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMyRemoteEntriesRequest constructs an http.Request for the ListMyRemoteEntries method
+func NewListMyRemoteEntriesRequest(server string, remoteListId RemoteListId, params *ListMyRemoteEntriesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "list", remoteListId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/lists/" + pathParam0 + "/entries"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAppendMyRemoteEntryRequest calls the generic AppendMyRemoteEntry builder with application/json body
+func NewAppendMyRemoteEntryRequest(server string, remoteListId RemoteListId, body AppendMyRemoteEntryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAppendMyRemoteEntryRequestWithBody(server, remoteListId, "application/json", bodyReader)
+}
+
+// NewAppendMyRemoteEntryRequestWithBody constructs an http.Request for the AppendMyRemoteEntry method, with any body, and a specified content type
+func NewAppendMyRemoteEntryRequestWithBody(server string, remoteListId RemoteListId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "list", remoteListId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/lists/" + pathParam0 + "/entries"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -54232,6 +56064,46 @@ func NewDescribeGrnRequest(server string, params *DescribeGrnParams) (*http.Requ
 	return req, nil
 }
 
+// NewLeaveRemoteRequest calls the generic LeaveRemote builder with application/json body
+func NewLeaveRemoteRequest(server string, body LeaveRemoteJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLeaveRemoteRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewLeaveRemoteRequestWithBody constructs an http.Request for the LeaveRemote method, with any body, and a specified content type
+func NewLeaveRemoteRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/remote/leavings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewUploadOrderFileRequestWithBody constructs an http.Request for the UploadOrderFile method, with any body, and a specified content type
 func NewUploadOrderFileRequestWithBody(server string, params *UploadOrderFileParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
@@ -55774,6 +57646,244 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /v1/me/preferences (the `UpdateMyPreferences` operationId).
 	UpdateMyPreferencesWithResponse(ctx context.Context, body UpdateMyPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMyPreferencesResponse, error)
+
+	// GetMyRemoteWithResponse Read which list the caller's devices follow.
+	//
+	// What a device needs before it signs anything: the `account` and the `session` it writes into its documents, and the last entry of the account's list. `list` is absent where none was begun (ADR-0447, ADR-0459). What the documents and envelopes of these routes hold is `specs/remote-devices/spec.md`.
+	//
+	// Every route of this tag is for the session of a person. A bot's token, a delegated one and a CLI's session are refused 403. A garam of before, and one where this is not turned on, answers 404 at each of them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/remote (the `GetMyRemote` operationId).
+	GetMyRemoteWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMyRemoteResponse, error)
+
+	// GetMyOpenRemoteApprovalWithResponse Read the approval that is open now.
+	//
+	// What a new device finds the approval by. Both sides ask each second while it is open. With none open it is 404 `remote.no_approval`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/remote/approvals (the `GetMyOpenRemoteApproval` operationId).
+	GetMyOpenRemoteApprovalWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMyOpenRemoteApprovalResponse, error)
+
+	// BeginMyRemoteApprovalWithBodyWithResponse Begin the approval of a new device.
+	//
+	// From the session of a listed device that is not a browser, with the ID it drew. It ends after 2 minutes and is then deleted with its parts. An account has one at a time: a new one ends the one before. garam only carries the parts, and what makes an approval hold is checked by the two devices.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/remote/approvals (the `BeginMyRemoteApproval` operationId).
+	BeginMyRemoteApprovalWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginMyRemoteApprovalResponse, error)
+
+	// BeginMyRemoteApprovalWithResponse Begin the approval of a new device.
+	//
+	// From the session of a listed device that is not a browser, with the ID it drew. It ends after 2 minutes and is then deleted with its parts. An account has one at a time: a new one ends the one before. garam only carries the parts, and what makes an approval hold is checked by the two devices.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/remote/approvals (the `BeginMyRemoteApproval` operationId).
+	BeginMyRemoteApprovalWithResponse(ctx context.Context, body BeginMyRemoteApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginMyRemoteApprovalResponse, error)
+
+	// EndMyRemoteApprovalWithResponse End an approval.
+	//
+	// Either side ends it, where the person says no, a check fails or it is done. One that is over is 204 too.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/remote/approvals/{approval} (the `EndMyRemoteApproval` operationId).
+	EndMyRemoteApprovalWithResponse(ctx context.Context, remoteApprovalId RemoteApprovalId, reqEditors ...RequestEditorFn) (*EndMyRemoteApprovalResponse, error)
+
+	// PutMyRemoteApprovalPartWithBodyWithResponse Give one part of an approval.
+	//
+	// A part is given once and never changed: the same bytes again are 200, and others 409 `remote.part_given`. The `commitment` and the `proof` have a `value` and the two offers a `document`. By numbers, `listed-offer` is taken only after the `commitment`, and `new-offer` only after `listed-offer`, else 409 `remote.part_order`. An approval that is over is 409 `remote.approval_over`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/remote/approvals/{approval}/parts/{part} (the `PutMyRemoteApprovalPart` operationId).
+	PutMyRemoteApprovalPartWithBodyWithResponse(ctx context.Context, remoteApprovalId RemoteApprovalId, remoteApprovalPartName PutMyRemoteApprovalPartParamsPart, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyRemoteApprovalPartResponse, error)
+
+	// PutMyRemoteApprovalPartWithResponse Give one part of an approval.
+	//
+	// A part is given once and never changed: the same bytes again are 200, and others 409 `remote.part_given`. The `commitment` and the `proof` have a `value` and the two offers a `document`. By numbers, `listed-offer` is taken only after the `commitment`, and `new-offer` only after `listed-offer`, else 409 `remote.part_order`. An approval that is over is 409 `remote.approval_over`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/remote/approvals/{approval}/parts/{part} (the `PutMyRemoteApprovalPart` operationId).
+	PutMyRemoteApprovalPartWithResponse(ctx context.Context, remoteApprovalId RemoteApprovalId, remoteApprovalPartName PutMyRemoteApprovalPartParamsPart, body PutMyRemoteApprovalPartJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyRemoteApprovalPartResponse, error)
+
+	// ListMyRemoteDevicesWithResponse List what garam knows of each listed device.
+	//
+	// Beside the signed list and never in its place: whether the device is connected and since when it is not, its newest key document, and a browser's leaving once it signed out. A screen reads names, kinds and roles from the entries.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/remote/devices (the `ListMyRemoteDevices` operationId).
+	ListMyRemoteDevicesWithResponse(ctx context.Context, params *ListMyRemoteDevicesParams, reqEditors ...RequestEditorFn) (*ListMyRemoteDevicesResponse, error)
+
+	// PutMyRemoteKeyDocumentWithBodyWithResponse Publish a device's newest key document.
+	//
+	// From the session that claimed the device alone, else 403 `remote.other_device`. garam checks the signature. A `sequence` that is not higher than the last is 409 `remote.sequence`, and the same bytes sent again are kept as they are. Every connected device is told by a `keys` event.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/remote/devices/{device}/key-document (the `PutMyRemoteKeyDocument` operationId).
+	PutMyRemoteKeyDocumentWithBodyWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyRemoteKeyDocumentResponse, error)
+
+	// PutMyRemoteKeyDocumentWithResponse Publish a device's newest key document.
+	//
+	// From the session that claimed the device alone, else 403 `remote.other_device`. garam checks the signature. A `sequence` that is not higher than the last is 409 `remote.sequence`, and the same bytes sent again are kept as they are. Every connected device is told by a `keys` event.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/remote/devices/{device}/key-document (the `PutMyRemoteKeyDocument` operationId).
+	PutMyRemoteKeyDocumentWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body PutMyRemoteKeyDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyRemoteKeyDocumentResponse, error)
+
+	// PutMyRemoteLeavingWithBodyWithResponse Leave a browser's leaving with garam.
+	//
+	// Signed as the browser is approved, and kept until its session signs out, here or from another screen. garam then gives it to every device by a `leaving` event and in `listMyRemoteDevices`. A device that is not a browser is refused 400 `remote.leaving`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/remote/devices/{device}/leaving (the `PutMyRemoteLeaving` operationId).
+	PutMyRemoteLeavingWithBodyWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyRemoteLeavingResponse, error)
+
+	// PutMyRemoteLeavingWithResponse Leave a browser's leaving with garam.
+	//
+	// Signed as the browser is approved, and kept until its session signs out, here or from another screen. garam then gives it to every device by a `leaving` event and in `listMyRemoteDevices`. A device that is not a browser is refused 400 `remote.leaving`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/remote/devices/{device}/leaving (the `PutMyRemoteLeaving` operationId).
+	PutMyRemoteLeavingWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body PutMyRemoteLeavingJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyRemoteLeavingResponse, error)
+
+	// ClaimMyRemoteDeviceWithBodyWithResponse Say with a signature that the caller's session is this device.
+	//
+	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/remote/devices/{device}/session (the `ClaimMyRemoteDevice` operationId).
+	ClaimMyRemoteDeviceWithBodyWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ClaimMyRemoteDeviceResponse, error)
+
+	// ClaimMyRemoteDeviceWithResponse Say with a signature that the caller's session is this device.
+	//
+	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/remote/devices/{device}/session (the `ClaimMyRemoteDevice` operationId).
+	ClaimMyRemoteDeviceWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body ClaimMyRemoteDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*ClaimMyRemoteDeviceResponse, error)
+
+	// StreamMyRemoteDeviceWithResponse Follow what is sent to a device.
+	//
+	// A `text/event-stream` for the session that claimed the device, else 403 `remote.other_device`. It begins with one `list` event, a `RemoteList`, then has one `envelope` or `ended` event for each that waits, and then one `ready` event, a `RemoteReady`. A device takes the entries and key documents it lacks before it opens an envelope, and does what waited only after `ready`.
+	//
+	// From then on `envelope` is a `RemoteEnvelope` and `ended` a `RemoteEndedEnvelope`, as they come; `list` a `RemoteList` that moved; `keys` a `RemoteDeviceId` with a newer key document; `device` a `RemoteDevicePresence` that changed; and `leaving` a `RemoteSignedDocument`. An envelope of the class `live` is sent once. The others are sent again on each stream until `tookMyRemoteEnvelopes` names them.
+	//
+	// garam writes a comment line every 30 seconds. A caller that hears nothing for 90 opens the stream anew, after one second at first and doubling to 30, with a random part. A device has one stream: a new one ends the one before. The stream ends where the device is removed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/remote/devices/{device}/stream (the `StreamMyRemoteDevice` operationId).
+	StreamMyRemoteDeviceWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, reqEditors ...RequestEditorFn) (*StreamMyRemoteDeviceResponse, error)
+
+	// TookMyRemoteEnvelopesWithBodyWithResponse Say which envelopes a device took, so that garam deletes them.
+	//
+	// Sent once what an envelope did is committed. An envelope that was replaced meanwhile has another `ciphertextHash` and stays, and one garam does not hold is passed over. From the session that claimed the device alone, else 403 `remote.other_device`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/remote/devices/{device}/taken (the `TookMyRemoteEnvelopes` operationId).
+	TookMyRemoteEnvelopesWithBodyWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TookMyRemoteEnvelopesResponse, error)
+
+	// TookMyRemoteEnvelopesWithResponse Say which envelopes a device took, so that garam deletes them.
+	//
+	// Sent once what an envelope did is committed. An envelope that was replaced meanwhile has another `ciphertextHash` and stays, and one garam does not hold is passed over. From the session that claimed the device alone, else 403 `remote.other_device`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/remote/devices/{device}/taken (the `TookMyRemoteEnvelopes` operationId).
+	TookMyRemoteEnvelopesWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body TookMyRemoteEnvelopesJSONRequestBody, reqEditors ...RequestEditorFn) (*TookMyRemoteEnvelopesResponse, error)
+
+	// SendMyRemoteEnvelopeWithBodyWithResponse Send an envelope to another device.
+	//
+	// garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
+	//
+	// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+	//
+	// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
+	//
+	// The answer says that garam has it, and never that the recipient does.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/remote/envelopes (the `SendMyRemoteEnvelope` operationId).
+	SendMyRemoteEnvelopeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendMyRemoteEnvelopeResponse, error)
+
+	// SendMyRemoteEnvelopeWithResponse Send an envelope to another device.
+	//
+	// garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
+	//
+	// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+	//
+	// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
+	//
+	// The answer says that garam has it, and never that the recipient does.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/remote/envelopes (the `SendMyRemoteEnvelope` operationId).
+	SendMyRemoteEnvelopeWithResponse(ctx context.Context, body SendMyRemoteEnvelopeJSONRequestBody, reqEditors ...RequestEditorFn) (*SendMyRemoteEnvelopeResponse, error)
+
+	// BeginMyRemoteListWithBodyWithResponse Begin a list of devices with its first entry.
+	//
+	// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/remote/lists (the `BeginMyRemoteList` operationId).
+	BeginMyRemoteListWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginMyRemoteListResponse, error)
+
+	// BeginMyRemoteListWithResponse Begin a list of devices with its first entry.
+	//
+	// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/remote/lists (the `BeginMyRemoteList` operationId).
+	BeginMyRemoteListWithResponse(ctx context.Context, body BeginMyRemoteListJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginMyRemoteListResponse, error)
+
+	// ListMyRemoteEntriesWithResponse Read the entries of the list, the first one first.
+	//
+	// At most 100 a page. `after` leaves out every entry up to that `sequence`, so a device asks only for what it has not taken. A list that is not the account's present one is 404 `remote.other_list`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/remote/lists/{list}/entries (the `ListMyRemoteEntries` operationId).
+	ListMyRemoteEntriesWithResponse(ctx context.Context, remoteListId RemoteListId, params *ListMyRemoteEntriesParams, reqEditors ...RequestEditorFn) (*ListMyRemoteEntriesResponse, error)
+
+	// AppendMyRemoteEntryWithBodyWithResponse Add a signed entry to the list.
+	//
+	// Kept only where it names the last entry garam has and keeps the rules of the list, both of which garam checks. Otherwise nothing changes: 409 `remote.list_moved` where another came first, 400 `remote.entry` where a rule is broken. Sent again as the last entry, it answers as before.
+	//
+	// An entry that removes a device ends its session, stream and other tokens in the same transaction and deletes what waits for it. Every connected device is told by a `list` event.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/remote/lists/{list}/entries (the `AppendMyRemoteEntry` operationId).
+	AppendMyRemoteEntryWithBodyWithResponse(ctx context.Context, remoteListId RemoteListId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AppendMyRemoteEntryResponse, error)
+
+	// AppendMyRemoteEntryWithResponse Add a signed entry to the list.
+	//
+	// Kept only where it names the last entry garam has and keeps the rules of the list, both of which garam checks. Otherwise nothing changes: 409 `remote.list_moved` where another came first, 400 `remote.entry` where a rule is broken. Sent again as the last entry, it answers as before.
+	//
+	// An entry that removes a device ends its session, stream and other tokens in the same transaction and deletes what waits for it. Every connected device is told by a `list` event.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/remote/lists/{list}/entries (the `AppendMyRemoteEntry` operationId).
+	AppendMyRemoteEntryWithResponse(ctx context.Context, remoteListId RemoteListId, body AppendMyRemoteEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*AppendMyRemoteEntryResponse, error)
 
 	// ReportMyRunnerWithBodyWithResponse Tell what the bots of the caller's PC are doing.
 	//
@@ -60882,6 +62992,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/registry/grn (the `DescribeGrn` operationId).
 	DescribeGrnWithResponse(ctx context.Context, params *DescribeGrnParams, reqEditors ...RequestEditorFn) (*DescribeGrnResponse, error)
 
+	// LeaveRemoteWithBodyWithResponse Take a browser out by its signed leaving alone.
+	//
+	// For a page whose sign-in ended or is another person's. The signature is all it takes, and no session is read. garam treats the browser as signed out and gives the leaving to every device. A leaving that does not hold and one of a browser that is not listed are both 204, so the answer tells nothing. At most 10 a minute from one address, then 429.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/remote/leavings (the `LeaveRemote` operationId).
+	LeaveRemoteWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LeaveRemoteResponse, error)
+
+	// LeaveRemoteWithResponse Take a browser out by its signed leaving alone.
+	//
+	// For a page whose sign-in ended or is another person's. The signature is all it takes, and no session is read. garam treats the browser as signed out and gives the leaving to every device. A leaving that does not hold and one of a browser that is not listed are both 204, so the answer tells nothing. At most 10 a minute from one address, then 429.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/remote/leavings (the `LeaveRemote` operationId).
+	LeaveRemoteWithResponse(ctx context.Context, body LeaveRemoteJSONRequestBody, reqEditors ...RequestEditorFn) (*LeaveRemoteResponse, error)
+
 	// UploadOrderFileWithBodyWithResponse Upload a document to attach to an order. Requires a signed-in person.
 	//
 	// The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
@@ -65709,6 +67837,1020 @@ func (r UpdateMyPreferencesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateMyPreferencesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyRemoteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RemoteState
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyRemoteResponse) GetJSON200() *RemoteState {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetMyRemoteResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetMyRemoteResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetMyRemoteResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyRemoteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyRemoteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyRemoteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyRemoteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyOpenRemoteApprovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RemoteApproval
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyOpenRemoteApprovalResponse) GetJSON200() *RemoteApproval {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetMyOpenRemoteApprovalResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetMyOpenRemoteApprovalResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetMyOpenRemoteApprovalResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyOpenRemoteApprovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyOpenRemoteApprovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyOpenRemoteApprovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyOpenRemoteApprovalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type BeginMyRemoteApprovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RemoteApproval
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r BeginMyRemoteApprovalResponse) GetJSON201() *RemoteApproval {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r BeginMyRemoteApprovalResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r BeginMyRemoteApprovalResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r BeginMyRemoteApprovalResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r BeginMyRemoteApprovalResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r BeginMyRemoteApprovalResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginMyRemoteApprovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginMyRemoteApprovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginMyRemoteApprovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginMyRemoteApprovalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EndMyRemoteApprovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r EndMyRemoteApprovalResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r EndMyRemoteApprovalResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r EndMyRemoteApprovalResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r EndMyRemoteApprovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndMyRemoteApprovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndMyRemoteApprovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndMyRemoteApprovalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutMyRemoteApprovalPartResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RemoteApproval
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutMyRemoteApprovalPartResponse) GetJSON200() *RemoteApproval {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutMyRemoteApprovalPartResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutMyRemoteApprovalPartResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutMyRemoteApprovalPartResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutMyRemoteApprovalPartResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutMyRemoteApprovalPartResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PutMyRemoteApprovalPartResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutMyRemoteApprovalPartResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutMyRemoteApprovalPartResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutMyRemoteApprovalPartResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyRemoteDevicesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RemoteDevicePage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyRemoteDevicesResponse) GetJSON200() *RemoteDevicePage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyRemoteDevicesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyRemoteDevicesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMyRemoteDevicesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMyRemoteDevicesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyRemoteDevicesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyRemoteDevicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyRemoteDevicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyRemoteDevicesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutMyRemoteKeyDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutMyRemoteKeyDocumentResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutMyRemoteKeyDocumentResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutMyRemoteKeyDocumentResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutMyRemoteKeyDocumentResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutMyRemoteKeyDocumentResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PutMyRemoteKeyDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutMyRemoteKeyDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutMyRemoteKeyDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutMyRemoteKeyDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutMyRemoteLeavingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutMyRemoteLeavingResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutMyRemoteLeavingResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutMyRemoteLeavingResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutMyRemoteLeavingResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r PutMyRemoteLeavingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutMyRemoteLeavingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutMyRemoteLeavingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutMyRemoteLeavingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ClaimMyRemoteDeviceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ClaimMyRemoteDeviceResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ClaimMyRemoteDeviceResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ClaimMyRemoteDeviceResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ClaimMyRemoteDeviceResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ClaimMyRemoteDeviceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClaimMyRemoteDeviceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClaimMyRemoteDeviceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClaimMyRemoteDeviceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StreamMyRemoteDeviceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r StreamMyRemoteDeviceResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r StreamMyRemoteDeviceResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r StreamMyRemoteDeviceResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r StreamMyRemoteDeviceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StreamMyRemoteDeviceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StreamMyRemoteDeviceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StreamMyRemoteDeviceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TookMyRemoteEnvelopesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r TookMyRemoteEnvelopesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TookMyRemoteEnvelopesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TookMyRemoteEnvelopesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r TookMyRemoteEnvelopesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r TookMyRemoteEnvelopesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TookMyRemoteEnvelopesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TookMyRemoteEnvelopesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TookMyRemoteEnvelopesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SendMyRemoteEnvelopeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RemoteEnvelopeState
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SendMyRemoteEnvelopeResponse) GetJSON201() *RemoteEnvelopeState {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SendMyRemoteEnvelopeResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SendMyRemoteEnvelopeResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SendMyRemoteEnvelopeResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SendMyRemoteEnvelopeResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SendMyRemoteEnvelopeResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r SendMyRemoteEnvelopeResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r SendMyRemoteEnvelopeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendMyRemoteEnvelopeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendMyRemoteEnvelopeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendMyRemoteEnvelopeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type BeginMyRemoteListResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RemoteList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r BeginMyRemoteListResponse) GetJSON201() *RemoteList {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r BeginMyRemoteListResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r BeginMyRemoteListResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r BeginMyRemoteListResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r BeginMyRemoteListResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r BeginMyRemoteListResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginMyRemoteListResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginMyRemoteListResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginMyRemoteListResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginMyRemoteListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyRemoteEntriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RemoteEntryPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyRemoteEntriesResponse) GetJSON200() *RemoteEntryPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyRemoteEntriesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyRemoteEntriesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMyRemoteEntriesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMyRemoteEntriesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyRemoteEntriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyRemoteEntriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyRemoteEntriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyRemoteEntriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AppendMyRemoteEntryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RemoteList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AppendMyRemoteEntryResponse) GetJSON201() *RemoteList {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AppendMyRemoteEntryResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AppendMyRemoteEntryResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AppendMyRemoteEntryResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AppendMyRemoteEntryResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AppendMyRemoteEntryResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r AppendMyRemoteEntryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AppendMyRemoteEntryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AppendMyRemoteEntryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AppendMyRemoteEntryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -93919,6 +97061,61 @@ func (r DescribeGrnResponse) ContentType() string {
 	return ""
 }
 
+type LeaveRemoteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r LeaveRemoteResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r LeaveRemoteResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r LeaveRemoteResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r LeaveRemoteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LeaveRemoteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LeaveRemoteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LeaveRemoteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type UploadOrderFileResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -96304,6 +99501,388 @@ func (c *ClientWithResponses) UpdateMyPreferencesWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseUpdateMyPreferencesResponse(rsp)
+}
+
+// GetMyRemoteWithResponse Read which list the caller's devices follow.
+//
+// What a device needs before it signs anything: the `account` and the `session` it writes into its documents, and the last entry of the account's list. `list` is absent where none was begun (ADR-0447, ADR-0459). What the documents and envelopes of these routes hold is `specs/remote-devices/spec.md`.
+//
+// Every route of this tag is for the session of a person. A bot's token, a delegated one and a CLI's session are refused 403. A garam of before, and one where this is not turned on, answers 404 at each of them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/remote (the `GetMyRemote` operationId).
+func (c *ClientWithResponses) GetMyRemoteWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMyRemoteResponse, error) {
+	rsp, err := c.GetMyRemote(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyRemoteResponse(rsp)
+}
+
+// GetMyOpenRemoteApprovalWithResponse Read the approval that is open now.
+//
+// What a new device finds the approval by. Both sides ask each second while it is open. With none open it is 404 `remote.no_approval`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/remote/approvals (the `GetMyOpenRemoteApproval` operationId).
+func (c *ClientWithResponses) GetMyOpenRemoteApprovalWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMyOpenRemoteApprovalResponse, error) {
+	rsp, err := c.GetMyOpenRemoteApproval(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyOpenRemoteApprovalResponse(rsp)
+}
+
+// BeginMyRemoteApprovalWithBodyWithResponse Begin the approval of a new device.
+//
+// From the session of a listed device that is not a browser, with the ID it drew. It ends after 2 minutes and is then deleted with its parts. An account has one at a time: a new one ends the one before. garam only carries the parts, and what makes an approval hold is checked by the two devices.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/remote/approvals (the `BeginMyRemoteApproval` operationId).
+func (c *ClientWithResponses) BeginMyRemoteApprovalWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginMyRemoteApprovalResponse, error) {
+	rsp, err := c.BeginMyRemoteApprovalWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginMyRemoteApprovalResponse(rsp)
+}
+
+// BeginMyRemoteApprovalWithResponse Begin the approval of a new device.
+//
+// From the session of a listed device that is not a browser, with the ID it drew. It ends after 2 minutes and is then deleted with its parts. An account has one at a time: a new one ends the one before. garam only carries the parts, and what makes an approval hold is checked by the two devices.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/remote/approvals (the `BeginMyRemoteApproval` operationId).
+func (c *ClientWithResponses) BeginMyRemoteApprovalWithResponse(ctx context.Context, body BeginMyRemoteApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginMyRemoteApprovalResponse, error) {
+	rsp, err := c.BeginMyRemoteApproval(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginMyRemoteApprovalResponse(rsp)
+}
+
+// EndMyRemoteApprovalWithResponse End an approval.
+//
+// Either side ends it, where the person says no, a check fails or it is done. One that is over is 204 too.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/remote/approvals/{approval} (the `EndMyRemoteApproval` operationId).
+func (c *ClientWithResponses) EndMyRemoteApprovalWithResponse(ctx context.Context, remoteApprovalId RemoteApprovalId, reqEditors ...RequestEditorFn) (*EndMyRemoteApprovalResponse, error) {
+	rsp, err := c.EndMyRemoteApproval(ctx, remoteApprovalId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndMyRemoteApprovalResponse(rsp)
+}
+
+// PutMyRemoteApprovalPartWithBodyWithResponse Give one part of an approval.
+//
+// A part is given once and never changed: the same bytes again are 200, and others 409 `remote.part_given`. The `commitment` and the `proof` have a `value` and the two offers a `document`. By numbers, `listed-offer` is taken only after the `commitment`, and `new-offer` only after `listed-offer`, else 409 `remote.part_order`. An approval that is over is 409 `remote.approval_over`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/remote/approvals/{approval}/parts/{part} (the `PutMyRemoteApprovalPart` operationId).
+func (c *ClientWithResponses) PutMyRemoteApprovalPartWithBodyWithResponse(ctx context.Context, remoteApprovalId RemoteApprovalId, remoteApprovalPartName PutMyRemoteApprovalPartParamsPart, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyRemoteApprovalPartResponse, error) {
+	rsp, err := c.PutMyRemoteApprovalPartWithBody(ctx, remoteApprovalId, remoteApprovalPartName, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyRemoteApprovalPartResponse(rsp)
+}
+
+// PutMyRemoteApprovalPartWithResponse Give one part of an approval.
+//
+// A part is given once and never changed: the same bytes again are 200, and others 409 `remote.part_given`. The `commitment` and the `proof` have a `value` and the two offers a `document`. By numbers, `listed-offer` is taken only after the `commitment`, and `new-offer` only after `listed-offer`, else 409 `remote.part_order`. An approval that is over is 409 `remote.approval_over`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/remote/approvals/{approval}/parts/{part} (the `PutMyRemoteApprovalPart` operationId).
+func (c *ClientWithResponses) PutMyRemoteApprovalPartWithResponse(ctx context.Context, remoteApprovalId RemoteApprovalId, remoteApprovalPartName PutMyRemoteApprovalPartParamsPart, body PutMyRemoteApprovalPartJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyRemoteApprovalPartResponse, error) {
+	rsp, err := c.PutMyRemoteApprovalPart(ctx, remoteApprovalId, remoteApprovalPartName, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyRemoteApprovalPartResponse(rsp)
+}
+
+// ListMyRemoteDevicesWithResponse List what garam knows of each listed device.
+//
+// Beside the signed list and never in its place: whether the device is connected and since when it is not, its newest key document, and a browser's leaving once it signed out. A screen reads names, kinds and roles from the entries.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/remote/devices (the `ListMyRemoteDevices` operationId).
+func (c *ClientWithResponses) ListMyRemoteDevicesWithResponse(ctx context.Context, params *ListMyRemoteDevicesParams, reqEditors ...RequestEditorFn) (*ListMyRemoteDevicesResponse, error) {
+	rsp, err := c.ListMyRemoteDevices(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyRemoteDevicesResponse(rsp)
+}
+
+// PutMyRemoteKeyDocumentWithBodyWithResponse Publish a device's newest key document.
+//
+// From the session that claimed the device alone, else 403 `remote.other_device`. garam checks the signature. A `sequence` that is not higher than the last is 409 `remote.sequence`, and the same bytes sent again are kept as they are. Every connected device is told by a `keys` event.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/remote/devices/{device}/key-document (the `PutMyRemoteKeyDocument` operationId).
+func (c *ClientWithResponses) PutMyRemoteKeyDocumentWithBodyWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyRemoteKeyDocumentResponse, error) {
+	rsp, err := c.PutMyRemoteKeyDocumentWithBody(ctx, remoteDeviceIdPath, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyRemoteKeyDocumentResponse(rsp)
+}
+
+// PutMyRemoteKeyDocumentWithResponse Publish a device's newest key document.
+//
+// From the session that claimed the device alone, else 403 `remote.other_device`. garam checks the signature. A `sequence` that is not higher than the last is 409 `remote.sequence`, and the same bytes sent again are kept as they are. Every connected device is told by a `keys` event.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/remote/devices/{device}/key-document (the `PutMyRemoteKeyDocument` operationId).
+func (c *ClientWithResponses) PutMyRemoteKeyDocumentWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body PutMyRemoteKeyDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyRemoteKeyDocumentResponse, error) {
+	rsp, err := c.PutMyRemoteKeyDocument(ctx, remoteDeviceIdPath, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyRemoteKeyDocumentResponse(rsp)
+}
+
+// PutMyRemoteLeavingWithBodyWithResponse Leave a browser's leaving with garam.
+//
+// Signed as the browser is approved, and kept until its session signs out, here or from another screen. garam then gives it to every device by a `leaving` event and in `listMyRemoteDevices`. A device that is not a browser is refused 400 `remote.leaving`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/remote/devices/{device}/leaving (the `PutMyRemoteLeaving` operationId).
+func (c *ClientWithResponses) PutMyRemoteLeavingWithBodyWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyRemoteLeavingResponse, error) {
+	rsp, err := c.PutMyRemoteLeavingWithBody(ctx, remoteDeviceIdPath, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyRemoteLeavingResponse(rsp)
+}
+
+// PutMyRemoteLeavingWithResponse Leave a browser's leaving with garam.
+//
+// Signed as the browser is approved, and kept until its session signs out, here or from another screen. garam then gives it to every device by a `leaving` event and in `listMyRemoteDevices`. A device that is not a browser is refused 400 `remote.leaving`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/remote/devices/{device}/leaving (the `PutMyRemoteLeaving` operationId).
+func (c *ClientWithResponses) PutMyRemoteLeavingWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body PutMyRemoteLeavingJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyRemoteLeavingResponse, error) {
+	rsp, err := c.PutMyRemoteLeaving(ctx, remoteDeviceIdPath, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyRemoteLeavingResponse(rsp)
+}
+
+// ClaimMyRemoteDeviceWithBodyWithResponse Say with a signature that the caller's session is this device.
+//
+// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/remote/devices/{device}/session (the `ClaimMyRemoteDevice` operationId).
+func (c *ClientWithResponses) ClaimMyRemoteDeviceWithBodyWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ClaimMyRemoteDeviceResponse, error) {
+	rsp, err := c.ClaimMyRemoteDeviceWithBody(ctx, remoteDeviceIdPath, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClaimMyRemoteDeviceResponse(rsp)
+}
+
+// ClaimMyRemoteDeviceWithResponse Say with a signature that the caller's session is this device.
+//
+// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/remote/devices/{device}/session (the `ClaimMyRemoteDevice` operationId).
+func (c *ClientWithResponses) ClaimMyRemoteDeviceWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body ClaimMyRemoteDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*ClaimMyRemoteDeviceResponse, error) {
+	rsp, err := c.ClaimMyRemoteDevice(ctx, remoteDeviceIdPath, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClaimMyRemoteDeviceResponse(rsp)
+}
+
+// StreamMyRemoteDeviceWithResponse Follow what is sent to a device.
+//
+// A `text/event-stream` for the session that claimed the device, else 403 `remote.other_device`. It begins with one `list` event, a `RemoteList`, then has one `envelope` or `ended` event for each that waits, and then one `ready` event, a `RemoteReady`. A device takes the entries and key documents it lacks before it opens an envelope, and does what waited only after `ready`.
+//
+// From then on `envelope` is a `RemoteEnvelope` and `ended` a `RemoteEndedEnvelope`, as they come; `list` a `RemoteList` that moved; `keys` a `RemoteDeviceId` with a newer key document; `device` a `RemoteDevicePresence` that changed; and `leaving` a `RemoteSignedDocument`. An envelope of the class `live` is sent once. The others are sent again on each stream until `tookMyRemoteEnvelopes` names them.
+//
+// garam writes a comment line every 30 seconds. A caller that hears nothing for 90 opens the stream anew, after one second at first and doubling to 30, with a random part. A device has one stream: a new one ends the one before. The stream ends where the device is removed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/remote/devices/{device}/stream (the `StreamMyRemoteDevice` operationId).
+func (c *ClientWithResponses) StreamMyRemoteDeviceWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, reqEditors ...RequestEditorFn) (*StreamMyRemoteDeviceResponse, error) {
+	rsp, err := c.StreamMyRemoteDevice(ctx, remoteDeviceIdPath, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStreamMyRemoteDeviceResponse(rsp)
+}
+
+// TookMyRemoteEnvelopesWithBodyWithResponse Say which envelopes a device took, so that garam deletes them.
+//
+// Sent once what an envelope did is committed. An envelope that was replaced meanwhile has another `ciphertextHash` and stays, and one garam does not hold is passed over. From the session that claimed the device alone, else 403 `remote.other_device`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/remote/devices/{device}/taken (the `TookMyRemoteEnvelopes` operationId).
+func (c *ClientWithResponses) TookMyRemoteEnvelopesWithBodyWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TookMyRemoteEnvelopesResponse, error) {
+	rsp, err := c.TookMyRemoteEnvelopesWithBody(ctx, remoteDeviceIdPath, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTookMyRemoteEnvelopesResponse(rsp)
+}
+
+// TookMyRemoteEnvelopesWithResponse Say which envelopes a device took, so that garam deletes them.
+//
+// Sent once what an envelope did is committed. An envelope that was replaced meanwhile has another `ciphertextHash` and stays, and one garam does not hold is passed over. From the session that claimed the device alone, else 403 `remote.other_device`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/remote/devices/{device}/taken (the `TookMyRemoteEnvelopes` operationId).
+func (c *ClientWithResponses) TookMyRemoteEnvelopesWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body TookMyRemoteEnvelopesJSONRequestBody, reqEditors ...RequestEditorFn) (*TookMyRemoteEnvelopesResponse, error) {
+	rsp, err := c.TookMyRemoteEnvelopes(ctx, remoteDeviceIdPath, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTookMyRemoteEnvelopesResponse(rsp)
+}
+
+// SendMyRemoteEnvelopeWithBodyWithResponse Send an envelope to another device.
+//
+// garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
+//
+// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+//
+// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
+//
+// The answer says that garam has it, and never that the recipient does.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/remote/envelopes (the `SendMyRemoteEnvelope` operationId).
+func (c *ClientWithResponses) SendMyRemoteEnvelopeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendMyRemoteEnvelopeResponse, error) {
+	rsp, err := c.SendMyRemoteEnvelopeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendMyRemoteEnvelopeResponse(rsp)
+}
+
+// SendMyRemoteEnvelopeWithResponse Send an envelope to another device.
+//
+// garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
+//
+// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+//
+// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
+//
+// The answer says that garam has it, and never that the recipient does.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/remote/envelopes (the `SendMyRemoteEnvelope` operationId).
+func (c *ClientWithResponses) SendMyRemoteEnvelopeWithResponse(ctx context.Context, body SendMyRemoteEnvelopeJSONRequestBody, reqEditors ...RequestEditorFn) (*SendMyRemoteEnvelopeResponse, error) {
+	rsp, err := c.SendMyRemoteEnvelope(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendMyRemoteEnvelopeResponse(rsp)
+}
+
+// BeginMyRemoteListWithBodyWithResponse Begin a list of devices with its first entry.
+//
+// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/remote/lists (the `BeginMyRemoteList` operationId).
+func (c *ClientWithResponses) BeginMyRemoteListWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginMyRemoteListResponse, error) {
+	rsp, err := c.BeginMyRemoteListWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginMyRemoteListResponse(rsp)
+}
+
+// BeginMyRemoteListWithResponse Begin a list of devices with its first entry.
+//
+// The first entry adds the device that signs it. The caller's session becomes that device's. Where the account has a list already, `replaces` names its last entry and the sign-in is at most 10 minutes old, else 403 `sign_in_again`: the new list stands in its place, the devices of the old one are no longer served and what waited for them is deleted. A `replaces` that is not the last entry, or absent where there is a list, is 409 `remote.list_moved`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/remote/lists (the `BeginMyRemoteList` operationId).
+func (c *ClientWithResponses) BeginMyRemoteListWithResponse(ctx context.Context, body BeginMyRemoteListJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginMyRemoteListResponse, error) {
+	rsp, err := c.BeginMyRemoteList(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginMyRemoteListResponse(rsp)
+}
+
+// ListMyRemoteEntriesWithResponse Read the entries of the list, the first one first.
+//
+// At most 100 a page. `after` leaves out every entry up to that `sequence`, so a device asks only for what it has not taken. A list that is not the account's present one is 404 `remote.other_list`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/remote/lists/{list}/entries (the `ListMyRemoteEntries` operationId).
+func (c *ClientWithResponses) ListMyRemoteEntriesWithResponse(ctx context.Context, remoteListId RemoteListId, params *ListMyRemoteEntriesParams, reqEditors ...RequestEditorFn) (*ListMyRemoteEntriesResponse, error) {
+	rsp, err := c.ListMyRemoteEntries(ctx, remoteListId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyRemoteEntriesResponse(rsp)
+}
+
+// AppendMyRemoteEntryWithBodyWithResponse Add a signed entry to the list.
+//
+// Kept only where it names the last entry garam has and keeps the rules of the list, both of which garam checks. Otherwise nothing changes: 409 `remote.list_moved` where another came first, 400 `remote.entry` where a rule is broken. Sent again as the last entry, it answers as before.
+//
+// An entry that removes a device ends its session, stream and other tokens in the same transaction and deletes what waits for it. Every connected device is told by a `list` event.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/remote/lists/{list}/entries (the `AppendMyRemoteEntry` operationId).
+func (c *ClientWithResponses) AppendMyRemoteEntryWithBodyWithResponse(ctx context.Context, remoteListId RemoteListId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AppendMyRemoteEntryResponse, error) {
+	rsp, err := c.AppendMyRemoteEntryWithBody(ctx, remoteListId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAppendMyRemoteEntryResponse(rsp)
+}
+
+// AppendMyRemoteEntryWithResponse Add a signed entry to the list.
+//
+// Kept only where it names the last entry garam has and keeps the rules of the list, both of which garam checks. Otherwise nothing changes: 409 `remote.list_moved` where another came first, 400 `remote.entry` where a rule is broken. Sent again as the last entry, it answers as before.
+//
+// An entry that removes a device ends its session, stream and other tokens in the same transaction and deletes what waits for it. Every connected device is told by a `list` event.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/remote/lists/{list}/entries (the `AppendMyRemoteEntry` operationId).
+func (c *ClientWithResponses) AppendMyRemoteEntryWithResponse(ctx context.Context, remoteListId RemoteListId, body AppendMyRemoteEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*AppendMyRemoteEntryResponse, error) {
+	rsp, err := c.AppendMyRemoteEntry(ctx, remoteListId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAppendMyRemoteEntryResponse(rsp)
 }
 
 // ReportMyRunnerWithBodyWithResponse Tell what the bots of the caller's PC are doing.
@@ -104563,6 +108142,36 @@ func (c *ClientWithResponses) DescribeGrnWithResponse(ctx context.Context, param
 	return ParseDescribeGrnResponse(rsp)
 }
 
+// LeaveRemoteWithBodyWithResponse Take a browser out by its signed leaving alone.
+//
+// For a page whose sign-in ended or is another person's. The signature is all it takes, and no session is read. garam treats the browser as signed out and gives the leaving to every device. A leaving that does not hold and one of a browser that is not listed are both 204, so the answer tells nothing. At most 10 a minute from one address, then 429.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/remote/leavings (the `LeaveRemote` operationId).
+func (c *ClientWithResponses) LeaveRemoteWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LeaveRemoteResponse, error) {
+	rsp, err := c.LeaveRemoteWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLeaveRemoteResponse(rsp)
+}
+
+// LeaveRemoteWithResponse Take a browser out by its signed leaving alone.
+//
+// For a page whose sign-in ended or is another person's. The signature is all it takes, and no session is read. garam treats the browser as signed out and gives the leaving to every device. A leaving that does not hold and one of a browser that is not listed are both 204, so the answer tells nothing. At most 10 a minute from one address, then 429.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/remote/leavings (the `LeaveRemote` operationId).
+func (c *ClientWithResponses) LeaveRemoteWithResponse(ctx context.Context, body LeaveRemoteJSONRequestBody, reqEditors ...RequestEditorFn) (*LeaveRemoteResponse, error) {
+	rsp, err := c.LeaveRemote(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLeaveRemoteResponse(rsp)
+}
+
 // UploadOrderFileWithBodyWithResponse Upload a document to attach to an order. Requires a signed-in person.
 //
 // The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
@@ -108540,6 +112149,810 @@ func ParseUpdateMyPreferencesResponse(rsp *http.Response) (*UpdateMyPreferencesR
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyRemoteResponse parses an HTTP response from a GetMyRemoteWithResponse call
+func ParseGetMyRemoteResponse(rsp *http.Response) (*GetMyRemoteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyRemoteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RemoteState
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyOpenRemoteApprovalResponse parses an HTTP response from a GetMyOpenRemoteApprovalWithResponse call
+func ParseGetMyOpenRemoteApprovalResponse(rsp *http.Response) (*GetMyOpenRemoteApprovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyOpenRemoteApprovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RemoteApproval
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseBeginMyRemoteApprovalResponse parses an HTTP response from a BeginMyRemoteApprovalWithResponse call
+func ParseBeginMyRemoteApprovalResponse(rsp *http.Response) (*BeginMyRemoteApprovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginMyRemoteApprovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RemoteApproval
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndMyRemoteApprovalResponse parses an HTTP response from a EndMyRemoteApprovalWithResponse call
+func ParseEndMyRemoteApprovalResponse(rsp *http.Response) (*EndMyRemoteApprovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndMyRemoteApprovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutMyRemoteApprovalPartResponse parses an HTTP response from a PutMyRemoteApprovalPartWithResponse call
+func ParsePutMyRemoteApprovalPartResponse(rsp *http.Response) (*PutMyRemoteApprovalPartResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutMyRemoteApprovalPartResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RemoteApproval
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyRemoteDevicesResponse parses an HTTP response from a ListMyRemoteDevicesWithResponse call
+func ParseListMyRemoteDevicesResponse(rsp *http.Response) (*ListMyRemoteDevicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyRemoteDevicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RemoteDevicePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutMyRemoteKeyDocumentResponse parses an HTTP response from a PutMyRemoteKeyDocumentWithResponse call
+func ParsePutMyRemoteKeyDocumentResponse(rsp *http.Response) (*PutMyRemoteKeyDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutMyRemoteKeyDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutMyRemoteLeavingResponse parses an HTTP response from a PutMyRemoteLeavingWithResponse call
+func ParsePutMyRemoteLeavingResponse(rsp *http.Response) (*PutMyRemoteLeavingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutMyRemoteLeavingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseClaimMyRemoteDeviceResponse parses an HTTP response from a ClaimMyRemoteDeviceWithResponse call
+func ParseClaimMyRemoteDeviceResponse(rsp *http.Response) (*ClaimMyRemoteDeviceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClaimMyRemoteDeviceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStreamMyRemoteDeviceResponse parses an HTTP response from a StreamMyRemoteDeviceWithResponse call
+func ParseStreamMyRemoteDeviceResponse(rsp *http.Response) (*StreamMyRemoteDeviceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StreamMyRemoteDeviceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTookMyRemoteEnvelopesResponse parses an HTTP response from a TookMyRemoteEnvelopesWithResponse call
+func ParseTookMyRemoteEnvelopesResponse(rsp *http.Response) (*TookMyRemoteEnvelopesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TookMyRemoteEnvelopesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendMyRemoteEnvelopeResponse parses an HTTP response from a SendMyRemoteEnvelopeWithResponse call
+func ParseSendMyRemoteEnvelopeResponse(rsp *http.Response) (*SendMyRemoteEnvelopeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendMyRemoteEnvelopeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RemoteEnvelopeState
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseBeginMyRemoteListResponse parses an HTTP response from a BeginMyRemoteListWithResponse call
+func ParseBeginMyRemoteListResponse(rsp *http.Response) (*BeginMyRemoteListResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginMyRemoteListResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RemoteList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyRemoteEntriesResponse parses an HTTP response from a ListMyRemoteEntriesWithResponse call
+func ParseListMyRemoteEntriesResponse(rsp *http.Response) (*ListMyRemoteEntriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyRemoteEntriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RemoteEntryPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAppendMyRemoteEntryResponse parses an HTTP response from a AppendMyRemoteEntryWithResponse call
+func ParseAppendMyRemoteEntryResponse(rsp *http.Response) (*AppendMyRemoteEntryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AppendMyRemoteEntryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RemoteList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	}
 
@@ -131422,6 +135835,49 @@ func ParseDescribeGrnResponse(rsp *http.Response) (*DescribeGrnResponse, error) 
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLeaveRemoteResponse parses an HTTP response from a LeaveRemoteWithResponse call
+func ParseLeaveRemoteResponse(rsp *http.Response) (*LeaveRemoteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LeaveRemoteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	}
 

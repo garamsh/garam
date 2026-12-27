@@ -342,6 +342,8 @@ export const ko: Record<Word, string> = {
   "error.skill.tooBig": "스킬로 쓰기에는 파일이 너무 큽니다.",
   "error.skill.fileKind": ".md 또는 .txt 파일을 고르세요.",
   "error.skill.fileRead": "파일을 읽지 못했습니다.",
+  "error.unreached.garam": "garam.sh에 닿지 못했습니다.",
+  "error.unreached": "서버에 닿지 못했습니다.",
   "error.internal":
     "앱에 내부 오류가 발생했습니다. 앱을 다시 시작한 뒤 다시 시도하세요.",
   ...chatKo,

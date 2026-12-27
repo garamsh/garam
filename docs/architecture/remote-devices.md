@@ -7,7 +7,8 @@ the phone app and from a browser they approved.
 [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
 and, for the browser and for bots without isolation,
 [ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md).
-Today the bots of a PC are talked to in the app on that PC.
+Today the bots of a PC are talked to in the app on that PC. How the
+phone app itself is built is [mobile-app.md](./mobile-app.md).
 
 ## Current decisions
 
@@ -28,6 +29,10 @@ Today the bots of a PC are talked to in the app on that PC.
 - **What passes is sealed from device to device** with HPKE and signed
   by the sender. garam carries it and sees who, when and how much, and
   no word. Every device calls garam, and garam calls none.
+- **The bytes are in [`specs/remote-devices/`](../../specs/remote-devices/spec.md)**
+  ([ADR-0459](./adr/0459-what-an-owners-devices-exchange-is-fixed-in-a-public-spec-as-one-form-of-json-that-gives-the-same-bytes-in-every-language.md)):
+  the list, the approval, the envelope and its three classes, every word
+  with its schema, and the limits. That spec rules over the code.
 - **Words for a PC that is off wait at garam, sealed, for 7 days.** They
   are the owner's chat and start their turn once the PC has read all
   that waited.

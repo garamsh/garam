@@ -1,0 +1,77 @@
+{
+  "account": "grn:example/iam/user/1000",
+  "entries": [
+    {
+      "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOnsiYXBwcm92YWxLZXkiOnsiYWxnIjoicDI1NiIsImtleSI6IkJFazlobl9VZkcwQ19CRzRfaklKUmZFNVN1MnNWUTg5N05nXy1zNUM0Qmp5QjNuTDVFa3F5aHhFUFRVaC1nck1VRVlpSDVheHdRYlZ6V01pUXlNYmVxVSJ9LCJpZGVudGl0eUtleSI6IkJKQVRUQUhrUTZzWVJNanpvYUFkbGVWUThUamVhTVJrQ2JQYXZ6dE9DbnhsZlU5WnRoSUF4dDdURk54b2x1bXFBWDdKU0tCeU4xbmhhS2M4eHI3NVZ0SSIsImtleURvY3VtZW50Ijp7ImRvY3VtZW50IjoiZXlKaFkyTnZkVzUwSWpvaVozSnVPbVY0WVcxd2JHVXZhV0Z0TDNWelpYSXZNVEF3TUNJc0ltRjBJam94T0RBd01EQXdNREF3TURBd0xDSmtaWFpwWTJVaU9pSnZkRmgwWTB4blNtZFpiM2syTkRSbVRIbDNaVU5NTUZjNU1rbFlNQzEzUzB0WGVUUTNjalF3YmxWbklpd2lhMlY1Y3lJNlczc2lhMlY1SWpvaWR6TnNRa1ZuZGxkNGVUZHRNVXhVYVd0MWNGQndMVEkyVmtac1IyWTNOVUZNU0VKMmFEVTVhbFZZTUNJc0ltNTFiV0psY2lJNk1Td2ljM1ZwZEdWeklqcGJNU3d5WFgxZExDSnpaWEYxWlc1alpTSTZNU3dpZGlJNk1YMCIsInNpZ25hdHVyZSI6IktjQmlaWUROdDhtYW43WFcxdHcwOFIxclRUUFdHSV9Tek1OUm8wSnNqVU1UNmppNG8ySDVFd0dWVDV4cEFXWWNzS2ZSeERmaW1jNDhxRGZub2dBLXJRIn0sImtpbmQiOiJwYyIsIm5hbWUiOiJTdHVkaW8gUEMiLCJyb2xlIjoiYm90aCIsInN1aXRlcyI6WzEsMl19LCJvcCI6ImFkZCIsInNlcXVlbmNlIjoxLCJzaWduZXIiOiJvdFh0Y0xnSmdZb3k2NDRmTHl3ZUNMMFc5MklYMC13S0tXeTQ3cjQwblVnIiwidiI6MX0",
+      "signature": "eeXt9LTBphvwUzTcBilnxm-TN7TsF-0DHv7NFgoA8gsSBxkMCo0RZ0uPnkxEDRYDXLdgJZNqNvaaPWCBzBKxtg"
+    },
+    {
+      "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOnsiYXBwcm92YWxLZXkiOnsiYWxnIjoid2ViYXV0aG4tZXMyNTYiLCJjcmVkZW50aWFsIjoiWTNKbFpHVnVkR2xoYkNBeCIsImtleSI6Ik1Ga3dFd1lIS29aSXpqMENBUVlJS29aSXpqMERBUWNEUWdBRUVIRG5EaGxYNUt1QlVxNzh1Q2dna0JtcEhmV2V0bmlScDdSVGtZZzZBOFd0aUwxb0VPS0tjVXJ3NUcyVVpZZmtHeUNEWmluMHIzYW9LV1NwTmUxbThBIiwib3JpZ2luIjoiaHR0cHM6Ly9jaGF0LmV4YW1wbGUub3JnIiwicnBJZCI6ImNoYXQuZXhhbXBsZS5vcmcifSwiaWRlbnRpdHlLZXkiOiJCTVQ2eVdrWnc3OEFhVWhCTnViWEJZMXRQdVN2cHd1SlEyQWhkMHFGbllNckFYSENydmF4YjVibjVzaThQWng4dzV2LTd0UnVXU3F0VTBpb2gxOUlrZnMiLCJrZXlEb2N1bWVudCI6eyJkb2N1bWVudCI6ImV5SmhZMk52ZFc1MElqb2laM0p1T21WNFlXMXdiR1V2YVdGdEwzVnpaWEl2TVRBd01DSXNJbUYwSWpveE9EQXdNREF3TURBd01EQXdMQ0prWlhacFkyVWlPaUpzYW5CV2RWWlhZbVZ3UkU5cVgzaFRhRVZ4TFUxbFVFOVpOVGx0TVZVelZtOUNNWGRCTVhkeFptUlJJaXdpYTJWNWN5STZXM3NpYTJWNUlqb2lWMTlYV1cxZmMyVlRSREpZTkdONE5WOW1aMHA1Y0d4bGFFOXJjR28xVEhOb1dqWlNWSHBXU2t0cWN5SXNJbTUxYldKbGNpSTZNU3dpYzNWcGRHVnpJanBiTWwxOVhTd2ljMlZ4ZFdWdVkyVWlPakVzSW5ZaU9qRjkiLCJzaWduYXR1cmUiOiJlUlQzS280LVRiSVFtVkk0MXl0LWlpM2RGNm9zRU5BOHpZQjhwWWV3OTBkel9kQUJVbHNjWWpWWjRlRnd3bkc4V2lPdGM2ZFJYRTUtbnhYemZyeGV2QSJ9LCJraW5kIjoiYnJvd3NlciIsIm5hbWUiOiJCcm93c2VyIiwicm9sZSI6InZpZXdlciIsInN1aXRlcyI6WzJdfSwib3AiOiJhZGQiLCJwcmV2aW91cyI6InJhbWRoS0tOdGVwMl9Va0NvSkZscjJCSDBmUUJ4NE0wTkd4Sno0OEh6MVUiLCJzZXF1ZW5jZSI6Miwic2lnbmVyIjoib3RYdGNMZ0pnWW95NjQ0Zkx5d2VDTDBXOTJJWDAtd0tLV3k0N3I0MG5VZyIsInYiOjF9",
+      "signature": "HrO5kEz2WOQbd-ugftZ0i3SK6KO0o998Ir4w-_4xW1hYRQvPY4r1nAYkZC26cfHci3YZ9bmxRB6D6kyuWswWvg"
+    }
+  ],
+  "cases": [
+    {
+      "name": "this session",
+      "session": "session-1",
+      "claim": {
+        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJvdFh0Y0xnSmdZb3k2NDRmTHl3ZUNMMFc5MklYMC13S0tXeTQ3cjQwblVnIiwic2Vzc2lvbiI6InNlc3Npb24tMSIsInYiOjF9",
+        "signature": "KruYKjsBOH-7LHhxW4UJZRVpKjVzd3WtT6l5BvD0QdQmcy4_ga65bOM_kAuQPDtZ2vOY8rkXJUBta306kyhzcA"
+      }
+    },
+    {
+      "name": "another session",
+      "session": "session-2",
+      "claim": {
+        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJvdFh0Y0xnSmdZb3k2NDRmTHl3ZUNMMFc5MklYMC13S0tXeTQ3cjQwblVnIiwic2Vzc2lvbiI6InNlc3Npb24tMSIsInYiOjF9",
+        "signature": "KruYKjsBOH-7LHhxW4UJZRVpKjVzd3WtT6l5BvD0QdQmcy4_ga65bOM_kAuQPDtZ2vOY8rkXJUBta306kyhzcA"
+      },
+      "refused": "claim"
+    },
+    {
+      "name": "another form",
+      "session": "session-1",
+      "claim": {
+        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJvdFh0Y0xnSmdZb3k2NDRmTHl3ZUNMMFc5MklYMC13S0tXeTQ3cjQwblVnIiwic2Vzc2lvbiI6InNlc3Npb24tMSIsInYiOjEsIngiOjF9",
+        "signature": "osHly24vijFkbRW8IQilDNbXie3OBhfMXkd-w3qcL2sHq-AQOY1VQgQwQp_t3HqFHTX63BCJfulzDCrgUtCEqg"
+      },
+      "refused": "form"
+    },
+    {
+      "name": "another key",
+      "session": "session-1",
+      "claim": {
+        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJvdFh0Y0xnSmdZb3k2NDRmTHl3ZUNMMFc5MklYMC13S0tXeTQ3cjQwblVnIiwic2Vzc2lvbiI6InNlc3Npb24tMSIsInYiOjF9",
+        "signature": "LCTkOIF4EkNJIcwoC0lhSBStueUb_4rj_gMOmKXav1SgT-0f-Wl1qhrmo6uyGlvNugW9mOC7sJSdNNmHBr5UmA"
+      },
+      "refused": "signature"
+    },
+    {
+      "name": "another purpose",
+      "session": "session-1",
+      "claim": {
+        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJvdFh0Y0xnSmdZb3k2NDRmTHl3ZUNMMFc5MklYMC13S0tXeTQ3cjQwblVnIiwic2Vzc2lvbiI6InNlc3Npb24tMSIsInYiOjF9",
+        "signature": "44-OirJNUymN3HR-0PdhDGdbQxh32bxobhYFxP-bnfo99uRhyW1c3nTae3sXNXUBECVBzTDQXLrjMoIag6FRIA"
+      },
+      "refused": "signature"
+    },
+    {
+      "name": "another account",
+      "session": "session-1",
+      "claim": {
+        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMSIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJvdFh0Y0xnSmdZb3k2NDRmTHl3ZUNMMFc5MklYMC13S0tXeTQ3cjQwblVnIiwic2Vzc2lvbiI6InNlc3Npb24tMSIsInYiOjF9",
+        "signature": "5R368Q35AzzuRrBaYoo_uqEGNGBQH0JrKXeYXVBw1Da7NUPpHuN9pqdpHPMw1bE7Ltc6313-0X3dj1xo4dX4vg"
+      },
+      "refused": "account"
+    },
+    {
+      "name": "a device that is not listed",
+      "session": "session-1",
+      "claim": {
+        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIxS00tb3VUNWtFMVVaT3VwVVd6eWdZSmJvTkVMT2wzbXlZejRjejBJcFAwIiwic2Vzc2lvbiI6InNlc3Npb24tMSIsInYiOjF9",
+        "signature": "OIswfcmBNDfhGQlrILLJkgwSwt1aKA7mQrCSO59jA02QTVY3g7Hm6OfHlNAseeIi53yV_EPElpqWmB-HtDn3dQ"
+      },
+      "refused": "device_unknown"
+    }
+  ]
+}

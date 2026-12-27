@@ -1,0 +1,180 @@
+package sqlite
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strconv"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+)
+
+// Changes answers the changes after the number after, at most limit, in
+// the order of their numbers.
+func (r *Repository) Changes(ctx context.Context, after int64, limit int) (message.ChangePage, error) {
+	return r.changes(ctx, limit, "number > ?", after)
+}
+
+// ChatChanges is Changes of the chat between a and b alone.
+func (r *Repository) ChatChanges(ctx context.Context, a, b string, after int64, limit int) (message.ChangePage, error) {
+	return r.changes(ctx, limit, "side_a = min(?1, ?2) AND side_b = max(?1, ?2) AND number > ?3", a, b, after)
+}
+
+// changes answers the first limit changes where holds.
+func (r *Repository) changes(ctx context.Context, limit int, where string, args ...any) (page message.ChangePage, err error) {
+	// One more than a page tells whether there are more.
+	page.Changes, err = r.numbered(ctx, limit+1, where, args...)
+	if err != nil {
+		return message.ChangePage{}, fmt.Errorf("read the changes: %w", err)
+	}
+	if len(page.Changes) > limit {
+		page.Changes, page.More = page.Changes[:limit], true
+	}
+	if err := r.fill(ctx, page.Changes); err != nil {
+		return message.ChangePage{}, fmt.Errorf("read the changes: %w", err)
+	}
+	return page, nil
+}
+
+// numbered answers the changes where holds without their things. Its
+// rows are closed before the things are read: the database has one
+// connection.
+func (r *Repository) numbered(ctx context.Context, limit int, where string, args ...any) (all []message.Change, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT number, kind, item, gone, side_a, side_b FROM changes WHERE "+where+
+			" ORDER BY number LIMIT "+strconv.Itoa(limit), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var c message.Change
+		if err := rows.Scan(&c.Number, &c.Kind, &c.ID, &c.Gone, &c.Sides[0], &c.Sides[1]); err != nil {
+			return nil, err
+		}
+		all = append(all, c)
+	}
+	return all, rows.Err()
+}
+
+// fill gives each change its thing as it now stands. A thing deleted
+// since its number was read is gone, and its own change comes later.
+func (r *Repository) fill(ctx context.Context, changes []message.Change) error {
+	ids := map[message.ChangeKind][]string{}
+	for _, c := range changes {
+		if !c.Gone {
+			ids[c.Kind] = append(ids[c.Kind], c.ID)
+		}
+	}
+	messages, err := r.placed(ctx, "m.id IN (SELECT value FROM json_each(?1))", list(ids[message.ChangeMessage]))
+	if err != nil {
+		return err
+	}
+	works, err := r.works(ctx, "t.message IN (SELECT value FROM json_each(?))", list(ids[message.ChangeWork]))
+	if err != nil {
+		return err
+	}
+	settings, err := r.chatSettings(ctx)
+	if err != nil {
+		return err
+	}
+	entryOf := map[string]*message.PlacedEntry{}
+	for i := range messages {
+		entryOf[messages[i].ID] = &messages[i]
+	}
+	workOf := map[string]*message.Work{}
+	for i := range works {
+		workOf[works[i].Message] = &works[i]
+	}
+	for i := range changes {
+		c := &changes[i]
+		if c.Gone {
+			continue
+		}
+		switch c.Kind {
+		case message.ChangeMessage:
+			c.Message = entryOf[c.ID]
+			c.Gone = c.Message == nil
+		case message.ChangeWork:
+			c.Work = workOf[c.ID]
+			c.Gone = c.Work == nil
+		case message.ChangeChat:
+			// Dropped settings are settings of none.
+			kept := settings[c.ID]
+			c.Chat = &message.ChatSettings{Name: kept.Name, Archived: kept.Archived}
+		}
+	}
+	return nil
+}
+
+// History answers the latest message.HistoryPageSize messages of the
+// chat between a and b that stand before before, or the latest ones for
+// a before of zero.
+func (r *Repository) History(ctx context.Context, a, b string, before int64) (page message.HistoryPage, err error) {
+	// Read first, so that what changes while the page is read is asked
+	// for again and not passed over.
+	if err := r.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(number), 0) FROM changes").Scan(&page.Number); err != nil {
+		return message.HistoryPage{}, fmt.Errorf("read the chat's history: %w", err)
+	}
+	// One more than a page tells whether there are older ones.
+	page.Entries, err = r.placed(ctx,
+		"m.seq IN (SELECT seq FROM messages WHERE "+inChat+" AND state = 'sent' AND (?3 = 0 OR seq < ?3) "+
+			"ORDER BY seq DESC LIMIT ?4)",
+		a, b, before, message.HistoryPageSize+1)
+	if err != nil {
+		return message.HistoryPage{}, fmt.Errorf("read the chat's history: %w", err)
+	}
+	if len(page.Entries) > message.HistoryPageSize {
+		page.Entries = page.Entries[1:]
+		page.Older = page.Entries[0].Place
+	}
+	return page, nil
+}
+
+// placed answers the entries of chats where holds, oldest first, as
+// Conversation shows each.
+func (r *Repository) placed(ctx context.Context, where string, args ...any) (all []message.PlacedEntry, err error) {
+	all, err = r.entries(ctx, where, args...)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(all))
+	for i := range all {
+		ids[i] = all[i].ID
+	}
+	files, err := r.filesOf(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range all {
+		all[i].Files = files[all[i].ID]
+	}
+	return all, nil
+}
+
+func (r *Repository) entries(ctx context.Context, where string, args ...any) (all []message.PlacedEntry, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT "+columns+", "+entryColumns+", m.seq, m.read FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
+			"WHERE (m.kind = 'chat' OR m.result = 1) AND m.state = 'sent' AND "+where+" ORDER BY m.seq", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var e message.PlacedEntry
+		if err := scan(rows, &e.Message, &e.Task, &e.Reason, &e.MovedTo, &e.Restarted, &e.Forgot,
+			&e.Place, &e.Read); err != nil {
+			return nil, err
+		}
+		all = append(all, e)
+	}
+	return all, rows.Err()
+}
+
+// list is ids as json_each reads them.
+func list(ids []string) string {
+	// Strings and a nil slice always marshal; json_each of null is empty.
+	encoded, _ := json.Marshal(ids)
+	return string(encoded)
+}

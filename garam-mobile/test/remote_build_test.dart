@@ -10,18 +10,26 @@ void main() {
     expect(remoteBuilt, isFalse);
   });
 
-  test('forgetting the phone destroys its keys and the list', () async {
-    FlutterSecureStorage.setMockInitialValues({'devices': '{}'});
-    final asked = <String>[];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(PhoneKeys.channel, (call) async {
-          asked.add(call.method);
-          return null;
-        });
+  test(
+    'forgetting the phone destroys its keys, the list and what it kept',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'devices': '{}',
+        'peer.aa': '{}',
+        'peer.bb': '{}',
+        'session': 'kept',
+      });
+      final asked = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(PhoneKeys.channel, (call) async {
+            asked.add(call.method);
+            return null;
+          });
 
-    await forgetPhone();
+      await forgetPhone();
 
-    expect(asked, ['destroy']);
-    expect(await const FlutterSecureStorage().read(key: 'devices'), isNull);
-  });
+      expect(asked, ['destroy']);
+      expect(await const FlutterSecureStorage().readAll(), {'session': 'kept'});
+    },
+  );
 }

@@ -199,6 +199,15 @@ so on each screen.
   `garam-mobile/device/` runs them on Android 11 and 13 emulators and in
   an iPhone simulator. A simulator has no Secure Enclave and asks for
   nobody, so that the iPhone asks is seen on a phone alone.
+- **What the phone and a PC tell each other goes in envelopes**
+  (`lib/host/link/`, `specs/remote-devices`). For each PC the phone keeps,
+  in the Keychain or the Keystore's storage, the numbers it took and gave
+  and the words it has yet to hand over. A word the phone writes is stored
+  before it is sent and sent oldest first until it expires; what it says
+  to a PC that is there is not stored. An envelope refused because the
+  phone is locked is left to be opened again. Forgetting the phone deletes
+  what was kept. Nothing carries the envelopes yet, the phone does not
+  replace its own keys, and no screen reads the lists the PC confirms.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from

@@ -409,7 +409,7 @@ Responsibility documents:
   and the web console both draw: one drawing in `lib/design`, a port and
   words from each app, and which screens are shared; built in part
 - [remote-devices.md](./remote-devices.md) — how an owner talks with
-  the bots of their PC from another PC and a phone: the devices, what
+  the bots of their PC from another PC, a phone and a browser: the devices, what
   they seal for each other and what garam carries; not yet built
 
 ADRs:
@@ -3004,7 +3004,7 @@ ADRs:
   read and more only by its owner's press, and stops when it is let go;
   one press is one run; a personal bot belongs to one PC; supersedes
   0362, 0365, 0373 and 0377 in part; accepted, not built, superseded in
-  part by 0417
+  part by 0417 and 0457
 - [0399](./adr/0399-after-launch-a-release-is-v0-1-n-only-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)
   — a release is `v0.1.N`, before it `v0.1.N-dev.M` or `v0.1.N-rc.M`,
   and every other tag is refused; only the highest `v0.1.N` is latest;
@@ -3226,7 +3226,7 @@ ADRs:
   the phone app; the devices sign their own list, seal every word for
   each other and garam carries it unread; the phone's Home is a view of
   the PC's Inbox and states; supersedes 0417 in part (decision
-  10); accepted, not built
+  10); superseded in part by 0457; accepted, not built
 - [0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
   — on a PC, a name a bot's HTTP secret or service goes to is reached at
   a public address or at one inside a network that the owner confirmed
@@ -3250,7 +3250,7 @@ ADRs:
   and only bots the owner chose may ask it; no bot in an organization
   runs so, and no seat's bot beside one unless its organization allowed
   that PC; developer mode goes; supersedes 0220 decision 4, amends 0351,
-  0393, 0394 and 0450; accepted, not built
+  0393, 0394 and 0450; superseded in part by 0457; accepted, not built
 - [0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)
   — a sandboxed bot has logins of its own, never a copy of the owner's,
   and reaches a private network by passages: one name in the sandbox and
@@ -3276,3 +3276,10 @@ ADRs:
 - [0456](./adr/0456-the-desktop-pages-files-are-in-folders-by-subject-one-level-deep.md)
   — the desktop page's files are in folders by subject, one level
   deep; accepted
+- [0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)
+  — a browser approved from a phone or a PC in use talks with the bots
+  of a PC that allows it, from an origin of its own, until 30 days
+  without use; its page comes from garam's server and the screens say
+  that it protects less than the app; a bot without isolation is told to
+  no other device and not to garam; the phone's app lock is on from the
+  start; supersedes 0398, 0447 and 0451 in part; accepted, not built

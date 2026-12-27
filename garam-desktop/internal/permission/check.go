@@ -106,8 +106,9 @@ func (s *service) check(
 // send applies the rules of decision 12 to a chat, a mail or a wake, in
 // their order: the first that matches decides. A chat is between a
 // person and a bot and bots message each other, so a bot's chat or wake
-// to a bot is denied and its mail to one is the owner's grant alone:
-// sharing the PC allows nothing (ADR-0321).
+// to a bot is denied. Its letter to another bot of the owner's on this
+// PC goes with no allow (ADR-0453), and what else it sends one is the
+// owner's grant alone.
 func (s *service) send(
 	ctx context.Context, from participant.Participant, action Action, to participant.Participant, about About,
 ) (Answer, error) {
@@ -142,6 +143,13 @@ func (s *service) send(
 	if from.Kind == participant.KindBot && to.Kind == participant.KindBot {
 		if action != ActionMailSend {
 			return AnswerDeny, nil
+		}
+		free, err := s.letterGoes(ctx, from.ID, to.ID, about)
+		if err != nil {
+			return "", err
+		}
+		if free {
+			return AnswerAllow, nil
 		}
 		return s.granted(ctx, Grant{Principal: from.ID, Action: action, Resource: to.ID})
 	}

@@ -22042,6 +22042,17 @@ components:
             With neither, what it says is not known from the list. A
             role link has none.
           $ref: '#/components/schemas/IamPolicyChoices'
+        documentRule:
+          description: >-
+            What a sharing setting's rule says, for one that `choices`
+            cannot say (garam-server ADR-0427): a share of one page
+            alone, a page shared only to those listed, and a bot's home.
+            It is answered only where the rule's name and text are
+            exactly what the platform writes for that setting, and to
+            whoever is answered the rule's text. It is for reading: the
+            rule is still written as code, and nothing sends it back.
+            `listIamPolicies` answers it.
+          $ref: '#/components/schemas/IamPolicyDocumentRule'
         resource:
           type: string
           description: >-
@@ -22075,6 +22086,37 @@ components:
             refused every change a person asks for: a new version, an
             activation, a deactivation, a rollback, a rename and a
             deletion.
+    IamPolicyDocumentRule:
+      type: object
+      required: [kind, principals, actions]
+      properties:
+        kind:
+          type: string
+          description: >-
+            `page-share` permits the principals the actions on the page
+            `resource` names and not on what is under it. `listed-only`
+            forbids, on the page and what is under it, whatever the
+            page's list does not give: it falls on everyone who is not
+            listed, and on those listed beyond their role. `bot-home`
+            forbids the actions on the page and what is under it to
+            everyone but the principals. More values may be added: a
+            client reads a value it does not know as no `documentRule`.
+        principals:
+          type: array
+          items:
+            type: string
+          description: >-
+            GRNs. For `page-share` the user, bot or team the page is
+            shared with, for `bot-home` the bot and, where a member
+            registered it, that member. Empty for `listed-only`, whose
+            rule names no one it falls on.
+        actions:
+          type: array
+          items:
+            type: string
+          description: >-
+            The actions permitted or forbidden, by the names the policy
+            gives them (`document.read`), not words for a screen.
     IamPolicyRename:
       type: object
       required: [name]

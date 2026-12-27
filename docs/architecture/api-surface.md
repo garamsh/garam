@@ -177,7 +177,9 @@ out that a session of an account so asked for reaches
 and take one off, for a session signed in within ten minutes. A
 provider's sign-in that makes no account at once is to be held for its
 browser, and `/v1/auth/held` reads it and makes the account with no
-credential but the cookie that names it
+credential but the cookie that names it. `/v1/auth/apple/notifications`
+is to take Apple's notices of a person's Apple Account with no
+credential but Apple's signature on them
 ([ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)).
 An account is to be made only for a person who confirmed they are of the
 age it takes: a password registration, a code with a name and a

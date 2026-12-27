@@ -48,6 +48,8 @@ type hub struct {
 	pressed []remote.Press
 	// onAnswer is what Answer answers, before it looks at the card.
 	onAnswer func(remote.Press) error
+	// refuseWaiting is what Waiting answers.
+	refuseWaiting error
 	// onWrite is what Write answers for certain words.
 	onWrite func(remote.Words) error
 }
@@ -134,7 +136,7 @@ func (h *hub) Waiting(context.Context) ([]remote.Waiting, error) {
 			all = append(all, one)
 		}
 	}
-	return all, nil
+	return all, h.refuseWaiting
 }
 
 func (h *hub) Cards(_ context.Context, bot string) ([]remote.Waiting, error) {
@@ -143,13 +145,16 @@ func (h *hub) Cards(_ context.Context, bot string) ([]remote.Waiting, error) {
 	return slices.DeleteFunc(slices.Clone(h.cards), func(c remote.Waiting) bool { return c.Bot != bot }), h.refuse
 }
 
-func (h *hub) Answer(_ context.Context, press remote.Press) error {
+func (h *hub) Answer(ctx context.Context, press remote.Press) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.onAnswer != nil {
 		if err := h.onAnswer(press); err != nil {
 			return err
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	at := slices.IndexFunc(h.cards, func(c remote.Waiting) bool { return c.Key == press.Card && c.Bot == press.Bot })
 	if h.cards[at].State != "" || h.cards[at].Digest != press.Digest {
@@ -273,7 +278,12 @@ func view(t *testing.T, g *garam, a *pc, kind format.Kind) *viewer {
 
 func viewAs(t *testing.T, g *garam, a *pc, kind format.Kind, role format.Role) *viewer {
 	t.Helper()
-	v := &viewer{other: newOtherAs(t, kind, "My "+string(kind), role), t: t, g: g, host: a, numbers: map[format.Class]int64{}, marks: &format.Numbers{}}
+	return viewOf(t, g, a, newOtherAs(t, kind, "My "+string(kind), role))
+}
+
+func viewOf(t *testing.T, g *garam, a *pc, o other) *viewer {
+	t.Helper()
+	v := &viewer{other: o, t: t, g: g, host: a, numbers: map[format.Class]int64{}, marks: &format.Numbers{}}
 	v.add(t, a)
 	return v
 }
@@ -1187,6 +1197,6 @@ func TestHub_IsReachedThroughWhatIsShownAlone(t *testing.T) {
 	}
 	assert.Equal(t, map[string]int{
 		"serve": 2, "conversations": 1, "changes": 1, "messages": 1, "write": 1, "markRead": 1, "forgetSaid": 1,
-		"entries": 1, "card": 1, "answer": 1,
+		"entries": 1, "waits": 1, "card": 1, "answer": 1,
 	}, in)
 }

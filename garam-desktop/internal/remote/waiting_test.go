@@ -108,3 +108,51 @@ func TestView_BoundsWhatWaits(t *testing.T) {
 		assert.False(t, seen.Entries[1].Here)
 	})
 }
+
+// What waits and is no card is of the time in which it was made too: what
+// a bot made before remote use, or without isolation, stays here.
+func TestView_TellsNothingThatWasMadeWithoutIsolation(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		made := func(what string) {
+			a.hub.set(func() { a.hub.waiting = append(a.hub.waiting, waits(what, "mira", what)) })
+		}
+		made("before remote use")
+		later(time.Minute)
+		a.turnOn(t)
+		v := view(t, g, a, format.KindPhone)
+		v.views()
+		made("isolated")
+		later(time.Minute)
+		v.views()
+		later(time.Minute)
+		made("HIDDENMARK")
+		later(time.Minute)
+		a.hub.rerun("second", time.Now())
+		made("isolated again")
+		// Its words are of two bots, and of times of their own.
+		var at []time.Time
+		for _, one := range a.hub.waiting {
+			at = append(at, one.At)
+		}
+		a.hub.set(func() {
+			for name, title := range map[string]time.Time{"task of both": at[1], "task asked for in between": at[2]} {
+				task := waits(name, "mira", name)
+				task.Made = []remote.Made{{Bot: "noah", At: title}, {Bot: "mira", At: at[3]}}
+				a.hub.waiting = append(a.hub.waiting, task)
+			}
+			last := waits("task of nobody here", "mira", "task of nobody here")
+			last.Made = []remote.Made{{Bot: "gone", At: at[3]}}
+			a.hub.waiting = append(a.hub.waiting, last)
+		})
+		later(time.Minute)
+		from := len(g.sent)
+
+		var told []string
+		for _, one := range v.views().Entries {
+			told = append(told, one.Text)
+		}
+
+		assert.ElementsMatch(t, []string{"isolated", "isolated again", "task of both"}, told)
+		assert.NotContains(t, strings.Join(v.opened(from), "\n"), "HIDDENMARK")
+	})
+}

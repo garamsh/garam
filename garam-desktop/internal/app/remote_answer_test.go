@@ -65,6 +65,7 @@ func TestRemoteHub_TellsTheChoicesOfAChatAlsoOnceAnswered(t *testing.T) {
 	assert.Equal(t, remote.Waiting{
 		Key: "card:choice", Kind: "choose", Bot: "mira", InChat: true, Turn: "TURN", Text: "Which?", Digest: "R1", State: "open",
 		Buttons: []format.Button{{Const: "0", Title: "Red"}, {Const: "1", Title: "Blue"}},
+		Made:    []remote.Made{{Bot: "mira"}},
 	}, all[0])
 	assert.Equal(t, []string{"noah"}, all[1].Also, "whom it offers is told by name")
 	assert.Equal(t, "P", all[1].Press)
@@ -87,6 +88,10 @@ func TestRemoteHub_AnswersInTheWordsOfTheCardsScreen(t *testing.T) {
 		{"choice", card.Answer{Action: card.Decline}, korean, "하지 않음"},
 		{"choice", card.Answer{Action: card.Cancel}, korean, "닫음"},
 		{"choice", card.Answer{Action: card.Accept, Pick: "9"}, nil, ""},
+		{"send", card.Answer{Action: card.Accept, Pick: card.AllowOnce}, nil, "Send"},
+		{"send", card.Answer{Action: card.Accept, Pick: card.RejectOnce}, nil, "Don’t send"},
+		{"send", card.Answer{Action: card.Accept, Pick: card.AllowOnce}, korean, "보내기"},
+		{"send", card.Answer{Action: card.Accept, Pick: card.RejectOnce}, korean, "보내지 않기"},
 	} {
 		h, cards := answering(t, one.speech)
 		require.NoError(t, h.Answer(t.Context(), remote.Press{
@@ -112,7 +117,23 @@ func TestRemoteHub_TellsWhyAnAnswerIsNotTaken(t *testing.T) {
 		cards.err = given
 		assert.ErrorIs(t, h.Answer(t.Context(), press), want)
 	}
+	cards.err = &cardask.Ended{Err: away}
+	assert.ErrorIs(t, h.Answer(t.Context(), press), remote.ErrCardChanged, "it could no longer be sent, so nothing went")
 	press.Card = "card:none"
 	assert.ErrorIs(t, h.Answer(t.Context(), press), remote.ErrNoBot)
 	assert.ErrorIs(t, newRemoteHub(t).Answer(t.Context(), press), remote.ErrNoBot, "a PC that was given no cards")
+}
+
+func TestRemoteNotices_TellOfEachSend(t *testing.T) {
+	var told []app.Notification
+	notices := app.NewRemoteNotices(func(n app.Notification) error { told = append(told, n); return nil }, app.NewSpeech(nil, "ko_KR"))
+	one := remote.SendApproved{Browser: "Firefox", Bot: "Mira", Recipient: "Noah", At: time.UnixMilli(1)}
+	require.NoError(t, notices.SendApproved(t.Context(), one))
+	one.At = time.UnixMilli(2)
+	require.NoError(t, notices.SendApproved(t.Context(), one))
+	require.Len(t, told, 2)
+	assert.NotEqual(t, told[0].ID, told[1].ID, "one replaces no other")
+	for _, name := range []string{"Firefox", "Mira", "Noah"} {
+		assert.Contains(t, told[0].Body, name)
+	}
 }

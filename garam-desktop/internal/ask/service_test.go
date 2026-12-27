@@ -66,6 +66,8 @@ type world struct {
 	// fails the next one.
 	done  []string
 	fails error
+	// pressed is told of each such press, nil for not.
+	pressed func()
 	// locked is set where a read that can wait on a server was first
 	// made under the messages' lock, which probe says of one.
 	probe  func() bool
@@ -127,13 +129,16 @@ func (w *world) Held(_ context.Context, _ ask.Ref, id string) (ask.Held, bool, e
 	return held, ok, w.unread
 }
 
-func (w *world) Decide(_ context.Context, _ ask.Ref, id string, allow, forGood bool) error {
+func (w *world) Decide(_ context.Context, _ ask.Ref, id string, d ask.Decision) error {
 	verdict := "refused "
-	if allow {
+	if d.Allow {
 		verdict = "allowed "
 	}
-	if forGood {
+	if d.ForGood {
 		verdict = "allowed for good "
+	}
+	if d.Away {
+		verdict += "away "
 	}
 	return w.press(verdict+id, func() { delete(w.held, id) })
 }
@@ -153,6 +158,9 @@ func (w *world) press(what string, then func()) error {
 	}
 	w.done = append(w.done, what)
 	then()
+	if w.pressed != nil {
+		w.pressed()
+	}
 	return nil
 }
 
@@ -506,34 +514,42 @@ func TestContact_APickApprovesNoSend(t *testing.T) {
 }
 
 func TestSend_ALetterApprovedOnItsCardWakesTheRecipientOnce(t *testing.T) {
-	h := newHub(t)
-	h.wakes.Store(true)
-	turn := h.turn(t, "send it", true)
-	held := h.mail(t, turn, "hello")
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
-	h.end(t, turn)
-	wakes := func() (all []message.Entry) {
-		chat, err := h.messages.Conversation(t.Context(), participant.OwnerID, "noor")
-		require.NoError(t, err)
-		for _, e := range chat {
-			if strings.HasPrefix(e.Body, "[From garam, not the owner]") {
-				all = append(all, e)
+	for _, away := range []bool{false, true} {
+		h := newHub(t)
+		h.wakes.Store(true)
+		turn := h.turn(t, "send it", true)
+		held := h.mail(t, turn, "hello")
+		require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+		h.end(t, turn)
+		wakes := func() (all []message.Entry) {
+			chat, err := h.messages.Conversation(t.Context(), participant.OwnerID, "noor")
+			require.NoError(t, err)
+			for _, e := range chat {
+				if strings.HasPrefix(e.Body, "[From garam, not the owner]") {
+					all = append(all, e)
+				}
 			}
+			return all
 		}
-		return all
+		h.deliver(t)
+		require.Empty(t, wakes(), "a held letter wakes nobody")
+
+		if away {
+			_, err := h.pressAway(t, h.only(t), card.Answer{Action: card.Accept, Pick: card.AllowOnce})
+			require.NoError(t, err)
+		} else {
+			require.NoError(t, h.press(t, h.only(t), card.AllowOnce))
+		}
+		h.deliver(t)
+
+		require.Len(t, wakes(), 1)
+		assert.Equal(t, away, wakes()[0].Marks.Away(), "a turn begun where the letter was let go")
+		h.deliver(t)
+		require.NoError(t, h.api.FinishMessage("noor", wakes()[0].ID, v1alpha1.OutcomeDone, ""))
+		h.deliver(t)
+		h.deliver(t)
+		assert.Len(t, wakes(), 1)
 	}
-	h.deliver(t)
-	require.Empty(t, wakes(), "a held letter wakes nobody")
-
-	require.NoError(t, h.press(t, h.only(t), card.AllowOnce))
-	h.deliver(t)
-
-	require.Len(t, wakes(), 1)
-	h.deliver(t)
-	require.NoError(t, h.api.FinishMessage("noor", wakes()[0].ID, v1alpha1.OutcomeDone, ""))
-	h.deliver(t)
-	h.deliver(t)
-	assert.Len(t, wakes(), 1)
 }
 
 func TestSend_PressingDoesWhatApprovingElsewhereDoes(t *testing.T) {
@@ -1037,17 +1053,84 @@ func TestAnswerAway_IsToldOfByALaterTurnOfThePC(t *testing.T) {
 	assert.True(t, next.Marks.Away())
 }
 
-func TestAnswerAway_IsOfAChoiceAlone(t *testing.T) {
-	h := newHub(t)
-	turn := h.turn(t, "send", true)
-	held := h.mail(t, turn, "rumour")
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
-	_, err := h.pressAway(t, h.only(t), card.Answer{Action: card.Accept, Pick: card.AllowAlways})
-	assert.ErrorIs(t, err, ask.ErrHere)
-	assert.Equal(t, card.StateOpen, h.only(t).State)
-	assert.Len(t, mustHeld(t, h), 1)
+// TestAnswerAway_LetsASendGoForTheMoment holds that what another device
+// lets go began there, whatever the turn that wrote it, and that it lets
+// nothing go for good.
+func TestAnswerAway_LetsASendGoForTheMoment(t *testing.T) {
+	for pick, state := range map[string]message.State{
+		card.AllowOnce: message.StateSent, card.RejectOnce: message.StateRefused,
+	} {
+		h := newHub(t)
+		turn := h.turn(t, "send", true)
+		held := h.mail(t, turn, "rumour")
+		require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+		for _, refused := range []card.Answer{{Action: card.Accept, Pick: card.AllowAlways}, {Action: card.Decline, Pick: card.AllowOnce}, {Action: card.Cancel}} {
+			_, err := h.pressAway(t, h.only(t), refused)
+			require.ErrorIs(t, err, ask.ErrHere)
+		}
+		require.Len(t, mustHeld(t, h), 1)
 
-	_, err = h.AnswerAway(t.Context(), h.only(t).ID, h.only(t).Revision, card.Answer{Action: card.Decline}, "no", ask.Away{})
+		_, err := h.pressAway(t, h.only(t), card.Answer{Action: card.Accept, Pick: pick})
+
+		require.NoError(t, err)
+		after, err := h.messages.Turn(t.Context(), held.ID)
+		require.NoError(t, err)
+		assert.Equal(t, state, after.State)
+		assert.Equal(t, pick == card.AllowOnce, after.Marks.Away())
+		again := h.mail(t, turn, "again")
+		assert.False(t, again.Marks.Away())
+		require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, again.ID))
+		require.NoError(t, h.press(t, h.only(t), card.AllowOnce))
+		after, err = h.messages.Turn(t.Context(), again.ID)
+		require.NoError(t, err)
+		assert.False(t, after.Marks.Away(), "control: one let go at the PC")
+	}
+}
+
+func TestAnswerAway_SaysOfAHeldTaskWhereItWasDecided(t *testing.T) {
+	h := newHub(t)
+	_, c := h.heldTask(t, ask.Held{To: "Noor", Title: "t", Body: "b", Scope: ask.ScopeRecipient})
+	_, err := h.pressAway(t, c, card.Answer{Action: card.Accept, Pick: card.AllowOnce})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"allowed away one"}, h.world.done)
+}
+
+// TestAnswerAway_SaysThatItWentWhereTheAnswerIsNotKept holds that a task
+// that was done is told of as done, whatever becomes of its card.
+func TestAnswerAway_SaysThatItWentWhereTheAnswerIsNotKept(t *testing.T) {
+	for pick, went := range map[string]bool{card.AllowOnce: true, card.RejectOnce: false} {
+		h := newHub(t)
+		_, c := h.heldTask(t, ask.Held{To: "Noor", Title: "t", Body: "b", Scope: ask.ScopeRecipient})
+		_, err := h.db.ExecContext(t.Context(), "CREATE TRIGGER full BEFORE UPDATE ON cards BEGIN SELECT RAISE(ABORT, 'no room'); END")
+		require.NoError(t, err)
+
+		_, err = h.pressAway(t, c, card.Answer{Action: card.Accept, Pick: pick})
+
+		require.ErrorContains(t, err, "no room")
+		require.Len(t, h.world.done, 1)
+		var ended *ask.Ended
+		assert.Equal(t, went, errors.As(err, &ended) && ended.Sent)
+	}
+}
+
+// TestAnswerAway_KeepsTheAnswerOfWhatWent holds that a device that is cut
+// off as a task is done does not leave its card open.
+func TestAnswerAway_KeepsTheAnswerOfWhatWent(t *testing.T) {
+	h := newHub(t)
+	_, c := h.heldTask(t, ask.Held{To: "Noor", Title: "t", Body: "b", Scope: ask.ScopeRecipient})
+	ctx, cut := context.WithCancel(t.Context())
+	h.world.pressed = cut
+	_, err := h.AnswerAway(ctx, c.ID, c.Revision, card.Answer{Action: card.Accept, Pick: card.AllowOnce}, "picked",
+		ask.Away{Device: "My phone", Press: "phone 1"})
+	require.NoError(t, err)
+	assert.Equal(t, card.StateAnswered, h.card(t, c.ID).State)
+}
+
+func TestAnswerAway_NamesItsPress(t *testing.T) {
+	h := newHub(t)
+	turn := h.turn(t, "ask", true)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")))
+	_, err := h.AnswerAway(t.Context(), h.only(t).ID, h.only(t).Revision, card.Answer{Action: card.Decline}, "no", ask.Away{})
 	assert.ErrorIs(t, err, ask.ErrHere, "one that names no press")
 }
 

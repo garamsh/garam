@@ -167,7 +167,7 @@ func TestAnswer_IsOfAChoiceThatWasShownWhole(t *testing.T) {
 					assert.Equal(t, "both", a.hub.presses()[0].Words)
 					return
 				}
-				assert.False(t, card.Here)
+				assert.Equal(t, name == "send", card.Here, "a send is approved instead")
 				assert.Equal(t, format.ReasonAnswerOnHost, receipt.Reason)
 				assert.Empty(t, a.hub.presses())
 			})

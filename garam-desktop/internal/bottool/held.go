@@ -444,6 +444,23 @@ func (h *HeldTasks) Approve(ctx context.Context, id string, forGood bool) error 
 	return nil
 }
 
+// BeganAway has the held task or comment id go on as one that began on
+// another of the owner's devices, whose words approve it, and answers
+// the page that it is written to.
+func (h *HeldTasks) BeganAway(ctx context.Context, id string) (page string, err error) {
+	err = h.change(ctx, func(all []keptTask) ([]keptTask, error) {
+		i := slices.IndexFunc(all, func(k keptTask) bool { return k.ID == id })
+		if i < 0 {
+			return nil, ErrNotHeld
+		}
+		all[i].Origin.Marks |= message.MarkAway
+		// A new task's page takes its ID.
+		page = cmp.Or(all[i].Page, id)
+		return all, nil
+	})
+	return page, err
+}
+
 // did says whether the personal Cowork did k, by its ID, and false in
 // its second answer where the hub reaches none to ask.
 func (h *HeldTasks) did(ctx context.Context, k keptTask) (did, known bool, err error) {

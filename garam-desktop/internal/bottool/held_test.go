@@ -17,6 +17,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -377,4 +378,33 @@ func TestHeldTasks_ApprovedAndNotKnownToBeDoneAreNotHeldAgain(t *testing.T) {
 	sent.held = approvals(store, nil, nil, org, sent)
 	s = toolsOfReg(org, sent)
 	assert.Contains(t, again().Text, "it is not known whether it was sent")
+}
+
+// TestHeldTasks_ThatWereApprovedAwayBeganAway holds that whoever is told
+// of a task that another device let go is told that it began there.
+func TestHeldTasks_ThatWereApprovedAwayBeganAway(t *testing.T) {
+	for _, away := range []bool{true, false} {
+		s, _, _, sent := tasksOfMira(t)
+		ctx := t.Context()
+		sent.hold = true
+		var at message.Origin
+		var on string
+		sent.held.OnDone(func(_ context.Context, _, _, page string, o message.Origin) error {
+			at, on = o, page
+			return nil
+		})
+		assertHeld(t, s.Call(ctx, call(tasktool.GiveTask, `{"to":"noor","title":"Theirs","body":"b"}`)))
+		held := heldTasks(t, sent)
+		require.Len(t, held, 1)
+		if away {
+			page, err := sent.held.BeganAway(ctx, held[0].ID)
+			require.NoError(t, err)
+			assert.Equal(t, held[0].ID, page, "a new task's page takes its ID")
+		}
+		require.NoError(t, sent.held.Approve(ctx, held[0].ID, false))
+		assert.Equal(t, away, at.Marks.Away())
+		assert.Equal(t, held[0].ID, on)
+		_, err := sent.held.BeganAway(ctx, held[0].ID)
+		assert.ErrorIs(t, err, bottool.ErrNotHeld)
+	}
 }

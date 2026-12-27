@@ -53,9 +53,20 @@ type Held struct {
 	Unshown bool
 }
 
+// Decision is what the owner decides of a held send. The zero one
+// refuses it.
+type Decision struct {
+	// Allow sends it, and ForGood lets the bot send as far as its scope
+	// reaches from then on.
+	Allow, ForGood bool
+	// Away is set where it was decided on another of the owner's devices,
+	// so that what it starts began there.
+	Away bool
+}
+
 // Ended is a held task or comment whose approval ended it with
 // something short of what was asked: not sent, or sent and not allowed
-// for good.
+// for good or not kept as the card's answer.
 type Ended struct {
 	Sent bool
 	Err  error
@@ -87,7 +98,7 @@ type World interface {
 	Held(ctx context.Context, ref Ref, id string) (Held, bool, error)
 	// Decide approves or refuses the held task or comment id. An
 	// approval that ended it short is an *Ended.
-	Decide(ctx context.Context, ref Ref, id string, allow, forGood bool) error
+	Decide(ctx context.Context, ref Ref, id string, d Decision) error
 	// Asking says whether the task page still asks question.
 	Asking(ctx context.Context, page, question string) (bool, error)
 	// Answer answers the task's question as the owner, with the button

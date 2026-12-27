@@ -105,6 +105,10 @@ export const en = {
   "aiAccounts.removeTitle": "Disconnect {account}?",
   "aiAccounts.removeWarning": "This account's login is deleted from this PC.",
   "aiAccounts.cancel": "Cancel",
+  "aiAccounts.autoRegistered":
+    "Also applies to bots registered to organization seats.",
+  "aiAccounts.cloudRegistered":
+    "Switching also moves bots registered to organization seats to this resource.",
   "aiAccounts.auto": "Move to the next account at a usage limit",
   "aiAccounts.autoAsk":
     "When on, work goes on with the next account at a limit.",

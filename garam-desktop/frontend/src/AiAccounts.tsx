@@ -223,6 +223,9 @@ function AutoSwitch({
     <div className="mx-5 flex min-h-15 items-center justify-between gap-3 border-t py-2">
       <div className="flex min-w-0 flex-col">
         <span className="text-name font-semibold">{t("aiAccounts.auto")}</span>
+        <span className="text-xs text-muted-foreground">
+          {t("aiAccounts.autoRegistered")}
+        </span>
         {failed && (
           <p role="alert" className="text-sm text-destructive">
             {t("aiAccounts.changeFailed")}
@@ -582,6 +585,11 @@ function CloudRow({
       <div className="flex min-w-40 flex-1 flex-wrap items-center gap-2.5">
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-choice">{label}</span>
+          {!cloud.inUse && cloud.canUse && (
+            <span className="text-xs text-muted-foreground">
+              {t("aiAccounts.cloudRegistered")}
+            </span>
+          )}
           {cloud.gone && (
             <span className="text-xs text-destructive">
               {t("aiAccounts.cloudGone")}

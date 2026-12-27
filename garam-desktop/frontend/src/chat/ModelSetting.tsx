@@ -2,6 +2,7 @@ import { ModelPicker } from "@garam/design/components/model-picker";
 import { isFree, modelLabel } from "@garam/design/lib/models";
 import { useCallback, useEffect, useId, useState } from "react";
 
+import { FreeModelNotice } from "../components/FreeModelNotice";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { AskDialog } from "../bots/AskDialog";
 import {
@@ -169,7 +170,7 @@ export function ModelSetting({
           close={() => setPicked(undefined)}
         >
           <p className="text-sm">{t("model.askBody")}</p>
-          {isFree(picked) && <p className="text-sm">{t("model.free")}</p>}
+          {isFree(picked) && <FreeModelNotice />}
         </AskDialog>
       )}
     </>

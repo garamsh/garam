@@ -19,6 +19,7 @@ import { setBotKey } from "./botKeys";
 import { keysFor, modelsOn, usableWith, useModelWords } from "./botModels";
 import { AddKey } from "./AddKey";
 import { KeyChoice } from "./KeyChoice";
+import { FreeModelNotice } from "../components/FreeModelNotice";
 import { NewBotEngine, noEngine } from "./NewBotEngine";
 import { BotWorkspaceSignIn } from "./BotWorkspaceSignIn";
 import { ClaudeLogin } from "../auth/ClaudeLogin";
@@ -303,14 +304,13 @@ export function NewBotCard({
         <ClaudeLogin core={core} choose={setNeedsSignIn} />
       ) : key || named ? (
         <>
-          {(isFree(chosenModel) || !key) && (
+          {!isFree(chosenModel) && !key && (
             <p className="text-sm text-muted-foreground">
-              {isFree(chosenModel)
-                ? t("model.free")
-                : t("newBot.runsOnKey", { engine: engine!.name })}
+              {t("newBot.runsOnKey", { engine: engine!.name })}
             </p>
           )}
           {named && modelField}
+          {isFree(chosenModel) && <FreeModelNotice />}
         </>
       ) : // A bot that works apart from the PC uses no login of it.
       inWorkspace ? null : SIGNS_IN.includes(engine.id) ? (

@@ -94,7 +94,7 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
         make("identity") {}
         make("approval") {
             setUserAuthenticationRequired(true)
-            // No time of grace: the person is asked for at each signature.
+            // No time of grace: each signature asks for the person.
             setUserAuthenticationParameters(
                 0,
                 KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL,
@@ -121,7 +121,7 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
         return byteArrayOf(4) + fixed(point.affineX) + fixed(point.affineY)
     }
 
-    // A coordinate as 32 bytes, without the sign byte or with its zeros.
+    // A coordinate in 32 bytes, its sign byte dropped or zeros added.
     private fun fixed(number: BigInteger): ByteArray {
         val bytes = number.toByteArray().takeLast(32).toByteArray()
         return ByteArray(32 - bytes.size) + bytes
@@ -271,7 +271,7 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
         const val STORE = "AndroidKeyStore"
         const val SEALED = "receiving-"
 
-        // An X25519 public key as X.509 has it (RFC 8410), before its bytes.
+        // What X.509 has before an X25519 public key (RFC 8410).
         val X25519_PREFIX = byteArrayOf(0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x6e, 0x03, 0x21, 0x00)
     }
 }

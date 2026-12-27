@@ -11,7 +11,8 @@ enum KeyRefusal {
   /// The person closed the system's prompt.
   cancelled,
 
-  /// The phone has no screen lock, and keeps no approval key without one.
+  /// The phone has no screen lock, without which it keeps no approval
+  /// key.
   noLock,
 
   /// The key is not there any more, or the system gave it up with the
@@ -36,9 +37,10 @@ class PhoneKeys {
 
   static const channel = MethodChannel('sh.garam.mobile/device-keys');
 
-  /// Destroys what keys there were and makes all three anew, the receiving
-  /// key under number 1: a device that is approved again has new keys, and
-  /// an iPhone keeps what an app that was removed left in its keychain.
+  /// Destroys what keys there were and makes all three anew, the
+  /// receiving key under number 1: a device that is approved again has new
+  /// keys, and an iPhone's keychain keeps those of an app that was
+  /// removed.
   Future<void> begin() async {
     await destroy();
     try {
@@ -53,8 +55,8 @@ class PhoneKeys {
   Future<SigningKey> identity() async =>
       _HeldSigningKey(await _public('identity'), 'identity', '');
 
-  /// The key that signs list entries and send approvals. The system asks
-  /// for the person at each signature and shows [reason].
+  /// The key that signs list entries and send approvals. The system
+  /// asks for the person at each signature and shows [reason].
   Future<SigningKey> approval(String reason) async =>
       _HeldSigningKey(await _public('approval'), 'approval', reason);
 

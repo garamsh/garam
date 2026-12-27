@@ -47,3 +47,16 @@ func TestHarnessEnv_TheAdaptersOwnVariableWinsOverTheTasks(t *testing.T) {
 	assert.Equal(t, model.URL(), started["ANTHROPIC_BASE_URL"])
 	assert.Equal(t, s.homeDir(), started["HOME"])
 }
+
+func TestHarnessEnv_PutsThePlacesProgramBeforeEveryCommandWhereItNamesOne(t *testing.T) {
+	s := &session{spec: v1alpha1.SessionSpec{Model: v1alpha1.Model{UserLogin: true}}}
+	t.Setenv(shellPrefixVariable, "")
+	assert.NotContains(t, strings.Join(s.harnessEnv(nil), "\n"), "CLAUDE_CODE_SHELL_PREFIX", "control: the place names none")
+
+	t.Setenv(shellPrefixVariable, "/.garam/shell")
+
+	cmd := exec.Command("true")
+	cmd.Env = s.harnessEnv(map[string]string{"CLAUDE_CODE_SHELL_PREFIX": "/task/redirected"})
+	assert.Contains(t, cmd.Environ(), "CLAUDE_CODE_SHELL_PREFIX=/.garam/shell")
+	assert.NotContains(t, cmd.Environ(), "CLAUDE_CODE_SHELL_PREFIX=/task/redirected")
+}

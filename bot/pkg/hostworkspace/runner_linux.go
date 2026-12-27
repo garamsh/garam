@@ -66,6 +66,9 @@ type runner struct {
 	// lease and renewalWait are the constants runnerLease and renewalWait, but for a test's.
 	lease, renewalWait time.Duration
 
+	// dir is the runner's folder.
+	dir string
+
 	mu sync.Mutex
 	// protocol is RunnerProtocol, but for a test's.
 	protocol int
@@ -104,6 +107,7 @@ func (r *runner) serve(ctx context.Context, dir string) error {
 	if !filepath.IsAbs(dir) || !info.IsDir() || info.Mode().Perm()&0o077 != 0 || !ok || int(owner.Uid) != os.Getuid() {
 		return fmt.Errorf("the runner's folder %q is not an absolute path of a folder of its account that its account alone opens", dir)
 	}
+	r.dir = dir
 	listener, err := net.Listen("unix", filepath.Join(dir, runnerSocketName))
 	if err != nil {
 		return fmt.Errorf("the control socket: %w", err)
@@ -379,7 +383,7 @@ func (r *runner) start(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "the runner has a sandbox, or ends", http.StatusConflict)
 		return
 	}
-	run, err := startSandbox(launch, r.log.With("workspace", launch.Workspace), r.network)
+	run, err := startSandbox(launch, r.dir, r.log.With("workspace", launch.Workspace), r.network)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -408,10 +412,14 @@ type sandboxRun struct {
 
 // startSandbox starts the sandbox of launch: the helper's socket, the egress proxy where it sends out, and
 // its process, which dies with this one.
-func startSandbox(launch runnerLaunch, log *slog.Logger, network hostnet.Net) (_ *sandboxRun, err error) {
+func startSandbox(launch runnerLaunch, dir string, log *slog.Logger, network hostnet.Net) (_ *sandboxRun, err error) {
 	run := &sandboxRun{launch: launch, log: log, guest: newGuestClient(string(launch.Guest)), done: make(chan struct{})}
 	var login *os.File
+	var held *groups
 	run.release = func() {
+		if held != nil {
+			held.close()
+		}
 		if run.egress != nil {
 			run.egress.close()
 		}
@@ -447,6 +455,14 @@ func startSandbox(launch runnerLaunch, log *slog.Logger, network hostnet.Net) (_
 	if launch.Egress != nil {
 		if err := run.startEgress(*launch.Egress, network); err != nil {
 			return nil, err
+		}
+	}
+	if launch.Groups != nil {
+		// Before anything of the sandbox starts, so that it is in the
+		// conversation's group. A workspace runs without them rather than
+		// not at all.
+		if held, err = startGroups(*launch.Groups, filepath.Join(dir, moveDirName), log); err != nil {
+			log.Warn("commands have no group of their own", "error", err)
 		}
 	}
 	output, err := openLog(string(launch.Log))

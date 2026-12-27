@@ -72,6 +72,19 @@ func (p *Provider) startRunner(name v1alpha1.Name, release release) (*runnerClie
 	return runner, nil
 }
 
+// limitUnit holds the unit of the workspace's next runner to what its Bot
+// has of this PC. p.mu is not held.
+func (p *Provider) limitUnit(name v1alpha1.Name, spec v1alpha1.Spec, release release) {
+	if !p.limited(release) || p.cfg.LimitUnit == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), runnerStarts)
+	defer cancel()
+	if err := p.cfg.LimitUnit(ctx, p.cfg.runnerID(name), p.cfg.Limits.Of(spec.Resources).Bot); err != nil {
+		p.log.Warn("the workspace's unit has no limit", "workspace", name, "error", err)
+	}
+}
+
 // launch is what a run of the workspace's sandbox is, of the files of release, for its runner to start. p.mu is held.
 func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, release release) (runnerLaunch, error) {
 	l := p.layout(name, p.sendsOut(spec))
@@ -100,6 +113,15 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, release releas
 		sb.trust = launch.Egress.GatewayBot != "" && len(hostRoots(hostRootFiles)) > 0
 	}
 	launch.Argv, launch.Options = p.bubblewrap.of(release).unseen(sb, optionsFD)
+	if p.grouped(spec, release) {
+		limits := p.cfg.Limits.Of(spec.Resources)
+		launch.Groups = &runnerGroups{Conversation: limits.Conversation, Command: limits.Command.Memory, CommandCPUs: limits.Command.CPUs}
+		// What the sandbox is shown, whether or not its runner listens
+		// there.
+		if err := os.MkdirAll(filepath.Join(p.cfg.runnerDir(name), moveDirName), 0o700); err != nil {
+			return runnerLaunch{}, err
+		}
+	}
 
 	return launch, writePlaceholders(string(launch.PlaceholdersFile), sb.placeholders)
 }

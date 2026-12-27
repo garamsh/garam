@@ -41,6 +41,11 @@ func run() int {
 	// The workspace's executor execs this binary as its resource-limit shim for every untrusted
 	// child (ADR 0008). The verb short-circuits the command tree: the shim caps itself and execs
 	// the child's command, so it never returns to run a subcommand.
+	// The host sandbox shows this binary at a path of its own as what an engine puts before every
+	// command (garam ADR-0469). It execs the command, so it never returns to run one of this program's.
+	if len(os.Args) > 0 && os.Args[0] == guest.ShellPath {
+		return guest.Shell(os.Args[1:], os.Stderr)
+	}
 	shell.ShimIfRequested()
 	// The host sandbox runs this binary as its guest helper, whose stages take their own arguments
 	// and end the process, so they never reach the command tree either (ADR 0220).

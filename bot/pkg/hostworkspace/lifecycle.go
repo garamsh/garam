@@ -331,6 +331,7 @@ func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (boo
 	}
 	// Its start ends a runner of before that nobody took over, whose sandbox has the folders until then.
 	release := p.release()
+	p.limitUnit(name, spec, release)
 	runner, ready := p.startRunner(name, release)
 	if ready == nil {
 		var unlock func()

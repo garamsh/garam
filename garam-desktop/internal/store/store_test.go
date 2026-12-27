@@ -139,7 +139,7 @@ var mayBeRead = map[string]string{
 	"0077_organizations_followed.sql": "it writes a column and tables that version reads none of, " +
 		"and drops seat choices, which that version reads as none made",
 	"0088_chat_changes.sql": "its triggers refuse no write, and add rows to a table that version reads none of",
-	"0090_stop_switch.sql": "it fills a column and a table that version reads none of",
+	"0089_stop_switch.sql": "it fills a column and a table that version reads none of",
 }
 
 // unnoticedNot are the statements that do more than add a table, an

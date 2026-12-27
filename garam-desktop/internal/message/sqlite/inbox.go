@@ -80,6 +80,33 @@ func (r *Repository) Queued(ctx context.Context) (all []message.Message, err err
 	return all, rows.Err()
 }
 
+// Queues implements message.Repository.
+func (r *Repository) Queues(ctx context.Context, sender string) (bool, error) {
+	n, err := r.count(ctx, "SELECT COUNT(*) FROM queued_letters q JOIN messages m ON m.id = q.message "+
+		"WHERE q.released_at IS NULL AND m.state = 'held' AND m.sender = ?", sender)
+	if err != nil {
+		return false, errorx.Wrap(err, "read whether a letter waits")
+	}
+	return n > 0, nil
+}
+
+// DropQueued implements message.Repository.
+func (r *Repository) DropQueued(ctx context.Context, id string, at time.Time) error {
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			"UPDATE messages SET state = 'refused' WHERE id = ? AND state = 'held'", id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			"UPDATE queued_letters SET released_at = ?, dropped = 1 WHERE message = ?", at.UnixMilli(), id)
+		return err
+	})
+	if err != nil {
+		return errorx.Wrap(err, "drop the letter that waited")
+	}
+	return nil
+}
+
 // SendQueued implements message.Repository.
 func (r *Repository) SendQueued(ctx context.Context, id string, at time.Time) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
@@ -213,7 +240,8 @@ func (r *Repository) Refuse(ctx context.Context, id string) (bool, error) {
 // RefusedMail implements permission.History.
 func (r *Repository) RefusedMail(ctx context.Context, sender, recipient string) (bool, error) {
 	n, err := r.count(ctx,
-		"SELECT COUNT(*) FROM messages WHERE kind = 'mail' AND state = 'refused' AND sender = ? AND recipient = ?",
+		"SELECT COUNT(*) FROM messages WHERE kind = 'mail' AND state = 'refused' AND sender = ? AND recipient = ? "+
+			"AND id NOT IN (SELECT message FROM queued_letters WHERE dropped = 1)",
 		sender, recipient)
 	if err != nil {
 		return false, errorx.Wrap(err, "read what was refused")

@@ -381,6 +381,15 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	switch answer {
 	case permission.AnswerAllow:
 		bot = woken(m, recipient)
+		// It goes behind the sender's letters that wait.
+		if m.Kind == KindMail && sender.Kind == participant.KindBot && recipient.Kind == participant.KindBot {
+			if m.Waits, err = s.repository.Queues(ctx, sender.ID); err != nil {
+				return Message{}, err
+			}
+		}
+		if m.Waits {
+			m.State, bot = StateHeld, ""
+		}
 	case permission.AnswerNeedsGrant:
 		m.State = StateHeld
 	case permission.AnswerWait:

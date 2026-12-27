@@ -150,13 +150,16 @@ func (s *service) send(
 		if action != ActionMailSend {
 			return AnswerDeny, nil
 		}
-		free, err := s.letterGoes(ctx, from.ID, to.ID, about)
+		free, unsure, err := s.letterGoes(ctx, from.ID, to.ID, about)
 		if err != nil {
 			return "", err
 		}
 		answer := AnswerAllow
 		if !free {
 			answer, err = s.granted(ctx, Grant{Principal: from.ID, Action: action, Resource: to.ID})
+		}
+		if err == nil && answer == AnswerNeedsGrant && unsure && about.Waited {
+			return AnswerWait, nil
 		}
 		if err != nil || !letter {
 			return answer, err

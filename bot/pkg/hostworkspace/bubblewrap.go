@@ -61,6 +61,8 @@ type bubblewrap struct {
 	path       string
 	helper     string
 	helperArgs []string
+	// before is set where the helper is of a version before this program's (release).
+	before bool
 }
 
 // preflight is what New checks before it runs anything: the host (checkHost), a runtime folder that
@@ -127,6 +129,8 @@ type sandboxSpec struct {
 	inherit []*os.File
 	// noLandlock leaves Landlock off.
 	noLandlock bool
+	// keyCalls leaves the kernel's key calls (add_key, request_key, keyctl) open.
+	keyCalls bool
 	// placeholders are the host paths bubblewrap makes as the mount points of the missing
 	// configuration entries, removed once the sandbox has ended (removePlaceholders).
 	placeholders []string
@@ -199,6 +203,9 @@ func (b bubblewrap) parts(s sandboxSpec) (outer, inner, stage []string) {
 	if s.login != "" {
 		outer = append(outer, "--no-links", s.login)
 	}
+	if s.keyCalls && !b.before {
+		outer = append(outer, "--key-calls")
+	}
 	outer = append(outer, "--", b.path)
 
 	inner = []string{
@@ -218,6 +225,7 @@ func (b bubblewrap) parts(s sandboxSpec) (outer, inner, stage []string) {
 	if !s.unsandboxed {
 		inner = append(inner, systemMounts()...)
 		inner = append(inner, "--dev", "/dev", "--proc", "/proc")
+		inner = append(inner, hiddenKeys()...)
 	}
 	inner = append(inner, s.folders...)
 	if s.egressDir != "" {
@@ -245,6 +253,21 @@ func (b bubblewrap) parts(s sandboxSpec) (outer, inner, stage []string) {
 	stage = append(stage, s.argv...)
 
 	return outer, inner, stage
+}
+
+// keyLists are the kernel's lists of keys, which a kernel without the key service lacks.
+var keyLists = []string{"/proc/keys", "/proc/key-users"}
+
+// hiddenKeys lays an unreadable file over each of the kernel's lists of keys.
+func hiddenKeys() []string {
+	var out []string
+	for _, path := range keyLists {
+		if _, err := os.Lstat(path); err == nil {
+			out = append(out, "--ro-bind", "/dev/null", path)
+		}
+	}
+
+	return out
 }
 
 // systemMounts binds the host's system paths read-only, and makes each that is a link, such as

@@ -47,13 +47,17 @@
 // repository's configuration is read-only too, and the proxy tunnels the engine's own sign-in and
 // model hosts unopened. The provider reads no file of a login.
 //
+// Every sandbox refuses the kernel's key calls (add_key, request_key and keyctl) by a seccomp filter the
+// helper's net stage gives bubblewrap, shows none of the kernel's lists of keys, and has an empty session
+// keyring of its own.
+//
 // Each workspace's spec and desired state are recorded under Config.StateDir, so a restart of the
 // provider starts again every workspace that was running, and a stop keeps its folder. The sandbox
 // bounds no CPU, memory or disk: Resources are recorded, and the host's own limits hold. No snapshot
 // is taken (SNAP-3).
 //
 // Config.Unsandboxed is developer mode: the workspace sees the host's files as they are, with no
-// Landlock and no capability dropped, and its proxy lets it reach any destination. It keeps a network
+// Landlock, no capability dropped and no key call refused, and its proxy lets it reach any destination. It keeps a network
 // namespace of its own, so that two workspaces' ports do not meet, and its own folder, /tmp and /run.
 // It enforces no egress rule, so it takes none, and it is not a conforming implementation of
 // interface 3: it exists for development alone.

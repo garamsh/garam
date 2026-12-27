@@ -80,6 +80,34 @@ describe("the rule editor", () => {
     expect(screen.getByText("old")).toBeTruthy();
   });
 
+  test("says which version a save makes", () => {
+    open({ rule: { name: "old", effect: "block", text: "forbid" }, next: 3 });
+
+    expect(
+      screen.getByRole("button", { name: "rules.save.version 3" }),
+    ).toBeTruthy();
+  });
+
+  test("opens the permissions on the first kind the rule names", async () => {
+    open({
+      names: { ...names, actions: ["iam:document.read", "iam:bot.read"] },
+      rule: { name: "old", effect: "block", text: "forbid" },
+      check: async () => ({
+        status: "ok",
+        problems: [],
+        text: "forbid",
+        choices: { who: [], actions: ["iam:bot.read"], where: [], when: [] },
+      }),
+    });
+
+    expect(
+      await screen.findByRole("checkbox", { name: "iam:bot.read" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("checkbox", { name: "iam:document.read" }),
+    ).toBeNull();
+  });
+
   test("saves nothing while a list or the name is empty", async () => {
     const user = userEvent.setup();
     const { onSave } = open();

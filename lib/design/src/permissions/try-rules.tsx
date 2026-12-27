@@ -1,6 +1,7 @@
 import { useCallback, useId, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
+import { Button } from "../ui/button";
 import { useRead } from "../skills/env";
 import { useEnv } from "./env";
 import { PermissionsHead, type Tab } from "./head";
@@ -87,12 +88,14 @@ export function TryRules({
   org,
   onTab,
   rule,
+  create,
 }: {
   port: PermissionsPort;
   org: string;
   onTab: (tab: Tab) => void;
   // The rule to start from, which need not be a draft.
   rule?: string;
+  create?: () => void;
 }) {
   const { t, why } = useEnv();
   const load = useCallback(() => port.rules(org), [port, org]);
@@ -108,6 +111,14 @@ export function TryRules({
         tab="try"
         onTab={onTab}
         count={read.data?.items.length}
+        action={
+          create &&
+          read.data?.mayCreate && (
+            <Button size="lg" onClick={create}>
+              {t("rules.new")}
+            </Button>
+          )
+        }
       />
       {!offered ? (
         read.failure === undefined ? (

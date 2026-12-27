@@ -100,6 +100,7 @@ export type Word =
   | "rules.mode.code"
   | "rules.cancel"
   | "rules.save"
+  | "rules.save.version"
   | "rules.saving"
   | "rules.faultyNoChoices"
   | "rules.codeOnly"

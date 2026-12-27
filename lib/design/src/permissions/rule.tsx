@@ -112,7 +112,10 @@ function Permissions({
   every,
   effect,
   actions,
+  views,
 }: {
+  // The choice of table or code, at the end of the tools' row.
+  views: ReactNode;
   chosen: readonly string[];
   // The rule names no action, so it holds them all.
   every: boolean;
@@ -159,6 +162,7 @@ function Permissions({
           />
           {t("rules.view.showMissing")}
         </label>
+        {views}
       </div>
       <table className="w-full border-y text-sm">
         <thead className="bg-muted/40 text-muted-foreground">
@@ -504,6 +508,12 @@ export function RuleView({
       {children}
     </button>
   );
+  const views = (
+    <div className="flex self-end rounded-lg border p-0.5">
+      {segment(false, "rules.view.asTable")}
+      {segment(true, "rules.view.asCode")}
+    </div>
+  );
   return (
     <section aria-label={detail.rule.name} className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
@@ -599,21 +609,26 @@ export function RuleView({
       )}
       {tab === "permissions" && body?.kind === "text" && (
         <>
-          <div className="flex self-end rounded-lg border p-0.5">
-            {segment(false, "rules.view.asTable")}
-            {segment(true, "rules.view.asCode")}
-          </div>
           {code ? (
-            <CodePanel text={body.text} />
+            <>
+              {views}
+              <CodePanel text={body.text} />
+            </>
           ) : body.choices ? (
             <Permissions
+              views={views}
               chosen={body.choices.actions}
               every={body.choices.actions.length === 0}
               effect={detail.rule.effect}
               actions={detail.names.actions}
             />
           ) : (
-            <p className="text-muted-foreground">{t("rules.view.codeRule")}</p>
+            <>
+              {views}
+              <p className="text-muted-foreground">
+                {t("rules.view.codeRule")}
+              </p>
+            </>
           )}
         </>
       )}

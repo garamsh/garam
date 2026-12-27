@@ -37,7 +37,11 @@ export function Actions({
   const groups = ACTION_GROUPS.filter((one) =>
     actions.some((action) => actionGroup(action) === one),
   );
-  const at = group ?? groups[0];
+  // Opens on the first kind the rule names.
+  const [first] = useState(() =>
+    groups.find((one) => chosen.some((action) => actionGroup(action) === one)),
+  );
+  const at = group ?? first ?? groups[0];
   const needle = search.trim().toLowerCase();
   const shown = ordered.filter((action) =>
     needle

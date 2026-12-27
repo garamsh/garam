@@ -22,7 +22,7 @@ const rule = (id: string, draft: boolean): Rule => ({
   removable: true,
 });
 
-function open(items: Rule[]) {
+function open(items: Rule[], create?: () => void) {
   const port: PermissionsPort = {
     rules: async () => ({ items, mayCreate: true }),
     rule: async (_, id) => ({
@@ -63,7 +63,12 @@ function open(items: Rule[]) {
   };
   render(
     <PermissionsProvider env={env}>
-      <TryRules port={port} org={`org-${Math.random()}`} onTab={() => {}} />
+      <TryRules
+        port={port}
+        org={`org-${Math.random()}`}
+        onTab={() => {}}
+        create={create}
+      />
     </PermissionsProvider>,
   );
   return { port };
@@ -92,6 +97,16 @@ describe("trying a draft", () => {
       { rule: "b", effect: "block", text: "text of b" },
       expect.objectContaining({ action: "iam:org.read" }),
     );
+  });
+
+  test("offers the creation where the rules allow it", async () => {
+    const create = vi.fn();
+    open([rule("a", true)], create);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "rules.new" }));
+
+    expect(create).toHaveBeenCalled();
   });
 
   test("says that there is no draft to try", async () => {

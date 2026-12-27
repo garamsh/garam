@@ -55,6 +55,7 @@ export function RuleEditor({
   check,
   ask,
   rule,
+  next,
   mayAllow = true,
   mayBlock = true,
   error,
@@ -72,6 +73,8 @@ export function RuleEditor({
   ) => Promise<TrialOutcome>;
   // The rule edited; absent where one is made.
   rule?: RuleDraft;
+  // The number the version saved will take.
+  next?: number;
   mayAllow?: boolean;
   mayBlock?: boolean;
   // What a save was refused with.
@@ -186,7 +189,11 @@ export function RuleEditor({
           disabled={saving || !(draft.savable || missing || nameless)}
           onClick={save}
         >
-          {t(saving ? "rules.saving" : "rules.save")}
+          {saving
+            ? t("rules.saving")
+            : next === undefined
+              ? t("rules.save")
+              : t("rules.save.version", { version: String(next) })}
         </Button>
       </header>
       <div className="divide-y rounded-xl border bg-card">

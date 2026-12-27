@@ -216,6 +216,73 @@ func TestBrowser_ThePhonesAreToldWhereItMetALimit(t *testing.T) {
 	})
 }
 
+// meets has a browser ask until it is past a limit, with two phones to
+// be told of it.
+func meets(t *testing.T, test func(t *testing.T, g *garam, a *pc, phone, other *viewer, asks func() format.Word)) {
+	t.Helper()
+	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		require.NoError(t, a.ServeWeb(t.Context(), true))
+		phone, other := view(t, g, a, format.KindPhone), view(t, g, a, format.KindPhone)
+		for i := range 50 {
+			a.hub.say("mira", fmt.Sprint("M", i), "x", false)
+		}
+		_, chat := v.of("Mira")
+		asks := func() format.Word {
+			answers := v.asks(format.SayChatGet, format.ChatGetData{Chat: chat, Limit: 50})
+			require.Len(t, answers, 1)
+			return answers[0]
+		}
+		test(t, g, a, phone, other, asks)
+	})
+}
+
+func newsOf(v *viewer) (n int) {
+	for _, w := range v.hears() {
+		if w.Name == format.SayNews {
+			n++
+		}
+	}
+	return n
+}
+
+const kept = "SELECT count(*) FROM remote_outbox WHERE name = 'news'"
+
+func TestBrowser_ANewsOfALimitWaitsForAPhoneThatTakesNothing(t *testing.T) {
+	meets(t, func(t *testing.T, g *garam, a *pc, phone, other *viewer, asks func() format.Word) {
+		g.set(func() { g.full = other.ID() })
+		for range 14 {
+			asks()
+		}
+		require.Equal(t, format.SayRefused, asks().Name)
+		assert.Equal(t, 2, count(t, a, kept), "one for each phone, however often it asks")
+		assert.Equal(t, 1, newsOf(phone))
+		assert.Zero(t, newsOf(other))
+
+		g.set(func() { g.full = format.Hash{} })
+		a.restart()
+		assert.Equal(t, 1, newsOf(other))
+	})
+}
+
+func TestBrowser_ANewsOfALimitIsKeptForEveryPhoneOrForNone(t *testing.T) {
+	meets(t, func(t *testing.T, g *garam, a *pc, phone, other *viewer, asks func() format.Word) {
+		id := other.ID()
+		_, err := a.db.Exec(fmt.Sprintf("CREATE TRIGGER no BEFORE INSERT ON remote_outbox WHEN NEW.device = x'%x' "+
+			"BEGIN SELECT RAISE(ABORT, 'no'); END", id[:]))
+		require.NoError(t, err)
+		for range 14 {
+			asks()
+		}
+		require.Equal(t, format.SayRefused, asks().Name)
+		assert.Zero(t, count(t, a, kept))
+
+		_, err = a.db.Exec("DROP TRIGGER no")
+		require.NoError(t, err)
+		asks()
+		assert.Equal(t, 2, count(t, a, kept))
+	})
+}
+
 func TestBrowser_IsListedAsReleasedAfter30DaysWithoutUse(t *testing.T) {
 	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
 		released := func() (of []bool) {

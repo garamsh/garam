@@ -208,5 +208,9 @@
   "usernameTaken": "That username is taken. Choose another one.",
   "accountExists": "An account already uses this address.",
   "mailSuppressed": "garam cannot send mail to this address. Use another one, or contact garam.",
-  "notTaken": "The name has a character it can't hold."
+  "notTaken": "The name has a character it can't hold.",
+  "madeWith": "It was made with {provider}. Sign in to it to add a password.",
+  "madeWithAppleElsewhere": "It was made with Apple. Sign in with Apple on an iPhone or the web to add a password.",
+  "createSeparate": "Create a new account",
+  "@madeWith": {"placeholders": {"provider": {"type": "String"}}}
 }

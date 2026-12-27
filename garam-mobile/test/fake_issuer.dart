@@ -206,10 +206,19 @@ class FakeIssuer {
   /// The status the app's sign-in refuses with, or null to answer tokens.
   (int, String?)? refused;
 
+  /// What the refusal names as the accounts' ways.
+  List<String>? accounts;
+
   void _appSession(Received got, HttpResponse response) {
     void problem(int status, String? reason) {
       response.statusCode = status;
-      response.write(jsonEncode({'status': status, 'reason': ?reason}));
+      response.write(
+        jsonEncode({
+          'status': status,
+          'reason': ?reason,
+          'accounts': ?accounts,
+        }),
+      );
     }
 
     if (got.proof['nonce'] != nonce) {

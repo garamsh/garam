@@ -30,6 +30,10 @@ enum SignInRefusal {
   /// still good.
   accountExists,
 
+  /// Only accounts made with a provider have the address. Nothing changed,
+  /// and the code is still good.
+  elsewhere,
+
   /// garam mails nothing to the address.
   mailSuppressed,
 
@@ -38,8 +42,12 @@ enum SignInRefusal {
 }
 
 class SignInRefused implements Exception {
-  const SignInRefused(this.why);
+  const SignInRefused(this.why, {this.accounts = const {}});
   final SignInRefusal why;
+
+  /// The providers the address's accounts are signed in to with, where
+  /// [why] is [SignInRefusal.elsewhere].
+  final Set<SignInWith> accounts;
 
   @override
   String toString() => 'sign-in refused: ${why.name}';
@@ -65,8 +73,14 @@ abstract interface class MailedCode {
   /// Spends [code] with [password]. With a [name] it makes the address's
   /// account and signs in; with none it replaces the password of the
   /// account the address has, signing every other device out. Throws
-  /// [SignInRefused].
-  Future<void> use(String code, {required String password, String? name});
+  /// [SignInRefused]. [separate] says the person was told of the accounts
+  /// made with a provider and chose another.
+  Future<void> use(
+    String code, {
+    required String password,
+    String? name,
+    bool separate = false,
+  });
 }
 
 /// The pages a person can read before an account is made.

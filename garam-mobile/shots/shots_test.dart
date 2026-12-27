@@ -391,6 +391,7 @@ Future<void> _showRegister(
   bool email = true,
   bool refused = false,
   SignInRefusal? codeRefusal,
+  Set<SignInWith> accounts = const {},
 }) async {
   final apple = phone.platform == TargetPlatform.iOS;
   await _show(
@@ -399,11 +400,14 @@ Future<void> _showRegister(
     size: size,
     theme: theme,
     textScale: textScale,
-    session: FakeSession(
-      signedIn: false,
-      ways: apple ? {...SignInWith.values} : {SignInWith.google},
-      email: email,
-    )..codeRefusal = codeRefusal,
+    session:
+        FakeSession(
+            signedIn: false,
+            ways: apple ? {...SignInWith.values} : {SignInWith.google},
+            email: email,
+          )
+          ..codeRefusal = codeRefusal
+          ..accounts = accounts,
   );
   await _press(tester, find.text('계정 만들기'));
   if (!refused) return;
@@ -425,6 +429,7 @@ Future<void> _showCode(
   ThemeMode theme = ThemeMode.light,
   double textScale = 1,
   SignInRefusal? refusal,
+  Set<SignInWith> accounts = const {},
 }) async {
   await _showRegister(
     tester,
@@ -433,6 +438,7 @@ Future<void> _showCode(
     theme: theme,
     textScale: textScale,
     codeRefusal: refusal,
+    accounts: accounts,
   );
   final fields = find.byType(TextField);
   await tester.enterText(fields.at(0), 'sam@example.com');
@@ -519,6 +525,9 @@ Map<String, Finder> _codeParts() {
         .first,
     'error': find.textContaining('코드가 맞지 않거나'),
     'question': find.textContaining('방금 적은 비밀번호'),
+    'made with': find.textContaining('만든 계정입니다'),
+    'google': _button('Google 계정으로 로그인'),
+    'separate': _button('새 계정 만들기'),
     'button': find.byType(WideButton).first,
     'cancel': _button('취소'),
     'resend': link('다시 보내기'),
@@ -793,6 +802,21 @@ void main() {
             expect(tester.takeException(), isNull);
             await _save(tester, '${phone.name}-$state-${theme.name}$size');
           }
+          for (final (state, way) in [
+            ('elsewhere', SignInWith.google),
+            ('elsewhere-apple', SignInWith.apple),
+          ]) {
+            await _showCode(
+              tester,
+              phone,
+              theme: theme,
+              textScale: scale,
+              refusal: SignInRefusal.elsewhere,
+              accounts: {way},
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
           for (final (state, refusal) in [
             ('register-code', null),
             ('register-code-wrong', SignInRefusal.codeRejected),
@@ -984,6 +1008,35 @@ void main() {
         phone,
         size: framed,
         refusal: SignInRefusal.accountExists,
+      ),
+      _codeParts,
+    );
+    await measure(
+      'elsewhere',
+      [(_iphone, drawing.elsewhereIos), (_android, drawing.elsewhereAndroid)],
+      drawing.elsewhereTexts,
+      (phone) => _showCode(
+        tester,
+        phone,
+        size: framed,
+        refusal: SignInRefusal.elsewhere,
+        accounts: {SignInWith.google},
+      ),
+      _codeParts,
+    );
+    await measure(
+      'elsewhere apple',
+      [
+        (_iphone, drawing.elsewhereAppleIos),
+        (_android, drawing.elsewhereAppleAndroid),
+      ],
+      const [],
+      (phone) => _showCode(
+        tester,
+        phone,
+        size: framed,
+        refusal: SignInRefusal.elsewhere,
+        accounts: {SignInWith.apple},
       ),
       _codeParts,
     );

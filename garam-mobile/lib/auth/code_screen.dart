@@ -7,8 +7,10 @@ import '../design/measures.dart';
 import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../l10n/app_localizations.dart';
+import 'apple_button.dart';
 import 'form_input.dart';
 import 'form_page.dart';
+import 'provider_ways.dart';
 import 'refusal_words.dart';
 import 'session_port.dart';
 
@@ -25,6 +27,7 @@ class CodeScreen extends StatefulWidget {
     required this.password,
     required this.name,
     required this.code,
+    this.ways = const {},
   });
 
   final SessionPort session;
@@ -32,6 +35,9 @@ class CodeScreen extends StatefulWidget {
   final String password;
   final String name;
   final MailedCode code;
+
+  /// The providers this phone can sign in with.
+  final Set<SignInWith> ways;
 
   @override
   State<CodeScreen> createState() => _CodeScreenState();
@@ -42,6 +48,10 @@ class _CodeScreenState extends State<CodeScreen> {
   late var _code = widget.code;
   var _again = false;
   var _exists = false;
+
+  /// The providers the address's accounts were made with, where they have
+  /// no password.
+  var _elsewhere = const <SignInWith>{};
   var _incomplete = false;
   var _busy = false;
   var _sending = false;
@@ -57,7 +67,7 @@ class _CodeScreenState extends State<CodeScreen> {
 
   /// With a [name] the code makes the account; with none it replaces the
   /// password of the one there is.
-  Future<void> _use({String? name}) async {
+  Future<void> _use({String? name, bool separate = false}) async {
     if (_busy || _sending) return;
     final complete = RegExp('^[0-9]{$_digits}\$').hasMatch(_entered);
     setState(() {
@@ -67,14 +77,20 @@ class _CodeScreenState extends State<CodeScreen> {
     });
     if (!complete) return;
     try {
-      await _code.use(_entered, password: widget.password, name: name);
+      await _code.use(
+        _entered,
+        password: widget.password,
+        name: name,
+        separate: separate,
+      );
       TextInput.finishAutofillContext();
     } on SignInRefused catch (refusal) {
       if (!mounted) return;
       setState(() {
         _busy = false;
         _exists = refusal.why == SignInRefusal.accountExists;
-        _refused = _exists ? null : refusal.why;
+        _elsewhere = refusal.accounts;
+        _refused = _exists || _elsewhere.isNotEmpty ? null : refusal.why;
       });
     }
   }
@@ -104,6 +120,20 @@ class _CodeScreenState extends State<CodeScreen> {
     }
   }
 
+  Future<void> _provider(SignInWith way) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _refused = null;
+    });
+    final refused = await signInWithProvider(context, widget.session, way);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _refused = refused;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
@@ -117,7 +147,7 @@ class _CodeScreenState extends State<CodeScreen> {
             widget.email,
             style: CodeMeasures.address.style(palette.foreground),
           ),
-          if (!_exists)
+          if (!_exists && _elsewhere.isEmpty)
             Semantics(
               liveRegion: true,
               child: Text(
@@ -129,6 +159,9 @@ class _CodeScreenState extends State<CodeScreen> {
       ),
     );
     if (_exists) return _existing(words, palette.foreground, sent);
+    if (_elsewhere.isNotEmpty) {
+      return _madeElsewhere(words, sent);
+    }
     final refused = _refused;
     // What is wrong with the code is said at its field.
     final atField = refused == SignInRefusal.codeRejected;
@@ -203,6 +236,64 @@ class _CodeScreenState extends State<CodeScreen> {
       ),
     ],
   );
+
+  /// Accounts made with a provider have the address: sign in to one, or
+  /// make another.
+  Widget _madeElsewhere(Words words, Widget sent) {
+    final palette = paletteOf(context);
+    final iPhone = Theme.of(context).platform == TargetPlatform.iOS;
+    // Apple signs nobody in on a phone that has no button for it.
+    final here = [
+      for (final way in SignInWith.values)
+        if (_elsewhere.contains(way) && widget.ways.contains(way)) way,
+    ];
+    final made = [
+      for (final way in SignInWith.values)
+        if (_elsewhere.contains(way))
+          switch (way) {
+            SignInWith.google => 'Google',
+            SignInWith.apple => 'Apple',
+          },
+    ].join('·');
+    return FormPage(
+      title: words.existsTitle,
+      children: [
+        sent,
+        Padding(
+          padding: const EdgeInsets.only(top: CodeMeasures.sayTop),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              here.isEmpty && !iPhone
+                  ? words.madeWithAppleElsewhere
+                  : words.madeWith(made),
+              style: CodeMeasures.sent.style(palette.foreground),
+            ),
+          ),
+        ),
+        if (_refused case final why?)
+          FormRefusal(refusalWords(words, why), top: FormMeasures.refusalTop),
+        const SizedBox(height: CodeMeasures.madeWithTop),
+        for (final way in here) ...[
+          if (way == SignInWith.apple)
+            AppleButton(busy: _busy, onPressed: () => _provider(way))
+          else
+            GoogleButton(
+              label: words.signInGoogle,
+              beside: widget.ways.contains(SignInWith.apple),
+              busy: _busy,
+              onPressed: () => _provider(way),
+            ),
+          const SizedBox(height: CodeMeasures.secondTop),
+        ],
+        WideButton(
+          label: _busy ? words.creating : words.createSeparate,
+          busy: _busy,
+          onPressed: () => _use(name: widget.name, separate: true),
+        ),
+      ],
+    );
+  }
 
   Widget _link(String label, VoidCallback onPressed) => Semantics(
     container: true,

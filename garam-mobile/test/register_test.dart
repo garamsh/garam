@@ -92,4 +92,48 @@ void main() {
     expect(session.asked.last, contains('use code 12345678 replacing'));
     expect(session.signedIn, isTrue);
   });
+
+  Future<FakeSession> elsewhere(
+    WidgetTester tester,
+    Set<SignInWith> accounts,
+  ) async {
+    final session = FakeSession(signedIn: false, email: true)
+      ..codeRefusal = SignInRefusal.elsewhere
+      ..accounts = accounts;
+    await openRegister(tester, session);
+    await type(tester, ['sam@example.com', 'a password long enough', 'Sam']);
+    await tickBoth(tester);
+    await create(tester);
+    await tester.enterText(find.byType(TextField), '12345678');
+    await press(tester, find.text('확인'));
+    return session;
+  }
+
+  testWidgets('an address of a Google account offers it, or another', (
+    tester,
+  ) async {
+    final session = await elsewhere(tester, {SignInWith.google});
+
+    expect(
+      find.text('Google로 만든 계정입니다. 로그인한 뒤 비밀번호를 추가할 수 있습니다.'),
+      findsOneWidget,
+    );
+    expect(find.text('Google 계정으로 로그인'), findsOneWidget);
+    // No password of anybody's is offered to be changed.
+    expect(find.text('비밀번호 바꾸고 로그인'), findsNothing);
+
+    await press(tester, find.text('새 계정 만들기'));
+
+    expect(session.asked.last, contains('naming separately'));
+    expect(session.signedIn, isTrue);
+  });
+
+  testWidgets('an Apple account is named where Apple has no button', (
+    tester,
+  ) async {
+    await elsewhere(tester, {SignInWith.apple});
+
+    expect(find.textContaining('iPhone이나 웹에서'), findsOneWidget);
+    expect(find.text('Google 계정으로 로그인'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

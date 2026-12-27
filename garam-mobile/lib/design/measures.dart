@@ -452,4 +452,7 @@ abstract final class CodeMeasures {
   static const code = TextSpec(size: 21, letterSpacing: 0.14);
   static const double sayTop = 22;
   static const double secondTop = 10;
+
+  /// Over the buttons of an account made with a provider.
+  static const double madeWithTop = 24;
 }

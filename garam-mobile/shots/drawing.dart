@@ -499,3 +499,44 @@ final existsTexts = <(String, double, int, int)>[
   ('question', 16, 400, _foreground),
   ('cancel', 16, 600, _foreground),
 ];
+
+// An address whose accounts were made with a provider
+// (b-mailed-elsewhere, b-mailed-elsewhere-apple).
+const elsewhereIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('email', 24, 168.1, 452, 24.8),
+  ('made with', 24, 214.9, 452, 24),
+  ('google', 24, 262.9, 452, 48),
+  ('separate', 24, 320.9, 452, 54),
+];
+
+const elsewhereAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('email', 24, 161.1, 452, 24.8),
+  ('made with', 24, 207.9, 452, 24),
+  ('google', 24, 255.9, 452, 54),
+  ('separate', 24, 319.9, 452, 54),
+];
+
+const elsewhereAppleIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('email', 24, 168.1, 452, 24.8),
+  ('made with', 24, 214.9, 452, 24),
+  ('separate', 24, 320.9, 452, 54),
+];
+
+const elsewhereAppleAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('email', 24, 161.1, 452, 24.8),
+  ('made with', 24, 207.9, 452, 48),
+  ('separate', 24, 279.9, 452, 54),
+];
+
+final elsewhereTexts = <(String, double, int, int)>[
+  ('made with', 16, 400, _foreground),
+  ('separate', 16, 600, _foreground),
+];

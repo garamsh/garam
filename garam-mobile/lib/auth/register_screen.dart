@@ -120,6 +120,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               password: _password.text,
               name: _nickname.text.trim(),
               code: code,
+              ways: widget.offers.ways,
             ),
           ),
         );

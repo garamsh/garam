@@ -128,5 +128,8 @@
   "usernameTaken": "이미 쓰는 사용자 이름입니다. 다른 이름을 고르세요.",
   "accountExists": "이 주소의 계정이 이미 있습니다.",
   "mailSuppressed": "이 주소로는 메일을 보낼 수 없습니다. 다른 주소를 쓰거나 garam에 문의하세요.",
-  "notTaken": "이름에 쓸 수 없는 문자가 있습니다."
+  "notTaken": "이름에 쓸 수 없는 문자가 있습니다.",
+  "madeWith": "{provider}로 만든 계정입니다. 로그인한 뒤 비밀번호를 추가할 수 있습니다.",
+  "madeWithAppleElsewhere": "Apple로 만든 계정입니다. iPhone이나 웹에서 Apple로 로그인해 비밀번호를 추가하세요.",
+  "createSeparate": "새 계정 만들기"
 }

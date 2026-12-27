@@ -215,7 +215,7 @@ void main() {
   for (final (status, reason, why) in [
     (401, 'code_rejected', SignInRefusal.codeRejected),
     (409, 'account_exists', SignInRefusal.accountExists),
-    (409, 'account_elsewhere', SignInRefusal.accountExists),
+    (409, 'account_elsewhere', SignInRefusal.elsewhere),
   ]) {
     test('a code answered $reason is said so', () async {
       final phone = account();
@@ -230,6 +230,37 @@ void main() {
       expect(phone.signedIn, isFalse);
     });
   }
+
+  test('accounts made elsewhere are named, and another is asked for', () async {
+    final phone = account();
+    await phone.open(firstRun: false);
+    final code = await phone.mailCode('sam@example.com');
+    issuer
+      ..refused = (409, 'account_elsewhere')
+      ..accounts = ['google', 'a kind added later'];
+    await expectLater(
+      code.use('12345678', password: 'a long password', name: 'Sam'),
+      throwsA(
+        isA<SignInRefused>().having((e) => e.accounts, 'accounts', {
+          SignInWith.google,
+        }),
+      ),
+    );
+    issuer.refused = null;
+
+    await code.use(
+      '12345678',
+      password: 'a long password',
+      name: 'Sam',
+      separate: true,
+    );
+
+    expect(
+      issuer.received.last.json['emailCode'],
+      containsPair('separate', true),
+    );
+    expect(phone.signedIn, isTrue);
+  });
 
   test('the age is said with a provider only where it was confirmed', () async {
     final phone = account();

@@ -11,7 +11,7 @@ String refusalWords(Words words, SignInRefusal why) => switch (why) {
   SignInRefusal.clock => words.clockWrong,
   SignInRefusal.nameTaken => words.usernameTaken,
   SignInRefusal.codeRejected => words.codeRejected,
-  SignInRefusal.accountExists => words.accountExists,
+  SignInRefusal.accountExists || SignInRefusal.elsewhere => words.accountExists,
   SignInRefusal.mailSuppressed => words.mailSuppressed,
   SignInRefusal.notTaken => words.notTaken,
 };

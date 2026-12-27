@@ -27,6 +27,9 @@ class FakeSession with ChangeNotifier implements SessionPort {
   /// What a mailed code is refused with, until a test changes it.
   SignInRefusal? codeRefusal;
 
+  /// The providers that refusal names.
+  Set<SignInWith> accounts = const {};
+
   /// Whether garam is not reached for [offers].
   bool unreached;
 
@@ -113,11 +116,16 @@ class _DemoCode implements MailedCode {
     String code, {
     required String password,
     String? name,
+    bool separate = false,
   }) async {
+    final doing = name == null ? 'replacing' : 'naming';
     _session.asked.add(
-      '$demoMarker use code $code ${name == null ? 'replacing' : 'naming'}',
+      '$demoMarker use code $code $doing${separate ? ' separately' : ''}',
     );
-    if (_session.codeRefusal case final why?) throw SignInRefused(why);
+    // Another account is made for who asked for one.
+    if (_session.codeRefusal case final why? when !separate) {
+      throw SignInRefused(why, accounts: _session.accounts);
+    }
     _session._open();
   }
 }

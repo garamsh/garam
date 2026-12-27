@@ -196,7 +196,7 @@ class Account extends ChangeNotifier implements SessionPort {
         : const <String, Object?>{};
     final flow = body['flow'];
     if (status == HttpStatus.accepted && flow is String) {
-      return _Mailed((code, password, name) async {
+      return _Mailed((code, password, name, separate) async {
         final refused = await _open({
           'emailCode': {
             'email': email,
@@ -205,9 +205,12 @@ class Account extends ChangeNotifier implements SessionPort {
             'password': password,
             'nickname': ?name,
             'ageConfirmed': true,
+            if (separate) 'separate': true,
           },
         });
-        if (refused != null) throw SignInRefused(refused.why);
+        if (refused != null) {
+          throw SignInRefused(refused.why, accounts: refused.accounts);
+        }
       });
     }
     throw SignInRefused(switch (status) {
@@ -271,9 +274,7 @@ class Account extends ChangeNotifier implements SessionPort {
 
   /// Opens a session with [credential]. Null once it is kept; otherwise
   /// why garam opened none.
-  Future<({SignInRefusal why, int? status, Object? reason})?> _open(
-    Map<String, Object?> credential,
-  ) async {
+  Future<_Refused?> _open(Map<String, Object?> credential) async {
     final int status;
     final Map<String, Object?> body;
     try {
@@ -288,14 +289,26 @@ class Account extends ChangeNotifier implements SessionPort {
     } on Exception catch (error) {
       // Only the kind of failure: a message could quote the request.
       debugPrint('sign-in failed: ${error.runtimeType}');
-      return (why: SignInRefusal.unreachable, status: null, reason: null);
+      return const (
+        why: SignInRefusal.unreachable,
+        status: null,
+        reason: null,
+        accounts: <SignInWith>{},
+      );
     }
     if (status == HttpStatus.ok) {
       notifyListeners();
       return null;
     }
     final reason = body['reason'];
+    final accounts = body['accounts'];
     return (
+      // A kind this app does not know has no button here.
+      accounts: <SignInWith>{
+        if (accounts is List)
+          for (final way in SignInWith.values)
+            if (accounts.contains(way.name)) way,
+      },
       why: switch (status) {
         HttpStatus.badRequest when reason == null => SignInRefusal.notTaken,
         HttpStatus.unauthorized when reason == 'id_token_rejected' =>
@@ -308,9 +321,10 @@ class Account extends ChangeNotifier implements SessionPort {
         HttpStatus.tooManyRequests => SignInRefusal.tooMany,
         HttpStatus.conflict when reason == 'account_erasing' =>
           SignInRefusal.erasing,
-        HttpStatus.conflict
-            when reason == 'account_exists' || reason == 'account_elsewhere' =>
+        HttpStatus.conflict when reason == 'account_exists' =>
           SignInRefusal.accountExists,
+        HttpStatus.conflict when reason == 'account_elsewhere' =>
+          SignInRefusal.elsewhere,
         _ => SignInRefusal.unreachable,
       },
       status: status,
@@ -565,6 +579,13 @@ class _Attempt {
   }
 }
 
+typedef _Refused = ({
+  SignInRefusal why,
+  int? status,
+  Object? reason,
+  Set<SignInWith> accounts,
+});
+
 class _Unmade implements NewAccount {
   const _Unmade(this.name, this._create);
 
@@ -579,9 +600,19 @@ class _Unmade implements NewAccount {
 class _Mailed implements MailedCode {
   const _Mailed(this._use);
 
-  final Future<void> Function(String code, String password, String? name) _use;
+  final Future<void> Function(
+    String code,
+    String password,
+    String? name,
+    bool separate,
+  )
+  _use;
 
   @override
-  Future<void> use(String code, {required String password, String? name}) =>
-      _use(code, password, name);
+  Future<void> use(
+    String code, {
+    required String password,
+    String? name,
+    bool separate = false,
+  }) => _use(code, password, name, separate);
 }

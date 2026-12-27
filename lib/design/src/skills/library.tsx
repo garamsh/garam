@@ -173,6 +173,7 @@ export function SkillLibrary({
   lead,
   at,
   go,
+  download,
 }: {
   port: LibraryPort;
   // The app's menu button, on a narrow screen.
@@ -180,6 +181,9 @@ export function SkillLibrary({
   // Where the person is, where the app keeps that.
   at?: LibraryAt;
   go?: (at: LibraryAt) => void;
+  // Opens where the desktop app is had, from an app that keeps none of
+  // the person's own skills.
+  download?: () => void;
 }) {
   const env = useEnv();
   const { t, why, stale, when } = env;
@@ -683,7 +687,14 @@ export function SkillLibrary({
           <TabsContent value="browse">{browse()}</TabsContent>
           <TabsContent value="mine" className="mt-4">
             {!port.mine ? (
-              <SettingsEmpty>{t("library.mine.desktop")}</SettingsEmpty>
+              <div className="flex flex-col items-start gap-2 *:first:self-stretch">
+                <SettingsEmpty>{t("library.mine.desktop")}</SettingsEmpty>
+                {download && (
+                  <SettingsButton onClick={download}>
+                    {t("library.mine.download")}
+                  </SettingsButton>
+                )}
+              </div>
             ) : mine.data ? (
               <InUse
                 skills={mine.data}

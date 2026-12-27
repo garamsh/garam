@@ -900,6 +900,9 @@ test("a list made a folder's view is written on its sheet, over the one there", 
   await waitFor(async () => expect((await views())?.[0]).toBe("list"));
 });
 
+// Past the pause that typing waits for before it is sent.
+const SENT = { timeout: 3000 };
+
 const retitle = async (to: string) => {
   const title = await screen.findByRole("textbox", { name: "Title" });
   title.textContent = to;
@@ -919,7 +922,11 @@ test("what could not be saved is there on coming back, and is written once it ca
   fireEvent.click(await row("Readme"));
   await retitle("Kept words");
   expect(
-    await screen.findByText("Not saved: the server cannot be reached"),
+    await screen.findByText(
+      "Not saved: the server cannot be reached",
+      {},
+      SENT,
+    ),
   ).toBeTruthy();
 
   // Another menu or space takes the screen down without asking.
@@ -960,7 +967,7 @@ test("closing the app writes what is unsaved, and asks where it cannot", async (
   );
   fireEvent.click(await row("Readme"));
   await retitle("Unsent");
-  await screen.findByText("Not saved: the server cannot be reached");
+  await screen.findByText("Not saved: the server cannot be reached", {}, SENT);
 
   act(() => ask(false));
   const dialog = within(await screen.findByRole("alertdialog"));
@@ -1023,7 +1030,7 @@ async function closeUnwritable(keeping: "kept" | "off") {
   );
   fireEvent.click(await row("Readme"));
   await retitle("Unsent");
-  await screen.findByText("Not saved: the server cannot be reached");
+  await screen.findByText(/^Not saved/, {}, SENT);
   act(() => ask(false));
   return { close, store, core, shown };
 }
@@ -1081,7 +1088,7 @@ async function closeOffline(keeping: "kept" | "off") {
   );
   fireEvent.click(await row("Readme"));
   await retitle("Unsent");
-  await screen.findByText("Not saved: the server cannot be reached");
+  await screen.findByText(/^Not saved/, {}, SENT);
   act(() => ask(false));
   return { close, store };
 }

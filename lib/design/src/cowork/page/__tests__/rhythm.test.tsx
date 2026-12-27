@@ -228,6 +228,11 @@ describe("what counts as typing", () => {
       { blocks: [first.blocks[0], { ...first.blocks[1], checked: true }] },
       false,
     ],
+    [
+      "lines put in at once, as a template is",
+      { blocks: [...first.blocks, line("m", "x"), line("n", "y")] },
+      false,
+    ],
     ["lines moved", { blocks: [first.blocks[1], first.blocks[0]] }, false],
     [
       "a line turned into another kind",

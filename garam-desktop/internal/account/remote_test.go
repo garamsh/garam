@@ -241,23 +241,25 @@ func TestRemote_SignsInAgain(t *testing.T) {
 	require.NoError(t, err)
 	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
 	var opened []string
-	r := account.Remote{Client: c, Open: func(page string) error {
+	r := account.Remote{Client: c, Finish: c.FinishSignInAs, Open: func(page string) error {
 		opened = append(opened, page)
 		_, err := issuertest.Approve(srv.Client(), page)
 		return err
 	}}
-	require.NoError(t, r.SignInAgain(t.Context()))
+	require.NoError(t, r.SignInAgain(t.Context(), issuertest.Subject))
 	require.Len(t, opened, 1)
 	page, err := url.Parse(opened[0])
 	require.NoError(t, err)
 	assert.Equal(t, []string{"login"}, page.Query()["prompt"])
 	assert.True(t, c.SignedIn(t.Context()))
+	assert.ErrorIs(t, r.SignInAgain(t.Context(), "grn:user/eve"), remote.ErrOtherAccount)
+	assert.True(t, c.SignedIn(t.Context()), "whoever was signed in still is")
 	shown, err := c.StartSignIn(t.Context())
 	require.NoError(t, err)
 	assert.NotContains(t, shown.URL, "prompt")
 
 	r.Open = func(string) error { return errors.New("no browser") }
-	assert.True(t, errorx.IsKind(r.SignInAgain(t.Context()), errorx.KindUnavailable))
+	assert.True(t, errorx.IsKind(r.SignInAgain(t.Context(), issuertest.Subject), errorx.KindUnavailable))
 }
 
 func TestRemote_CarriesEnvelopes(t *testing.T) {

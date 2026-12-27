@@ -33,6 +33,13 @@ type heard struct {
 func (s *service) receive(ctx context.Context, e format.Envelope, acts bool) error {
 	s.change.Lock()
 	defer s.change.Unlock()
+	return s.receiveOne(ctx, e, acts, acts)
+}
+
+// receiveOne is receive with change held. judges says that it is known
+// what waited: before that nothing but an opened is taken of a browser,
+// since that opened may be what keeps it (Section 5.7).
+func (s *service) receiveOne(ctx context.Context, e format.Envelope, acts, judges bool) error {
 	d, err := s.active(ctx)
 	if err != nil {
 		return err
@@ -61,8 +68,13 @@ func (s *service) receive(ctx context.Context, e format.Envelope, acts bool) err
 		h.took.Number = h.head.Number
 	}
 	var refusal error
-	if h.word, refusal = taken.Word(); refusal == nil {
-		refusal = s.serves(ctx, h)
+	h.word, refusal = taken.Word()
+	if from.Kind == format.KindBrowser && !judges && h.word.Name != format.SayOpened {
+		s.deferred = append(s.deferred, e)
+		return nil
+	}
+	if refusal == nil {
+		refusal = s.serves(ctx, h, judges)
 	}
 	if h.head.Class != format.ClassKept {
 		if err := s.repository.Take(ctx, d.Folder, h.took); err != nil {
@@ -89,7 +101,13 @@ func (s *service) keepWord(ctx context.Context, h *heard, id *format.RandomID, r
 		waits := func(q Queued) bool {
 			return q.Number > h.took.Change.Marks.Received && q.Answers != nil && *q.Answers == *given.Answers
 		}
-		if given != nil && !slices.ContainsFunc(waiting, waits) {
+		if given == nil {
+			break
+		}
+		if at := slices.IndexFunc(waiting, waits); at >= 0 {
+			// Asked for once more, it is sent once more.
+			delete(s.sent, wordTo(h.head.From, waiting[at]))
+		} else {
 			given.ID = format.NewRandomID()
 			h.took.Receipt = given
 			h.took.Number = 0
@@ -122,7 +140,7 @@ func (s *service) keepWord(ctx context.Context, h *heard, id *format.RandomID, r
 	if err := s.askMissing(ctx, h.d, h.head.From, 0); err != nil {
 		return err
 	}
-	return s.beginSaid(ctx, h.d)
+	return s.beginSaid(ctx, h.d, "")
 }
 
 // receipt has h answered by a receipt.
@@ -286,6 +304,16 @@ func (s *service) arrived(ctx context.Context, ready Ready) error {
 	s.mu.Lock()
 	s.apart = apart
 	s.mu.Unlock()
+	deferred := s.deferred
+	s.deferred, s.settled = nil, true
+	for _, e := range deferred {
+		if err := s.receiveOne(ctx, e, false, true); err != nil {
+			return err
+		}
+	}
+	if d, err = s.active(ctx); err != nil {
+		return err
+	}
 	self, _ := d.self()
 	if self.Role.Hosts() {
 		s.withdraw(ctx, d)
@@ -313,7 +341,7 @@ func (s *service) arrived(ctx context.Context, ready Ready) error {
 	if !self.Role.Hosts() {
 		return nil
 	}
-	return s.beginSaid(ctx, d)
+	return s.beginSaid(ctx, d, "")
 }
 
 // withdraw has the devices delete what they are no longer served, also
@@ -345,8 +373,8 @@ func (s *service) askMissing(ctx context.Context, d device, id format.Hash, last
 
 // beginSaid puts the words that came from other devices into their
 // chats. Those that a missing number stands before wait for it (Section
-// 9.5).
-func (s *service) beginSaid(ctx context.Context, d device) error {
+// 9.5), but for the message that the owner said to begin.
+func (s *service) beginSaid(ctx context.Context, d device, message string) error {
 	waiting, err := s.repository.Said(ctx, SaidWaiting)
 	if err != nil || len(waiting) == 0 {
 		return err
@@ -356,22 +384,28 @@ func (s *service) beginSaid(ctx context.Context, d device) error {
 		s.log.InfoContext(ctx, "words from another device wait", "err", err)
 		return nil
 	}
+	use, err := s.repository.Use(ctx)
+	if err != nil {
+		return err
+	}
 	held := map[string]bool{}
 	for _, said := range waiting {
-		if _, ok := d.list.Reachable(said.Device); !ok {
+		peer, err := s.repository.Peer(ctx, d.Folder, said.Device)
+		if err != nil {
+			return err
+		}
+		from, ok := d.list.Reachable(said.Device)
+		if !ok || from.Kind == format.KindBrowser && (peer.Void || !use.Web) {
 			// Nothing begins for a device that was removed, least of all what
-			// waited for a number that can no longer come.
-			s.log.WarnContext(ctx, "words from a device that was removed are not begun", "device", said.Device)
+			// waited for a number that can no longer come, and nothing for a
+			// browser that is served no more.
+			s.log.WarnContext(ctx, "words from a device that is served no more are not begun", "device", said.Device)
 			if err := s.repository.SetSaid(ctx, said.Message, SaidUndelivered); err != nil {
 				return err
 			}
 			continue
 		}
-		peer, err := s.repository.Peer(ctx, d.Folder, said.Device)
-		if err != nil {
-			return err
-		}
-		if peer.Marks.Through < said.Number {
+		if peer.Marks.Through < said.Number && said.Message != message {
 			continue
 		}
 		if held[said.Bot] {
@@ -393,6 +427,39 @@ func (s *service) beginSaid(ctx context.Context, d device) error {
 		}
 	}
 	return s.eraseAll(ctx, d)
+}
+
+// Waiting implements Service.
+func (s *service) Waiting(ctx context.Context) ([]Said, error) {
+	return s.repository.Said(ctx, SaidWaiting)
+}
+
+// BeginWaiting implements Service.
+func (s *service) BeginWaiting(ctx context.Context, message string) error {
+	s.change.Lock()
+	defer s.change.Unlock()
+	d, err := s.active(ctx)
+	if err != nil {
+		return err
+	}
+	return s.beginSaid(ctx, d, message)
+}
+
+// forgetSaid forgets the words of which nothing more can come: those that
+// began, once the hub has no message of what they began, and those that
+// will not, once there is no device to tell. change is held.
+func (s *service) forgetSaid(ctx context.Context) {
+	began, err := s.repository.Began(ctx)
+	if err == nil {
+		if began, err = s.hub.Chains(ctx, began); err == nil {
+			err = s.repository.Drop(ctx, began)
+		}
+	}
+	if err != nil {
+		s.log.InfoContext(ctx, "words from other devices are not forgotten yet", "err", err)
+		return
+	}
+	s.dropped = s.now()
 }
 
 // BegunAway implements Service.

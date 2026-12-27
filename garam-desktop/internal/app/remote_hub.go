@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -23,6 +25,9 @@ type chatRecord interface {
 	ChatChanges(ctx context.Context, a, b string, after int64, limit int) (message.ChangePage, error)
 	ChatEntries(ctx context.Context, a, b string, ids []string) ([]message.PlacedEntry, error)
 	ReadChatThrough(ctx context.Context, recipient, sender string, place int64) error
+	UnreadIn(ctx context.Context, recipient, sender string) ([]string, error)
+	LastPlace(ctx context.Context) (int64, error)
+	Chains(ctx context.Context, messages []string) ([]string, error)
 }
 
 // daemonStatus is what the bots' daemon says of itself. place.Client is
@@ -54,44 +59,83 @@ func NewRemoteHub(
 // bots leave this PC: those the daemon runs isolated, as it says now,
 // and that no organization has. A daemon in its developer mode runs them
 // all without isolation.
-func (h *RemoteHub) Shown(ctx context.Context) ([]remote.Bot, error) {
+func (h *RemoteHub) Shown(ctx context.Context) (remote.Shown, error) {
+	// Before all else: what is said from here on is looked at the next
+	// time.
+	lastPlace, err := h.record.LastPlace(ctx)
+	if err != nil {
+		return remote.Shown{}, err
+	}
 	all, err := h.participants.List(ctx)
 	if err != nil {
-		return nil, err
+		return remote.Shown{}, err
 	}
 	registrations, err := h.registered.List(ctx)
 	if err != nil {
-		return nil, err
+		return remote.Shown{}, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, listWait)
 	defer cancel()
 	daemon, err := h.daemon.Daemon(ctx)
 	if err != nil {
-		return nil, err
+		return remote.Shown{}, err
 	}
-	var shown []remote.Bot
+	shown := remote.Shown{Place: lastPlace, Run: daemon.Run}
 	for _, one := range all {
 		if one.Kind != participant.KindBot {
 			continue
 		}
+		shown.All = append(shown.All, one.ID)
 		gaps := place.IsolationOf(place.WorkspaceKind(one.WorkspaceKind), daemon).Gaps
 		if slices.Contains(gaps, place.GapUnknown) {
-			return nil, errIsolationUnknown
+			return remote.Shown{}, errIsolationUnknown
 		}
 		if slices.Contains(gaps, place.GapDeveloperMode) || slices.ContainsFunc(registrations, func(r registeredbot.Registration) bool {
 			return r.Bot == one.ID && r.State != registeredbot.StateEnded
 		}) {
 			continue
 		}
-		state := "online"
-		if _, working, err := h.messages.InHandOf(ctx, one.ID); err != nil {
-			return nil, err
-		} else if working {
-			state = "working"
+		bot := remote.Bot{ID: one.ID, Name: one.Name, Look: one.Look, State: "online"}
+		bot.Run, bot.Since = runOf(one.ID, daemon, registrations)
+		m, working, err := h.messages.InHandOf(ctx, one.ID)
+		if err != nil {
+			return remote.Shown{}, err
 		}
-		shown = append(shown, remote.Bot{ID: one.ID, Name: one.Name, Look: one.Look, State: state})
+		if working && m.Kind == message.KindChat && m.Sender == participant.OwnerID {
+			// Other work is none of the owner's chat, and may be of a bot that
+			// no device knows of.
+			bot.Work = m.ID
+		}
+		shown.Bots = append(shown.Bots, bot)
 	}
 	return shown, nil
+}
+
+// runOf names what has had bot shown without a break, and since when: a
+// run of the daemon, and the seats at organizations the bot has left.
+func runOf(bot string, daemon place.DaemonStatus, registrations []registeredbot.Registration) (run string, since time.Time) {
+	if daemon.Run == "" {
+		return "", time.Time{}
+	}
+	run = daemon.Run
+	if !daemon.Since.IsZero() {
+		// The daemon tells it in whole seconds.
+		since = daemon.Since.Add(time.Second)
+	}
+	var left []string
+	for _, r := range registrations {
+		if r.Bot != bot {
+			continue
+		}
+		left = append(left, r.ID)
+		if r.EndedAt.IsZero() {
+			since = time.Time{}
+		} else if !since.IsZero() && r.EndedAt.After(since) {
+			since = r.EndedAt
+		}
+	}
+	slices.Sort(left)
+	return strings.Join(append([]string{run}, left...), " "), since
 }
 
 // Conversations implements remote.Hub.
@@ -102,8 +146,12 @@ func (h *RemoteHub) Conversations(ctx context.Context) ([]remote.Conversation, e
 	}
 	chats := make([]remote.Conversation, len(all))
 	for i, one := range all {
-		chats[i] = remote.Conversation{
-			Bot: one.With, Name: one.Name, Archived: one.Archived, Unread: one.Unread, Last: messageOf(one.Last),
+		chats[i] = remote.Conversation{Bot: one.With, Name: one.Name, Archived: one.Archived}
+		if one.Unread == 0 {
+			continue
+		}
+		if chats[i].Unread, err = h.record.UnreadIn(ctx, participant.OwnerID, one.With); err != nil {
+			return nil, err
 		}
 	}
 	return chats, nil
@@ -130,7 +178,7 @@ func (h *RemoteHub) Changes(ctx context.Context, bot string, after int64, limit 
 		}
 		change := remote.MessageChange{Number: one.Number, Message: one.ID, Gone: one.Gone}
 		if one.Message != nil {
-			change.Place = one.Message.Place
+			change.Place, change.At = one.Message.Place, one.Message.SentAt
 		}
 		changes = append(changes, change)
 	}
@@ -178,4 +226,27 @@ func (h *RemoteHub) Write(ctx context.Context, words remote.Words) error {
 // MarkRead implements remote.Hub.
 func (h *RemoteHub) MarkRead(ctx context.Context, bot string, place int64) error {
 	return h.record.ReadChatThrough(ctx, participant.OwnerID, bot, place)
+}
+
+// Chains implements remote.Hub.
+func (h *RemoteHub) Chains(ctx context.Context, messages []string) ([]string, error) {
+	return h.record.Chains(ctx, messages)
+}
+
+// BegunAwayHeld says of the message that began a chain, and of a bot,
+// whether the bot may not have a task of that chain: it began on another
+// device, and the devices may not know of the bot now (ADR-0457 decision
+// 22). It is for message.WithHeld.
+func BegunAwayHeld(devices remote.Service, hub remote.Hub) func(ctx context.Context, chain, bot string) (bool, error) {
+	return func(ctx context.Context, chain, bot string) (bool, error) {
+		away, err := devices.BegunAway(ctx, chain)
+		if err != nil || !away {
+			return false, err
+		}
+		shown, err := hub.Shown(ctx)
+		if err != nil {
+			return false, err
+		}
+		return !slices.ContainsFunc(shown.Bots, func(b remote.Bot) bool { return b.ID == bot }), nil
+	}
 }

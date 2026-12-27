@@ -211,6 +211,9 @@ func (s *service) Join(ctx context.Context, name string, role format.Role) (Appr
 	if err := s.confirmer.Confirm(ctx, act); err != nil {
 		return Approval{}, err
 	}
+	if _, err := s.freshly(ctx, func(_ Standing, same bool) bool { return same }); err != nil {
+		return Approval{}, err
+	}
 	s.drop()
 	a, err := s.join(ctx, name, role, act.Kind)
 	if err != nil {

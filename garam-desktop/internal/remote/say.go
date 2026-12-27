@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"time"
 
 	format "github.com/garamsh/garam/lib/remote"
@@ -41,8 +43,27 @@ func (s *service) say(ctx context.Context, d device, to format.Hash, name string
 	return nil
 }
 
+// sentWord is a kept word that garam took on this connection. The name is
+// part of it, since a word may be taken back under its number.
+type sentWord struct {
+	to     format.Hash
+	number int64
+	name   string
+}
+
+func wordTo(to format.Hash, q Queued) sentWord { return sentWord{to, q.Number, q.Name} }
+
+// again has a device sent once more what garam took for it: the kept
+// words of numbers, or all of them.
+func (s *service) again(to format.Hash, numbers []int64) {
+	maps.DeleteFunc(s.sent, func(one sentWord, _ bool) bool {
+		return one.to == to && (numbers == nil || slices.Contains(numbers, one.number))
+	})
+}
+
 // flush sends every kept word that a device does not have, sealed to its
-// newest key. They stay until it says that it has them.
+// newest key, but for those garam took on this connection. They stay
+// until it says that it has them.
 func (s *service) flush(ctx context.Context, d device, to format.Hash) error {
 	now := s.now().UnixMilli()
 	if err := s.repository.Expire(ctx, d.Folder, to, now-format.ClockTolerance.Milliseconds()); err != nil {
@@ -53,6 +74,9 @@ func (s *service) flush(ctx context.Context, d device, to format.Hash) error {
 		return err
 	}
 	for _, q := range waiting {
+		if s.sent[wordTo(to, q)] {
+			continue
+		}
 		_, at, again, err := s.repository.Stamp(ctx, d.Folder, to, format.ClassKept, s.now().UnixMilli())
 		if err != nil {
 			return err
@@ -70,11 +94,17 @@ func (s *service) flush(ctx context.Context, d device, to format.Hash) error {
 			continue
 		}
 		word := format.Word{Name: q.Name, ID: q.ID, Answers: q.Answers, Data: []byte(q.Data)}
-		if err := s.send(ctx, d, to, format.Head{
+		err = s.send(ctx, d, to, format.Head{
 			Class: format.ClassKept, Number: q.Number, At: at, Until: q.Until,
-		}, word); err != nil {
+		}, word)
+		switch {
+		case errors.Is(err, errAside):
+			// The next may be one that a browser is told all the same.
+		case err != nil:
 			s.log.InfoContext(ctx, "a word waits here for a device", "to", to, "word", q.Name, "err", err)
 			return nil
+		default:
+			s.sent[wordTo(to, q)] = true
 		}
 	}
 	return nil
@@ -87,6 +117,7 @@ func (s *service) sealAnew(ctx context.Context, d device, to format.Hash, at int
 	if err := s.repository.Renew(ctx, d.Folder, to, at+sentFor.Milliseconds()); err != nil {
 		return err
 	}
+	s.again(to, nil)
 	peer, err := s.repository.Peer(ctx, d.Folder, to)
 	if err != nil {
 		return err
@@ -102,6 +133,29 @@ func (s *service) sealAnew(ctx context.Context, d device, to format.Hash, at int
 // errAside is a browser that is sent nothing now.
 var errAside = errors.New("nothing is sealed to this browser now")
 
+// mayHear says whether a browser is told a word now (Sections 5.7 and
+// 10.7). One that is served no more hears that and nothing else, and one
+// of a PC that serves none also what it is to delete, and how to ask in a
+// way that is read.
+func mayHear(word format.Word, peer Peer, web bool, now time.Time) bool {
+	var why struct{ Reason format.Reason }
+	if word.Name == format.SayRefused || word.Name == format.SayReceipt {
+		if json.Unmarshal(word.Data, &why) != nil {
+			return false
+		}
+	}
+	atAnyTime := word.Name == format.SayErase || word.Name == format.SayTakenBack
+	asked := now.Sub(time.UnixMilli(peer.AskedAt)).Abs() <= browserAsked
+	switch {
+	case peer.Void:
+		return asked && why.Reason == format.ReasonReleased
+	case !web && !atAnyTime:
+		return asked && (why.Reason == format.ReasonWebOff || why.Reason == format.ReasonClock ||
+			word.Name == format.SayResend || word.Name == format.SayAck)
+	}
+	return atAnyTime || asked
+}
+
 // send seals a word to a device's newest key and gives it to garam.
 func (s *service) send(ctx context.Context, d device, to format.Hash, head format.Head, word format.Word) error {
 	if err := s.on(ctx); err != nil {
@@ -115,9 +169,14 @@ func (s *service) send(ctx context.Context, d device, to format.Hash, head forma
 	if err != nil {
 		return err
 	}
-	if device.Kind == format.KindBrowser && word.Name != format.SayErase && word.Name != format.SayTakenBack &&
-		s.now().Sub(time.UnixMilli(peer.AskedAt)).Abs() > browserAsked {
-		return errAside
+	if device.Kind == format.KindBrowser {
+		use, err := s.repository.Use(ctx)
+		if err != nil {
+			return err
+		}
+		if !mayHear(word, peer, use.Web, s.now()) {
+			return errAside
+		}
 	}
 	held := d.document(to, device)
 	document, err := format.NextKeyDocument(held, held, d.Account, device)
@@ -176,6 +235,7 @@ func (s *service) erase(ctx context.Context, d device, to format.Hash) error {
 		if err := s.repository.Renew(ctx, d.Folder, to, at+sentFor.Milliseconds()); err != nil {
 			return err
 		}
+		s.again(to, nil)
 		return s.flush(ctx, d, to)
 	}
 	return nil

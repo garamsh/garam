@@ -21,6 +21,12 @@ const (
 	asideWait = 15 * time.Minute
 	// turnEvery is how often a connected PC looks at the age of its keys.
 	turnEvery = time.Hour
+	// lookEvery is how often a PC looks which bots its devices may know
+	// of, also while it is not connected. What was said since the last look
+	// before the daemon ended stays on the PC.
+	lookEvery = 5 * time.Minute
+	// dropEvery is how often it forgets the words it needs no more.
+	dropEvery = 24 * time.Hour
 	// steadyFor is how long a connection holds before the next loss counts
 	// as the first again.
 	steadyFor = time.Minute
@@ -31,6 +37,9 @@ func (s *service) Run(ctx context.Context) {
 	s.change.Lock()
 	s.tidy(ctx)
 	s.change.Unlock()
+	var looking sync.WaitGroup
+	defer looking.Wait()
+	looking.Go(func() { s.keepLooking(ctx) })
 	failed := 0
 	for ctx.Err() == nil {
 		// Set before connect reads whether remote use is on, so that
@@ -86,7 +95,7 @@ func (s *service) rest(ctx context.Context, wait time.Duration) bool {
 // pause is how long to wait after err, the failed-th in a row, and 0
 // where only the person changes it.
 func pause(err error, failed int) time.Duration {
-	for _, one := range []error{ErrOff, ErrStopped, ErrKeyGone, ErrEarlierCopy, ErrNoKeyring, ErrSignedOut} {
+	for _, one := range []error{ErrOff, ErrStopped, ErrKeyGone, ErrEarlierCopy, ErrNoKeyring, ErrSignedOut, ErrClaimed} {
 		if errors.Is(err, one) {
 			return 0
 		}
@@ -162,6 +171,9 @@ func (s *service) connect(ctx context.Context) (held time.Duration, err error) {
 	if err := s.relay.Claim(ctx, d.Device, claim); err != nil {
 		return 0, err
 	}
+	if err := s.repository.Claimed(ctx, at.Session); err != nil {
+		return 0, err
+	}
 	if err := s.learn(ctx); err != nil {
 		return 0, err
 	}
@@ -210,11 +222,52 @@ func (s *service) begun(ctx context.Context) (device, error) {
 	s.change.Lock()
 	defer s.change.Unlock()
 	s.tidy(ctx)
+	// What was not taken garam gives once more.
+	s.deferred, s.settled = nil, false
+	clear(s.sent)
 	d, err := s.active(ctx)
 	if err != nil {
 		return device{}, err
 	}
 	return d, s.still(ctx, d)
+}
+
+// keepLooking has the devices delete what they are no longer served, also
+// where none of them asks for anything, and begins the words that wait
+// for what is over.
+func (s *service) keepLooking(ctx context.Context) {
+	every := time.NewTicker(s.lookEvery)
+	defer every.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-every.C:
+		}
+		if err := s.lookOnce(ctx); err != nil && ctx.Err() == nil {
+			s.log.WarnContext(ctx, "words from other devices were not looked at", "err", err)
+		}
+	}
+}
+
+func (s *service) lookOnce(ctx context.Context) error {
+	s.change.Lock()
+	defer s.change.Unlock()
+	d, err := s.active(ctx)
+	if errors.Is(err, ErrOff) || errors.Is(err, ErrStopped) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if self, _ := d.self(); !self.Role.Hosts() {
+		return nil
+	}
+	s.withdraw(ctx, d)
+	if !s.settled {
+		return nil
+	}
+	return s.beginSaid(ctx, d, "")
 }
 
 // keepTurning changes and deletes receiving keys as they come due. It
@@ -224,10 +277,8 @@ func (s *service) keepTurning(ctx context.Context, hangUp context.CancelCauseFun
 	defer every.Stop()
 	for {
 		s.change.Lock()
-		if d, err := s.active(ctx); err == nil {
-			if self, _ := d.self(); self.Role.Hosts() {
-				s.withdraw(ctx, d)
-			}
+		if _, err := s.active(ctx); err == nil && s.now().Sub(s.dropped).Abs() >= dropEvery {
+			s.forgetSaid(ctx)
 		}
 		err := s.turnKeys(ctx)
 		s.change.Unlock()

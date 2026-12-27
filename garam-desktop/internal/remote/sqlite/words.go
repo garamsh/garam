@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -148,7 +149,7 @@ func (r *Repository) Take(ctx context.Context, folder string, t remote.Took) err
 func erased(ctx context.Context, tx *sql.Tx, folder string, id format.Hash, number int64) error {
 	for _, query := range []string{
 		"DELETE FROM remote_erases WHERE folder = ?1 AND device = ?2 AND number = ?3",
-		"UPDATE remote_said SET state = 'told' WHERE device = ?2 AND state = 'undelivered' AND erase = ?3 AND ?1 <> ''",
+		"DELETE FROM remote_said WHERE device = ?2 AND state = 'undelivered' AND erase = ?3 AND ?1 <> ''",
 		"UPDATE remote_peers SET erase = 0 WHERE folder = ?1 AND device = ?2 AND erase = ?3",
 	} {
 		if _, err := tx.ExecContext(ctx, query, folder, id[:], number); err != nil {
@@ -267,6 +268,24 @@ func (r *Repository) SetSaid(ctx context.Context, message string, state remote.S
 	return errorx.Wrap(err, "keep how far the words from another device are")
 }
 
+// Began implements remote.Repository.
+func (r *Repository) Began(ctx context.Context) ([]string, error) {
+	return collect(ctx, r.db, "read which words from other devices began", func(scan func(...any) error) (string, error) {
+		var id string
+		return id, scan(&id)
+	}, "SELECT message FROM remote_said WHERE state = ?", remote.SaidBegun)
+}
+
+// Drop implements remote.Repository.
+func (r *Repository) Drop(ctx context.Context, kept []string) error {
+	all, err := json.Marshal(slices.Concat([]string{}, kept))
+	if err == nil {
+		_, err = r.db.ExecContext(ctx, "DELETE FROM remote_said WHERE state = 'begun' AND message NOT IN (SELECT value FROM json_each(?)) "+
+			"OR state = 'undelivered' AND NOT EXISTS (SELECT 1 FROM remote_peers p WHERE p.device = remote_said.device)", string(all))
+	}
+	return errorx.Wrap(err, "forget the words from other devices")
+}
+
 // SaidIn implements remote.Repository.
 func (r *Repository) SaidIn(ctx context.Context, messages []string) (map[string]remote.Said, error) {
 	asked, err := json.Marshal(messages)
@@ -283,8 +302,12 @@ func (r *Repository) SaidIn(ctx context.Context, messages []string) (map[string]
 }
 
 // Name implements remote.Repository.
-func (r *Repository) Name(ctx context.Context, shown []string) (names remote.Names, withdrawn bool, err error) {
-	names = remote.Names{Bot: map[string]string{}, Chat: map[string]string{}}
+func (r *Repository) Name(ctx context.Context, now remote.Shown, at int64) (names remote.Names, withdrawn bool, err error) {
+	names = remote.Names{Bot: map[string]string{}, Chat: map[string]string{}, Spans: map[string][]remote.Span{}}
+	shown := make([]string, len(now.Bots))
+	for i, one := range now.Bots {
+		shown[i] = one.ID
+	}
 	err = r.within(ctx, "name the bots for the devices", func(tx *sql.Tx) error {
 		all, err := json.Marshal(slices.Concat([]string{}, shown))
 		if err != nil {
@@ -300,6 +323,7 @@ func (r *Repository) Name(ctx context.Context, shown []string) (names remote.Nam
 			"UPDATE remote_used SET receipt = json_remove(receipt, '$.data.chat', '$.data.message') WHERE receipt <> '' " +
 				"AND json_extract(receipt, '$.data.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ")",
 			"DELETE FROM remote_chats WHERE bot IN " + hidden,
+			"DELETE FROM remote_spans WHERE bot IN " + hidden,
 			"DELETE FROM remote_names WHERE bot IN " + hidden,
 		} {
 			done, err := tx.ExecContext(ctx, query, string(all))
@@ -318,6 +342,9 @@ func (r *Repository) Name(ctx context.Context, shown []string) (names remote.Nam
 					return err
 				}
 			}
+		}
+		if err := look(ctx, tx, now, at, names.Spans); err != nil {
+			return err
 		}
 		rows, err := tx.QueryContext(ctx, "SELECT id, kind, bot FROM remote_names")
 		if err != nil {
@@ -340,6 +367,87 @@ func (r *Repository) Name(ctx context.Context, shown []string) (names remote.Nam
 	return names, withdrawn, err
 }
 
+// look has the spans of the bots that are shown reach to now, and reads
+// them.
+func look(ctx context.Context, tx *sql.Tx, shown remote.Shown, at int64, spans map[string][]remote.Span) error {
+	seen := map[string]bool{}
+	if err := scanAll(ctx, tx, func(rows *sql.Rows) error {
+		var bot string
+		err := rows.Scan(&bot)
+		seen[bot] = true
+		return err
+	}, "SELECT bot FROM remote_bots"); err != nil {
+		return err
+	}
+	if err := scanAll(ctx, tx, func(rows *sql.Rows) error {
+		var bot string
+		var one remote.Span
+		err := rows.Scan(&bot, &one.ID, &one.After, &one.Through, &one.Began, &one.Till, &one.Run)
+		spans[bot] = append(spans[bot], one)
+		return err
+	}, "SELECT bot, id, after, through, began, till, run FROM remote_spans ORDER BY id"); err != nil {
+		return err
+	}
+	var before remote.Look
+	if err := tx.QueryRowContext(ctx, "SELECT looked_at, looked_place, looked_run FROM remote_use").Scan(&before.At, &before.Place, &before.Run); err != nil {
+		return err
+	}
+	now := remote.Look{At: at, Place: shown.Place, Run: shown.Run}
+	for _, bot := range shown.Bots {
+		has := spans[bot.ID]
+		var last *remote.Span
+		if len(has) > 0 {
+			last = &has[len(has)-1]
+		}
+		// One that was not there at the last look came since.
+		came := &before
+		if before.At == 0 || seen[bot.ID] {
+			came = nil
+		}
+		one := now.Sees(bot, last, came)
+		if one.ID != 0 {
+			if _, err := tx.ExecContext(ctx, "UPDATE remote_spans SET through = ?, till = ? WHERE id = ?", one.Through, one.Till, one.ID); err != nil {
+				return err
+			}
+			has[len(has)-1] = one
+			continue
+		}
+		if err := tx.QueryRowContext(ctx, "INSERT INTO remote_spans (bot, after, through, began, till, run) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+			bot.ID, one.After, one.Through, one.Began, one.Till, one.Run).Scan(&one.ID); err != nil {
+			return err
+		}
+		spans[bot.ID] = append(has, one)
+	}
+	all, err := json.Marshal(slices.Concat([]string{}, shown.All))
+	if err != nil {
+		return err
+	}
+	for _, query := range []string{
+		"DELETE FROM remote_bots WHERE bot NOT IN (SELECT value FROM json_each(?))",
+		"INSERT INTO remote_bots (bot) SELECT value FROM json_each(?) WHERE true ON CONFLICT DO NOTHING",
+	} {
+		if _, err := tx.ExecContext(ctx, query, string(all)); err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, "UPDATE remote_use SET looked_at = ?, looked_place = ?, looked_run = ?", now.At, now.Place, now.Run)
+	return err
+}
+
+func scanAll(ctx context.Context, tx *sql.Tx, read func(*sql.Rows) error, query string) error {
+	rows, err := tx.QueryContext(ctx, query)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		if err := read(rows); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
 // Chat implements remote.Repository.
 func (r *Repository) Chat(ctx context.Context, folder string, to format.Hash, bot string) (told remote.Told, err error) {
 	err = r.within(ctx, "read how far a device was told of a chat", func(tx *sql.Tx) error {
@@ -355,8 +463,8 @@ func (r *Repository) Chat(ctx context.Context, folder string, to format.Hash, bo
 }
 
 func chat(ctx context.Context, from queryer, folder string, to format.Hash, bot string, told *remote.Told) error {
-	return from.QueryRowContext(ctx, "SELECT through, change, place FROM remote_chats WHERE folder = ? AND device = ? AND bot = ?",
-		folder, to[:], bot).Scan(&told.Through, &told.Change, &told.Place)
+	return from.QueryRowContext(ctx, "SELECT through, change, place, shown FROM remote_chats WHERE folder = ? AND device = ? AND bot = ?",
+		folder, to[:], bot).Scan(&told.Through, &told.Change, &told.Place, &told.Shown)
 }
 
 // Number implements remote.Repository.
@@ -366,7 +474,7 @@ func (r *Repository) Number(ctx context.Context, folder string, to format.Hash, 
 		if err := chat(ctx, tx, folder, to, bot, &told); err != nil {
 			return err
 		}
-		places := map[string]int64{}
+		places, stands := map[string]int64{}, map[string]bool{}
 		var added []remote.MessageChange
 		for _, one := range changes {
 			var place int64
@@ -374,14 +482,14 @@ func (r *Repository) Number(ctx context.Context, folder string, to format.Hash, 
 				folder, to[:], bot, one.Message).Scan(&place)
 			switch {
 			case err == nil:
-				places[one.Message] = place
+				places[one.Message], stands[one.Message] = place, true
 			case !errors.Is(err, sql.ErrNoRows):
 				return err
 			case !one.Gone:
 				added = append(added, one)
 			}
 		}
-		slices.SortStableFunc(added, func(a, b remote.MessageChange) int { return int(a.Place - b.Place) })
+		slices.SortStableFunc(added, func(a, b remote.MessageChange) int { return cmp.Compare(a.Place, b.Place) })
 		for _, one := range added {
 			if _, known := places[one.Message]; !known {
 				told.Place++
@@ -394,10 +502,13 @@ func (r *Repository) Number(ctx context.Context, folder string, to format.Hash, 
 				// It came and went before the device was told of it.
 				continue
 			}
+			if _, stood := stands[one.Message]; stood && one.Line {
+				continue
+			}
 			told.Change++
-			if _, err := tx.ExecContext(ctx, "INSERT INTO remote_items (folder, device, bot, message, change, place, gone) VALUES (?, ?, ?, ?, ?, ?, ?) "+
+			if _, err := tx.ExecContext(ctx, "INSERT INTO remote_items (folder, device, bot, message, change, place, gone, line) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "+
 				"ON CONFLICT (folder, device, bot, message) DO UPDATE SET change = excluded.change, gone = excluded.gone",
-				folder, to[:], bot, one.Message, told.Change, place, flag(one.Gone)); err != nil {
+				folder, to[:], bot, one.Message, told.Change, place, flag(one.Gone), flag(one.Line)); err != nil {
 				return err
 			}
 		}
@@ -405,6 +516,36 @@ func (r *Repository) Number(ctx context.Context, folder string, to format.Hash, 
 			max(through, told.Through), told.Change, told.Place, folder, to[:], bot)
 		return err
 	})
+}
+
+// Preview implements remote.Repository.
+func (r *Repository) Preview(ctx context.Context, folder string, to format.Hash, bot, message string) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE remote_chats SET shown = ? WHERE folder = ? AND device = ? AND bot = ?", message, folder, to[:], bot)
+	return errorx.Wrap(err, "keep which message a browser was given as the last")
+}
+
+// ToldOf implements remote.Repository.
+func (r *Repository) ToldOf(ctx context.Context, folder string, to format.Hash, bot string, messages []string) (map[string]bool, error) {
+	asked, err := json.Marshal(slices.Concat([]string{}, messages))
+	if err != nil {
+		return nil, err
+	}
+	all, err := collect(ctx, r.db, "read which messages a device was told of", func(scan func(...any) error) (string, error) {
+		var id string
+		return id, scan(&id)
+	}, "SELECT message FROM remote_items WHERE folder = ? AND device = ? AND bot = ? AND gone = 0 AND message IN (SELECT value FROM json_each(?))",
+		folder, to[:], bot, string(asked))
+	told := make(map[string]bool, len(all))
+	for _, id := range all {
+		told[id] = true
+	}
+	return told, err
+}
+
+// Heard implements remote.Repository.
+func (r *Repository) Heard(ctx context.Context, folder string, to format.Hash, bot string, change int64) error {
+	_, err := r.db.ExecContext(ctx, "DELETE FROM remote_items WHERE folder = ? AND device = ? AND bot = ? AND gone = 1 AND change <= ?", folder, to[:], bot, change)
+	return errorx.Wrap(err, "forget the messages that are gone")
 }
 
 // Items implements remote.Repository.
@@ -420,8 +561,8 @@ func (r *Repository) Items(ctx context.Context, folder string, to format.Hash, b
 	}
 	return collect(ctx, r.db, "read what a device was told of a chat", func(scan func(...any) error) (remote.ToldItem, error) {
 		var one remote.ToldItem
-		return one, scan(&one.Message, &one.Change, &one.Place, &one.Gone)
-	}, "SELECT message, change, place, gone FROM remote_items WHERE folder = ?1 AND device = ?2 AND bot = ?3 AND "+where+
+		return one, scan(&one.Message, &one.Change, &one.Place, &one.Gone, &one.Line)
+	}, "SELECT message, change, place, gone, line FROM remote_items WHERE folder = ?1 AND device = ?2 AND bot = ?3 AND "+where+
 		" ORDER BY "+order+" LIMIT ?5", folder, to[:], bot, arg, q.Limit)
 }
 

@@ -36,6 +36,9 @@ type hub struct {
 	changes []change
 	place   int64
 	written []remote.Words
+	// run is the daemon's, since a time.
+	run   string
+	since time.Time
 	// refuse is what each call answers, and refuseWrite what Write does.
 	refuse, refuseWrite error
 	// onWrite is what Write answers for certain words.
@@ -50,18 +53,18 @@ type change struct {
 func newHub() *hub {
 	return &hub{
 		bots:   []remote.Bot{{ID: "mira", Name: "Mira", State: "online"}, {ID: "noah", Name: "Noah", State: "online"}},
-		hidden: map[string]bool{}, said: map[string][]remote.Message{},
+		hidden: map[string]bool{}, said: map[string][]remote.Message{}, run: "first",
 	}
 }
 
 // note numbers a change of a message. mu is held.
-func (h *hub) note(bot, message string, place int64, gone bool) {
+func (h *hub) note(bot, message string, place int64, at time.Time, gone bool) {
 	number := int64(1)
 	if len(h.changes) > 0 {
 		number = h.changes[len(h.changes)-1].Number + 1
 	}
 	h.changes = append(slices.DeleteFunc(h.changes, func(c change) bool { return c.Message == message }),
-		change{bot, remote.MessageChange{Number: number, Message: message, Place: place, Gone: gone}})
+		change{bot, remote.MessageChange{Number: number, Message: message, Place: place, At: at, Gone: gone}})
 }
 
 // say has a bot, or the owner at the PC, say something.
@@ -69,15 +72,16 @@ func (h *hub) say(bot, id, text string, owner bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.place++
-	h.said[bot] = append(h.said[bot], remote.Message{ID: id, FromOwner: owner, At: time.Now(), Text: text, Place: h.place})
-	h.note(bot, id, h.place, false)
+	now := time.Now()
+	h.said[bot] = append(h.said[bot], remote.Message{ID: id, FromOwner: owner, At: now, Text: text, Place: h.place})
+	h.note(bot, id, h.place, now, false)
 }
 
 func (h *hub) remove(bot, id string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.said[bot] = slices.DeleteFunc(h.said[bot], func(m remote.Message) bool { return m.ID == id })
-	h.note(bot, id, 0, true)
+	h.note(bot, id, 0, time.Time{}, true)
 }
 
 func (h *hub) hide(bot string, hidden bool) {
@@ -92,10 +96,26 @@ func (h *hub) wrote() []remote.Words {
 	return slices.Clone(h.written)
 }
 
-func (h *hub) Shown(context.Context) ([]remote.Bot, error) {
+func (h *hub) Shown(context.Context) (remote.Shown, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return slices.DeleteFunc(slices.Clone(h.bots), func(b remote.Bot) bool { return h.hidden[b.ID] }), h.refuse
+	shown := remote.Shown{Place: h.place, Run: h.run}
+	for _, one := range h.bots {
+		shown.All = append(shown.All, one.ID)
+		if h.hidden[one.ID] {
+			continue
+		}
+		one.Run, one.Since = h.run, h.since
+		shown.Bots = append(shown.Bots, one)
+	}
+	return shown, h.refuse
+}
+
+// rerun is the daemon starting again.
+func (h *hub) rerun(run string, since time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.run, h.since = run, since
 }
 
 func (h *hub) Conversations(context.Context) ([]remote.Conversation, error) {
@@ -104,16 +124,29 @@ func (h *hub) Conversations(context.Context) ([]remote.Conversation, error) {
 	var all []remote.Conversation
 	for _, bot := range h.bots {
 		if said := h.said[bot.ID]; len(said) > 0 {
-			unread := 0
+			var unread []string
 			for _, m := range said {
 				if !m.FromOwner && !m.Read {
-					unread++
+					unread = append(unread, m.ID)
 				}
 			}
-			all = append(all, remote.Conversation{Bot: bot.ID, Unread: unread, Last: said[len(said)-1]})
+			all = append(all, remote.Conversation{Bot: bot.ID, Unread: unread})
 		}
 	}
 	return all, h.refuse
+}
+
+func (h *hub) Chains(_ context.Context, messages []string) ([]string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.DeleteFunc(slices.Clone(messages), func(id string) bool {
+		for _, said := range h.said {
+			if slices.ContainsFunc(said, func(m remote.Message) bool { return m.ID == id }) {
+				return false
+			}
+		}
+		return true
+	}), h.refuse
 }
 
 func (h *hub) Changes(_ context.Context, bot string, after int64, limit int) (all []remote.MessageChange, through int64, more bool, err error) {
@@ -158,8 +191,9 @@ func (h *hub) MarkRead(_ context.Context, bot string, place int64) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for i := range h.said[bot] {
-		if m := &h.said[bot][i]; m.Place <= place {
+		if m := &h.said[bot][i]; m.Place <= place && !m.Read {
 			m.Read = true
+			h.note(bot, m.ID, m.Place, m.At, false)
 		}
 	}
 	return h.refuse
@@ -500,6 +534,10 @@ func TestWrite_IsDoneOnce(t *testing.T) {
 		away, err := a.BegunAway(t.Context(), first.Message)
 		require.NoError(t, err)
 		assert.True(t, away)
+		_, err = a.db.Exec("UPDATE remote_said SET name = ?", "sk-ant-api03-"+strings.Repeat("Ab3", 30))
+		require.NoError(t, err)
+		listed := v.page(format.ChatGetData{Chat: first.Chat}).Items
+		assert.Equal(t, "[secret]", listed[len(listed)-1].Device)
 		a.hub.say("mira", "here", "at the PC", true)
 		away, err = a.BegunAway(t.Context(), "here")
 		require.NoError(t, err)
@@ -974,7 +1012,8 @@ func TestBrowser_IsGivenSoManyMessages(t *testing.T) {
 			a.hub.say("mira", fmt.Sprint("M", i), "x", false)
 		}
 		_, chat := v.of("Mira")
-		given := 0
+		// The list gave the last one.
+		given := 1
 		ask := func() bool {
 			answers := v.asks(format.SayChatGet, format.ChatGetData{Chat: chat, Limit: 49})
 			require.Len(t, answers, 1)
@@ -1101,6 +1140,6 @@ func TestHub_IsReachedThroughWhatIsShownAlone(t *testing.T) {
 		}
 	}
 	assert.Equal(t, map[string]int{
-		"serve": 2, "conversations": 1, "changes": 1, "messages": 1, "write": 1, "markRead": 1,
+		"serve": 2, "conversations": 1, "changes": 1, "messages": 1, "write": 1, "markRead": 1, "forgetSaid": 1,
 	}, in)
 }

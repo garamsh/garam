@@ -182,7 +182,9 @@ func (p *pc) start() {
 	p.Service = remote.NewService(remote.Config{
 		Repository: sqlite.New(p.db), Keyring: p.ring, Relay: p.relay, Confirmer: p.person, Hub: p.hub,
 		Now: func() time.Time { return time.Now().Add(time.Duration(p.ahead.Load())) },
-		Log: slog.New(slog.NewTextHandler(&locked{to: p.log}, nil)),
+		// A test that lasts weeks looks thousands of times else.
+		LookEvery: time.Hour,
+		Log:       slog.New(slog.NewTextHandler(&locked{to: p.log}, nil)),
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	var running sync.WaitGroup

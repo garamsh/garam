@@ -50,8 +50,8 @@ func (r *Repository) Use(ctx context.Context) (remote.Use, error) {
 	var u remote.Use
 	var removed int64
 	var by []byte
-	err := r.db.QueryRowContext(ctx, "SELECT is_on, stopped, removed_at, stopped_by, web, agreed_at FROM remote_use").
-		Scan(&u.On, &u.Stopped, &removed, &by, &u.Web, &u.Agreed)
+	err := r.db.QueryRowContext(ctx, "SELECT is_on, stopped, removed_at, stopped_by, web, agreed_at, claimed FROM remote_use").
+		Scan(&u.On, &u.Stopped, &removed, &by, &u.Web, &u.Agreed, &u.Claimed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return remote.Use{}, nil
 	}
@@ -70,8 +70,21 @@ func (r *Repository) TurnOn(ctx context.Context) error {
 
 // TurnOff implements remote.Repository.
 func (r *Repository) TurnOff(ctx context.Context) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE remote_use SET is_on = 0")
-	return errorx.Wrap(err, "keep that remote use is off")
+	return r.within(ctx, "keep that remote use is off", func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "UPDATE remote_use SET is_on = 0"); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, notBegun)
+		return err
+	})
+}
+
+// notBegun has no words that wait begin any more.
+const notBegun = "UPDATE remote_said SET state = 'undelivered', body = '' WHERE state = 'waiting'"
+
+// Claimed implements remote.Repository.
+func (r *Repository) Claimed(ctx context.Context, session string) error {
+	return errorx.Wrap(r.use(ctx, "claimed = ?", session), "keep which session is this PC")
 }
 
 // Stop implements remote.Repository.
@@ -164,7 +177,7 @@ func (r *Repository) List(ctx context.Context, folder string, f remote.Followed,
 		if _, err := tx.ExecContext(ctx, turnOn); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, "UPDATE remote_use SET stopped = ''")
+		_, err = tx.ExecContext(ctx, "UPDATE remote_use SET stopped = '', web = 0")
 		return err
 	})
 }
@@ -178,20 +191,27 @@ func (r *Repository) endListed(ctx context.Context, tx *sql.Tx) error {
 }
 
 // dropFollowed deletes what the devices that ended followed. The numbers
-// of their receiving keys stay until the keys are deleted.
+// of their receiving keys stay until the keys are deleted, and what they
+// wrote that has not begun will not.
 func dropFollowed(ctx context.Context, tx *sql.Tx) error {
 	for _, table := range []string{"remote_entries", "remote_leavings", "remote_key_documents", "remote_peers"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE folder IN (SELECT folder FROM remote_devices WHERE state = ?)", remote.StateEnded); err != nil {
 			return err
 		}
 	}
-	return nil
+	return dropWaiting(ctx, tx)
+}
+
+// dropWaiting has no words begin whose device nothing is kept of.
+func dropWaiting(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, notBegun+" AND NOT EXISTS (SELECT 1 FROM remote_peers p WHERE p.device = remote_said.device)")
+	return err
 }
 
 // End implements remote.Repository.
 func (r *Repository) End(ctx context.Context, folder string, removed time.Time) error {
 	return r.within(ctx, "end a device", func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, "UPDATE remote_use SET is_on = 0, stopped = '', removed_at = ? "+
+		_, err := tx.ExecContext(ctx, "UPDATE remote_use SET is_on = 0, web = 0, stopped = '', removed_at = ? "+
 			"WHERE EXISTS (SELECT 1 FROM remote_devices WHERE folder = ? AND state = ?)", millis(removed), folder, remote.StateListed)
 		if err != nil {
 			return err
@@ -240,7 +260,7 @@ func (r *Repository) Follow(ctx context.Context, folder string, added []remote.E
 				return err
 			}
 		}
-		return nil
+		return dropWaiting(ctx, tx)
 	})
 }
 

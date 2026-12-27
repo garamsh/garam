@@ -17,12 +17,17 @@ type Repository interface {
 	// TurnOn records that remote use is on, with nothing stopped and no
 	// removal.
 	TurnOn(ctx context.Context) error
+	// TurnOff records that it is off. What another device wrote and has
+	// not begun will not.
 	TurnOff(ctx context.Context) error
 	// Stop has remote use stand still until Go, in place of any stop
 	// there is.
 	Stop(ctx context.Context, why Stopped) error
 	// Go ends the stop that from has. One that came since stays.
 	Go(ctx context.Context, from Use) error
+
+	// Claimed records the session that says it is this PC.
+	Claimed(ctx context.Context, session string) error
 
 	// Tries are the wrong numbers typed at this PC.
 	Tries(ctx context.Context) (format.Tries, error)
@@ -38,8 +43,10 @@ type Repository interface {
 	// List makes the device that was made the one this PC is, following
 	// f, and turns remote use on. The one before has ended.
 	List(ctx context.Context, folder string, f Followed, own Document) error
-	// End ends a device: what it followed is deleted, and its keys are to
-	// be. Where it was removed by another device, at, remote use is off.
+	// End ends a device: what it followed is deleted, its keys are to be,
+	// and what the others wrote to it and has not begun will not. The next
+	// one serves no browser until the person says so. Where it was removed
+	// by another device, at, remote use is off.
 	End(ctx context.Context, folder string, removed time.Time) error
 	// Forget deletes a device that ended, once its keys are deleted.
 	Forget(ctx context.Context, folder string) error
@@ -103,14 +110,20 @@ type WordStore interface {
 	// Said are the words from other devices in a state, as they came.
 	Said(ctx context.Context, state SaidState) ([]Said, error)
 	SetSaid(ctx context.Context, message string, state SaidState) error
+	// Drop deletes the words that began, and those that will not and whose
+	// device nothing is kept of, but for the messages of kept.
+	Drop(ctx context.Context, kept []string) error
+	// Began are the messages of the words that began.
+	Began(ctx context.Context) ([]string, error)
 	// SaidIn are the words from other devices that messages are.
 	SaidIn(ctx context.Context, messages []string) (map[string]Said, error)
 
-	// Name gives each bot of shown and its chat a random ID, once. The IDs
-	// of every other bot are dropped, are to be deleted on each device
-	// that was told of it, and its words that wait are undelivered.
-	// withdrawn says that there were any.
-	Name(ctx context.Context, shown []string) (names Names, withdrawn bool, err error)
+	// Name gives each bot of shown and its chat a random ID, once, and has
+	// its spans reach to now. The IDs and the spans of every other bot are
+	// dropped, are to be deleted on each device that was told of it, and
+	// its words that wait are undelivered. withdrawn says that there were
+	// any.
+	Name(ctx context.Context, shown Shown, now int64) (names Names, withdrawn bool, err error)
 
 	// Chat is how far a device was told of a chat, which is counted from
 	// then on.
@@ -118,6 +131,14 @@ type WordStore interface {
 	// Number gives changes the device's own numbers and places. through
 	// is the hub's number they reach to.
 	Number(ctx context.Context, folder string, to format.Hash, bot string, changes []MessageChange, through int64) error
+	// Preview records the message that a browser was given as the last of
+	// a chat.
+	Preview(ctx context.Context, folder string, to format.Hash, bot, message string) error
+	// ToldOf are those of messages that a device was told of.
+	ToldOf(ctx context.Context, folder string, to format.Hash, bot string, messages []string) (map[string]bool, error)
+	// Heard forgets the messages that are gone, up to a change the device
+	// has.
+	Heard(ctx context.Context, folder string, to format.Hash, bot string, change int64) error
 	// Items are at most limit items of a chat: those changed after, the
 	// first first, or those before a place, the last first.
 	Items(ctx context.Context, folder string, to format.Hash, bot string, q ItemQuery) ([]ToldItem, error)
@@ -184,10 +205,8 @@ const (
 	// SaidWaiting is not in the chat yet.
 	SaidWaiting SaidState = "waiting"
 	SaidBegun   SaidState = "begun"
-	// SaidUndelivered will not be, and SaidTold says that the device
-	// knows.
+	// SaidUndelivered will not be, which the device is to be told.
 	SaidUndelivered SaidState = "undelivered"
-	SaidTold        SaidState = "told"
 )
 
 // Said are the owner's words from another device.
@@ -202,13 +221,20 @@ type Said struct {
 
 // Told is how far a device was told of a chat: by the hub's number, and
 // by the device's own.
-type Told struct{ Through, Change, Place int64 }
+type Told struct {
+	Through, Change, Place int64
+	// Shown is the message a browser was last given as the chat's last.
+	Shown string
+}
 
 // ToldItem is a message with the device's own numbers.
 type ToldItem struct {
 	Message       string
 	Change, Place int64
 	Gone          bool
+	// Line says that it stands in the place of messages that stay on the
+	// PC.
+	Line bool
 }
 
 // ItemQuery has After or Before, or neither for the latest.

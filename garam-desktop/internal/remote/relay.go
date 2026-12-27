@@ -102,9 +102,10 @@ const (
 type Relay interface {
 	// Standing answers ErrUnserved where garam serves no remote use.
 	Standing(ctx context.Context) (Standing, error)
-	// SignInAgain has the person sign in to garam now, whoever they sign
-	// in as.
-	SignInAgain(ctx context.Context) error
+	// SignInAgain has the person sign in to garam now, in a session that
+	// takes the place of the one there is. Where they sign in as another
+	// than account it answers ErrOtherAccount and nothing changed.
+	SignInAgain(ctx context.Context, account string) error
 	// Begin begins the account's list with its first entry, in place of
 	// the list whose last entry is replaces. That one asks for a sign-in
 	// of the last 10 minutes, else it answers ErrSignInAgain.
@@ -117,6 +118,8 @@ type Relay interface {
 	// Publish gives garam the device's newest key document, or answers
 	// ErrSequence.
 	Publish(ctx context.Context, device format.Hash, document format.Signed) error
+	// Claim says that the session is the device's. It answers ErrClaimed
+	// for one that is another's.
 	Claim(ctx context.Context, device format.Hash, claim format.Signed) error
 	// Follow hands each event of the device's connection to on, and
 	// returns once the connection ends or on fails.

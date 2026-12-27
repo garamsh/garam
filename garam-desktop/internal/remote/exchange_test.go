@@ -533,6 +533,17 @@ func TestResend_ToANewKey(t *testing.T) {
 		for _, head := range resend(format.ResendData{OldKey: 2, KeyDocument: &again}) {
 			assert.NotEqual(t, format.ClassLatest, head.Class, "it was carried out")
 		}
+
+		// A second new key within the minute has it sent all the same.
+		v.give(v.seal(format.ClassKept, 3, v.word(format.SayChatWrite, write(bot, "y"))))
+		later(time.Second)
+		from := len(g.sent)
+		newest := v.renew(4)
+		ask := v.word(format.SayResend, format.ResendData{OldKey: 3, KeyDocument: &newest})
+		ask.Received = 0
+		v.numbers[format.ClassLive]++
+		v.give(v.seal(format.ClassLive, v.numbers[format.ClassLive], ask))
+		assert.True(t, slices.ContainsFunc(v.heads(from), func(h format.Head) bool { return h.Class == format.ClassKept && h.Key == 4 }))
 	})
 }
 
@@ -628,7 +639,7 @@ func TestBrowser_PartsCountToo(t *testing.T) {
 		a.hub.say("mira", "M", "hello", false)
 		_, chat := v.of("Mira")
 		v.page(format.ChatGetData{Chat: chat})
-		_, err := a.db.Exec("UPDATE remote_given SET messages = 499")
+		_, err := a.db.Exec("UPDATE remote_given SET messages = iif(rowid = 1, 499, 0)")
 		require.NoError(t, err)
 		ask := func() string {
 			answers := v.asks(format.SayMessageGet, format.MessageGetData{Chat: chat, Message: "M"})
@@ -718,7 +729,16 @@ func TestTurnOn_ANewListAsksForASignIn(t *testing.T) {
 			g.answer["sign in"] = func() error { g.other = "grn:acc-2"; return nil }
 		})
 		assert.ErrorIs(t, a.TurnOn(t.Context(), begin), remote.ErrOtherAccount, "another person signed in")
-		g.set(func() { delete(g.answer, "sign in"); g.other = "" })
+		g.set(func() {
+			g.other = ""
+			g.answer["sign in"] = func() error {
+				g.answer["standing"] = func() error { g.other = "grn:acc-2"; return nil }
+				return nil
+			}
+		})
+		assert.ErrorIs(t, a.TurnOn(t.Context(), begin), remote.ErrOtherAccount, "another person did after that")
+		assert.Equal(t, 2, g.counted("begin"), "the first, and the one that was refused")
+		g.set(func() { delete(g.answer, "sign in"); delete(g.answer, "standing"); g.other = "" })
 		assert.Equal(t, was, a.self(t))
 
 		require.NoError(t, a.TurnOn(t.Context(), begin))

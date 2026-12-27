@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -28,7 +29,10 @@ type garam struct {
 	// recent are the sessions of a person who signed in just now.
 	recent map[string]bool
 	// other stands in for the account of whoever is signed in.
-	other    string
+	other string
+	// signIns is how often the person of each session signed in again,
+	// which is a session of its own.
+	signIns  map[string]int
 	streams  map[format.Hash]chan remote.Event
 	approval *remote.Carried
 	// calls is the number of the calls of each kind.
@@ -53,7 +57,7 @@ type garam struct {
 func newGaram() *garam {
 	return &garam{
 		documents: map[format.Hash]format.Signed{}, leavings: map[format.Hash]format.Signed{},
-		claimed: map[string]format.Hash{}, revoked: map[string]bool{}, recent: map[string]bool{}, streams: map[format.Hash]chan remote.Event{},
+		claimed: map[string]format.Hash{}, signIns: map[string]int{}, revoked: map[string]bool{}, recent: map[string]bool{}, streams: map[format.Hash]chan remote.Event{},
 		calls: map[string]int{}, answer: map[string]func() error{}, after: map[string]func() error{},
 		waiting: map[format.Hash][]format.Envelope{}, ended: map[format.Hash][]format.Envelope{},
 	}
@@ -187,6 +191,7 @@ func (r sessionOf) signIn() {
 	r.set(func() {
 		delete(r.revoked, r.session)
 		delete(r.claimed, r.session)
+		r.signIns[r.session]++
 	})
 }
 
@@ -199,15 +204,23 @@ func (r sessionOf) Standing(ctx context.Context) (remote.Standing, error) {
 	if err := ctx.Err(); err != nil {
 		return remote.Standing{}, err
 	}
-	return remote.Standing{Account: cmp.Or(r.other, r.account), Session: r.session, List: r.at()}, nil
+	return remote.Standing{Account: cmp.Or(r.other, r.account), Session: r.named(), List: r.at()}, nil
 }
 
-func (r sessionOf) SignInAgain(context.Context) error {
+// named is the name of the session. mu is held.
+func (r sessionOf) named() string { return fmt.Sprint(r.session, r.signIns[r.session]) }
+
+func (r sessionOf) SignInAgain(_ context.Context, account string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.did("sign in"); err != nil {
 		return err
 	}
+	if account != cmp.Or(r.other, r.account) {
+		return remote.ErrOtherAccount
+	}
+	r.signIns[r.session]++
+	delete(r.claimed, r.session)
 	r.recent[r.session] = true
 	return nil
 }
@@ -312,9 +325,12 @@ func (r sessionOf) Claim(_ context.Context, id format.Hash, claim format.Signed)
 	if err := r.did("claim"); err != nil {
 		return err
 	}
-	of, err := r.list.ReadClaim(claim, r.session)
+	of, err := r.list.ReadClaim(claim, r.named())
 	if err != nil || of != id {
 		return errors.Join(err, errorx.New(errorx.KindInvalidArgument, "claim"))
+	}
+	if was, claimed := r.claimed[r.session]; claimed && was != id {
+		return remote.ErrClaimed
 	}
 	r.claimed[r.session] = id
 	return nil

@@ -79,7 +79,7 @@ func (h remoteHub) shown(t *testing.T) []string {
 	bots, err := h.Shown(t.Context())
 	require.NoError(t, err)
 	var names []string
-	for _, one := range bots {
+	for _, one := range bots.Bots {
 		names = append(names, one.ID+" "+one.State)
 	}
 	return names
@@ -109,7 +109,7 @@ func TestRemoteHub_ShowsOnlyBotsThatRunIsolatedAndAreThePersonsOwn(t *testing.T)
 	h.daemon.err, h.daemon.DeveloperModeKnown = nil, false
 	bots, err := h.Shown(t.Context())
 	assert.True(t, errorx.IsKind(err, errorx.KindUnavailable), "a daemon that does not say it")
-	assert.Empty(t, bots)
+	assert.Empty(t, bots.Bots)
 }
 
 // The owner's words from another device are their own chat, once.
@@ -178,11 +178,11 @@ func TestRemoteHub_ReadsTheChatByItsNumbers(t *testing.T) {
 	chats, err := h.Conversations(t.Context())
 	require.NoError(t, err)
 	require.Len(t, chats, 2)
-	unread := map[string]int{}
+	unread := map[string][]string{}
 	for _, one := range chats {
 		unread[one.Bot] = one.Unread
 	}
-	assert.Equal(t, map[string]int{"mira": 1, "noah": 1}, unread)
+	assert.Equal(t, map[string][]string{"mira": {"M3"}, "noah": {"N1"}}, unread)
 
 	_, err = h.db.Exec("DELETE FROM messages WHERE id = 'M3'")
 	require.NoError(t, err)
@@ -195,4 +195,104 @@ func TestRemoteHub_ReadsTheChatByItsNumbers(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []string{"M3"}, ids)
+}
+
+// What has had a bot shown without a break is the daemon's run and the
+// seats it left, and nothing where the daemon does not say it.
+func TestRemoteHub_NamesTheRunOfEachBot(t *testing.T) {
+	h := newRemoteHub(t)
+	since := time.UnixMilli(1000).UTC()
+	left := since.Add(time.Hour)
+	h.daemon.Run, h.daemon.Since = "run-1", since
+	h.registered.all = []registeredbot.Registration{
+		{ID: "r2", Bot: "noah", State: registeredbot.StateEnded, EndedAt: since.Add(-time.Hour)},
+		{ID: "r1", Bot: "noah", State: registeredbot.StateEnded, EndedAt: left},
+	}
+	bots := func() map[string]remote.Bot {
+		shown, err := h.Shown(t.Context())
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []string{"mira", "noah"}, shown.All)
+		all := map[string]remote.Bot{}
+		for _, one := range shown.Bots {
+			all[one.ID] = one
+		}
+		return all
+	}
+	all := bots()
+	assert.Equal(t, []any{"run-1", since.Add(time.Second)}, []any{all["mira"].Run, all["mira"].Since})
+	assert.Equal(t, []any{"run-1 r1 r2", left}, []any{all["noah"].Run, all["noah"].Since})
+	h.registered.all[1].EndedAt = time.Time{}
+	assert.Zero(t, bots()["noah"].Since, "it is not known when it left")
+	h.registered.all[1].State = registeredbot.StateActive
+	assert.NotContains(t, bots(), "noah")
+	h.daemon.Run = ""
+	assert.Empty(t, bots()["mira"].Run)
+}
+
+// Work is what the owner asked in the chat, and none that another bot
+// did.
+func TestRemoteHub_ToldOfTheWorkOfTheOwnersChatAlone(t *testing.T) {
+	h := newRemoteHub(t)
+	for _, sender := range []string{"owner", "noah"} {
+		_, err := h.db.Exec("DELETE FROM tasks")
+		require.NoError(t, err)
+		_, err = h.db.Exec("INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state) VALUES (?1, 'chat', ?1, 'mira', 'x', 1, 'sent')", sender)
+		require.NoError(t, err)
+		_, err = h.db.Exec("INSERT INTO tasks (message, bot, state) VALUES (?, 'mira', 'given')", sender)
+		require.NoError(t, err)
+		shown, err := h.Shown(t.Context())
+		require.NoError(t, err)
+		assert.EqualValues(t, map[string]int{"owner": 1, "noah": 2}[sender], shown.Place)
+		assert.Equal(t, map[string]string{"owner": "owner", "noah": ""}[sender], shown.Bots[0].Work)
+	}
+}
+
+type begunAway struct {
+	remote.Service
+	chain string
+	err   error
+}
+
+func (b begunAway) BegunAway(_ context.Context, message string) (bool, error) {
+	return message == b.chain, b.err
+}
+
+// What began on another device reaches no bot those may not know of,
+// through another bot either, and what began at the PC does.
+func TestBegunAwayHeld_IsOfTheBotsShownNow(t *testing.T) {
+	h := newRemoteHub(t)
+	h.registered.all = []registeredbot.Registration{{Bot: "noah", State: registeredbot.StateActive}}
+	devices := begunAway{chain: "AWAY"}
+	held := app.BegunAwayHeld(devices, h.RemoteHub)
+	for _, one := range []struct {
+		chain, bot string
+		want       bool
+	}{{"AWAY", "noah", true}, {"AWAY", "mira", false}, {"HERE", "noah", false}, {"AWAY", "gone", true}} {
+		is, err := held(t.Context(), one.chain, one.bot)
+		require.NoError(t, err)
+		assert.Equal(t, one.want, is, "%v", one)
+	}
+	h.daemon.DeveloperMode = true
+	is, err := held(t.Context(), "AWAY", "mira")
+	require.NoError(t, err)
+	assert.True(t, is)
+	h.daemon.err = errorx.New(errorx.KindUnavailable, "away")
+	_, err = held(t.Context(), "AWAY", "mira")
+	require.Error(t, err)
+	_, err = held(t.Context(), "HERE", "mira")
+	require.NoError(t, err, "what began here asks nothing")
+	devices.err = errorx.New(errorx.KindUnavailable, "away")
+	_, err = app.BegunAwayHeld(devices, h.RemoteHub)(t.Context(), "HERE", "mira")
+	require.Error(t, err)
+}
+
+func TestRemoteHub_KnowsWhichChainsGoOn(t *testing.T) {
+	h := newRemoteHub(t)
+	for _, one := range [][2]string{{"M1", "M1"}, {"M2", "GONE"}} {
+		_, err := h.db.Exec("INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state, chain) VALUES (?, 'chat', 'owner', 'mira', 'x', 1, 'sent', ?)", one[0], one[1])
+		require.NoError(t, err)
+	}
+	chains, err := h.Chains(t.Context(), []string{"M1", "GONE", "OVER"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"M1", "GONE"}, chains)
 }

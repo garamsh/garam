@@ -1,8 +1,11 @@
 package remote
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -20,6 +23,8 @@ const (
 	previewBytes = 300
 	// changesAtOnce is how many changes are read of the hub at a time.
 	changesAtOnce = 500
+	// resendEvery is how often a device is sent again what it missed.
+	resendEvery = time.Minute
 	// browserHour and browserDay are how many messages a browser is given
 	// (Section 10.7).
 	browserHour = 500
@@ -27,8 +32,9 @@ const (
 )
 
 // serves says whether this PC may do what a device's word asks, before
-// it is looked at which word it is.
-func (s *service) serves(ctx context.Context, h *heard) error {
+// it is looked at which word it is. Before judges only an opened comes
+// here of a browser, which counts whatever the clocks say.
+func (s *service) serves(ctx context.Context, h *heard, judges bool) error {
 	if h.from.Kind != format.KindBrowser {
 		return nil
 	}
@@ -43,7 +49,7 @@ func (s *service) serves(ctx context.Context, h *heard) error {
 	s.mu.Lock()
 	apart := s.apart
 	s.mu.Unlock()
-	if apart {
+	if judges && apart {
 		return refusal{format.ReasonClock}
 	}
 	// A clock that went back gives a browser no more time.
@@ -52,7 +58,7 @@ func (s *service) serves(ctx context.Context, h *heard) error {
 	if last == 0 {
 		last = h.d.added(h.from.ID())
 	}
-	if peer.Void || format.BrowserVoid(last, now) {
+	if peer.Void || judges && format.BrowserVoid(last, now) {
 		h.took.Void = true
 		return refusal{format.ReasonReleased}
 	}
@@ -202,6 +208,7 @@ func (s *service) resend(ctx context.Context, h *heard) error {
 	if err := h.word.Read(&data); err != nil {
 		return err
 	}
+	fresh := false
 	if data.KeyDocument != nil {
 		held := h.d.document(h.from.ID(), h.from)
 		next, err := format.NextKeyDocument(held, *data.KeyDocument, h.d.Account, h.from)
@@ -213,6 +220,7 @@ func (s *service) resend(ctx context.Context, h *heard) error {
 		if err := s.repository.KeepDocument(ctx, h.d.Folder, one); err != nil {
 			return err
 		}
+		fresh = !bytes.Equal(held.Document, data.KeyDocument.Document)
 		h.d.documents[one.Device] = one
 		_, key, err := format.ChooseKey(h.from, next)
 		if err != nil {
@@ -223,6 +231,14 @@ func (s *service) resend(ctx context.Context, h *heard) error {
 			s.log.WarnContext(ctx, "a device lacks its newest key", "device", h.from.ID())
 			return nil
 		}
+	}
+	// Each asks for much work, and nothing is lost where it is asked for
+	// again: a connection sends all of it.
+	if now := s.now(); fresh || now.Sub(s.resent[h.from.ID()]).Abs() >= resendEvery {
+		s.resent[h.from.ID()] = now
+		s.again(h.from.ID(), data.Numbers)
+	}
+	if data.KeyDocument != nil {
 		peer, err := s.repository.Peer(ctx, h.d.Folder, h.from.ID())
 		if err != nil {
 			return err
@@ -251,32 +267,57 @@ func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error 
 	have := func(kind, id string) {
 		add(func(p *format.ViewData) { p.Have = append(p.Have, format.ItemRef{Kind: kind, ID: id}) })
 	}
+	told := map[string]Told{}
 	for _, bot := range v.bots {
 		// Counted as told of it from now on.
-		if _, err := s.repository.Chat(ctx, h.d.Folder, h.from.ID(), bot.ID); err != nil {
+		if told[bot.ID], err = s.follows(ctx, h, v, bot.ID); err != nil {
 			return err
 		}
-		one := format.Bot{ID: v.names.Bot[bot.ID], Name: conceal(bot.Name), Look: bot.Look, State: bot.State}
+		state := bot.State
+		if bot.Work != "" {
+			// A work of what stays on this PC is none to the device.
+			knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), bot.ID, []string{bot.Work})
+			if err != nil {
+				return err
+			}
+			if knows[bot.Work] {
+				state = "working"
+			}
+		}
+		one := format.Bot{ID: v.names.Bot[bot.ID], Name: conceal(bot.Name), Look: bot.Look, State: state}
 		add(func(p *format.ViewData) { p.Bots = append(p.Bots, one) })
 		have("bot", one.ID)
 	}
+	left := len(chats)
+	if left > 0 {
+		if left, err = s.allowed(ctx, h, left); err != nil && !errors.Is(err, errLimit) {
+			return err
+		}
+	}
+	given := 0
 	for _, chat := range chats {
-		told, err := s.follows(ctx, h, v, chat.Bot)
+		last, counts, err := s.preview(ctx, h, v, chat.Bot, told[chat.Bot], given < left)
 		if err != nil {
 			return err
 		}
-		last, _ := cut(conceal(chat.Last.Text), previewBytes)
+		given += counts
+		unread, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), chat.Bot, chat.Unread)
+		if err != nil {
+			return err
+		}
 		title := chat.Name
 		if title == "" {
 			title = v.name(chat.Bot)
 		}
 		one := format.Chat{
 			ID: v.names.Chat[chat.Bot], Title: conceal(title), Bots: []string{v.names.Bot[chat.Bot]},
-			Change: told.Change, Unread: int64(chat.Unread), Archived: chat.Archived,
-			Last: &format.Preview{Text: last, At: chat.Last.At.UnixMilli()},
+			Change: told[chat.Bot].Change, Unread: int64(len(unread)), Archived: chat.Archived, Last: last,
 		}
 		add(func(p *format.ViewData) { p.Chats = append(p.Chats, one) })
 		have("chat", one.ID)
+	}
+	if err := s.gave(ctx, h, given); err != nil {
+		return err
 	}
 	number, pages, err := s.viewPages(ctx, h, parts)
 	if err != nil {
@@ -290,6 +331,38 @@ func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error 
 		}
 	}
 	return nil
+}
+
+// preview is the beginning of the last message of a chat that the device
+// was told of, nil for none. counts is 1 where it is one more message
+// that a browser is given, which more allows.
+func (s *service) preview(ctx context.Context, h *heard, v served, bot string, told Told, more bool) (last *format.Preview, counts int, err error) {
+	id, err := s.last(ctx, h, bot, nil)
+	if errors.Is(err, ErrNoBot) {
+		return nil, 0, nil
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	if h.from.Kind == format.KindBrowser && id != told.Shown {
+		if !more {
+			return nil, 0, nil
+		}
+		if err := s.repository.Preview(ctx, h.d.Folder, h.from.ID(), bot, id); err != nil {
+			return nil, 0, err
+		}
+		counts = 1
+	}
+	found, err := v.messages(ctx, bot, []string{id})
+	if err != nil {
+		return nil, 0, err
+	}
+	message, there := found[id]
+	if !there {
+		return nil, 0, nil
+	}
+	text, _ := cut(conceal(message.Text), previewBytes)
+	return &format.Preview{Text: text, At: message.At.UnixMilli()}, counts, nil
 }
 
 func (v served) name(bot string) string {
@@ -348,10 +421,24 @@ func (s *service) follows(ctx context.Context, h *heard, v served, bot string) (
 	if through == told.Through {
 		return told, nil
 	}
-	if err := s.repository.Number(ctx, folder, to, bot, all, through); err != nil {
+	// The new ones take their places in the order of the hub's, some at a
+	// time. How far they reach is kept with the last of them: one that is
+	// numbered already keeps its place.
+	if err := s.number(ctx, folder, to, bot, all, through); err != nil {
 		return Told{}, err
 	}
 	return s.repository.Chat(ctx, folder, to, bot)
+}
+
+func (s *service) number(ctx context.Context, folder string, to format.Hash, bot string, all []MessageChange, through int64) error {
+	slices.SortStableFunc(all, func(a, b MessageChange) int { return cmp.Compare(a.Place, b.Place) })
+	for len(all) > changesAtOnce {
+		if err := s.repository.Number(ctx, folder, to, bot, all[:changesAtOnce], 0); err != nil {
+			return err
+		}
+		all = all[changesAtOnce:]
+	}
+	return s.repository.Number(ctx, folder, to, bot, all, through)
 }
 
 // page answers a page of a chat.
@@ -399,14 +486,28 @@ func (s *service) page(ctx context.Context, h *heard, id format.RandomID) error 
 	if err != nil {
 		return err
 	}
-	last := int64(0)
+	answered := make([]string, 0, len(found))
+	for _, one := range found {
+		answered = append(answered, one.RepliesTo)
+	}
+	knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), bot, answered)
+	if err != nil {
+		return err
+	}
+	messages, last := 0, int64(0)
 	for _, one := range items {
-		grown := page
+		grown, counts := page, 0
 		message, there := found[one.Message]
 		switch {
+		case one.Line:
+			grown.Items = append(slices.Clone(page.Items), format.Item{Place: one.Place, Change: one.Change, Line: format.StaysOnHost})
 		case one.Gone:
 			grown.Gone = append(slices.Clone(page.Gone), one.Message)
 		case there:
+			if !knows[message.RepliesTo] {
+				message.RepliesTo = ""
+			}
+			counts = 1
 			item := h.item(v, bot, one, message, away)
 			for size := textBytes; ; size /= 2 {
 				grown.Items = append(slices.Clone(page.Items), item(size))
@@ -419,12 +520,17 @@ func (s *service) page(ctx context.Context, h *heard, id format.RandomID) error 
 			page.More = true
 			break
 		}
-		page, last = grown, one.Change
+		page, last, messages = grown, one.Change, messages+counts
 	}
 	if data.After != nil && page.More {
 		page.Change = last
 	}
-	if err := s.gave(ctx, h, len(page.Items)); err != nil {
+	if data.After != nil {
+		if err := s.repository.Heard(ctx, h.d.Folder, h.from.ID(), bot, *data.After); err != nil {
+			return err
+		}
+	}
+	if err := s.gave(ctx, h, messages); err != nil {
 		return err
 	}
 	return s.say(ctx, h.d, h.from.ID(), format.SayChatPage, &id, page)
@@ -442,7 +548,7 @@ func (h *heard) item(v served, bot string, told ToldItem, m Message, away map[st
 		one.From = "owner"
 	}
 	if said, ok := away[m.ID]; ok {
-		one.Device = said.Name
+		one.Device = conceal(said.Name)
 		if said.Device == h.from.ID() {
 			one.SentID = &said.Word
 		}
@@ -523,18 +629,35 @@ func (s *service) read(ctx context.Context, h *heard) error {
 		return err
 	}
 	before := data.Place + 1
-	items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), bot, ItemQuery{Before: &before, Limit: 1})
+	last, err := s.last(ctx, h, bot, &before)
 	if err != nil {
 		return err
 	}
-	if len(items) == 0 {
-		return ErrNoBot
-	}
-	message, err := s.told(ctx, h, v, bot, items[0].Message)
+	message, err := s.told(ctx, h, v, bot, last)
 	if err != nil {
 		return err
 	}
 	return v.markRead(ctx, bot, message.Place)
+}
+
+// last is the last message of a chat that the device was told of, before
+// a place where there is one, and ErrNoBot where there is none.
+func (s *service) last(ctx context.Context, h *heard, bot string, before *int64) (string, error) {
+	for {
+		items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), bot, ItemQuery{Before: before, Limit: pageItems})
+		if err != nil {
+			return "", err
+		}
+		for _, one := range items {
+			if !one.Line {
+				return one.Message, nil
+			}
+			before = &one.Place
+		}
+		if len(items) == 0 {
+			return "", ErrNoBot
+		}
+	}
 }
 
 // allowed is how many of so many messages a device may be given now. A

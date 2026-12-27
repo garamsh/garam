@@ -52,6 +52,12 @@ type Service interface {
 	Remove(ctx context.Context, id format.Hash) error
 	// ServeWeb has this PC serve the browsers of the list, or not.
 	ServeWeb(ctx context.Context, on bool) error
+	// Waiting are the words from other devices that did not begin yet, as
+	// they came.
+	Waiting(ctx context.Context) ([]Said, error)
+	// BeginWaiting begins the words of a message for the owner, who does
+	// not wait for the ones before them that did not come (Section 9.5).
+	BeginWaiting(ctx context.Context, message string) error
 	// BegunAway says whether a message of the hub's came from another
 	// device. It is asked of the message that began a chain of wakes, so
 	// that what a bot does for it is known as begun away from this PC.
@@ -82,12 +88,23 @@ type service struct {
 	confirmer  Confirmer
 	hub        Hub
 	now        func() time.Time
+	lookEvery  time.Duration
 	log        *slog.Logger
 
 	change sync.Mutex
 	// discarded says that no device an earlier run made is left.
 	discarded bool
-	wake      chan struct{}
+	// deferred are what browsers sent before garam said that all that
+	// waited was given, and settled says that it has.
+	deferred []format.Envelope
+	settled  bool
+	// sent are the kept words that garam took on this connection, resent
+	// is when a device was last sent again what it missed, and dropped when
+	// this PC last looked for words to forget.
+	sent    map[sentWord]bool
+	resent  map[format.Hash]time.Time
+	dropped time.Time
+	wake    chan struct{}
 
 	mu        sync.Mutex
 	hangUp    context.CancelFunc
@@ -107,15 +124,19 @@ type Config struct {
 	Hub        Hub
 	// Now is the clock, nil for the system's.
 	Now func() time.Time
-	Log *slog.Logger
+	// LookEvery is how often the PC looks which bots its devices may know
+	// of, 0 for 5 minutes.
+	LookEvery time.Duration
+	Log       *slog.Logger
 }
 
 // NewService returns the service. Nothing runs and nothing is asked
 // before Run or a step of the person's.
 func NewService(c Config) Service {
 	s := &service{
+		sent: map[sentWord]bool{}, resent: map[format.Hash]time.Time{},
 		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub,
-		now: c.Now, log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
+		now: c.Now, lookEvery: cmp.Or(c.LookEvery, lookEvery), log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
 	}
 	now := s.now
 	if now == nil {
@@ -210,6 +231,11 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 
 // ServeWeb implements Service.
 func (s *service) ServeWeb(ctx context.Context, on bool) error {
+	if on {
+		if _, err := s.load(ctx); err != nil {
+			return err
+		}
+	}
 	return s.repository.SetWeb(ctx, on)
 }
 
@@ -276,13 +302,8 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	if err := s.ready(ctx); err != nil {
 		return err
 	}
-	act, account := Act{Kind: ActTurnOn}, ""
+	act := Act{Kind: ActTurnOn}
 	if b.Anew {
-		at, err := s.relay.Standing(ctx)
-		if err != nil {
-			return err
-		}
-		account = at.Account
 		leaves, err := s.leaves(ctx)
 		if err != nil {
 			return err
@@ -292,16 +313,22 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	if err := s.confirmer.Confirm(ctx, act); err != nil {
 		return err
 	}
-	if b.Anew {
-		if err := s.relay.SignInAgain(ctx); err != nil {
+	listed, err := s.repository.Devices(ctx, StateListed)
+	if err != nil {
+		return err
+	}
+	account := ""
+	if len(listed) == 0 || b.Anew {
+		// Without a new list it answers ErrHasList where there is one, for
+		// which nobody signs in.
+		if account, err = s.freshly(ctx, func(at Standing, same bool) bool { return b.Anew || same && at.List == nil }); err != nil {
 			return err
 		}
 	}
 	s.drop()
 	s.change.Lock()
 	defer s.change.Unlock()
-	listed, err := s.repository.Devices(ctx, StateListed)
-	if err != nil {
+	if listed, err = s.repository.Devices(ctx, StateListed); err != nil {
 		return err
 	}
 	if len(listed) == 0 || b.Anew {
@@ -315,13 +342,31 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	return nil
 }
 
+// freshly has this PC signed in as a session that no device of its own
+// had before, and answers the account. asks says whether the person has
+// to sign in, same being that the session was another device's.
+func (s *service) freshly(ctx context.Context, asks func(at Standing, same bool) bool) (string, error) {
+	at, err := s.relay.Standing(ctx)
+	if err != nil {
+		return "", err
+	}
+	use, err := s.repository.Use(ctx)
+	if err != nil {
+		return "", err
+	}
+	if asks(at, use.Claimed != "" && use.Claimed == at.Session) {
+		err = s.relay.SignInAgain(ctx, at.Account)
+	}
+	return at.Account, err
+}
+
 // begin begins the account's list with this PC.
 func (s *service) begin(ctx context.Context, b Begin, account string) error {
 	at, err := s.relay.Standing(ctx)
 	if err != nil {
 		return err
 	}
-	if b.Anew && at.Account != account {
+	if account != "" && at.Account != account {
 		return ErrOtherAccount
 	}
 	if done, err := s.adopt(ctx, at); err != nil || done {

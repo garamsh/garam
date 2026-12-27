@@ -2,6 +2,7 @@ package remote
 
 import (
 	"context"
+	"time"
 
 	format "github.com/garamsh/garam/lib/remote"
 )
@@ -35,4 +36,16 @@ func within(ctx context.Context, of Service, do func(*service, device) error) er
 		return err
 	}
 	return do(s, d)
+}
+
+// Stands is stands as text.
+func Stands(spans []Span, place int64, at time.Time, now int64) string {
+	is, line := stands(spans, place, at, now)
+	switch is {
+	case standsShown:
+		return "shown"
+	case standsHere:
+		return line
+	}
+	return "later"
 }

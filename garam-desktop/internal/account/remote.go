@@ -15,6 +15,7 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 	format "github.com/garamsh/garam/lib/remote"
+	"github.com/garamsh/garam/lib/session"
 )
 
 // remoteLine is the longest line of a device's stream: an envelope is
@@ -37,6 +38,7 @@ const (
 	reasonSequence   = "remote.sequence"
 	reasonSignIn     = "sign_in_again"
 	reasonBoxFull    = "remote.box_full"
+	reasonOther      = "remote.other_device"
 )
 
 // Remote carries what the person's devices say to each other
@@ -45,6 +47,10 @@ type Remote struct {
 	Client *Client
 	// Open opens a page in the person's browser.
 	Open func(url string) error
+	// Finish waits for the person to come back from the sign-in, and does
+	// all that a sign-in to the app does. It answers
+	// session.ErrOtherPerson, and changes nothing, for another's.
+	Finish func(ctx context.Context, person string) error
 	// idle is how long the stream may say nothing; zero is liveIdle.
 	idle time.Duration
 }
@@ -52,7 +58,7 @@ type Remote struct {
 var _ devices.Relay = Remote{}
 
 // SignInAgain implements remote.Relay.
-func (r Remote) SignInAgain(ctx context.Context) error {
+func (r Remote) SignInAgain(ctx context.Context, account string) error {
 	shown, err := r.Client.StartSignInAgain(ctx)
 	if err != nil {
 		return err
@@ -60,7 +66,11 @@ func (r Remote) SignInAgain(ctx context.Context) error {
 	if err := r.Open(shown.URL); err != nil {
 		return errorx.Wrap(err, "open the sign-in in the browser", errorx.KindUnavailable)
 	}
-	return r.Client.FinishSignIn(ctx)
+	err = r.Finish(ctx, account)
+	if errors.Is(err, session.ErrOtherPerson) {
+		return devices.ErrOtherAccount
+	}
+	return err
 }
 
 // remoteRefusal is refusal, as package remote knows it.
@@ -320,13 +330,18 @@ func (r Remote) Publish(ctx context.Context, device format.Hash, document format
 
 // Claim implements remote.Relay.
 func (r Remote) Claim(ctx context.Context, device format.Hash, claim format.Signed) error {
-	return r.call(ctx, "say that this sign-in is this PC's", http.StatusNoContent, func(ctx context.Context, api *platformsdk.ClientWithResponses) (*http.Response, []byte, error) {
+	err := r.call(ctx, "say that this sign-in is this PC's", http.StatusNoContent, func(ctx context.Context, api *platformsdk.ClientWithResponses) (*http.Response, []byte, error) {
 		resp, err := api.ClaimMyRemoteDeviceWithResponse(ctx, device.String(), documentOf(claim))
 		if err != nil {
 			return nil, nil, err
 		}
 		return resp.HTTPResponse, resp.Body, nil
 	})
+	var said refused
+	if errors.As(err, &said) && said.code == reasonOther {
+		return devices.ErrClaimed
+	}
+	return err
 }
 
 // Follow implements remote.Relay. A stream that says nothing for

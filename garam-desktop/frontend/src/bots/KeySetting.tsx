@@ -9,6 +9,7 @@ import { AddKey } from "./AddKey";
 import { setBotKey } from "./botKeys";
 import { keysFor, keysOf } from "./botModels";
 import { KeyChoice, onAccount } from "./KeyChoice";
+import { type WorkspaceKind, worksApart } from "./workspaceKind";
 
 // The owner of the place's own Bot, the one the app may write.
 const OWN = "cluster";
@@ -21,6 +22,8 @@ export function KeySetting({ core, bot }: { core: Core; bot: Bot }) {
   const [declared, setDeclared] = useState<BotSettings>();
   const [secrets, setSecrets] = useState<Secret[]>();
   const [saving, setSaving] = useState(false);
+  // Where a bot with no kind of its own works.
+  const [fallback, setFallback] = useState<WorkspaceKind>();
   const [failure, setFailure] = useState<string>();
   const read = useCallback(
     () => core.secrets().then(setSecrets, () => setSecrets(undefined)),
@@ -29,14 +32,20 @@ export function KeySetting({ core, bot }: { core: Core; bot: Bot }) {
   useEffect(() => {
     // The engine's row says why a bot could not be read.
     core.readBot(name).then(setDeclared, () => {});
+    core.workspaceDefault().then(setFallback, () => {});
     void read();
   }, [core, name, read]);
 
-  const engine = declared?.settings.definition.harness ?? bot.harness ?? "";
+  // The bot as it is listed now is ahead of what was read of it.
+  const engine = bot.harness || declared?.settings.definition.harness || "";
   const writable =
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
   const takesKeys = onAccount(engine) || engine === "opencode";
+  // The daemon puts no key into a bot's own workspace, so none is
+  // chosen for one there, or before it is known where it works.
+  const kind = bot.workspaceKind || fallback;
   if (!secrets || !writable || !takesKeys) return null;
+  if (kind === undefined || worksApart(kind)) return null;
   const keys = keysFor(engine, secrets);
   const held = keysOf(engine, secrets, name)[0];
   const choose = async (id: string) => {

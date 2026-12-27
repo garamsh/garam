@@ -15,6 +15,7 @@ import {
   useState,
 } from "react";
 
+import { setBotKey } from "./botKeys";
 import { keysFor, modelsOn, usableWith, useModelWords } from "./botModels";
 import { AddKey } from "./AddKey";
 import { KeyChoice } from "./KeyChoice";
@@ -76,7 +77,8 @@ export function NewBotCard({
   const [secrets, setSecrets] = useState<Secret[]>([]);
   // The model key chosen; empty is this PC's account.
   const [pickedKey, setPickedKey] = useHanded("newBot.key", "");
-  // A bot made whose key was not given, which Create gives again.
+  // A bot made whose key was not given, which Create gives again. All
+  // else about it is made, so the key alone is still chosen.
   const [unkeyed, setUnkeyed] = useHanded<Participant>("newBot.unkeyed");
   // The model chosen; empty is the engine's own.
   const [model, setModel] = useHanded("newBot.model", "");
@@ -126,7 +128,15 @@ export function NewBotCard({
     signsInHere && inWorkspace && engine?.id === "claude-code";
   const lacksEngine = !inWorkspace && noEngine(catalog);
   // A bot that works apart from the PC is given no key here.
-  const keys = inWorkspace ? [] : keysFor(engine?.id, secrets);
+  // Of a bot already made, the keys that allow the models it has.
+  const keys = inWorkspace
+    ? []
+    : keysFor(engine?.id, secrets).filter((each) => {
+        if (!unkeyed) return true;
+        const of = modelsOn(engine, [each]);
+        const has = [model, workerModel || model];
+        return !of.named || has.every((one) => of.ids.includes(one));
+      });
   const key = keys.find((each) => each.id === pickedKey);
   const { ids: models, named } = modelsOn(engine, key ? [key] : []);
   const lacksKey =
@@ -171,7 +181,12 @@ export function NewBotCard({
           workerModel,
           workspaceKind: WorkspaceKind.$zero,
         });
-        if (key) await core.giveSecret(key.id, bot.id);
+        // A give that failed may have been kept, so a second try reads
+        // what the bot holds, the account chosen too.
+        if (unkeyed || key) {
+          const held = unkeyed ? await core.secrets() : [];
+          await setBotKey(core, bot.id, engine?.id ?? "", held, key);
+        }
       } catch (error) {
         setUnkeyed(bot);
         const failed = bot ? "key.notGiven" : "newBot.failed";
@@ -191,8 +206,12 @@ export function NewBotCard({
       <BotWorkspaceSignIn core={core} bot={made} done={() => created(made)} />
     );
   }
+  const locked = !!unkeyed;
   const modelField = models.length > 0 && (
-    <div className="flex flex-col gap-1.5 text-sm font-medium">
+    <fieldset
+      disabled={locked}
+      className="flex flex-col gap-1.5 text-sm font-medium"
+    >
       <label htmlFor={`${form}-model`}>{t("newBot.model")}</label>
       <ModelPicker
         id={`${form}-model`}
@@ -209,13 +228,14 @@ export function NewBotCard({
           if (!usableWith([workerModel], chosen).length) setWorkerModel("");
         }}
       />
-    </div>
+    </fieldset>
   );
   const Chevron = more ? ChevronDownIcon : ChevronRightIcon;
   return (
     <div className="flex flex-col gap-4 pt-2">
       <h1 className="screen-title">{t("newBot.titleNew")}</h1>
       <form id={form} onSubmit={submit} />
+      <fieldset disabled={locked} className="contents">
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t("newBot.name")}
         <Input
@@ -247,6 +267,7 @@ export function NewBotCard({
           className="min-h-20 font-normal"
         />
       </label>
+      </fieldset>
       <NewBotEngine
         catalog={catalog}
         engine={engine}
@@ -261,6 +282,7 @@ export function NewBotCard({
           value={key?.id ?? ""}
           onChange={(id) => {
             setPickedKey(id);
+            if (unkeyed) return;
             // The key decides which models there are.
             setModel("");
             setWorkerModel("");
@@ -318,7 +340,10 @@ export function NewBotCard({
         <Chevron aria-hidden />
       </Button>
       {more && (
-        <div className="flex flex-col gap-4 rounded-xl border bg-card px-4 py-3">
+        <fieldset
+          disabled={locked}
+          className="flex flex-col gap-4 rounded-xl border bg-card px-4 py-3"
+        >
           {engines.length > 1 && (
             <label className="flex flex-col gap-1.5 text-sm font-medium">
               {t("newBot.engine")}
@@ -386,7 +411,7 @@ export function NewBotCard({
             />
             {t("newBot.keepFiles")}
           </label>
-        </div>
+        </fieldset>
       )}
       {failure && (
         <p role="alert" className="text-xs text-danger">

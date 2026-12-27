@@ -14,6 +14,7 @@ import type { Core } from "../core/place";
 import { ConnectorsOpener } from "../lib/connectorsOpener";
 import { stubCore } from "../testing/stubCore";
 import { botSettings } from "../testing/stubSettings";
+import { WorkspaceKind } from "./workspaceKind";
 
 afterEach(cleanup);
 
@@ -48,13 +49,17 @@ function hub(secrets: Secret[], over: Partial<Core> = {}) {
   return { core, calls };
 }
 
-const open = async (core: Core, connectors?: () => void) => {
+const open = async (
+  core: Core,
+  connectors?: () => void,
+  listed: object = {},
+) => {
   await act(async () => {
     render(
       <ConnectorsOpener.Provider value={connectors}>
         <KeySetting
           core={core}
-          bot={{ name: "ada", harness: "claude-code" } as never}
+          bot={{ name: "ada", harness: "claude-code", ...listed } as never}
         />
       </ConnectorsOpener.Provider>,
     );
@@ -157,4 +162,34 @@ test("says why a key was not changed, and takes none back", async () => {
   expect(screen.getByRole("alert").textContent).toContain("no keyring");
   expect(calls).toEqual([]);
   expect(picker().value).toBe("Work");
+});
+
+test("offers the keys of the engine a bot is listed on, not of the one read before", async () => {
+  const { core } = hub([
+    key("Work", SecretProvider.ProviderAnthropic),
+    key("Other engine", SecretProvider.ProviderOpenAI),
+  ]);
+
+  await open(core, undefined, { harness: "codex" });
+
+  expect(offered()).toEqual(["This PC’s account", "Other engine"]);
+});
+
+test("offers no key for a bot with its own workspace", async () => {
+  const { core } = hub([key("Work", SecretProvider.ProviderAnthropic)]);
+
+  await open(core, () => {}, { workspaceKind: WorkspaceKind.Container });
+
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("offers no key for a bot that follows a PC where bots work apart", async () => {
+  const { core } = hub([key("Work", SecretProvider.ProviderAnthropic)], {
+    workspaceDefault: async () => WorkspaceKind.Container,
+  });
+
+  await open(core, () => {});
+
+  expect(screen.queryByRole("combobox")).toBeNull();
 });

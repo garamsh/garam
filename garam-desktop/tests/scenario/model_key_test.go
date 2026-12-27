@@ -68,7 +68,8 @@ func asks(t *testing.T, dir, bot, key, standIn, model string) int {
 // The owner keeps a model key, gives it to a bot, and makes it an
 // automation that waits for a request: the gateway knows the bot's
 // stand-in for the key, and a request garam holds for the automation
-// reaches the bot's chat as what came from outside. garam checks a
+// reaches the bot's chat as what came from outside. Taken back, the
+// key answers no request of the bot's. garam checks a
 // request's signature before it holds it, which is before this story.
 func TestModelKey_GivenToABotItRunsOnItAndARequestReachesItsChat(t *testing.T) {
 	dir := realGateway(t)
@@ -117,4 +118,7 @@ func TestModelKey_GivenToABotItRunsOnItAndARequestReachesItsChat(t *testing.T) {
 	require.Len(t, chat, 1)
 	assert.Equal(t, "Say what was pushed.", chat[0].Body)
 	assert.Equal(t, "X-GitHub-Event: push\n\nthree commits", chat[0].Outside)
+
+	require.NoError(t, s.hub.Secrets.TakeBack(ctx, key.ID, "mira"))
+	assert.Equal(t, 0, asks(t, dir, "mira", key.ID, standIn, "other"), "the gateway puts the key in no more")
 }

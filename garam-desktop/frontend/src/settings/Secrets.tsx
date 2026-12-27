@@ -43,8 +43,8 @@ import {
   useSiteAsk,
 } from "../inbox/SiteAddress";
 import { usePolled } from "../lib/usePolled";
-import { WorkspaceKind } from "../bots/workspaceKind";
-import { setBotKey } from "../bots/botKeys";
+import { WorkspaceKind, worksApart } from "../bots/workspaceKind";
+import { replacedKeys, setBotKey } from "../bots/botKeys";
 import { keysFor } from "../bots/botModels";
 
 // The select the forms of this screen share.
@@ -54,11 +54,11 @@ const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
 // that names none runs on.
 const CLAUDE = "claude-code";
 
+// The engine a bot's record names, where it names none the default.
+const engineOf = (bot: Participant) => bot.harness || CLAUDE;
+
 // The engine that signs in with a Google login alone and cannot be
 // pointed at a model API, so no model key reaches a bot on it.
-// The engine a bot's record names, where it names none the default.
-const engineOf = (bot: Participant) => bot.harness || "claude-code";
-
 const ANTIGRAVITY = "antigravity";
 
 // What the owner does about a step a secret's answer did not take.
@@ -104,7 +104,8 @@ const validLimit = (text: string) => {
 export function Secrets({
   core,
 }: {
-  core: HubCore & Pick<Core, "workspaceDefault">;
+  core: HubCore &
+    Pick<Core, "workspaceDefault" | "registrations" | "organizations">;
 }) {
   const t = useT();
   const { data: secrets, failure, refresh } = usePolled(core.secrets);
@@ -127,6 +128,42 @@ export function Secrets({
   // The bots no model key can reach: the ones on a harness that signs
   // in on its own and cannot be pointed at a model API.
   const bots = (participants ?? []).filter((p) => p.kind === Kind.KindBot);
+  const { data: registrations } = usePolled(core.registrations);
+  const { data: overview } = usePolled(core.organizations);
+  // The organization each registered bot works, or worked, for.
+  const orgs = new Map(
+    (registrations ?? [])
+      .filter((each) => each.bot)
+      .map((each) => [each.bot, each.organization]),
+  );
+  // A bot's name, with what tells it from another of the same name.
+  const orgName = (id: string) =>
+    overview?.joined?.find((each) => each.id === id)?.name ?? id;
+  const told = (bot: Participant) => {
+    const org = orgs.get(bot.id);
+    return org ? orgName(org) : bot.role;
+  };
+  const labels = new Map(
+    bots.map((bot) => {
+      const same = bots.filter((each) => each.name === bot.name);
+      if (same.length < 2) return [bot.id, bot.name];
+      const more = told(bot);
+      const alike = same.filter((each) => told(each) === more).length > 1;
+      const parts = [bot.name, more, alike || !more ? bot.id : ""];
+      return [bot.id, parts.filter(Boolean).join(" · ")];
+    }),
+  );
+  // Those a secret can be given to. The daemon puts no model key into a
+  // bot's own workspace, and the hub gives a bot of an organization no
+  // HTTP secret of the owner's.
+  const takers = (kind: SecretKind) =>
+    bots.filter((bot) => {
+      if (kind === SecretKind.KindModel) {
+        const where = kindOf(bot.id);
+        return where !== undefined && !worksApart(where);
+      }
+      return registrations !== undefined && !orgs.has(bot.id);
+    });
   const noKeyBots = (participants ?? [])
     .filter((p) => p.kind === Kind.KindBot && p.harness === ANTIGRAVITY)
     .map((p) => names(p.id));
@@ -180,7 +217,8 @@ export function Secrets({
           secret={secret}
           names={names}
           noKeyBots={noKeyBots}
-          bots={bots}
+          bots={takers(secret.kind)}
+          labels={labels}
           secrets={secrets ?? []}
           waiting={waiting.filter((one) => isOf(one, secret.sites ?? []))}
           readAddresses={readAddresses}
@@ -503,6 +541,7 @@ function SecretCard({
   names,
   noKeyBots,
   bots,
+  labels,
   secrets,
   waiting,
   readAddresses,
@@ -516,6 +555,7 @@ function SecretCard({
   // This PC's bots, and every secret, of which a bot given a model key
   // holds the one it replaces.
   bots: Participant[];
+  labels: Map<string, string>;
   secrets: Secret[];
   // The addresses of its sites that wait for the owner.
   waiting: SiteAddress[];
@@ -625,9 +665,14 @@ function SecretCard({
       !uses.some((use) => use.bot === bot.id) &&
       (!model || keysFor(engineOf(bot), [secret]).length > 0),
   );
+  const chosen = others.find((each) => each.id === giving);
+  // The keys the chosen bot holds that this one takes the place of.
+  const replaced = chosen
+    ? replacedKeys(engineOf(chosen), secrets, chosen.id, secret)
+    : [];
   const give = async (event: React.FormEvent) => {
     event.preventDefault();
-    const bot = others.find((each) => each.id === giving);
+    const bot = chosen;
     if (!bot) return;
     setBusy(true);
     setFailure(undefined);
@@ -884,12 +929,22 @@ function SecretCard({
                 >
                   {others.map((bot) => (
                     <option key={bot.id} value={bot.id}>
-                      {bot.name}
+                      {labels.get(bot.id)}
                     </option>
                   ))}
                 </select>
               </label>
               {ask.asked && <SiteAsk asked={ask.asked} />}
+              {chosen && model && (
+                <p className="text-xs text-muted-foreground">
+                  {replaced.length > 0
+                    ? t("secrets.giveReplaces", {
+                        bot: labels.get(chosen.id)!,
+                        old: replaced.map((each) => each.name).join(", "),
+                      })
+                    : t("secrets.giveBills", { bot: labels.get(chosen.id)! })}
+                </p>
+              )}
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" onClick={close}>
                   {t("secrets.cancel")}

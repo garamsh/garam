@@ -50,6 +50,10 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.giveBot": "봇",
   "secrets.giveAction": "주기",
   "secrets.giveFailed": "비밀을 주지 못했습니다: {reason}",
+  "secrets.giveBills":
+    "{bot}이(가) 이제 이 키를 씁니다. 사용한 만큼 요금이 나옵니다.",
+  "secrets.giveReplaces":
+    "{bot}이(가) 이제 {old} 대신 이 키를 씁니다. 사용한 만큼 요금이 나옵니다.",
   "key.label": "모델 키",
   "key.account": "이 PC의 계정",
   "key.choose": "키 고르기",

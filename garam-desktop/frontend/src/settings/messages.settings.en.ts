@@ -49,6 +49,10 @@ export const settingsEn = {
   "secrets.giveBot": "Bot",
   "secrets.giveAction": "Give",
   "secrets.giveFailed": "Couldn’t give the secret: {reason}",
+  "secrets.giveBills":
+    "{bot} will use this key from now on. You are charged for what it uses.",
+  "secrets.giveReplaces":
+    "{bot} will use this key in place of {old}. You are charged for what it uses.",
   "key.label": "Model key",
   "key.account": "This PC’s account",
   "key.choose": "Choose a key",

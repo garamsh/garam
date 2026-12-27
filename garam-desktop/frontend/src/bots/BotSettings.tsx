@@ -66,7 +66,7 @@ export function BotSettings({
           now={now}
           changed={changed}
         />
-        <KeySetting key={`key-${name}`} core={core} bot={bot} />
+        <KeySetting key={`key-${name}-${bot.harness ?? ""}`} core={core} bot={bot} />
         <AccountSetting key={`account-${name}`} core={core} bot={bot} />
         {suggests(bot.harness) && (
           <SuggestionSetting key={`suggest-${name}`} core={core} bot={name} />

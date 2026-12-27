@@ -482,6 +482,75 @@ test("makes a bot on a chosen key with no sign-in, and gives it the key", async 
   expect(created).toHaveBeenCalledOnce();
 });
 
+// A card whose bot was made and whose key was answered with a failure,
+// the key being kept for the bot or not.
+const unkeyedCard = async (kept: boolean) => {
+  const held: Secret = {
+    ...workKey,
+    uses: [{ bot: "loa", usage: null, spent: false }],
+  };
+  let made = false;
+  const createBot = vi.fn<Core["createBot"]>(async () => {
+    made = true;
+    return { id: "loa" } as never;
+  });
+  const takeBackSecret = vi.fn<Core["takeBackSecret"]>(async () => {});
+  const giveSecret = vi
+    .fn<Core["giveSecret"]>()
+    .mockRejectedValueOnce(new Error("no keyring"));
+  const created = vi.fn();
+  render(
+    <NewBotCard
+      core={stubCore({
+        login: signedOut,
+        secrets: async () => [
+          made && kept ? held : workKey,
+          { ...workKey, id: "other", name: "Other", allowedModels: ["x"] },
+        ],
+        createBot,
+        giveSecret,
+        takeBackSecret,
+      })}
+      created={created}
+      openAccounts={openAccounts}
+    />,
+  );
+  const picker = await screen.findByRole("combobox", { name: "Model key" });
+  const create = written();
+  fireEvent.change(picker, { target: { value: "work" } });
+  fireEvent.click(screen.getByRole("combobox", { name: "Model" }));
+  fireEvent.click(screen.getByRole("option", { name: /Sonnet 5.5/ }));
+  await act(async () => fireEvent.click(create));
+  return { picker, create, createBot, takeBackSecret, created };
+};
+
+test("takes back a key that was kept when the account is chosen for the bot made", async () => {
+  const card = await unkeyedCard(true);
+
+  fireEvent.change(card.picker, { target: { value: "" } });
+  await act(async () => fireEvent.click(card.create));
+
+  expect(card.takeBackSecret.mock.calls).toEqual([["work", "loa"]]);
+  expect(card.createBot).toHaveBeenCalledOnce();
+  expect(card.created).toHaveBeenCalledOnce();
+});
+
+test("locks all but the key once the bot is made", async () => {
+  const card = await unkeyedCard(false);
+  const locked = (element: HTMLElement) => element.matches(":disabled");
+
+  expect(locked(screen.getByLabelText("Name"))).toBe(true);
+  expect(locked(screen.getByLabelText("What is it for?"))).toBe(true);
+  expect(locked(screen.getByRole("combobox", { name: "Model" }))).toBe(true);
+  expect(locked(card.picker)).toBe(false);
+  // A key that does not allow the model the bot has is not offered.
+  expect(
+    [...(card.picker as HTMLSelectElement).options].map((o) => o.value),
+  ).not.toContain("other");
+  fireEvent.click(screen.getByRole("button", { name: "More settings" }));
+  expect(locked(screen.getByLabelText("Engine"))).toBe(true);
+});
+
 test("leads someone signed out with no key to where one is made", async () => {
   const connectors = vi.fn();
   render(

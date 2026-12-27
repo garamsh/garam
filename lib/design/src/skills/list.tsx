@@ -2,9 +2,7 @@ import { BookOpenIcon, ChevronRightIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
-import { cn } from "../lib/class-names";
 import {
-  SETTINGS_BOX,
   SettingsButton,
   SettingsFailure,
   SettingsList,
@@ -154,12 +152,9 @@ export function SkillList({
             <Rows label={t("skills.reading")} rows={3} />
           )
         ) : none ? (
-          <div
-            className={cn(
-              SETTINGS_BOX,
-              "flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4",
-            )}
-          >
+          // Not a box of rows, which rules a line over each child after
+          // the first.
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border bg-card px-4 py-4">
             <div className="min-w-0 flex-1 basis-64 text-sm">
               <p className="font-semibold">{t("skills.none.title")}</p>
               {browse && may && (

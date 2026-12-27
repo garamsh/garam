@@ -3310,6 +3310,11 @@ ADRs:
   — a pull request waits for the fast checks over what it reaches and
   `dev` runs the whole set; sensitive changes run it before the merge,
   and a release needs a commit it passed on; accepted
+- [0461](./adr/0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)
+  — the phone app signs and seals with BoringSSL, which one file of
+  `garam-mobile/remote/` calls; of HPKE we write only the order of its
+  steps, until the binding has it; a private key is used through a port
+  that does not give it; accepted, built in part
 - [0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)
   — a way to sign in is added to an account, and taken off, by a person
   who just signed in to it and just proved the way; an address in common

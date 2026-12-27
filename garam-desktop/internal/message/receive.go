@@ -35,5 +35,6 @@ func (s *service) Receive(ctx context.Context, bot, correspondent, body, standin
 	m := s.message(KindMail, from.ID, to.ID, body, "")
 	// Only an organization's carrier brings mail here.
 	m.Standing, m.ForOrganization = standingOf(standing), true
+	m.Marks = MarkOutside
 	return m, s.repository.Add(ctx, m, "")
 }

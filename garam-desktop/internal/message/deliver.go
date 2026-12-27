@@ -398,6 +398,7 @@ func (s *service) reply(ctx context.Context, task Task, result Result) (Message,
 	}
 	m := s.message(kind, task.Bot, to.ID, text, task.Message.ID)
 	m.Chain, m.Depth, m.Result = task.Message.Chain, task.Message.Depth+1, true
+	m.Marks = task.Message.Marks
 	return m, nil
 }
 

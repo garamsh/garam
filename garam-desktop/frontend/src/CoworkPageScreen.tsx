@@ -15,6 +15,7 @@ import {
   PageView,
   type PageActions,
 } from "@garam/design/cowork/page/page-view";
+import { useReturnable } from "./places";
 import { nothingIn } from "./nothingIn";
 import { useSavedTemplates } from "./useSavedTemplates";
 import { NotSaved, usePage } from "@garam/design/cowork/page/use-page";
@@ -176,6 +177,7 @@ export function PageScreen({
   const p = usePage(port, id);
   const [failure, setFailure] = useState<string>();
   const [historyOpen, setHistoryOpen] = useState(false);
+  useReturnable("cowork.history", historyOpen, setHistoryOpen);
   const [preview, setPreview] = useState<Version | null>(null);
   const [dialog, setDialog] = useState<"export" | "publish" | "ask">();
   const [asked, setAsked] = useState<string>();
@@ -287,6 +289,7 @@ export function PageScreen({
     };
   }, [cowork, id, version, sharing, p.shares.length, unshown, recovered]);
   const view = shown.view ?? "list";
+  useReturnable("cowork.view", view, shown.showView);
   const { sort, sortBy } = useShownSort(id, port.sorts);
   // The rows drawn of a long list; more as the person asks.
   const [shownRows, setShownRows] = useState(ROWS);

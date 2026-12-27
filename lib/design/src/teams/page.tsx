@@ -57,10 +57,12 @@ export function TeamPage({
   mailed: boolean;
 }) {
   const { t, menu, giveTask: GiveTask, seats, skills } = useEnv();
-  const [tab, setTab] = useHanded<"members" | "skills">(
+  const [chosenTab, setTab] = useHanded<string>(
     `team.tab ${team.id}`,
     "members",
   );
+  // A tab put from outside may be one there is none of.
+  const tab = chosenTab === "skills" ? "skills" : "members";
   const [skillCount, setSkillCount] = useState<number>();
   // The button a task is being written from.
   const [writing, setWriting] = useState<HTMLElement>();
@@ -336,7 +338,7 @@ export function TeamPage({
       {skills ? (
         <Tabs
           value={tab}
-          onValueChange={(next) => setTab(next as typeof tab)}
+          onValueChange={(next) => setTab(next)}
           className="-mt-3 gap-6 max-md:gap-4"
         >
           <TabsList variant="line" className={PAGE_TABS}>

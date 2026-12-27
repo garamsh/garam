@@ -376,6 +376,7 @@ func main() {
 	moveTo(window, handed)
 	handKey(window)
 	webkitgtk.ForgetPresses(window)
+	webkitgtk.SideButtons(window, func(by int) { wails.Event.Emit(app.Walk, by) })
 	links.Attach(func() {
 		window.Show()
 		window.UnMinimise()

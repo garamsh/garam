@@ -53,7 +53,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   each with the program it runs as, whether `PATH` holds that program,
   how it signs in, and the hosts it reaches its model at, which
   Claude Code's and opencode's name yet. `internal/app/`'s
-  `EngineService` binds it.
+  `EngineService` binds it. The models of opencode that need no key are
+  the ones the installed opencode lists when it is asked with an empty
+  home and no key (`internal/engine/opencode/`): once an hour at most,
+  a page waits three seconds for the first answer, and until there is
+  one `opencode/big-pickle` alone is listed. `keylessKnown` says whether
+  there was an answer.
   A participant keeps its bot's engine, which the Bot declares as
   `spec.agent.harness`; an engine the catalog does not hold is refused,
   and so is a bot given no hosts whose engine names none. Bots kept
@@ -393,7 +398,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the value may be sent to and the value; a model key also keeps its
   provider, which fixes its one site, the models it allows and the
   tokens the owner lets each bot use of it on a day, which is no plan
-  limit and which the app holds (ADR-0444, below). Its
+  limit and which the app holds (ADR-0444, below). A model
+  key's value is an API key: `Add` and `Change` answer
+  `secret.ErrOAuthToken` to an OAuth token (`sk-ant-oat`). Its
   SQLite code is in
   `sqlite/` and its keyring in `keyring/`. `hub.db` keeps the name and
   the sites, the Secret Service keyring the value under `secret/` and

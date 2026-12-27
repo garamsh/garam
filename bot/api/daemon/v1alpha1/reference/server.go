@@ -140,6 +140,7 @@ func New(opts Options) *Server {
 		opts.Now = time.Now
 	}
 	s := &Server{
+		switching:  v1alpha1.AccountSwitching{Claude: v1alpha1.ClaudeOn},
 		opts:       opts,
 		placeID:    newUUID(),
 		objects:    map[string]*object{},

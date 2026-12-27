@@ -367,7 +367,9 @@ const calls = {
     use: async (harness: string, account: string) =>
       await EngineAccountService.Use(harness, account),
     auto: async () => (await EngineAccountService.Auto()) ?? undefined,
-    setAuto: async (on: boolean) => await EngineAccountService.SetAuto(on),
+    setAuto: async (harness: string, on: boolean) =>
+      await EngineAccountService.SetAuto(harness, on),
+    settle: async (on: boolean) => await EngineAccountService.SettleAuto(on),
     // Has a bot kept to accounts of its own run on the one in use, after
     // its task in hand.
     follow: async (bot: string) => await EngineAccountService.Follow(bot),

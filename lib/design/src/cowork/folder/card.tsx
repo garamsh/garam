@@ -14,6 +14,7 @@ export function Card({
   done,
   actions,
   readOnly,
+  holds,
 }: {
   item: Page;
   // Just made: its title is written on the card.
@@ -21,6 +22,8 @@ export function Card({
   done: () => void;
   actions: CollectionActions;
   readOnly: boolean;
+  // How many pages of a folder the person may read.
+  holds?: number;
 }) {
   const { t } = useEnv();
   const [pages, setPages] = useState<number>();
@@ -54,7 +57,9 @@ export function Card({
               ? pages
                 ? t("folder.pdfPages", { n: pages })
                 : "PDF"
-              : t(`folder.kind.${kind}`)}
+              : kind === "folder" && holds
+                ? t("folder.holds", { n: holds })
+                : t(`folder.kind.${kind}`)}
           </div>
         </div>
         <div className="relative z-10 flex items-center">

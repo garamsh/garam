@@ -307,6 +307,7 @@ const signedOut: Partial<Core> = {
       signIn: { kind: SignInKind.SignInPlace, command: "" },
       hosts: null,
       models: [],
+      keylessKnown: false,
     },
   ],
 };

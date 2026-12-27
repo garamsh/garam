@@ -64,10 +64,13 @@ type Engine struct {
 	// hosts depend on the provider its owner signs in with.
 	Hosts []string `json:"hosts"`
 	// Models are the models a bot on the engine may be given, the
-	// first the largest. Empty is an engine whose model depends on the
+	// first the largest, and after them those that need no key. Empty is an engine whose model depends on the
 	// account its owner signs in with, which a bot of it leaves to the
 	// engine.
 	Models []Model `json:"models"`
+	// KeylessKnown reports whether opencode itself said which of Models
+	// need no key. Where it did not, a model it has may be missing.
+	KeylessKnown bool `json:"keylessKnown"`
 }
 
 // ErrUnknown is an engine the catalog does not hold.
@@ -79,18 +82,36 @@ var ErrUnknownModel = errorx.NewWithCode(errorx.KindInvalidArgument, "engine.unk
 
 // HasModel reports whether model is empty, the engine's own, or one of
 // the engine's models. An engine of SignInKey also takes any model of
-// keyProviders, as which of them a key allows is the key's to say.
+// keyProviders, as which of them a key allows is the key's to say, and
+// any of its makers' own, as which of them need no key is the engine's.
 func (e Engine) HasModel(model string) bool {
 	if model == "" || slices.ContainsFunc(e.Models, func(m Model) bool { return m.ID == model }) {
 		return true
 	}
 	provider, name, _ := strings.Cut(model, "/")
-	return e.SignIn.Kind == SignInKey && name != "" && slices.Contains(keyProviders, provider)
+	return e.SignIn.Kind == SignInKey && name != "" && (slices.Contains(keyProviders, provider) || provider == keylessProvider)
 }
 
 // keyProviders are the providers a model key may be of, as the model of
 // an engine of SignInKey names them.
 var keyProviders = []string{"anthropic", "openai"}
+
+// keylessProvider is the provider whose free models need no key:
+// opencode's makers (bot ADR 0138).
+const keylessProvider = "opencode"
+
+// keylessDefault is the free model opencode always has, listed until
+// opencode itself says which there are.
+const keylessDefault = keylessProvider + "/big-pickle"
+
+// free are the models named ids, which need no key.
+func free(ids ...string) []Model {
+	models := make([]Model, len(ids))
+	for i, id := range ids {
+		models[i] = Model{ID: id, Name: strings.TrimPrefix(id, keylessProvider+"/")}
+	}
+	return models
+}
 
 // claudeModels are Anthropic's models, by the names Claude Code takes.
 var claudeModels = []Model{
@@ -127,7 +148,7 @@ var catalog = []Engine{
 		ID: "opencode", Name: "opencode", Command: "opencode",
 		SignIn: SignIn{Kind: SignInKey},
 		Hosts:  []string{"api.anthropic.com", "api.openai.com"},
-		Models: of("anthropic", claudeModels),
+		Models: append(of("anthropic", claudeModels), free(keylessDefault)...),
 	},
 	{
 		ID: "antigravity", Name: "Google Antigravity", Company: "Google", Command: "agy",

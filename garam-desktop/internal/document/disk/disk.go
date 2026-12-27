@@ -293,7 +293,7 @@ func (s *Store) idAt(p string) (string, bool) {
 	for _, name := range strings.Split(p, "/") {
 		next := ""
 		for _, kid := range s.childIDs(id) {
-			if q := s.pages[kid]; q.Title == name && nodeNamed(q) {
+			if q := s.pages[kid]; q.Title == name && nodeNamed(q) && !unlisted(q) {
 				next = kid
 				break
 			}
@@ -490,7 +490,7 @@ func (s *Store) children(p string) ([]document.Node, error) {
 	}
 	out := []document.Node{}
 	for _, kid := range s.childIDs(id) {
-		if q := s.pages[kid]; nodeNamed(q) {
+		if q := s.pages[kid]; nodeNamed(q) && !unlisted(q) {
 			out = append(out, s.nodeOf(q))
 		}
 	}
@@ -536,7 +536,7 @@ func (s *Store) taken(parent, name, mine string) (bool, error) {
 	}
 	own, _ := s.idAt(mine)
 	for _, kid := range s.childIDs(id) {
-		if q := s.pages[kid]; q.Title == name && kid != own {
+		if q := s.pages[kid]; q.Title == name && kid != own && !unlisted(q) {
 			return true, nil
 		}
 	}

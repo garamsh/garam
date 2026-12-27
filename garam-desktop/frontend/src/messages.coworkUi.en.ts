@@ -166,6 +166,7 @@ export const coworkWordsEn: Record<Word, string> = {
   "folder.upload": "Upload",
   "folder.dropHere": "Drop files here",
   "folder.pdfPages": "PDF, {n} pages",
+  "folder.holds": "Folder, {n} inside",
   "folder.kind.all": "All",
   "folder.kind.page": "Page",
   "folder.kind.folder": "Folder",

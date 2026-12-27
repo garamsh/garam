@@ -8,7 +8,7 @@ import { useName } from "@garam/design/cowork/env/env";
 import { FilePage } from "@garam/design/cowork/files/file-page";
 import { History } from "@garam/design/cowork/history/history";
 import { useVersions } from "@garam/design/cowork/history/use-versions";
-import { fromMarkdown, toMarkdown } from "@garam/design/cowork/editor/markdown";
+import { fromMarkdown } from "@garam/design/cowork/editor/markdown";
 import { LeaveDialog } from "@garam/design/cowork/page/leave-dialog";
 import type { MoreItem } from "@garam/design/cowork/page/more";
 import {
@@ -22,7 +22,6 @@ import type {
   Kind,
   Page,
   PropDef,
-  Role,
   Value,
   Version,
   ViewType,
@@ -244,8 +243,9 @@ export function PageScreen({
 
   const saved = useSavedTemplates(
     port,
-    // Read where its cards are drawn: an organization's blank page.
-    !owner &&
+    // Read where its cards are drawn: a blank page. A template offers
+    // none, since the one picked would take its place.
+    !port.stored(id)?.sheet?.asTemplate &&
       !!p.page?.blocks.every(
         (b) => b.type === "hidden" || (b.type === "p" && b.text === ""),
       ),
@@ -466,19 +466,12 @@ export function PageScreen({
   const sheetAbove = above
     ? [...(above.collection ? builtins : []), ...above.sheet]
     : [];
-  // A page's template is kept by the page above it, for the pages there.
-  // An organization keeps templates of its own too (ADR-0436).
+  // The page above may keep a template for the pages there, which is
+  // offered beside the saved ones (ADR-0436 decision 6).
   const template = parent ? port.stored(parent)?.sheet?.template : undefined;
-  const saveTemplate = (under: string) => {
+  const saveTemplate = () => {
     setTemplated(undefined);
-    if (!owner)
-      return quietly(write(port.saveTemplate(id)).then(() => setTemplated(id)));
-    const text = toMarkdown(page.blocks, (of) => all[of]?.title);
-    quietly(
-      changeSheet(under, (sheet) => ({ ...sheet, template: text })).then(() =>
-        setTemplated(id),
-      ),
-    );
+    return quietly(write(port.saveTemplate(id)).then(() => setTemplated(id)));
   };
   const choose = (choice: Parameters<Port["choose"]>[1]) => {
     port.choose(id, choice);
@@ -708,20 +701,14 @@ export function PageScreen({
         gather,
         ...(folderable && { folder: toFolder }),
       },
-      // Kept by the page above, so offered to whoever may change that
-      // one, and not from the trash.
-      ...(parent &&
-        !page.trashed &&
-        canEdit((port.stored(parent)?.role ?? null) as Role | null) && {
-          saveTemplate: () => saveTemplate(parent),
-        }),
-      ...(!owner &&
-        !page.trashed && {
-          copiesTemplate: true,
-          saveTemplate: () => saveTemplate(id),
+      ...(!page.trashed && {
+        copiesTemplate: true,
+        saveTemplate,
+        ...(!stored?.sheet?.asTemplate && {
           newTemplate: () =>
             quietly(write(port.saveTemplate(id)).then((made) => open(made.id))),
         }),
+      }),
     }),
     setShare: (grants, restricted) =>
       quietly(

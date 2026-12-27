@@ -12,8 +12,20 @@ import (
 
 // switching is what the person chose of which accounts the Bots run on, the place's one file of it.
 type switching struct {
-	// Auto has a Bot go on with the next account at a usage limit.
-	Auto bool `json:"auto,omitempty"`
+	// Auto is true where the person turned Claude's switch on and
+	// Codex's is on. It is all a daemon older than ADR 0136 reads and
+	// writes, so one rolled back to never goes on where the person had
+	// it off.
+	Auto bool `json:"auto"`
+	// ClaudeAuto has a claude-code Bot go on with the next account at a
+	// usage limit. Absent, an older daemon wrote the file and nothing
+	// says yet whether the person had turned the one switch off.
+	ClaudeAuto *bool `json:"claudeAuto,omitempty"`
+	// ClaudeKeys is that the person turned ClaudeAuto on, so a Bot also
+	// goes on from one paid key to another.
+	ClaudeKeys bool `json:"claudeKeys,omitempty"`
+	// CodexAuto is the same for every other engine, off until turned on.
+	CodexAuto *bool `json:"codexAuto,omitempty"`
 	// InUse is the account each harness's Bots run on.
 	InUse map[string]inUse `json:"inUse,omitempty"`
 	// Lost is set once the file could not be read: which account the person chose is then not known where
@@ -39,24 +51,42 @@ type inUse struct {
 // switchingFile is beside the folders of what is known of each harness's accounts.
 const switchingFile = "switching.json"
 
-// switchingLocked is what the person chose. A file that cannot be read is none, and Lost. s.mu is held.
+// claudeHarness is the engine whose switch is on until turned off.
+const claudeHarness = "claude-code"
+
+// switchingLocked is what the person chose. A file that cannot be read
+// is Lost: it turns no switch on, and leaves none to be settled. s.mu is
+// held.
 func (s *Store) switchingLocked() switching {
-	out := switching{InUse: map[string]inUse{}}
+	out := switching{}
 	raw, err := os.ReadFile(filepath.Join(s.records, switchingFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return out
-	}
-	if err != nil || json.Unmarshal(raw, &out) != nil {
-		return switching{InUse: map[string]inUse{}, Lost: true}
+	absent := errors.Is(err, fs.ErrNotExist)
+	if !absent && (err != nil || json.Unmarshal(raw, &out) != nil) {
+		return switching{InUse: map[string]inUse{}, ClaudeAuto: new(false), CodexAuto: new(false), Lost: true}
 	}
 	if out.InUse == nil {
 		out.InUse = map[string]inUse{}
+	}
+	if out.CodexAuto == nil {
+		out.CodexAuto = new(out.Auto)
+	}
+	// An older daemon's one switch was of every engine, so only where
+	// there is no file at all is there no choice of the person's to keep.
+	switch {
+	case out.ClaudeAuto != nil:
+	case out.Auto:
+		out.ClaudeAuto, out.ClaudeKeys = new(true), true
+	case out.Lost:
+		out.ClaudeAuto = new(false)
+	case absent:
+		out.ClaudeAuto = new(true)
 	}
 
 	return out
 }
 
 func (s *Store) keepSwitching(c switching) error {
+	c.Auto = c.ClaudeKeys && *c.CodexAuto
 	raw, err := json.Marshal(c)
 	if err != nil {
 		return err
@@ -66,6 +96,15 @@ func (s *Store) keepSwitching(c switching) error {
 	}
 
 	return writeWhole(filepath.Join(s.records, switchingFile), raw)
+}
+
+// on reports whether the harness's Bots go on by themselves.
+func (c switching) on(harness string) bool {
+	if harness == claudeHarness {
+		return c.ClaudeAuto != nil && *c.ClaudeAuto
+	}
+
+	return *c.CodexAuto
 }
 
 // inUseLocked is the account of list the harness's Bots run on: the one the person chose, and the first
@@ -157,21 +196,38 @@ func (s *Store) Use(harness, id string) error {
 	return s.keepSwitching(c)
 }
 
-// Auto reports whether a Bot goes on with the next account at a usage limit. It does not until the person
-// says so.
-func (s *Store) Auto() bool {
+// Auto reports whether a Bot of the harness goes on with the next
+// account at a usage limit.
+func (s *Store) Auto(harness string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.switchingLocked().Auto
+	return s.switchingLocked().on(harness)
 }
 
-// SetAuto sets Auto.
-func (s *Store) SetAuto(on bool) error {
+// ClaudeUnset reports whether nothing says yet whether claude-code
+// Bots go on by themselves.
+func (s *Store) ClaudeUnset() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.switchingLocked().ClaudeAuto == nil
+}
+
+// SetAuto sets Auto for claude-code where claude is set, and for every
+// other engine where codex is. With ifUnset, claude is taken only where
+// ClaudeUnset, so an answer that comes late undoes no later choice, and
+// is no turning on by the person.
+func (s *Store) SetAuto(claude, codex *bool, ifUnset bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c := s.switchingLocked()
-	c.Auto = on
+	if claude != nil && (!ifUnset || c.ClaudeAuto == nil) {
+		c.ClaudeAuto, c.ClaudeKeys = claude, *claude && !ifUnset
+	}
+	if codex != nil {
+		c.CodexAuto = codex
+	}
 
 	return s.keepSwitching(c)
 }

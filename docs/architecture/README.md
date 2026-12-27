@@ -284,30 +284,29 @@ workflows that build and test them (ADR-0334).
   `ci (…)` job runs garam-desktop's gate and one the other selected
   modules', which are shorter than a job's setup. `bot-ci.yml` selects
   by path. The slow jobs wait for `dev`: `packages` (`make
-  packages-check`), `engines-privileged`, the operator's kind suite and
-  the connector's. The whole set, every module and every slow job, runs
-  on a push to `dev`, on a run by hand, on a promotion into `main`, and
-  before the merge on a pull request that carries the `full-ci` label or
-  changes a path the same script names as sensitive: logins,
-  permissions, secrets, data removed or moved, shapes hard to take back,
-  isolation, and the pipeline itself. `ci-ok` and `bot-ok` need their
-  workflow's jobs and fail when one failed, was cancelled, or was
-  skipped while selected. A draft runs
-  none of these jobs, or `cache.yml`'s, `ci-ok` and `bot-ok` included,
-  and marking it ready for review runs the checks on the same head.
-  Each gate's name is an expression over the event, which a skipped job leaves unevaluated,
-  so no `ci-ok` or `bot-ok` check is on a head before a run has read
-  it. Requiring `ci-ok` is a repository setting and so the account
-  owner's
+  packages-check`), `engines-privileged`, `mobile-android` and
+  `mobile-ios`, the operator's kind suite and the connector's. The whole
+  set, every module and every slow job, runs on a push to `dev`, on a
+  run by hand and on a promotion into `main`. A pull request that
+  carries the `full-ci` label or changes a path the same script names as
+  sensitive runs the slow jobs of what it reaches before the merge:
+  logins, permissions, secrets, data removed or moved, shapes hard to
+  take back, isolation, and the pipeline itself. `ci-ok` and `bot-ok`
+  need their workflow's jobs and fail when one failed, was cancelled, or
+  was skipped while selected. A draft runs none of these jobs, or
+  `cache.yml`'s, `ci-ok` and `bot-ok` included, and marking it ready for
+  review runs the checks on the same head. Each gate's name is an
+  expression over the event, which a skipped job leaves unevaluated, so
+  no `ci-ok` or `bot-ok` check is on a head before a run has read it.
+  Requiring `ci-ok` is a repository setting and so the account owner's
   ([ADR-0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)).
-- **Caches are saved on `dev` and restored elsewhere (ADR-0392).**
-  `.github/workflows/cache.yml` runs on a push to `dev` and saves the
-  Go caches that `ci.yml` and `bot-ci.yml` restore, and fills the one
-  `ci.yml` restores from an empty runner, so it holds what one build
-  of `dev` leaves. No pnpm store is cached: restoring it took as long
-  as installing without it. `tooling/ci/cache-key.sh` names their
-  folders and keys.
-  The split between the two runs is
+  - **Caches are saved on `dev` and restored elsewhere (ADR-0392).**
+  `.github/workflows/cache.yml` runs on a push to `dev` and saves the Go
+  caches that `ci.yml` and `bot-ci.yml` restore, and fills the one
+  `ci.yml` restores from an empty runner, so it holds what one build of
+  `dev` leaves. No pnpm store is cached: restoring it took as long as
+  installing without it. `tooling/ci/cache-key.sh` names their folders
+  and keys. The split between the two runs is
   [ADR-0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md).
 - **A superseded pull request run is cancelled; a `dev` run and a
   release run are not.** `ci.yml` and `bot-ci.yml` each declare a
@@ -346,11 +345,14 @@ workflows that build and test them (ADR-0334).
   `dev`. A failure of `dev`'s run is the PM's to watch, and is fixed or
   reverted before new work on what it broke (`docs/convention/ci.md`
   §What runs before and after a merge).
-- **Nothing mechanical covers that gap; the role that merges does.** The
-  obligation is stated once, in `AGENTS.md` §Roles; this bullet records
-  that the gap is covered and is not that statement. The mechanical
+- **The run on `dev` reads that gap; before the merge, the role that
+  merges does.** An ordinary pull request merges with no conflict and
+  green checks, and `dev`'s run reads it with what moved since. A change
+  that passes every check before it merges is brought up to date first;
+  that obligation is stated once, in `AGENTS.md` §Roles. The mechanical
   replacement is a required status check with *branches must be up to
-  date*, which is a repository setting and so the account owner's.
+  date*, which is a repository setting and so the account owner's, and
+  would hold ordinary changes to it too.
 
 ## Index
 

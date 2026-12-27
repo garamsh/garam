@@ -6,11 +6,11 @@ name: ci
 # appended to one leaves it naming a version the SHA is not.
 
 # A pull request runs the fast checks over what its change reaches, and
-# the whole set where it must pass before the merge: a sensitive path
-# (tooling/ci/affected.sh), the `full-ci` label, or a promotion into
-# `main`. A push to `dev` runs the whole set on what landed, and a run by
-# hand does on any ref, a release tag among them (ci.md §What runs before
-# and after a merge).
+# the slow ones of those parts too where they must pass before the
+# merge: a sensitive path (tooling/ci/affected.sh) or the `full-ci`
+# label. A push to `dev`, a promotion into `main` and a run by hand, on
+# any ref, a release tag among them, check every module with every slow
+# job (ci.md §What runs before and after a merge).
 
 # `dev` is the default branch and every pull request but the
 # promotion pull request targets it (`docs/convention/git.md`
@@ -61,7 +61,7 @@ jobs:
   # once the base branch moved after the event: it is then absent from
   # the checkout, and git answers `Not a valid commit name` (#1733).
   # Every module runs on `dev`, on a promotion into `main` (git.md
-  # §Promotion) and where a pull request carries `full-ci`.
+  # §Promotion) and on a run by hand.
   changes:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
@@ -93,8 +93,8 @@ jobs:
           AFFECTED_EVERY: >-
             ${{ github.event_name != 'pull_request' && 'a run on dev runs every module'
             || github.base_ref == 'main' && 'a promotion into main runs every module'
-            || contains(github.event.pull_request.labels.*.name, 'full-ci') && 'the full-ci label'
             || '' }}
+          AFFECTED_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') && 'the full-ci label' || '' }}
         run: AFFECTED_OUTPUT="$GITHUB_OUTPUT" make affected BASE="$BASE"
 
   # The selected modules' fast gates, `make -C <module> ci` for each: a
@@ -144,8 +144,8 @@ jobs:
           MODULES: ${{ matrix.modules }}
         run: make ci MODULES="$MODULES"
 
-  # Builds the packages and installs them, as a check, where the whole set
-  # runs and the change is more than documents, tests and test data
+  # Builds the packages and installs them, as a check, where the slow checks
+  # run and the change is more than documents, tests and test data
   # (ADR-0392). It uploads nothing: this repository is public, so an artifact of a
   # run is a distribution.
   #

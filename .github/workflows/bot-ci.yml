@@ -14,7 +14,7 @@ name: bot-ci
 # decides what it runs, the way ci.yml does.
 #
 # The slow jobs, engines-privileged, the connector's end-to-end run and
-# the operator's, run where ci.yml runs the whole set: on a push to
+# the operator's, run where ci.yml runs its slow jobs: on a push to
 # `dev`, on a run by hand, and on a pull request that
 # tooling/ci/affected.sh or the `full-ci` label puts there.
 on:
@@ -68,14 +68,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
-      # Whether the whole set runs, by the one rule ci.yml reads too.
+      # Whether the slow checks run, by the one rule ci.yml reads too.
       - id: affected
         env:
           AFFECTED_EVERY: >-
             ${{ github.event_name != 'pull_request' && 'a run on dev runs everything'
             || github.base_ref == 'main' && 'a promotion into main runs everything'
-            || contains(github.event.pull_request.labels.*.name, 'full-ci') && 'the full-ci label'
             || '' }}
+          AFFECTED_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') && 'the full-ci label' || '' }}
         run: AFFECTED_OUTPUT="$GITHUB_OUTPUT" tooling/ci/affected.sh HEAD^1
       - id: read
         env:

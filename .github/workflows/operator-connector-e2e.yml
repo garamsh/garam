@@ -2,7 +2,7 @@ name: operator connector e2e
 
 # The connector chart's end-to-end run: `make test-connector-e2e` in
 # bot/operator, which owns what it does. It is slow, so bot-ci.yml calls
-# it where the whole set runs and the change reaches what it covers, and
+# it where the slow checks run and the change reaches what it covers, and
 # a connector release wants it passed on the released commit
 # (bot/operator/docs/architecture/integration.md). By hand it runs on
 # the ref it is given. It takes no secret.

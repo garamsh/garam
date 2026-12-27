@@ -115,13 +115,13 @@ has 'affected: 0 of 4 modules'
 grep -q '^  ' "$out" && fail "an excluded workspace module selected something: $(cat "$out")"
 
 # bot/api is the one edge across: a change under it selects the garam
-# modules requiring it. It is also a shipped shape, so the whole set
-# runs.
+# modules requiring it. It is also a shipped shape, so the slow checks
+# run.
 cases=$((cases + 1))
 change bot/api/api.go
 has '  app: requires bot/api, changed (bot/api/api.go)'
-has 'affected: the whole set — sensitive path (bot/api/api.go)'
-has 'affected: 4 of 4 modules'
+has 'affected: the slow checks run — sensitive path (bot/api/api.go)'
+has 'affected: 1 of 4 modules'
 
 # The promotion into the branch releases are cut from: every module,
 # whatever changed.
@@ -130,6 +130,7 @@ change docs/README.md
 (cd "$repo" && AFFECTED_EVERY='a promotion into main' tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 \
 	|| fail "the script failed on AFFECTED_EVERY: $(cat "$out")"
 has '  app: a promotion into main'
+has 'affected: every module — a promotion into main'
 has 'affected: 4 of 4 modules'
 has 'affected: package — a promotion into main'
 grep -qxF 'full=true' "$scratch/github-output" \
@@ -155,7 +156,7 @@ for input in web/frontend/Makefile web/frontend/index.html bot/cmd/garam-bot/mai
 	has "affected: package — changed ($input)"
 done
 
-# The paths that run the whole set before the merge, one for each
+# The paths whose change runs the slow checks before the merge, one for each
 # pattern line of `sensitive` at least.
 for path in .github/workflows/x.yml app/build.mk api/openapi.yaml specs/x/schema.json \
 	app/packaging/a lib/versions/a.go app/internal/update/a.go app/internal/store/a.go \
@@ -167,10 +168,51 @@ for path in .github/workflows/x.yml app/build.mk api/openapi.yaml specs/x/schema
 	mkdir -p "$repo/$(dirname "$path")"
 	rm -f "$scratch/github-output"
 	change "$path"
-	has "affected: the whole set — sensitive path ($path)"
+	has "affected: the slow checks run — sensitive path ($path)"
 	grep -qxF 'full=true' "$scratch/github-output" \
 		|| fail "$path: the output file does not say full=true: $(cat "$scratch/github-output")"
 done
+
+# Screen code that guards nothing, and keys of a keyboard.
+for path in garam-desktop/frontend/src/auth/SignIn.tsx garam-desktop/frontend/src/store/Store.css \
+	garam-desktop/frontend/src/auth/messages.auth.ko.ts lib/design/src/settings/permissions.tsx \
+	app/keyboard.go app/internal/stored.go; do
+	cases=$((cases + 1))
+	mkdir -p "$repo/$(dirname "$path")"
+	rm -f "$scratch/github-output"
+	change "$path"
+	grep -qxF 'full=false' "$scratch/github-output" \
+		|| fail "$path: the output file does not say full=false: $(cat "$scratch/github-output")"
+done
+
+# Screen code that draws what came from elsewhere, and keys that are
+# secrets.
+for path in garam-desktop/frontend/src/components/Markdown.tsx garam-desktop/frontend/src/cowork/Cowork.tsx \
+	lib/design/src/cowork/files/renderers/html.tsx garam-desktop/frontend/src/runtimeKey.js \
+	app/secret_key_ref.go app/keycalls_linux.go; do
+	cases=$((cases + 1))
+	mkdir -p "$repo/$(dirname "$path")"
+	rm -f "$scratch/github-output"
+	change "$path"
+	grep -qxF 'full=true' "$scratch/github-output" \
+		|| fail "$path: the output file does not say full=true: $(cat "$scratch/github-output")"
+done
+
+# A sensitive file and the label run the slow checks of what the change
+# reaches, and select no other module.
+cases=$((cases + 1))
+rm -f "$scratch/github-output"
+change app/token.go
+has 'affected: 1 of 4 modules'
+cases=$((cases + 1))
+rm -f "$scratch/github-output"
+change app/main.go
+(cd "$repo" && AFFECTED_OUTPUT="$scratch/github-output" AFFECTED_FULL='the full-ci label' tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 \
+	|| fail "the script failed on AFFECTED_FULL: $(cat "$out")"
+has 'affected: the slow checks run — the full-ci label'
+has 'affected: 1 of 4 modules'
+grep -qxF 'full=true' "$scratch/github-output" \
+	|| fail "the label did not say full=true: $(cat "$scratch/github-output")"
 
 # A document on such a path is a document, and an ordinary file runs
 # only what it reaches.
@@ -180,7 +222,7 @@ rm -f "$scratch/github-output"
 mkdir -p "$repo/app/internal/token/testdata"
 change app/internal/token/README.md app/internal/token/a_test.go \
 	app/internal/token/testdata/a.json web/src/session.test.ts docs/login/flow.txt app/main.go
-grep -q 'the whole set' "$out" && fail "an ordinary change ran the whole set: $(cat "$out")"
+grep -q 'the slow checks run' "$out" && fail "an ordinary change ran the slow checks: $(cat "$out")"
 grep -qxF 'full=false' "$scratch/github-output" \
 	|| fail "the output file does not say full=false: $(cat "$scratch/github-output")"
 

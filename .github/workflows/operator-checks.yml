@@ -7,13 +7,13 @@ name: operator checks
 # file, because bot/ is one domain with its own checks and garam's
 # ci.yml never selects it (tooling/ci/affected.sh). garam-bot also ran
 # the e2e suite once per promotion; here the check set runs per pull
-# request and the e2e suite where bot-ci.yml runs the whole set, in one job so the runner is set up and the Go
+# request and the e2e suite where bot-ci.yml runs the slow checks, in one job so the runner is set up and the Go
 # cache restored once.
 on:
   workflow_call:
     inputs:
       # The kind suite is slow, so a pull request leaves it for `dev`
-      # unless the whole set runs on it (bot-ci.yml).
+      # unless the slow checks run on it (bot-ci.yml).
       e2e:
         type: boolean
         required: true

@@ -221,11 +221,12 @@ is the whole set over both toolchains. The rest:
 `bot/` keeps its own `Makefile` and its own workflows (ADR-0218). Before
 a merge, CI runs `make -C <module> ci` for each module `make affected`
 selects. The slow checks run after it, on `dev`: `make packages-check`,
-every check of the packages; `bot/`'s `test-acp-engines` and
+every check of the packages; `garam-mobile`'s `shots`, `check-android`,
+`build-ios` and `shots-ios`; `bot/`'s `test-acp-engines` and
 `test-privileged-container`; and the operator's `test-e2e` and
 `test-connector-e2e`. A pull request on a path `tooling/ci/affected.sh`
-names as sensitive, or carrying the `full-ci` label, runs them before it
-merges.
+names as sensitive, or carrying the `full-ci` label, runs those it
+reaches before it merges.
 
 The PM, the repository's lead, watches the runs on `dev`. A failure
 there is fixed, or what caused it reverted, before new work on the part

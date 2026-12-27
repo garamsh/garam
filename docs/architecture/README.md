@@ -2463,7 +2463,8 @@ ADRs:
   quoted material; an organization's chat holds a person and a bot,
   its member-to-member messages moving once into member mail;
   supersedes 0147, 0168, 0219 decision 12 rule 4 and decision 13's
-  switch, and 0274 on who chats with whom; accepted (#2949)
+  switch, and 0274 on who chats with whom; superseded in part by 0393
+  and 0450; accepted (#2949)
 - [0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)
   — release packages are signed with the garam packages key, the mvmd
   key (garamsh/mvmd#952): the `.deb` a `_gpgorigin` member, the `.rpm`
@@ -2837,8 +2838,8 @@ ADRs:
   index of GRNs and times; a bot looks in its Inbox when its owner says
   so, no task or mention wakes it, and a subscription bot runs nothing
   by itself; supersedes 0281 and 0295 decision 5 in part, amends 0320
-  and 0335; added to by 0380; superseded in part by 0383 and 0385;
-  accepted, not built
+  and 0335; added to by 0380; superseded in part by 0383, 0385 and
+  0450; accepted, not built
 
 - [0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
   — a desktop Inbox row is the title and time over the sender, their
@@ -3215,4 +3216,11 @@ ADRs:
   one conversation, under a random name, and nothing from outside is;
   where the engine cannot go on, it is given the chat's latest messages
   as material; deleting words deletes the engine's whole record of it;
-  adds to 0413 and 0418; accepted
+  adds to 0413 and 0418; accepted, amended by 0450
+- [0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
+  — a change in a bot's Inbox or the end of a wait wakes it with one
+  line; the owner's bots from the start, others only where the owner
+  turns it on; work that began in outside words is restricted and marks
+  what it sends on; limits, waits and one stop switch; a subscription
+  bot is woken too, but by no webhook; supersedes 0321 and 0377 in part,
+  amends 0320 and 0446; accepted, not built

@@ -20,7 +20,9 @@
 > [ADR-0432](./0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)
 > (decision 5's "wakes no bot" for a question drawn as a card in a chat,
 > and decision 15: a question to the owner is a card and makes no task;
-> not built)
+> not built);
+> decision 12 superseded in part by
+> [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
 > Date: 2026-12-22
 
 Drafted for the task and Inbox bundle of the first release. sauce

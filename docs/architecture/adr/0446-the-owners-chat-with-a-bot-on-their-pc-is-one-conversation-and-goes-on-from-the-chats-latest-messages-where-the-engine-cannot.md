@@ -3,7 +3,9 @@
 > Status: accepted; adds to
 > [ADR-0413](./0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)
 > (decision 9) and
-> [ADR-0418](./0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)
+> [ADR-0418](./0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md);
+> amended by
+> [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
 > Date: 2026-12-27
 
 This is the desktop app's part. The daemon's and the engines' adapters'

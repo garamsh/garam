@@ -267,7 +267,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   on its schedule alone: no message starts one. Signals are CloudEvents
   envelopes, and a file may hold the condition that says which messages
   would wake its automation, which is read and kept for a later release
-  (ADR-0320 §Errata).
+  (ADR-0320 §Errata). The subscription hold, and that no message
+  wakes a bot, are what is built; [ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
+  replaces both, webhooks apart, and is not built.
 - `internal/document/` holds the documents, with its SQLite code in
   `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
   the folder it is in, the participant that created it and the one
@@ -836,6 +838,28 @@ once the registered bot's record carries the value (#2779;
   chat notifies the owner. A bot reaches another bot by a message,
   which piles up in its Inbox and wakes nothing (decisions 10 and 11,
   [ADR-0321](./adr/0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)).
+- **Decided, not built: a change in a bot's Inbox or the end of a wait
+  wakes it** ([ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)). The wake is one
+  line, how many messages and from whom, or what a wait ended on.
+  - The owner's other bots wake it from the start, in its own
+    conversation and with its tools. Another person and their bots wake
+    nothing until the bot's owner turns it on, a setting of the owner's
+    PC alone.
+  - Work that began in another's words, a webhook or other outside
+    text is restricted: its own conversation with no shell, file,
+    connector, web, memory, document or Cowork page, run by a confined
+    Bot where the engine cannot be proven to hold that. garam marks
+    what it sends on to the owner's bots, which start restricted too,
+    until the owner says or allows otherwise.
+  - A wait is one wake for a time, a pull request or a CI run: 7 days,
+    30 at most, 30 a bot. The PC asks GitHub through the bot's
+    connector with conditional requests, and no comment is in the wake.
+  - Depth 20 and 60 wakes an hour among the owner's bots, 20 an hour
+    between the same two with no owner's word; 3 and 6 with another
+    person. Past a limit messages pile up and are announced once. One
+    switch stops all that starts by itself.
+  - A subscription bot is woken as a key bot is, by a due time and a
+    meeting too; a webhook still starts none.
 - Every message, wake, connector call and secret use passes
   `Check(principal, action, resource, about)`, answering `allow`,
   `deny` or `needs-grant`. A message or wake needing a grant is held; a
@@ -1111,7 +1135,8 @@ hub decides is how a bot reaches them:
 - Automations are chat from the owner on a schedule, kept as markdown
   files whose head is the spec, held to an allow list (ADR-0320, which
   supersedes decision 17). No message starts one in the first release
-  (ADR-0320 §Errata).
+  (ADR-0320 §Errata). A wake by a change in the Inbox or the end of a
+  wait is decided and not built (§Chat, mail and permission).
 - **A request from outside is read by a confined Bot**
   ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)).
   It is an automation's firing that

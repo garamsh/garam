@@ -296,7 +296,8 @@ workflows that build and test them (ADR-0334).
   (`make -k test-acp-engines test-privileged-container`). A draft runs
   none of these jobs, or `cache.yml`'s, `ci-ok` and `bot-ok` included,
   and marking it ready for review runs the checks on the same head. A
-  draft's skipped gate job takes another name, so no `ci-ok` or
+  draft's skipped gate job's name is left
+  unevaluated, so no `ci-ok` or
   `bot-ok` check is on a head before a run has read it. Requiring
   `ci-ok` is a repository setting and so the account owner's
   ([ADR-0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)).

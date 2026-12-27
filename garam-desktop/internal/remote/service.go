@@ -58,10 +58,6 @@ type Service interface {
 	// BeginWaiting begins the words of a message for the owner, who does
 	// not wait for the ones before them that did not come (Section 9.5).
 	BeginWaiting(ctx context.Context, message string) error
-	// BegunAway says whether a message of the hub's came from another
-	// device. It is asked of the message that began a chain of wakes, so
-	// that what a bot does for it is known as begun away from this PC.
-	BegunAway(ctx context.Context, message string) (bool, error)
 	// Told records that the person saw every device added so far.
 	Told(ctx context.Context) error
 

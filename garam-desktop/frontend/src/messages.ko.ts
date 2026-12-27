@@ -127,7 +127,9 @@ export const ko: Record<Word, string> = {
   "aiAccounts.retry": "다시 시도",
   "aiAccounts.openRecords": "옮기지 못한 기록 폴더 열기",
   "aiAccounts.openRecordsFailed": "폴더를 열지 못했습니다.",
-  "transcript.notBegun": "시작하지 않음",
+  "transcript.notBegun": "시작하지 않음. 이 PC에서 새로 써 주세요",
+  "transcript.noSandbox":
+    "격리 없이 실행되어 멈췄습니다. 이 PC에서 새로 써 주세요",
   "transcript.automationOnLogin":
     "봇이 이제 로그인으로 돌아 자동화를 멈췄습니다",
   "transcript.woke": "{names}의 {what}를 보고 시작했습니다",

@@ -9,12 +9,14 @@ import (
 )
 
 // A path names every drawer above a node, and a marked drawer's name is
-// outside content (ADR-0450 decision 13). A list, a read and a write
-// answer such a drawer as hiddenDrawer and its ID, which the bot may
-// name it by where a call takes a path.
+// outside content (ADR-0450 decision 13), or one that a bot kept here is
+// not given (ADR-0457 decision 22). A list, a read and a write answer
+// such a drawer as hiddenDrawer and its ID, which the bot may name it by
+// where a call takes a path.
 const hiddenDrawer = "~"
 
-// shownPath is n with each marked drawer above it named by its ID. It
+// shownPath is n with each drawer above it that a list withholds named by
+// its ID. Such a name that is given marks the turn as a list's does. It
 // fails where a drawer above cannot be told, so that no name goes out
 // unjudged. listed keeps what one call listed, by the drawer's path.
 func (a coworkAs) shownPath(
@@ -31,11 +33,11 @@ func (a coworkAs) shownPath(
 		if err != nil {
 			return n, err
 		}
-		withheld, err := a.service.withheld(ctx, drawer)
+		instead, err := a.service.withheld(ctx, a.call, drawer)
 		if err != nil {
 			return n, err
 		}
-		if withheld {
+		if instead != "" {
 			shown[i] = hiddenDrawer + drawer
 		}
 	}

@@ -329,10 +329,12 @@ func (s *service) happened(ctx context.Context, e WakeEvent) (Message, bool, err
 // the owner, in the deepest chain among them (decisions 6 and 18).
 func (s *service) announce(ctx context.Context, bot string, named []announced) error {
 	deepest := named[0].message
+	var marks Marks
 	var senders []string
 	var ids []int64
 	tasks := 0
 	for _, a := range named {
+		marks |= a.message.Marks
 		ids = append(ids, a.event.ID)
 		if a.event.Task {
 			tasks++
@@ -354,7 +356,7 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	}
 	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(len(named)-tasks, tasks, names), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
-	m.ByItself, m.Wake = true, true
+	m.ByItself, m.Wake, m.Marks = true, true, marks
 	m.Woke = &Woke{Messages: len(named) - tasks, Tasks: tasks, Names: names}
 	return s.repository.AddWake(ctx, m, ids, senders)
 }

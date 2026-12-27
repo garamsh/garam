@@ -238,6 +238,116 @@ The app around them is [desktop-app.md](./desktop-app.md).
   standing grant and revokes and changes none. It lists the groups and
   creates one, under Settings and from the picker of a product's
   manager or a process's owner, and changes and removes none.
+- `internal/remote/` makes this PC one of its owner's devices
+  ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)),
+  over the format in `lib/remote/`, with its rows in `sqlite/`, its
+  Secret Service code in `keyring/` and garam reached by
+  `internal/account/`. The app does not start it yet, so nothing is
+  asked of garam and no key is made. Where remote use is off it asks
+  nothing either.
+  - **The three private keys are in the keyring alone,** under
+    `remote-device/<folder>/`. `hub.db` names the folder before a key is
+    made, so no key is left that nothing names, and holds only what
+    garam holds too: the list, the key documents and the leavings. A
+    key is read back before anyone is told of it. With no keyring, or a
+    locked one the person does not open, remote use is not turned on.
+  - **The approval key is read only after the person confirmed** what
+    is signed with it, and nothing is signed where the list changed
+    meanwhile. An entry counts once it is in the list garam gives out.
+  - **The list is followed before anything else of a connection.** One
+    that parted from what this PC took stops remote use, also after a
+    restart, until the person goes on or forgets the list. An older one
+    is refused. Where the list no longer names this PC, its keys are
+    deleted, also where the app ended before it could.
+  - **A sign-in that garam ended deletes nothing.** garam ends that of a
+    device that is removed, so remote use stands still and says that
+    this PC may have been removed. The list tells once somebody signed
+    in again.
+  - **The receiving key changes after 7 days** and the old one is
+    deleted 8 days after a newer took its place. A PC that finds a key
+    document of its own that it does not know takes itself for an
+    earlier copy and stops asking.
+  - **A new list in the place of another is begun after a sign-in of
+    now,** by the account the person confirmed it for: another's sign-in
+    is not kept. garam asks that the person signed in within the last 10
+    minutes. It also knows one sign-in as one device, so a PC that lost
+    its keys signs in anew before it is a device again.
+  - **An approval is one of the format's two ways.** The numbers typed
+    wrong are counted in `hub.db` before the person learns the answer.
+    A PC has no camera, so it takes part in the QR way only as the one
+    that shows the code. Its 2 minutes are the wall clock's, and a clock
+    that goes back ends it.
+  - **One connection is kept** and opened again after 1 to 30 seconds
+    and a random part, more seldom the more of them were lost within a
+    minute, after 15 minutes where garam has nothing for this PC, and
+    not before the person does something where only they can change it.
+  - **Whatever is opened or sealed asks each time** whether remote use
+    is on and not stopped, and whether the device is listed and in use.
+    A changed account, a removal and a list that parted end the open
+    connection.
+  - **What an envelope did is stored at once** with its number, its
+    receipt and the ID its message will have in the chat, so the owner's
+    words are in the chat once, whatever becomes of the answers. They go
+    into it after all that waited was taken, in their order, and not
+    before a number that is missing. A word that is refused as garam's
+    box is full stays here and is sent again.
+  - **Which bots leave this PC is decided in one place,**
+    `RemoteHub.Shown` in `internal/app/`: those of the owner's own whose
+    commands are isolated. Every read and every write goes through what
+    it answered, which a test holds. A device knows a bot and its chat
+    by a random ID and by numbers of its own without gaps, so it is not
+    told that there is another. A bot that is no longer shown is one
+    that never was, and each device that was told of it is told to
+    delete it until it says that it did. Its receipts that wait are
+    taken back.
+  - **What was said while a bot was not shown stays here,** also once it
+    is shown again: a device is given one line in its place, and nothing
+    of it is a chat's last message, counted as unread or named as what
+    another answers. The PC keeps the times in which it knows the bot to
+    have been shown, and looks at each request and every 5 minutes. Two
+    looks are of one time where the daemon's run and the organizations
+    the bot has left are the same, since developer mode is fixed for a
+    run. Where they are not, what is not known to be of the new run
+    stays here, and so does all from before remote use was turned on.
+  - **What began on another device bears a mark,** `message.MarkAway`,
+    a bit beside "began outside" that every way of that mark carries: a
+    message, a result, a letter and the wake by it, and what a turn
+    writes in the Cowork, a document or its memory. The words of a
+    device are given it as they are written into the chat, and it holds
+    back nothing for a bot that the devices are shown.
+    - **A task with the mark is looked at once more** as the hub is to
+      give it to a bot. Where the bot is not shown by then it is not
+      given, and the chat says that it was not started. `KeptHere` in
+      `internal/app/` answers, by the rule of what is shown.
+    - **The daemon holds it from there on.** It is given such a task as
+      one for a sandbox alone, and ends it where the bot's workspace has
+      none as the task is to run, also after it started anew in
+      developer mode (interface 12's MSG-17). The chat says so. An older
+      daemon, which cannot be told that, is given no such task. Where a
+      daemon from before interface 12's 0.53.0 is put back while one it
+      was given waits, that daemon does not know the mark and runs it as
+      any other.
+    - **A list gives an item with the mark, and marks the turn,** as
+      reading it does. A bot that is not shown is given none of it in
+      any turn: a list says that it is hidden, and a read and a write of
+      it fail.
+  - **What waits ends with what it came through:** once the device was
+    removed, the browser is served no more, remote use is off or this PC
+    is another device, it does not begin and its text is deleted. The
+    owner may begin what waits only for a number that is missing.
+  - **What has the form of a secret is covered** in what leaves, with
+    the forms `internal/secretform/` knows.
+  - **A browser is served where the person turned that on** for this
+    list, and judged once garam said that all that waited was given. It
+    is given 500 messages in any hour and 2,000 in any 24, and not after
+    30 days without its page. Nothing but what it is to delete is sealed
+    to it 5 minutes after it last asked.
+  - **Served so far:** the lists, a chat, one message, the owner's words
+    and what they read. A card, a letter, the steps of a work, stopping
+    one and approving a send are answered as unavailable.
+  - A test holds that the package reaches none of those that hold a
+    login ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
+    §What keeps a login on its PC).
 - `internal/automation/` holds the owner's automations, each a
   resource with a spec and a status (ADR-0320): `filestore/` keeps
   each as `automations/<id>.md` beside `hub.db`, the spec in a head of
@@ -972,8 +1082,9 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   - Built of it: the mark on a message. The core sets it in
     `messages.marks`, a bit for each reason, on a webhook's request, on
     what the message server carried and on all a marked task sends; a
-    card's press and sending again keep it. Only whether a wake chain
-    began outside reads it yet.
+    card's press and sending again keep it. Whether a wake chain began
+    outside reads it. What began on another of the owner's devices has a
+    bit of its own and is no outside content.
   - A hub tool that gives a turn outside content marks the turn, in
     `tasks.marks`, before it answers: a marked item read by its ID,
     what garam-server or an organization's Cowork answers, a comment on

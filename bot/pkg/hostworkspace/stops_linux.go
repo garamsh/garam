@@ -2,7 +2,9 @@ package hostworkspace
 
 import (
 	"bytes"
+	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -66,9 +68,11 @@ func (g *groups) watch(dir string) watched {
 	return watched{dir: dir, command: oomEvents(dir), unit: oomEvents(g.dir), over: oomEvents(filepath.Dir(g.dir))}
 }
 
-// follow waits until the command of conn is over, or its connection is, and
-// then answers which limit ended it, where one did, and keeps that it was.
-// What the caller sends is read and dropped. The group stays until then.
+// follow waits for the first byte of conn, by which its caller says its
+// command is over, and then answers which limit ended it, where one did,
+// and keeps that it was. A caller gone without that byte was ended with its
+// command running: what is left of the command is ended with it. The group
+// stays until then.
 func (g *groups) follow(conn net.Conn, w watched) {
 	defer func() {
 		_ = conn.Close()
@@ -76,7 +80,13 @@ func (g *groups) follow(conn net.Conn, w watched) {
 		<-g.following
 	}()
 	_ = conn.SetDeadline(time.Time{})
-	_, _ = io.Copy(io.Discard, conn)
+	if n, _ := conn.Read(make([]byte, 1)); n == 0 && filepath.Base(w.dir) != restGroup {
+		// A kernel before 5.14 has no such file, and the caller's own death
+		// ends the command's first process alone.
+		if err := writeGroup(w.dir, "cgroup.kill", "1"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			g.log.Warn("what a cancelled command left is not ended", "error", err)
+		}
+	}
 	if oomEvents(w.dir).killed <= w.command.killed {
 		return
 	}

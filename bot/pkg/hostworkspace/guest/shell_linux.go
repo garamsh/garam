@@ -37,7 +37,9 @@ func Shell(args []string, stderr io.Writer) int {
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.ExtraFiles = []*os.File{socket}
 	// The command dies with this process, which the engine may end alone.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	// It has a process group of its own, so that a signal sent to this one's
+	// does not reach it twice, and every one reaches it through here.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL, Setpgid: true}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	signals := make(chan os.Signal, 8)
@@ -51,7 +53,9 @@ func Shell(args []string, stderr io.Writer) int {
 		for {
 			select {
 			case s := <-signals:
-				_ = cmd.Process.Signal(s)
+				if sig, ok := s.(syscall.Signal); ok {
+					_ = syscall.Kill(-cmd.Process.Pid, sig)
+				}
 			case <-done:
 				return
 			}
@@ -65,13 +69,14 @@ func Shell(args []string, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "garam: the command's end is not known:", err)
 		return 126
 	}
+	// Told however the command ended: a runner ends what is left of one
+	// whose caller went without saying so.
+	said := ended(fd)
 	if !status.Signaled() {
 		return status.ExitStatus()
 	}
-	if status.Signal() == syscall.SIGKILL {
-		if said := ended(fd); said != "" {
-			fmt.Fprintln(stderr, "garam: "+said)
-		}
+	if status.Signal() == syscall.SIGKILL && said != "" {
+		fmt.Fprintln(stderr, "garam: "+said)
 	}
 
 	return 128 + int(status.Signal())
@@ -87,9 +92,6 @@ func Moved(args []string, stderr io.Writer) int {
 	// The process that asks what ended the command keeps the socket, and
 	// the command does not have it.
 	unix.CloseOnExec(movedSocket)
-	if info, err := os.Stat(CommandTmp); err == nil && info.IsDir() {
-		_ = os.Setenv("TMPDIR", CommandTmp)
-	}
 
 	return execLine(args, stderr)
 }
@@ -115,7 +117,7 @@ func execLine(args []string, stderr io.Writer) int {
 // ended tells the runner that the command of the connection fd is over and
 // answers what it says ended it, empty where no limit did.
 func ended(fd int) string {
-	if err := unix.Shutdown(fd, unix.SHUT_WR); err != nil {
+	if _, err := unix.Write(fd, []byte{'\n'}); err != nil {
 		return ""
 	}
 	said := make([]byte, 256)

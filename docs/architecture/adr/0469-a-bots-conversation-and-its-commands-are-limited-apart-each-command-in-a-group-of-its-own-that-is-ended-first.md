@@ -1,7 +1,9 @@
 # ADR 0469: A bot's conversation and its commands are limited apart, each command in a group of its own that is ended first
 
 > Status: accepted, built in part (steps 1 and 2: the groups, their
-> limits, and what is said of them)
+> limits, and what is said of them); superseded in part by
+> [ADR-0471](./0471-a-wrapped-commands-connection-also-says-its-end-and-a-command-whose-wrapper-is-gone-is-ended-whole.md)
+> (decision 2: that the socket does one thing)
 > Date: 2026-12-28
 
 ## Context
@@ -198,3 +200,12 @@ fails at least one.
 - **A queue the bot calls for large work,** which misses a build run in
   the conversation. **A scope for each command:** a sandbox reaches no
   bus. **One group for a bot's commands:** one would end another.
+
+## Errata
+
+- 2026-12-28 — decision 18 has the sandbox's `/tmp` in memory, which was
+  wrong when written: the host sandbox binds its `/tmp` from the
+  workspace's folder on disk, emptied as each run starts
+  (`bot/pkg/hostworkspace`). A command's temporary files stay in `/tmp`,
+  which is what the decision is for, and no folder in the bot's data is
+  made.

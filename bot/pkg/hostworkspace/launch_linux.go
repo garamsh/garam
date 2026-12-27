@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 // supported reports whether the host can run the sandbox: Linux can.
@@ -24,8 +25,10 @@ func (p *Provider) layOut(name v1alpha1.Name, spec v1alpha1.Spec) (func(), error
 	unused := func() {}
 	l := p.layout(name, p.sendsOut(spec))
 	dir := p.cfg.dir(name)
-	if err := os.RemoveAll(filepath.Join(dir, "scratch")); err != nil {
-		return unused, err
+	// What cannot be removed of the last run's stays: a workspace one folder
+	// kept from starting would never start again.
+	if err := guest.TakeOut(filepath.Join(dir, "scratch")); err != nil {
+		p.log.Warn("not all of what the last run left is removed", "workspace", name, "error", err)
 	}
 	for _, d := range []string{l.data, l.tmp, filepath.Join(l.run, filepath.Base(agentRunDir))} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -119,9 +122,6 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits,
 		// What the sandbox is shown, whether or not its runner listens
 		// there.
 		if err := os.MkdirAll(filepath.Join(p.cfg.runnerDir(name), moveDirName), 0o700); err != nil {
-			return runnerLaunch{}, err
-		}
-		if err := emptyCommandTmp(l.data); err != nil {
 			return runnerLaunch{}, err
 		}
 	}

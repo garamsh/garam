@@ -130,6 +130,41 @@ func TestMemoryStops_MSG18_AreAnsweredWithTheMessage(t *testing.T) {
 	assert.True(t, message.StoppedForMemory)
 }
 
+// late answers what was ended for memory from the second look on, as a
+// runner that had not looked yet.
+type late struct {
+	stopping
+	looks int
+}
+
+func (l *late) MemoryStops(name workspace.Name) ([]hostworkspace.MemoryStop, error) {
+	if l.looks++; l.looks == 1 {
+		return nil, nil
+	}
+	return l.stopping.MemoryStops(name)
+}
+
+// A message that just failed for no known reason is looked at once more.
+func TestMemoryStops_MSG18_AreLookedForAgainAfterAJustFailedTask(t *testing.T) {
+	_, provider, name, svc := memoryOf(t)
+	held := &late{stopping: stopping{Provider: provider, stops: map[workspace.Name][]hostworkspace.MemoryStop{}}}
+	memory := NewMemory(svc, []WorkspaceProvider{{Name: "container", Provider: held}})
+	_, err := svc.GiveMessage("ada", "m1", v1alpha1.NewMessage{Content: "hello"})
+	require.NoError(t, err)
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(svc.(*service).opts.StateDir), "ada"))
+	now := time.Now()
+	require.NoError(t, records.Start("m1", now.Add(-time.Minute)))
+	require.NoError(t, records.Finish("m1", agent.OutcomeFailed, "", now))
+	held.stops[name] = []hostworkspace.MemoryStop{{At: now, Kind: hostworkspace.MemoryStopTurn}}
+
+	answer := memoryRequest(t, memoryHandler(svc, memory, true), http.MethodGet, "/objects/Bot/ada/messages/m1", "")
+
+	require.Equal(t, http.StatusOK, answer.Code, answer.Body.String())
+	var message v1alpha1.Message
+	require.NoError(t, json.Unmarshal(answer.Body.Bytes(), &message))
+	assert.Equal(t, v1alpha1.ReasonOutOfMemory, message.Reason)
+}
+
 func put(t *testing.T, p workspace.Provider, name workspace.Name, path, content string) {
 	t.Helper()
 	require.NoError(t, p.WriteFile(t.Context(), name, path, []byte(content)))

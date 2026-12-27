@@ -1,10 +1,6 @@
 package guest
 
-import (
-	"time"
-
-	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
-)
+import "time"
 
 // Where a sandbox whose commands each have a control group of their own
 // shows what moves them (garam ADR-0469 decision 2).
@@ -20,10 +16,6 @@ const (
 	// MovedName is the name the program runs itself by to run one line in a
 	// group of its own, and so to call Moved.
 	MovedName = ShellPath + "-moved"
-	// CommandTmp is where a command's temporary files go, on disk in the
-	// Bot's data and not in the sandbox's /tmp, which is memory (garam
-	// ADR-0469 decision 18). The provider empties it as a sandbox starts.
-	CommandTmp = v1alpha1.DataPath + "/.command-tmp"
 	// commandScore is what the kernel adds to a command's chance to be
 	// ended for memory, above the conversation's (decision 15).
 	commandScore = "700"

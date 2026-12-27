@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 // memoryStopsFile is where a workspace's runner keeps what it saw ended for
@@ -34,22 +33,6 @@ const (
 type MemoryStop struct {
 	At   time.Time `json:"at"`
 	Kind string    `json:"kind"`
-}
-
-// emptyCommandTmp makes the folder of commands' temporary files in data
-// anew: what a sandbox that ended left there goes as the next one starts.
-// Nothing of the sandbox runs then, and a link it left in the folder's place
-// is removed and not followed.
-func emptyCommandTmp(data string) error {
-	dir := filepath.Join(data, filepath.Base(guest.CommandTmp))
-	if err := os.RemoveAll(dir); err != nil {
-		return fmt.Errorf("empty the commands' temporary files: %w", err)
-	}
-	if err := os.Mkdir(dir, 0o700); err != nil {
-		return fmt.Errorf("the commands' temporary files: %w", err)
-	}
-
-	return nil
 }
 
 // MemoryStops are what the runner of the workspace name saw ended for

@@ -41,9 +41,9 @@ const (
 
 // groups are a runner's control groups, and the socket a command of its
 // sandbox asks to be moved through. The socket moves its caller, and tells
-// it once its command is over which limit ended it: it takes nothing the
-// caller sends for a word, so a caller chooses neither the group nor its
-// limit.
+// it once its command is over which limit ended it (garam ADR-0471): the
+// first byte says only that it is over, so a caller chooses neither the
+// group nor its limit.
 type groups struct {
 	log    *slog.Logger
 	limits runnerGroups

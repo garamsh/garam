@@ -39,6 +39,9 @@ func TestMain(m *testing.M) {
 	if os.Args[0] == guest.ShellPath {
 		os.Exit(guest.Shell(os.Args[1:], os.Stderr))
 	}
+	if os.Args[0] == guest.MovedName {
+		os.Exit(guest.Moved(os.Args[1:], os.Stderr))
+	}
 	if os.Getenv(fakeEnv) == "1" {
 		os.Exit(fakeClaude(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}

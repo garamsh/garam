@@ -117,6 +117,7 @@ export const en = {
   "aiAccounts.turnOn": "Turn on",
   "aiAccounts.fiveHour": "5 hours",
   "aiAccounts.week": "Week",
+  "aiAccounts.month": "Month",
   "aiAccounts.resets": "Back at {time}",
   "aiAccounts.asOf": "As of {time}",
   "aiAccounts.limited": "Limit reached",

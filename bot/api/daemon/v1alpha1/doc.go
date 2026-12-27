@@ -12,7 +12,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.49.0"
+const SpecRelease = "0.51.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -196,6 +196,8 @@ const (
 const (
 	UsageFiveHour = "fiveHour"
 	UsageWeek     = "week"
+	// UsageMonth is thirty days. Since 0.51.0.
+	UsageMonth = "month"
 
 	MaxUsageLimits = 16
 )

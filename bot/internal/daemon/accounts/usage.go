@@ -14,16 +14,19 @@ import (
 const (
 	WindowFiveHour = "fiveHour"
 	WindowWeek     = "week"
+	// WindowMonth is thirty days, what Codex counts a free account's limit over.
+	WindowMonth = "month"
 )
 
 // windows are the known windows, the shorter first, and how long each is.
 var windows = []struct {
 	name   string
 	length time.Duration
-}{{WindowFiveHour, 5 * time.Hour}, {WindowWeek, LongestWindow}}
+}{{WindowFiveHour, 5 * time.Hour}, {WindowWeek, UnnamedWindow}, {WindowMonth, 30 * 24 * time.Hour}}
 
-// LongestWindow is the length of the longest window of a usage limit.
-const LongestWindow = 7 * 24 * time.Hour
+// UnnamedWindow is the longest a limit rests an account where its engine did not say which window it is
+// of: a week.
+const UnnamedWindow = 7 * 24 * time.Hour
 
 // WindowLength is how long the window of a usage limit is, none for one that is not known.
 func WindowLength(window string) time.Duration {

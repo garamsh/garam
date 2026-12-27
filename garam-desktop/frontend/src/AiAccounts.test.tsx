@@ -1153,13 +1153,24 @@ test("says the day a limit ends on another day than this", async () => {
 test("draws no limit over a window it does not know", async () => {
   const asOf = new Date().toISOString();
   const usage = [
-    { window: "month", percent: 12, asOf },
+    { window: "year", percent: 12, asOf },
     { window: "week", percent: 57, asOf },
   ];
   await show(core([{ ...account(), usage } as ShownAccount]));
 
   expect(screen.getAllByRole("meter")).toHaveLength(1);
   expect(screen.queryByText("12%")).toBeNull();
+});
+
+test("draws a free Codex account's thirty days as a month", async () => {
+  const usage = [
+    { window: "month" as const, percent: 12, asOf: new Date().toISOString() },
+  ];
+  await show(core([account({ usage })]));
+
+  expect(
+    screen.getByRole("meter", { name: "sam@example.com Month" }),
+  ).toBeDefined();
 });
 
 test("names each meter by its account", async () => {

@@ -547,7 +547,9 @@ type codexWindow struct {
 }
 
 // codexWindows are the limits that are kept, by how many minutes each counts over.
-var codexWindows = map[int64]string{5 * 60: accounts.WindowFiveHour, 7 * 24 * 60: accounts.WindowWeek}
+var codexWindows = map[int64]string{
+	5 * 60: accounts.WindowFiveHour, 7 * 24 * 60: accounts.WindowWeek, 30 * 24 * 60: accounts.WindowMonth,
+}
 
 // codexUsage reads the answer of account/rateLimits/read, nothing where there is none, it is an error or it
 // is another workspace's. A limit over any other window is left out.

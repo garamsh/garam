@@ -335,7 +335,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	m.Card, m.CardNote = d.Card, d.CardNote
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
 	m.ByItself = d.Again == "" && (d.ByItself || d.Automation != "")
-	m.Marks = d.Marks
+	m.Marks, m.StatusOnly = d.Marks, d.StatusOnly
 	if m.Outside != "" {
 		m.Marks |= MarkOutside
 	}

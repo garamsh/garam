@@ -138,6 +138,9 @@ type Message struct {
 	// Wake says the message is garam's line that something waits for the
 	// bot: a turn of its chat that no one wrote (ADR-0450 decision 6).
 	Wake bool `json:"-"`
+	// StatusOnly says a bot's letter only tells where things stand, so it
+	// wakes nobody (ADR-0450 decision 4).
+	StatusOnly bool `json:"-"`
 	// Own says the owner wrote the message themselves in the app. What
 	// the hub sends as the owner, a meeting's start, an automation's
 	// firing or the fixed words of Check tasks now among it, is not: that
@@ -221,6 +224,8 @@ type Draft struct {
 	// Files are the files the message carries; only the owner's chat to
 	// a bot carries any.
 	Files []Upload
+	// StatusOnly is Message.StatusOnly.
+	StatusOnly bool
 	// Task is the task a bot sends from, the one it has in hand: what it
 	// sends is in that task's wake chain (ADR-0219 decision 9). The
 	// owner sends from none.

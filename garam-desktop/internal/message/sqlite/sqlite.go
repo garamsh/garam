@@ -29,8 +29,8 @@ func New(db *sql.DB) *Repository {
 }
 
 const insert = "INSERT INTO messages " +
-	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut, card, card_note, by_itself, marks, wake) " +
-	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut, card, card_note, by_itself, marks, wake, status_only) " +
+	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 
 // messageMarks is the marks of the message m: the ones kept with it,
 // and the outside mark, bit 1, for a request from outside or what the
@@ -40,7 +40,7 @@ const messageMarks = "m.marks | (m.outside <> '' OR m.standing <> '')"
 
 const columns = "m.id, m.kind, m.sender, m.recipient, m.group_id, m.body, COALESCE(m.replied_to, ''), " +
 	"m.sent_at, m.state, m.chain, m.depth, m.result, m.automation, m.standing, m.own, m.for_organization, " +
-	"m.outside, m.outside_cut, m.card, m.card_note, m.by_itself, m.wake, " + messageMarks
+	"m.outside, m.outside_cut, m.card, m.card_note, m.by_itself, m.wake, m.status_only, " + messageMarks
 
 // entryColumns are what an entry says of its message's task.
 const entryColumns = "COALESCE(t.state, ''), COALESCE(t.reason, ''), COALESCE(t.moved_to, ''), " +
@@ -328,7 +328,7 @@ func values(m message.Message) []any {
 	return []any{
 		m.ID, m.Kind, m.Sender, m.Recipient, m.Group, m.Body, m.RepliedTo, m.SentAt.UnixMilli(),
 		m.State, m.Chain, m.Depth, m.Result, m.Automation, m.Standing, m.Own, m.ForOrganization,
-		m.Outside, m.OutsideCut, m.Card, m.CardNote, m.ByItself, m.Marks, m.Wake,
+		m.Outside, m.OutsideCut, m.Card, m.CardNote, m.ByItself, m.Marks, m.Wake, m.StatusOnly,
 	}
 }
 
@@ -338,7 +338,7 @@ func scan(row interface{ Scan(...any) error }, m *message.Message, more ...any) 
 	into := append([]any{
 		&m.ID, &m.Kind, &m.Sender, &m.Recipient, &m.Group, &m.Body, &m.RepliedTo, &sentAt,
 		&m.State, &m.Chain, &m.Depth, &m.Result, &m.Automation, &m.Standing, &m.Own, &m.ForOrganization,
-		&m.Outside, &m.OutsideCut, &m.Card, &m.CardNote, &m.ByItself, &m.Wake, &m.Marks,
+		&m.Outside, &m.OutsideCut, &m.Card, &m.CardNote, &m.ByItself, &m.Wake, &m.StatusOnly, &m.Marks,
 	}, more...)
 	if err := row.Scan(into...); err != nil {
 		return err

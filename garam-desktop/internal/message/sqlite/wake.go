@@ -15,7 +15,7 @@ import (
 func noteLetter(ctx context.Context, tx *sql.Tx, id string) error {
 	_, err := tx.ExecContext(ctx,
 		"INSERT INTO wake_events (bot, sender, ref) SELECT m.recipient, m.sender, m.id FROM messages m "+
-			"WHERE m.id = ? AND m.kind = 'mail' AND m.state = 'sent' AND m.result = 0 AND "+betweenBots, id)
+			"WHERE m.id = ? AND m.kind = 'mail' AND m.state = 'sent' AND m.result = 0 AND m.status_only = 0 AND "+betweenBots, id)
 	return err
 }
 

@@ -82,23 +82,32 @@ func TestDeliver_WakesNobody(t *testing.T) {
 	cases := []struct {
 		name string
 		set  func(t *testing.T, h *hub, start message.Message)
+		// status says the letter is status alone.
+		status bool
 	}{
-		{"a recipient that is registered or not isolated", func(_ *testing.T, h *hub, _ message.Message) {
+		{name: "a recipient that is registered or not isolated", set: func(_ *testing.T, h *hub, _ message.Message) {
 			h.unwakeable = map[string]bool{"noor": true}
 		}},
-		{"a sender that is registered or not isolated", func(_ *testing.T, h *hub, _ message.Message) {
+		{name: "a sender that is registered or not isolated", set: func(_ *testing.T, h *hub, _ message.Message) {
 			h.unwakeable = map[string]bool{"mira": true}
 		}},
-		{"a letter that bears the outside mark", func(t *testing.T, h *hub, start message.Message) {
+		{name: "a letter that bears the outside mark", set: func(t *testing.T, h *hub, start message.Message) {
 			require.NoError(t, h.MarkTurn(t.Context(), "mira", start.ID, message.MarkOutside))
 		}},
+		{name: "a letter that is status alone", status: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			h, start := working(t)
-			tc.set(t, h, start)
+			if tc.set != nil {
+				tc.set(t, h, start)
+			}
 			h.grant(t, "mira", permission.ActionMailSend, "noor")
-			h.mail(t, start, "go")
+			_, err := h.Send(t.Context(), message.Draft{
+				Kind: message.KindMail, Sender: "mira", Recipient: "noor", Body: "go",
+				Task: start.ID, StatusOnly: tc.status,
+			})
+			require.NoError(t, err)
 
 			h.deliver(t)
 			h.deliver(t)

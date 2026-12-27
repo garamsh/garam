@@ -121,6 +121,7 @@ func (m messagesAs) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, 
 	}
 	made, err := m.service.messages.Send(ctx, message.Draft{
 		Kind: kind, Sender: m.call.Bot, Recipient: d.To, Body: d.Text, RepliedTo: d.ReplyTo, Task: m.call.Task,
+		StatusOnly: d.StatusOnly,
 	})
 	if err != nil {
 		return hubtool.Sent{}, err

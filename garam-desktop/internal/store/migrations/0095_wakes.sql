@@ -28,3 +28,7 @@ CREATE TABLE wake_limited (
     bot  TEXT PRIMARY KEY,
     told INTEGER NOT NULL DEFAULT 0
 );
+
+-- A letter that only says where things stand wakes nobody (ADR-0450
+-- decision 4).
+ALTER TABLE messages ADD COLUMN status_only INTEGER NOT NULL DEFAULT 0;

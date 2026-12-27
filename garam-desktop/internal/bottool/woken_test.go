@@ -45,3 +45,16 @@ func TestCall_AWokenTurnReadsNoMarkedPageAndWritesOn(t *testing.T) {
 	assert.NotContains(t, read.Text, "the plan")
 	succeeded(t, clean)
 }
+
+func TestCall_SendMailCarriesStatusAlone(t *testing.T) {
+	sent := &messages{}
+	s := bottool.NewService(sent, participants{}, newDocuments(), newBoard(),
+		bottool.Coworks{}, &servers{}, nil, never)
+
+	answer := s.Call(t.Context(),
+		call(bottool.SendMail, `{"to":"noor","text":"done","statusOnly":true}`))
+
+	require.False(t, answer.Failed, answer.Text)
+	require.Len(t, sent.drafts, 1)
+	assert.True(t, sent.drafts[0].StatusOnly)
+}

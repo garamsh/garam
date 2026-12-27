@@ -52,6 +52,17 @@ export interface Named {
   name: string;
 }
 
+/** A list of EditorNames, or its catalogue. */
+export type NameList =
+  | "members"
+  | "teams"
+  | "bots"
+  | "projects"
+  | "installations"
+  | "operators"
+  | "clusters"
+  | "catalogue";
+
 export interface EditorNames {
   org: Named;
   members: readonly Named[];
@@ -67,6 +78,8 @@ export interface EditorNames {
   actions: readonly string[];
   /** Each of those actions with who may do it and to what. */
   catalogue: readonly CatalogueAction[];
+  /** The lists that could not be read, so one is not taken for empty. */
+  unread?: readonly NameList[];
 }
 
 export interface CatalogueAction {

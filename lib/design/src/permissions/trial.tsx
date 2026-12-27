@@ -3,6 +3,7 @@ import { type ReactNode, useId, useState } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useEnv } from "./env";
+import { Unread } from "./unread";
 import {
   CONTEXT_KEYS,
   actionGroup,
@@ -227,7 +228,11 @@ export function Trial({
   // A policy may name a subject a trial is not asked of, a connector.
   const unasked = (initial?.who.length ?? 0) > 0 && matching.length === 0;
   if (!who || !does || !where) {
-    return <p>{t("rules.try.noChoice")}</p>;
+    return names.unread?.length ? (
+      <Unread names={names} />
+    ) : (
+      <p>{t("rules.try.noChoice")}</p>
+    );
   }
 
   const key = (CONTEXT_KEYS as Record<string, string>)[does.name];
@@ -311,6 +316,7 @@ export function Trial({
   return (
     <div className="flex flex-col gap-6 md:flex-row md:items-start">
       <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 md:w-80 md:shrink-0">
+        <Unread names={names} />
         {unasked && (
           <p className="text-sm text-muted-foreground">
             {t("rules.try.otherSubject")}

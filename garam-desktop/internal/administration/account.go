@@ -16,6 +16,31 @@ type Account interface {
 	// Bots answers org's bot records.
 	Bots(ctx context.Context, org string) ([]Bot, error)
 	Oversight
+	Rules
+}
+
+// Rules is what the signed-in account reads and writes of the
+// organization's permission rules. The organization's server checks
+// each and its refusal stands.
+type Rules interface {
+	// Rule reads one rule with its versions.
+	Rule(ctx context.Context, org, rule string) (Rule, error)
+	// RuleNames reads what a rule can be written from.
+	RuleNames(ctx context.Context, org string) (Names, error)
+	// CheckRule checks a draft and stores nothing.
+	CheckRule(ctx context.Context, org string, draft Draft) (Checked, error)
+	// TryRule asks one question of a text that is not in use.
+	TryRule(ctx context.Context, org string, trial Trial) (Tried, error)
+	// CreateRule stores a new draft and answers its id.
+	CreateRule(ctx context.Context, org, name, kind, text string) (string, error)
+	// SaveRuleVersion stores a version of a rule.
+	SaveRuleVersion(ctx context.Context, org, rule, kind, text string) error
+	// ActivateRule puts a draft in use.
+	ActivateRule(ctx context.Context, org, rule string) error
+	// UseRuleVersion makes a stored version current.
+	UseRuleVersion(ctx context.Context, org, rule string, version int) error
+	// DeleteRule deletes a rule.
+	DeleteRule(ctx context.Context, org, rule string) error
 }
 
 // Oversight is what the signed-in account reads and decides of the

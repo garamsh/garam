@@ -84,6 +84,16 @@ export interface BotAccess {
 }
 
 /**
+ * CatalogueAction is an action of the catalogue with who may do it and
+ * to what.
+ */
+export interface CatalogueAction {
+    "name": string;
+    "principals": string[] | null;
+    "resources": string[] | null;
+}
+
+/**
  * Check is one action to ask whether the person may take, on the
  * organization or on one of its resources.
  */
@@ -96,6 +106,27 @@ export interface Check {
      */
     "resourceType": string;
     "resource": string;
+}
+
+/**
+ * Checked is what one check of a draft answers. Text is nil where the
+ * check writes none.
+ */
+export interface Checked {
+    "status": string;
+    "problems": Problem[] | null;
+    "choices": Choices | null;
+    "text": string | null;
+}
+
+/**
+ * Choices is a permit or guardrail as the picks it reads as.
+ */
+export interface Choices {
+    "who": Target[] | null;
+    "actions": string[] | null;
+    "where": Target[] | null;
+    "when": Condition[] | null;
 }
 
 /**
@@ -119,6 +150,14 @@ export interface Computers {
 }
 
 /**
+ * Condition is one key and value a rule waits on.
+ */
+export interface Condition {
+    "key": string;
+    "value": string;
+}
+
+/**
  * Decision is what enforcement would answer one check: allow, deny
  * or unknown, where a delegation grant is left to decide.
  */
@@ -132,6 +171,32 @@ export interface Decision {
     "resourceType": string;
     "resource": string;
     "decision": string;
+}
+
+/**
+ * Decisions is what is decided now and once the text is in use, empty
+ * where nothing is decided.
+ */
+export interface Decisions {
+    "now": string;
+    "applied": string;
+}
+
+/**
+ * Draft is a permit or guardrail to check: as its text, or as choices.
+ */
+export interface Draft {
+    "kind": string;
+    "text": string | null;
+    "choices": Choices | null;
+}
+
+/**
+ * Entity names one thing of the organization.
+ */
+export interface Entity {
+    "type": string;
+    "grn": string;
 }
 
 /**
@@ -166,6 +231,36 @@ export interface Invited {
 }
 
 /**
+ * Named is a thing of the organization by the name a person knows it.
+ */
+export interface Named {
+    "grn": string;
+    "name": string;
+}
+
+/**
+ * Names is what a rule can be written from. A list the person may not
+ * read, or one not answered, is empty; the text can still be written.
+ */
+export interface Names {
+    "org": Named;
+    "members": Named[] | null;
+    "teams": Named[] | null;
+    "bots": Named[] | null;
+    "projects": Named[] | null;
+    "installations": Named[] | null;
+    "operators": Named[] | null;
+    "clusters": Named[] | null;
+    "catalogue": CatalogueAction[] | null;
+
+    /**
+     * Unread is the lists that could not be read, whole or in part,
+     * by their member's name, so one is not taken for empty.
+     */
+    "unread": string[] | null;
+}
+
+/**
  * Policy is one permission rule of the organization.
  */
 export interface Policy {
@@ -192,6 +287,16 @@ export interface Policy {
      * rule a person made.
      */
     "managedBy": string;
+}
+
+/**
+ * Problem is what is wrong with a text, at a line and column counted
+ * from one, zero where neither is known.
+ */
+export interface Problem {
+    "message": string;
+    "line": number;
+    "column": number;
 }
 
 /**
@@ -225,4 +330,91 @@ export interface Registration {
      */
     "isolation": string;
     "createdAt": string;
+}
+
+/**
+ * RoleLink is a role given to someone over something.
+ */
+export interface RoleLink {
+    "principal": string;
+    "role": string;
+    "resource": string;
+    "scope": string;
+}
+
+/**
+ * Rule is one permission rule with its versions.
+ */
+export interface Rule {
+    "policy": Policy;
+    "versions": RuleVersion[] | null;
+}
+
+/**
+ * RuleBody is what a rule's version says: a text, or a role link.
+ */
+export interface RuleBody {
+    /**
+     * Kind is permit, guardrail or role-link.
+     */
+    "kind": string;
+    "text": string;
+    "roleLink": RoleLink | null;
+}
+
+/**
+ * RuleVersion is one stored version of a rule.
+ */
+export interface RuleVersion {
+    "version": number;
+    "createdBy": string;
+    "body": RuleBody;
+}
+
+/**
+ * Target is who or where a rule reaches.
+ */
+export interface Target {
+    "entity": Entity | null;
+    "within": Entity | null;
+    "kind": string;
+}
+
+/**
+ * Trial is a text that is not in use, asked one question.
+ */
+export interface Trial {
+    "kind": string;
+    "text": string;
+
+    /**
+     * Policy is the stored rule the text would replace, empty for one
+     * not yet made.
+     */
+    "policy": string;
+    "subject": Entity;
+    "action": string;
+    "resource": Entity;
+    "context": { [_ in string]?: string } | null;
+}
+
+/**
+ * Tried is what one trial answers.
+ */
+export interface Tried {
+    "status": string;
+    "problems": Problem[] | null;
+
+    /**
+     * Needs are the context keys the question left out.
+     */
+    "needs": string[] | null;
+    "now": string;
+    "applied": string;
+
+    /**
+     * ForOwner is set for a bot a person owns, where acting for them
+     * decides something else.
+     */
+    "forOwner": Decisions | null;
 }

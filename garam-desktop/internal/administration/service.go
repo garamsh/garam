@@ -11,6 +11,26 @@ import (
 type Service interface {
 	// Policies answers the permission rules of id, ordered by name.
 	Policies(ctx context.Context, id string) ([]Policy, error)
+	// Rule answers one rule with its versions.
+	Rule(ctx context.Context, org, rule string) (Rule, error)
+	// RuleNames answers what a rule of org can be written from.
+	RuleNames(ctx context.Context, org string) (Names, error)
+	// CheckRule checks a draft and stores nothing.
+	CheckRule(ctx context.Context, org string, draft Draft) (Checked, error)
+	// TryRule asks one question of a text that is not in use.
+	TryRule(ctx context.Context, org string, trial Trial) (Tried, error)
+	// CreateRule stores a rule as a draft, which decides nothing, and
+	// answers its id.
+	CreateRule(ctx context.Context, org, name, kind, text string) (string, error)
+	// SaveRuleVersion stores a version, which decides nothing until it
+	// is put in use.
+	SaveRuleVersion(ctx context.Context, org, rule, kind, text string) error
+	// ActivateRule puts a draft in use.
+	ActivateRule(ctx context.Context, org, rule string) error
+	// UseRuleVersion makes a stored version the current one.
+	UseRuleVersion(ctx context.Context, org, rule string, version int) error
+	// DeleteRule deletes a rule.
+	DeleteRule(ctx context.Context, org, rule string) error
 	// Check answers what the signed-in person may do in id, one
 	// decision for each check, in the order asked.
 	Check(ctx context.Context, id string, checks []Check) ([]Decision, error)

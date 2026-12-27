@@ -71,7 +71,6 @@ export type Word =
   | "prefs.groups"
   | "prefs.services"
   | "prefs.secrets"
-  | "prefs.mayDo"
   | "prefs.rules"
   | "prefs.auditLog"
   | "prefs.accessAbout"
@@ -84,8 +83,6 @@ export type Word =
   | "prefs.rename"
   | "prefs.noAudit"
   | "prefs.noOpenings"
-  | "prefs.managedRules"
-  | "prefs.noRules"
   | "prefs.older"
   | "prefs.reload"
   | "prefs.you";

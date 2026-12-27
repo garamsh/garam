@@ -28,7 +28,6 @@ const ROWS = {
   address: ["general", "prefs.address"],
   errands: ["general", "prefs.errands"],
   "leave-organization": ["general", "prefs.leaveOrganization"],
-  "may-do": ["permissions", "prefs.mayDo"],
   rules: ["permissions", "prefs.rules"],
   "audit-log": ["access", "prefs.auditLog"],
 } as const satisfies Record<string, readonly [SettingsKey, Word]>;

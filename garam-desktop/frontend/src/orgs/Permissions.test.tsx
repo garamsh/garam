@@ -1,14 +1,20 @@
-import { HeldFor } from "@garam/design/hooks/use-held";
-import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, test } from "vitest";
+import { forgetHeld, HeldFor } from "@garam/design/hooks/use-held";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { Permissions } from "./Permissions";
 import { Settings } from "../settings/Settings";
+import { stubAdministration } from "../testing/stubAdministration";
 import { stubCore } from "../testing/stubCore";
-import { forgetReads } from "../lib/useRead";
 
 afterEach(cleanup);
-afterEach(forgetReads);
+afterEach(forgetHeld);
 
 const rule = {
   id: "r1",
@@ -22,11 +28,16 @@ const rule = {
 type Core = Parameters<typeof Permissions>[0]["core"];
 
 const answering: Core = {
+  ...stubAdministration,
   policies: async () => [rule] as never,
   checkPermissions: async () => [],
 };
 const never = () => new Promise<never>(() => {});
-const silent: Core = { policies: never, checkPermissions: never };
+const silent: Core = {
+  ...stubAdministration,
+  policies: never,
+  checkPermissions: never,
+};
 
 const drawn = (core: Core, account = "ann") => (
   <HeldFor account={account}>
@@ -61,7 +72,7 @@ describe("the permissions screen come back to", () => {
   test("shows nothing of it after a signing out", async () => {
     await readOnce();
 
-    forgetReads();
+    forgetHeld();
     render(drawn(silent));
 
     expect(screen.queryByText(rule.name)).toBeNull();
@@ -70,6 +81,7 @@ describe("the permissions screen come back to", () => {
   test("drops it where the read is refused", async () => {
     await readOnce();
     const refused: Core = {
+      ...stubAdministration,
       policies: () => Promise.reject(new Error("forbidden")),
       checkPermissions: never,
     };
@@ -118,5 +130,115 @@ describe("the permissions screen come back to", () => {
     await act(async () => {});
 
     expect(screen.queryByText(rule.name)).toBeNull();
+  });
+});
+
+describe("a rule of the permissions screen", () => {
+  test("saves an edit as a new version of its own effect", async () => {
+    const saveRuleVersion = vi.fn(async () => {});
+    render(drawn({ ...answering, saveRuleVersion }));
+    fireEvent.click(await screen.findByText(rule.name));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save as v2" }));
+
+    await vi.waitFor(() =>
+      expect(saveRuleVersion).toHaveBeenCalledWith(
+        "acme",
+        "r1",
+        "permit",
+        "permit;",
+      ),
+    );
+  });
+
+  test("offers no edit where the person is denied the write", async () => {
+    render(
+      drawn({
+        ...answering,
+        checkPermissions: async (_org, checks) =>
+          checks.map((check) => ({ ...check, decision: "deny" })),
+      }),
+    );
+    fireEvent.click(await screen.findByText(rule.name));
+
+    await screen.findByRole("heading", { name: "r1" });
+
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create rule" })).toBeNull();
+  });
+
+  test("says an action it has no word for by its name", async () => {
+    const names = await stubAdministration.ruleNames("acme");
+    render(
+      drawn({
+        ...answering,
+        checkRule: async () => ({
+          status: "ok",
+          problems: [],
+          choices: { who: [], actions: [], where: [], when: [] },
+          text: "permit;",
+        }),
+        ruleNames: async () => ({
+          ...names,
+          catalogue: [{ name: "future.thing", principals: [], resources: [] }],
+        }),
+      }),
+    );
+    fireEvent.click(await screen.findByText(rule.name));
+
+    expect((await screen.findAllByText("future.thing")).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  test("edits the text just read, not the one held from before", async () => {
+    const saveRuleVersion = vi.fn(async () => {});
+    let text = "before;";
+    render(
+      drawn({
+        ...answering,
+        saveRuleVersion,
+        rule: async (org, id) => {
+          const read = await stubAdministration.rule(org, id);
+          const [first] = read.versions!;
+          return {
+            ...read,
+            versions: [{ ...first, body: { ...first.body, text } }],
+          };
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByText(rule.name));
+    const edit = await screen.findByRole("button", { name: "Edit" });
+
+    // Someone else saves, after the rule's page read it.
+    text = "since;";
+    fireEvent.click(edit);
+    fireEvent.click(await screen.findByRole("button", { name: "Save as v2" }));
+
+    await vi.waitFor(() =>
+      expect(saveRuleVersion).toHaveBeenCalledWith(
+        "acme",
+        "r1",
+        "permit",
+        "since;",
+      ),
+    );
+  });
+
+  test("says which lists could not be read, so none is taken as empty", async () => {
+    const names = await stubAdministration.ruleNames("acme");
+    render(
+      drawn({
+        ...answering,
+        ruleNames: async () => ({ ...names, unread: ["teams", "clusters"] }),
+      }),
+    );
+    fireEvent.click(await screen.findByText(rule.name));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Could not load: Teams, Clusters",
+    );
   });
 });

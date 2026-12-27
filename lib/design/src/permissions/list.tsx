@@ -526,7 +526,7 @@ export function RuleList({
                         {head(
                           "where",
                           "rules.where",
-                          "w-[15.5%] @max-7xl:hidden",
+                          "w-[15.5%] @max-5xl:hidden",
                         )}
                       </>
                     )}
@@ -539,7 +539,7 @@ export function RuleList({
                       head(
                         "changed",
                         "rules.col.changed",
-                        "w-48 @max-4xl:w-32",
+                        "w-48 @max-[88rem]:w-32",
                       )}
                   </tr>
                 </thead>
@@ -607,7 +607,7 @@ export function RuleList({
                           <td className="truncate px-3 @max-4xl:hidden">
                             {cell(rule).may}
                           </td>
-                          <td className="truncate px-3 @max-7xl:hidden">
+                          <td className="truncate px-3 @max-5xl:hidden">
                             {cell(rule).where}
                           </td>
                           {rule.draft && (
@@ -631,7 +631,7 @@ export function RuleList({
                         <td className="truncate px-3 text-muted-foreground max-md:absolute max-md:top-2.5 max-md:right-0 max-md:px-0">
                           {rule.changed && when(rule.changed.at)}
                           {rule.changed?.by && (
-                            <span className="max-md:hidden @max-4xl:hidden">
+                            <span className="max-md:hidden @max-[88rem]:hidden">
                               , {rule.changed.by}
                             </span>
                           )}

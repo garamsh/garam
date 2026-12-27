@@ -12,7 +12,9 @@ export function EffectMark({ effect }: { effect: Effect }) {
     <span
       className={cn(
         "inline-flex items-center gap-1.5 font-medium whitespace-nowrap",
-        allow ? "text-ok" : "text-danger",
+        allow
+          ? "text-[color-mix(in_oklab,var(--ok)_70%,var(--foreground))] dark:text-ok"
+          : "text-danger",
       )}
     >
       <Icon aria-hidden className="size-4" />

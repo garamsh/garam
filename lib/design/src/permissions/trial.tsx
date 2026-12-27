@@ -110,7 +110,7 @@ function DecisionMark({ decision }: { decision: Decision }) {
     <span
       className={
         decision === "allow"
-          ? "font-medium text-ok"
+          ? "font-medium text-[color-mix(in_oklab,var(--ok)_70%,var(--foreground))] dark:text-ok"
           : decision === "deny"
             ? "font-medium text-danger"
             : "text-muted-foreground"

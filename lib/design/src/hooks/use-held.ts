@@ -119,6 +119,8 @@ function useName({ org, screen, id }: HeldAbout): string | undefined {
 
 const NOTHING = Symbol("nothing held");
 
+const UNHELD: HeldAbout = { org: "", screen: "" };
+
 // State that outlives the screen, and that every screen showing the same
 // thing follows. `drop` empties it, as sending or throwing away what was
 // written does.
@@ -158,6 +160,23 @@ export interface HeldActing {
 }
 
 const IDLE: HeldActing = {};
+
+// What a screen last read, which it draws as it comes back while it reads
+// again. A read that fails is not held: the account may have lost what it
+// showed. A screen not told what to hold under holds nothing.
+export function useHeldRead<T>(
+  about: HeldAbout | undefined,
+): [T | undefined, (read: T) => void, () => void] {
+  const [kept, keep, drop] = useHeld<T | undefined>(about ?? UNHELD, undefined);
+  const held = about !== undefined;
+  const hold = useCallback(
+    (read: T) => {
+      if (held) keep(read);
+    },
+    [keep, held],
+  );
+  return [about ? kept : undefined, hold, drop];
+}
 
 // An act on its way, which a screen that is left and come back to still
 // shows as on its way, so it is not sent twice. `send` says when it is

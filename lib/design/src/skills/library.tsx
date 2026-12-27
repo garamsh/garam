@@ -206,11 +206,19 @@ export function SkillLibrary({
         !!read.publicAsOf && Date.now() - Date.parse(read.publicAsOf) > DAY;
       return { ...read, old };
     }, [port]),
+    undefined,
+    { org: "", screen: "skill-library", id: "browse" },
   );
-  const mine = useRead(useCallback(async () => port.mine?.(), [port]));
+  const mine = useRead(
+    useCallback(async () => port.mine?.(), [port]),
+    undefined,
+    { org: "", screen: "skill-library", id: "mine" },
+  );
   const bots = useRead(useCallback(async () => port.bots?.(), [port]));
   const orgs = useRead(
     useCallback(async () => (await port.orgs?.()) ?? [], [port]),
+    undefined,
+    { org: "", screen: "skill-library", id: "orgs" },
   );
   const used = useUsedWords(bots.data);
 

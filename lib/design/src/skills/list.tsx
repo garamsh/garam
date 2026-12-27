@@ -43,9 +43,17 @@ export function SkillList({
 }) {
   const { t, why } = useEnv();
   const load = useCallback(() => port.skills(org), [port, org]);
-  const read = useRead(load);
+  const read = useRead(load, undefined, {
+    org,
+    screen: "skills",
+    id: "list",
+  });
   const loadTeams = useCallback(() => port.teams(org), [port, org]);
-  const teams = useRead(loadTeams);
+  const teams = useRead(loadTeams, undefined, {
+    org,
+    screen: "skills",
+    id: "teams",
+  });
   const { words } = useTargetWords(teams.data, teams.failure !== undefined);
   const [making, setMaking] = useState(false);
   const flip = useSwitch(port, org, read.reload);

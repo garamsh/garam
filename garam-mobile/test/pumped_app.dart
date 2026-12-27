@@ -40,6 +40,14 @@ Future<void> pumpApp(
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+/// The app on [host] with the clock [now].
+Widget appOnHost(HostPort host, {required DateTime Function() now}) => GaramApp(
+  host: host,
+  startTab: AppTab.home,
+  locale: const Locale('ko'),
+  now: now,
+);
+
 /// One screen alone, dressed as the app dresses it.
 Widget appOn(Widget screen) => MaterialApp(
   theme: garamTheme(Brightness.light),

@@ -27,6 +27,13 @@ each screen.
 - **A release holds nothing of `demo/`.** `test/` walks what
   `lib/main.dart` reaches, and `make check-android` searches the built
   release.
+- **What it signs and seals is a package of its own,**
+  `garam-mobile/remote/`, which draws, stores and connects nothing
+  ([ADR-0461](./adr/0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)).
+  BoringSSL does the computing and one file calls it. Built so far are
+  HPKE as the envelopes use it, P-256 signatures and the ports the
+  private keys come in through. The app does not use it yet, and the
+  keys' places in the two systems are not built.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from
@@ -37,7 +44,8 @@ each screen.
 - **CI checks and builds it** (`.github/workflows/ci.yml`): the module
   gate, pictures of the screens measured against the drawing, a release
   build for Android, an unsigned one for iPhone and pictures from an
-  iPhone simulator. It keeps pictures and no build.
+  iPhone simulator. It runs what the app seals with on an Android 11
+  emulator and in the simulator. It keeps pictures and no build.
 
 ## Rationale
 

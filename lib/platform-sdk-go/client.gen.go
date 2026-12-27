@@ -3944,6 +3944,18 @@ type AppSession struct {
 	TokenType string `json:"token_type"`
 }
 
+// AppSessionAppleToken `AppSessionIDToken` with the name Apple gives the app at the first sign-in and puts in no token.
+type AppSessionAppleToken struct {
+	// AgeConfirmed Whether the person confirmed that they are of the age an account takes, 14 or older. A request that makes an account is refused 400 `age_unconfirmed` unless it is true. It is not kept.
+	AgeConfirmed *AgeConfirmed `json:"ageConfirmed,omitempty"`
+
+	// IdToken The ID token the phone got from Apple. Sent on this request only and never logged.
+	IdToken string `json:"idToken"`
+
+	// Nickname Nothing proves it. It is trimmed as the name of Apple's form post on the site is, and names a new account alone.
+	Nickname *string `json:"nickname,omitempty"`
+}
+
 // AppSessionIDToken defines model for AppSessionIDToken.
 type AppSessionIDToken struct {
 	// AgeConfirmed Whether the person confirmed that they are of the age an account takes, 14 or older. A request that makes an account is refused 400 `age_unconfirmed` unless it is true. It is not kept.
@@ -3967,7 +3979,8 @@ type AppSessionRegistration struct {
 
 // AppSessionRequest One credential, and the phone it signs in. Exactly one of `password`, `register`, `emailCode`, `google` and `apple`.
 type AppSessionRequest struct {
-	Apple *AppSessionIDToken `json:"apple,omitempty"`
+	// Apple `AppSessionIDToken` with the name Apple gives the app at the first sign-in and puts in no token.
+	Apple *AppSessionAppleToken `json:"apple,omitempty"`
 
 	// Client Example: mobile
 	Client string `json:"client"`

@@ -8559,7 +8559,7 @@ export interface components {
             register?: components["schemas"]["AppSessionRegistration"];
             emailCode?: components["schemas"]["EmailCodeVerification"];
             google?: components["schemas"]["AppSessionIDToken"];
-            apple?: components["schemas"]["AppSessionIDToken"];
+            apple?: components["schemas"]["AppSessionAppleToken"];
         };
         /** @description `PasswordRegistration` without an invitation, which is accepted on the site. */
         AppSessionRegistration: {
@@ -8578,6 +8578,17 @@ export interface components {
              * @description The ID token the phone got from the provider. Sent on this request only and never logged.
              */
             idToken: string;
+            ageConfirmed?: components["schemas"]["AgeConfirmed"];
+        };
+        /** @description `AppSessionIDToken` with the name Apple gives the app at the first sign-in and puts in no token. */
+        AppSessionAppleToken: {
+            /**
+             * Format: password
+             * @description The ID token the phone got from Apple. Sent on this request only and never logged.
+             */
+            idToken: string;
+            /** @description Nothing proves it. It is trimmed as the name of Apple's form post on the site is, and names a new account alone. */
+            nickname?: string;
             ageConfirmed?: components["schemas"]["AgeConfirmed"];
         };
         AppSession: {

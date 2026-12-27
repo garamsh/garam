@@ -19446,7 +19446,7 @@ components:
         google:
           $ref: '#/components/schemas/AppSessionIDToken'
         apple:
-          $ref: '#/components/schemas/AppSessionIDToken'
+          $ref: '#/components/schemas/AppSessionAppleToken'
     AppSessionRegistration:
       type: object
       description: >-
@@ -19475,6 +19475,27 @@ components:
           description: >-
             The ID token the phone got from the provider. Sent on this
             request only and never logged.
+        ageConfirmed:
+          $ref: '#/components/schemas/AgeConfirmed'
+    AppSessionAppleToken:
+      type: object
+      description: >-
+        `AppSessionIDToken` with the name Apple gives the app at the first
+        sign-in and puts in no token.
+      required: [idToken]
+      additionalProperties: false
+      properties:
+        idToken:
+          type: string
+          format: password
+          description: >-
+            The ID token the phone got from Apple. Sent on this request
+            only and never logged.
+        nickname:
+          type: string
+          description: >-
+            Nothing proves it. It is trimmed as the name of Apple's form
+            post on the site is, and names a new account alone.
         ageConfirmed:
           $ref: '#/components/schemas/AgeConfirmed'
     AppSession:

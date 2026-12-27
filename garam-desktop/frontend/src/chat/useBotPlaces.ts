@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
 import { type ChatBot, type Participant } from "../core/hub";
 import { message } from "../lib/message";
@@ -22,28 +23,28 @@ export function useBotPlaces(
   // engines there are, on which signing in to Claude hangs.
   const [whereFailure, setWhereFailure] = useState<string>();
   const [enginesFailure, setEnginesFailure] = useState<string>();
-  useEffect(() => {
-    if (!bots) return;
-    let current = true;
-    void Promise.allSettled(
-      // A cluster's bot is no bot of this PC: its place is its own.
-      bots
-        .filter((bot) => !onCluster.has(bot.id))
-        .map(async (bot) => {
-          const read = await core.readBot(bot.id);
-          const { runtime } = read.settings.environment;
-          return [
-            bot.id,
-            runtime
-              ? t("place.named", {
-                  place: t("place.personalPc"),
-                  name: runtime,
-                })
-              : t("place.personalPc"),
-          ] as const;
-        }),
-    ).then((results) => {
-      if (!current) return;
+  const readWhere = useCallback(
+    async (current: () => boolean) => {
+      if (!bots) return true;
+      const results = await Promise.allSettled(
+        // A cluster's bot is no bot of this PC: its place is its own.
+        bots
+          .filter((bot) => !onCluster.has(bot.id))
+          .map(async (bot) => {
+            const read = await core.readBot(bot.id);
+            const { runtime } = read.settings.environment;
+            return [
+              bot.id,
+              runtime
+                ? t("place.named", {
+                    place: t("place.personalPc"),
+                    name: runtime,
+                  })
+                : t("place.personalPc"),
+            ] as const;
+          }),
+      );
+      if (!current()) return true;
       setWhere(
         new Map([
           ...results.flatMap((one) =>
@@ -61,14 +62,16 @@ export function useBotPlaces(
       );
       const failed = results.find((one) => one.status === "rejected");
       setWhereFailure(failed && message(failed.reason));
-    });
-    return () => {
-      current = false;
-    };
-  }, [core, bots, onCluster, t]);
-  useEffect(() => {
-    core.engines().then(
-      (list) => {
+      return !failed;
+    },
+    [core, bots, onCluster, t],
+  );
+  useDaemonRead(readWhere);
+  const readEngines = useCallback(
+    async (current: () => boolean) => {
+      try {
+        const list = await core.engines();
+        if (!current()) return true;
         setSignsHere(
           new Set(
             list
@@ -77,9 +80,14 @@ export function useBotPlaces(
           ),
         );
         setEnginesFailure(undefined);
-      },
-      (error) => setEnginesFailure(message(error)),
-    );
-  }, [core]);
+        return true;
+      } catch (error) {
+        if (current()) setEnginesFailure(message(error));
+        return false;
+      }
+    },
+    [core],
+  );
+  useDaemonRead(readEngines);
   return { where, whereFailure, signsHere, enginesFailure };
 }

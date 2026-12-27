@@ -1,8 +1,9 @@
 import { useHanded } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
-import { useEffect, useState } from "react";
+import { useState, useCallback } from "react";
 
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
@@ -35,13 +36,25 @@ export function BotInstructions({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
 
-  useEffect(() => {
-    core
-      .readBot(name)
-      .then(setDeclared, (error: unknown) =>
-        setFailure(t("instructions.readFailed", { reason: message(error, t) })),
-      );
-  }, [core, name]);
+  const read = useCallback(
+    (current: () => boolean) =>
+      core.readBot(name).then(
+        (bot) => {
+          if (!current()) return;
+          setDeclared(bot);
+          setFailure(undefined);
+        },
+        (error: unknown) => {
+          if (current())
+            setFailure(
+              t("instructions.readFailed", { reason: message(error, t) }),
+            );
+          return false;
+        },
+      ),
+    [core, name],
+  );
+  useDaemonRead(read);
 
   const kept = declared?.settings.definition.soul;
   const text = written ?? kept ?? "";

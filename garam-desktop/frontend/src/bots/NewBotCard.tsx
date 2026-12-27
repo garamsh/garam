@@ -22,6 +22,7 @@ import { KeyChoice } from "./KeyChoice";
 import { NewBotEngine, noEngine } from "./NewBotEngine";
 import { BotWorkspaceSignIn } from "./BotWorkspaceSignIn";
 import { ClaudeLogin } from "../auth/ClaudeLogin";
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
 import type { Participant, Secret } from "../core/hub";
 import { message } from "../lib/message";
@@ -99,12 +100,14 @@ export function NewBotCard({
   // sign-in between them has a form of its own.
   const form = useId();
   const readCatalog = useCallback(
-    () => core.engines().then(setCatalog, () => setCatalog([])),
+    () =>
+      core.engines().then(setCatalog, () => {
+        setCatalog([]);
+        return false;
+      }),
     [core],
   );
-  useEffect(() => {
-    void readCatalog();
-  }, [readCatalog]);
+  useDaemonRead(readCatalog);
   useEffect(() => {
     core.secrets().then(setSecrets, () => setSecrets([]));
   }, [core]);

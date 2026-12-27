@@ -1,6 +1,7 @@
 import { modelLabel } from "@garam/design/lib/models";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
 import type { Core, Engine } from "../core/place";
 
@@ -25,18 +26,22 @@ export const declaredAI = (bot: { harness: string; model: string }): BotAI => ({
 export function useAIWords(core: Pick<Core, "engines">) {
   const t = useT();
   const [catalog, setCatalog] = useState<Engine[]>();
-  useEffect(() => {
-    let live = true;
-    core.engines().then(
-      (list) => live && setCatalog(list),
-      // The bot is said by its engine's ID where the names are not
-      // read.
-      () => live && setCatalog([]),
-    );
-    return () => {
-      live = false;
-    };
-  }, [core]);
+  const read = useCallback(
+    (current: () => boolean) =>
+      core.engines().then(
+        (list) => {
+          if (current()) setCatalog(list);
+        },
+        // The bot is said by its engine's ID where the names are not
+        // read.
+        () => {
+          if (current()) setCatalog([]);
+          return false;
+        },
+      ),
+    [core],
+  );
+  useDaemonRead(read);
   return useMemo(
     () => (ai: BotAI | null | undefined, column?: "column") => {
       if (!ai?.engine) return t("ai.unknown");

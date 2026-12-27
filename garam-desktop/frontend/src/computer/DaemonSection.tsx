@@ -5,8 +5,9 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@garam/design/settings/frame";
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useState } from "react";
 
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
 import { type Names, useNames } from "../lib/names";
@@ -38,11 +39,19 @@ export function DaemonSection({
 
   const read = useCallback(() => {
     setFailure(undefined);
-    core
-      .daemonStatus()
-      .then(setStatus, (error: unknown) => setFailure(message(error, t)));
+    return core.daemonStatus().then(
+      (answer) => {
+        setStatus(answer);
+        return answer.state !== ListingState.ListingDown;
+      },
+      (error: unknown) => {
+        setFailure(message(error, t));
+        return false;
+      },
+    );
   }, [core, t]);
-  useEffect(read, [read, place]);
+  const readAsShown = useCallback(read, [read, place]);
+  useDaemonRead(readAsShown);
 
   // A started unit takes a moment to open its socket, so after a start
   // that worked the daemon is read until it answers or the wait ends.

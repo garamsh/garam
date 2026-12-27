@@ -70,6 +70,7 @@ import { FirstBot } from "./bots/FirstBot";
 import { NewBotCard } from "./bots/NewBotCard";
 import { type Core, ListingState, type OpenedChat } from "./core/place";
 import { PlaceStateContext } from "./computer/PlaceState";
+import { DaemonAnsweredContext } from "./lib/useDaemonRead";
 import {
   useHeldCount,
   useSeatCount,
@@ -1259,7 +1260,9 @@ function Screens({ core }: { core: Core }) {
   return (
     <ConnectorsOpener.Provider value={openConnectors}>
       <StopSwitchOpener.Provider value={openStopSwitch}>
-        {screens}
+        <DaemonAnsweredContext.Provider value={state.read?.at}>
+          {screens}
+        </DaemonAnsweredContext.Provider>
       </StopSwitchOpener.Provider>
     </ConnectorsOpener.Provider>
   );

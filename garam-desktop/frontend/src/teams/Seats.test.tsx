@@ -38,7 +38,13 @@ const seat = (over: Record<string, unknown> = {}) =>
 // The list of the organization's bots, as the Teams screen shows it,
 // with its seats above.
 function Bots() {
-  return <>{useSeatList()}</>;
+  const { list, more } = useSeatList();
+  return (
+    <>
+      {more}
+      {list}
+    </>
+  );
 }
 
 const manage = (core: Core) =>
@@ -54,6 +60,13 @@ const manage = (core: Core) =>
     </Teams>,
   );
 
+// Opens the window that adds a seat, from the list's own menu.
+async function add() {
+  const more = await screen.findByRole("button", { name: "More for Seats" });
+  fireEvent.pointerDown(more, { button: 0, pointerType: "mouse" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Add seat" }));
+}
+
 // Picks a step from the menu of the one seat listed.
 async function step(name: string) {
   const more = await screen.findByRole("button", {
@@ -68,7 +81,7 @@ test("who manages the organization adds a seat", async () => {
   const createSeat = vi.fn(async () => ({ teamsFailed: false }));
   manage(stubCore({ createSeat, checkPermissions: answering("allow") }));
 
-  fireEvent.click(await screen.findByRole("button", { name: "Add seat" }));
+  await add();
   const form = await screen.findByRole("dialog");
   fireEvent.change(within(form).getByLabelText("Name"), {
     target: { value: "Reception" },
@@ -98,7 +111,7 @@ async function addUnanswered(core: Partial<Core>, sending = () => {}) {
   manage(
     stubCore({ createSeat, checkPermissions: answering("allow"), ...core }),
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Add seat" }));
+  await add();
   const form = await screen.findByRole("dialog");
   fireEvent.change(within(form).getByLabelText("Name"), {
     target: { value: "Reception" },

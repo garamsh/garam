@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 )
 
 func (s *service) Tools(ctx context.Context, id string) ([]Tool, error) {
@@ -77,6 +78,9 @@ func (s *service) server(ctx context.Context, id string) (Connector, Token, erro
 // refused: one another call refreshed meanwhile, or else one its
 // provider issues for its refresh token. A connector with no refresh
 // token, or one its provider no longer accepts, needs signing in again.
+// refreshWait bounds a token's renewal, which outlives a cancelled call.
+const refreshWait = 10 * time.Second
+
 func (s *service) refresh(ctx context.Context, c Connector, refused Token) (Token, error) {
 	s.refreshing.Lock()
 	defer s.refreshing.Unlock()
@@ -95,6 +99,11 @@ func (s *service) refresh(ctx context.Context, c Connector, refused Token) (Toke
 	if err != nil {
 		return "", err
 	}
+	// A provider may end the old refresh token as it gives a new one, so
+	// from here the app's closing cuts off neither the answer nor the
+	// keeping of it.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refreshWait)
+	defer cancel()
 	tokens, err := s.authorizer.Refresh(ctx, p, refresh)
 	if err != nil {
 		return "", err

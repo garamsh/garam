@@ -155,7 +155,7 @@ type Service interface {
 	// Watches lists the waits for something watched that have not ended,
 	// Watching keeps what reads one, and EndWatch ends one.
 	Watches(ctx context.Context) ([]Watch, error)
-	Watching(ctx context.Context, id, data string) error
+	Watching(ctx context.Context, id, data string, seen time.Time) error
 	EndWatch(ctx context.Context, id, how string) error
 	// ForgetWakes drops what is kept of waking a bot that is gone.
 	ForgetWakes(ctx context.Context, bot string) error
@@ -266,9 +266,9 @@ type service struct {
 	// keySpent says whether the bot used up a model key's tokens of the
 	// day; nil says that none did.
 	keySpent func(ctx context.Context, bot string) (bool, error)
-	// held is WithHeld's; nil holds nothing back.
-	held func(ctx context.Context, chain, bot string) (bool, error)
-	now  func() time.Time
+	// keptHere is WithKeptHere's; nil keeps nobody.
+	keptHere func(ctx context.Context, bot string) (bool, error)
+	now      func() time.Time
 }
 
 // Option sets what a service is given beyond NewService's arguments.
@@ -304,11 +304,11 @@ func WithKeySpent(spent func(ctx context.Context, bot string) (bool, error)) Opt
 	return func(s *service) { s.keySpent = spent }
 }
 
-// WithHeld has a bot given no task that held says it may not have now,
-// by the message that began the task's chain. Such a task ends without
-// having begun. Where held cannot tell, the task waits.
-func WithHeld(held func(ctx context.Context, chain, bot string) (bool, error)) Option {
-	return func(s *service) { s.held = held }
+// WithKeptHere has a bot that kept says so of given no task that began on
+// another of the owner's devices. Such a task ends without having begun.
+// Where kept cannot tell, the task waits.
+func WithKeptHere(kept func(ctx context.Context, bot string) (bool, error)) Option {
+	return func(s *service) { s.keptHere = kept }
 }
 
 // NewService returns the Service over its parts, which tells the time

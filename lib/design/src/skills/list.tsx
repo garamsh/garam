@@ -2,9 +2,10 @@ import { BookOpenIcon, ChevronRightIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
+import { cn } from "../lib/class-names";
 import {
+  SETTINGS_BOX,
   SettingsButton,
-  SettingsEmpty,
   SettingsFailure,
   SettingsList,
   SettingsPage,
@@ -35,11 +36,13 @@ export function SkillList({
   org,
   show,
   openPage,
+  browse,
 }: {
   port: SkillsPort;
   org: string;
   show: (skill: string) => void;
   openPage: (skill: string) => void;
+  browse?: () => void;
 }) {
   const { t, why } = useEnv();
   const load = useCallback(() => port.skills(org), [port, org]);
@@ -60,6 +63,14 @@ export function SkillList({
   const skills = read.data?.items;
   const may = !!read.data?.mayApply;
   const failure = read.failure ?? teams.failure;
+  // With no skill yet the box holds what there is to do, so the head
+  // does not say it a second time.
+  const none = skills?.length === 0;
+  const make = may && (
+    <SettingsButton onClick={() => setMaking(true)}>
+      {t("skills.new")}
+    </SettingsButton>
+  );
   const row = (skill: Skill) => {
     const target = words(skill.target);
     // No name: the version in use could not be read.
@@ -120,16 +131,7 @@ export function SkillList({
     );
   };
   return (
-    <SettingsPage
-      title={t("skills.title")}
-      action={
-        may && (
-          <SettingsButton onClick={() => setMaking(true)}>
-            {t("skills.new")}
-          </SettingsButton>
-        )
-      }
-    >
+    <SettingsPage title={t("skills.title")} action={!none && make}>
       <div className="flex flex-col gap-3">
         {flip.failure && <SettingsFailure>{flip.failure}</SettingsFailure>}
         {failure !== undefined && (
@@ -151,8 +153,30 @@ export function SkillList({
           read.failure === undefined && (
             <Rows label={t("skills.reading")} rows={3} />
           )
-        ) : skills.length === 0 ? (
-          <SettingsEmpty>{t("skills.none")}</SettingsEmpty>
+        ) : none ? (
+          <div
+            className={cn(
+              SETTINGS_BOX,
+              "flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4",
+            )}
+          >
+            <div className="min-w-0 flex-1 basis-64 text-sm">
+              <p className="font-semibold">{t("skills.none.title")}</p>
+              {browse && may && (
+                <p className="text-muted-foreground">{t("skills.none.how")}</p>
+              )}
+            </div>
+            {(browse || may) && (
+              <div className="flex flex-wrap gap-2">
+                {browse && (
+                  <SettingsButton onClick={browse}>
+                    {t("library.browse")}
+                  </SettingsButton>
+                )}
+                {make}
+              </div>
+            )}
+          </div>
         ) : (
           <SettingsList label={t("skills.title")}>
             {skills.map(row)}

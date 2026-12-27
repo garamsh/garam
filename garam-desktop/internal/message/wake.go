@@ -59,6 +59,8 @@ type WakeEvent struct {
 	Due    time.Time
 	// Watch, About and Ended are a watched wait's (Watched).
 	Watch, About, Ended string
+	// Seen is when what is watched was last read, zero where never.
+	Seen time.Time
 }
 
 // LimitKind is what holds a bot's wakes back.
@@ -380,11 +382,13 @@ func (s *service) happened(ctx context.Context, e WakeEvent) (Message, bool, err
 // the owner, in the deepest chain among them (decisions 6 and 18).
 func (s *service) announce(ctx context.Context, bot string, named []announced) error {
 	deepest := named[0].message
+	var marks Marks
 	var senders []string
 	var ids []int64
 	var ended []string
 	tasks := 0
 	for _, a := range named {
+		marks |= a.message.Marks
 		ids = append(ids, a.event.ID)
 		switch {
 		case !a.event.Due.IsZero():
@@ -410,7 +414,7 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	messages := len(named) - tasks - len(ended)
 	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(messages, tasks, names, ended), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
-	m.ByItself, m.Wake = true, true
+	m.ByItself, m.Wake, m.Marks = true, true, marks
 	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(ended), Names: names}
 	// The hour's limit counts the senders a wake names, and a wake of
 	// waits alone names the bot.
@@ -459,7 +463,12 @@ func waitLine(e WakeEvent) string {
 	case e.Ended == EndUnreadable:
 		return fmt.Sprintf("Your wait for %s ended: it can no longer be read.", e.About)
 	}
-	return fmt.Sprintf("Your wait for %s ended with its state unchanged.", e.About)
+	// The deadline: what happened since the last read is not known here.
+	if e.Seen.IsZero() {
+		return fmt.Sprintf("Your wait for %s ended at its time, and garam never read it: read it now.", e.About)
+	}
+	return fmt.Sprintf("Your wait for %s ended at its time. It had not changed when garam last read it, at %s.",
+		e.About, e.Seen.UTC().Format(time.RFC3339))
 }
 
 func counted(n int, noun string) string {

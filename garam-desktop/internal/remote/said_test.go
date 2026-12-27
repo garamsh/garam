@@ -114,13 +114,8 @@ func TestSaid_IsForgottenOnceNothingComesOfIt(t *testing.T) {
 		_ = chat
 		a.hub.remove("mira", first)
 		later(25 * time.Hour)
-		away := func(message string) bool {
-			is, err := a.BegunAway(t.Context(), message)
-			require.NoError(t, err)
-			return is
-		}
-		assert.False(t, away(first))
-		assert.True(t, away(second))
+		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_said WHERE message = '"+first+"'"))
+		assert.Equal(t, 1, count(t, a, "SELECT count(*) FROM remote_said WHERE message = '"+second+"'"))
 
 		// A message that is gone is kept until the device was told of it.
 		id := v.chatOf("Mira").ID

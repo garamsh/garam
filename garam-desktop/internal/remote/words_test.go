@@ -540,17 +540,10 @@ func TestWrite_IsDoneOnce(t *testing.T) {
 		item := v.page(format.ChatGetData{Chat: first.Chat}).Items[0]
 		assert.Equal(t, "My phone", item.Device)
 		assert.Equal(t, &word.ID, item.SentID)
-		away, err := a.BegunAway(t.Context(), first.Message)
-		require.NoError(t, err)
-		assert.True(t, away)
-		_, err = a.db.Exec("UPDATE remote_said SET name = ?", "sk-ant-api03-"+strings.Repeat("Ab3", 30))
+		_, err := a.db.Exec("UPDATE remote_said SET name = ?", "sk-ant-api03-"+strings.Repeat("Ab3", 30))
 		require.NoError(t, err)
 		listed := v.page(format.ChatGetData{Chat: first.Chat}).Items
 		assert.Equal(t, "[secret]", listed[len(listed)-1].Device)
-		a.hub.say("mira", "here", "at the PC", true)
-		away, err = a.BegunAway(t.Context(), "here")
-		require.NoError(t, err)
-		assert.False(t, away)
 	})
 }
 

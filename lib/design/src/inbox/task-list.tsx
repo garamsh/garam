@@ -238,7 +238,7 @@ function TaskRow({
         sender={self ? undefined : name}
         organization={space}
         affiliation={
-          task.org && space !== name ? (
+          task.org && space && space !== name ? (
             <OrgBadge name={space} tint={orgColor(task.org)} />
           ) : undefined
         }

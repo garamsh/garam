@@ -63,16 +63,19 @@ func (r *Repository) WakeEvents(ctx context.Context, now time.Time) (all []messa
 	return all, rows.Err()
 }
 
-const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended"
+const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen"
 
 func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 	var e message.WakeEvent
-	var due int64
+	var due, seen int64
 	err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref, &e.Task,
 		&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks, &due,
-		&e.Watch, &e.About, &e.Ended)
+		&e.Watch, &e.About, &e.Ended, &seen)
 	if due != 0 {
 		e.Due = time.UnixMilli(due).UTC()
+	}
+	if seen != 0 {
+		e.Seen = time.UnixMilli(seen).UTC()
 	}
 	return e, err
 }
@@ -140,9 +143,14 @@ func (r *Repository) Watches(ctx context.Context, now time.Time) (all []message.
 }
 
 // Watching implements message.Repository.
-func (r *Repository) Watching(ctx context.Context, id, data string) error {
+func (r *Repository) Watching(ctx context.Context, id, data string, seen time.Time) error {
+	var read int64
+	if !seen.IsZero() {
+		read = seen.UnixMilli()
+	}
 	if _, err := r.db.ExecContext(ctx,
-		"UPDATE wake_events SET watch = ? WHERE ref = ? AND watch <> '' AND ended = ''", data, id); err != nil {
+		"UPDATE wake_events SET watch = ?, seen = MAX(seen, ?) WHERE ref = ? AND watch <> '' AND ended = ''",
+		data, read, id); err != nil {
 		return errorx.Wrap(err, "keep what was read of a wait")
 	}
 	return nil

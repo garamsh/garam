@@ -168,6 +168,7 @@ What the suite does not hold, and why:
 - MSG-14's suggestion needs a harness that suggests one, and is held by the daemon's own tests (`internal/daemon/messages_test.go`, `internal/bot/driver_test.go`, `internal/bot/chat_test.go`).
 - MSG-13's account needs an engine whose account reached its limit, and is held by the daemon's own tests (`internal/daemon/accountinuse_internal_test.go`).
 - MSG-16's conversation needs a harness that keeps one, and is held by the daemon's own tests (`internal/daemon/messages_test.go`, `internal/bot/driver_test.go`, `pkg/hostworkspace/forget_test.go`) and the adapters' (interface 2's CONV-1 to CONV-4).
+- MSG-17's message for a sandbox alone needs a place whose workspaces run with none, and is held by the daemon's own tests (`internal/daemon/messagesandbox_internal_test.go`).
 - DIR-4, DIR-5 and what DIR-7 and DIR-8 answer of a folder need folders on a PC, and are held by the daemon's own tests (`internal/daemon/folders_internal_test.go`, `pkg/hostworkspace/folders_linux_test.go`, `pkg/trash`).
 - LOGIN-3's `timedOut` is not waited out, and is held by the daemon's own tests (`internal/daemon/botsignin_internal_test.go`).
 - OBJ-11 needs an engine that names its plan, and is held by the daemon's own tests (`internal/daemon/confined_internal_test.go`) and, for the look at an installed engine, by `pkg/hostworkspace/enginelogin_linux_test.go`, with the Claude Code that ships too.

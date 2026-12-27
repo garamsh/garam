@@ -103,6 +103,7 @@ export function BotTable({
   core,
   changed,
   above,
+  more,
   newBot,
   remove,
   children,
@@ -119,6 +120,8 @@ export function BotTable({
   changed: () => void;
   // What the screen says above the list.
   above?: ReactNode;
+  // The title row's ⋯, where the screen has one.
+  more?: ReactNode;
   // Given where the screen makes bots.
   newBot?: () => void;
   // Asks to delete a bot of this PC.
@@ -210,6 +213,7 @@ export function BotTable({
         className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-7.5 md:px-10 md:pt-7.5"
       >
         <ScreenHead title={title} count={rows.length}>
+          {more}
           {newBot && (
             <ScreenAction onClick={newBot} className="font-[550]">
               {t("chat.newBot")}

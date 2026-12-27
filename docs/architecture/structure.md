@@ -41,8 +41,7 @@ decision, and the same partitioning serves one deployable or many.
 **The tree is laid out as this section states**
 ([ADR-0125](./adr/0125-the-repository-is-a-monorepo-of-services-laid-out-by-responsibility.md),
 [ADR-0132](./adr/0132-a-root-folder-is-an-executable-unit-named-service-surface-and-code-libraries-sit-under-lib.md)).
-`tooling/ci/modules` lists every module `make` runs a verb in, with the
-edges no workspace file declares.
+`tooling/ci/modules` lists every module `make` runs a verb in.
 
 - **`api/`**, the API specifications garam-server serves and the
   clients here are generated from: `openapi.yaml` (the public and

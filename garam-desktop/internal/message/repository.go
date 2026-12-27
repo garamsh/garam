@@ -254,7 +254,7 @@ type Repository interface {
 	// Watches lists the watched waits not ended by now, Watching keeps
 	// what reads one, and EndWatch ends one and makes it due.
 	Watches(ctx context.Context, now time.Time) ([]Watch, error)
-	Watching(ctx context.Context, id, data string) error
+	Watching(ctx context.Context, id, data string, seen time.Time) error
 	EndWatch(ctx context.Context, id, how string, now time.Time) error
 	// DropWakeEvents forgets events that wake nobody.
 	DropWakeEvents(ctx context.Context, ids []int64) error

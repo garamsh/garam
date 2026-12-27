@@ -396,6 +396,57 @@ paths:
           description: Session revoked.
         '401':
           $ref: '#/components/responses/Error'
+  /v1/auth/chat-sign-out:
+    post:
+      operationId: beginChatSignOut
+      tags: [auth]
+      summary: Ask for the way a sign-out reaches the chat's origin.
+      description: >-
+        For a screen on garam's web, before it signs out (ADR-0457,
+        decision 7). Where the sign-in has a session of the chat's origin,
+        garam makes a value for it that is good once and for a minute,
+        and answers the address of that origin's sign-out with it. The
+        screen calls `logout` and then sends the browser there. Another
+        session than a browser's of garam's web is refused 403.
+      responses:
+        '200':
+          description: The sign-in has a session of the chat's origin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSignOut'
+        '204':
+          description: It has none; nothing was made.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /v1/auth/chat-sign-out/spend:
+    post:
+      operationId: spendChatSignOut
+      tags: [auth]
+      security: []
+      summary: Spend the value of a sign-out for one session of the chat.
+      description: >-
+        For the server of the chat's origin, with the token its cookie
+        holds. That session has ended by then, so the token is read as
+        what the value was made for, and signs nobody in. A 204 is the
+        server's word to delete what the browser holds. A value that was
+        spent, is over a minute old, is unknown or was made for another
+        session is 404, all alike, and deletes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatSignOutSpend'
+      responses:
+        '204':
+          description: Spent.
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
   /v1/auth/providers:
     get:
       operationId: listProviders
@@ -1372,6 +1423,81 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+  /v1/me/photo:
+    put:
+      operationId: setMyPhoto
+      tags: [auth]
+      summary: Set the signed-in user's photo.
+      description: >-
+        The body is one square picture, as JPEG, PNG or WebP, at most
+        2 MiB and 2048 pixels a side. The size its header states is read
+        first, and a larger one is refused without being decoded. The
+        server decodes it and stores a new 512 pixel JPEG made from its
+        pixels alone, so no metadata of the upload is kept and the bytes
+        sent are not stored. A photo already there is replaced and
+        deleted, and the new one has another address.
+      requestBody:
+        required: true
+        content:
+          image/jpeg: {schema: {type: string, format: binary}}
+          image/png: {schema: {type: string, format: binary}}
+          image/webp: {schema: {type: string, format: binary}}
+      responses:
+        '200':
+          description: The user, with the new photo's address.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteMyPhoto
+      tags: [auth]
+      summary: Delete the signed-in user's photo.
+      responses:
+        '204':
+          description: There is no photo now.
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/photos/{photo}:
+    get:
+      operationId: getPhoto
+      tags: [auth]
+      summary: Read a person's photo.
+      description: >-
+        Answered to the person themself and to a signed-in user who is a
+        member of an organization the person is a member of. Anything
+        else, whether or not the photo exists, is one 404. The address is
+        one a `User` or a `Member` carries; it cannot be worked out from
+        who the person is, and each new photo has a new one.
+      parameters:
+        - name: photo
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The picture.
+          content:
+            image/jpeg: {schema: {type: string, format: binary}}
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
           $ref: '#/components/responses/Error'
   /v1/me/deletion:
     get:
@@ -19559,6 +19685,13 @@ components:
           example: grn:garam/iam/user/117421510527410544321
         nickname:
           type: string
+        photo:
+          type: string
+          description: >-
+            The path of the person's photo (`getPhoto`), absent where
+            they have none. Answered by `me`, `updateMe` and
+            `setMyPhoto`.
+          example: /v1/photos/3q2-7wEXAMPLE
         hasPassword:
           type: boolean
           description: >-
@@ -20825,6 +20958,11 @@ components:
             Display name from the member's user row. Omitted when that
             row is gone, which the client renders as it chooses; the
             GRN is never a substitute.
+        photo:
+          type: string
+          description: >-
+            The path of the member's photo (`getPhoto`), absent where
+            they have none.
         role:
           $ref: '#/components/schemas/Role'
         since:
@@ -26352,6 +26490,29 @@ components:
             the caller may no longer read, which nothing tells apart.
           items:
             type: string
+    ChatSignOut:
+      type: object
+      required: [address]
+      properties:
+        address:
+          type: string
+          format: uri
+          description: >-
+            Where the browser goes once it signed out: the sign-out of the
+            chat's origin, with the value in it.
+    ChatSignOutSpend:
+      type: object
+      required: [token, value]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: The token of the chat's session, as its cookie holds it.
+        value:
+          type: string
+          minLength: 1
+          maxLength: 128
     RemoteSignedDocument:
       type: object
       description: >-

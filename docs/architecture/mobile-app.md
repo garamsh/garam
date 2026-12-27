@@ -57,7 +57,7 @@ so on each screen.
   only while both boxes are checked. An address that already has an
   account made with a provider alone is told of with the provider's
   name, and the person signs in to it or asks for another account
-  ([ADR-0462](./adr/0462-a-person-adds-and-takes-off-the-ways-they-sign-in-and-an-address-in-common-joins-nothing.md)
+  ([ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)
   §12). A provider's first sign-in that garam answers the same way is
   not asked about yet.
 - **A refresh that is given up on is cut**, so it cannot reach garam

@@ -35,6 +35,7 @@ export type RefusalOperation =
   | "acceptInvitation"
   | "registerPassword"
   | "requestEmailCode"
+  | "verifyEmailCode"
   | "decideDeviceCode"
   | "revokeSession"
   | "placeOrder";
@@ -83,12 +84,13 @@ const BY_OPERATION: Record<
     "429 resource_exhausted":
       "Too many codes were asked for. Wait a while and try again.",
   },
+  verifyEmailCode: {},
 };
 
 /**
  * What a reason reads as where the operation that asked needs other
  * words than `BY_REASON`'s: mail that carries a code to sign up with is
- * nobody's invitation.
+ * nobody's invitation, and an address just added resets no password.
  */
 const REASON_BY_OPERATION: Partial<
   Record<RefusalOperation, Record<string, string>>
@@ -99,6 +101,10 @@ const REASON_BY_OPERATION: Partial<
       "garam cannot send mail to this address. Use another one, or contact garam.",
     mail_unconfigured:
       "This garam doesn't send email, so an account can't be made with an address here.",
+  },
+  verifyEmailCode: {
+    way_added_recently:
+      "This email can reset the password seven days after it was added. Sign in with your username and password.",
   },
 };
 

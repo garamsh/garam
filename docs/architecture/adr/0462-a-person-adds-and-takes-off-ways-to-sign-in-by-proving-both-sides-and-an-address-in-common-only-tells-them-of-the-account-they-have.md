@@ -81,6 +81,12 @@ garam-server's ADR-0453.
    ADR-0421 with its bounds, and a password.
    - An account with a username has a password already. It keeps it, for
      the username and the address alike, and can then be recovered.
+   - **For seven days the added address does not reset that password.**
+     A forgotten password is refused with `way_added_recently` where the
+     address was added less than seven days ago and the username was
+     there before it. The two share one password, so a new address that
+     replaced it would change the older way, and end its sign-ins. The
+     code stays good.
    - The address the provider gave as the person signed in is filled in,
      Apple's own address too, and they may write another. The browser
      holds that address for ten minutes in a cookie no script reads.
@@ -103,7 +109,8 @@ garam-server's ADR-0453.
      there before it**: a sign-in by it is refused with
      `way_added_recently`. Somebody at an unlocked browser could
      otherwise add their own way, sign in by it and take off every other
-     before its owner sees the notice.
+     before its owner sees the notice. Decision 6 keeps the password of
+     a username from a new address for the same reason.
    - Whether a way is the last is decided under a lock of the account,
      which adding and taking off both take, so two at once leave one.
 8. **Adding ends no sign-in. Taking off ends every one that came by that
@@ -169,8 +176,10 @@ garam-server's ADR-0453.
 
 ### Telling the person
 
-16. **A change is recorded, and told on every other sign-in**, one made
-    later too. Each screen of the account shows it, on browsers, PCs and
+16. **A change is recorded, and told on every sign-in of the account**,
+    the one that made it and one made later too. An owner who uses one
+    browser alone would otherwise never see what somebody else changed
+    on it. Each screen of the account shows it, on browsers, PCs and
     phones, for thirty days or until the person closes it there. This is
     what they can rely on. Every change of those thirty days is told,
     each with an identifier it is closed by, so a later one does not
@@ -229,6 +238,7 @@ garam-server's ADR-0453.
 | `last_way` | 하나뿐인 방법은 뺄 수 없습니다. | The only method cannot be removed. |
 | `sign_in_other_way` | 지금은 뺄 수 없습니다. {Google}로 로그인한 상태입니다. 다른 방법으로 로그인한 뒤 뺄 수 있습니다. | This cannot be removed now. You are signed in with {Google}. Sign in another way first to remove it. |
 | `way_added_recently` | 이 방법은 추가한 지 7일이 지나야 다른 방법을 뺄 수 있습니다. | A method can remove others seven days after it was added. |
+| `way_added_recently`, for a forgotten password | 이 이메일은 추가한 지 7일이 지나야 비밀번호를 바꿀 수 있습니다. 아이디와 지금 비밀번호로 로그인하세요. | This email can reset the password seven days after it was added. Sign in with your username and password. |
 | Taking off | {Google} 로그인을 뺄까요? {Google}로 로그인한 기기는 로그아웃됩니다. | Remove {Google} sign-in? Devices signed in with {Google} are signed out. |
 | Taking off an email with no username left | 이메일로 로그인한 기기는 로그아웃되고, 비밀번호도 지워집니다. | Devices signed in with email are signed out, and the password is deleted. |
 | The notice | {날짜}에 {Google} 로그인을 추가했습니다. 직접 한 일이 아니면 로그인 방법을 확인하세요. | {Google} sign-in was added on {date}. If this was not you, check your sign-in methods. |
@@ -248,6 +258,10 @@ garam-server's ADR-0453.
 - Whoever sits at an unlocked browser where somebody signed in ten
   minutes ago can add a way. The notice covers that, and for seven days
   the way they added cannot shut the owner out.
+- No mail of a change may go out (decision 17). The notice on the
+  screens stays all the same.
+- Somebody who forgets the password of a username just after adding an
+  email waits a week, or signs in by another way.
 - Somebody who signs in with Apple alone and adds an email to take
   Apple off waits a week.
 - Apple vouches for an address as it was when it verified it. Where the

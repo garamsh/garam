@@ -5,19 +5,20 @@ import '../auth/lock_gate.dart';
 import '../design/icons.dart';
 import '../design/measures.dart';
 import '../l10n/app_localizations.dart';
-import 'link_port.dart';
 
 /// The camera, until it reads a code; it answers the first one.
-class LinkScanScreen extends StatefulWidget {
-  const LinkScanScreen({super.key, required this.link});
+class ScanScreen extends StatefulWidget {
+  const ScanScreen({super.key, required this.scanner, required this.aim});
 
-  final LinkPort link;
+  /// The camera's view, which hands on each code it reads.
+  final Widget Function(ValueChanged<String> onCode) scanner;
+  final String aim;
 
   @override
-  State<LinkScanScreen> createState() => _LinkScanScreenState();
+  State<ScanScreen> createState() => _ScanScreenState();
 }
 
-class _LinkScanScreenState extends State<LinkScanScreen> {
+class _ScanScreenState extends State<ScanScreen> {
   var _read = false;
 
   // The camera goes on reading while the screen is going away.
@@ -39,7 +40,7 @@ class _LinkScanScreenState extends State<LinkScanScreen> {
           body: Stack(
             fit: StackFit.expand,
             children: [
-              widget.link.scanner(_code),
+              widget.scanner(_code),
               const Align(
                 alignment: Alignment.topCenter,
                 child: FractionallySizedBox(
@@ -92,7 +93,7 @@ class _LinkScanScreenState extends State<LinkScanScreen> {
                         ScanMeasures.aimBottom,
                       ),
                       child: Text(
-                        words.linkAim,
+                        widget.aim,
                         textAlign: TextAlign.center,
                         style: ScanMeasures.aim.style(ScanColours.ink),
                       ),

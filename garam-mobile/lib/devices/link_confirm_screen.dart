@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../design/choice_buttons.dart';
 import '../design/icons.dart';
 import '../design/measures.dart';
-import '../design/theme.dart';
 import '../l10n/app_localizations.dart';
 import 'link_page.dart';
 import 'link_port.dart';
+import 'page_tile.dart';
 import 'pc_words.dart';
 
 /// Which PC the code was, before this phone links to it. It answers true
@@ -37,24 +37,8 @@ class LinkConfirmScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
-    final palette = paletteOf(context);
     return LinkPage(
-      middle: Container(
-        width: LinkMeasures.tile,
-        height: LinkMeasures.tile,
-        margin: const EdgeInsets.only(bottom: LinkMeasures.tileBottom),
-        decoration: BoxDecoration(
-          color: palette.muted,
-          borderRadius: BorderRadius.circular(LinkMeasures.tileRadius),
-        ),
-        child: Center(
-          child: Line(
-            LineIcon.computer,
-            size: LinkMeasures.tileIcon,
-            color: palette.foreground,
-          ),
-        ),
-      ),
+      middle: const PageTile(LineIcon.computer),
       title: words.linkAsk(ask.pcName, withParticle(ask.pcName)),
       lines: [words.linkAllowOnPc],
       foot: [

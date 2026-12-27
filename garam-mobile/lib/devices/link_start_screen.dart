@@ -8,8 +8,8 @@ import 'link_confirm_screen.dart';
 import 'link_done_screen.dart';
 import 'link_page.dart';
 import 'link_port.dart';
-import 'link_scan_screen.dart';
 import 'pc_drawing.dart';
+import 'scan_screen.dart';
 
 /// Where a phone that no PC has approved is led: scan the PC's code,
 /// confirm which PC it is, and wait for the PC to allow it too.
@@ -29,7 +29,12 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
   Future<void> _scan() async {
     final navigator = Navigator.of(context);
     final code = await navigator.push<String>(
-      MaterialPageRoute(builder: (_) => LinkScanScreen(link: widget.link)),
+      MaterialPageRoute(
+        builder: (context) => ScanScreen(
+          scanner: widget.link.scanner,
+          aim: Words.of(context).linkAim,
+        ),
+      ),
     );
     if (code == null || !mounted) return;
     setState(() {

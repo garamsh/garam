@@ -10,6 +10,7 @@ import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
 import '../cowork/cowork_screen.dart';
 import '../design/measures.dart';
+import '../devices/devices_port.dart';
 import '../devices/link_port.dart';
 import '../devices/link_start_screen.dart';
 import '../home/home_screen.dart';
@@ -32,12 +33,14 @@ class TabShell extends StatefulWidget {
     required this.startTab,
     required this.now,
     this.link,
+    this.devices,
   });
 
   final HostPort host;
   final LockPort lock;
   final DeletionPort session;
   final LinkPort? link;
+  final DevicesPort? devices;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -103,8 +106,14 @@ class _TabShellState extends State<TabShell> {
   void _openSend(String cardId) =>
       _push(SendScreen(host: widget.host, cardId: cardId, now: widget.now));
 
-  void _openSettings() =>
-      _push(SettingsScreen(lock: widget.lock, session: widget.session));
+  void _openSettings() => _push(
+    SettingsScreen(
+      lock: widget.lock,
+      session: widget.session,
+      devices: widget.devices,
+      now: widget.now,
+    ),
+  );
 
   void _push(Widget screen) =>
       Navigator.of(context)

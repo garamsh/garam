@@ -131,11 +131,9 @@ Future<Envelope> seal(
   Uint8List key,
   SigningKey identity,
 ) async {
-  final aead = aeadOf(head.suite);
-  if (aead == null) throw Refusal.suite;
+  if (!opensSuite(head.suite)) throw Refusal.suite;
   final body = _pad(word);
   final sealed = sealHpke(
-    aead,
     recipient: key,
     info: head._info,
     aad: Uint8List(0),
@@ -287,7 +285,6 @@ final class Recipient {
     final private = key(head.key, head.suite);
     if (private == null) throw Refusal.key;
     final body = await openHpke(
-      aeadOf(head.suite)!,
       recipient: private,
       enc: checked.enc,
       info: head._info,
@@ -376,7 +373,7 @@ final class Recipient {
       throw Refusal.signature;
     }
     if (!list.has(head.list)) throw Refusal.listUnknown;
-    if (aeadOf(head.suite) == null || !own.suites.contains(head.suite)) {
+    if (!opensSuite(head.suite) || !own.suites.contains(head.suite)) {
       throw Refusal.suite;
     }
     return (

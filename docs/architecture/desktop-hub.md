@@ -263,8 +263,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
     device that is removed, so remote use stands still and says that
     this PC may have been removed. The list tells once somebody signed
     in again.
-  - **The receiving key changes after 7 days** and the old one is
-    deleted 8 days after a newer took its place. A PC that finds a key
+  - **The receiving keys, one of each suite, change after 7 days** and
+    the old ones are deleted 8 days after newer took their place. A PC that finds a key
     document of its own that it does not know takes itself for an
     earlier copy and stops asking.
   - **A new list in the place of another is begun after a sign-in of

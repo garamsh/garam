@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { toBase64 } from "./bytes";
+import { fromBase64, toBase64 } from "./bytes";
 import { checkDevice, deviceId, type Device } from "./device";
 import { DeviceList, signClaim, signLeaving } from "./device-list";
 import { sign, verify, VERSION, type Signed } from "./document";
-import { nextKeyDocument, signKeyDocument } from "./key-document";
+import {
+  nextKeyDocument,
+  readKeyDocument,
+  signKeyDocument,
+} from "./key-document";
 import { generateDeviceKeys, generateReceivingKey, publicKey } from "./keys";
-import { reasonOf, vectors } from "./testing";
+import { hostKeys, reasonOf, vectors } from "./testing";
 
 type ListVectors = {
   account: string;
@@ -234,6 +238,43 @@ describe("what no vector holds", () => {
   });
 });
 
+describe("a receiving key that is not of its suite", () => {
+  it("is refused", async () => {
+    const { identity, receiving } = await generateDeviceKeys(0);
+    const identityKey = await publicKey(identity);
+    const id = await deviceId(identityKey);
+    const point = fromBase64(await publicKey(receiving[0].pair));
+    const owner = { id, identityKey, suites: [] };
+    const read = async (key: Uint8Array, suites: number[]) => {
+      const signed = await signKeyDocument(
+        {
+          account: "a",
+          at: 0,
+          device: id,
+          keys: [{ key: toBase64(key), number: 1, suites }],
+          sequence: 1,
+        },
+        identity.privateKey,
+      );
+      return reasonOf(() => readKeyDocument(signed, "a", owner));
+    };
+    expect(await read(point, [2])).toBe("");
+    expect(await read(point.slice(0, 33), [2])).toBe("device");
+    expect(await read(new Uint8Array(32), [2])).toBe("device");
+    expect(await read(new Uint8Array(65), [2])).toBe("device");
+    const off = new Uint8Array(65);
+    off[0] = 4;
+    expect(await read(off, [2])).toBe("device");
+    // The hybrid form is 65 bytes too, and is no form of the documents.
+    const hybrid = point.slice();
+    hybrid[0] = 6 + (point[64] & 1);
+    expect(await read(hybrid, [2])).toBe("device");
+    expect(await read(new Uint8Array(32), [1])).toBe("");
+    expect(await read(point, [1])).toBe("device");
+    expect(await read(point, [1, 2])).toBe("device");
+  });
+});
+
 describe("an entry of an unknown op", () => {
   it("is refused beside the add that is taken", async () => {
     const { identity, receiving } = await generateDeviceKeys(0);
@@ -248,13 +289,7 @@ describe("an entry of an unknown op", () => {
           account: "a",
           at: 0,
           device: id,
-          keys: [
-            {
-              key: await publicKey(receiving[0].pair),
-              number: 1,
-              suites: [1, 2],
-            },
-          ],
+          keys: await hostKeys(receiving[0].pair),
           sequence: 1,
         },
         identity.privateKey,

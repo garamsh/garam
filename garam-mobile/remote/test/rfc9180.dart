@@ -1,11 +1,11 @@
-/// The vectors of RFC 9180 for the base mode with DHKEM(X25519,
-/// HKDF-SHA256) and HKDF-SHA256, the first message of each: from
+/// The vector of RFC 9180 for the base mode with DHKEM(X25519,
+/// HKDF-SHA256), HKDF-SHA256 and ChaCha20-Poly1305, its first message:
+/// from
 /// test-vectors.json of github.com/cfrg/draft-irtf-cfrg-hpke at
 /// 5f503c564da00b0687b3de75f1dfbdfc4079ad31.
 library;
 
 typedef Rfc9180 = ({
-  int aead,
   String info,
   String recipientPrivate,
   String oncePrivate,
@@ -21,24 +21,6 @@ typedef Rfc9180 = ({
 
 const rfc9180 = <Rfc9180>[
   (
-    aead: 2,
-    info: '4f6465206f6e2061204772656369616e2055726e',
-    recipientPrivate:
-        '497b4502664cfea5d5af0b39934dac72242a74f8480451e1aee7d6a53320333d',
-    oncePrivate:
-        '179d4b53b6365c45b600c4163b61d95cbc2f4d9e36f1695558dce265ab8bab11',
-    recipient:
-        '430f4b9859665145a6b1ba274024487bd66f03a2dd577d7753c68d7d7d00c00c',
-    enc: '6c93e09869df3402d7bf231bf540fadd35cd56be14f97178f0954db94b7fc256',
-    shared: '3101c54c3a4f87439eaac080699ed9bbcc726ffe44e860c0424ccb7e3e2ead7b',
-    key: 'f50b0609186798729ed0564b36ef2ef8044f1f9d05636874d1f46c819c7a669f',
-    nonce: '151d9929e2449747889bc923',
-    aad: '436f756e742d30',
-    plaintext: '4265617574792069732074727574682c20747275746820626561757479',
-    ciphertext: 'e5d84cd531cfb583096e7cfa9641bd3079cf3a91cda813c52deb5f512be9931980a41de125a925cdad859d5b7a',
-  ),
-  (
-    aead: 3,
     info: '4f6465206f6e2061204772656369616e2055726e',
     recipientPrivate:
         '8057991eef8f1f1af18f4a9491d16a1ce333f695d4db8e38da75975c4478e0fb',

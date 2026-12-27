@@ -10,7 +10,7 @@ export 'src/device.dart';
 export 'src/device_list.dart';
 export 'src/document.dart' show Signed;
 export 'src/envelope.dart';
-export 'src/key_document.dart' hide aeadOf;
+export 'src/key_document.dart' hide opensSuite;
 export 'src/keys.dart'
     show
         AgreementKey,

@@ -3304,7 +3304,7 @@ ADRs:
   that it protects less than the app; a bot without isolation is told to
   no other device and not to garam; the phone's app lock is on from the
   start; supersedes 0398, 0447 and 0451 in part; superseded in part by
-  0459; accepted, not built
+  0459 and 0468; accepted, not built
 - [0458](./adr/0458-the-phone-app-is-a-flutter-app-in-garam-mobile.md)
   — the phone app is a Flutter app in `garam-mobile/`, for iOS 17 and
   Android 11, as `sh.garam.mobile`; made-up data stays outside `lib/`;
@@ -3351,3 +3351,7 @@ ADRs:
   — the browser's form of `specs/remote-devices/` is the package
   `lib/remote-ts/`, which holds the viewer's part alone, loads no
   library and runs every vector a viewer can be given; accepted
+- [0468](./adr/0468-a-browsers-receiving-key-is-p-256-since-webkit-does-not-keep-an-x25519-key-that-cannot-be-exported.md)
+  — suite 2's agreement is DHKEM(P-256), since WebKit and Safari lose an
+  X25519 key that cannot be exported; a host's key document holds one
+  key of each suite; supersedes 0457 in part; accepted

@@ -3,16 +3,16 @@ package remote
 import (
 	"bytes"
 	"crypto"
-	"crypto/ecdh"
 	"slices"
 	"time"
 )
 
-// The suites of version 1. Both have the same KEM and KDF.
+// The suites of version 1. Both have HKDF-SHA256.
 const (
-	// SuiteChaCha is HPKE with X25519, HKDF-SHA256 and ChaCha20-Poly1305.
+	// SuiteChaCha is HPKE with X25519 and ChaCha20-Poly1305.
 	SuiteChaCha int64 = 1
-	// SuiteAES is the same with AES-256-GCM, which every browser has.
+	// SuiteAES is HPKE with P-256 and AES-256-GCM. A browser keeps such
+	// a key where no script can export it (ADR-0468).
 	SuiteAES int64 = 2
 )
 
@@ -116,8 +116,13 @@ func readKeyDocument(s Signed, account string, device Device) (KeyDocument, erro
 		}
 		numbers = append(numbers, key.Number)
 		suites = append(suites, key.Suites...)
-		if slices.Contains(key.Suites, SuiteChaCha) || slices.Contains(key.Suites, SuiteAES) {
-			if _, err := ecdh.X25519().NewPublicKey(key.Key); err != nil {
+		// A key has one curve, so it serves one of the two suites.
+		for _, suite := range key.Suites {
+			curve, _, known := suiteOf(suite)
+			if !known {
+				continue
+			}
+			if _, err := curve.NewPublicKey(key.Key); err != nil {
 				return KeyDocument{}, ErrDevice
 			}
 		}

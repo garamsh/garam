@@ -2,7 +2,7 @@
 // keeps them in IndexedDB, and in a later run of the browser uses what
 // it reads back.
 import { utf8 } from "../src/bytes";
-import { aes256gcm, open, seal } from "../src/hpke";
+import { suite2, open, seal } from "../src/hpke";
 import { generateDeviceKeys, publicKey } from "../src/keys";
 
 const PLAIN = "what was sealed before the browser closed";
@@ -65,7 +65,7 @@ async function make() {
     keys.receiving[0].pair.publicKey,
   );
   const sealed = await seal(
-    aes256gcm,
+    suite2,
     new Uint8Array(raw),
     utf8("info"),
     utf8(PLAIN),
@@ -124,7 +124,7 @@ async function use() {
     if (!(await refuses(copy, format))) exportable.push(format);
   }
   const opened = await open(
-    aes256gcm,
+    suite2,
     receiving,
     new Uint8Array(one.sealed.enc),
     utf8("info"),

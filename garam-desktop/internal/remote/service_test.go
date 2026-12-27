@@ -284,6 +284,16 @@ type other struct {
 	format.Device
 	identity, approval *ecdsa.PrivateKey
 	receiving          *ecdh.PrivateKey
+	// first is the key of suite 1, of a host.
+	first *ecdh.PrivateKey
+}
+
+// private answers the device's private key of a suite.
+func (o *other) private(_, suite int64) *ecdh.PrivateKey {
+	if suite == format.SuiteChaCha {
+		return o.first
+	}
+	return o.receiving
 }
 
 func newOther(t *testing.T, kind format.Kind, name string) other {
@@ -312,12 +322,22 @@ func newOtherAs(t *testing.T, kind format.Kind, name string, role format.Role) o
 	if kind != format.KindBrowser {
 		o.ApprovalKey = &format.ApprovalKey{Alg: format.AlgorithmP256, Key: approvalPoint}
 	}
+	// receiving is the key of suite 2, which every device here that
+	// opens anything has; a host has one of suite 1 too.
 	var err error
-	o.receiving, err = ecdh.X25519().GenerateKey(rand.Reader)
+	o.receiving, err = ecdh.P256().GenerateKey(rand.Reader)
 	require.NoError(t, err)
+	keys := []format.ReceivingKey{{Key: o.receiving.PublicKey().Bytes(), Number: 1, Suites: suites}}
+	if role.Hosts() {
+		o.first, err = ecdh.X25519().GenerateKey(rand.Reader)
+		require.NoError(t, err)
+		keys = []format.ReceivingKey{
+			{Key: o.first.PublicKey().Bytes(), Number: 1, Suites: []int64{format.SuiteChaCha}},
+			{Key: o.receiving.PublicKey().Bytes(), Number: 2, Suites: []int64{format.SuiteAES}},
+		}
+	}
 	o.KeyDocument, err = format.KeyDocument{
-		Account: account, At: time.Now().UnixMilli(), Device: o.ID(), Sequence: 1,
-		Keys: []format.ReceivingKey{{Key: o.receiving.PublicKey().Bytes(), Number: 1, Suites: suites}},
+		Account: account, At: time.Now().UnixMilli(), Device: o.ID(), Sequence: 1, Keys: keys,
 	}.Sign(o.identity)
 	require.NoError(t, err)
 	return o
@@ -325,11 +345,11 @@ func newOtherAs(t *testing.T, kind format.Kind, name string, role format.Role) o
 
 func (o other) document(t *testing.T, sequence int64) format.Signed {
 	t.Helper()
-	key := make([]byte, 32)
-	_, _ = rand.Read(key)
+	key, err := ecdh.P256().GenerateKey(rand.Reader)
+	require.NoError(t, err)
 	signed, err := format.KeyDocument{
 		Account: account, At: time.Now().UnixMilli(), Device: o.ID(), Sequence: sequence,
-		Keys: []format.ReceivingKey{{Key: key, Number: sequence, Suites: []int64{format.SuiteAES}}},
+		Keys: []format.ReceivingKey{{Key: key.PublicKey().Bytes(), Number: sequence, Suites: []int64{format.SuiteAES}}},
 	}.Sign(o.identity)
 	require.NoError(t, err)
 	return signed
@@ -403,6 +423,19 @@ func around2(t *testing.T, test func(t *testing.T, g *garam, a, b *pc)) {
 	})
 }
 
+// refsOf are the keyring's names of the keys of a PC that holds the
+// receiving keys of these rotations, of which each makes two.
+func refsOf(rotations ...int) []string {
+	refs := []string{"approval", "identity"}
+	for _, n := range rotations {
+		refs = append(refs, fmt.Sprintf("receiving-p256/%d", 2*n))
+	}
+	for _, n := range rotations {
+		refs = append(refs, fmt.Sprintf("receiving/%d", 2*n-1))
+	}
+	return refs
+}
+
 func TestRun_AsksNothingAndMakesNoKeyWhileOff(t *testing.T) {
 	around(t, func(t *testing.T, g *garam, a *pc) {
 		later(48 * time.Hour)
@@ -415,7 +448,7 @@ func TestRun_AsksNothingAndMakesNoKeyWhileOff(t *testing.T) {
 
 		a.turnOn(t)
 		assert.NotZero(t, g.count(), "control")
-		assert.Equal(t, []string{"approval", "identity", "receiving/1"}, a.ring.refs(), "control")
+		assert.Equal(t, refsOf(1), a.ring.refs(), "control")
 	})
 }
 
@@ -497,7 +530,7 @@ func TestTurnOn_TakesUpAListWhoseAnswerWasLost(t *testing.T) {
 				a.turnOn(t)
 				assert.Equal(t, 1, g.counted("begin"))
 				assert.Equal(t, g.list.Devices()[0], a.self(t))
-				assert.Len(t, a.ring.refs(), 3)
+				assert.Len(t, a.ring.refs(), 4)
 			})
 		})
 	}
@@ -865,7 +898,7 @@ func TestRemove_ADeviceThatIsRemovedDeletesItsKeys(t *testing.T) {
 		// key is deleted on its word.
 		assert.ErrorIs(t, b.status(t).Problem, remote.ErrSignedOut)
 		assert.False(t, b.status(t).Connected)
-		assert.Len(t, b.ring.refs(), 3)
+		assert.Len(t, b.ring.refs(), 4)
 		assert.Equal(t, []string{"Studio", "Laptop"}, b.names(t))
 		tried := g.counted("standing")
 		b.restart()
@@ -1074,15 +1107,15 @@ func TestTurnKeys_AWeekAndEightDays(t *testing.T) {
 		}
 		later(7*24*time.Hour - 3*time.Hour)
 		assert.EqualValues(t, 1, number())
-		assert.Equal(t, []string{"approval", "identity", "receiving/1"}, a.ring.refs())
+		assert.Equal(t, refsOf(1), a.ring.refs())
 		later(4 * time.Hour)
-		assert.EqualValues(t, 2, number())
-		assert.Equal(t, []string{"approval", "identity", "receiving/1", "receiving/2"}, a.ring.refs())
-		later(7*24*time.Hour - 2*time.Hour)
-		assert.Equal(t, []string{"approval", "identity", "receiving/1", "receiving/2"}, a.ring.refs(), "the old one is kept for 8 days")
-		later(26*time.Hour + time.Hour)
 		assert.EqualValues(t, 3, number())
-		assert.Equal(t, []string{"approval", "identity", "receiving/2", "receiving/3"}, a.ring.refs())
+		assert.Equal(t, refsOf(1, 2), a.ring.refs())
+		later(7*24*time.Hour - 2*time.Hour)
+		assert.Equal(t, refsOf(1, 2), a.ring.refs(), "the old one is kept for 8 days")
+		later(26*time.Hour + time.Hour)
+		assert.EqualValues(t, 5, number())
+		assert.Equal(t, refsOf(2, 3), a.ring.refs())
 
 		// The other PC took each new document, and a restart keeps it.
 		var kept int
@@ -1106,7 +1139,7 @@ func TestTurnKeys_AfterALongTimeOff(t *testing.T) {
 		a.start()
 		synctest.Wait()
 		assert.Equal(t, 1, g.counted("publish"))
-		assert.Equal(t, []string{"approval", "identity", "receiving/1", "receiving/2"}, a.ring.refs())
+		assert.Equal(t, refsOf(1, 2), a.ring.refs())
 	})
 }
 
@@ -1124,7 +1157,7 @@ func TestTurnKeys_ADocumentWhoseAnswerWasLostIsGivenAgain(t *testing.T) {
 				}
 				later(time.Hour)
 				assert.Equal(t, 2, g.counted("publish"))
-				assert.Equal(t, []string{"approval", "identity", "receiving/1", "receiving/2"}, a.ring.refs(), "it is the same key")
+				assert.Equal(t, refsOf(1, 2), a.ring.refs(), "it is the same key")
 				assert.NoError(t, a.status(t).Problem)
 				later(24 * time.Hour)
 				assert.Equal(t, 2, g.counted("publish"))
@@ -1154,7 +1187,7 @@ func TestConnect_AnEarlierCopyOfThisPCDoesNotGoOn(t *testing.T) {
 		first, _ := g.list.Device(a.self(t))
 		_, err := a.db.Exec("UPDATE remote_key_documents SET document = ?, signature = ?", []byte(first.KeyDocument.Document), []byte(first.KeyDocument.Signature))
 		require.NoError(t, err)
-		_, err = a.db.Exec("DELETE FROM remote_receiving_keys WHERE number = 2")
+		_, err = a.db.Exec("DELETE FROM remote_receiving_keys WHERE number > 2")
 		require.NoError(t, err)
 		a.start()
 		later(time.Hour)
@@ -1276,7 +1309,7 @@ func TestKeys_AreInTheKeyringAlone(t *testing.T) {
 			one.ring.mu.Lock()
 			values := maps.Clone(one.ring.values)
 			one.ring.mu.Unlock()
-			require.Len(t, values, 4)
+			require.Len(t, values, 6)
 			for ref, value := range values {
 				var raw format.Bytes
 				require.NoError(t, raw.UnmarshalText([]byte(string(value))))
@@ -1355,7 +1388,7 @@ func TestJoin_LeavesTheListItFollowed(t *testing.T) {
 		assert.Equal(t, was, act.Leaves[0].ID())
 		assert.Equal(t, []string{"Laptop", "Studio"}, a.names(t))
 		assert.NotEqual(t, was, a.self(t))
-		assert.Equal(t, []string{"approval", "identity", "receiving/1"}, a.ring.refs(), "the old keys are gone")
+		assert.Equal(t, refsOf(1), a.ring.refs(), "the old keys are gone")
 		assert.True(t, a.status(t).Connected)
 	})
 }
@@ -1374,7 +1407,7 @@ func TestForget_DeletesTheKeysOnceTheKeyringLetsThem(t *testing.T) {
 		synctest.Wait()
 		assert.False(t, a.status(t).On)
 		assert.Zero(t, g.connected())
-		assert.Len(t, a.ring.refs(), 3)
+		assert.Len(t, a.ring.refs(), 4)
 		a.ring.refuseWith(nil)
 		asked := g.count()
 		a.restart()
@@ -1591,7 +1624,7 @@ func TestRemove_OfThisPCItselfWhoseAnswerWasLost(t *testing.T) {
 		lost := errorx.New(errorx.KindUnavailable, "lost")
 		g.set(func() { g.after["append"] = func() error { return lost } })
 		assert.ErrorIs(t, a.Remove(t.Context(), a.self(t)), lost)
-		assert.Len(t, a.ring.refs(), 3)
+		assert.Len(t, a.ring.refs(), 4)
 		a.relay.signIn()
 		a.Wake()
 		synctest.Wait()
@@ -1611,7 +1644,7 @@ func TestRemove_ThatWasCutShortIsFinished(t *testing.T) {
 		b.relay.signIn()
 		b.Wake()
 		synctest.Wait()
-		require.Len(t, b.ring.refs(), 3)
+		require.Len(t, b.ring.refs(), 4)
 		require.Equal(t, []string{"Studio"}, b.names(t), "the entry is kept")
 		b.stop()
 		_, err = b.db.Exec("DROP TRIGGER cut")
@@ -1680,7 +1713,7 @@ func TestSweep_DeletesWhatTheKeyringHeldBack(t *testing.T) {
 			a.ring.refuseWith(remote.ErrKeyringLocked)
 			require.NoError(t, a.Forget(t.Context()))
 			synctest.Wait()
-			require.Len(t, a.ring.refs(), 3)
+			require.Len(t, a.ring.refs(), 4)
 			a.ring.refuseWith(nil)
 		}
 		held()
@@ -1712,7 +1745,7 @@ func TestRun_DiscardsWhatItCouldNotBefore(t *testing.T) {
 		synctest.Wait()
 		assert.Empty(t, a.ring.refs())
 		a.turnOn(t)
-		assert.Len(t, a.ring.refs(), 3)
+		assert.Len(t, a.ring.refs(), 4)
 		assert.Len(t, rows(t, a.db, "remote_devices"), 1)
 	})
 }
@@ -1740,7 +1773,7 @@ func TestRun_DiscardsNoDeviceOfThisRun(t *testing.T) {
 		require.NoError(t, err)
 		b.Wake()
 		synctest.Wait()
-		assert.Len(t, b.ring.refs(), 3)
+		assert.Len(t, b.ring.refs(), 4)
 		assert.Len(t, rows(t, b.db, "remote_devices"), 1)
 	})
 }
@@ -1776,11 +1809,16 @@ func TestLearn_AnotherDocumentOfItsOwnEndsRemoteUse(t *testing.T) {
 			around(t, func(t *testing.T, g *garam, a *pc) {
 				a.turnOn(t)
 				self := a.self(t)
-				key := make([]byte, 32)
-				_, _ = rand.Read(key)
+				first, err := ecdh.X25519().GenerateKey(rand.Reader)
+				require.NoError(t, err)
+				second, err := ecdh.P256().GenerateKey(rand.Reader)
+				require.NoError(t, err)
 				other, err := format.KeyDocument{
 					Account: account, At: time.Now().UnixMilli(), Device: self, Sequence: sequence,
-					Keys: []format.ReceivingKey{{Key: key, Number: 1, Suites: []int64{format.SuiteChaCha, format.SuiteAES}}},
+					Keys: []format.ReceivingKey{
+						{Key: first.PublicKey().Bytes(), Number: 1, Suites: []int64{format.SuiteChaCha}},
+						{Key: second.PublicKey().Bytes(), Number: 2, Suites: []int64{format.SuiteAES}},
+					},
 				}.Sign(keyOf(t, a, "identity"))
 				require.NoError(t, err)
 				g.set(func() { g.documents[self] = other })
@@ -1880,6 +1918,6 @@ func TestJoin_LeavesNoListThePersonWasNotToldOf(t *testing.T) {
 		_, err := b.Join(t.Context(), "Laptop", format.RoleBoth)
 		assert.ErrorIs(t, err, remote.ErrListMoved)
 		assert.Equal(t, []string{"Laptop"}, b.names(t))
-		assert.Len(t, b.ring.refs(), 3)
+		assert.Len(t, b.ring.refs(), 4)
 	})
 }

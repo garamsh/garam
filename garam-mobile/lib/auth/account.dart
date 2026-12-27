@@ -50,6 +50,7 @@ class Account extends ChangeNotifier implements DeletionPort {
     this.patience = const Duration(seconds: 10),
     this.signInPatience = const Duration(seconds: 30),
     this.forgetDevice,
+    this.sessionChanged,
   }) : endpoint = _origin(endpoint),
        _http = http ?? HttpClient();
 
@@ -72,6 +73,9 @@ class Account extends ChangeNotifier implements DeletionPort {
   /// Deletes what makes this phone one of the person's devices, where the
   /// person signs out or deletes the account and on a new install.
   final Future<void> Function()? forgetDevice;
+
+  /// Run as a session begins or ends, before anything is asked in the next.
+  final void Function()? sessionChanged;
 
   /// The sign-ins started. Only the latest one's answer is taken: one
   /// left behind may be for another account.
@@ -384,6 +388,7 @@ class Account extends ChangeNotifier implements DeletionPort {
         final replaced = only == null ? null : _tokens?.access;
         _session++;
         _refreshing = null;
+        sessionChanged?.call();
         await _keep(body, _session);
         _unsure = false;
         if (replaced != null) unawaited(_endAccess(replaced));
@@ -882,6 +887,7 @@ class Account extends ChangeNotifier implements DeletionPort {
     _refreshing = null;
     _tokens = null;
     _who = null;
+    sessionChanged?.call();
     return _inTurn(() async {
       await vault.clear();
       await key.delete();

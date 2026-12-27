@@ -200,6 +200,7 @@ func TestBrowser_ThePhonesAreToldWhereItMetALimit(t *testing.T) {
 		first := met()
 		told := news()
 		require.Len(t, told, 1)
+		assert.Equal(t, 1, count(t, a, "SELECT count(DISTINCT device) FROM remote_outbox WHERE name = 'news'"), "for the phone alone")
 		browser := v.ID()
 		assert.Equal(t, format.NewsData{About: "browser", Device: &browser, At: first.UnixMilli()}, told[0])
 		assert.Equal(t, []format.Hash{phone.ID()}, g.woke(), "the phone alone, and once")

@@ -24,11 +24,18 @@ typedef NewKeys = ({
 abstract interface class JoiningKeys {
   /// Destroys what keys there were and makes new ones for [account].
   Future<NewKeys> make(String account);
+
+  /// The public identity key kept for [account], or null where none is.
+  Future<Uint8List?> identity(String account);
   Future<void> destroy(String account);
 }
 
+/// How much longer than the approval this phone waits for the entry that
+/// adds it, which the PC may sign at the last (as the desktop app does).
+const joinGrace = Duration(seconds: 30);
+
 /// The code cannot be taken: it has run out, garam has no approval open
-/// for it or this phone is in a list already.
+/// for it, this phone is in its list already or the person turned back.
 class JoinRefused implements Exception {
   const JoinRefused(this.why);
 
@@ -37,6 +44,14 @@ class JoinRefused implements Exception {
   @override
   String toString() => 'JoinRefused($why)';
 }
+
+/// Whether [error] may be gone by the next try.
+bool _passes(Exception error) =>
+    error is IOException ||
+    error is TimeoutException ||
+    error is RelayRefused &&
+        (error.status >= HttpStatus.internalServerError ||
+            error.status == HttpStatus.tooManyRequests);
 
 class Joining {
   Joining({
@@ -61,44 +76,66 @@ class Joining {
   /// Between two looks at whether the PC has allowed the phone.
   final Duration pause;
 
-  /// The joins begun. Only the latest one's keys are this phone's.
-  var _begun = 0;
-
-  /// Checks what the PC behind [code] offers. Nothing is given to garam
-  /// before the person has said to connect. A phone in a list joins no
-  /// other, unless the account has begun that other one anew
-  /// (specs/remote-devices §5.8).
-  Future<LinkAsk> read(String code) => inListTurn(() async {
+  /// Checks what the PC behind [code] offers. It deletes and makes
+  /// nothing, and gives garam nothing: that waits until the person has
+  /// said to connect.
+  Future<LinkAsk> read(String code) async {
     final state = await relay.state();
     if (state == null) throw const JoinRefused('off');
     final account = state.account;
-    // The new keys take the place of the ones a kept list knows.
-    if (await store.read() case final kept?
-        when kept.account != account ||
-            DeviceList.read(account, kept.entries).id == state.listId) {
+    final began = await now();
+    if (await relay.approval() case {
+      'approval': final Object? open,
+      'listedOffer': final Object shown,
+    }) {
+      final offer = Signed.of(shown);
+      final pc = shownBy(code, offer, account: account, own: Kind.phone);
+      // The approval is the one the code names, whatever garam says.
+      if (open != pc.approval.text) throw const JoinRefused('ended');
+      final kept = await store.read();
+      await _refuseListed(account, pc.list.id);
+      return _Ask(
+        this,
+        account: account,
+        approval: pc.approval.text,
+        code: code,
+        offer: offer,
+        list: pc.list.id,
+        began: began,
+        pcName: pc.device.name,
+        erasesOther: kept != null && kept.account != account,
+      );
+    }
+    throw const JoinRefused('no approval');
+  }
+
+  /// Refuses where this phone is in the list [list] already, by what it
+  /// keeps itself and by no word of garam's: new keys would leave it
+  /// listed under keys it no longer has.
+  Future<void> _refuseListed(String account, Hash list) async {
+    final kept = await store.read();
+    // Another account's list is another list.
+    if (kept == null || kept.account != account) return;
+    final held = DeviceList.read(account, kept.entries, kept.leavings);
+    if (held.id == list && held.device(kept.own) != null) {
       throw const JoinRefused('listed');
     }
-    final turn = ++_begun;
-    final made = await keys.make(account);
-    try {
-      final began = await now();
-      final device = await _device(account, made, began);
-      final step = AsNew(
-        account: account,
-        device: device,
-        identity: made.identity,
-      ).scan(code, began);
-      if (await relay.approval() case {
-        'approval': final String approval,
-        'listedOffer': final Object shown,
-      }) {
-        final answer = await step.offer(Signed.of(shown), await now());
-        return _Ask(this, account, turn, approval, began.running, answer);
-      }
-      throw const JoinRefused('no approval');
-    } on Object {
+  }
+
+  /// Deletes the keys and the list that are here, whoever's they are, and
+  /// makes new ones to join [list] with. Where the deleting fails, none
+  /// are made.
+  Future<NewKeys> _anew(String account, Hash list) => inListTurn(() async {
+    await _refuseListed(account, list);
+    await keys.destroy(account);
+    await store.clear();
+    return keys.make(account);
+  });
+
+  /// Destroys [made], unless a later join has made other keys since.
+  Future<void> _discard(String account, NewKeys made) => inListTurn(() async {
+    if (listEquals(await keys.identity(account), made.identity.publicKey)) {
       await keys.destroy(account);
-      rethrow;
     }
   });
 
@@ -129,64 +166,141 @@ class Joining {
 
 class _Ask implements LinkAsk {
   _Ask(
-    this._joining,
-    this._account,
-    this._turn,
-    this._approval,
-    this._began,
-    this._answer,
-  );
+    this._joining, {
+    required this._account,
+    required this._approval,
+    required this._code,
+    required this._offer,
+    required this._list,
+    required this._began,
+    required this.pcName,
+    required this.erasesOther,
+  });
 
   final Joining _joining;
-  final String _account, _approval;
-  final int _turn;
-  final Duration _began;
-  final ({Signed own, Hash proof, Sponsor sponsor}) _answer;
+  final String _account, _approval, _code;
+  final Signed _offer;
+
+  /// The list the PC's signed offer names.
+  final Hash _list;
+
+  /// The approval's time counts from when the code was read.
+  final Moment _began;
 
   @override
-  String get pcName => _answer.sponsor.device.name;
-
-  /// Gives the PC this phone's offer and waits for the entry that adds
-  /// it, which the list is checked for before any of it is kept.
+  final String pcName;
   @override
-  Future<void> connect() async {
+  final bool erasesOther;
+
+  Future<void>? _connecting;
+  var _cancelled = false;
+
+  /// Makes this phone's keys anew, gives the PC its offer and waits for
+  /// the entry that adds it, which the list is checked for before any of
+  /// it is kept. It runs once.
+  @override
+  Future<void> connect() => _connecting ??= _connect();
+
+  /// Ends the approval. A [connect] under way fails at its next step and
+  /// takes the keys it made with it.
+  @override
+  Future<void> cancel() async {
+    _cancelled = true;
+    if (_connecting == null) await _end();
+  }
+
+  Future<void> _connect() async {
+    NewKeys? made;
     try {
-      await _joining.relay.give(_approval, 'new-offer', {
-        'document': _answer.own.json,
-      });
-      await _joining.relay.give(_approval, 'proof', {
-        'value': _answer.proof.text,
-      });
-      await _wait();
+      // Another person may have signed in since the code was read.
+      if ((await _asked(_joining.relay.state))?.account != _account) {
+        throw const JoinRefused('account');
+      }
+      // Too late to be allowed: what is here is not deleted for it.
+      await _inTime();
+      made = await _joining._anew(_account, _list);
+      final device = await _joining._device(_account, made, _began);
+      await _inTime();
+      final answer = await AsNew(
+        account: _account,
+        device: device,
+        identity: made.identity,
+      ).scan(_code, _began).offer(_offer, await _joining.now());
+      await _give('new-offer', {'document': answer.own.json});
+      await _give('proof', {'value': answer.proof.text});
+      await _wait(answer.sponsor);
     } on Object {
-      if (_turn == _joining._begun) await _joining.keys.destroy(_account);
       try {
-        await _joining.relay.endApproval(_approval);
+        if (made != null) await _joining._discard(_account, made);
       } on Exception catch (error) {
-        debugPrint('approval not ended: ${error.runtimeType}');
+        debugPrint('keys not destroyed: ${error.runtimeType}');
+      } finally {
+        await _end();
       }
       rethrow;
     }
   }
 
-  Future<void> _wait() async {
+  Future<void> _end() async {
+    try {
+      await _joining.relay.endApproval(_approval);
+    } on Exception catch (error) {
+      debugPrint('approval not ended: ${error.runtimeType}');
+    }
+  }
+
+  void _stillWanted() {
+    if (_cancelled) throw const JoinRefused('cancelled');
+  }
+
+  Future<Duration> _passed() async =>
+      (await _joining.now()).running - _began.running;
+
+  Future<void> _inTime() async {
+    final passed = await _passed();
+    _stillWanted();
+    if (passed >= approvalLasts) throw const JoinRefused('ended');
+  }
+
+  /// Asks again, for as long as the approval lasts, where the answer is an
+  /// error that passes.
+  Future<T> _asked<T>(Future<T> Function() ask) async {
     while (true) {
-      final now = await _joining.now();
-      var over = now.running - _began >= approvalLasts;
+      await _inTime();
       try {
-        if (await _kept()) return;
-        if (await _joining.relay.approval() == null) {
-          // The PC may have ended it once it had added the phone.
-          if (await _kept()) return;
-          over = true;
-        }
-      } on IOException catch (error) {
-        // A connection that drops for a moment ends nothing.
-        debugPrint('not asked: ${error.runtimeType}');
-      } on TimeoutException catch (error) {
-        debugPrint('not asked: ${error.runtimeType}');
+        return await ask();
+      } on Exception catch (error) {
+        if (!_passes(error)) rethrow;
+        debugPrint('not answered: ${error.runtimeType}');
       }
-      if (over) throw const JoinRefused('ended');
+      await Future<void>.delayed(_joining.pause);
+    }
+  }
+
+  /// The same bytes given again are taken as given once.
+  Future<void> _give(String part, Map<String, Object?> value) =>
+      _asked(() => _joining.relay.give(_approval, part, value));
+
+  /// Gives up only after an answer that came once the time was over, so a
+  /// phone that slept or lost its connection does not destroy the keys of
+  /// an approval that added it.
+  Future<void> _wait(Sponsor sponsor) async {
+    while (true) {
+      _stillWanted();
+      final late = await _passed() >= approvalLasts + joinGrace;
+      try {
+        if (await _kept(sponsor)) return;
+        final open = await _joining.relay.approval();
+        if (open == null || open['approval'] != _approval) {
+          // The PC may have ended it once it had added the phone.
+          if (await _kept(sponsor)) return;
+          throw const JoinRefused('ended');
+        }
+        if (late) throw const JoinRefused('ended');
+      } on Exception catch (error) {
+        if (!_passes(error)) rethrow;
+        debugPrint('not answered: ${error.runtimeType}');
+      }
       await Future<void>.delayed(_joining.pause);
     }
   }
@@ -194,8 +308,7 @@ class _Ask implements LinkAsk {
   /// Keeps the list once it adds this phone by the rules and by the PC
   /// that took part, in one turn, so that a sign-out meanwhile comes
   /// after it.
-  Future<bool> _kept() => inListTurn(() async {
-    final sponsor = _answer.sponsor;
+  Future<bool> _kept(Sponsor sponsor) => inListTurn(() async {
     final state = await _joining.relay.state();
     if (state?.listId != sponsor.list.id ||
         state!.sequence <= sponsor.list.sequence) {
@@ -207,8 +320,12 @@ class _Ask implements LinkAsk {
     );
     if (list.device(sponsor.own.id) == null) return false;
     list.joined(sponsor);
-    // A later join has made other keys than the ones that were added.
-    if (_turn != _joining._begun) throw const JoinRefused('ended');
+    // The list is kept only beside the keys it names.
+    final held = await _joining.keys.identity(_account);
+    if (!listEquals(held, sponsor.own.identityKey)) {
+      throw const JoinRefused('ended');
+    }
+    _stillWanted();
     await _joining.store.write((
       account: _account,
       own: sponsor.own.id,

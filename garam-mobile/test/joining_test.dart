@@ -98,6 +98,11 @@ class _Pc {
     list.take(await list.signAdd(newcomer, _moment(), by.approval));
   }
 
+  Future<void> showAgain() async {
+    showing = await _show(list, self, Kind.phone);
+    listedOffer = showing.own;
+  }
+
   /// Adds the phone whose offer and proof came.
   Future<void> allow(Signed offer, Hash proof) =>
       _add(showing, self, offer, proof);
@@ -140,6 +145,7 @@ class _Garam {
 
   final _Pc pc;
   bool open = true;
+  String account = _account;
   bool allows = true;
 
   /// Set, the addition is signed by another PC than the one that showed
@@ -149,10 +155,28 @@ class _Garam {
   /// The asks of where the list stands that get no answer.
   var drops = 0;
 
+  /// The answers with [status] that the requests starting so get first.
+  var fails = <String, int>{};
+  int status = 503;
+
+  /// What garam says the open approval is, and whether it has a list.
+  late String approval = pc.showing.next.approvalId.text;
+  Hash? listId;
+
+  /// Run as it is asked where the list stands.
+  void Function()? asking;
+  bool noList = false;
+
   /// Waited on before the entries are answered.
   Future<void>? gate;
   final parts = <String, Map<String, Object?>>{};
   final asked = <String>[];
+
+  /// Has the PC add the phone by the parts it gave.
+  Future<void> allowNow() => pc.allow(
+    Signed.of(parts['new-offer']!['document']),
+    Hash.read(parts['proof']!['value']),
+  );
 
   Future<(int, Map<String, Object?>)> call(
     String method,
@@ -165,18 +189,27 @@ class _Garam {
       drops--;
       throw const SocketException('dropped');
     }
+    for (final of in fails.keys) {
+      if ('$method ${uri.path}'.startsWith(of) && fails[of]! > 0) {
+        fails[of] = fails[of]! - 1;
+        return (status, <String, Object?>{});
+      }
+    }
     switch ((method, uri.path)) {
       case ('GET', '/v1/me/remote'):
+        asking?.call();
         return (
           200,
           <String, Object?>{
-            'account': _account,
+            'account': account,
             'session': 'session-1',
-            'list': {
-              'id': pc.list.id.text,
-              'hash': pc.list.newest.text,
-              'sequence': pc.list.sequence,
-            },
+            'list': noList
+                ? null
+                : {
+                    'id': (listId ?? pc.list.id).text,
+                    'hash': pc.list.newest.text,
+                    'sequence': pc.list.sequence,
+                  },
           },
         );
       case ('GET', '/v1/me/remote/approvals'):
@@ -184,7 +217,7 @@ class _Garam {
         return (
           200,
           <String, Object?>{
-            'approval': 'approval-1',
+            'approval': approval,
             'listedOffer': pc.listedOffer.json,
           },
         );
@@ -216,21 +249,36 @@ class _Garam {
 
 class _Keys implements JoiningKeys {
   final made = <String>[];
-  SoftwareKey identity = SoftwareKey();
+
+  /// Set, the keys are not destroyed.
+  bool stuck = false;
+
+  /// Run as the keys are made.
+  void Function()? making;
+  SoftwareKey? identityKey;
+  SoftwareKey get identityHeld => identityKey!;
   final destroyed = <String>[];
 
   @override
   Future<NewKeys> make(String account) async {
     made.add(account);
+    making?.call();
     return (
-      identity: identity = SoftwareKey(),
+      identity: identityKey = SoftwareKey(),
       approval: SoftwareKey().publicKey,
       receiving: newAgreementKey().publicKey,
     );
   }
 
   @override
-  Future<void> destroy(String account) async => destroyed.add(account);
+  Future<Uint8List?> identity(String account) async => identityKey?.publicKey;
+
+  @override
+  Future<void> destroy(String account) async {
+    if (stuck) throw StateError('no keystore');
+    destroyed.add(account);
+    identityKey = null;
+  }
 }
 
 class _Store implements ListStore {
@@ -270,6 +318,25 @@ void main() {
     pause: Duration.zero,
   );
 
+  Future<void> given() async {
+    while (garam.parts.length < 2) {
+      await pumpEventQueue();
+    }
+  }
+
+  Future<void> taking() async {
+    while (!garam.asked.any((one) => one.contains('/entries'))) {
+      await pumpEventQueue();
+    }
+  }
+
+  /// A new approval of a new list.
+  Future<void> next() async {
+    pc = await _Pc.start();
+    garam = _Garam(pc);
+    store.kept = null;
+  }
+
   setUp(() async {
     pc = await _Pc.start();
     garam = _Garam(pc);
@@ -294,19 +361,47 @@ void main() {
     expect(store.kept!.account, _account);
     expect(store.kept!.entries, hasLength(2));
     expect(pc.list.device(store.kept!.own)!.name, '휴대폰');
-    expect(keys.destroyed, isEmpty);
+    expect(keys.destroyed, [_account]);
   });
 
   test('a PC that never allows it ends the approval and the keys', () async {
     garam.allows = false;
     final ask = await joining().read(pc.showing.next.code);
+    final refused = expectLater(ask.connect(), throwsA(isA<JoinRefused>()));
+    while (garam.parts.length < 2) {
+      await pumpEventQueue();
+    }
+    running = approvalLasts + joinGrace;
+    await refused;
+
+    expect(store.kept, isNull);
+    expect(keys.destroyed, [_account, _account]);
+    expect(garam.open, isFalse);
+  });
+
+  test('a confirm that comes too late deletes and makes nothing', () async {
+    store.kept = _keptOf(pc);
+    final ask = await joining().read(pc.showing.next.code);
     running = approvalLasts;
 
     await expectLater(ask.connect(), throwsA(isA<JoinRefused>()));
 
-    expect(store.kept, isNull);
-    expect(keys.destroyed, [_account]);
+    expect(keys.destroyed, isEmpty);
+    expect(keys.made, isEmpty);
+    expect(store.kept, isNotNull);
+    expect(garam.parts, isEmpty);
     expect(garam.open, isFalse);
+  });
+
+  test('a time that ends as the account is asked deletes nothing', () async {
+    store.kept = _keptOf(pc);
+    final ask = await joining().read(pc.showing.next.code);
+    garam.asking = () => running = approvalLasts;
+
+    await expectLater(ask.connect(), throwsA(isA<JoinRefused>()));
+
+    expect(keys.destroyed, isEmpty);
+    expect(store.kept, isNotNull);
   });
 
   test('a code of another approval is refused', () async {
@@ -317,19 +412,48 @@ void main() {
       throwsA(isA<Refusal>()),
     );
 
-    expect(keys.destroyed, [_account]);
+    expect(keys.destroyed, isEmpty);
     expect(garam.parts, isEmpty);
   });
 
-  test('a phone in a list makes no new keys', () async {
+  test('reading a code deletes and makes nothing', () async {
     store.kept = _keptOf(pc);
 
-    await expectLater(
-      joining().read(pc.showing.next.code),
-      throwsA(isA<JoinRefused>()),
+    final ask = await joining().read(pc.showing.next.code);
+
+    expect(ask.erasesOther, isFalse);
+    expect(keys.made, isEmpty);
+    expect(keys.destroyed, isEmpty);
+    expect(store.kept, isNotNull);
+  });
+
+  test('another account is told of, and its keys go first', () async {
+    final old = _keptOf(pc);
+    store.kept = (
+      account: 'grn:example/iam/user/1',
+      own: old.own,
+      entries: old.entries,
+      leavings: old.leavings,
+      forked: false,
     );
+    final ask = await joining().read(pc.showing.next.code);
+    expect(ask.erasesOther, isTrue);
+
+    await ask.connect();
+
+    expect(keys.destroyed, [_account]);
+    expect(store.kept!.account, _account);
+  });
+
+  test('keys that cannot be destroyed make no approval', () async {
+    store.kept = _keptOf(pc);
+    final ask = await joining().read(pc.showing.next.code);
+    keys.stuck = true;
+
+    await expectLater(ask.connect(), throwsStateError);
 
     expect(keys.made, isEmpty);
+    expect(garam.parts, isEmpty);
   });
 
   test('a list begun anew is joined in the old one\'s place', () async {
@@ -342,13 +466,13 @@ void main() {
 
   test('an addition by another PC than the scanned one is refused', () async {
     final other = await pc.withAnother();
-    garam.instead = (offer) => pc.addBy(other, offer, keys.identity);
+    garam.instead = (offer) => pc.addBy(other, offer, keys.identityHeld);
     final ask = await joining().read(pc.showing.next.code);
 
     await expectLater(ask.connect(), throwsA(Refusal.approvalList));
 
     expect(store.kept, isNull);
-    expect(keys.destroyed, [_account]);
+    expect(keys.destroyed, [_account, _account]);
   });
 
   test('a connection that drops while waiting ends nothing', () async {
@@ -361,15 +485,260 @@ void main() {
   });
 
   test('an earlier join that fails leaves the later one\'s keys', () async {
+    garam.allows = false;
     final one = joining();
     final first = await one.read(pc.showing.next.code);
-    await one.read(pc.showing.next.code);
-    garam.allows = false;
-    running = approvalLasts;
+    final second = await one.read(pc.showing.next.code);
+    final firstFails = expectLater(first.connect(), throwsA(anything));
+    while (garam.parts.length < 2) {
+      await pumpEventQueue();
+    }
+    final secondFails = expectLater(second.connect(), throwsA(anything));
+    while (keys.made.length < 2) {
+      await pumpEventQueue();
+    }
+    running = approvalLasts + joinGrace;
+    await Future.wait([firstFails, secondFails]);
 
-    await expectLater(first.connect(), throwsA(isA<JoinRefused>()));
+    // Before each was made, and once for the later one that failed.
+    expect(keys.destroyed, hasLength(3));
+  });
+
+  for (final (name, say) in <(String, void Function(_Garam))>[
+    ('another list', (garam) => garam.listId = Hash.random()),
+    ('no list', (garam) => garam.noList = true),
+  ]) {
+    test(
+      'a phone in the list keeps its keys though garam says $name',
+      () async {
+        await (await joining().read(pc.showing.next.code)).connect();
+        final kept = store.kept;
+        await pc.showAgain();
+        garam
+          ..approval = pc.showing.next.approvalId.text
+          ..open = true;
+        say(garam);
+        keys.destroyed.clear();
+
+        await expectLater(
+          joining().read(pc.showing.next.code),
+          throwsA(isA<JoinRefused>()),
+        );
+
+        expect(keys.destroyed, isEmpty);
+        expect(keys.identityKey, isNotNull);
+        expect(store.kept, kept);
+      },
+    );
+  }
+
+  test('a list joined after the code was read keeps its keys', () async {
+    final one = joining();
+    final first = await one.read(pc.showing.next.code);
+    final second = await one.read(pc.showing.next.code);
+    await first.connect();
+    keys.destroyed.clear();
+
+    await expectLater(second.connect(), throwsA(isA<JoinRefused>()));
 
     expect(keys.destroyed, isEmpty);
+    expect(store.kept, isNotNull);
+  });
+
+  test('a phone that was taken off its list joins it again', () async {
+    store.kept = _keptOf(pc);
+
+    await (await joining().read(pc.showing.next.code)).connect();
+
+    expect(pc.list.device(store.kept!.own), isNotNull);
+  });
+
+  test('another approval than the code names is over', () async {
+    garam.approval = RandomId.random().text;
+
+    await expectLater(
+      joining().read(pc.showing.next.code),
+      throwsA(isA<JoinRefused>()),
+    );
+  });
+
+  test('an approval that changes while waited for is over', () async {
+    garam.allows = false;
+    final ask = await joining().read(pc.showing.next.code);
+    final refused = expectLater(ask.connect(), throwsA(isA<JoinRefused>()));
+    await given();
+    garam.approval = RandomId.random().text;
+
+    await refused;
+
+    expect(keys.identityKey, isNull);
+  });
+
+  test('an approval that allows at the last is waited for', () async {
+    garam.allows = false;
+    final ask = await joining().read(pc.showing.next.code);
+    final connecting = ask.connect();
+    await given();
+    running = approvalLasts + joinGrace - const Duration(seconds: 1);
+    await pumpEventQueue();
+    await garam.allowNow();
+
+    await connecting;
+
+    expect(store.kept, isNotNull);
+  });
+
+  test('a phone that slept gives up only after an answer', () async {
+    garam.allows = false;
+    final ask = await joining().read(pc.showing.next.code);
+    final connecting = ask.connect();
+    await given();
+    garam.drops = 3;
+    await garam.allowNow();
+    running = const Duration(hours: 1);
+
+    await connecting;
+
+    expect(garam.drops, 0);
+    expect(store.kept, isNotNull);
+    expect(keys.identityKey, isNotNull);
+  });
+
+  test('server errors that pass are asked again', () async {
+    for (final status in [503, 429]) {
+      final ask = await joining().read(pc.showing.next.code);
+      garam
+        ..status = status
+        ..fails = {
+          'GET /v1/me/remote': 1,
+          'PUT /v1/me/remote/approvals': 2,
+          'GET /v1/me/remote/lists': 2,
+        };
+
+      await ask.connect();
+
+      expect(garam.fails.values, everyElement(0));
+      expect(store.kept, isNotNull);
+      await next();
+    }
+  });
+
+  test('a server error that stays ends at the time of the approval', () async {
+    final ask = await joining().read(pc.showing.next.code);
+    garam.fails = {'PUT /v1/me/remote/approvals': 1000000};
+    final refused = expectLater(ask.connect(), throwsA(isA<JoinRefused>()));
+    await pumpEventQueue();
+    running = approvalLasts;
+
+    await refused;
+
+    expect(keys.identityKey, isNull);
+    expect(garam.open, isFalse);
+  });
+
+  test('a part garam refuses is not given again', () async {
+    final ask = await joining().read(pc.showing.next.code);
+    garam
+      ..status = 409
+      ..fails = {'PUT /v1/me/remote/approvals': 2};
+
+    await expectLater(ask.connect(), throwsA(isA<RelayRefused>()));
+
+    expect(garam.fails.values, [1]);
+  });
+
+  test('an offer is not given once the time is over', () async {
+    final ask = await joining().read(pc.showing.next.code);
+    keys.making = () => running = approvalLasts;
+
+    await expectLater(ask.connect(), throwsA(isA<JoinRefused>()));
+
+    expect(garam.parts, isEmpty);
+  });
+
+  test('no list is kept once its keys are gone', () async {
+    final open = Completer<void>();
+    garam.gate = open.future;
+    final ask = await joining().read(pc.showing.next.code);
+    final refused = expectLater(ask.connect(), throwsA(isA<JoinRefused>()));
+    await taking();
+    keys.identityKey = null;
+    open.complete();
+
+    await refused;
+
+    expect(store.kept, isNull);
+  });
+
+  test('keys that stay after a failure still end the approval', () async {
+    garam.allows = false;
+    final ask = await joining().read(pc.showing.next.code);
+    final refused = expectLater(ask.connect(), throwsA(anything));
+    await given();
+    keys.stuck = true;
+    running = approvalLasts + joinGrace;
+
+    await refused;
+
+    expect(garam.open, isFalse);
+  });
+
+  test('turning back ends the approval and the keys', () async {
+    garam.allows = false;
+    final ask = await joining().read(pc.showing.next.code);
+    final refused = expectLater(ask.connect(), throwsA(isA<JoinRefused>()));
+    await given();
+
+    await ask.cancel();
+    await refused;
+
+    expect(keys.identityKey, isNull);
+    expect(garam.open, isFalse);
+    expect(store.kept, isNull);
+  });
+
+  test('turning back while the list is taken keeps none of it', () async {
+    final open = Completer<void>();
+    garam.gate = open.future;
+    final ask = await joining().read(pc.showing.next.code);
+    final refused = expectLater(ask.connect(), throwsA(isA<JoinRefused>()));
+    await taking();
+    await ask.cancel();
+    open.complete();
+
+    await refused;
+
+    expect(store.kept, isNull);
+  });
+
+  test('turning back before connecting ends the approval alone', () async {
+    store.kept = _keptOf(pc);
+    final ask = await joining().read(pc.showing.next.code);
+
+    await ask.cancel();
+
+    expect(garam.open, isFalse);
+    expect(keys.made, isEmpty);
+    expect(store.kept, isNotNull);
+  });
+
+  test('turning back once connected changes nothing', () async {
+    final ask = await joining().read(pc.showing.next.code);
+    await ask.connect();
+    garam.open = true;
+
+    await ask.cancel();
+
+    expect(garam.open, isTrue);
+    expect(keys.identityKey, isNotNull);
+  });
+
+  test('connecting twice runs once', () async {
+    final ask = await joining().read(pc.showing.next.code);
+
+    await Future.wait([ask.connect(), ask.connect()]);
+
+    expect(keys.made, hasLength(1));
   });
 
   test('a sign-out while the list is taken leaves nothing', () async {
@@ -387,5 +756,15 @@ void main() {
     await Future.wait([connecting, forgetting]);
 
     expect(store.kept, isNull);
+  });
+
+  test('a code read before another signed in is not connected', () async {
+    final ask = await joining().read(pc.showing.next.code);
+    garam.account = 'grn:example/iam/user/1';
+
+    await expectLater(ask.connect(), throwsA(isA<JoinRefused>()));
+
+    expect(keys.made, isEmpty);
+    expect(keys.destroyed, isEmpty);
   });
 }

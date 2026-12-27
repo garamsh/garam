@@ -61,6 +61,27 @@ void main() {
     }
   });
 
+  group('the PC a code names', () {
+    for (final one in casesOf(file['qr'])) {
+      // The codes that a listed device shows.
+      if (one['byNew'] == true || one['refused'] != null) continue;
+      final offered = casesOf(file['offers']).firstWhere(
+        (offer) => offer['by'] == 'listed' && offer['refused'] == null,
+      );
+      test(one['name'], () {
+        final text = one['text']! as String;
+        final shown = Signed.of(one['shown']);
+        final kind = Kind(offered['kind']! as String);
+        ({RandomId approval, Device device, ListPlace list}) name(
+          Signed offer,
+        ) => shownBy(text, offer, account: account, own: kind);
+
+        expect(name(shown).device.kind, isNot(Kind.browser));
+        expect(() => name(Signed.of(one['scanning'])), throwsA(Refusal.offer));
+      });
+    }
+  });
+
   group('a number that is typed', () {
     for (final one in casesOf(file['typed'])) {
       test(one['name'], () async {

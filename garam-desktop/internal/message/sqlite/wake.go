@@ -332,6 +332,23 @@ func (r *Repository) ClaimLimited(ctx context.Context, now time.Time) (all []mes
 	return all, rows.Err()
 }
 
+// ClaimUntold implements message.Repository.
+func (r *Repository) ClaimUntold(ctx context.Context) (all []message.Unwoken, err error) {
+	rows, err := r.db.QueryContext(ctx, "DELETE FROM untold_mail RETURNING bot, sender")
+	if err != nil {
+		return nil, errorx.Wrap(err, "read what the owner is to be told of")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var u message.Unwoken
+		if err := rows.Scan(&u.Bot, &u.Sender); err != nil {
+			return nil, errorx.Wrap(err, "read what the owner is to be told of")
+		}
+		all = append(all, u)
+	}
+	return all, rows.Err()
+}
+
 // WakeFailures implements message.Repository. The row ends with a wake
 // that ran to its end, or with an answer to the owner's own words.
 func (r *Repository) WakeFailures(ctx context.Context, bot string) (int, time.Time, error) {
@@ -395,6 +412,7 @@ func (r *Repository) ForgetWakes(ctx context.Context, bot string) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
 		for _, change := range []string{
 			"DELETE FROM wake_off WHERE bot = ?",
+			"DELETE FROM untold_mail WHERE bot = ?",
 			"DELETE FROM wake_limited WHERE bot = ?",
 			"DELETE FROM wake_events WHERE bot = ?",
 			"DELETE FROM wakes_made WHERE bot = ?",

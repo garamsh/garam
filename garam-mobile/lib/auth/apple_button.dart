@@ -7,12 +7,20 @@ import '../design/provider_colours.dart';
 /// Apple's own Sign in with Apple button (AppleSignIn.swift), drawn and
 /// named for a screen reader by the system. iPhone only.
 class AppleButton extends StatelessWidget {
-  const AppleButton({super.key, required this.onPressed, this.busy = false});
+  const AppleButton({
+    super.key,
+    required this.onPressed,
+    this.busy = false,
+    this.continues = false,
+  });
 
   static const viewType = 'sh.garam.mobile/apple-button';
 
   final VoidCallback onPressed;
   final bool busy;
+
+  /// Says "Continue with Apple", where the press may make an account.
+  final bool continues;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +38,7 @@ class AppleButton extends StatelessWidget {
             viewType: viewType,
             creationParams: <String, Object>{
               'radius': ButtonMeasures.tallRadius,
+              'continues': continues,
               if (brightness == Brightness.light)
                 'edge': ProviderColours.edgeBeside(brightness).toARGB32(),
             },

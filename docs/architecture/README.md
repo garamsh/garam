@@ -3322,7 +3322,8 @@ ADRs:
   — the phone app signs and seals with BoringSSL, which one file of
   `garam-mobile/remote/` calls; of HPKE we write only the order of its
   steps, until the binding has it; a private key is used through a port
-  that does not give it; accepted, built in part
+  that does not give it; superseded in part by 0468; accepted, built in
+  part
 - [0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)
   — a way to sign in is added to an account, and taken off, by a person
   who just signed in to it and just proved the way; an address in common
@@ -3354,4 +3355,9 @@ ADRs:
 - [0468](./adr/0468-a-browsers-receiving-key-is-p-256-since-webkit-does-not-keep-an-x25519-key-that-cannot-be-exported.md)
   — suite 2's agreement is DHKEM(P-256), since WebKit and Safari lose an
   X25519 key that cannot be exported; a host's key document holds one
-  key of each suite; supersedes 0457 in part; accepted
+  key of each suite; supersedes 0457 and 0461 in part; accepted
+- [0469](./adr/0469-a-bots-conversation-and-its-commands-are-limited-apart-each-command-in-a-group-of-its-own-that-is-ended-first.md)
+  — on a PC, a bot's conversation and each command of its engine have
+  limits of their own on memory and CPU, held by the user manager; a new
+  command waits for room, and short of memory a command is ended first;
+  accepted, not built

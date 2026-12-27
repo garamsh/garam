@@ -9,10 +9,11 @@ import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../host/bot_look.dart';
 import '../l10n/app_localizations.dart';
-import 'age_screen.dart';
 import 'apple_button.dart';
 import 'password_screen.dart';
+import 'provider_ways.dart';
 import 'refusal_words.dart';
+import 'register_screen.dart';
 import 'session_port.dart';
 import 'wordmark.dart';
 
@@ -43,7 +44,7 @@ class _StartScreenState extends State<StartScreen> {
     ),
   ];
 
-  Set<SignInWith>? _offers;
+  Offers? _offers;
   var _unreached = false;
   var _busy = false;
   SignInRefusal? _refused;
@@ -70,19 +71,7 @@ class _StartScreenState extends State<StartScreen> {
       _busy = true;
       _refused = null;
     });
-    SignInRefusal? refused;
-    try {
-      final unmade = await widget.session.signInWith(way);
-      if (unmade != null && mounted) {
-        refused = await Navigator.of(context).push(
-          MaterialPageRoute<SignInRefusal>(
-            builder: (_) => AgeScreen(session: widget.session, account: unmade),
-          ),
-        );
-      }
-    } on SignInRefused catch (refusal) {
-      refused = refusal.why;
-    }
+    final refused = await signInWithProvider(context, widget.session, way);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -95,8 +84,23 @@ class _StartScreenState extends State<StartScreen> {
     unawaited(
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => PasswordScreen(session: widget.session),
+          builder: (_) =>
+              PasswordScreen(session: widget.session, onRegister: _register),
         ),
+      ),
+    );
+  }
+
+  /// The password screen gives way to it, so back is the first screen.
+  void _register() {
+    setState(() => _refused = null);
+    unawaited(
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              RegisterScreen(session: widget.session, offers: _offers!),
+        ),
+        (route) => route.isFirst,
       ),
     );
   }
@@ -166,7 +170,7 @@ class _StartScreenState extends State<StartScreen> {
 
   Widget _start(BuildContext context) {
     final offers = _offers;
-    final apple = offers?.contains(SignInWith.apple) ?? false;
+    final apple = offers?.ways.contains(SignInWith.apple) ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -190,7 +194,7 @@ class _StartScreenState extends State<StartScreen> {
             spacing: apple
                 ? StartMeasures.appleButtonGap
                 : StartMeasures.buttonGap,
-            children: _ways(context, offers, apple: apple),
+            children: _ways(context, offers.ways, apple: apple),
           ),
       ],
     );
@@ -203,7 +207,7 @@ class _StartScreenState extends State<StartScreen> {
   }) {
     final words = Words.of(context);
     final palette = paletteOf(context);
-    final google = ProviderColours.google(Theme.of(context).brightness);
+    final edge = ProviderColours.edgeBeside(Theme.of(context).brightness);
     final height = apple
         ? StartMeasures.appleButtonHeight
         : ButtonMeasures.tallHeight;
@@ -223,19 +227,9 @@ class _StartScreenState extends State<StartScreen> {
       if (apple)
         AppleButton(busy: _busy, onPressed: () => _signIn(SignInWith.apple)),
       if (offers.contains(SignInWith.google))
-        WideButton(
+        GoogleButton(
           label: words.signInGoogle,
-          height: height,
-          text: apple ? StartMeasures.appleRowGoogle : ButtonMeasures.label,
-          leading: Image.asset(
-            'assets/sign-in/google-g.png',
-            width: StartMeasures.providerIcon,
-            height: StartMeasures.providerIcon,
-            excludeFromSemantics: true,
-          ),
-          fill: google.fill,
-          ink: google.label,
-          edge: google.edge,
+          beside: apple,
           busy: _busy,
           onPressed: () => _signIn(SignInWith.google),
         ),
@@ -243,9 +237,14 @@ class _StartScreenState extends State<StartScreen> {
         label: words.signInPassword,
         height: height,
         text: apple ? StartMeasures.appleRowLabel : ButtonMeasures.label,
-        edge: offers.isEmpty ? null : google.edge,
+        edge: offers.isEmpty ? null : edge,
         busy: _busy,
         onPressed: _password,
+      ),
+      _textButton(
+        words.createAccount,
+        StartMeasures.create.style(palette.foreground),
+        _register,
       ),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -282,6 +281,21 @@ class _StartScreenState extends State<StartScreen> {
                 ),
               ),
             ),
+          ),
+        ),
+      );
+
+  Widget _textButton(String label, TextStyle style, VoidCallback onPressed) =>
+      Semantics(
+        container: true,
+        button: true,
+        child: InkWell(
+          onTap: onPressed,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: StartMeasures.legalHeight,
+            ),
+            child: Center(heightFactor: 1, child: Text(label, style: style)),
           ),
         ),
       );

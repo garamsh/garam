@@ -4,13 +4,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../design/back_arrow.dart';
-import '../design/icons.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../l10n/app_localizations.dart';
+import 'form_page.dart';
+import 'lock_gate.dart';
 import 'refusal_words.dart';
 import 'session_port.dart';
+import 'tick_row.dart';
 
 /// The confirmation of age before a provider's sign-in makes an account.
 /// What the provider gave lives as long as this screen: leaving it or the
@@ -97,196 +99,123 @@ class _AgeScreenState extends State<AgeScreen> {
       color: palette.foreground,
       decoration: TextDecoration.underline,
     );
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(
-              height: ChatHeaderMeasures.minHeight,
-              child: Padding(
-                padding: EdgeInsets.only(left: ChatHeaderMeasures.start),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: BackArrow(),
+    return Concealed(
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(
+                height: ChatHeaderMeasures.minHeight,
+                child: Padding(
+                  padding: EdgeInsets.only(left: ChatHeaderMeasures.start),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: BackArrow(),
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  FormMeasures.side,
-                  FormMeasures.top,
-                  FormMeasures.side,
-                  FormMeasures.side,
-                ),
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      words.createAccount,
-                      style: FormMeasures.title.style(palette.foreground),
-                    ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    FormMeasures.side,
+                    FormMeasures.top,
+                    FormMeasures.side,
+                    FormMeasures.side,
                   ),
-                  if (widget.account.name case final name?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AgeMeasures.nameTop),
-                      child: Text(
-                        words.accountName(name),
-                        style: AgeMeasures.name.style(palette.mutedForeground),
-                      ),
-                    ),
-                  const SizedBox(height: AgeMeasures.boxTop),
-                  _age(context),
-                  if (_missed && !_confirmed)
+                  children: [
                     Semantics(
-                      liveRegion: true,
+                      header: true,
                       child: Text(
-                        words.ageRefused,
-                        style: AgeMeasures.error.style(palette.danger),
+                        words.createAccount,
+                        style: FormMeasures.title.style(palette.foreground),
                       ),
                     ),
-                  if (_refused case final why?)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        top: FormMeasures.refusalTop,
+                    if (widget.account.name case final name?)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          top: AgeMeasures.nameTop,
+                        ),
+                        child: Text(
+                          words.accountName(name),
+                          style: AgeMeasures.name.style(
+                            palette.mutedForeground,
+                          ),
+                        ),
                       ),
-                      child: Semantics(
+                    const SizedBox(height: AgeMeasures.boxTop),
+                    TickRow(
+                      checked: _confirmed,
+                      missed: _missed,
+                      onChanged: _busy
+                          ? null
+                          : (value) => setState(() => _confirmed = value),
+                      words: TextSpan(text: words.ageLabel),
+                      label: words.ageLabel,
+                    ),
+                    if (_missed && !_confirmed)
+                      Semantics(
                         liveRegion: true,
                         child: Text(
-                          refusalWords(words, why),
-                          style: FormMeasures.refusal.style(palette.danger),
+                          words.ageRefused,
+                          style: AgeMeasures.error.style(palette.danger),
                         ),
                       ),
-                    ),
-                  const SizedBox(height: AgeMeasures.buttonTop),
-                  WideButton(
-                    label: words.createAccount,
-                    primary: true,
-                    busy: _busy,
-                    onPressed: _create,
-                  ),
-                  const SizedBox(height: AgeMeasures.consentTop),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: words.consentBefore),
-                        TextSpan(
-                          text: words.terms,
-                          style: link,
-                          recognizer: _terms,
+                    if (_refused case final why?)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          top: FormMeasures.refusalTop,
                         ),
-                        TextSpan(text: words.consentBetween),
-                        TextSpan(
-                          text: words.privacyPolicy,
-                          style: link,
-                          recognizer: _privacy,
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            refusalWords(words, why),
+                            style: FormMeasures.refusal.style(palette.danger),
+                          ),
                         ),
-                        TextSpan(text: words.consentAfter),
-                      ],
+                      ),
+                    const SizedBox(height: AgeMeasures.buttonTop),
+                    WideButton(
+                      label: words.createAccount,
+                      primary: true,
+                      busy: _busy,
+                      onPressed: _create,
                     ),
-                    textAlign: TextAlign.center,
-                    style: consent,
-                  ),
-                  const SizedBox(height: AgeMeasures.againTop),
-                  _again(context),
-                ],
+                    const SizedBox(height: AgeMeasures.consentTop),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: words.consentBefore),
+                          TextSpan(
+                            text: words.terms,
+                            style: link,
+                            recognizer: _terms,
+                          ),
+                          TextSpan(text: words.consentBetween),
+                          TextSpan(
+                            text: words.privacyPolicy,
+                            style: link,
+                            recognizer: _privacy,
+                          ),
+                          TextSpan(text: words.consentAfter),
+                        ],
+                      ),
+                      textAlign: TextAlign.center,
+                      style: consent,
+                    ),
+                    const SizedBox(height: AgeMeasures.againTop),
+                    FormAside(
+                      question: words.haveAccount,
+                      answer: words.signIn,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _age(BuildContext context) {
-    final palette = paletteOf(context);
-    return MergeSemantics(
-      child: Semantics(
-        checked: _confirmed,
-        child: InkWell(
-          onTap: () => setState(() => _confirmed = !_confirmed),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AgeMeasures.rowHeight),
-            child: Row(
-              spacing: AgeMeasures.boxGap,
-              children: [
-                Container(
-                  width: AgeMeasures.box,
-                  height: AgeMeasures.box,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: _confirmed ? palette.primary : null,
-                    borderRadius: BorderRadius.circular(AgeMeasures.boxRadius),
-                    border: Border.all(
-                      width: AgeMeasures.boxEdge,
-                      color: _confirmed
-                          ? palette.primary
-                          : _missed
-                          ? palette.danger
-                          : palette.input,
-                    ),
-                  ),
-                  child: _confirmed
-                      ? Line(
-                          LineIcon.check,
-                          size: AgeMeasures.tick,
-                          color: palette.primaryForeground,
-                        )
-                      : null,
-                ),
-                Expanded(
-                  child: Text(
-                    Words.of(context).ageLabel,
-                    style: AgeMeasures.age.style(palette.foreground),
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _again(BuildContext context) {
-    final words = Words.of(context);
-    final palette = paletteOf(context);
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AgeMeasures.againGap,
-      children: [
-        Text(
-          words.haveAccount,
-          style: AgeMeasures.again.style(palette.mutedForeground),
-        ),
-        Semantics(
-          container: true,
-          link: true,
-          child: InkWell(
-            onTap: () => Navigator.of(context).pop(),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: StartMeasures.legalHeight,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AgeMeasures.linkSide,
-                ),
-                child: Center(
-                  widthFactor: 1,
-                  heightFactor: 1,
-                  child: Text(
-                    words.signIn,
-                    style: AgeMeasures.againLink.style(palette.foreground),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

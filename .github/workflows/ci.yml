@@ -22,11 +22,16 @@ name: ci
 # verified the same way. A pull request into any other branch starts
 # nothing.
 #
-# A draft is not checked: `changes` is skipped and the jobs that need it
-# with it, so `ci-ok` runs alone and fails on a skip nothing allows,
-# never passing a head that nothing read. `ready_for_review` starts the
-# run of the same head, and `converted_to_draft` cancels the one in
-# progress.
+# A draft is not checked: every job is skipped, `ci-ok` too, so a draft
+# shows neither a failure nor a pass. `ready_for_review` starts the run
+# of the same head, and `converted_to_draft` cancels the one in
+# progress. GitHub counts a skipped required check as passed, and a job
+# that needs others reports nothing until they end, so the skipped gate
+# of a draft must not carry the required name. GitHub leaves a skipped
+# job's name unevaluated where the expression reads a context, so a
+# draft's gate reads as the expression itself and no check named `ci-ok`
+# is on a head until a run has read it. It evaluates a constant one
+# (`${{ 'ci-ok' }}`), which is why the name reads the context.
 on:
   pull_request:
     branches: [main, dev, "goal/**"]
@@ -176,7 +181,8 @@ jobs:
   # would have it wait for a runner first, and the run that replaces
   # this one waits for that.
   ci-ok:
-    if: ${{ !cancelled() }}
+    name: ${{ github.event.pull_request.draft && 'draft, not checked (ci-ok)' || 'ci-ok' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     needs: [changes, ci, packages]
     runs-on: ubuntu-24.04
     steps:

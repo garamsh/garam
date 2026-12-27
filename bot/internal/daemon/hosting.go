@@ -32,9 +32,9 @@ import (
 // HostingAudience is the audience a place credential names for interface 9's server.
 const HostingAudience = "garam-hosting"
 
-// The limit of each host instance (LIMIT-1): its burst, and the time it takes to give back one call.
-// It leaves room for the 30-second reports of some 60 Bots, and beside them for a report of steps every
-// 2 seconds of 8 tasks that run at once (STEPS-1).
+// The limit of a host instance (LIMIT-1): a burst, and the time it takes to give back one call. Each
+// Bot assigned to the instance has one of its own, so the instance's room grows with its Bots, and the
+// instance's requests about no assigned Bot share one more.
 const (
 	HostingBurst = 60
 	HostingEvery = 200 * time.Millisecond
@@ -188,9 +188,9 @@ func (s *hostingServer) authenticated(next func(http.ResponseWriter, *http.Reque
 			challenge(w, hosting.CodeInvalidCredential, "the place's credential does not hold")
 			return
 		}
-		if !s.auth.limiter(subject).AllowN(s.now(), 1) {
+		if !s.auth.limiter(s.limitKey(subject, r.PathValue("name"))).AllowN(s.now(), 1) {
 			w.Header().Set(hosting.HeaderRetryAfter, "1")
-			refuseHost(w, http.StatusTooManyRequests, hosting.CodeTemporarilyUnavailable, "the instance's request limit")
+			refuseHost(w, http.StatusTooManyRequests, hosting.CodeTemporarilyUnavailable, "the request limit")
 			return
 		}
 		instance = subject
@@ -214,6 +214,19 @@ func (s *hostingServer) authenticated(next func(http.ResponseWriter, *http.Reque
 		}
 		next(w, r, session)
 	}
+}
+
+// limitKey names the limit a request about the Bot name takes from: the Bot's own where it is assigned
+// to the instance, and otherwise the instance's, so a made-up name makes no limit.
+func (s *hostingServer) limitKey(subject, name string) string {
+	if name == "" {
+		return subject
+	}
+	session, err := s.places.Resolve(subject)
+	if err != nil || !assignedTo(session, name) {
+		return subject
+	}
+	return subject + "/" + name
 }
 
 // assignment answers at once where the cursor asked after is not the current one, and otherwise holds

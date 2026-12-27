@@ -271,6 +271,36 @@ export function RuleList({
     read.reload();
   }
 
+  const pager = (
+    <div className="ml-auto flex items-center gap-1 self-end text-sm text-muted-foreground">
+      <span>
+        {t("rules.range", {
+          from: String(shown.length === 0 ? 0 : at * PAGE + 1),
+          to: String(at * PAGE + rows.length),
+          total: String(shown.length),
+        })}
+      </span>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("rules.previous")}
+        disabled={at === 0}
+        onClick={() => setPage(at - 1)}
+      >
+        <ChevronLeftIcon />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("rules.next")}
+        disabled={at >= pages - 1}
+        onClick={() => setPage(at + 1)}
+      >
+        <ChevronRightIcon />
+      </Button>
+    </div>
+  );
+
   const head = (column: Column, label: Word, className?: string) => {
     const Icon =
       sort.by !== column
@@ -278,36 +308,6 @@ export function RuleList({
         : sort.down
           ? ChevronDownIcon
           : ChevronUpIcon;
-    const pager = (
-      <div className="ml-auto flex items-center gap-1 self-end text-sm text-muted-foreground">
-        <span>
-          {t("rules.range", {
-            from: String(shown.length === 0 ? 0 : at * PAGE + 1),
-            to: String(at * PAGE + rows.length),
-            total: String(shown.length),
-          })}
-        </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t("rules.previous")}
-          disabled={at === 0}
-          onClick={() => setPage(at - 1)}
-        >
-          <ChevronLeftIcon />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t("rules.next")}
-          disabled={at >= pages - 1}
-          onClick={() => setPage(at + 1)}
-        >
-          <ChevronRightIcon />
-        </Button>
-      </div>
-    );
-
     return (
       <th
         className={cn("px-3 text-left font-normal", className)}

@@ -1,4 +1,4 @@
-.PHONY: packages test-package-arch local-images lint lint-changed lint-packages format format-fix test test-privileged test-privileged-container test-podworkspace test-containerworkspace test-claude-code test-acp-engines test-login-engine build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
+.PHONY: local-images lint lint-changed lint-packages format format-fix test test-privileged test-privileged-container test-podworkspace test-containerworkspace test-claude-code test-acp-engines test-login-engine build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
 
 # The toolchain floor every go command below runs under: `go install tool@version`
 # and `go run tool@version` take the toolchain from the tool's own `go.mod` rather
@@ -664,40 +664,6 @@ generate:
 
 hooks:
 	@lefthook install
-
-# The .deb, .rpm and Arch package of `garam-bot daemon` (packaging/nfpm.yaml),
-# built into dist/packages/ and uploaded nowhere
-# (docs/operations/daemon-linux.md). The version counts the commits behind HEAD,
-# so a later build upgrades an earlier one. The PM moves the nfpm pin and the
-# test image's digest; nothing proposes their bumps.
-PACKAGE_VERSION ?= 0.0.0+$(shell git rev-list --count HEAD).$(shell git rev-parse --short=12 HEAD)
-PACKAGE_DIR = dist/packages
-NFPM = go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
-
-packages:
-	rm -rf $(PACKAGE_DIR)
-	mkdir -p $(PACKAGE_DIR)
-	CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags="-s -w -X main.version=$(PACKAGE_VERSION)" -o $(PACKAGE_DIR)/garam-bot ./cmd/garam-bot
-	CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags="-s -w" -o $(PACKAGE_DIR)/claude-adapter ./cmd/claude-adapter
-	CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags="-s -w" -o $(PACKAGE_DIR)/acp-adapter ./cmd/acp-adapter
-	@arch=$$(go env GOARCH) && for format in deb rpm archlinux; do \
-		VERSION='$(PACKAGE_VERSION)' ARCH=$$arch $(NFPM) package --config packaging/nfpm.yaml --packager $$format --target $(PACKAGE_DIR)/ || exit $$?; \
-	done
-	@ls -l $(PACKAGE_DIR)/*.deb $(PACKAGE_DIR)/*.rpm $(PACKAGE_DIR)/*.pkg.tar.zst
-
-# Installs the Arch package in an unprivileged container that runs no systemd and
-# runs packaging/test/install-arch.sh there. A privileged Arch container, or
-# systemd inside one, crashed this host (sauce, 2026-12-08), and neither is
-# needed to install with pacman and read the files, that no account is made
-# and the user unit. It is not part of `make ci`: it pulls an image and its
-# packages.
-ARCH_TEST_IMAGE = archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
-
-test-package-arch: packages
-	@package=$$(cd $(PACKAGE_DIR) && ls *.pkg.tar.zst); \
-	docker run --rm \
-		-v '$(CURDIR)/$(PACKAGE_DIR):/packages:ro' -v '$(CURDIR)/packaging/test:/test:ro' \
-		$(ARCH_TEST_IMAGE) /test/install-arch.sh "/packages/$$package"
 
 # Builds the images on this machine's engine (build-images) and prints the line
 # of /etc/garam-bot/daemon.env that names them. Both are named by digest, as

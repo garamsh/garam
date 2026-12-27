@@ -1747,7 +1747,7 @@ ADRs:
   and AppImage, no updater of its own, its artifact list superseded by
   0216; its packages' dependency on the
   daemon's and the connector's superseded by 0212; accepted, partly
-  built (#2128)
+  built (#2128); decision 8's artifacts superseded by 0465
 - [0203](./adr/0203-the-agent-to-bot-rename-rewrites-stored-grns-and-keeps-old-names-only-where-another-repository-reads-them.md)
   — stored `iam/agent` GRNs and policy text are rewritten to `bot`, not
   aliased; actions are renamed, `iam:agent.read` merging into
@@ -1803,7 +1803,7 @@ ADRs:
   recommends the daemon's; the Arch package names them as optdepends
   (0216); supersedes that sentence of ADR-0202
   decision 8; accepted, built (#2207); the connector's package
-  superseded by 0331
+  superseded by 0331; superseded by 0465
 - [0213](./adr/0213-the-host-connector-serves-bot-tokens-on-one-loopback-address-under-a-root-it-makes-per-start-for-the-audience-garam-connector.md)
   — the host connector serves interface 6 on one loopback address under
   a root it makes per start, for the audience `garam-connector`;
@@ -1824,14 +1824,16 @@ ADRs:
   `.pkg.tar.zst` built beside the `.deb`, the `.rpm` and the AppImage,
   with the daemon's and the connector's packages as optdepends and an
   epoch of 0 so a prerelease orders before its release; supersedes
-  ADR-0202 decision 8's artifact list; accepted, built (#2246)
+  ADR-0202 decision 8's artifact list; accepted, built (#2246); its
+  artifact list superseded by 0465
 - [0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md)
   — one `garam` package carries the desktop app, the host connector and
   the daemon, built by one target from the daemon's in-tree `bot/` build
   (ADR-0218), and enables and starts both services on install; the three
   separate packages stay for headless installs and ADR-0212 governs
   them; the bundle replaces and conflicts with them; accepted, built
-  (#2235); what it says of the connector superseded by 0331
+  (#2235); what it says of the connector superseded by 0331, decision 2
+  by 0465
 - [0218](./adr/0218-garam-absorbs-garam-bot-under-bot-and-the-daemon-boundary-becomes-a-module-boundary.md)
   — garam-bot merges into garam under `bot/` with its history, its
   modules take `github.com/garamsh/garam/bot` paths, and the daemon's
@@ -3327,3 +3329,7 @@ ADRs:
   — sign-up asks the address, password and name together, with a box for
   the age and one for the terms, and then the code alone; supersedes 0421
   in part; accepted, not built
+- [0465](./adr/0465-the-garam-package-is-the-only-linux-package.md)
+  — the `garam` package is the only Linux package: the `garam-desktop`
+  and `garam-bot-daemon` packages and the AppImage are not built;
+  supersedes 0212, and 0202, 0216 and 0217 in part; accepted

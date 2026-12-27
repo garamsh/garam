@@ -1369,17 +1369,20 @@ keyring, and calls the connectors' servers itself.
 
 ## Packaging
 
-A `.deb`, an `.rpm`, an Arch package and an AppImage for x86-64,
-built by `make -C garam-desktop package` from one `production` build
-of the core. CI runs it on every push to `dev`, on every promotion and on a
-pull request that changes more than documents and tests (ADR-0392),
-installs the `.deb` on the runner, the `.rpm` in a Fedora container and
-the Arch package in an Arch container, and uploads nothing. The files
-are not signed: these are pull-request test builds, while the `garam`
-bundle a release tag publishes is signed
+One package, `garam`, a `.deb`, an `.rpm` and an Arch package for
+x86-64, carries the app and the daemon together, built by `make package`
+at the repository root from one `production` build of the core and the
+in-tree garam-bot module
+([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md)).
+The app has no package of its own and no AppImage
+([ADR-0465](./adr/0465-the-garam-package-is-the-only-linux-package.md)).
+CI builds and installs it on every push to `dev`, on every promotion and
+on a pull request that runs the whole set and changes more than
+documents and tests (ADR-0392), and uploads nothing: those test builds
+are not signed, while what a release tag publishes is
 ([ADR-0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)).
-They carry the name `garam-desktop`, the license `Proprietary`, since
-the repository holds no license, and the site's icon.
+It carries the license `Proprietary`, since the repository holds no
+license, and the site's icon.
 
 **Distribution is garam.sh's.** The owner decided on 2026-12-12
 ([discussion 9, comment 20320894](https://github.com/garamsh/discussions/discussions/9#discussioncomment-20320894))
@@ -1426,32 +1429,22 @@ update
 ([ADR-0376](./adr/0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)).
 `tooling/repo-publish.sh` is authoritative for what each holds.
 
-- The `.deb`, the `.rpm` and the Arch package depend on GTK 4,
-  WebKitGTK 6.0 and libsoup 3.
-- They recommend the daemon's package, `garam-bot-daemon`, and do not
-  depend on it, so the app installs alone
-  ([ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)).
-  Arch has no recommends, so it is an optdepend there. No connector's
-  package is built or recommended (ADR-0331).
-- They also recommend Noto's CJK fonts, an optdepend on Arch. The app
-  ships pdf.js's CMaps and no CJK font, so a PDF that embeds none of its
-  Chinese, Japanese or Korean letters is drawn with the computer's, and
-  is blank where it has none.
-- They recommend, the same way, GStreamer's good and libav plugins,
-  with which the web view plays the video of a Cowork file.
-- One package, `garam`, carries the app and the daemon together, built
-  by `make package` at the repository root from the in-tree garam-bot
-  module build, and replaces the separate packages, `garam-connector`
-  included
-  ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md),
-  ADR-0331).
+- The package depends on GTK 4, WebKitGTK 6.0 and libsoup 3, among what
+  `packaging/nfpm.yaml` lists.
+- It recommends Noto's CJK fonts, an optdepend on Arch, as its other
+  recommendations are. The app ships pdf.js's CMaps and no CJK font, so a
+  PDF that embeds none of its Chinese, Japanese or Korean letters is
+  drawn with the computer's, and is blank where it has none.
+- It recommends, the same way, GStreamer's good and libav plugins, with
+  which the web view plays the video of a Cowork file.
+- It replaces and conflicts with `garam-desktop`, `garam-bot-daemon` and
+  `garam-connector`, which earlier commits built.
 - The `garam` `.deb` attaches an AppArmor profile to
   `/usr/bin/garam-desktop` that allows user namespaces and confines
   nothing, so the app's WebKitGTK sandbox starts where AppArmor
   restricts them
   ([ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)).
   `packaging/apparmor/garam-desktop` is authoritative for what it holds.
-  The separate `garam-desktop` `.deb` carries none.
 - The app looks for a newer version itself: `UpdateService.CheckUpdate`
   reads the release storage's `index.json` (ADR-0231), at
   `GARAM_RELEASES_URL` (default `https://dl.garam.sh/garam`), and
@@ -1539,11 +1532,8 @@ developer-mode on|off` under a polkit action of its own, which asks
   and at each start of the app.
   [desktop-update.md](./desktop-update.md) §The button holds the design
   ([ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
-- The `garam` package's updates come from the repositories of ADR-0376.
-  The separate `garam-desktop` AppImage's come from its update
-  information, which names the repository's latest release and its
-  `.zsync` file; a pre-release is not the latest. Flatpak, Snap and
-  macOS are not built.
+- The package's updates come from the repositories of ADR-0376.
+  AppImage, Flatpak, Snap and macOS are not built.
 
 ## What it does not decide
 
@@ -1568,10 +1558,10 @@ account's places and bots are is the platform's.
   page shows when its `Available` condition last changed.
 - **Where the `.deb`, the `.rpm` and the Arch package are hosted,** so
   how an installed app is updated.
-- **That an installed app or the AppImage starts.** CI installs the
-  `.deb`, the `.rpm` and the Arch package and reads the AppImage without
-  running any; the `.rpm`'s dependency names are Fedora's, the Arch
-  package's are Arch's, and no other RPM distribution is tried.
+- **That an installed app starts.** CI installs the `.deb`, the `.rpm`
+  and the Arch package without running the app; the `.rpm`'s dependency
+  names are Fedora's, the Arch package's are Arch's, and no other RPM
+  distribution is tried.
 - **How the app reads a server's release,** which no endpoint answers.
 - **That Wails v3 builds on the distributions' WebKitGTK.** It built in
   an `ubuntu:24.04` container against GTK 4 and against GTK 3 (build tag
@@ -1692,6 +1682,9 @@ account's places and bots are is the platform's.
 - [ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md)
   — the one `garam` package that carries the app and the daemon
   together
+- [ADR-0465](./adr/0465-the-garam-package-is-the-only-linux-package.md)
+  — the `garam` package is the only Linux package; supersedes ADR-0212,
+  and ADR-0216 and ADR-0217 in part
 - [ADR-0331](./adr/0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md)
   — the app does not connect this PC as a place, and no connector is
   packaged; supersedes ADR-0212 and ADR-0217 in part

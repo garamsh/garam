@@ -149,13 +149,11 @@ jobs:
   # (ADR-0392). It uploads nothing: this repository is public, so an artifact of a
   # run is a distribution.
   #
-  # `packages-check` (Makefile) builds the desktop app and garam-bot's
-  # daemon once and packages them two ways: the desktop app's own
-  # packages and AppImage, and the one-install `garam` package (ADR-0217,
-  # ADR-0331). It then installs each in unprivileged Arch, Debian and
-  # Fedora containers, and publishes stand-ins through the apt, dnf and
-  # pacman repositories and upgrades from them (ADR-0376), side by side.
-  # No container is privileged and none runs systemd.
+  # `packages-check` (Makefile) builds the one `garam` package (ADR-0217,
+  # ADR-0465), installs it in unprivileged Arch, Debian and Fedora
+  # containers, and publishes stand-ins through the apt, dnf and pacman
+  # repositories and upgrades from them (ADR-0376), side by side. No
+  # container is privileged and none runs systemd.
   packages:
     needs: changes
     if: needs.changes.outputs.full == 'true' && needs.changes.outputs.package == 'true'

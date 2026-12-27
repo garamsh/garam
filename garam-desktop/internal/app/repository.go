@@ -11,8 +11,7 @@ import (
 // installed says whether executable is an app that a package brought or
 // that the package's launcher runs (ADR-0395): the garam-desktop
 // package's, the garam package's, one that package replaced, or a
-// version in the person's folder. An AppImage or a build run from its
-// folder is none.
+// version in the person's folder. A build run from its folder is none.
 func installed(executable string) bool {
 	const name = "/garam-desktop"
 	dir, ok := strings.CutSuffix(executable, name)

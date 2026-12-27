@@ -117,7 +117,8 @@ the chat, checks each request and does it.
    the same sequence and other bytes. An envelope names the key's
    number. A garam that hands out a key of its own is refused, and one
    that hands out an old key gets an envelope the recipient answers with
-   its newest document, to which the sender seals again.
+   its newest document, to which the sender seals again under the same
+   number and message ID (§4.5).
 7. **garam alone can therefore approve nothing and read nothing.** An
    entry it writes has no signature of a listed device. A list it makes
    from nothing does not go on from the one a device holds, and an older
@@ -227,8 +228,9 @@ the chat, checks each request and does it.
    sender's list hash, the kind and its counter, the time, the end, the
    encapsulated key and the hash of the ciphertext. The signature is
    over the head, as the bytes that were sent. The head without its last
-   two fields is HPKE's `info`. The recipient checks the list, the
-   signature and the counter before it opens anything.
+   two fields is HPKE's `info`. The recipient checks the list and
+   the signature before it opens anything. A `live` number it has seen
+   is dropped unopened; a `kept` one is judged once opened (§4.5).
 3. **Every signature says what it is for.** An entry of the list, a key
    document, an envelope, a step of an approval and the approval of a
    `send` card each begin with a text of their own, the version in it.
@@ -268,17 +270,29 @@ the chat, checks each request and does it.
    |---|---|---|
    | For | words, answers, receipts, taking back | steps, what changed, a stop, a `send` approval |
    | Kept by garam | until the recipient's receipt or its end | until it is sent, or its end of one or two minutes |
-   | A number that was seen | done once, answered with the same receipt | dropped |
+   | A number that was seen | opened, and its message ID compared (5) | dropped |
    | A number that is missing | told to the sender and the person | nothing: 4 repairs it |
 
 4. **The host's own record repairs every loss of a `live` one.** The hub
    gives each change of a chat a rising number. A viewer asks for what
    changed after the last it has, a page at a time. A dropped envelope,
    a new device and a day without network are all that one question.
-5. **A missing `kept` one is sent again by its sender**, which keeps the
-   same bytes until the receipt. What only ran out is not missing: garam
-   deletes the body at its end and keeps the signed head for 30 days,
-   from which the recipient sees the number and that its time was over.
+5. **A `kept` number stands for one message, however often it is
+   sealed:**
+   - A number counts as used only once its envelope was opened, in the
+     same transaction as what the envelope did. One that could not be
+     opened, or whose work did not commit, used none.
+   - The sender keeps the message until the receipt, and sends it again
+     where its number is missing. An envelope sealed again, to a new key
+     too, has the same number and the same message ID.
+   - A used number that comes again is opened, and its message ID is
+     compared with the one kept for that number. The same ID gets the
+     same receipt and nothing is done again. Another ID is refused, with
+     no receipt of "Received", and the sender must be approved anew.
+
+   What only ran out is not missing: garam deletes the body at its end
+   and keeps the signed head for 30 days, from which the recipient sees
+   the number and that its time was over.
 6. **Nothing is done twice.** A request carries the message's ID, drawn
    by the viewer, which is unique in `hub.db` and at the daemon, so
    sending again after a lost answer does nothing twice.
@@ -291,8 +305,9 @@ the chat, checks each request and does it.
 9. **A lost stream is opened again** after one second, doubling to 30,
    with a random part. garam writes a comment every 30 seconds, and a
    device that hears nothing for 90 opens it anew, as for Cowork.
-10. **A device put back to an earlier copy of itself** counts from a
-    number that was used, and is refused. It is approved anew.
+10. **A device put back to an earlier copy of itself** gives a used
+    number to a new message, which 5 refuses. Its person sees that the
+    word was not taken, and the device is approved anew.
 
 ### 5. Words for a PC that is off
 
@@ -622,7 +637,9 @@ Each row is one pull request, and 8 is two. Lines are a guess, tests
 included. The format is whole from the first row: the head, the
 counters, the key document, the roles, both approvals and the `send`
 approval are written down with test vectors before anything uses them,
-so no later step changes what is on the wire.
+so no later step changes what is on the wire. Two vectors are of a
+used `kept` number: the same message sealed again to a new key, which
+gets the same receipt, and another message, which is refused.
 
 | # | Repository | What | Lines |
 |---|---|---|---|

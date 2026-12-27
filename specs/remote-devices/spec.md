@@ -565,6 +565,7 @@ A relay:
 - gives each device what was sent to it over one connection that the device opened, and never calls a device;
 - first gives a device that connects all that waits, and then says so with the last `kept` number of each sender;
 - deletes an envelope once its recipient said that it took it, or at `until`. Of a `kept` one that ended it keeps the signed head for 30 days;
+- refuses an envelope past a limit on what waits ([Section 12](#12-limits)) and says that the box is full. The three limits are counted apart from each other. A device whose role is `both` counts as a host, and a head whose ciphertext was deleted is not counted. The sender of a `kept` one keeps it and sends it again later, under the same number. The sender of a `live` one drops it;
 - writes something on a quiet connection every 30 seconds. A device that hears nothing for 90 seconds opens it anew, after 1 second at first, doubling to 30, with a random part;
 - on a removal, a browser's sign-out or a leaving ends the device's session, its connection and its other tokens at once and deletes what waits for it;
 - holds what an approval carries for 2 minutes and never changes a part once it was given.
@@ -581,7 +582,9 @@ A device takes nothing on the relay's word. That a relay checks a signature is f
 | A receiving key | changed each 7 days, destroyed 8 days after |
 | `kept`, `live`, `latest` | 7 days, 2 minutes, 30 days or none |
 | A stop | 1 minute |
-| Kept envelopes waiting for a host | 200, and 32 MiB for an account. The next is refused and stays with its sender |
+| `kept` envelopes waiting for hosts | 200 for each host, and 32 MiB for an account |
+| `kept` envelopes waiting for viewers | 1,000 for each device, and 32 MiB for an account |
+| `live` envelopes waiting | 256 for each pair of a sender and a recipient, and 32 MiB for an account |
 | A document | 16,384 bytes |
 | A list | 32 devices at once |
 | A word | 65,532 bytes |

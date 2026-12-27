@@ -203,7 +203,7 @@ const BY_REASON: Record<string, () => string> = {
   "remote.approval_over": () =>
     "The two minutes for approving a device are over. Start again on a device you already use.",
   "remote.box_full": () =>
-    "Too much is waiting for that device already. This stays here until that device has taken some of it.",
+    "Too much is waiting for your devices already, so garam takes no more until they have taken some.",
   "remote.list_moved": () =>
     "Your devices changed meanwhile. Look at what changed, then confirm again.",
   "remote.no_approval": () =>

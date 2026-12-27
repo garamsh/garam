@@ -11,17 +11,7 @@ set -eu
 bundle=$1
 separate=/separate
 
-fail() {
-	echo "install test: $*" >&2
-	exit 1
-}
-
-mode() {
-	got=$(stat -c '%a %U:%G' "$1")
-	[ "$got" = "$2" ] || fail "$1 is [$got], want [$2]"
-}
-
-. "$(dirname "$0")/previous.sh"
+. "$(dirname "$0")/checks.sh"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
@@ -40,59 +30,8 @@ for pkg in garam-desktop garam-connector garam-bot-daemon; do
 	dpkg -s "$pkg" >/dev/null 2>&1 && fail "$pkg is still installed"
 done
 
-for file in \
-	/usr/bin/garam-desktop \
-	/usr/bin/garam-bot \
-	/usr/lib/garam/claude-adapter \
-	/usr/lib/garam/acp-adapter \
-	/usr/lib/garam/garam-desktop \
-	/usr/lib/garam/garam-bot \
-	/usr/lib/garam/garam-launch \
-	/usr/lib/garam/garam-install \
-	/usr/share/polkit-1/actions/sh.garam.update.policy \
-	/usr/lib/systemd/user/garam-egress@.service \
-	/usr/lib/garam/sluice \
-	/usr/lib/garam/update.json \
-	/usr/share/garam/packages-key.asc \
-	/etc/garam-bot/declarations/workspaceclass-container.yaml \
-	/usr/lib/systemd/user/garam-bot-daemon.service \
-	/usr/lib/systemd/user/garam-bot-runner@.service \
-	/usr/lib/systemd/user/garam-bots.slice \
-	/etc/garam-bot/daemon.env
-do
-	[ -e "$file" ] || fail "$file is not installed"
-done
-grep -qx 'MimeType=x-scheme-handler/garam;' /usr/share/applications/garam-desktop.desktop ||
-	fail "the desktop entry takes no garam address"
-# What a person and the units start is the launcher, and the programs it
-# runs are one version's (ADR-0395).
-[ /usr/bin/garam-desktop -ef /usr/lib/garam/garam-desktop ] && fail "/usr/bin/garam-desktop is the app and not the launcher"
-[ "$(sha256sum </usr/bin/garam-desktop)" = "$(sha256sum </usr/bin/garam-bot)" ] || fail "the two commands are not one launcher"
-[ "$(readlink -f /usr/lib/garam/garam-launch)" = "$(readlink -f /usr/bin/garam-bot)" ] || fail "garam-launch is not the launcher"
-garam-bot --help | grep -q 'garam-bot \[command\]' || fail "/usr/bin/garam-bot does not become the package's garam-bot"
-/usr/lib/garam/garam-launch 2>&1 | grep -q 'settle' || fail "garam-launch does not take its own verbs"
-[ "$(/usr/lib/garam/garam-install format)" = deb ] || fail "garam-install does not find the package installed"
-# Root installs nothing that is not signed, and nothing where the
-# administrator turned updates in the app off.
-if /usr/lib/garam/garam-install install </usr/lib/garam/update.json 2>/dev/null; then fail "garam-install took what nobody signed"; fi
-mkdir -p /etc/garam
-echo 'in-app-updates = off' >/etc/garam/update.conf
-/usr/lib/garam/garam-install install </dev/null 2>&1 | grep -q 'updates in the app are off' || fail "garam-install does not read the administrator's file"
-rm -r /etc/garam
+check_installed deb
 
-# No host connector (ADR-0331): no account, unit or setting of its own.
-! getent passwd garam-connector >/dev/null || fail "the package made an account garam-connector"
-for file in /usr/bin/garam-connector /usr/lib/systemd/system/garam-connector.service \
-	/usr/lib/sysusers.d/garam-connector.conf /etc/garam/connector.env /etc/garam/server-root.crt; do
-	[ ! -e "$file" ] || fail "$file is installed"
-done
-# The daemon is each person's own systemd --user service (garam-bot
-# ADR 0100): the package makes no account for it and enables it for
-# every account (ADR-0359).
-[ -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is not enabled for every account"
-# Its filter makes openat2 fail, which the host sandbox needs (ADR-0360).
-! grep -q '^RestrictSUIDSGID=' /usr/lib/systemd/user/garam-bot-daemon.service || fail "the unit restricts SUID and SGID files, which stops openat2"
-! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"
 # The profile that lets bubblewrap make a user namespace under Ubuntu's AppArmor.
 mode /etc/apparmor.d/garam-bwrap "644 root:root"
 grep -q '^  userns,$' /etc/apparmor.d/garam-bwrap || fail "the AppArmor profile does not allow userns"
@@ -104,14 +43,6 @@ mode /etc/apparmor.d/garam-desktop "644 root:root"
 grep -q '^  userns,$' /etc/apparmor.d/garam-desktop || fail "the app's AppArmor profile does not allow userns"
 grep -q '^profile garam-desktop /usr/bin/garam-desktop flags=(unconfined) {$' /etc/apparmor.d/garam-desktop ||
 	fail "the app's AppArmor profile is not attached to the app, or confines it"
-mode /usr/lib/garam/claude-adapter "755 root:root"
-mode /usr/lib/garam/acp-adapter "755 root:root"
-mode /usr/lib/garam/sluice "755 root:root"
-mode /usr/lib/garam/update.json "644 root:root"
-mode /usr/share/garam/packages-key.asc "644 root:root"
-# The daemon trusts a browser pin by this key and only this key (ADR-0368): a public block, no secret.
-head -n 1 /usr/share/garam/packages-key.asc | grep -qx -- '-----BEGIN PGP PUBLIC KEY BLOCK-----' ||
-	fail "/usr/share/garam/packages-key.asc is not a public key block"
 dpkg-query -W -f '${Recommends}' garam | grep -qw bubblewrap || fail "bubblewrap is not recommended"
 dpkg-query -W -f '${Recommends}' garam | grep -qw fonts-noto-cjk || fail "the CJK fonts are not recommended"
 dpkg-query -W -f '${Recommends}' garam | grep -qw gstreamer1.0-libav || fail "the video decoders are not recommended"

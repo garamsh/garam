@@ -5416,6 +5416,19 @@ type ChatSettings struct {
 	Suggest *bool `json:"suggest,omitempty"`
 }
 
+// ChatSignOut defines model for ChatSignOut.
+type ChatSignOut struct {
+	// Address Where the browser goes once it signed out: the sign-out of the chat's origin, with the value in it.
+	Address string `json:"address"`
+}
+
+// ChatSignOutSpend defines model for ChatSignOutSpend.
+type ChatSignOutSpend struct {
+	// Token The token of the chat's session, as its cookie holds it.
+	Token string `json:"token"`
+	Value string `json:"value"`
+}
+
 // ChatStep One tool call of a work.
 type ChatStep struct {
 	// Command A command's own words, in `subject`'s place.
@@ -13220,6 +13233,9 @@ type ReceiveAppleNotificationJSONRequestBody = AppleNotification
 // OauthFormCallbackFormdataRequestBody defines body for OauthFormCallback for application/x-www-form-urlencoded ContentType.
 type OauthFormCallbackFormdataRequestBody = OAuthFormCallback
 
+// SpendChatSignOutJSONRequestBody defines body for SpendChatSignOut for application/json ContentType.
+type SpendChatSignOutJSONRequestBody = ChatSignOutSpend
+
 // RequestDeviceCodeFormdataRequestBody defines body for RequestDeviceCode for application/x-www-form-urlencoded ContentType.
 type RequestDeviceCodeFormdataRequestBody = DeviceCodeRequest
 
@@ -14185,6 +14201,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/auth/callback/{provider} (the `OauthFormCallback` operationId).
 	OauthFormCallbackWithFormdataBody(ctx context.Context, provider Provider, body OauthFormCallbackFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginChatSignOut Ask for the way a sign-out reaches the chat's origin.
+	//
+	// For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out (the `BeginChatSignOut` operationId).
+	BeginChatSignOut(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SpendChatSignOutWithBody Spend the value of a sign-out for one session of the chat.
+	//
+	// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+	SpendChatSignOutWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SpendChatSignOut Spend the value of a sign-out for one session of the chat.
+	//
+	// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+	SpendChatSignOut(ctx context.Context, body SpendChatSignOutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RequestDeviceCodeWithBody Start a device sign-in for the CLI.
 	//
@@ -20439,6 +20480,61 @@ func (c *Client) OauthFormCallbackWithBody(ctx context.Context, provider Provide
 // Corresponds with POST /v1/auth/callback/{provider} (the `OauthFormCallback` operationId).
 func (c *Client) OauthFormCallbackWithFormdataBody(ctx context.Context, provider Provider, body OauthFormCallbackFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOauthFormCallbackRequestWithFormdataBody(c.Server, provider, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginChatSignOut Ask for the way a sign-out reaches the chat's origin.
+//
+// For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+//
+// Corresponds with POST /v1/auth/chat-sign-out (the `BeginChatSignOut` operationId).
+func (c *Client) BeginChatSignOut(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginChatSignOutRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SpendChatSignOutWithBody Spend the value of a sign-out for one session of the chat.
+//
+// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+func (c *Client) SpendChatSignOutWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSpendChatSignOutRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SpendChatSignOut Spend the value of a sign-out for one session of the chat.
+//
+// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+func (c *Client) SpendChatSignOut(ctx context.Context, body SpendChatSignOutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSpendChatSignOutRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -33662,6 +33758,73 @@ func NewOauthFormCallbackRequestWithBody(server string, provider Provider, conte
 	}
 
 	operationPath := "/v1/auth/callback/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBeginChatSignOutRequest constructs an http.Request for the BeginChatSignOut method
+func NewBeginChatSignOutRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/auth/chat-sign-out"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSpendChatSignOutRequest calls the generic SpendChatSignOut builder with application/json body
+func NewSpendChatSignOutRequest(server string, body SpendChatSignOutJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSpendChatSignOutRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSpendChatSignOutRequestWithBody constructs an http.Request for the SpendChatSignOut method, with any body, and a specified content type
+func NewSpendChatSignOutRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/auth/chat-sign-out/spend"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -58683,6 +58846,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/auth/callback/{provider} (the `OauthFormCallback` operationId).
 	OauthFormCallbackWithFormdataBodyWithResponse(ctx context.Context, provider Provider, body OauthFormCallbackFormdataRequestBody, reqEditors ...RequestEditorFn) (*OauthFormCallbackResponse, error)
 
+	// BeginChatSignOutWithResponse Ask for the way a sign-out reaches the chat's origin.
+	//
+	// For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out (the `BeginChatSignOut` operationId).
+	BeginChatSignOutWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*BeginChatSignOutResponse, error)
+
+	// SpendChatSignOutWithBodyWithResponse Spend the value of a sign-out for one session of the chat.
+	//
+	// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+	SpendChatSignOutWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SpendChatSignOutResponse, error)
+
+	// SpendChatSignOutWithResponse Spend the value of a sign-out for one session of the chat.
+	//
+	// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+	SpendChatSignOutWithResponse(ctx context.Context, body SpendChatSignOutJSONRequestBody, reqEditors ...RequestEditorFn) (*SpendChatSignOutResponse, error)
+
 	// RequestDeviceCodeWithBodyWithResponse Start a device sign-in for the CLI.
 	//
 	// The device authorization request of RFC 8628 §3.1, which `garam login` makes (ADR-0120). It carries no credential. `client_id` is `garam-cli`, the one client garam knows; `client_name`, where given, is what the CLI runs on, shown on the session it opens.
@@ -65813,6 +66003,109 @@ func (r OauthFormCallbackResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r OauthFormCallbackResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type BeginChatSignOutResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatSignOut
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginChatSignOutResponse) GetJSON200() *ChatSignOut {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r BeginChatSignOutResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r BeginChatSignOutResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginChatSignOutResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginChatSignOutResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginChatSignOutResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginChatSignOutResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SpendChatSignOutResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SpendChatSignOutResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SpendChatSignOutResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r SpendChatSignOutResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SpendChatSignOutResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SpendChatSignOutResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SpendChatSignOutResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -101492,6 +101785,51 @@ func (c *ClientWithResponses) OauthFormCallbackWithFormdataBodyWithResponse(ctx 
 	return ParseOauthFormCallbackResponse(rsp)
 }
 
+// BeginChatSignOutWithResponse Ask for the way a sign-out reaches the chat's origin.
+//
+// For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/chat-sign-out (the `BeginChatSignOut` operationId).
+func (c *ClientWithResponses) BeginChatSignOutWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*BeginChatSignOutResponse, error) {
+	rsp, err := c.BeginChatSignOut(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginChatSignOutResponse(rsp)
+}
+
+// SpendChatSignOutWithBodyWithResponse Spend the value of a sign-out for one session of the chat.
+//
+// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+func (c *ClientWithResponses) SpendChatSignOutWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SpendChatSignOutResponse, error) {
+	rsp, err := c.SpendChatSignOutWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSpendChatSignOutResponse(rsp)
+}
+
+// SpendChatSignOutWithResponse Spend the value of a sign-out for one session of the chat.
+//
+// For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/chat-sign-out/spend (the `SpendChatSignOut` operationId).
+func (c *ClientWithResponses) SpendChatSignOutWithResponse(ctx context.Context, body SpendChatSignOutJSONRequestBody, reqEditors ...RequestEditorFn) (*SpendChatSignOutResponse, error) {
+	rsp, err := c.SpendChatSignOut(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSpendChatSignOutResponse(rsp)
+}
+
 // RequestDeviceCodeWithBodyWithResponse Start a device sign-in for the CLI.
 //
 // The device authorization request of RFC 8628 §3.1, which `garam login` makes (ADR-0120). It carries no credential. `client_id` is `garam-cli`, the one client garam knows; `client_name`, where given, is what the CLI runs on, shown on the session it opens.
@@ -112618,6 +112956,85 @@ func ParseOauthFormCallbackResponse(rsp *http.Response) (*OauthFormCallbackRespo
 			headers.Location = &value
 		}
 		response.Headers303 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseBeginChatSignOutResponse parses an HTTP response from a BeginChatSignOutWithResponse call
+func ParseBeginChatSignOutResponse(rsp *http.Response) (*BeginChatSignOutResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginChatSignOutResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatSignOut
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSpendChatSignOutResponse parses an HTTP response from a SpendChatSignOutWithResponse call
+func ParseSpendChatSignOutResponse(rsp *http.Response) (*SpendChatSignOutResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SpendChatSignOutResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
 	}
 
 	return response, nil

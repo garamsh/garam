@@ -19,6 +19,7 @@ import type * as engine from "../../bindings/github.com/garamsh/garam/garam-desk
 import type * as place from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 import { accountCore } from "./account";
 import { hubCore } from "./hub";
+import { remotePart } from "./remote";
 import { closingCore, coworkCore } from "./coworkCore";
 import { organizationCore } from "./organization";
 import { registeredBotCore } from "./registeredBots";
@@ -139,6 +140,7 @@ const calls = {
   ...hubCore,
   ...organizationCore,
   ...coworkCore,
+  ...remotePart,
   ...closingCore,
   ...registeredBotCore,
   ...workspaceCore,

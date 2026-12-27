@@ -89,9 +89,9 @@ func TestAnotherAccount_IsNotShownAnApprovalOfWhoWasBefore(t *testing.T) {
 		a.signedInAs(g, second, true)
 
 		assert.Nil(t, a.Approval())
-		_, err = a.ConfirmApproval(t.Context())
+		_, err = a.ConfirmApproval(t.Context(), approvalID(a))
 		assert.ErrorIs(t, err, remote.ErrNoApproval)
-		_, err = a.TypeNumber(t.Context(), "000000")
+		_, err = a.TypeNumber(t.Context(), approvalID(a), "000000")
 		assert.ErrorIs(t, err, remote.ErrNoApproval)
 
 		// Told of the change, it is forgotten for whoever comes next.

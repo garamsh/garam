@@ -35,7 +35,9 @@ func newRemoteUse(g remoteGiven) remoteUse {
 		Person:     g.signedIn.Person,
 		Log:        slog.Default(),
 	})
+	screen := app.Bound(app.NewRemoteScreenService(service))
 	return remoteUse{
+		screen:         &screen,
 		runs:           &remoteRuns{service: service},
 		accountChanged: service.AccountChanged,
 		left:           service.Discard,

@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 
+	"github.com/wailsapp/wails/v3/pkg/application"
+
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -30,6 +32,9 @@ type remoteGiven struct {
 type remoteUse struct {
 	// runs is what runs for it, nil for none.
 	runs beginner
+	// screen is what the page is bound to for it, nil where it is not
+	// built.
+	screen *application.Service
 	// accountChanged has it look at who is signed in.
 	accountChanged func()
 	// left deletes what is kept for the account the person leaves.

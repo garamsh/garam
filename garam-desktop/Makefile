@@ -104,7 +104,7 @@ BINDINGS := frontend/bindings
 ENGINE := $(shell sed -n 's|.*outfile: "\.\./\(.*\)".*|\1|p' engine/build.mjs)
 
 gen:
-	CGO_ENABLED=0 $(call WAILS3,-tags purego) generate bindings -ts -i -noevents -f '-tags purego' -d $(BINDINGS) ./cmd/garam-desktop
+	CGO_ENABLED=0 $(call WAILS3,-tags purego) generate bindings -ts -i -noevents -f '-tags purego,$(REMOTE_TAG)' -d $(BINDINGS) ./cmd/garam-desktop
 	@$(MAKE) --no-print-directory -C engine build
 
 # check-gen fails, naming what differs, when the committed bindings or
@@ -148,9 +148,9 @@ package-build: package-deps
 
 # A release has nothing of remote use. A build with the tag is read
 # first, so that a search finding nothing is known to be able to find.
-# REMOTE_MARKS are the switch's marker and the packages only that build
-# links.
-REMOTE_MARKS := garam-remote-switched-on internal/remote/pkexec. internal/remote/keyring.
+# REMOTE_MARKS are the switch's marker, and the packages and the bound
+# service only that build links.
+REMOTE_MARKS := garam-remote-switched-on internal/remote/pkexec. internal/remote/keyring. RemoteScreenService
 check-release:
 	go build -tags 'production $(REMOTE_TAG)' -trimpath -buildvcs=false -ldflags='-w -s' -o $(OUT)/with-remote ./cmd/garam-desktop
 	@test -f $(OUT)/garam-desktop \

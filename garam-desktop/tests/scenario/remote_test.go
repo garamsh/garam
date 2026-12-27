@@ -503,7 +503,7 @@ func TestRemote_APhoneIsApprovedReadsWritesAndAnswers(t *testing.T) {
 	require.NoError(t, r.GiveHash(ctx, carried.ID, remote.PartProof, proof))
 	require.Eventually(t, func() bool { return service.Approval().Step == remote.StepConfirm },
 		20*time.Second, 20*time.Millisecond, "the PC has the phone's offer")
-	_, err = service.ConfirmApproval(ctx)
+	_, err = service.ConfirmApproval(ctx, service.Approval().ID)
 	require.NoError(t, err)
 
 	// The lists.

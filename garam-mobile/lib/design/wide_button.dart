@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'measures.dart';
 import 'theme.dart';
+import 'type.dart';
 
 /// A button as wide as what holds it. A [primary] one is filled; a [busy]
 /// one is faded and takes no press.
@@ -12,17 +13,35 @@ class WideButton extends StatelessWidget {
     required this.onPressed,
     this.primary = false,
     this.busy = false,
+    this.height = ButtonMeasures.tallHeight,
+    this.text = ButtonMeasures.label,
+    this.leading,
+    this.fill,
+    this.ink,
+    this.edge,
   });
 
   final String label;
   final VoidCallback onPressed;
   final bool primary;
   final bool busy;
+  final double height;
+  final TextSpec text;
+
+  /// A mark before the label.
+  final Widget? leading;
+
+  /// Colours a provider sets for its own button.
+  final Color? fill;
+  final Color? ink;
+  final Color? edge;
 
   @override
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
     final radius = BorderRadius.circular(ButtonMeasures.tallRadius);
+    // [height] is the whole button's, its edge included.
+    final edges = primary ? 0 : 2 * ButtonMeasures.edgeWidth;
     return Semantics(
       container: true,
       button: true,
@@ -36,28 +55,41 @@ class WideButton extends StatelessWidget {
             borderRadius: radius,
             child: Ink(
               decoration: BoxDecoration(
-                color: primary ? palette.primary : null,
+                color: fill ?? (primary ? palette.primary : null),
                 borderRadius: radius,
                 border: primary
                     ? null
                     : Border.all(
-                        color: palette.foreground.withValues(
-                          alpha: ButtonMeasures.edge,
-                        ),
+                        width: ButtonMeasures.edgeWidth,
+                        color:
+                            edge ??
+                            palette.foreground.withValues(
+                              alpha: ButtonMeasures.edge,
+                            ),
                       ),
               ),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: ButtonMeasures.tallHeight,
-                ),
+                constraints: BoxConstraints(minHeight: height - edges),
                 child: Center(
                   heightFactor: 1,
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: ButtonMeasures.label.style(
-                      primary ? palette.primaryForeground : palette.foreground,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: StartMeasures.providerGap,
+                    children: [
+                      ?leading,
+                      Flexible(
+                        child: Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: text.style(
+                            ink ??
+                                (primary
+                                    ? palette.primaryForeground
+                                    : palette.foreground),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

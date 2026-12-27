@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/auth/account.dart';
+import 'package:garam_mobile/auth/dpop.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/auth/token_vault.dart';
 
@@ -10,9 +11,15 @@ void main() {
   late MemoryVault vault;
   late FakeKey key;
   late DateTime now;
+  late FakeIdentity identity;
 
-  Account account() =>
-      Account(endpoint: issuer.origin, vault: vault, key: key, now: () => now);
+  Account account() => Account(
+    endpoint: issuer.origin,
+    vault: vault,
+    key: key,
+    identity: identity,
+    now: () => now,
+  );
 
   /// A phone already signed in, its access token good for an hour.
   Future<Account> signedIn() async {
@@ -30,6 +37,7 @@ void main() {
     issuer = await FakeIssuer.start();
     vault = MemoryVault();
     key = FakeKey();
+    identity = FakeIdentity();
     now = DateTime.utc(2027);
   });
   tearDown(() => issuer.stop());
@@ -126,7 +134,12 @@ void main() {
       'garam.sh',
     ]) {
       expect(
-        () => Account(endpoint: endpoint, vault: vault, key: key),
+        () => Account(
+          endpoint: endpoint,
+          vault: vault,
+          key: key,
+          identity: identity,
+        ),
         throwsArgumentError,
         reason: endpoint,
       );
@@ -182,6 +195,108 @@ void main() {
       );
       expect(phone.signedIn, isFalse);
       expect(vault.kept, isNull);
+    });
+  }
+
+  test('the ways offered are what garam and the phone both have', () async {
+    final phone = account();
+
+    expect(await phone.offers(), {SignInWith.google, SignInWith.apple});
+
+    identity.supported = {SignInWith.google};
+    expect(await phone.offers(), {SignInWith.google});
+
+    issuer.providers = <String>[];
+    expect(await phone.offers(), isEmpty);
+  });
+
+  test('a list of ways that is none is garam not reached', () async {
+    issuer.providers = {'status': 503};
+
+    await expectLater(
+      account().offers(),
+      throwsA(
+        isA<SignInRefused>().having(
+          (e) => e.why,
+          'why',
+          SignInRefusal.unreachable,
+        ),
+      ),
+    );
+  });
+
+  test("a provider's token opens a session, asked for this key", () async {
+    final phone = account();
+    await phone.open(firstRun: false);
+
+    expect(await phone.signInWith(SignInWith.google), isNull);
+
+    expect(phone.signedIn, isTrue);
+    expect(issuer.received.last.json['google'], {'idToken': 'id-token'});
+    expect(identity.nonces, [appNonce('google', await key.publicPoint())]);
+  });
+
+  test("Apple's name goes beside its token", () async {
+    final phone = account();
+    await phone.open(firstRun: false);
+
+    await phone.signInWith(SignInWith.apple);
+
+    expect(issuer.received.last.json['apple'], {
+      'idToken': 'id-token',
+      'nickname': '샘',
+    });
+  });
+
+  test('giving up at the provider asks garam for nothing', () async {
+    identity.given = null;
+    final phone = account();
+
+    expect(await phone.signInWith(SignInWith.google), isNull);
+    expect(issuer.received, isEmpty);
+  });
+
+  test('a new account is made once the age is confirmed', () async {
+    issuer.unmade = true;
+    final phone = account();
+    await phone.open(firstRun: false);
+
+    final unmade = await phone.signInWith(SignInWith.google);
+
+    expect(unmade!.name, '샘');
+    expect(phone.signedIn, isFalse);
+    expect(vault.kept, isNull);
+
+    await unmade.create();
+
+    expect(phone.signedIn, isTrue);
+    expect(issuer.received.last.json['google'], {
+      'idToken': 'id-token',
+      'ageConfirmed': true,
+    });
+    expect(identity.nonces, hasLength(1));
+  });
+
+  for (final (name, act) in <(String, void Function())>[
+    ('garam refuses', () => issuer.refused = (401, 'id_token_rejected')),
+    ('the provider fails', () => identity.fails = true),
+  ]) {
+    test('a sign-in $name did not finish', () async {
+      act();
+      final phone = account();
+      await phone.open(firstRun: false);
+
+      await expectLater(
+        phone.signInWith(SignInWith.google),
+        throwsA(
+          isA<SignInRefused>().having(
+            (e) => e.why,
+            'why',
+            SignInRefusal.expired,
+          ),
+        ),
+      );
+      expect(phone.signedIn, isFalse);
     });
   }
 }

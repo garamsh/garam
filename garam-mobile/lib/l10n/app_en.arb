@@ -146,5 +146,29 @@
   "accountErasing": "This account is being erased, so you cannot sign in.",
   "unreachable": "garam cannot be reached now. Try again in a while.",
   "account": "Account",
-  "signOut": "Sign out"
+  "signOut": "Sign out",
+  "signInGoogle": "Sign in with Google",
+  "signInUnfinished": "Sign-in did not finish. Try again or use another way.",
+  "offlineTitle": "Can't reach garam\nright now",
+  "offlineBody": "The sign-in screen can't open.\nTry again shortly.",
+  "retry": "Try again",
+  "createAccount": "Create account",
+  "accountName": "Account: {name}",
+  "ageLabel": "I am 14 or older",
+  "ageRefused": "Confirm that you are 14 or older to create an account.",
+  "consentBefore": "By creating an account you agree to the ",
+  "terms": "Terms of Service",
+  "consentBetween": ". Please also read the ",
+  "privacyPolicy": "Privacy Policy",
+  "consentAfter": ".",
+  "haveAccount": "Already have an account?",
+  "privacyShort": "Privacy",
+  "termsShort": "Terms",
+  "@accountName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -5,8 +5,11 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
 import 'device_key.dart';
 import 'dpop.dart';
+import 'identity_port.dart';
 import 'session_port.dart';
 import 'token_vault.dart';
 
@@ -35,6 +38,7 @@ class Account extends ChangeNotifier implements SessionPort {
     required String endpoint,
     required this.vault,
     required this.key,
+    required this.identity,
     HttpClient? http,
     this.now = DateTime.now,
     this.deviceName = 'iPhone',
@@ -45,6 +49,7 @@ class Account extends ChangeNotifier implements SessionPort {
   final Uri endpoint;
   final TokenVault vault;
   final DeviceKey key;
+  final IdentityProviders identity;
   final DateTime Function() now;
 
   /// The name the session is listed under at garam.
@@ -94,12 +99,81 @@ class Account extends ChangeNotifier implements SessionPort {
 
   @override
   Future<void> signIn(String username, String password) async {
+    final refused = await _open({
+      'password': {'username': username, 'password': password},
+    });
+    if (refused != null) throw SignInRefused(refused.why);
+  }
+
+  @override
+  Future<Set<SignInWith>> offers() async {
+    try {
+      final names = await _providers().timeout(const Duration(seconds: 15));
+      return {
+        for (final way in SignInWith.values)
+          if (names.contains(way.name) && identity.supports(way)) way,
+      };
+    } on Exception catch (error) {
+      debugPrint('providers unread: ${error.runtimeType}');
+      throw const SignInRefused(SignInRefusal.unreachable);
+    }
+  }
+
+  Future<List<Object?>> _providers() async {
+    final request = await _http.getUrl(Uri.parse('$_issuer/v1/auth/providers'));
+    final response = await request.close();
+    final text = await utf8.decodeStream(response);
+    final names = response.statusCode == HttpStatus.ok
+        ? jsonDecode(text)
+        : null;
+    if (names is! List<Object?>) {
+      throw SignInFailed('${response.statusCode}');
+    }
+    return names;
+  }
+
+  @override
+  Future<NewAccount?> signInWith(SignInWith way) async {
+    final IdCredential? given;
+    try {
+      given = await identity.ask(
+        way,
+        nonce: appNonce(way.name, await key.publicPoint()),
+      );
+    } on Exception catch (error) {
+      // Only the kind of failure: a message could quote a token.
+      debugPrint('${way.name} did not finish: ${error.runtimeType}');
+      throw const SignInRefused(SignInRefusal.expired);
+    }
+    if (given == null) return null;
+    final sent = {
+      'idToken': given.idToken,
+      // garam reads a Google name from the token and takes Apple's here.
+      if (way == SignInWith.apple) 'nickname': ?given.name,
+    };
+    final refused = await _open({way.name: sent});
+    if (refused == null) return null;
+    if (refused.reason != 'age_unconfirmed') {
+      throw SignInRefused(refused.why);
+    }
+    return _Unmade(given.name, () async {
+      final refused = await _open({
+        way.name: {...sent, 'ageConfirmed': true},
+      });
+      if (refused != null) throw SignInRefused(refused.why);
+    });
+  }
+
+  /// Opens a session with [credential]. Null once it is kept; otherwise
+  /// why garam opened none.
+  Future<({SignInRefusal why, Object? reason})?> _open(
+    Map<String, Object?> credential,
+  ) async {
     final int status;
     final Map<String, Object?> body;
     try {
-      (status, body) = await _appSession({
-        'password': {'username': username, 'password': password},
-      }).timeout(const Duration(seconds: 30));
+      (status, body) = await _appSession(credential)
+          .timeout(const Duration(seconds: 30));
       if (status == HttpStatus.ok) {
         await _keep(body);
         final known = body['known'];
@@ -108,16 +182,33 @@ class Account extends ChangeNotifier implements SessionPort {
     } on Exception catch (error) {
       // Only the kind of failure: a message could quote the request.
       debugPrint('sign-in failed: ${error.runtimeType}');
-      throw const SignInRefused(SignInRefusal.unreachable);
+      return (why: SignInRefusal.unreachable, reason: null);
     }
-    if (status == HttpStatus.ok) return notifyListeners();
-    throw SignInRefused(switch (status) {
-      HttpStatus.unauthorized => SignInRefusal.wrong,
-      HttpStatus.tooManyRequests => SignInRefusal.tooMany,
-      HttpStatus.conflict when body['reason'] == 'account_erasing' =>
-        SignInRefusal.erasing,
-      _ => SignInRefusal.unreachable,
-    });
+    if (status == HttpStatus.ok) {
+      notifyListeners();
+      return null;
+    }
+    final reason = body['reason'];
+    return (
+      why: switch (status) {
+        HttpStatus.unauthorized when reason == 'id_token_rejected' =>
+          SignInRefusal.expired,
+        HttpStatus.unauthorized => SignInRefusal.wrong,
+        HttpStatus.tooManyRequests => SignInRefusal.tooMany,
+        HttpStatus.conflict when reason == 'account_erasing' =>
+          SignInRefusal.erasing,
+        _ => SignInRefusal.unreachable,
+      },
+      reason: reason,
+    );
+  }
+
+  @override
+  Future<void> read(LegalPage page, {required bool korean}) async {
+    await launchUrl(
+      endpoint.replace(path: '/${page.name}${korean ? '/ko' : ''}'),
+      mode: LaunchMode.inAppBrowserView,
+    );
   }
 
   String _secret() =>
@@ -280,4 +371,15 @@ class Account extends ChangeNotifier implements SessionPort {
       }
     }
   }
+}
+
+class _Unmade implements NewAccount {
+  const _Unmade(this.name, this._create);
+
+  @override
+  final String? name;
+  final Future<void> Function() _create;
+
+  @override
+  Future<void> create() => _create();
 }

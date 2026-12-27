@@ -12,6 +12,9 @@ import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
 import 'package:garam_mobile/auth/password_screen.dart';
+import 'package:garam_mobile/auth/wordmark.dart';
+import 'package:garam_mobile/auth/age_screen.dart';
+import 'package:garam_mobile/auth/apple_button.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/design/wide_button.dart';
 import 'package:garam_mobile/design/back_arrow.dart';
@@ -365,6 +368,131 @@ Map<String, Finder> _passwordParts() {
   };
 }
 
+/// The first screen: Apple and Google on an iPhone, and on Android a
+/// sign-in that did not finish.
+Future<void> _showStart(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final apple = phone.platform == TargetPlatform.iOS;
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    session: FakeSession(
+      signedIn: false,
+      ways: apple ? {...SignInWith.values} : {SignInWith.google},
+      refusal: apple ? null : SignInRefusal.expired,
+    ),
+  );
+  if (apple) return;
+  await tester.ensureVisible(find.text('Google 계정으로 로그인'));
+  await tester.tap(find.text('Google 계정으로 로그인'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _showOffline(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) => _show(
+  tester,
+  phone,
+  size: size,
+  theme: theme,
+  textScale: textScale,
+  session: FakeSession(signedIn: false, unreached: true),
+);
+
+/// The confirmation of age of the drawing: pressed before it was given.
+Future<void> _showAge(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    session: FakeSession(signedIn: false, unmade: '샘'),
+  );
+  await tester.ensureVisible(find.text('Google 계정으로 로그인'));
+  await tester.tap(find.text('Google 계정으로 로그인'));
+  await tester.pumpAndSettle();
+  final create = find.byType(WideButton).last;
+  await tester.ensureVisible(create);
+  await tester.tap(create);
+  await tester.pumpAndSettle();
+}
+
+Finder _button(String label) => find.widgetWithText(WideButton, label);
+
+Finder _around(String said) => find
+    .ancestor(of: find.text(said), matching: find.byType(ConstrainedBox))
+    .first;
+
+Map<String, Finder> _startParts() {
+  Finder face(int at) => find
+      .descendant(
+        of: find.byType(OverflowBox).at(at),
+        matching: find.byType(Stack),
+      )
+      .first;
+  return {
+    'face': face(0),
+    'large face': face(1),
+    'wordmark': find.byType(Wordmark),
+    'apple': find.byType(AppleButton),
+    'refusal': find
+        .ancestor(
+          of: find.textContaining('로그인이 끝나지 않았습니다'),
+          matching: find.byType(Padding),
+        )
+        .first,
+    'google': _button('Google 계정으로 로그인'),
+    'google mark': find.byWidgetPredicate((w) => w is Image && w.width == 22),
+    'password': _button('비밀번호로 로그인'),
+    'privacy': _around('개인정보'),
+    'terms': _around('약관'),
+  };
+}
+
+Map<String, Finder> _offlineParts() => {
+  'wordmark': find.byType(Wordmark),
+  'title': find.textContaining('지금은 garam에'),
+  'body': find.textContaining('로그인 화면을 열 수 없습니다'),
+  'retry': find.byType(WideButton),
+};
+
+Map<String, Finder> _ageParts() {
+  final screen = find.byType(AgeScreen);
+  final row = find
+      .ancestor(of: find.text('만 14세 이상입니다'), matching: find.byType(Row))
+      .first;
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'title': find.text('계정 만들기').first,
+    'name': find.text('계정: 샘'),
+    'row': _around('만 14세 이상입니다'),
+    'box': _within(row, find.byType(Container)),
+    'error': find.textContaining('만 14세 이상인지'),
+    'button': _within(screen, find.byType(WideButton)),
+    'consent': find.textContaining('계정을 만들면', findRichText: true),
+    'again': _around('로그인'),
+  };
+}
+
 /// The rows are found by what they say: above the centre of the scroll
 /// the latest is first in the tree.
 Map<String, Finder> _chatParts() {
@@ -408,6 +536,10 @@ void main() {
 
   for (final phone in [_iphone, _android]) {
     testWidgets('screens: ${phone.name}', (tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform_views,
+        (_) async => null,
+      );
       debugDefaultTargetPlatformOverride = phone.platform;
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {
         await _show(tester, phone, theme: theme);
@@ -474,15 +606,15 @@ void main() {
       }
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
-          await _show(
-            tester,
-            phone,
-            theme: theme,
-            textScale: scale,
-            session: FakeSession(signedIn: false),
-          );
-          expect(tester.takeException(), isNull);
-          await _save(tester, '${phone.name}-start-${theme.name}$size');
+          for (final (state, show) in [
+            ('start', _showStart),
+            ('offline', _showOffline),
+            ('age', _showAge),
+          ]) {
+            await show(tester, phone, theme: theme, textScale: scale);
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
           await _showPassword(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-password-${theme.name}$size');
@@ -502,6 +634,11 @@ void main() {
   }
 
   testWidgets('the screens measure as drawn', (tester) async {
+    // Apple's button is the system's own view and is not drawn here.
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform_views,
+      (_) async => null,
+    );
     final table = <String>[];
     final wrong = <String>[];
 
@@ -597,6 +734,27 @@ void main() {
       drawing.passwordTexts,
       (phone) => _showPassword(tester, phone, size: framed),
       _passwordParts,
+    );
+    await measure(
+      'start',
+      [(_iphone, drawing.startIos), (_android, drawing.startAndroid)],
+      drawing.startTexts,
+      (phone) => _showStart(tester, phone, size: framed),
+      _startParts,
+    );
+    await measure(
+      'offline',
+      [(_iphone, drawing.offlineIos)],
+      const [],
+      (phone) => _showOffline(tester, phone, size: framed),
+      _offlineParts,
+    );
+    await measure(
+      'age',
+      [(_iphone, drawing.ageIos), (_android, drawing.ageAndroid)],
+      drawing.ageTexts,
+      (phone) => _showAge(tester, phone, size: framed),
+      _ageParts,
     );
     await measure(
       'send',

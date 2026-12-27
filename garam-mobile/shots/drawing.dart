@@ -199,3 +199,73 @@ final passwordTexts = <(String, double, int, int)>[
   ('name label', 15, 600, _foreground),
   ('refusal', 15, 400, argb(0.5, 0.19, 27, 1)),
 ];
+
+// The first screen with Apple and Google (b-login-apple) and, on
+// Android, with a sign-in that did not finish (b-login-expired). The
+// drawings' "계정 만들기" is the next screen's and is left out of both, so
+// what stands above it is that much lower.
+const startIos = <Drawn>[
+  ('face', 108, 275.3, 92, 92),
+  ('large face', 188, 243.3, 124, 124),
+  ('wordmark', null, 397.3, null, 37.5),
+  ('apple', 24, 631, 452, 48),
+  ('google', 24, 690, 452, 48),
+  ('google mark', 133.7, 703, 22, 22),
+  ('password', 24, 749, 452, 48),
+  ('privacy', 180, 808, 64, 44),
+  ('terms', 256, 808, 64, 44),
+];
+
+const startAndroid = <Drawn>[
+  ('face', 108, 272, 92, 92),
+  ('large face', 188, 240, 124, 124),
+  ('wordmark', null, 394, null, 37.5),
+  ('refusal', null, 631.5, null, 42.5),
+  ('google', 24, 686, 452, 54),
+  ('password', 24, 752, 452, 54),
+  ('privacy', 180, 818, 64, 44),
+  ('terms', 256, 818, 64, 44),
+];
+
+final startTexts = <(String, double, int, int)>[
+  ('google', 16, 600, 0xff1f1f1f),
+  ('password', 16, 600, _foreground),
+];
+
+// garam not reached (b-login-offline).
+const offlineIos = <Drawn>[
+  ('wordmark', null, 314.5, null, 37.5),
+  ('title', null, 386, null, 62.1),
+  ('body', null, 454, null, 46.5),
+  ('retry', 24, 798, 452, 54),
+];
+
+// The confirmation of age, not yet given (b-age-first-refused).
+const ageIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('name', 24, 160.1, null, 24),
+  ('row', 24, 202.1, 452, 48),
+  ('box', 24, 214.1, 24, 24),
+  ('error', 24, 250.1, null, 21),
+  ('button', 24, 287.1, 452, 54),
+  ('consent', null, 357.1, null, 20.9),
+  ('again', null, 390, null, 44),
+];
+
+const ageAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('name', 24, 153.1, null, 24),
+  ('row', 24, 195.1, 452, 48),
+  ('box', 24, 207.1, 24, 24),
+  ('error', 24, 243.1, null, 21),
+  ('button', 24, 280.1, 452, 54),
+  ('consent', null, 350.1, null, 20.9),
+  ('again', null, 383, null, 44),
+];
+
+final ageTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('error', 14, 400, argb(0.5, 0.19, 27, 1)),
+];

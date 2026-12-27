@@ -36,4 +36,19 @@ void main() {
       throwsFormatException,
     );
   });
+
+  // The server computes the same from the proof's key (AppNonce in
+  // garam-server); the value was computed apart from this code.
+  test('the nonce names the provider and the key', () {
+    final point = Uint8List.fromList([
+      4,
+      ...List.filled(32, 1),
+      ...List.filled(32, 2),
+    ]);
+
+    expect(
+      appNonce('google', point),
+      'NKlzDqR7PrbG2qXv6BrtaLPovheKunS-2liQhCc1gHQ',
+    );
+  });
 }

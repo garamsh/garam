@@ -7,6 +7,7 @@ import '../design/measures.dart';
 import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../l10n/app_localizations.dart';
+import 'refusal_words.dart';
 import 'session_port.dart';
 
 /// Signing in with a password. What is typed lives in this screen alone
@@ -55,13 +56,6 @@ class _PasswordScreenState extends State<PasswordScreen> {
       });
     }
   }
-
-  String _says(Words words, SignInRefusal why) => switch (why) {
-    SignInRefusal.wrong => words.wrongPassword,
-    SignInRefusal.tooMany => words.tooManyTries,
-    SignInRefusal.erasing => words.accountErasing,
-    SignInRefusal.unreachable => words.unreachable,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +139,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
                         child: Semantics(
                           liveRegion: true,
                           child: Text(
-                            _says(words, why),
+                            refusalWords(words, why),
                             style: FormMeasures.refusal.style(palette.danger),
                           ),
                         ),

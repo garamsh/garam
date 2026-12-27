@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:garam_mobile/auth/device_key.dart';
+import 'package:garam_mobile/auth/identity_port.dart';
+import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/auth/token_vault.dart';
 
 /// A key that signs nothing real: a DER signature of r = 1 and s = 2.
@@ -19,6 +21,25 @@ class FakeKey implements DeviceKey {
 
   @override
   Future<void> delete() async => deleted = true;
+}
+
+/// The providers' own sign-ins: [given] is what the person comes back
+/// with, null where they gave up.
+class FakeIdentity implements IdentityProviders {
+  IdCredential? given = const IdCredential('id-token', name: '샘');
+  Set<SignInWith> supported = {...SignInWith.values};
+  bool fails = false;
+  final nonces = <String>[];
+
+  @override
+  bool supports(SignInWith way) => supported.contains(way);
+
+  @override
+  Future<IdCredential?> ask(SignInWith way, {required String nonce}) async {
+    nonces.add(nonce);
+    if (fails) throw const FormatException('no');
+    return given;
+  }
 }
 
 class MemoryVault implements TokenVault {
@@ -61,7 +82,7 @@ class Received {
   }
 }
 
-/// garam's token and logout endpoints on this machine.
+/// garam's sign-in, token and logout endpoints on this machine.
 class FakeIssuer {
   FakeIssuer._(this._server);
 
@@ -94,6 +115,8 @@ class FakeIssuer {
     final response = request.response;
     if (got.path == '/api/v1/auth/logout') {
       response.statusCode = HttpStatus.noContent;
+    } else if (got.path == '/api/v1/auth/providers') {
+      response.write(jsonEncode(providers));
     } else if (got.path == '/api/v1/auth/app/session') {
       _appSession(got, response);
     } else if (got.proof['nonce'] != nonce) {
@@ -116,6 +139,13 @@ class FakeIssuer {
     await response.close();
   }
 
+  /// What the providers' list answers.
+  Object providers = ['google', 'apple', 'email', 'later'];
+
+  /// Whether a provider's sign-in finds no account until the person
+  /// confirms their age.
+  bool unmade = false;
+
   /// The status the app's sign-in refuses with, or null to answer tokens.
   (int, String?)? refused;
 
@@ -130,6 +160,8 @@ class FakeIssuer {
       problem(HttpStatus.badRequest, 'use_dpop_nonce');
     } else if (refused case (final status, final reason)?) {
       problem(status, reason);
+    } else if (unmade && !got.body.contains('"ageConfirmed":true')) {
+      problem(HttpStatus.badRequest, 'age_unconfirmed');
     } else {
       response.write(
         jsonEncode({

@@ -13,5 +13,6 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     DeviceKey.register(with: engineBridge.applicationRegistrar.messenger())
+    AppleSignIn.register(with: engineBridge.applicationRegistrar)
   }
 }

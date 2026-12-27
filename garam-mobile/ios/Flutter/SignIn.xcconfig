@@ -1,0 +1,5 @@
+// Sign in with Google and with Apple. The client is this app's own with
+// Google, a public value; another deployment's build writes its own.
+GOOGLE_IOS_CLIENT_ID = 816987853465-v05afr6e6vr1l42evfjpudrusku7g047.apps.googleusercontent.com
+GOOGLE_URL_SCHEME = com.googleusercontent.apps.816987853465-v05afr6e6vr1l42evfjpudrusku7g047
+CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements

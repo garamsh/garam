@@ -8,6 +8,7 @@ import 'app/garam_app.dart';
 import 'auth/account.dart';
 import 'auth/device_key.dart';
 import 'auth/device_lock.dart';
+import 'auth/platform_identity.dart';
 import 'auth/token_vault.dart';
 import 'host/unlinked_host.dart';
 
@@ -17,6 +18,7 @@ void main() {
     endpoint: builtEndpoint,
     vault: SecureVault(),
     key: HardwareKey(),
+    identity: PlatformIdentity(),
     deviceName: Platform.isIOS ? 'iPhone' : 'Android',
   );
   unawaited(_open(account));

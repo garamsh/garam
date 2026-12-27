@@ -7,8 +7,9 @@ is for and what a viewer may do are in
 **Built in part, and released to nobody.** The app opens, shows its
 bottom menu of Home, Chat and Cowork, draws what waits for the owner,
 the list of chats and one chat, takes answers and words written there,
-and has the app lock. It signs a person in with a password and out
-again. It links to no PC, and says so on each screen.
+and has the app lock. It signs a person in with Google, Apple or a
+password and out again, and has no screen that makes an account with a
+password. It links to no PC, and says so on each screen.
 
 ## Current decisions
 
@@ -29,6 +30,16 @@ again. It links to no PC, and says so on each screen.
   the Keychain or sealed under a Keystore key, and move to no other
   phone. The first run after an install forgets what an earlier one left.
   A build names one deployment (`GARAM_ENDPOINT`), over https.
+- **The first screen offers what the deployment turned on**, read from
+  it each time (`listProviders`). Google is asked through the phone's own
+  sign-in and Apple, on iPhone alone, with Apple's own button. Each is
+  reached through one port, `IdentityProviders` (`lib/auth/`), and the
+  token it returns carries a nonce made from the phone's key, so it opens
+  a session for that phone alone.
+- **A new account is made only once the person says they are 14 or
+  older.** The token is held in memory while they are asked, and dropped
+  when they leave the app or go back; reading the terms or the privacy
+  policy does not count as leaving.
 - **The app lock is on from the first start**
   ([ADR-0457](./adr/0457-garam-is-trusted-for-who-signed-in-and-a-pc-or-a-phone-says-which-browser-reaches-it.md)
   §24) and reached through one port, `LockPort` (`lib/auth/`). Nothing

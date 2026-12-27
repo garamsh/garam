@@ -275,14 +275,20 @@ workflows that build and test them (ADR-0334).
   when `bot-ci.yml` calls it or by hand. `dev` is the default branch,
   and every pull request but the promotion pull request targets it
   (`docs/convention/git.md` §Promotion).
-- **A pull request runs what it can affect, `dev` runs the whole set,
-  and one check per workflow reports it (#1661).** `ci.yml`'s `changes`
-  job runs `make affected` against the pull request's base, which prints
-  each module it selects with its reason: changed, depending on a
-  changed one, a root file changed, or a file it does not know changed
+- **A pull request runs every fast gate, `dev` runs the whole set, and
+  one check per workflow reports it (#1661).** `ci.yml`'s `changes` job
+  runs `make affected` against the pull request's base, which prints the
+  jobs and the slow checks with their reasons
   (`tooling/ci/affected.sh`, over the table `tooling/ci/modules`). One
-  `ci (…)` job runs garam-desktop's gate and one the other selected
-  modules', which are shorter than a job's setup. `bot-ci.yml` selects
+  `ci (…)` job runs garam-desktop's gate, one the screens'
+  (`lib/design`, `garam-desktop/frontend`) and one every other module's,
+  whose gates are shorter than a job's setup. A change of documents or
+  `bot/` alone runs none. Where the slow checks do not run, a Go test
+  takes its result from the cache where its package did not change; a
+  module whose tests read a file outside it runs them every time
+  (`tooling/make/go.mk`,
+  [ADR-0466](./adr/0466-a-pull-request-runs-every-fast-gate-and-only-the-slow-checks-are-chosen-by-path.md)).
+  `bot-ci.yml` selects
   by path. The slow jobs wait for `dev`: `packages` (`make
   packages-check`), `engines-privileged`, `mobile-android` and
   `mobile-ios`, the operator's kind suite and the connector's. The whole
@@ -2954,7 +2960,7 @@ ADRs:
   documents, tests and test data; every push to `dev` and every
   promotion packages; the pipeline's caches are saved on `dev` alone
   and restored elsewhere; a package download on a runner is bounded;
-  accepted
+  accepted, superseded in part by 0466
 - [0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
   — a bot makes, changes, starts and stops, gives to, permits and
   deletes other bots by switches on its profile, off at first and done
@@ -3309,7 +3315,7 @@ ADRs:
 - [0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md)
   — a pull request waits for the fast checks over what it reaches and
   `dev` runs the whole set; sensitive changes run it before the merge,
-  and a release needs a commit it passed on; accepted
+  and a release needs a commit it passed on; accepted, superseded in part by 0466
 - [0461](./adr/0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)
   — the phone app signs and seals with BoringSSL, which one file of
   `garam-mobile/remote/` calls; of HPKE we write only the order of its
@@ -3327,3 +3333,7 @@ ADRs:
   — sign-up asks the address, password and name together, with a box for
   the age and one for the terms, and then the code alone; supersedes 0421
   in part; accepted, not built
+- [0466](./adr/0466-a-pull-request-runs-every-fast-gate-and-only-the-slow-checks-are-chosen-by-path.md)
+  — a pull request runs every module's fast gate in three jobs, takes
+  unchanged Go tests from the cache, and only the slow checks are chosen
+  by path; supersedes 0460 and 0392 in part; accepted

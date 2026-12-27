@@ -6,6 +6,9 @@
 
 include make/go.mk
 
+# The skills catalog's test reads skills/, outside the module (go.mk).
+GO_TEST_COUNT := -count=1
+
 .PHONY: ci format lint test build check-compose-ports check-bot-boundary check-case-names check-names
 
 # Two more tool directives, pinned and moved on the terms go.mk states

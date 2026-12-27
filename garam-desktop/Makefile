@@ -76,8 +76,11 @@ vet-cross:
 	$(call go-vet-cross,windows)
 	$(call go-vet-cross,darwin,-tags purego)
 
+# internal/participant reads a file of lib/design, outside the module,
+# so it runs whatever the cache holds (go.mk).
 test:
 	$(go-test)
+	@go test -count=1 ./internal/participant/
 
 # The page is built first: the core embeds frontend/dist.
 build:

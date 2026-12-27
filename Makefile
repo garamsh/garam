@@ -39,8 +39,8 @@ $(VERBS):
 lint-changed:
 	@tooling/ci/lint-changed.sh
 
-# affected prints the modules a change since BASE can affect, each with
-# its reason; tooling/ci/affected.sh states how it chooses. CI runs the
+# affected prints what CI runs for a change since BASE, with the
+# reasons; tooling/ci/affected.sh states how it chooses. CI runs the
 # same script to pick its jobs.
 affected:
 	@test -n '$(BASE)' || { echo 'affected: name the base, as make affected BASE=origin/dev' >&2; exit 1; }

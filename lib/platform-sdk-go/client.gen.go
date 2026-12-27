@@ -5134,7 +5134,7 @@ type ChatDraft struct {
 	// RepliedTo The identifier of the message this one answers, in the same conversation.
 	RepliedTo *string `json:"repliedTo,omitempty"`
 
-	// RequestId A name the sender draws for this one message, so that sending it again keeps it once. It means something only for this sender's messages to `to`. Sent again with the same `body` and `repliedTo`, the message already kept is answered and nothing is written; with either changed it is refused with 409. garam keeps the name as long as it keeps the message; once the message is deleted, the name may name a new one. Without one every send is a new message.
+	// RequestId A name the sender draws for this one message, so that sending it again keeps it once. It means something only for this sender's messages to `to`. Sent again with the same `body` and `repliedTo`, the message already kept is answered and nothing is written; with either changed it is refused with 409. garam keeps the name as long as it keeps the message; once the message is deleted, the name may name a new one. Without one every send is a new message. A garam that does not know this field passes over it: it keeps the send as a new message and answers without `requestId`.
 	RequestId *string `json:"requestId,omitempty"`
 
 	// To The GRN of the other end, a bot where a member writes and a member where a bot writes (ADR-0321).
@@ -15390,6 +15390,8 @@ type ClientInterface interface {
 	//
 	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 	//
+	// A send made again under its `requestId` is answered 201 with the message already kept. One that says or answers something else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/chat/messages (the `PostChatMessage` operationId).
@@ -15400,6 +15402,8 @@ type ClientInterface interface {
 	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+	//
+	// A send made again under its `requestId` is answered 201 with the message already kept. One that says or answers something else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -23339,6 +23343,8 @@ func (c *Client) ListChatMessages(ctx context.Context, org Org, params *ListChat
 //
 // Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 //
+// A send made again under its `requestId` is answered 201 with the message already kept. One that says or answers something else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/chat/messages (the `PostChatMessage` operationId).
@@ -23359,6 +23365,8 @@ func (c *Client) PostChatMessageWithBody(ctx context.Context, org Org, contentTy
 // `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+//
+// A send made again under its `requestId` is answered 201 with the message already kept. One that says or answers something else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -58887,6 +58895,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 	//
+	// A send made again under its `requestId` is answered 201 with the message already kept. One that says or answers something else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/chat/messages (the `PostChatMessage` operationId).
@@ -58897,6 +58907,8 @@ type ClientWithResponsesInterface interface {
 	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+	//
+	// A send made again under its `requestId` is answered 201 with the message already kept. One that says or answers something else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -101520,6 +101532,8 @@ func (c *ClientWithResponses) ListChatMessagesWithResponse(ctx context.Context, 
 //
 // Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 //
+// A send made again under its `requestId` is answered 201 with the message already kept. One that says or answers something else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/chat/messages (the `PostChatMessage` operationId).
@@ -101536,6 +101550,8 @@ func (c *ClientWithResponses) PostChatMessageWithBodyWithResponse(ctx context.Co
 // `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+//
+// A send made again under its `requestId` is answered 201 with the message already kept. One that says or answers something else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

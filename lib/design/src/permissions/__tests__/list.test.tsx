@@ -4,9 +4,24 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { type PermissionsEnv, PermissionsProvider } from "../env";
 import { RuleList } from "../list";
+import type { EditorNames } from "../model";
 import type { PermissionsPort, Rule } from "../port";
 
 afterEach(cleanup);
+
+const ORG = "grn:root/iam/org/acme";
+const NAMES: EditorNames = {
+  org: { grn: ORG, name: "Acme" },
+  members: [],
+  teams: [],
+  bots: [],
+  projects: [],
+  installations: [],
+  operators: [],
+  clusters: [],
+  actions: [],
+  catalogue: [],
+};
 
 const env: PermissionsEnv = {
   t: (word, values) => [word, ...Object.values(values ?? {})].join(" "),
@@ -26,9 +41,10 @@ const rule = (id: string, of: Partial<Rule> = {}): Rule => ({
 function open(
   items: Rule[],
   remove = vi.fn<PermissionsPort["remove"]>(async () => {}),
+  said?: EditorNames,
 ) {
   const port: PermissionsPort = {
-    rules: async () => ({ items, mayCreate: true }),
+    rules: async () => ({ items, mayCreate: true, names: said }),
     rule: vi.fn(),
     names: vi.fn(),
     ask: vi.fn(),
@@ -126,19 +142,70 @@ describe("the permission rules", () => {
 
   test("searches who a rule is about and what they may do", async () => {
     const user = userEvent.setup();
-    open([
-      rule("one", { terms: ["Ada", "Delete projects"] }),
-      rule("two", { terms: ["Lin", "Read"] }),
-    ]);
+    open(
+      [
+        rule("one", {
+          says: { kind: "role", subject: "Ada", role: "Admin", over: "Acme" },
+        }),
+        rule("two", {
+          says: {
+            kind: "choices",
+            choices: {
+              who: [],
+              actions: ["read", "write", "delete"],
+              where: [],
+              when: [],
+            },
+          },
+        }),
+      ],
+      undefined,
+      NAMES,
+    );
     const search = await screen.findByRole("searchbox", {
       name: "rules.search",
     });
 
     await user.type(search, "ada");
     expect(names()).toEqual(["one"]);
+    // An action the cell only counts is found too.
     await user.clear(search);
-    await user.type(search, "read");
+    await user.type(search, "delete");
     expect(names()).toEqual(["two"]);
+  });
+
+  test("says a rule's choices, and the whole organization as such", async () => {
+    open(
+      [
+        rule("one", {
+          says: {
+            kind: "choices",
+            choices: {
+              who: [],
+              actions: ["read", "write", "delete"],
+              where: [{ entity: { type: "Iam::Org", grn: ORG } }],
+              when: [],
+            },
+          },
+        }),
+        rule("two", { says: { kind: "code" } }),
+      ],
+      undefined,
+      NAMES,
+    );
+
+    const [, one, two] = await screen.findAllByRole("row");
+    expect(one.textContent).toContain("rules.anyone");
+    expect(one.textContent).toContain("rules.more read 2");
+    expect(one.textContent).toContain("rules.whole Acme");
+    expect(two.textContent).toContain("rules.view.codeRule");
+  });
+
+  test("has no column of who where the app is not told", async () => {
+    open([rule("one")]);
+    await screen.findByRole("button", { name: "one" });
+
+    expect(screen.queryByRole("button", { name: "rules.who" })).toBeNull();
   });
 
   test("sorts by name, and the other way on a second press", async () => {

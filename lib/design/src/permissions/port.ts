@@ -19,10 +19,18 @@ export interface Rule {
   // When it was last changed and, where a person wrote what it says, who
   // by name. Absent where the app is not told.
   changed?: { at: string; by?: string };
-  // What else the list is searched by: who the rule is about, what they
-  // may do and over what, each as the screen says it.
-  terms?: string[];
+  // Who it is about, what they may do and over what. Absent where the
+  // app is not told.
+  says?: RuleSays;
 }
+
+export type RuleSays =
+  // As the policy service reads the rule's text into choices.
+  | { kind: "choices"; choices: Choices }
+  // A role given to someone over something, each by name.
+  | { kind: "role"; role: string; subject: string; over: string }
+  // A text the choices cannot say.
+  | { kind: "code" };
 
 export type RuleBody =
   // The text the policy service holds, and the choices it reads from it
@@ -72,6 +80,9 @@ export interface PermissionsPort {
   stop?: (org: string, rule: string) => Promise<void>;
   // Makes a stored version the current one.
   use: (org: string, rule: string, version: number) => Promise<void>;
-  rules: (org: string) => Promise<{ items: Rule[]; mayCreate: boolean }>;
+  // With the names the rules' choices are said in, where they have any.
+  rules: (
+    org: string,
+  ) => Promise<{ items: Rule[]; mayCreate: boolean; names?: EditorNames }>;
   remove: (org: string, rule: string) => Promise<void>;
 }

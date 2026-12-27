@@ -1,15 +1,16 @@
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsUpDownIcon,
+  ChevronUpIcon,
+  ListFilterIcon,
+  PlusIcon,
   SearchIcon,
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { Fragment, useCallback, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
 import { edited } from "../cowork/home/edited";
@@ -29,11 +30,13 @@ import { Button } from "../ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { Input } from "../ui/input";
+import { cellsOf } from "./cells";
 import { EffectMark } from "./effect";
 import { useEnv } from "./env";
 import { PermissionsHead, type Tab } from "./head";
@@ -54,7 +57,33 @@ function originWord(origin: string | undefined): Word {
   return ORIGINS[origin ?? ""] ?? "rules.origin.auto";
 }
 
-type Column = "name" | "effect" | "origin" | "changed";
+type Column =
+  "name" | "effect" | "who" | "may" | "where" | "origin" | "changed";
+
+// The choices of one filter, the first of which lifts it.
+function Choices({
+  value,
+  options,
+  onChange,
+}: {
+  value: string;
+  options: [string, string][];
+  onChange: (value: string) => void;
+}) {
+  const { t } = useEnv();
+  return (
+    <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
+      <DropdownMenuRadioItem value="">
+        {t("rules.filter.any")}
+      </DropdownMenuRadioItem>
+      {options.map(([option, word]) => (
+        <DropdownMenuRadioItem key={option} value={option}>
+          {word}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  );
+}
 
 // One of the filters over the list, which says what is chosen.
 function Filter({
@@ -68,7 +97,6 @@ function Filter({
   options: [string, string][];
   onChange: (value: string) => void;
 }) {
-  const { t } = useEnv();
   const chosen = options.find(([option]) => option === value)?.[1];
   return (
     <DropdownMenu>
@@ -76,23 +104,17 @@ function Filter({
         <Button
           variant="outline"
           size="lg"
-          className={cn(chosen && "border-foreground font-semibold")}
+          className={cn(
+            "max-md:hidden",
+            chosen && "border-foreground font-semibold",
+          )}
         >
           {chosen ?? label}
           <ChevronDownIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
-          <DropdownMenuRadioItem value="">
-            {t("rules.filter.any")}
-          </DropdownMenuRadioItem>
-          {options.map(([option, word]) => (
-            <DropdownMenuRadioItem key={option} value={option}>
-              {word}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
+        <Choices value={value} options={options} onChange={onChange} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -113,7 +135,8 @@ export function RuleList({
   show: (rule: string) => void;
   create: () => void;
 }) {
-  const { t, why, locale } = useEnv();
+  const env = useEnv();
+  const { t, why, locale } = env;
   const load = useCallback(() => port.rules(org), [port, org]);
   const read = useRead(load, undefined, {
     org,
@@ -137,36 +160,35 @@ export function RuleList({
   }>();
 
   const rules = read.data?.items;
+  const told = !!rules?.some((rule) => rule.says);
+  const cells = new Map(
+    rules?.map((rule) => [rule.id, cellsOf(env, read.data?.names, rule)]),
+  );
+  const cell = (rule: Rule) => cells.get(rule.id)!;
   const dated = !!rules?.some((rule) => rule.changed);
   const sort = sorted ?? {
     by: dated ? "changed" : "name",
     down: dated,
   };
   const now = new Date();
-  const changed = ({ changed: last }: Rule) => {
-    if (!last) return "";
-    const when = edited(
-      last.at,
-      now,
-      locale ?? navigator.language,
-      t("rules.changed.now"),
-    );
-    return last.by ? `${when}, ${last.by}` : when;
-  };
+  const when = (at: string) =>
+    edited(at, now, locale ?? navigator.language, t("rules.changed.now"));
   const word = (rule: Rule, by: Column) =>
     by === "changed"
       ? // An ISO time sorts as it reads.
         (rule.changed?.at ?? "")
       : by === "name"
         ? rule.name
-        : by === "effect"
-          ? t(rule.effect === "allow" ? "rules.allow" : "rules.block")
-          : t(originWord(rule.origin));
+        : by === "who" || by === "may" || by === "where"
+          ? cell(rule)[by]
+          : by === "effect"
+            ? t(rule.effect === "allow" ? "rules.allow" : "rules.block")
+            : t(originWord(rule.origin));
   const needle = search.trim().toLowerCase();
   const shown = (rules ?? [])
     .filter(
       (rule) =>
-        [rule.name, ...(rule.terms ?? [])].some((said) =>
+        [rule.name, ...cell(rule).searched].some((said) =>
           said.toLowerCase().includes(needle),
         ) &&
         (origin === "" || originWord(rule.origin) === origin) &&
@@ -190,6 +212,34 @@ export function RuleList({
     set(value);
     setPage(0);
   };
+  const filters = [
+    {
+      label: t("rules.filter.origin"),
+      value: origin,
+      options: [...new Set((rules ?? []).map((r) => originWord(r.origin)))].map(
+        (key): [string, string] => [key, t(key)],
+      ),
+      onChange: narrow(setOrigin),
+    },
+    {
+      label: t("rules.filter.effect"),
+      value: effect,
+      options: [
+        ["allow", t("rules.allow")],
+        ["block", t("rules.block")],
+      ] as [string, string][],
+      onChange: narrow(setEffect),
+    },
+    {
+      label: t("rules.filter.state"),
+      value: state,
+      options: [
+        ["active", t("rules.active")],
+        ["draft", t("rules.draft")],
+      ] as [string, string][],
+      onChange: narrow(setState),
+    },
+  ];
   const toggle = (ids: string[], on: boolean) =>
     setChosen((was) => {
       const next = new Set(was);
@@ -224,8 +274,8 @@ export function RuleList({
       sort.by !== column
         ? ChevronsUpDownIcon
         : sort.down
-          ? ArrowDownIcon
-          : ArrowUpIcon;
+          ? ChevronDownIcon
+          : ChevronUpIcon;
     return (
       <th
         className={cn("px-3 text-left font-normal", className)}
@@ -278,8 +328,14 @@ export function RuleList({
               </>
             )}
             {read.data?.mayCreate && (
-              <Button size="lg" className="px-3.5" onClick={create}>
-                {t("rules.new")}
+              <Button
+                size="lg"
+                className="px-3.5 max-md:size-9 max-md:px-0"
+                aria-label={t("rules.new")}
+                onClick={create}
+              >
+                <PlusIcon aria-hidden className="md:hidden" />
+                <span className="max-md:hidden">{t("rules.new")}</span>
               </Button>
             )}
           </>
@@ -333,7 +389,7 @@ export function RuleList({
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full md:w-96">
+            <div className="relative min-w-0 flex-1 md:w-[30rem] md:flex-none">
               <SearchIcon
                 aria-hidden
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -347,32 +403,32 @@ export function RuleList({
                 className="h-9 pl-9"
               />
             </div>
-            <Filter
-              label={t("rules.filter.origin")}
-              value={origin}
-              options={[...new Set(rules.map((r) => originWord(r.origin)))].map(
-                (key) => [key, t(key)],
-              )}
-              onChange={narrow(setOrigin)}
-            />
-            <Filter
-              label={t("rules.filter.effect")}
-              value={effect}
-              options={[
-                ["allow", t("rules.allow")],
-                ["block", t("rules.block")],
-              ]}
-              onChange={narrow(setEffect)}
-            />
-            <Filter
-              label={t("rules.filter.state")}
-              value={state}
-              options={[
-                ["active", t("rules.active")],
-                ["draft", t("rules.draft")],
-              ]}
-              onChange={narrow(setState)}
-            />
+            {filters.map((filter) => (
+              <Filter key={filter.label} {...filter} />
+            ))}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon-lg"
+                  aria-label={t("rules.filter")}
+                  className={cn(
+                    "md:hidden",
+                    (origin || effect || state) && "border-foreground",
+                  )}
+                >
+                  <ListFilterIcon />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {filters.map(({ label, ...filter }) => (
+                  <Fragment key={label}>
+                    <DropdownMenuLabel>{label}</DropdownMenuLabel>
+                    <Choices {...filter} />
+                  </Fragment>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             {filtered && (
               <Button
                 variant="link"
@@ -445,8 +501,19 @@ export function RuleList({
                     />
                   </th>
                   {head("name", "rules.col.name")}
-                  {head("effect", "rules.col.effect", "w-32")}
-                  {head("origin", "rules.col.origin", "w-48")}
+                  {head("effect", "rules.col.effect", told ? "w-24" : "w-32")}
+                  {told && (
+                    <>
+                      {head("who", "rules.who", "w-[15%]")}
+                      {head("may", "rules.col.may", "w-[21%] max-lg:hidden")}
+                      {head("where", "rules.where", "w-[16%] max-xl:hidden")}
+                    </>
+                  )}
+                  {head(
+                    "origin",
+                    "rules.col.origin",
+                    told ? "w-28 max-xl:hidden" : "w-48",
+                  )}
                   {dated && head("changed", "rules.col.changed", "w-48")}
                 </tr>
               </thead>
@@ -455,7 +522,7 @@ export function RuleList({
                   <tr
                     key={rule.id}
                     className={cn(
-                      "relative h-10 border-b last:border-b-0 max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:py-2",
+                      "relative h-10 border-b last:border-b-0 max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:py-2.5",
                       chosen.has(rule.id) && "bg-primary/5",
                     )}
                   >
@@ -472,7 +539,12 @@ export function RuleList({
                         />
                       )}
                     </td>
-                    <td className="px-3 max-md:w-full max-md:px-0">
+                    <td
+                      className={cn(
+                        "px-3 max-md:w-full max-md:px-0",
+                        dated && "max-md:pr-20",
+                      )}
+                    >
                       <span className="flex items-center gap-2">
                         {/* The name's press area is the row's. */}
                         <button
@@ -483,19 +555,58 @@ export function RuleList({
                           {rule.name}
                         </button>
                         {rule.draft && (
-                          <Badge variant="outline">{t("rules.draft")}</Badge>
+                          <Badge
+                            variant="outline"
+                            className={cn(told && "max-md:hidden")}
+                          >
+                            {t("rules.draft")}
+                          </Badge>
                         )}
                       </span>
                     </td>
                     <td className="px-3 max-md:px-0">
                       <EffectMark effect={rule.effect} />
                     </td>
-                    <td className="truncate px-3 text-muted-foreground max-md:px-0">
+                    {told && (
+                      <>
+                        <td
+                          className={cn(
+                            "truncate px-3 max-md:min-w-0 max-md:px-0 max-md:text-muted-foreground",
+                            rule.says?.kind === "code" &&
+                              "text-muted-foreground",
+                          )}
+                        >
+                          {cell(rule).who}
+                        </td>
+                        <td className="truncate px-3 max-lg:hidden">
+                          {cell(rule).may}
+                        </td>
+                        <td className="truncate px-3 max-xl:hidden">
+                          {cell(rule).where}
+                        </td>
+                        {rule.draft && (
+                          <td className="hidden max-md:block">
+                            <Badge variant="outline">{t("rules.draft")}</Badge>
+                          </td>
+                        )}
+                      </>
+                    )}
+                    <td
+                      className={cn(
+                        "truncate px-3 text-muted-foreground max-md:px-0",
+                        told && "max-xl:hidden",
+                      )}
+                    >
                       {t(originWord(rule.origin))}
                     </td>
                     {dated && (
-                      <td className="truncate px-3 text-muted-foreground max-md:hidden">
-                        {changed(rule)}
+                      <td className="truncate px-3 text-muted-foreground max-md:absolute max-md:top-2.5 max-md:right-0 max-md:px-0">
+                        {rule.changed && when(rule.changed.at)}
+                        {rule.changed?.by && (
+                          <span className="max-md:hidden">
+                            , {rule.changed.by}
+                          </span>
+                        )}
                       </td>
                     )}
                   </tr>

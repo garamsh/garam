@@ -151,6 +151,9 @@ var catalog = []Engine{
 	{
 		ID: "codex", Name: "Codex", Company: "OpenAI", Command: "codex",
 		SignIn: SignIn{Kind: SignInCommand, Command: "codex login"},
+		// Codex 0.179.0 talks to chatgpt.com on a ChatGPT login, which
+		// it renews at auth.openai.com, and to api.openai.com on a key.
+		Hosts: []string{"api.openai.com", "auth.openai.com", "chatgpt.com"},
 	},
 	{
 		ID: "opencode", Name: "opencode", Command: "opencode",

@@ -26,6 +26,12 @@ const (
 	// labelSpec holds the spec a workspace was created with, as JSON, on its container.
 	labelSpec = labelPrefix + "spec"
 
+	// labelBotName is the caller's own, by which the daemon names a
+	// workspace's Bot, and gitNameVariable the variable in which the
+	// adapter is told it, to write the Bot's git identity.
+	labelBotName    = labelPrefix + "bot-name"
+	gitNameVariable = "GARAM_BOT_GIT_NAME"
+
 	helperDir  = "/.garam-bot/bin"
 	helperPath = helperDir + "/workspacefile"
 	// helperMount is where the helper's own container sees the volume it installs into.
@@ -93,7 +99,13 @@ func (p *Provider) containerFor(name v1alpha1.Name, spec v1alpha1.Spec, mode con
 	}
 	labels := p.objectLabels(name, spec)
 	labels[labelSpec] = string(raw)
-	values := spec.Env
+	values := maps.Clone(spec.Env)
+	if name := spec.Labels[labelBotName]; name != "" {
+		if values == nil {
+			values = map[string]string{}
+		}
+		values[gitNameVariable] = name
+	}
 	env := make([]string, 0, len(values))
 	for _, k := range slices.Sorted(maps.Keys(values)) {
 		env = append(env, k+"="+values[k])

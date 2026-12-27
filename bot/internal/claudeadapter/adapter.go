@@ -67,6 +67,9 @@ type session struct {
 	dir  string
 	// services is the environment that names each presented service to its client (SVC-1).
 	services []string
+	// identity is the environment that names the Bot to git, where the
+	// place names it.
+	identity []string
 
 	model  *harnessproxy.Proxy
 	tools  map[string]*harnessproxy.Proxy
@@ -134,6 +137,10 @@ func (s *session) start() (err error) {
 		}
 	}
 	if s.services, err = harnessproxy.ServiceEnv(s.dir, s.spec.Services); err != nil {
+		return err
+	}
+	s.identity, err = agenthome.GitIdentity(s.dir, os.Getenv(agenthome.GitNameVariable))
+	if err != nil {
 		return err
 	}
 	if !s.spec.Model.UserLogin {
@@ -435,7 +442,9 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 
 	// ch talks to codehub itself, with the connection's placeholder the egress gateway replaces
 	// (SVC-1). It is given no exchange setting of its own.
-	return append(append(append(env, s.services...), harnessproxy.EgressEnv()...), s.cfg.Env...)
+	env = append(append(env, s.services...), s.identity...)
+
+	return append(append(env, harnessproxy.EgressEnv()...), s.cfg.Env...)
 }
 
 // hasUserHome reports whether the adapter runs with a home directory a user's login can be in.

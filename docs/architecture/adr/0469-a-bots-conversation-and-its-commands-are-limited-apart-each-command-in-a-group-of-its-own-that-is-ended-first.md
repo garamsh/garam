@@ -168,29 +168,25 @@ fails at least one.
 
 ## Left for later
 
-Each is added on what is met, and none changes the above.
-
 - **A size from the last peaks of the same command.** The wait of
   decision 8 reads what is used and reserves almost nothing, so an
   estimate gains it little until it does reserve.
 - Lines of their own for light and heavy commands, and room held for one
   that waited long: a big command can wait behind small ones and give
   up.
-- Ending what a command left running. It stays in its group and counts.
+- Ending what a command left running, which counts until then.
 
 ## Consequences
 
 - A build over 3 GiB fails until the bot asks for it to be big.
-- A command may wait, or be refused, on a PC that is short of memory
-  for other reasons than bots.
+- A command may be refused on a PC short of memory for other reasons.
 - A build sees every core while it has two, and may start too many jobs.
 - **Disk is not bounded:** a user manager is not given `io` by default.
 
 ## Signs the decision was wrong
 
-- Bots ask for `garam-big` as a habit, or commands are refused for room
-  in ordinary use.
-- The PC stutters with the limits on.
+- `garam-big` is asked for as a habit, commands are often refused for
+  room, or the PC stutters with the limits on.
 
 ## Options considered
 

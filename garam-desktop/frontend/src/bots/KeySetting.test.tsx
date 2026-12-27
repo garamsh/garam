@@ -18,6 +18,9 @@ import { WorkspaceKind } from "./workspaceKind";
 
 afterEach(cleanup);
 
+// A kind of workspace of a bot's own.
+const APART = "microvm" as WorkspaceKind;
+
 const key = (
   id: string,
   provider: SecretProvider,
@@ -114,7 +117,7 @@ test("leaves an opencode bot its key of another provider", async () => {
     ],
     { readBot: async () => on("opencode") },
   );
-  await open(core);
+  await open(core, undefined, { harness: "opencode" });
   expect(offered()).toEqual(["Choose a key", "A", "O", "B"]);
 
   await choose("B");
@@ -178,7 +181,7 @@ test("offers the keys of the engine a bot is listed on, not of the one read befo
 test("offers no key for a bot with its own workspace", async () => {
   const { core } = hub([key("Work", SecretProvider.ProviderAnthropic)]);
 
-  await open(core, () => {}, { workspaceKind: WorkspaceKind.Container });
+  await open(core, () => {}, { workspaceKind: APART });
 
   expect(screen.queryByRole("combobox")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
@@ -186,7 +189,7 @@ test("offers no key for a bot with its own workspace", async () => {
 
 test("offers no key for a bot that follows a PC where bots work apart", async () => {
   const { core } = hub([key("Work", SecretProvider.ProviderAnthropic)], {
-    workspaceDefault: async () => WorkspaceKind.Container,
+    workspaceDefault: async () => APART,
   });
 
   await open(core, () => {});

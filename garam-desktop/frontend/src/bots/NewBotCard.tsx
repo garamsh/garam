@@ -236,37 +236,39 @@ export function NewBotCard({
       <h1 className="screen-title">{t("newBot.titleNew")}</h1>
       <form id={form} onSubmit={submit} />
       <fieldset disabled={locked} className="contents">
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
-        {t("newBot.name")}
-        <Input
-          form={form}
-          autoFocus
-          value={name}
-          onChange={(event) => setName((draft.name = event.target.value))}
-          className="font-normal"
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
-        {t("newBot.purpose")}
-        <Input
-          form={form}
-          value={purpose}
-          maxLength={PURPOSE_MAX}
-          onChange={(event) => setPurpose((draft.purpose = event.target.value))}
-          placeholder={t("newBot.purposeHint")}
-          className="font-normal"
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
-        {t("newBot.note")}
-        <Textarea
-          form={form}
-          value={note}
-          onChange={(event) => setNote((draft.note = event.target.value))}
-          placeholder={t("newBot.noteHint")}
-          className="min-h-20 font-normal"
-        />
-      </label>
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          {t("newBot.name")}
+          <Input
+            form={form}
+            autoFocus
+            value={name}
+            onChange={(event) => setName((draft.name = event.target.value))}
+            className="font-normal"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          {t("newBot.purpose")}
+          <Input
+            form={form}
+            value={purpose}
+            maxLength={PURPOSE_MAX}
+            onChange={(event) =>
+              setPurpose((draft.purpose = event.target.value))
+            }
+            placeholder={t("newBot.purposeHint")}
+            className="font-normal"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          {t("newBot.note")}
+          <Textarea
+            form={form}
+            value={note}
+            onChange={(event) => setNote((draft.note = event.target.value))}
+            placeholder={t("newBot.noteHint")}
+            className="min-h-20 font-normal"
+          />
+        </label>
       </fieldset>
       <NewBotEngine
         catalog={catalog}

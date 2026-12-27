@@ -146,12 +146,16 @@ test("adds a secret, and shows its value nowhere after", async () => {
 });
 
 test("adds no secret without a name, a value and a site", async () => {
-  render(<Secrets core={{
+  render(
+    <Secrets
+      core={{
         ...stubHub,
         ...stubWorkspace,
         ...stubOrganization,
         ...stubRegisteredBots,
-      }} />);
+      }}
+    />,
+  );
 
   const form = await fill();
   const add = within(form).getByRole<HTMLButtonElement>("button", {
@@ -822,12 +826,16 @@ test("lists each organization's keys by name with why one cannot be used, and ta
 });
 
 test("shows no organization keys while the owner is in no organization", async () => {
-  render(<Secrets core={{
+  render(
+    <Secrets
+      core={{
         ...stubHub,
         ...stubWorkspace,
         ...stubOrganization,
         ...stubRegisteredBots,
-      }} />);
+      }}
+    />,
+  );
 
   await screen.findByText("No secrets yet.");
   expect(
@@ -953,15 +961,21 @@ test("says nothing of charges when a secret that is no model key is given", asyn
 });
 
 test("tells bots of one name apart by their organization, else their role", async () => {
-  giving([{ ...STRIPE, uses: [] }, modelKeyed("Key", SecretProvider.ProviderAnthropic)], {
-    participants: async () => [
-      { ...PEOPLE[0]!, role: "Planner" },
-      { ...PEOPLE[1]!, name: "Ada" },
-      { ...PEOPLE[1]!, id: "cy", name: "Cy" },
-      { ...PEOPLE[1]!, id: "di", name: "Di" },
-      { ...PEOPLE[1]!, id: "di2", name: "Di" },
+  giving(
+    [
+      { ...STRIPE, uses: [] },
+      modelKeyed("Key", SecretProvider.ProviderAnthropic),
     ],
-  });
+    {
+      participants: async () => [
+        { ...PEOPLE[0]!, role: "Planner" },
+        { ...PEOPLE[1]!, name: "Ada" },
+        { ...PEOPLE[1]!, id: "cy", name: "Cy" },
+        { ...PEOPLE[1]!, id: "di", name: "Di" },
+        { ...PEOPLE[1]!, id: "di2", name: "Di" },
+      ],
+    },
+  );
 
   const form = await openGiving("Key");
 
@@ -980,7 +994,7 @@ test("offers no model key to a bot with its own workspace", async () => {
   giving([modelKeyed("Key", SecretProvider.ProviderAnthropic)], {
     participants: async () => [
       PEOPLE[0]!,
-      { ...PEOPLE[1]!, workspaceKind: WorkspaceKind.Container },
+      { ...PEOPLE[1]!, workspaceKind: MICROVM },
     ],
   });
 

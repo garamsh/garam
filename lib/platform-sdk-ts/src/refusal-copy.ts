@@ -256,7 +256,8 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * a key document older than the last. `remote.part_given` and
  * `remote.part_order` refuse a step of an approval that the app takes
  * twice or too early. `remote.push` refuses a push token for a device
- * that is no phone. `remote.other_list` tells of a newer device list,
+ * that is no phone, and `remote.reader` a reader token for one.
+ * `remote.other_list` tells of a newer device list,
  * for which a device shows nothing on garam's word alone.
  *
  * `id_token_rejected`, `invalid_dpop_proof` and `use_dpop_nonce` answer
@@ -277,6 +278,7 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "remote.part_given",
   "remote.part_order",
   "remote.push",
+  "remote.reader",
   "remote.sequence",
   "use_dpop_nonce",
 ];

@@ -68,7 +68,7 @@ const WHOLE_BODY = { width: "100%", height: "100%", left: 0, top: 0 };
 
 /**
  * A bot drawn from the character kit: its body with whatever it wears
- * and holds. At 28px and below only the head shows. `look` is the one
+ * and holds. At 28px and below, or with `head`, only the head shows. `look` is the one
  * saved for the bot; without it the bot's id picks one, as it does for
  * any part the saved look names that the kit does not hold.
  *
@@ -81,8 +81,11 @@ export function BotAvatar({
   size,
   label,
   className,
+  headOnly: asHead,
 }: {
   size: number;
+  /** Draws the head alone at any size. */
+  headOnly?: boolean;
   label?: string;
   className?: string;
 } & (
@@ -101,7 +104,7 @@ export function BotAvatar({
     head && { slot: "head", name: head, image: HEAD[head] },
     tool && { slot: "tool", name: tool, image: TOOL[tool] },
   ].filter((layer) => !!layer);
-  const headOnly = size <= HEAD_ONLY_MAX;
+  const headOnly = asHead || size <= HEAD_ONLY_MAX;
   return (
     <span
       data-slot="bot-avatar"

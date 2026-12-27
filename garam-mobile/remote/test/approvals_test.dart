@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:garam_remote/garam_remote.dart';
 import 'package:garam_remote/src/approval.dart' show checkNumber;
 import 'package:garam_remote/src/offer.dart';
@@ -59,6 +61,51 @@ void main() {
         });
       });
     }
+  });
+
+  group('the PC a code names', () {
+    for (final one in casesOf(file['qr'])) {
+      // The codes that a listed device shows.
+      if (one['byNew'] == true || one['refused'] != null) continue;
+      test(one['name'], () {
+        final text = one['text']! as String;
+        final shown = Signed.of(one['shown']);
+        final adds = Signed.of(one['shown']).document;
+        final kind = Kind(
+          (jsonDecode(utf8.decode(adds)) as Json)['adds']! as String,
+        );
+        ({RandomId approval, Device device, ListPlace list}) name(
+          Signed offer,
+        ) => shownBy(text, offer, account: account, own: kind);
+
+        expect(name(shown).device.kind, isNot(Kind.browser));
+        expect(() => name(Signed.of(one['scanning'])), throwsA(Refusal.offer));
+      });
+    }
+  });
+
+  test('an offer other than the one the code is of names no PC', () async {
+    final c = await newCast();
+    final list = await listed(c.pc);
+    final shown = await AsListed(
+      list: list,
+      device: c.pc.device,
+      identity: c.pc.identity,
+      adds: Kind.phone,
+    ).showCode(const Moment(wall: now, running: Duration.zero));
+    final other = await Offer.sign(
+      Reading(account, shown.next.approvalId, Way.qr),
+      at: now,
+      device: c.pc.device,
+      identity: c.pc.identity,
+      adds: Kind.phone,
+      list: (hash: list.newest, id: Hash.random(), sequence: 1),
+    );
+
+    await expectThrows(
+      Refusal.offer,
+      () => shownBy(shown.next.code, other, account: account, own: Kind.phone),
+    );
   });
 
   group('a number that is typed', () {

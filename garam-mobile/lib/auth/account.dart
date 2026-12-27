@@ -575,14 +575,27 @@ class Account extends ChangeNotifier implements DeletionPort {
     Object? body,
   ]) async {
     final session = _session;
-    final access = await accessToken();
+
+    // A renewal that fails while the session holds is an error that passes.
+    Future<String?> renewing(Future<String?> Function() renew) async {
+      try {
+        return await renew();
+      } on SignInFailed {
+        if (session != _session) rethrow;
+        throw const HttpException('the session was not renewed');
+      }
+    }
+
+    final access = await renewing(accessToken);
     if (access == null) throw const SignInFailed('nobody is signed in');
     final answer = await _call(method, path, access, body);
     if (answer.$1 != HttpStatus.unauthorized) return answer;
     final tokens = _tokens;
-    final renewed = tokens == null || tokens.access != access
-        ? await accessToken()
-        : await _refreshOnce(tokens);
+    final renewed = await renewing(
+      tokens == null || tokens.access != access
+          ? accessToken
+          : () => _refreshOnce(tokens),
+    );
     // What one person was about to say is not sent with another's token.
     if (renewed == null || session != _session) {
       throw const SignInFailed('the session has ended');

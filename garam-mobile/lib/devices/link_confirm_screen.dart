@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../design/choice_buttons.dart';
@@ -12,10 +14,24 @@ import 'pc_words.dart';
 /// Which PC the code was, before this phone links to it. It answers true
 /// once linked, false where the PC did not allow it and null where the
 /// person turned back.
-class LinkConfirmScreen extends StatelessWidget {
+class LinkConfirmScreen extends StatefulWidget {
   const LinkConfirmScreen({super.key, required this.ask});
 
   final LinkAsk ask;
+
+  @override
+  State<LinkConfirmScreen> createState() => _LinkConfirmScreenState();
+}
+
+class _LinkConfirmScreenState extends State<LinkConfirmScreen> {
+  LinkAsk get ask => widget.ask;
+
+  // However the screen is left.
+  @override
+  void dispose() {
+    unawaited(ask.cancel());
+    super.dispose();
+  }
 
   Future<void> _connect(BuildContext context) async {
     final route = ModalRoute.of(context);
@@ -24,6 +40,8 @@ class LinkConfirmScreen extends StatelessWidget {
     try {
       await ask.connect();
     } on Exception catch (error, stack) {
+      // Turned back, which is what ended it.
+      if (route == null || !route.isCurrent) return;
       FlutterError.reportError(
         FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),
       );
@@ -40,7 +58,7 @@ class LinkConfirmScreen extends StatelessWidget {
     return LinkPage(
       middle: const PageTile(LineIcon.computer),
       title: words.linkAsk(ask.pcName, withParticle(ask.pcName)),
-      lines: [words.linkAllowOnPc],
+      lines: [words.linkAllowOnPc, if (ask.erasesOther) words.linkErasesOther],
       foot: [
         ChoiceButtons(tall: true, gap: LinkMeasures.footGap, [
           (

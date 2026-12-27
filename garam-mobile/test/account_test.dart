@@ -78,6 +78,17 @@ void main() {
     expect(vault.kept!.access, 'access-1');
   });
 
+  test('a renewal that fails leaves a call to be tried again', () async {
+    final phone = await signedIn();
+    now = now.add(const Duration(hours: 2));
+    issuer.refusal = 'temporarily_unavailable';
+
+    await expectLater(
+      phone.callApi('GET', '/v1/me'),
+      throwsA(isA<IOException>()),
+    );
+  });
+
   test('a call is not sent again once its session is over', () async {
     final phone = await signedIn();
     issuer

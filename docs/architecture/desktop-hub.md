@@ -437,13 +437,21 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `Look` looks every name up, takes what they answer as confirmed the
   first time of all, and forgets a name in use no more; the app calls it
   before it first brings the gateway in step, then as long as it runs.
+  A look-up that began before what is kept, by the owner's confirmation
+  or a newer look-up, changes nothing. Under one site `*.` at most eight
+  names wait for the owner; a request to another is refused and the name
+  is not kept.
   `DialContext` looks a name up and connects to an address it checked,
   and carries what `secret.Send` sends over a transport that asks no
-  proxy and keeps no connection. `app.SiteAddresses` has the gateway's
-  table set again after each change. `app.SecretService` binds listing,
+  proxy and keeps no connection. It tries the allowed addresses 300 ms
+  apart, side by side. `app.SiteAddresses` has the gateway's table set
+  again after each change, and at the next look-up where the gateway did
+  not take it or a site's addresses could not be read.
+  `app.SecretService` binds listing,
   checking and confirming to the page, which asks where a secret is
   added, its sites are changed and its use is granted, and shows what
-  waits in the Inbox and on the secrets' screen.
+  waits in the Inbox and on the secrets' screen. A name that answers
+  none but addresses no one can confirm shows on that screen alone.
 - The app runs no mvmd setup at its start: no `mvmctl`, no `pkexec`
   for mvmd and no record of one in `hub.db`
   ([ADR-0349](./adr/0349-the-desktop-runs-no-mvmd-setup-at-its-start-and-asks-the-owner-for-no-admin-rights-there.md),

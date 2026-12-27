@@ -48,6 +48,10 @@ var (
 	// for the owner.
 	ErrWaiting = errorx.NewWithCode(errorx.KindPermissionDenied, "siteaddress.waiting",
 		"the name's address is not one the owner confirmed; the owner is asked to confirm it", nil)
+	// ErrFull is ErrWaiting of a name the owner is not asked of, as too
+	// many under its site wait already.
+	ErrFull = errorx.NewWithCode(errorx.KindResourceExhausted, "siteaddress.full",
+		"the name's address is not one the owner confirmed, and too many names of the site wait for the owner already", nil)
 	// ErrBarred is a name that answers no address but those no one can
 	// confirm.
 	ErrBarred = errorx.NewWithCode(errorx.KindPermissionDenied, "siteaddress.barred",

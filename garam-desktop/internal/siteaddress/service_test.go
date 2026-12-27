@@ -2,7 +2,12 @@ package siteaddress_test
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
+	"fmt"
+	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,6 +36,11 @@ type world struct {
 	dialed  []string
 	dead    map[string]bool
 	changed int
+	// answered runs once, after a name was answered and before the hub
+	// reads the answer.
+	answered func()
+	// connects, where set, is the connection to an address.
+	connects func(ctx context.Context, address string) (net.Conn, error)
 }
 
 // begin is a hub whose first start is over where begun.
@@ -46,9 +57,17 @@ func begin(t *testing.T, begun bool) *world {
 			if w.answers[host] == nil {
 				return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
 			}
-			return addresses(w.answers[host]...), nil
+			answer := addresses(w.answers[host]...)
+			if then := w.answered; then != nil {
+				w.answered = nil
+				then()
+			}
+			return answer, nil
 		}),
-		siteaddress.WithDial(func(_ context.Context, _, address string) (net.Conn, error) {
+		siteaddress.WithDial(func(ctx context.Context, _, address string) (net.Conn, error) {
+			if w.connects != nil {
+				return w.connects(ctx, address)
+			}
 			w.dialed = append(w.dialed, address)
 			if w.dead[address] {
 				return nil, errors.New("no answer")
@@ -150,11 +169,133 @@ func TestDialContext_TriesEachAllowedAddress(t *testing.T) {
 	w := begin(t, true)
 	w.answers["nas.example"] = []string{"10.1.0.5", "10.1.0.6"}
 	require.NoError(t, w.Confirm(t.Context(), "nas.example", addresses("10.1.0.5", "10.1.0.6")))
-	w.dead["10.1.0.5:443"] = true
-
 	to, err := w.goes(t, "nas.example")
 	require.NoError(t, err)
+	assert.Equal(t, "10.1.0.5:443", to, "the second is left alone while the first answers")
+	w.dead["10.1.0.5:443"] = true
+	to, err = w.goes(t, "nas.example")
+	require.NoError(t, err)
 	assert.Equal(t, "10.1.0.6:443", to)
+	w.dead["10.1.0.6:443"] = true
+	_, err = w.goes(t, "nas.example")
+	require.ErrorContains(t, err, "no answer")
+	assert.Equal(t, []string{"10.1.0.5:443", "10.1.0.6:443"}, w.dialed)
+}
+
+// An address that says nothing holds no request up, and one that waits
+// for the owner is not tried beside it.
+func TestDialContext_TriesTheNextAddressBesideOneThatSaysNothing(t *testing.T) {
+	w := begin(t, true)
+	w.sites = []string{"nas.example"}
+	w.answers["nas.example"] = []string{"fd12::5", "10.1.0.7", "10.1.0.6"}
+	require.NoError(t, w.Confirm(t.Context(), "nas.example", addresses("fd12::5", "10.1.0.6")))
+	tried := make(chan string, 3)
+	late, lateFar := net.Pipe()
+	near, far := net.Pipe()
+	defer func() { require.NoError(t, errors.Join(near.Close(), far.Close(), lateFar.Close())) }()
+	w.connects = func(ctx context.Context, address string) (net.Conn, error) {
+		tried <- address
+		if address == "[fd12::5]:443" {
+			// It connects as it is given up.
+			<-ctx.Done()
+			return late, nil
+		}
+		return near, nil
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	conn, err := w.DialContext(ctx, "tcp", "nas.example:443")
+	require.NoError(t, err)
+	assert.Same(t, near, conn)
+	require.NoError(t, ctx.Err())
+
+	require.NoError(t, lateFar.SetReadDeadline(time.Now().Add(5*time.Second)))
+	_, err = lateFar.Read(make([]byte, 1))
+	require.ErrorIs(t, err, io.EOF, "the connection no one waits for is closed")
+	close(tried)
+	var all []string
+	for address := range tried {
+		all = append(all, address)
+	}
+	assert.Equal(t, []string{"[fd12::5]:443", "10.1.0.6:443"}, all)
+}
+
+// A bot chooses the names under such a site, and can make up any number.
+func TestDialContext_KeepsAFewWaitingNamesOfOneSiteAlone(t *testing.T) {
+	const few = 8
+	w := begin(t, true)
+	w.sites = []string{"*.wild.example", "own.wild.example"}
+	meets := func(prefix, address string, want, full error) {
+		w.changed = 0
+		for i := range few + 3 {
+			host := fmt.Sprintf("%s%d.wild.example", prefix, i)
+			w.answers[host] = []string{address}
+			_, err := w.goes(t, host)
+			if i < few {
+				require.ErrorIs(t, err, want, host)
+			} else {
+				require.ErrorIs(t, err, full, host)
+			}
+		}
+		assert.Equal(t, few, w.changed)
+	}
+	// Those no one can confirm take no place of those the owner can.
+	meets("ad", "0.0.0.0", siteaddress.ErrBarred, siteaddress.ErrBarred)
+	meets("a", "10.1.0.5", siteaddress.ErrWaiting, siteaddress.ErrFull)
+	names, err := w.List(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, names, 2*few)
+
+	// A site the owner named is asked of whatever its name is under.
+	w.answers["own.wild.example"] = []string{"10.1.0.5"}
+	_, err = w.goes(t, "own.wild.example")
+	require.ErrorIs(t, err, siteaddress.ErrWaiting)
+	assert.NotEmpty(t, w.name(t, "own.wild.example").Found)
+
+	// One the owner answered makes room for another.
+	require.NoError(t, w.Confirm(t.Context(), "a0.wild.example", addresses("10.1.0.5")))
+	_, err = w.goes(t, "a9.wild.example")
+	require.ErrorIs(t, err, siteaddress.ErrWaiting)
+	assert.NotEmpty(t, w.name(t, "a9.wild.example").Found)
+}
+
+// A look-up that began before the owner confirmed, or before a newer
+// one, and ends after says nothing of the name now.
+func TestLookUp_ThatBeganBeforeWhatIsKeptChangesNothing(t *testing.T) {
+	for name, look := range map[string]func(*testing.T, *world){
+		"all": func(t *testing.T, w *world) { require.NoError(t, w.Look(t.Context())) },
+		"a request's": func(t *testing.T, w *world) {
+			if conn, err := w.DialContext(t.Context(), "tcp", "nas.example:443"); err == nil {
+				require.NoError(t, conn.Close())
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := begin(t, true)
+			w.sites = []string{"nas.example"}
+			w.answers["nas.example"] = []string{"10.1.0.6"}
+			require.NoError(t, w.Look(t.Context()))
+			w.answers["nas.example"] = []string{"10.1.0.5"}
+			w.answered = func() {
+				w.answers["nas.example"] = []string{"10.1.0.6"}
+				require.NoError(t, w.Confirm(t.Context(), "nas.example", addresses("10.1.0.6")))
+			}
+			look(t, w)
+			assert.Equal(t, siteaddress.Name{Host: "nas.example", Confirmed: addresses("10.1.0.6")}, w.name(t, "nas.example"))
+
+			w.answered = func() {
+				w.answers["nas.example"] = []string{"10.1.0.7"}
+				require.NoError(t, w.Look(t.Context()))
+			}
+			look(t, w)
+			assert.Equal(t, addresses("10.1.0.7"), w.name(t, "nas.example").Found, "what a newer one found waits on")
+
+			// The next one that begins is believed.
+			w.answers["nas.example"] = []string{"10.1.0.6"}
+			look(t, w)
+			assert.Empty(t, w.name(t, "nas.example").Found)
+		})
+	}
 }
 
 // An address the owner wrote as the site is one they confirmed, unless no
@@ -235,6 +376,19 @@ func TestLook_ClosesANameWhoseAddressChangedUntilTheOwnerConfirmsIt(t *testing.T
 	assert.False(t, inside(), "what a request met closes the gateway too")
 }
 
+// A request at the first start takes nothing from what it takes.
+func TestLook_TakesTheAddressesOfTheFirstStartWhateverARequestMet(t *testing.T) {
+	w := begin(t, false)
+	w.sites = []string{"nas.example"}
+	w.answers["nas.example"] = []string{"10.1.0.5"}
+	w.answered = func() {
+		_, err := w.goes(t, "nas.example")
+		require.ErrorIs(t, err, siteaddress.ErrWaiting)
+	}
+	require.NoError(t, w.Look(t.Context()))
+	assert.Equal(t, siteaddress.Name{Host: "nas.example", Confirmed: addresses("10.1.0.5"), Taken: true}, w.name(t, "nas.example"))
+}
+
 // A name that does not answer now, and one that answers a public address,
 // keep what the owner confirmed.
 func TestLook_KeepsWhatWasConfirmedWhileTheNameIsAway(t *testing.T) {
@@ -307,6 +461,39 @@ func TestTransport_ConnectsAnewForEachRequestAndAsksNoProxy(t *testing.T) {
 	transport, ok := siteaddress.Transport(s).(*http.Transport)
 	require.True(t, ok)
 	assert.Nil(t, transport.Proxy)
+}
+
+// The address is one the owner confirmed, and the server there still
+// proves that it is the name's.
+func TestTransport_ChecksTheNameOfTheServerOverTLS(t *testing.T) {
+	// Its certificate is for example.com.
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	server.Config.ErrorLog = log.New(io.Discard, "", 0)
+	server.StartTLS()
+	defer server.Close()
+	get := func(url string, trusted bool) error {
+		transport, ok := siteaddress.Transport(counted{dial: func(ctx context.Context) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "tcp", server.Listener.Addr().String())
+		}}).(*http.Transport)
+		require.True(t, ok)
+		if trusted {
+			if transport.TLSClientConfig == nil {
+				transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+			}
+			transport.TLSClientConfig.RootCAs = x509.NewCertPool()
+			transport.TLSClientConfig.RootCAs.AddCert(server.Certificate())
+		}
+		response, err := (&http.Client{Transport: transport}).Get(url)
+		if err != nil {
+			return err
+		}
+		return response.Body.Close()
+	}
+	require.NoError(t, get("https://example.com/", true))
+	var other x509.HostnameError
+	require.ErrorAs(t, get("https://nas.example/", true), &other)
+	var unknown x509.UnknownAuthorityError
+	require.ErrorAs(t, get("https://example.com/", false), &unknown)
 }
 
 type counted struct {

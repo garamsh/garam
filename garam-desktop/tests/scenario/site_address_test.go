@@ -125,3 +125,30 @@ func TestSecret_GoesToTheAddressTheOwnerConfirmedAlone(t *testing.T) {
 	require.ErrorIs(t, page.ConfirmSite(ctx, "nas.example", []string{"127.0.0.1"}), siteaddress.ErrAddress)
 	require.ErrorIs(t, page.ConfirmSite(ctx, "nas.example", []string{"nas.example"}), siteaddress.ErrAddress)
 }
+
+// A site whose addresses could not be read as the gateway's table was
+// made is in it again after the next look-up, though no name changed.
+func TestSiteAddresses_SetTheTableAgainThatCouldNotBeRead(t *testing.T) {
+	c, names := newControl(t), &nameServer{answers: map[string]string{"nas.example": "10.1.0.5"}}
+	s, _, _ := registeredScout(t, func(p *app.HubParts) { p.EgressDir, p.Addresses = c.dir, names.options() })
+	ctx := t.Context()
+	_, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "own"})
+	require.NoError(t, err)
+	give := func(name, site string) {
+		kept, err := s.hub.Secrets.Add(ctx, secret.NewSecret{Name: name, Value: "v", Sites: []string{site}})
+		require.NoError(t, err)
+		require.NoError(t, s.hub.Secrets.Give(ctx, kept.ID, "own"))
+	}
+	give("NAS", "nas.example")
+	s.hub.Addresses.LookUp(ctx)
+	require.Contains(t, c.inside(), "nas.example:443")
+
+	_, err = s.db.ExecContext(ctx, "ALTER TABLE site_addresses RENAME TO away")
+	require.NoError(t, err)
+	give("Other", "nas.example:8443")
+	require.Empty(t, c.inside())
+	_, err = s.db.ExecContext(ctx, "ALTER TABLE away RENAME TO site_addresses")
+	require.NoError(t, err)
+	s.hub.Addresses.LookUp(ctx)
+	assert.ElementsMatch(t, []string{"nas.example:443", "nas.example:8443"}, c.inside())
+}

@@ -7,10 +7,13 @@ import { message } from "./message";
 
 type Translate = ReturnType<typeof useT>;
 
-// What a site's address wants of the owner. One that only holds the
-// addresses they confirmed wants nothing.
-export const waits = (one: SiteAddress) =>
-  one.found.length > 0 || one.barred.length > 0 || one.taken;
+// Whether a site's address asks something the owner answers here, which
+// the Inbox lists and counts.
+export const waits = (one: SiteAddress) => one.found.length > 0 || one.taken;
+
+// Whether the secrets' screen says something of it: also why nothing is
+// sent, which no answer changes.
+export const says = (one: SiteAddress) => waits(one) || one.barred.length > 0;
 
 export const addressTitle = (one: SiteAddress, t: Translate) =>
   one.found.length > 0
@@ -108,7 +111,7 @@ export function SiteAddressNotice({
           {failure}
         </p>
       )}
-      {!barred && (
+      {waits(one) && (
         <Button
           size="sm"
           disabled={busy}

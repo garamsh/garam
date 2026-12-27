@@ -86,8 +86,12 @@ test("the Inbox shows the address before and now, and confirms the one shown", a
   );
 });
 
-test("the Inbox lists no name that only holds what was confirmed", async () => {
-  const { core } = hub([address({ confirmed: ["10.1.0.5"] }), fresh]);
+test("the Inbox lists no name that asks nothing of the owner", async () => {
+  const { core } = hub([
+    address({ confirmed: ["10.1.0.5"] }),
+    address({ host: "blocked.example", barred: ["0.0.0.0"] }),
+    fresh,
+  ]);
   render(<Inbox core={core} />);
   await toNotifications();
 
@@ -95,6 +99,7 @@ test("the Inbox lists no name that only holds what was confirmed", async () => {
     name: /Confirm the address of nas.example/,
   });
   expect(screen.queryByText(/The address for/)).toBeNull();
+  expect(screen.queryByText(/Nothing can be sent/)).toBeNull();
 });
 
 test("a secret's card says what became of its sites' addresses", async () => {
@@ -118,6 +123,22 @@ test("an address no one can confirm has no button to confirm it", async () => {
   const card = await screen.findByRole("article", { name: "NAS" });
   await within(card).findByText("Nothing can be sent to nas.example");
   expect(within(card).queryByRole("button", { name: /Confirm|OK/ })).toBeNull();
+});
+
+test("what was taken is told though nothing can be sent there now", async () => {
+  const { core, answered } = hub([
+    address({ confirmed: ["10.1.0.5"], barred: ["0.0.0.0"], taken: true }),
+  ]);
+  render(<Inbox core={core} />);
+  await toNotifications();
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: /Nothing can be sent to nas.example/,
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "OK" }));
+
+  await waitFor(() => expect(answered).toHaveBeenCalledWith("nas.example"));
 });
 
 test("the address of a service with no secret shows above the secrets", async () => {

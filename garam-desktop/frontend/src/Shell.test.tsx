@@ -387,6 +387,7 @@ test("opens the Store from Ctrl+K in an organization's space", async () => {
     await screen.findByRole("heading", { level: 1, name: "Store" }),
   ).toBeDefined();
 });
+
 // An address the owner confirmed, which asks nothing of them.
 const KNOWN = {
   host: "nas.example",
@@ -404,6 +405,7 @@ test("shows beside Inbox how much waits for the person", async () => {
       siteAddresses: async () => [
         { ...KNOWN, found: ["10.1.0.6"] },
         { ...KNOWN, host: "other.example" },
+        { ...KNOWN, host: "blocked.example", barred: ["0.0.0.0"] },
       ],
     }),
     tasks: {

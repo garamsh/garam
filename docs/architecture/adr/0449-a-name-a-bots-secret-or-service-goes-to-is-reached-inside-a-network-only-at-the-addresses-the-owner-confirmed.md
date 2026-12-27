@@ -38,7 +38,9 @@ that name, and at no other.
    the secrets' screen show the address before and the address now, with
    a button that confirms the new one in place of the old. Until then
    nothing is sent to the new address. A name that answers more than one
-   is sent to those that are confirmed or public.
+   is sent to those that are confirmed or public. A name none of whose
+   addresses can be confirmed shows on the secrets' screen alone, with
+   the reason.
 6. **What is there before this** has its names looked up once, at the
    first start of the version that brings it. The addresses inside a
    network that they answer are taken as confirmed, and the owner is
@@ -50,11 +52,12 @@ that name, and at no other.
 8. **The egress gateway** is told that a name may be inside a network
    only while its addresses are confirmed and none waits. The app looks
    the names up as long as it runs, and sets the gateway's table again
-   when that changes. The addresses themselves go in the table once the
-   gateway's release takes them.
+   when that changes.
 
 A site `*.` is reached inside a network by the hub's request alone, and
-each name under it is confirmed by itself. The gateway reaches such a
+each name under it is confirmed by itself. At most eight names under one
+such site wait for the owner at a time; a request to another is refused,
+and the owner is not asked of it. The gateway reaches such a
 site at a public address, as before.
 
 A cluster is no part of this. Its administrator may be given the same

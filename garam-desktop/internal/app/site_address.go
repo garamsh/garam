@@ -20,7 +20,8 @@ type SiteAddresses struct {
 	siteaddress.Service
 	// gateway is nil where the hub runs none.
 	gateway *egress.Gateway
-	// behind says that the gateway did not take the last change.
+	// behind says that the gateway did not take the last change, or was
+	// given a table without a site whose addresses could not be read.
 	behind atomic.Bool
 }
 
@@ -36,11 +37,22 @@ func (s *SiteAddresses) follow(ctx context.Context) {
 	if s.gateway == nil {
 		return
 	}
-	err := s.gateway.Again(context.WithoutCancel(ctx))
-	s.behind.Store(err != nil)
-	if err != nil {
+	// Inside sets it again where a site cannot be read.
+	s.behind.Store(false)
+	if err := s.gateway.Again(context.WithoutCancel(ctx)); err != nil {
+		s.behind.Store(true)
 		slog.WarnContext(ctx, "the egress gateway does not follow the sites' addresses yet", "error", err)
 	}
+}
+
+// Inside implements siteaddress.Service. The gateway asks it as its table
+// is made, which is made again where it could not answer.
+func (s *SiteAddresses) Inside(ctx context.Context, host string) (bool, error) {
+	ok, err := s.Service.Inside(ctx, host)
+	if err != nil {
+		s.behind.Store(true)
+	}
+	return ok, err
 }
 
 // LookUp looks every name up once.

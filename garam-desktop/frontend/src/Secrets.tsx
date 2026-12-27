@@ -39,8 +39,8 @@ import {
   isOf,
   SiteAddressNotice,
   SiteAsk,
+  says,
   useSiteAsk,
-  waits,
 } from "./SiteAddress";
 import { usePolled } from "./usePolled";
 import { WorkspaceKind } from "./workspaceKind";
@@ -107,7 +107,7 @@ export function Secrets({
   const { data: addresses, refresh: readAddresses } = usePolled(
     core.siteAddresses,
   );
-  const waiting = (addresses ?? []).filter(waits);
+  const waiting = (addresses ?? []).filter(says);
   const names = nameOf(participants);
   const [adding, setAdding] = useState(false);
   // Where a bot with no kind of its own works.

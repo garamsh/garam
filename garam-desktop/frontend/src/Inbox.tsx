@@ -56,6 +56,7 @@ import {
   OWNER,
   type Participant,
   type Sent,
+  type SiteAddress,
   type Standing,
 } from "./hub";
 import { HubAvatar } from "./HubAvatar";
@@ -119,6 +120,7 @@ import {
   type SeatView,
 } from "./registeredBots";
 import { answeredInTime, type InboxNotices, TASK_CHANGED } from "./tasks";
+import { addressTitle, SiteAddressNotice, waits } from "./SiteAddress";
 import { useOwnLock } from "./useOwnLock";
 import type {
   HeldComment,
@@ -168,6 +170,7 @@ type Notice =
   | { held: Sent }
   | { heldTask: HeldTask }
   | { heldComment: HeldComment }
+  | { address: SiteAddress }
   | { answer: Conversation }
   | { cowork: document.TaskNotice }
   | { orgMail: OrgMail }
@@ -189,17 +192,19 @@ const noticeKey = (notice: Notice) =>
             ? `heldTask:${notice.heldTask.id}`
             : "heldComment" in notice
               ? `heldComment:${notice.heldComment.id}`
-              : "orgMail" in notice
-                ? `orgMail:${notice.orgMail.id}`
-                : "seat" in notice
-                  ? `seat:${seatKey(notice.seat)}`
-                  : "skills" in notice
-                    ? `skills:${seatKey(notice.skills)}`
-                    : "application" in notice
-                      ? `application:${notice.application.org}/${notice.application.seat.id}`
-                      : "cowork" in notice
-                        ? `cowork:${notice.cowork.org ?? ""}/${notice.cowork.id}`
-                        : `answer:${notice.answer.with}`;
+              : "address" in notice
+                ? `address:${notice.address.host}`
+                : "orgMail" in notice
+                  ? `orgMail:${notice.orgMail.id}`
+                  : "seat" in notice
+                    ? `seat:${seatKey(notice.seat)}`
+                    : "skills" in notice
+                      ? `skills:${seatKey(notice.skills)}`
+                      : "application" in notice
+                        ? `application:${notice.application.org}/${notice.application.seat.id}`
+                        : "cowork" in notice
+                          ? `cowork:${notice.cowork.org ?? ""}/${notice.cowork.id}`
+                          : `answer:${notice.answer.with}`;
 
 const needsYou = (notice: Notice) =>
   !("answer" in notice) && !("orgMail" in notice) && !("cowork" in notice);
@@ -232,7 +237,10 @@ const reasonOf = (notice: Notice): Reason =>
     ? "ask"
     : "grant" in notice
       ? "grant"
-      : "held" in notice || "heldTask" in notice || "heldComment" in notice
+      : "held" in notice ||
+          "heldTask" in notice ||
+          "heldComment" in notice ||
+          "address" in notice
         ? "held"
         : "orgMail" in notice
           ? "orgMail"
@@ -452,6 +460,7 @@ function InboxOf({
   const held = usePolled(core.heldMessages);
   const heldTasks = usePolled(core.heldTasks);
   const heldComments = usePolled(core.heldComments);
+  const addresses = usePolled(core.siteAddresses);
   // What came of the last decision of a held task or comment.
   const [taskSaid, setTaskSaid] = useState<string>();
   const grants = usePolled(core.grantRequests);
@@ -638,6 +647,9 @@ function InboxOf({
         ...(held.data ?? []).map((one) => ({ held: one })),
         ...(heldTasks.data ?? []).map((one) => ({ heldTask: one })),
         ...(heldComments.data ?? []).map((one) => ({ heldComment: one })),
+        ...(addresses.data ?? [])
+          .filter(waits)
+          .map((one) => ({ address: one })),
         ...(seatsRead.data ?? [])
           .filter(seatWaits)
           .map((one) => ({ seat: one })),
@@ -867,17 +879,19 @@ function InboxOf({
               ? one.heldTask.bot
               : "heldComment" in one
                 ? one.heldComment.bot
-                : "orgMail" in one
-                  ? one.orgMail.organization
-                  : "seat" in one
-                    ? one.seat.organization
-                    : "skills" in one
-                      ? one.skills.organization
-                      : "application" in one
-                        ? one.application.org
-                        : "cowork" in one
-                          ? one.cowork.by.id
-                          : one.answer.with;
+                : "address" in one
+                  ? one.address.host
+                  : "orgMail" in one
+                    ? one.orgMail.organization
+                    : "seat" in one
+                      ? one.seat.organization
+                      : "skills" in one
+                        ? one.skills.organization
+                        : "application" in one
+                          ? one.application.org
+                          : "cowork" in one
+                            ? one.cowork.by.id
+                            : one.answer.with;
   const noticeFrom = (one: Notice) => {
     const id = noticeSender(one);
     if ("cowork" in one) {
@@ -894,6 +908,13 @@ function InboxOf({
         ),
       };
     }
+    if ("address" in one)
+      return {
+        sender: id,
+        organization: undefined,
+        note: undefined,
+        avatar: <Avatar id={id} bot={false} name={id} />,
+      };
     // A cluster bot is named by the platform, which lists its cards.
     if ("card" in one && one.card.org) {
       const name = one.card.botName || names(id);
@@ -1124,6 +1145,7 @@ function InboxOf({
         held.failure ??
         heldTasks.failure ??
         heldComments.failure ??
+        addresses.failure ??
         grants.failure ??
         chats.failure ??
         orgMails.failure ??
@@ -1138,6 +1160,7 @@ function InboxOf({
     held.data &&
     heldTasks.data &&
     heldComments.data &&
+    addresses.data &&
     chats.data &&
     orgMails.data &&
     // Seats that cannot be read hold back nothing else.
@@ -1209,16 +1232,19 @@ function InboxOf({
               ? one.heldTask.heldAt
               : "heldComment" in one
                 ? one.heldComment.heldAt
-                : "orgMail" in one
-                  ? one.orgMail.sentAt
-                  : "seat" in one
-                    ? seatAt(one.seat)
-                    : "application" in one
-                      ? // The platform says no time of an application.
-                        ""
-                      : "cowork" in one
-                        ? one.cowork.at
-                        : one.answer.last.sentAt;
+                : "address" in one
+                  ? // It says no time.
+                    ""
+                  : "orgMail" in one
+                    ? one.orgMail.sentAt
+                    : "seat" in one
+                      ? seatAt(one.seat)
+                      : "application" in one
+                        ? // The platform says no time of an application.
+                          ""
+                        : "cowork" in one
+                          ? one.cowork.at
+                          : one.answer.last.sentAt;
     return (
       <Row
         current={selected === noticeKey(one) && !composing}
@@ -1258,32 +1284,34 @@ function InboxOf({
                         to: mentioned(one.heldComment),
                       },
                     )
-                  : "held" in one
-                    ? t("held.wants", {
-                        sender: names(one.held.sender),
-                        recipient: names(one.held.recipient),
-                      })
-                    : "orgMail" in one
-                      ? one.orgMail.subject
-                      : "application" in one
-                        ? t("seat.applied.subject", {
-                            member: one.application.seat.request!.member,
-                            name: one.application.seat.name,
-                          })
-                        : "seat" in one
-                          ? t(
-                              one.seat.state === "filled"
-                                ? "seat.request.changed"
-                                : "seat.request.subject",
-                              {
-                                organization:
-                                  shownAs.sender ?? one.seat.organization,
-                                name: one.seat.terms.name,
-                              },
-                            )
-                          : "cowork" in one
-                            ? one.cowork.title || t("inbox.untitled")
-                            : firstLine(one.answer.last.body)
+                  : "address" in one
+                    ? addressTitle(one.address, t)
+                    : "held" in one
+                      ? t("held.wants", {
+                          sender: names(one.held.sender),
+                          recipient: names(one.held.recipient),
+                        })
+                      : "orgMail" in one
+                        ? one.orgMail.subject
+                        : "application" in one
+                          ? t("seat.applied.subject", {
+                              member: one.application.seat.request!.member,
+                              name: one.application.seat.name,
+                            })
+                          : "seat" in one
+                            ? t(
+                                one.seat.state === "filled"
+                                  ? "seat.request.changed"
+                                  : "seat.request.subject",
+                                {
+                                  organization:
+                                    shownAs.sender ?? one.seat.organization,
+                                  name: one.seat.terms.name,
+                                },
+                              )
+                            : "cowork" in one
+                              ? one.cowork.title || t("inbox.untitled")
+                              : firstLine(one.answer.last.body)
         }
         sender={shownAs.sender}
         organization={shownAs.organization}
@@ -1769,6 +1797,15 @@ function InboxOf({
                   said={setTaskSaid}
                   done={heldComments.refresh}
                   leave={() => setSelected(undefined)}
+                />
+              )}
+              {"address" in notice && (
+                <SiteAddressNotice
+                  key={notice.address.host}
+                  core={core}
+                  one={notice.address}
+                  head="h1"
+                  done={addresses.refresh}
                 />
               )}
               {"orgMail" in notice && <OrgMailRead mail={notice.orgMail} />}

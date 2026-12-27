@@ -1,13 +1,14 @@
 import { useHanded } from "@garam/design/hooks/use-handed";
 import { ModelPicker } from "@garam/design/components/model-picker";
 import { BOT_CHARACTERS } from "@garam/design/lib/bot-look";
+import { isFree } from "@garam/design/lib/models";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { type FormEvent, useContext, useEffect, useId, useState } from "react";
 
-import { botModels, useModelWords } from "./botModels";
+import { botModels, usableWith, useModelWords } from "./botModels";
 import { BotWorkspaceSignIn } from "./BotWorkspaceSignIn";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { useT } from "./i18n";
@@ -161,7 +162,10 @@ export function NewBotCard({
             : t("newBot.modelOwn", { engine: engine?.name ?? "" })
         }
         words={words}
-        onChange={setModel}
+        onChange={(chosen) => {
+          setModel(chosen);
+          if (!usableWith([workerModel], chosen).length) setWorkerModel("");
+        }}
       />
     </div>
   );
@@ -208,7 +212,9 @@ export function NewBotCard({
       ) : named ? (
         <>
           <p className="text-sm text-muted-foreground">
-            {t("newBot.runsOnKey", { engine: engine.name })}
+            {isFree(model)
+              ? t("model.free")
+              : t("newBot.runsOnKey", { engine: engine.name })}
           </p>
           {modelField}
         </>
@@ -277,7 +283,7 @@ export function NewBotCard({
               </label>
               <ModelPicker
                 id={`${form}-workerModel`}
-                models={models}
+                models={usableWith(models, model)}
                 value={workerModel}
                 unset={t("newBot.workerModelSame")}
                 words={words}

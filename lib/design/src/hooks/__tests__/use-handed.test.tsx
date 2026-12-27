@@ -1,11 +1,19 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import {
   forgetHanded,
   handsFull,
   onHand,
+  onHandedChange,
   pack,
+  putHanded,
   restore,
   snapshot,
   takeHanded,
@@ -176,4 +184,36 @@ test("a dialog, an act on its way and a sign-in fill the hands", async () => {
   await next();
   expect(handsFull()).toBe(false);
   sent();
+});
+
+test("tells what the person changes and nothing put from outside", () => {
+  const heard = vi.fn();
+  const off = onHandedChange(heard);
+  render(<Page />);
+  const note = () => screen.getByLabelText<HTMLInputElement>("note");
+
+  fireEvent.change(note(), { target: { value: "typed" } });
+  expect(heard.mock.calls).toEqual([["note a", "typed"]]);
+
+  heard.mockClear();
+  act(() => putHanded("note a", "from outside"));
+  expect(note().value).toBe("from outside");
+  expect(heard).not.toHaveBeenCalled();
+
+  // The person's change back to what they had typed is theirs.
+  fireEvent.change(note(), { target: { value: "typed" } });
+  expect(heard.mock.calls).toEqual([["note a", "typed"]]);
+  off();
+});
+
+test("gives a part not up yet what was put for it, and tells nothing", () => {
+  const heard = vi.fn();
+  const off = onHandedChange(heard);
+  putHanded("note a", "waiting");
+
+  render(<Page />);
+
+  expect(screen.getByLabelText<HTMLInputElement>("note").value).toBe("waiting");
+  expect(heard).not.toHaveBeenCalled();
+  off();
 });

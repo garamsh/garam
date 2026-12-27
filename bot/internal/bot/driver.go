@@ -176,6 +176,9 @@ type Driver struct {
 	lost  []string
 	// unused is set from when the session is opened anew until a task is given in it.
 	unused bool
+	// info is what the adapter answered of itself on this connection, and model the session's as opened.
+	info  agent.Info
+	model agent.Model
 	// body is the session's spec as it is opened. found is set while a session that was there already may
 	// hold what is not read yet of the current message, and outgrown where it is of another spec: it is read
 	// to the end of what it runs, and then opened again under body.
@@ -374,6 +377,7 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 		d.setReason(ReasonAdapterUnavailable)
 		return errNotReady
 	}
+	d.info = info
 	if err := d.open(ctx, d.spec(space, info)); err != nil {
 		d.setReason(ReasonAdapterUnavailable)
 		return err
@@ -403,6 +407,16 @@ func home(persona v1alpha1.Persona) *agent.Home {
 	return h
 }
 
+// runs is the model the harness runs where the Bot declares declared: declared itself, unless the place names
+// the models its route is for and that is none of them (WS-1).
+func runs(place access.Model, declared string) string {
+	if len(place.Runs) == 0 || slices.Contains(place.Runs, declared) {
+		return declared
+	}
+
+	return place.Runs[0]
+}
+
 // spec is the session's spec: the Bot, its instructions, the egress gateway's listener the workspace
 // reaches its model at with the file its key is written to (MODEL-1), and the tools it reaches, each
 // with the token file its token is written to. An adapter of a release before 0.11.0 refuses the key
@@ -416,7 +430,7 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 	spec := agent.SessionSpec{
 		Bot:          agent.Bot{Name: bot.Name},
 		Instructions: bot.Spec.Persona.Instructions,
-		Model:        agent.Model{BaseURL: space.Model.BaseURL, KeyFile: ModelKeyPath, Name: bot.Spec.Agent.Model},
+		Model:        agent.Model{BaseURL: space.Model.BaseURL, KeyFile: ModelKeyPath, Name: runs(space.Model, bot.Spec.Agent.Model)},
 	}
 	if releaseAtLeast(info.SpecRelease, 0, 9) {
 		// The Bot's home holds its whole definition, as its declaration states it, and the session
@@ -476,6 +490,7 @@ func (d *Driver) open(ctx context.Context, spec agent.SessionSpec) error {
 		return err
 	}
 	d.body = bytes.TrimSuffix(encoded.Bytes(), []byte("\n"))
+	d.model = spec.Model
 
 	return d.put(ctx)
 }
@@ -576,6 +591,29 @@ func (d *Driver) reopenUnused(ctx context.Context) error {
 	return d.reopen(ctx)
 }
 
+// followModel opens the session again where the place now names another route to the model, or another model of
+// it, than the session was opened with, before a task is given in it, and reports whether it did. A session that
+// runs a task keeps it, and one that goes from a login to a route or back is of another workspace.
+func (d *Driver) followModel(ctx context.Context) (bool, error) {
+	space, ready := d.cfg.Place.Session()
+	if !ready || space.Model.BaseURL == "" || d.model.BaseURL == "" {
+		return false, nil
+	}
+	spec := d.spec(space, d.info)
+	if spec.Model == d.model {
+		return false, nil
+	}
+	var session agent.Session
+	if _, err := d.client.call(ctx, http.MethodGet, "sessions/"+sessionID, nil, &session); err != nil || session.State == agent.SessionWorking {
+		return false, err
+	}
+	if _, err := d.client.call(ctx, http.MethodDelete, "sessions/"+sessionID, nil, nil); err != nil {
+		return false, err
+	}
+
+	return true, d.open(ctx, spec)
+}
+
 // step takes the next message where none is current, gives its task where the adapter does not have
 // it, and reads the session's events once, holding up to MaxWait for one.
 func (d *Driver) step(ctx context.Context, progressed func()) error {
@@ -662,6 +700,9 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		return d.finish(ctx, agent.OutcomeStopped)
 	}
 	if !d.given && !d.outgrown {
+		if moved, err := d.followModel(ctx); err != nil || moved {
+			return err
+		}
 		if err := d.give(ctx); err != nil {
 			var refused *adapterRefusal
 			if !errors.As(err, &refused) || refused.Code != agent.CodeBusy {
@@ -1100,7 +1141,8 @@ func (d *Driver) give(ctx context.Context) error {
 			d.cfg.Logger.Warn("the adapter takes no task model, added in 0.8.0; message rejected", "task", d.current.ID)
 			return d.finish(ctx, OutcomeRejected)
 		}
-		task.Model = model
+		space, _ := d.cfg.Place.Session()
+		task.Model = runs(space.Model, model)
 	}
 	// An adapter before 0.18.0 refuses the member (WIRE-1), and gives no suggestion.
 	if releaseAtLeast(d.release, 0, 18) {

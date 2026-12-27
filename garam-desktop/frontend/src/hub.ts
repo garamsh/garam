@@ -100,6 +100,12 @@ export {
 export type Secret = secret.Secret;
 export type NewSecret = secret.NewSecret;
 export type SecretChange = secret.Change;
+// A name the bots' secrets or services go to, with its addresses inside
+// a network, whose lists are empty where it has none.
+export type SiteAddress = Omit<
+  app.SiteAddress,
+  "confirmed" | "found" | "barred"
+> & { confirmed: string[]; found: string[]; barred: string[] };
 export type ModelUsage = secret.ModelUsage;
 export type SecretUse = secret.Use;
 // A bot an organization placed on a cluster that the person may chat
@@ -112,6 +118,13 @@ export type NewGroup = participant.NewGroup;
 
 // The owner's participant id, as the core fixes it.
 export const OWNER = "owner";
+
+const siteAddress = (one: app.SiteAddress): SiteAddress => ({
+  ...one,
+  confirmed: one.confirmed ?? [],
+  found: one.found ?? [],
+  barred: one.barred ?? [],
+});
 
 // What the page asks of the hub, through the bindings generated from
 // the core's bound services. A list the core answers as null is empty.
@@ -390,6 +403,22 @@ export const hubCore = {
   },
   // The secrets, without their values.
   secrets: async () => (await SecretService.Secrets()) ?? [],
+  // The names the bots' secrets and services go to that have an address
+  // inside a network (ADR-0449), and those of sites whose address waits
+  // for the owner, looked up now.
+  siteAddresses: async () =>
+    ((await SecretService.SiteAddresses()) ?? []).map(siteAddress),
+  checkSites: async (sites: string[]) =>
+    ((await SecretService.CheckSites(sites)) ?? []).map(siteAddress),
+  // Has the name go to the addresses the owner read, and no other inside
+  // a network.
+  confirmSite: async (host: string, addresses: string[]) => {
+    await SecretService.ConfirmSite(host, addresses);
+  },
+  // Keeps that the owner read what was taken as confirmed.
+  siteTold: async (host: string) => {
+    await SecretService.SiteTold(host);
+  },
   addSecret: async (secret: NewSecret) => await SecretService.Add(secret),
   changeSecret: async (id: string, change: SecretChange) =>
     await SecretService.Change(id, change),

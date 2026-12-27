@@ -212,6 +212,10 @@ components:
       required: [baseUrl]
       properties:
         baseUrl: { type: string, description: "The LLM listener of the place's egress gateway this workspace reaches its model at (bot ADR 0096)." }
+        runs:
+          type: array
+          items: { type: string }
+          description: "The models the route's key is for, where the bot's declaration does not know their names. The harness runs the declared model where it is one of them, and the first otherwise (release 0.18.0)."
     Tool:
       type: object
       required: [name]

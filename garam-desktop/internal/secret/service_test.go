@@ -302,6 +302,12 @@ func TestAdd_RefusesWhatItCannotKeep(t *testing.T) {
 		{"a name too long", secret.NewSecret{Name: strings.Repeat("n", 201), Value: value}, false, secret.ErrNoName},
 		{"no value", secret.NewSecret{Name: "key"}, false, secret.ErrNoValue},
 		{"a value too long", secret.NewSecret{Name: "key", Value: strings.Repeat("v", 16<<10+1)}, false, secret.ErrNoValue},
+		{"an OAuth token as a model key", secret.NewSecret{
+			Name: "key", Value: "sk-ant-oat01-made-up", Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
+			AllowedModels: []string{"claude-opus"}}, false, secret.ErrOAuthToken},
+		{"an OAuth token behind space as a model key", secret.NewSecret{
+			Name: "key", Value: " \nsk-ant-oat01-made-up", Kind: secret.KindModel, Provider: secret.ProviderOpenAI,
+			AllowedModels: []string{"gpt"}}, false, secret.ErrOAuthToken},
 		{"a path in a site", secret.NewSecret{Name: "key", Value: value, Sites: []string{"api.example.com/v1"}}, false, secret.ErrSite},
 		{"a scheme in a site", secret.NewSecret{Name: "key", Value: value, Sites: []string{"https://api.example.com"}}, false, secret.ErrSite},
 		{"an unknown kind", secret.NewSecret{Name: "key", Value: value, Kind: "vault"}, false, secret.ErrKind},
@@ -359,6 +365,25 @@ func TestGive_ListsEachBotGivenTheSecretWithNoVariable(t *testing.T) {
 	listed, err = h.secrets.List(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []secret.Use{{Bot: "bob"}}, listed[0].Uses)
+}
+
+func TestTakeAllBack_LeavesNoSecretGivenToTheBotAndTheOthersAsTheyWere(t *testing.T) {
+	h, _ := seeded(t, nil)
+	first, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "first", Value: value})
+	require.NoError(t, err)
+	second, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "second", Value: value})
+	require.NoError(t, err)
+	require.NoError(t, h.secrets.Give(t.Context(), first.ID, "ann"))
+	require.NoError(t, h.secrets.Give(t.Context(), first.ID, "bob"))
+	require.NoError(t, h.secrets.Give(t.Context(), second.ID, "ann"))
+
+	require.NoError(t, h.secrets.TakeAllBack(t.Context(), "ann"))
+
+	listed, err := h.secrets.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, listed, 2)
+	assert.Equal(t, []secret.Use{{Bot: "bob"}}, listed[0].Uses)
+	assert.Empty(t, listed[1].Uses)
 }
 
 // A secret of kind other reaches no bot (ADR-0324): none is added, and
@@ -689,4 +714,21 @@ func TestSend_IsRefusedWhereTheOrganizationDeniesTheHostBeforeTheValueIsRead(t *
 	require.ErrorIs(t, err, message.ErrDenied)
 	assert.Empty(t, s.requests(), "nothing is sent to a site the organization denies")
 	assert.Equal(t, reads, k.reads, "the value is not read from the keyring")
+}
+
+func TestChange_RefusesAnOAuthTokenAsAModelKeyAndKeepsTheKey(t *testing.T) {
+	h, _ := seeded(t, nil)
+	added, err := h.secrets.Add(t.Context(), secret.NewSecret{
+		Name: "key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
+		AllowedModels: []string{"claude-opus"}})
+	require.NoError(t, err)
+
+	_, err = h.secrets.Change(t.Context(), added.ID, secret.Change{
+		Name: "key", Value: "sk-ant-oat01-made-up", AllowedModels: added.AllowedModels})
+
+	require.ErrorIs(t, err, secret.ErrOAuthToken)
+	assert.NotContains(t, err.Error(), "made-up")
+	kept, err := h.keyring.Get(t.Context(), "secret/"+added.ID)
+	require.NoError(t, err)
+	assert.Equal(t, secret.Value(value), kept)
 }

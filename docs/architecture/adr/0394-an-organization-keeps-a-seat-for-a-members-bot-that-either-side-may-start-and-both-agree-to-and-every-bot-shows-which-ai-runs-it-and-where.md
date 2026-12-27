@@ -4,7 +4,11 @@
 > supersedes ADR-0251 decisions 3, 5 and 10, ADR-0335 decisions 1, 3
 > and 5, and ADR-0258's removal of a bot whose registration ended;
 > amends ADR-0276, ADR-0295 decision 4 and ADR-0309; superseded in part
-> by ADR-0412 (decision 19)
+> by ADR-0412 (decision 19); amended by
+> [ADR-0451](./0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
+> (its rule for a PC in developer mode is for a PC with one bot that
+> runs without isolation, and the organization may allow such a PC), not
+> built
 > Date: 2026-12-22
 
 The owner's decision of 2026-12-22 (sauce), with its answers of the same

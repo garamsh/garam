@@ -152,6 +152,32 @@ export interface ChatPage {
 }
 
 /**
+ * CloudAccount is a cloud the owner's settings of Claude Code run it on,
+ * which the bots on Claude Code run on where the owner chooses it (bot
+ * ADR 0137). It carries no credential.
+ */
+export interface CloudAccount {
+    "id": string;
+
+    /**
+     * Where names which of the owner's it is: a Foundry resource.
+     */
+    "where": string;
+    "inUse": boolean;
+
+    /**
+     * Gone says that the settings name it no longer, while it is in use.
+     */
+    "gone": boolean;
+
+    /**
+     * CanUse says that the bots can be had run on it: the daemon that runs
+     * them knows how to.
+     */
+    "canUse": boolean;
+}
+
+/**
  * ConnectorAnswer is what a step on a connector came to, where the
  * owner acts on why it was not taken.
  */
@@ -1172,6 +1198,37 @@ export interface Sender {
      * holds (ADR-0321).
      */
     "mailOnly": boolean;
+}
+
+/**
+ * SiteAddress is a name the bots' secrets or services go to, with its
+ * addresses inside a network.
+ */
+export interface SiteAddress {
+    "host": string;
+
+    /**
+     * Confirmed are the addresses the owner confirmed.
+     */
+    "confirmed": string[] | null;
+
+    /**
+     * Found are the addresses the name answers now, where the owner has
+     * yet to confirm one: nothing is sent to one that is not confirmed.
+     */
+    "found": string[] | null;
+
+    /**
+     * Barred are the addresses the name answers now, where nothing may be
+     * sent to any of them and none can be confirmed.
+     */
+    "barred": string[] | null;
+
+    /**
+     * Taken says that Confirmed is what the name answered when garam first
+     * kept addresses, and that the owner has yet to be told.
+     */
+    "taken": boolean;
 }
 
 /**

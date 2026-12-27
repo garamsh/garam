@@ -4298,7 +4298,7 @@ type BotPluginWrite struct {
 type BotPlugins struct {
 	Plugins []BotPlugin `json:"plugins"`
 
-	// PluginsSupported Whether the cluster of the bot's place is known to carry interface 1 release 0.15.0, whose definitions name `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098): its latest report's `connector.definitions.release` (cluster-connection REP-12) is that or later. A cluster with older definitions refuses a Bot naming either (SCH-3), so where this is false garam writes neither: setting a plugin, asking a restart, and saving a declaration that names either are refused 409 `plugins_unsupported`, and a screen turns installing off. Setting an empty list, which names no plugin, is still taken.
+	// PluginsSupported Whether the cluster of the bot's place is known to carry interface 1 release 0.15.0, whose definitions name `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098): its latest report's `connector.definitions.release` (cluster-connection REP-12) is that or later. A cluster with older definitions refuses a Bot naming either (SCH-3), so where this is false garam writes neither: setting a plugin, asking a restart, and saving a declaration that names either are refused 409 `plugins_unsupported`, and a screen turns installing off. True does not say a write is taken: below release 0.18.0 every write of a bot, an empty plugin list included, is refused 409 `cluster_update_needed`.
 	PluginsSupported bool `json:"pluginsSupported"`
 
 	// PluginsUnsupportedReason Why the cluster is not known to carry 0.15.0, display text: its definitions are of an earlier release, or it reported none. Absent where `pluginsSupported` is true.
@@ -4752,6 +4752,9 @@ type ChatBot struct {
 	// InstanceName What the organization calls the instance.
 	InstanceName string `json:"instanceName"`
 
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
+
 	// Name The name its declaration gives it.
 	Name string `json:"name"`
 
@@ -4943,7 +4946,7 @@ type ChatCardRefusal struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -5366,6 +5369,9 @@ type Contact struct {
 	// Kind What an entry is. A member's bot is `bot`, though its address is its seat's.
 	Kind ContactKind `json:"kind"`
 
+	// Look How a bot is drawn, of a declared bot and of the bot in a seat. Absent where none was chosen, and where there is no bot.
+	Look *BotLook `json:"look,omitempty"`
+
 	// Match How it fits `q`, in a search with one. `close` holds half of what was asked or more in `about` and `teams`, as they are answered to this caller. `name` is called what was asked, which does not say that it does it: a name alone is never `close`. `loose` holds some of it.
 	Match *ContactMatch `json:"match,omitempty"`
 
@@ -5758,6 +5764,12 @@ type CoworkDateValue struct {
 
 // CoworkDefaultRole The role every member holds on a page where no page says otherwise, `edit` where it was never set. Manage stays with the organization's owners and admins (ADR-0363 decision 9).
 type CoworkDefaultRole string
+
+// CoworkDraftKey defines model for CoworkDraftKey.
+type CoworkDraftKey struct {
+	// Key The 32 bytes, in base64.
+	Key []byte `json:"key"`
+}
 
 // CoworkDrawer What a drawer says of its children.
 //
@@ -6875,7 +6887,7 @@ type CoworkQuestionConflict struct {
 	// Question A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 	Question *CoworkQuestion `json:"question,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -7882,7 +7894,7 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -10425,7 +10437,7 @@ type RegistrationGone struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// RegistrationState The registration ended. Absent where the caller is not told there is one.
@@ -12452,6 +12464,9 @@ type RenameBotJSONRequestBody = BotPatch
 // SetBotContactJSONRequestBody defines body for SetBotContact for application/json ContentType.
 type SetBotContactJSONRequestBody = BotContact
 
+// SetDeclaredBotLookJSONRequestBody defines body for SetDeclaredBotLook for application/json ContentType.
+type SetDeclaredBotLookJSONRequestBody = BotLook
+
 // CheckBotPermissionsJSONRequestBody defines body for CheckBotPermissions for application/json ContentType.
 type CheckBotPermissionsJSONRequestBody = BotPermissionCheckRequest
 
@@ -14442,6 +14457,24 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/events (the `ListBotEvents` operationId).
 	ListBotEvents(ctx context.Context, org Org, botSlug BotSlug, params *ListBotEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SetDeclaredBotLookWithBody Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+	//
+	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+	SetDeclaredBotLookWithBody(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetDeclaredBotLook Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+	//
+	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+	SetDeclaredBotLook(ctx context.Context, org Org, botSlug BotSlug, body SetDeclaredBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CheckBotPermissionsWithBody Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 	//
 	// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
@@ -14469,7 +14502,7 @@ type ClientInterface interface {
 
 	// PutBotPluginsWithBody Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
 	//
-	// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`); an empty list is taken. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+	// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`). Any list, an empty one too, for a bot whose place is not known to carry release 0.18.0 answers 409 `cluster_update_needed` and writes nothing. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14478,7 +14511,7 @@ type ClientInterface interface {
 
 	// PutBotPlugins Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
 	//
-	// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`); an empty list is taken. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+	// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`). Any list, an empty one too, for a bot whose place is not known to carry release 0.18.0 answers 409 `cluster_update_needed` and writes nothing. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14487,14 +14520,14 @@ type ClientInterface interface {
 
 	// RestartBotWorkspaces Ask that a bot's workspaces restart so a plugin that waits for it is applied. Requires `iam:bot.place` on the bot's instance.
 	//
-	// Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot whose place is not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+	// Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot whose place is not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`, and one not known to carry release 0.18.0 answers 409 `cluster_update_needed`; either way nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
 	//
 	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/restart (the `RestartBotWorkspaces` operationId).
 	RestartBotWorkspaces(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartBotWorkspace Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
 	//
-	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
 	//
 	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/start (the `StartBotWorkspace` operationId).
 	StartBotWorkspace(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14845,6 +14878,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/agenda/scheduled (the `ListMyScheduledCoworkPages` operationId).
 	ListMyScheduledCoworkPages(ctx context.Context, org Org, params *ListMyScheduledCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MakeCoworkDraftKey Answer the key that seals the caller's unsaved writing in a browser.
+	//
+	// 32 random bytes that garam holds for each person in each organization, made at first asking and the same ever after (garam-server ADR-0440). A browser seals with it the writing on a page that the server has not taken. It is answered to the signed-in browser session of the member alone, who holds `iam:document.read`: no bot, no API key, no CLI session and no suspended member.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/draft-key (the `MakeCoworkDraftKey` operationId).
+	MakeCoworkDraftKey(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCoworkMemoryPages List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
 	//
@@ -16472,7 +16512,7 @@ type ClientInterface interface {
 
 	// CreateInstanceDeclarationWithBody Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 	//
-	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4), and one that names `subscription` answers 400 `cluster_subscription`, on every write of its declaration. A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16481,7 +16521,7 @@ type ClientInterface interface {
 
 	// CreateInstanceDeclaration Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 	//
-	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4), and one that names `subscription` answers 400 `cluster_subscription`, on every write of its declaration. A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21577,6 +21617,44 @@ func (c *Client) ListBotEvents(ctx context.Context, org Org, botSlug BotSlug, pa
 	return c.Client.Do(req)
 }
 
+// SetDeclaredBotLookWithBody Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+//
+// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+func (c *Client) SetDeclaredBotLookWithBody(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetDeclaredBotLookRequestWithBody(c.Server, org, botSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetDeclaredBotLook Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+//
+// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+func (c *Client) SetDeclaredBotLook(ctx context.Context, org Org, botSlug BotSlug, body SetDeclaredBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetDeclaredBotLookRequest(c.Server, org, botSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CheckBotPermissionsWithBody Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 //
 // Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
@@ -21634,7 +21712,7 @@ func (c *Client) GetBotPlugins(ctx context.Context, org Org, botDeclaration BotD
 
 // PutBotPluginsWithBody Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
 //
-// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`); an empty list is taken. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`). Any list, an empty one too, for a bot whose place is not known to carry release 0.18.0 answers 409 `cluster_update_needed` and writes nothing. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
 //
 // Takes any type of body and a specified content type.
 //
@@ -21653,7 +21731,7 @@ func (c *Client) PutBotPluginsWithBody(ctx context.Context, org Org, botDeclarat
 
 // PutBotPlugins Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
 //
-// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`); an empty list is taken. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`). Any list, an empty one too, for a bot whose place is not known to carry release 0.18.0 answers 409 `cluster_update_needed` and writes nothing. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21672,7 +21750,7 @@ func (c *Client) PutBotPlugins(ctx context.Context, org Org, botDeclaration BotD
 
 // RestartBotWorkspaces Ask that a bot's workspaces restart so a plugin that waits for it is applied. Requires `iam:bot.place` on the bot's instance.
 //
-// Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot whose place is not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+// Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot whose place is not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`, and one not known to carry release 0.18.0 answers 409 `cluster_update_needed`; either way nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
 //
 // Corresponds with POST /v1/orgs/{org}/bots/{bot}/restart (the `RestartBotWorkspaces` operationId).
 func (c *Client) RestartBotWorkspaces(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21689,7 +21767,7 @@ func (c *Client) RestartBotWorkspaces(ctx context.Context, org Org, botDeclarati
 
 // StartBotWorkspace Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
 //
-// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
 //
 // Corresponds with POST /v1/orgs/{org}/bots/{bot}/start (the `StartBotWorkspace` operationId).
 func (c *Client) StartBotWorkspace(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22431,6 +22509,23 @@ func (c *Client) ListMyAssignedCoworkPages(ctx context.Context, org Org, params 
 // Corresponds with GET /v1/orgs/{org}/cowork/agenda/scheduled (the `ListMyScheduledCoworkPages` operationId).
 func (c *Client) ListMyScheduledCoworkPages(ctx context.Context, org Org, params *ListMyScheduledCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListMyScheduledCoworkPagesRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MakeCoworkDraftKey Answer the key that seals the caller's unsaved writing in a browser.
+//
+// 32 random bytes that garam holds for each person in each organization, made at first asking and the same ever after (garam-server ADR-0440). A browser seals with it the writing on a page that the server has not taken. It is answered to the signed-in browser session of the member alone, who holds `iam:document.read`: no bot, no API key, no CLI session and no suspended member.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/draft-key (the `MakeCoworkDraftKey` operationId).
+func (c *Client) MakeCoworkDraftKey(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMakeCoworkDraftKeyRequest(c.Server, org)
 	if err != nil {
 		return nil, err
 	}
@@ -25906,7 +26001,7 @@ func (c *Client) ListInstanceDeclarations(ctx context.Context, org Org, installa
 
 // CreateInstanceDeclarationWithBody Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 //
-// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4), and one that names `subscription` answers 400 `cluster_subscription`, on every write of its declaration. A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -25925,7 +26020,7 @@ func (c *Client) CreateInstanceDeclarationWithBody(ctx context.Context, org Org,
 
 // CreateInstanceDeclaration Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 //
-// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4), and one that names `subscription` answers 400 `cluster_subscription`, on every write of its declaration. A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -36089,6 +36184,60 @@ func NewListBotEventsRequest(server string, org Org, botSlug BotSlug, params *Li
 	return req, nil
 }
 
+// NewSetDeclaredBotLookRequest calls the generic SetDeclaredBotLook builder with application/json body
+func NewSetDeclaredBotLookRequest(server string, org Org, botSlug BotSlug, body SetDeclaredBotLookJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetDeclaredBotLookRequestWithBody(server, org, botSlug, "application/json", bodyReader)
+}
+
+// NewSetDeclaredBotLookRequestWithBody constructs an http.Request for the SetDeclaredBotLook method, with any body, and a specified content type
+func NewSetDeclaredBotLookRequestWithBody(server string, org Org, botSlug BotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/look"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCheckBotPermissionsRequest calls the generic CheckBotPermissions builder with application/json body
 func NewCheckBotPermissionsRequest(server string, org Org, botDeclaration BotDeclaration, body CheckBotPermissionsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -38207,6 +38356,40 @@ func NewListMyScheduledCoworkPagesRequest(server string, org Org, params *ListMy
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewMakeCoworkDraftKeyRequest constructs an http.Request for the MakeCoworkDraftKey method
+func NewMakeCoworkDraftKeyRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/draft-key"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -56092,6 +56275,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/events (the `ListBotEvents` operationId).
 	ListBotEventsWithResponse(ctx context.Context, org Org, botSlug BotSlug, params *ListBotEventsParams, reqEditors ...RequestEditorFn) (*ListBotEventsResponse, error)
 
+	// SetDeclaredBotLookWithBodyWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+	//
+	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+	SetDeclaredBotLookWithBodyWithResponse(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetDeclaredBotLookResponse, error)
+
+	// SetDeclaredBotLookWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+	//
+	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+	SetDeclaredBotLookWithResponse(ctx context.Context, org Org, botSlug BotSlug, body SetDeclaredBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDeclaredBotLookResponse, error)
+
 	// CheckBotPermissionsWithBodyWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 	//
 	// Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
@@ -56121,7 +56322,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutBotPluginsWithBodyWithResponse Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
 	//
-	// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`); an empty list is taken. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+	// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`). Any list, an empty one too, for a bot whose place is not known to carry release 0.18.0 answers 409 `cluster_update_needed` and writes nothing. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -56130,7 +56331,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutBotPluginsWithResponse Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
 	//
-	// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`); an empty list is taken. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+	// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`). Any list, an empty one too, for a bot whose place is not known to carry release 0.18.0 answers 409 `cluster_update_needed` and writes nothing. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -56139,7 +56340,7 @@ type ClientWithResponsesInterface interface {
 
 	// RestartBotWorkspacesWithResponse Ask that a bot's workspaces restart so a plugin that waits for it is applied. Requires `iam:bot.place` on the bot's instance.
 	//
-	// Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot whose place is not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+	// Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot whose place is not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`, and one not known to carry release 0.18.0 answers 409 `cluster_update_needed`; either way nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -56148,7 +56349,7 @@ type ClientWithResponsesInterface interface {
 
 	// StartBotWorkspaceWithResponse Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
 	//
-	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -56555,6 +56756,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/agenda/scheduled (the `ListMyScheduledCoworkPages` operationId).
 	ListMyScheduledCoworkPagesWithResponse(ctx context.Context, org Org, params *ListMyScheduledCoworkPagesParams, reqEditors ...RequestEditorFn) (*ListMyScheduledCoworkPagesResponse, error)
+
+	// MakeCoworkDraftKeyWithResponse Answer the key that seals the caller's unsaved writing in a browser.
+	//
+	// 32 random bytes that garam holds for each person in each organization, made at first asking and the same ever after (garam-server ADR-0440). A browser seals with it the writing on a page that the server has not taken. It is answered to the signed-in browser session of the member alone, who holds `iam:document.read`: no bot, no API key, no CLI session and no suspended member.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/draft-key (the `MakeCoworkDraftKey` operationId).
+	MakeCoworkDraftKeyWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*MakeCoworkDraftKeyResponse, error)
 
 	// ListCoworkMemoryPagesWithResponse List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
 	//
@@ -58338,7 +58548,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInstanceDeclarationWithBodyWithResponse Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 	//
-	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4), and one that names `subscription` answers 400 `cluster_subscription`, on every write of its declaration. A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -58347,7 +58557,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInstanceDeclarationWithResponse Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 	//
-	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+	// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4), and one that names `subscription` answers 400 `cluster_subscription`, on every write of its declaration. A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -68175,6 +68385,82 @@ func (r ListBotEventsResponse) ContentType() string {
 	return ""
 }
 
+type SetDeclaredBotLookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotLook
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetDeclaredBotLookResponse) GetJSON200() *BotLook {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetDeclaredBotLookResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetDeclaredBotLookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetDeclaredBotLookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetDeclaredBotLookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetDeclaredBotLookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CheckBotPermissionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -70917,6 +71203,82 @@ func (r ListMyScheduledCoworkPagesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListMyScheduledCoworkPagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// MakeCoworkDraftKeyResponse200Headers the declared response headers of an HTTP 200 response for MakeCoworkDraftKey
+type MakeCoworkDraftKeyResponse200Headers struct {
+	CacheControl *string
+}
+
+type MakeCoworkDraftKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkDraftKey
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *MakeCoworkDraftKeyResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MakeCoworkDraftKeyResponse) GetJSON200() *CoworkDraftKey {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r MakeCoworkDraftKeyResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r MakeCoworkDraftKeyResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r MakeCoworkDraftKeyResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r MakeCoworkDraftKeyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MakeCoworkDraftKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MakeCoworkDraftKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MakeCoworkDraftKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MakeCoworkDraftKeyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -96744,6 +97106,36 @@ func (c *ClientWithResponses) ListBotEventsWithResponse(ctx context.Context, org
 	return ParseListBotEventsResponse(rsp)
 }
 
+// SetDeclaredBotLookWithBodyWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+//
+// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+func (c *ClientWithResponses) SetDeclaredBotLookWithBodyWithResponse(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetDeclaredBotLookResponse, error) {
+	rsp, err := c.SetDeclaredBotLookWithBody(ctx, org, botSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetDeclaredBotLookResponse(rsp)
+}
+
+// SetDeclaredBotLookWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
+//
+// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/look (the `SetDeclaredBotLook` operationId).
+func (c *ClientWithResponses) SetDeclaredBotLookWithResponse(ctx context.Context, org Org, botSlug BotSlug, body SetDeclaredBotLookJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDeclaredBotLookResponse, error) {
+	rsp, err := c.SetDeclaredBotLook(ctx, org, botSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetDeclaredBotLookResponse(rsp)
+}
+
 // CheckBotPermissionsWithBodyWithResponse Ask whether a bot of the organization may take each of a list of actions on its PC. Requires `iam:bot.read` on the organization.
 //
 // Answers each pair with the decision the organization's policy reaches with the bot as the principal (ADR-0248): the policy service's decision, asked of it in one batch. The answer is `allow` or `deny` and never why, so no policy is named. A pair is an action a bot takes on its PC and the one thing it is taken on: `tool-call` names a connector's tool, `site-reach` a host and `secret-use` a secret. Where no policy of the organization speaks, the answer is `allow`, since a bot goes on with each inside its organization until a forbid narrows it. It reads a decision and grants nothing: the PC's own rules stand beside it, and a decision can change between this answer and the act. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization.
@@ -96791,7 +97183,7 @@ func (c *ClientWithResponses) GetBotPluginsWithResponse(ctx context.Context, org
 
 // PutBotPluginsWithBodyWithResponse Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
 //
-// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`); an empty list is taken. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`). Any list, an empty one too, for a bot whose place is not known to carry release 0.18.0 answers 409 `cluster_update_needed` and writes nothing. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -96806,7 +97198,7 @@ func (c *ClientWithResponses) PutBotPluginsWithBodyWithResponse(ctx context.Cont
 
 // PutBotPluginsWithResponse Set a bot's workspace plugins. Requires `iam:bot.place` on the bot's instance.
 //
-// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`); an empty list is taken. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+// Replaces the bot's `spec.plugins` with the list given, the next generation of its declaration (garam-bot ADR 0098). Each entry's tag is resolved to its manifest's digest now, so the declaration names `<repository>@sha256:…` and keeps the tag as `version`, and its `name` is the Feature id the plugin's config blob gives. A reference that is not a built plugin answers 422, as does a Feature named twice; a registry that cannot be reached answers 503 and writes nothing. Only an organization's bot carries plugins. A list naming a plugin, for a bot whose place is not known to carry interface 1 release 0.15.0, answers 409 `plugins_unsupported` and writes nothing (`pluginsSupported`). Any list, an empty one too, for a bot whose place is not known to carry release 0.18.0 answers 409 `cluster_update_needed` and writes nothing. The bot's `workspaceStart` and `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -96821,7 +97213,7 @@ func (c *ClientWithResponses) PutBotPluginsWithResponse(ctx context.Context, org
 
 // RestartBotWorkspacesWithResponse Ask that a bot's workspaces restart so a plugin that waits for it is applied. Requires `iam:bot.place` on the bot's instance.
 //
-// Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot whose place is not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
+// Writes the time of the call as the bot's `spec.workspaceRestart` (interface 1's PLUG-3, garam-bot ADR 0098), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The place restarts each workspace once for the value, keeping its disk, and never on its own. A bot whose place is not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`, and one not known to carry release 0.18.0 answers 409 `cluster_update_needed`; either way nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -96836,7 +97228,7 @@ func (c *ClientWithResponses) RestartBotWorkspacesWithResponse(ctx context.Conte
 
 // StartBotWorkspaceWithResponse Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
 //
-// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -97482,6 +97874,21 @@ func (c *ClientWithResponses) ListMyScheduledCoworkPagesWithResponse(ctx context
 		return nil, err
 	}
 	return ParseListMyScheduledCoworkPagesResponse(rsp)
+}
+
+// MakeCoworkDraftKeyWithResponse Answer the key that seals the caller's unsaved writing in a browser.
+//
+// 32 random bytes that garam holds for each person in each organization, made at first asking and the same ever after (garam-server ADR-0440). A browser seals with it the writing on a page that the server has not taken. It is answered to the signed-in browser session of the member alone, who holds `iam:document.read`: no bot, no API key, no CLI session and no suspended member.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/draft-key (the `MakeCoworkDraftKey` operationId).
+func (c *ClientWithResponses) MakeCoworkDraftKeyWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*MakeCoworkDraftKeyResponse, error) {
+	rsp, err := c.MakeCoworkDraftKey(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMakeCoworkDraftKeyResponse(rsp)
 }
 
 // ListCoworkMemoryPagesWithResponse List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
@@ -100380,7 +100787,7 @@ func (c *ClientWithResponses) ListInstanceDeclarationsWithResponse(ctx context.C
 
 // CreateInstanceDeclarationWithBodyWithResponse Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 //
-// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4), and one that names `subscription` answers 400 `cluster_subscription`, on every write of its declaration. A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -100395,7 +100802,7 @@ func (c *ClientWithResponses) CreateInstanceDeclarationWithBodyWithResponse(ctx 
 
 // CreateInstanceDeclarationWithResponse Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
 //
-// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+// Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4), and one that names `subscription` answers 400 `cluster_subscription`, on every write of its declaration. A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -110245,6 +110652,67 @@ func ParseListBotEventsResponse(rsp *http.Response) (*ListBotEventsResponse, err
 	return response, nil
 }
 
+// ParseSetDeclaredBotLookResponse parses an HTTP response from a SetDeclaredBotLookWithResponse call
+func ParseSetDeclaredBotLookResponse(rsp *http.Response) (*SetDeclaredBotLookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetDeclaredBotLookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotLook
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCheckBotPermissionsResponse parses an HTTP response from a CheckBotPermissionsWithResponse call
 func ParseCheckBotPermissionsResponse(rsp *http.Response) (*CheckBotPermissionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -112442,6 +112910,73 @@ func ParseListMyScheduledCoworkPagesResponse(rsp *http.Response) (*ListMySchedul
 		}
 		response.ApplicationproblemJSON503 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseMakeCoworkDraftKeyResponse parses an HTTP response from a MakeCoworkDraftKeyWithResponse call
+func ParseMakeCoworkDraftKeyResponse(rsp *http.Response) (*MakeCoworkDraftKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MakeCoworkDraftKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkDraftKey
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers MakeCoworkDraftKeyResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

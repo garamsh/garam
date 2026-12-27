@@ -151,7 +151,7 @@ func (a *app) up() (again bool) {
 // bots over.
 func (a *app) serves(copies ...secret.Copy) {
 	a.pc.t.Helper()
-	setAll(a.pc.t, egress.New(a.Dir()), copies)
+	setAll(a.pc.t, egress.New(a.Dir(), confirmed), copies)
 	require.NoError(a.pc.t, a.Synced(true))
 }
 
@@ -329,7 +329,7 @@ func TestDrop_ByAnAppThatGaveNothingEndsWhatTheAppBeforeGave(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p := newPC(t, soon)
 			now, ann, bob, bots := p.left(release)
-			g := egress.New(now.Dir())
+			g := egress.New(now.Dir(), confirmed)
 			dropped, err := g.Drop(t.Context(), "claude", "ann")
 			require.NoError(t, err)
 			assert.False(t, dropped)
@@ -350,7 +350,7 @@ func TestLeave_EndsWhatTheAppBeforeGaveWhereABotMayNotHaveAllOfIt(t *testing.T) 
 		t.Run(name, func(t *testing.T) {
 			p := newPC(t, soon)
 			now, ann, bob, bots := p.left(release)
-			g := egress.New(now.Dir())
+			g := egress.New(now.Dir(), confirmed)
 			require.NoError(t, g.Leave(t.Context(), []string{ann.Binding.Gateway, bob.Binding.Gateway}, nil))
 			said, err := bots[0].asks(ann)
 			require.NoError(t, err)
@@ -365,7 +365,7 @@ func TestLeave_EndsWhatTheAppBeforeGaveWhereABotMayNotHaveAllOfIt(t *testing.T) 
 func TestLeave_CountsNoTableThatTheGatewayDidNotTake(t *testing.T) {
 	p := newPC(t, soon)
 	now, ann, bob, bots := p.left(0)
-	g := egress.New(now.Dir())
+	g := egress.New(now.Dir(), confirmed)
 	ended, end := context.WithCancel(t.Context())
 	end()
 	_, err := g.Set(ended, []secret.Copy{bob}, nil)
@@ -378,7 +378,7 @@ func TestLeave_CountsNoTableThatTheGatewayDidNotTake(t *testing.T) {
 func TestDrop_WhereTheGatewayDoesNotRunEndsTheOneBefore(t *testing.T) {
 	p := newPC(t, soon)
 	now, ann, bob, bots := p.left(1)
-	g := egress.New(now.Dir())
+	g := egress.New(now.Dir(), confirmed)
 	setAll(t, g, []secret.Copy{ann, bob})
 	_, err := bots[0].asks(ann)
 	require.NoError(t, err, "control: both grant the same")
@@ -396,7 +396,7 @@ func TestDrop_WhereTheGatewayDoesNotRunEndsTheOneBefore(t *testing.T) {
 func TestSet_WhereTheGatewayDoesNotRunLeavesASpentKeyToNone(t *testing.T) {
 	p := newPC(t, soon)
 	now, ann, bob, bots := p.left(1)
-	g := egress.New(now.Dir())
+	g := egress.New(now.Dir(), confirmed)
 	setAll(t, g, []secret.Copy{ann, bob})
 	now.end()
 	require.NoError(t, p.unit("", now.Dir())(t.Context(), "stop"))
@@ -440,7 +440,7 @@ func TestLeave_LeavesAKeyThatIsPausedUntilTheDayEnds(t *testing.T) {
 			now := p.kept(0)
 			now.up()
 
-			require.NoError(t, egress.New(now.Dir()).Leave(t.Context(), []string{bob.Binding.Gateway},
+			require.NoError(t, egress.New(now.Dir(), confirmed).Leave(t.Context(), []string{bob.Binding.Gateway},
 				map[string]time.Time{ann.Binding.Gateway: c.until}))
 
 			if !c.stays {
@@ -539,7 +539,7 @@ func TestSet_GivesNoTableToAGatewayOfAnotherReleaseThatRunsStill(t *testing.T) {
 		dir := gatewayDir(t)
 		tables := old(t, dir)
 		sluiceIn(t, dir)
-		setAll(t, egress.New(dir), []secret.Copy{spent, bob})
+		setAll(t, egress.New(dir, confirmed), []secret.Copy{spent, bob})
 		_, said := ask(t, dir, "bob", bob.Binding.Gateway, bob.Binding.Placeholder)
 		assert.Contains(t, said, carried)
 		assert.Zero(t, tables.Load())
@@ -563,7 +563,7 @@ func TestDrop_ByAnAppThatGaveNothingLeavesEachBotItsCA(t *testing.T) {
 			now := p.kept(release)
 			now.up()
 			for range 2 {
-				_, err := egress.New(now.Dir()).Drop(t.Context(), "claude", "bob")
+				_, err := egress.New(now.Dir(), confirmed).Drop(t.Context(), "claude", "bob")
 				require.NoError(t, err)
 			}
 			now.serves(gh)

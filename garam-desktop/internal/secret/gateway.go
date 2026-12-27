@@ -127,6 +127,12 @@ const (
 type LLM struct {
 	Provider      Provider
 	AllowedModels []string
+	// BasePath is the path on the key's host below which the model API is,
+	// empty for one at the root.
+	BasePath string
+	// Runs are the models the bot's engine is to run, the first where the
+	// bot's own is none of them, and nil where it runs the bot's own.
+	Runs []string
 }
 
 // ErrNoModels is a model key kept from before a key had to name its
@@ -240,6 +246,9 @@ type gathered struct {
 	// left are the secrets some bot given them has no copy of for a
 	// fault of the secret or its grant.
 	left LeftOut
+	// foundry are the settings a Foundry key was gathered by, nil where none
+	// was or they name its resource no longer.
+	foundry *FoundrySettings
 	// denied says that a check did not allow a bot a secret given it, or
 	// has not answered yet, so that a later one may.
 	denied bool
@@ -252,18 +261,32 @@ type gathered struct {
 // model, which the LLM gateway does not take, and a check that failed
 // leave out that copy alone. It asks no check itself. s.step is held.
 func (s *service) copies(ctx context.Context) (gathered, error) {
-	kept, err := s.repository.List(ctx)
+	kept, err := s.kept(ctx)
 	if err != nil {
 		return gathered{}, err
 	}
 	all := gathered{left: LeftOut{}}
+	// own are the bots given a key of their own of the API the Foundry key
+	// speaks. They run on that or wait for it.
+	own := map[string]bool{}
 	for _, k := range kept {
 		if k.Kind != KindHTTP && k.Kind != KindModel {
 			continue
 		}
+		k, foundry := s.live(k)
+		if foundry != nil {
+			all.foundry = foundry
+		}
 		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
 		if err != nil {
 			return gathered{}, err
+		}
+		if k.Provider == ProviderFoundry {
+			bots = slices.DeleteFunc(bots, func(bot string) bool { return own[bot] })
+		} else if k.Provider == ProviderFoundry.API() {
+			for _, bot := range bots {
+				own[bot] = true
+			}
 		}
 		if len(bots) == 0 {
 			continue
@@ -273,7 +296,7 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 			all.copies = append(all.copies, missing(k, bots, MissingRefused)...)
 			continue
 		}
-		value, err := s.keyring.Get(ctx, ref(k.ID))
+		value, err := s.valueOf(ctx, k, foundry)
 		if errors.Is(err, ErrValueGone) {
 			all.copies = append(all.copies, missing(k, bots, MissingValue)...)
 			continue
@@ -309,7 +332,7 @@ func missing(k Secret, bots []string, why Missing) []Copy {
 	}
 	var all []Copy
 	for _, bot := range slices.Sorted(slices.Values(bots)) {
-		all = append(all, Copy{Bot: bot, Missing: why, Binding: Binding{Secret: k.ID, Model: k.Provider}})
+		all = append(all, Copy{Bot: bot, Missing: why, Binding: Binding{Secret: k.ID, Model: k.Provider.API()}})
 	}
 	return all
 }
@@ -321,8 +344,11 @@ func copyFor(k Secret, bot string, value Value) Copy {
 	c := Copy{Bot: bot, Value: value, Binding: Binding{Secret: k.ID, Gateway: GatewayName(k.ID, bot),
 		Placeholder: StandIn(k.ID, bot), Sites: slices.Clone(k.Sites)}}
 	if k.Kind == KindModel {
-		c.Binding.Model = k.Provider
-		c.LLM = &LLM{Provider: k.Provider, AllowedModels: slices.Clone(k.AllowedModels)}
+		c.Binding.Model = k.Provider.API()
+		c.LLM = &LLM{Provider: k.Provider.API(), AllowedModels: slices.Clone(k.AllowedModels), BasePath: k.Provider.basePath()}
+		if k.Provider == ProviderFoundry {
+			c.LLM.Runs = slices.Clone(k.AllowedModels)
+		}
 	}
 	return c
 }
@@ -621,6 +647,7 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	if err != nil {
 		return nil, gatewayFailed(err)
 	}
+	s.foundryRead = all.foundry
 	clear(s.given)
 	for _, c := range all.copies {
 		s.given[use{bot: c.Bot, secret: c.Binding.Secret}] = true

@@ -2,7 +2,10 @@
 
 > Status: accepted; superseded in part by
 > [operator ADR 0135](../../../bot/operator/docs/architecture/adr/0135-read-past-the-workspace-class-an-earlier-garam-server-writes-so-each-step-of-the-upgrade-keeps-every-bot-running.md)
-> where decision 16's step 5 has a bot wait; supersedes in part
+> where decision 16's step 5 has a bot wait, and by
+> [ADR-0449](./0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
+> where a PC reaches a site its owner named exactly on their own
+> network (decision 13); supersedes in part
 > [ADR-0341](./0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)
 > where it names the `EgressRoute` as the route's object (decisions 2
 > and 6) and puts a limit on the route (decision 5's last sentence), bot

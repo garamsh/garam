@@ -38,6 +38,7 @@ type serveConfig struct {
 	workdir    string
 	umask      string
 	inherit    int
+	callback   int
 	entrypoint []string
 }
 
@@ -54,6 +55,7 @@ func parseServe(args []string) (serveConfig, error) {
 	flags.StringVar(&cfg.workdir, "workdir", "/workspace", "the directory commands run in")
 	flags.StringVar(&cfg.umask, "umask", "", "run stage: the octal file-creation mask the command starts with; unset, the one the helper has")
 	flags.IntVar(&cfg.inherit, "inherit-fds", 0, "run stage: how many descriptors from 3 up the command inherits, such as a browser's two pipes")
+	flags.IntVar(&cfg.callback, "callback-port", 0, "run stage: a loopback port each connection to the inherited listener is joined to")
 	if err := flags.Parse(args); err != nil {
 		return cfg, err
 	}

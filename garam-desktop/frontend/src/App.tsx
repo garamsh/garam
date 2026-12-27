@@ -35,6 +35,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -118,6 +119,7 @@ import { AccountsProvider } from "./SignIns";
 import { Store } from "./Store";
 import { StarsContext, useStoredStars } from "./stars";
 import { useStored } from "./stored";
+import { usePlaces } from "./places";
 
 import { useFormat, useLanguage, useT } from "./i18n";
 import { LinkOpener } from "./linkOpener";
@@ -617,10 +619,28 @@ function Screens({ core }: { core: Core }) {
     );
   };
 
+  // Back and Forward, which walk the screens shown. What a click or the
+  // search had opened goes, as it does on leaving for another screen.
+  const leaveRef = useRef<(act: () => void) => void>((act) => act());
+  const moved = usePlaces({
+    account: user,
+    paused: signingIn,
+    buttons: core.onWalk,
+    leave: useCallback((act: () => void) => leaveRef.current(act), []),
+    going: (to) => {
+      askedView.current = to as View;
+      setOpenedChat(undefined);
+      setOpening(undefined);
+      setMember(undefined);
+      setComposing(false);
+      setOffering(false);
+    },
+  });
   const { onOpenBot } = core;
   useEffect(
     () =>
       onOpenBot((name) => {
+        moved();
         setView("bots");
         setOpen(name);
       }),
@@ -630,6 +650,7 @@ function Screens({ core }: { core: Core }) {
   useEffect(
     () =>
       onOpenChat((chat) => {
+        moved();
         setSigningIn(false);
         setView("chat");
         setOpenedChat({ ...chat });
@@ -650,6 +671,7 @@ function Screens({ core }: { core: Core }) {
     core,
     signingIn || view === "new" || shown === "first",
     (link) => {
+      moved();
       setLinked(link);
       setView("inbox");
     },
@@ -665,6 +687,9 @@ function Screens({ core }: { core: Core }) {
     if (!passing.current && hasUnsaved()) setLeaving(() => act);
     else act();
   };
+  useLayoutEffect(() => {
+    leaveRef.current = leave;
+  });
   const go = (to: View, then?: () => void) =>
     leave(() => {
       setSigningIn(false);

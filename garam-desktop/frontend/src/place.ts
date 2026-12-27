@@ -2,6 +2,7 @@ import { Browser, Clipboard, Events } from "@wailsio/runtime";
 
 import type * as daemon from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import {
+  CloudService,
   DaemonService,
   EngineService,
   EngineAccountService,
@@ -26,7 +27,7 @@ import { workspaceCore } from "./workspaceKind";
 // The types of what the place takes and answers are generated from the
 // core's and the daemon's Go types (make -C garam-desktop gen); these
 // are the page's names for them.
-import type { AccountSwitching } from "./accounts";
+import type { AccountSwitching, Clouds } from "./accounts";
 import { countWrites, NOT_WRITES } from "./countWrites";
 
 export {
@@ -43,6 +44,7 @@ export {
   Fault,
   StopMode,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
+export type CloudAccount = app.CloudAccount;
 export type FinishedTask = daemon.FinishedTask;
 // An item a worker or subagent of a bot's task works on (interface 12's
 // ACT-9, release 0.19.0).
@@ -99,6 +101,7 @@ const OPEN_CHAT = "open-chat";
 // The event the core emits when a garam:// address is opened;
 // internal/app/link.go spells it too.
 const LINK_OPENED = "link:opened";
+const WALK = "history:walk";
 
 // The chat a clicked notification names: the participant whose chat
 // with the owner it is, and the message in it told of.
@@ -209,6 +212,11 @@ const calls = {
   // Calls opened when a garam:// address is opened while the page is
   // up, and answers what ends that.
   onLinkOpened: (opened: () => void) => Events.On(LINK_OPENED, () => opened()),
+  // Calls walk with -1 for Back and 1 for Forward where a side button
+  // of the mouse asked and the web view tells the page no press of it,
+  // and answers what ends that.
+  onWalk: (walk: (by: -1 | 1) => void) =>
+    Events.On(WALK, (event) => walk(event.data === 1 ? 1 : -1)),
   // The seat request an address named and the page has not taken, or
   // null. Any web page can have made it: the Inbox only matches it
   // against what it read, and sends neither value anywhere.
@@ -345,7 +353,7 @@ const calls = {
   // an account signed in again (its id), over the harness's one session.
   accountLogin: async (harness: string) =>
     await LoginService.AccountLogin(harness),
-  // The method is CONSOLE, or none for the engine's usual sign-in.
+  // The method is CONSOLE, CODE, or none for the engine's usual sign-in.
   startAccountLogin: async (harness: string, account: string, method = "") =>
     await LoginService.StartAccountLogin(harness, account, method),
   answerAccountLogin: async (harness: string, id: string, code: string) =>
@@ -367,10 +375,20 @@ const calls = {
     use: async (harness: string, account: string) =>
       await EngineAccountService.Use(harness, account),
     auto: async () => (await EngineAccountService.Auto()) ?? undefined,
-    setAuto: async (on: boolean) => await EngineAccountService.SetAuto(on),
+    setAuto: async (harness: string, on: boolean) =>
+      await EngineAccountService.SetAuto(harness, on),
+    settle: async (on: boolean) => await EngineAccountService.SettleAuto(on),
     // Has a bot kept to accounts of its own run on the one in use, after
     // its task in hand.
     follow: async (bot: string) => await EngineAccountService.Follow(bot),
+  },
+  // The clouds Claude Code's settings on this PC name, with no credential,
+  // and the bots on Claude Code put on one of them or on the logins again.
+  clouds: {
+    list: async () => (await CloudService.List()) ?? [],
+    use: async () => (await CloudService.Use()) ?? [],
+    leave: async () => (await CloudService.Leave()) ?? [],
+    coming: async () => (await CloudService.Coming()) ?? [],
   },
   // The folders that records of a harness's earlier runs stayed in;
   // none where the place says none.
@@ -386,7 +404,8 @@ const calls = {
 export type Calls = typeof calls;
 export const core = countWrites(calls, NOT_WRITES);
 
-export type Core = Omit<typeof calls, "accountSwitching"> & {
+export type Core = Omit<typeof calls, "accountSwitching" | "clouds"> & {
   // Absent where the app moves no bot between accounts.
   accountSwitching?: AccountSwitching;
+  clouds?: Clouds;
 };

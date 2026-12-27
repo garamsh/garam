@@ -33,6 +33,14 @@ const botSessionsSince = "0.16.0"
 // a Claude Console account (LOGIN-13).
 const consoleLoginsSince = "0.45.0"
 
+// browserLoginsSince is the release whose sessions may have the
+// person's browser sent back to this PC (LOGIN-14).
+const browserLoginsSince = "0.47.0"
+
+// MethodCode asks for a Codex sign-in by a code, which is the engine's
+// usual one and is not on the wire.
+const MethodCode = "code"
+
 // ClaudeCode is the harness whose login the owner signs in to Claude.
 const ClaudeCode = "claude-code"
 
@@ -94,11 +102,23 @@ func (c *Client) StartLogin(ctx context.Context, harness string) (Login, error) 
 // cannot add one is ErrInvalid. method is v1alpha1.MethodConsole for a
 // Claude Console account, and empty for the engine's usual sign-in; a
 // daemon older than consoleLoginsSince is ErrUnsupported for the first,
-// since it would start the second instead.
+// since it would start the second instead. Codex's sign-in is asked
+// to come back from the person's browser (LOGIN-14) where the daemon
+// has that, unless method is MethodCode.
 func (c *Client) StartAccountLogin(ctx context.Context, harness, account, method string) (Login, error) {
 	since := accountLoginsSince
-	if method != "" {
+	switch {
+	case method == MethodCode:
+		method = ""
+	case method != "":
 		since = consoleLoginsSince
+	case harness == "codex":
+		switch err := c.requires(ctx, browserLoginsSince); {
+		case err == nil:
+			method = v1alpha1.MethodBrowser
+		case !errors.Is(err, ErrUnsupported):
+			return Login{}, err
+		}
 	}
 	body, err := json.Marshal(v1alpha1.LoginSessionStart{Account: account, Method: method})
 	if err != nil {

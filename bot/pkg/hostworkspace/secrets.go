@@ -1,7 +1,9 @@
 package hostworkspace
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -29,8 +31,18 @@ var secretFiles = []string{
 // secretPaths are files that hold one under a name other files have too, by the end of their path.
 var secretPaths = []string{
 	".docker/config.json", ".config/gh/hosts.yml", ".codex/auth.json", "opencode/auth.json",
-	".cargo/credentials", ".cargo/credentials.toml",
+	".cargo/credentials", ".cargo/credentials.toml", ".config/git/credentials",
 }
+
+// gitConfigs are repositories' configurations, which stay: what signs in goes from their addresses.
+var gitConfigs = []string{".git/config"}
+
+// signedAddress is an address that signs in: an http or https one with a user or a token, and any
+// other with a password. A user alone, as in ssh://git@host, is part of the address.
+var signedAddress = regexp.MustCompile(`(?i)(https?://)[^/\s"]*@|([a-z][a-z0-9+.-]*://)[^/\s"@:]*:[^/\s"]*@`)
+
+// maxGitConfig bounds the read of a repository's configuration, which the Bot writes.
+const maxGitConfig = 16 << 20
 
 // keyFiles are names a private key is kept under, which certificates and public keys are too, so the
 // file's beginning says which it is.
@@ -91,15 +103,53 @@ func isSecret(root *os.Root, at string, entry fs.DirEntry) (bool, error) {
 	return false, nil
 }
 
+// signOutGit takes what signs in out of the addresses of the repository's configuration at, which
+// is a regular file.
+func signOutGit(root *os.Root, at string) error {
+	info, err := readable(root, at)
+	if err != nil {
+		return err
+	}
+	if info.Size() > maxGitConfig {
+		return fmt.Errorf("%s is no repository's configuration", at)
+	}
+	raw, err := root.ReadFile(at)
+	if err != nil {
+		return err
+	}
+	clean := signedAddress.ReplaceAll(raw, []byte("$1$2"))
+	if bytes.Equal(clean, raw) {
+		return nil
+	}
+	// Written beside and renamed over, so that another name of the same file is left as it was.
+	next := at + ".garam"
+	if err := root.RemoveAll(next); err != nil {
+		return err
+	}
+	if err := root.WriteFile(next, clean, info.Mode().Perm()); err != nil {
+		return err
+	}
+
+	return root.Rename(next, at)
+}
+
+// readable lets the account read the file at, which the Bot may have closed, and describes it.
+func readable(root *os.Root, at string) (fs.FileInfo, error) {
+	info, err := root.Lstat(at)
+	if err != nil || info.Mode().Perm()&0o400 != 0 {
+		return info, err
+	}
+	if err := root.Chmod(at, info.Mode().Perm()|0o400); err != nil {
+		return nil, err
+	}
+
+	return root.Lstat(at)
+}
+
 // holds reports whether the beginning of the file at matches what.
 func holds(root *os.Root, at string, what *regexp.Regexp) (bool, error) {
-	// The Bot may have closed a file of its own.
-	if info, err := root.Lstat(at); err != nil {
+	if _, err := readable(root, at); err != nil {
 		return false, err
-	} else if info.Mode().Perm()&0o400 == 0 {
-		if err := root.Chmod(at, info.Mode().Perm()|0o400); err != nil {
-			return false, err
-		}
 	}
 	f, err := root.Open(at)
 	if err != nil {
@@ -172,7 +222,8 @@ func folderAt(root *os.Root, at string) (bool, error) {
 	return true, open(root, at, info)
 }
 
-// removeSecrets removes every secret in the folder root, following no link.
+// removeSecrets removes every secret in the folder root, following no link: a file that is one, and
+// of a repository's configuration what signs in.
 func removeSecrets(root *os.Root) error {
 	for _, top := range folderParts {
 		there, err := folderAt(root, top)
@@ -191,6 +242,9 @@ func removeSecrets(root *os.Root) error {
 				_, err := folderAt(root, at)
 
 				return true, err
+			}
+			if endsWith(at, gitConfigs) && entry.Type().IsRegular() {
+				return false, signOutGit(root, at)
 			}
 			secret, err := isSecret(root, at, entry)
 			if err != nil || !secret {

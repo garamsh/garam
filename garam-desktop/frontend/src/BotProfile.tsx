@@ -431,7 +431,9 @@ export function BotProfile({
             const { keptBy, botRemoved } = answer.kept;
             if (keptBy || botRemoved) left.current = answer.kept;
             const chatGone =
-              answer.deleted || answer.left === DeleteStep.StepBot;
+              answer.deleted ||
+              answer.left === DeleteStep.StepSecrets ||
+              answer.left === DeleteStep.StepBot;
             if (withChat && chatGone && stars.starred("chat", name))
               stars.toggle({ kind: "chat", id: name, name });
             // The bot is stopped, and what the earlier steps removed is

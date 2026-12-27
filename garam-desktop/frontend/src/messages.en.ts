@@ -70,6 +70,7 @@ export const en = {
     "Update garam-bot on this PC to sign in with a Console account.",
   "aiAccounts.subscription": "Sign in with a Claude subscription",
   "aiAccounts.openAgain": "Open the browser again",
+  "aiAccounts.useCode": "Use a code instead",
   "aiAccounts.codeNotSent": "The code did not get through. Send it again.",
   "aiAccounts.wrongCode": "That code did not work",
   "aiAccounts.signInFailed": "Could not sign in",
@@ -86,6 +87,11 @@ export const en = {
   "aiAccounts.apiKey": "API key",
   "aiAccounts.inUse": "In use",
   "aiAccounts.use": "Switch",
+  "aiAccounts.cloudLeave": "Stop using",
+  "aiAccounts.cloudGone":
+    "Claude Code’s settings do not name this resource or cannot be read, so the bots wait.",
+  "aiAccounts.cloudComing":
+    "Your Claude Code runs on {cloud}. Bots cannot use it yet. They run on an account you sign in to here or an API key.",
   "aiAccounts.ofBot": "AI account",
   "aiAccounts.kept": "This bot stays on this account",
   "aiAccounts.keptSeveral": "This bot stays on the accounts set for it",
@@ -100,6 +106,10 @@ export const en = {
   "aiAccounts.removeTitle": "Disconnect {account}?",
   "aiAccounts.removeWarning": "This account's login is deleted from this PC.",
   "aiAccounts.cancel": "Cancel",
+  "aiAccounts.autoRegistered":
+    "Also applies to bots registered to organization seats.",
+  "aiAccounts.cloudRegistered":
+    "Switching also moves bots registered to organization seats to this resource.",
   "aiAccounts.auto": "Move to the next account at a usage limit",
   "aiAccounts.autoAsk":
     "When on, work goes on with the next account at a limit.",
@@ -107,6 +117,7 @@ export const en = {
   "aiAccounts.turnOn": "Turn on",
   "aiAccounts.fiveHour": "5 hours",
   "aiAccounts.week": "Week",
+  "aiAccounts.month": "Month",
   "aiAccounts.resets": "Back at {time}",
   "aiAccounts.asOf": "As of {time}",
   "aiAccounts.limited": "Limit reached",
@@ -141,7 +152,7 @@ export const en = {
     "This bot works on this PC’s {engine} account. If you have not signed in yet, sign in under AI accounts in Settings.",
   "newBot.openAccounts": "Open AI accounts",
   "newBot.runsOnKey":
-    "{engine} runs on a model key, not on your login. Choose a model, then give the bot that model’s key under Secrets in Settings.",
+    "{engine} runs on a model key, not on your login. Choose a model, then give the bot that model’s key under Secrets in Settings. The free models of opencode need no key.",
   "newBot.engineLogin":
     "This bot uses this PC’s own {engine} login, as you use it yourself. If you have not signed in yet, run “{command}” on this PC.",
   "settings.permissions": "Permissions",

@@ -210,14 +210,19 @@ type LoginSessionStart struct {
 	// inside a Bot's workspace (LOGIN-11), and empty otherwise. Account and Bot are not both given.
 	// Since 0.15.0.
 	Bot string `json:"bot,omitempty"`
-	// Method is MethodConsole for a sign-in of a claude-code account to a Claude Console account, and empty
-	// for the engine's usual sign-in. It is given with no Bot. Since 0.45.0.
+	// Method is MethodConsole for a sign-in of a claude-code account to a Claude Console account, or
+	// MethodBrowser for a sign-in of codex that the person's browser comes back from, and empty for the
+	// engine's usual sign-in. It is given with no Bot. Since 0.45.0.
 	Method string `json:"method,omitempty"`
 }
 
 // MethodConsole signs claude-code in to a Claude Console account, whose use is billed as the API's, and
 // makes no API key (LOGIN-13). Since 0.45.0.
 const MethodConsole = "console"
+
+// MethodBrowser signs codex in with the person's browser, which is on the daemon's computer, sent
+// straight back to the sign-in (LOGIN-14). Since 0.47.0.
+const MethodBrowser = "browser"
 
 // Account is one account of an engine at the place: a login the engine runs on, a subscription or a
 // paid API key (ACCT-1). No member carries a credential (LOGIN-7). Since 0.10.0.
@@ -253,7 +258,7 @@ type Account struct {
 
 // AccountUsage is one of an account's usage limits (ACCT-9). Since 0.31.0.
 type AccountUsage struct {
-	// Window is UsageFiveHour or UsageWeek.
+	// Window is UsageFiveHour, UsageWeek or UsageMonth.
 	Window string `json:"window"`
 	// Percent is how much of it was used, 0 to 100, absent where the engine named none.
 	Percent *float64 `json:"percent,omitempty"`
@@ -304,7 +309,33 @@ type AccountInUse struct {
 // AccountSwitching says whether a Bot goes on with another account at a usage limit (ACCT-11). Since
 // 0.34.0.
 type AccountSwitching struct {
+	// Auto is true where the Bots of every engine do.
 	Auto bool `json:"auto"`
+	// Claude says it of claude-code Bots: ClaudeOn, ClaudeOff, or ClaudeUnset where the place was
+	// written before 0.48.0 and nothing says yet; none goes on until it is set. Since 0.48.0.
+	Claude string `json:"claude,omitempty"`
+	// Codex says it of codex Bots. Since 0.48.0.
+	Codex bool `json:"codex"`
+}
+
+// What AccountSwitching.Claude says. Since 0.48.0.
+const (
+	ClaudeOn    = "on"
+	ClaudeOff   = "off"
+	ClaudeUnset = "unset"
+)
+
+// AccountSwitchingWrite is the body that sets AccountSwitching (ACCT-11). It names at least one of
+// Auto, Claude and Codex. Since 0.48.0, before which the body named Auto alone.
+type AccountSwitchingWrite struct {
+	// Auto sets every engine's.
+	Auto *bool `json:"auto,omitempty"`
+	// Claude sets that of claude-code Bots.
+	Claude *bool `json:"claude,omitempty"`
+	// Codex sets that of codex Bots.
+	Codex *bool `json:"codex,omitempty"`
+	// IfUnset takes Claude only where nothing has set it.
+	IfUnset bool `json:"ifUnset,omitempty"`
 }
 
 // AccountLabel is the body that renames an account (ACCT-3). Since 0.10.0.

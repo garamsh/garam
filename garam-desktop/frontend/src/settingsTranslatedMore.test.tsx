@@ -38,6 +38,7 @@ test("Secrets is in Korean", async () => {
           ...stubWorkspace,
           participants: async () => [],
           secrets: async () => [],
+          siteAddresses: async () => [],
           orgKeys: async () => [{ org: "acme", orgName: "Acme", keys: [] }],
         } as never
       }

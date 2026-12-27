@@ -12,7 +12,7 @@ import { SecretKind, SecretProvider } from "./hub";
 import { ModelSetting } from "./ModelSetting";
 import { type Bot, type BotSettings, type Core, Fault } from "./place";
 import { stubCore } from "./stubCore";
-import { botSettings } from "./stubSettings";
+import { botSettings, catalog } from "./stubSettings";
 
 afterEach(cleanup);
 
@@ -165,14 +165,70 @@ test("offers an opencode bot the models of each provider's key it was given, and
   );
 
   await unfold();
-  expect(options()).toEqual(["Claude Opus 5.5", "openai/gpt-9"]);
+  expect(options()).toEqual([
+    "Claude Opus 5.5",
+    "openai/gpt-9",
+    "big-pickle",
+    "one-free",
+  ]);
 });
 
 test("offers an opencode bot given no key the models it can choose a key for", async () => {
   await open(fake(botSettings("opencode")).core);
 
   await unfold();
-  expect(options()).toEqual(["Claude Opus 5.5", "Claude Sonnet 5.5"]);
+  expect(options()).toEqual([
+    "Claude Opus 5.5",
+    "Claude Sonnet 5.5",
+    "big-pickle",
+    "one-free",
+  ]);
+});
+
+const opencodeOn = (model: string, workerModel = "") => {
+  const first = botSettings("opencode");
+  return {
+    ...first,
+    settings: {
+      ...first.settings,
+      definition: { ...first.settings.definition, model, workerModel },
+    },
+  };
+};
+
+test("says of a free model that it needs no key and what may be done with the words", async () => {
+  const { core, setModel } = fake(opencodeOn("anthropic/claude-opus-5-5"));
+  await open(core);
+
+  await pick("big-pickle");
+
+  expect(screen.getByRole("alertdialog").textContent).toContain(
+    "This model is free and needs no key. Its provider may use what is said with it to improve the model.",
+  );
+  await press("Change model");
+  expect(setModel).toHaveBeenCalledWith("reviewer", "opencode/big-pickle");
+});
+
+test("offers beside a model for its tasks only those reached the same way", async () => {
+  await open(fake(opencodeOn("opencode/big-pickle", "opencode/one-free")).core);
+
+  await unfold();
+  expect(options()).toEqual(["big-pickle", "one-free"]);
+});
+
+test("says a free model is gone only where opencode said which it has", async () => {
+  const bot = opencodeOn("opencode/older-free");
+  await open(fake(bot).core);
+  expect(screen.getByRole("status").textContent).toBe(
+    "older-free can no longer be used.",
+  );
+  cleanup();
+
+  const engines: Core["engines"] = async () =>
+    catalog.map((each) => ({ ...each, keylessKnown: false }));
+  await open(fake(bot, { engines }).core);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(picker().textContent).toContain("older-free");
 });
 
 test("shows nothing for an engine that offers no model and a bot that names none", async () => {

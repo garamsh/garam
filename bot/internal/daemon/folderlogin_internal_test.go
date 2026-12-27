@@ -146,17 +146,26 @@ func TestFolderLogin_ABotWaitsForTheSignInAndRunsAfterIt(t *testing.T) {
 	assert.ErrorIs(t, err, ErrAuthExhausted, "nor does her workspace start on it")
 }
 
-func TestFolderLogin_AMethodIsClaudeCodesConsoleSignInAlone_LOGIN13(t *testing.T) {
+func TestFolderLogin_AMethodIsServedForItsOwnEngineAlone_LOGIN13_LOGIN14(t *testing.T) {
 	e := &loginEngine{}
 	s, _ := guardedPlace(t, e)
 	for why, start := range map[string]struct{ harness, method string }{
 		"a method nobody defined":        {hostworkspace.ClaudeHarness, "no-such-method"},
 		"the method of another engine's": {"codex", v1alpha1.MethodConsole},
+		"Codex's method of Claude Code":  {hostworkspace.ClaudeHarness, v1alpha1.MethodBrowser},
 	} {
 		_, err := s.StartLogin(t.Context(), start.harness, v1alpha1.NewAccount, start.method)
 		assert.ErrorIs(t, err, ErrInvalidRequest, why)
 	}
 	assert.Empty(t, e.signIns)
+
+	_, err := s.StartLogin(t.Context(), hostworkspace.CodexHarness, "", v1alpha1.MethodBrowser)
+	require.NoError(t, err)
+	require.Len(t, e.signIns, 1)
+	assert.Equal(t, v1alpha1.MethodBrowser, e.signIns[0].method)
+	_, err = s.CancelLogin(hostworkspace.CodexHarness, "")
+	require.NoError(t, err)
+	e.signIns = nil
 
 	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "", v1alpha1.MethodConsole)
 	require.NoError(t, err)
@@ -556,7 +565,7 @@ func TestFolderLogin_ABotOfARefusedLoginMovesToNoOther(t *testing.T) {
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
 	second := e.signIns[1].account
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	runsOn := func() string {
 		t.Helper()
 		account, err := s.EngineAccount("ada")
@@ -660,7 +669,7 @@ func TestFolderLogin_ABotWaitsForTheAnswerThoughTheRestOfAnotherAccountEnded(t *
 	now := time.Now()
 	var mu sync.Mutex
 	s.opts.Accounts = accounts.Open(func() time.Time { mu.Lock(); defer mu.Unlock(); return now }).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, now.Add(time.Hour)))
 	account, err := s.EngineAccount("ada")
 	require.NoError(t, err)
@@ -711,7 +720,7 @@ func TestFolderLogin_ABotIsNotGivenBackARestingAccountOnceTheEngineAnswered(t *t
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, g, e, second := twoAccounts(t)
-			require.NoError(t, s.SetAccountAuto(true))
+			require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 			e.set(func() { e.running = []string{"ada"} })
 			retry := failOn(t, s, "m1", saidLimit, func() {})
 			require.Eventually(t, func() bool { return retry() == bot.RetryRun }, 5*time.Second, time.Millisecond)
@@ -743,7 +752,7 @@ func TestFolderLogin_ATaskThatFailedOnTheOwnersLoginMovesTheBotForALimitAlone(t 
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, _, e, second := twoAccounts(t)
-			require.NoError(t, s.SetAccountAuto(true))
+			require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 			e.set(func() { e.asked = 0 })
 			retry := failOn(t, s, "m1", tt.said, func() {})
 			require.Eventually(t, func() bool { return retry() != bot.RetryAsked }, 5*time.Second, time.Millisecond)
@@ -945,7 +954,7 @@ func TestFolderLogin_ALimitOfOneModelMovesTheBotsOnItAloneAndHoldsTheirMessagesU
 	now := func() time.Time { return time.Unix(0, clock.Load()) }
 	s.opts.Now = now
 	s.opts.Accounts = accounts.Open(now).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	for name, model := range map[string]string{"kai": "claude-opus-5-6", "mina": "opus", "lee": "claude-sonnet-5-6"} {
 		putRuns(t, s, name, harness, model)
 	}

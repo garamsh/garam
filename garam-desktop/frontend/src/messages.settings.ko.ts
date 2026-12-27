@@ -14,6 +14,25 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.refused": "키링이 거부했습니다: {detail}",
   "secrets.gatewayRefused":
     "키링에는 보관했지만 출구 게이트웨이가 변경을 받지 않았습니다: {detail}. garam이 다음에 시작할 때 다시 시도합니다.",
+  "address.new": "{host}의 주소를 확인해 주세요",
+  "address.changed": "{host}의 주소가 바뀌었습니다",
+  "address.barred": "{host}에는 보낼 수 없습니다",
+  "address.taken": "{host}에 쓸 주소를 정했습니다",
+  "address.confirmed": "확인한 주소",
+  "address.now": "지금 주소",
+  "address.foundAbout": "확인할 때까지 봇이 새 주소로 보내지 않습니다.",
+  "address.barredAbout":
+    "이 컴퓨터나 클라우드 서비스의 주소라서 확인할 수 없습니다. 사이트를 바꾸세요.",
+  "address.takenAbout":
+    "봇이 이 주소로만 보냅니다. 주소가 바뀌면 다시 묻습니다.",
+  "address.confirm": "이 주소 확인",
+  "address.ok": "확인",
+  "address.failed": "주소를 확인하지 못했습니다: {reason}",
+  "address.ask":
+    "내부 네트워크에 있는 사이트입니다. 봇이 이 주소로만 보냅니다.",
+  "address.confirmAdd": "주소 확인하고 추가",
+  "address.confirmSave": "주소 확인하고 저장",
+  "address.confirmGrant": "주소 확인하고 허용",
   "secrets.sites": "허용된 사이트",
   "secrets.addFailed": "비밀 값을 추가하지 못했습니다: {reason}",
   "secrets.name": "이름",
@@ -33,6 +52,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.provider": "제공자",
   "secrets.provider.anthropic": "Anthropic",
   "secrets.provider.openai": "OpenAI",
+  "secrets.provider.foundry": "Microsoft Foundry",
   "secrets.modelsPick": "허용할 모델 (하나 이상)",
   "secrets.modelsField": "허용할 모델 (한 줄에 하나, 하나 이상)",
   "secrets.tokensField": "하루 토큰 수 (비우면 제한 없음)",
@@ -313,6 +333,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "model.changing": "변경하는 중…",
   "model.change": "모델 변경",
   "model.askBody": "모델을 변경하면 봇이 다시 시작됩니다.",
+  "model.free":
+    "키가 필요 없는 무료 모델입니다. 제공자가 주고받은 내용을 모델 개선에 쓸 수 있습니다.",
   "engine.notInstalled": "설치되지 않음",
   "engine.notSignedIn": "로그인되지 않음",
   "engine.unreadable": "엔진을 읽지 못했습니다: {reason}",
@@ -331,7 +353,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "engine.signInSettings":
     "먼저 설정의 AI 계정에서 {engine}에 로그인해 주세요.",
   "engine.runsOnKey":
-    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. 변경한 뒤 봇의 모델을 고르고 그 모델의 키를 주세요.",
+    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. 변경한 뒤 봇의 모델을 고르고 그 모델의 키를 주세요. opencode의 무료 모델은 키가 없어도 됩니다.",
   "engine.signInWith": "먼저 이 PC에서",
   "engine.onThisPc": "로 로그인해 주세요.",
   "workspace.hostSandbox": "OS 샌드박스",

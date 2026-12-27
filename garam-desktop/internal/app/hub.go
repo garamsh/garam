@@ -53,6 +53,8 @@ import (
 	registeredbotsqlite "github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	secretsqlite "github.com/garamsh/garam/garam-desktop/internal/secret/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
+	siteaddresssqlite "github.com/garamsh/garam/garam-desktop/internal/siteaddress/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/skill"
 	skillsqlite "github.com/garamsh/garam/garam-desktop/internal/skill/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -85,6 +87,10 @@ type Hub struct {
 	// moves the organization's products and orders (ADR-0275).
 	Board   bottool.Board
 	Secrets secret.Service
+	// Addresses are the addresses inside a network that the owner
+	// confirmed for the names the bots' secrets and services go to
+	// (ADR-0449).
+	Addresses *SiteAddresses
 	// LLMUsage reads the model usage mvmd's LLM gateway reports into
 	// what the secrets show of each bot given a model key (ADR-0304).
 	LLMUsage *LLMUsage
@@ -147,9 +153,14 @@ type HubParts struct {
 	Keyring connectors.Keyring
 	// Values keeps the secrets' values.
 	Values secret.Keyring
-	// Sites carries the requests bots send with a secret, and
-	// http.DefaultTransport where it is nil.
+	// Foundry reads the Microsoft Foundry resource the owner's settings of
+	// Claude Code name (FoundryOf); nil has none.
+	Foundry func() (*secret.FoundrySettings, error)
+	// Sites carries the requests bots send with a secret. Where it is nil
+	// they go to the addresses Hub.Addresses allows alone.
 	Sites http.RoundTripper
+	// Addresses changes how the names those go to are looked up.
+	Addresses []siteaddress.Option
 	// Now tells the time, and Sleep paces the tools' server.
 	Now   func() time.Time
 	Sleep place.Sleep
@@ -226,9 +237,10 @@ func DecisionMaxAgeFromEnvironment(getenv func(string) string) (time.Duration, e
 // the owner under name unless it is kept.
 func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, error) {
 	asking := &lateCards{}
-	participants := participant.Service(cardedParticipants{
+	cloud := &lateCloud{}
+	participants := participant.Service(cloudParticipants{cloud: cloud, Service: cardedParticipants{
 		Service: participant.NewService(participantsqlite.New(db), participantdaemon.New(parts.Daemon)), cards: asking,
-	})
+	}})
 	cardRepository := asksqlite.New(db)
 	if err := participants.EnsureOwner(ctx, name); err != nil {
 		return Hub{}, err
@@ -335,12 +347,20 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	ledger := secret.NewLedger(secretRepository)
 	gatewayOpts := []secret.Option{secret.WithUsage(ledger)}
 	var gateway *egress.Gateway
+	addresses := newSiteAddresses(siteaddresssqlite.New(db), func(ctx context.Context) ([]string, error) {
+		return sitesInUse(ctx, secretRepository, parts.TokenServices)
+	}, parts.Addresses)
 	if parts.EgressDir != "" {
-		gateway = egress.New(parts.EgressDir)
+		gateway = egress.New(parts.EgressDir, addresses.Inside)
+		addresses.gateway = gateway
 		gatewayOpts = append(gatewayOpts, secret.WithGateway(gateway))
 	}
 	workspaces := errandsqlite.New(db)
-	secrets = secret.NewService(secretRepository, parts.Values, permissions, messages, parts.Sites,
+	sites := parts.Sites
+	if sites == nil {
+		sites = siteaddress.Transport(addresses)
+	}
+	secrets = secret.NewService(secretRepository, parts.Values, permissions, messages, sites,
 		append(gatewayOpts,
 			// A bot's copy in the egress gateway follows the permission check,
 			// its organization's decision included (ADR-0296, bot ADR 0096).
@@ -353,7 +373,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				return registered, err
 			}),
 			secret.WithErrands(errandBots(workspaces, requestBots)),
+			secret.WithFoundry(parts.Foundry),
 			secret.WithClock(parts.Now))...)
+	cloud.secrets = secrets
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now,
 		automation.WithRegistrations(registeredBots{registered}.Registered))
 	if err != nil {
@@ -466,6 +488,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Connectors:       connected,
 		Skills:           ownKept,
 		Secrets:          secrets,
+		Addresses:        addresses,
 		LLMUsage:         usage,
 		Apps:             apps,
 		Broker:           broker,

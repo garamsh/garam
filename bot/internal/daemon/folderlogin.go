@@ -329,7 +329,7 @@ func (s *service) runsOnLocked(decl *declaration.Bot, account string) {
 	if err == nil {
 		var records *bot.MessageRecords
 		if records, err = s.recordsLocked(decl.Name); err == nil {
-			err = records.RunsOn(id, account, home, s.opts.Accounts.Auto())
+			err = records.RunsOn(id, account, home, s.opts.Accounts.Auto(decl.Spec.Agent.Harness))
 		}
 	}
 	if err != nil {
@@ -446,7 +446,10 @@ func (s *service) refreshFolderLoginLocked(harness string) {
 // folderSignInLocked is the sign-in a session of an engine with login folders starts. An account made
 // for it is removed again where it does not complete. s.mu is held.
 func (s *service) folderSignInLocked(harness, account, method string) (func(context.Context) (LoginSignIn, error), error) {
-	if method != "" && (method != v1alpha1.MethodConsole || harness != hostworkspace.ClaudeHarness) {
+	served := method == "" ||
+		method == v1alpha1.MethodConsole && harness == hostworkspace.ClaudeHarness ||
+		method == v1alpha1.MethodBrowser && harness == hostworkspace.CodexHarness
+	if !served {
 		return nil, fmt.Errorf("%w: %s has no sign-in %q", ErrInvalidRequest, harness, method)
 	}
 	store, err := s.accountsOf(harness)

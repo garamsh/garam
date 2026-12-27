@@ -55,6 +55,7 @@ const engine = (
     : { kind: SignInKind.SignInPlace, command: "" },
   hosts,
   models,
+  keylessKnown: false,
 });
 
 // What the core's catalog holds on a PC with Claude Code and Codex.
@@ -81,7 +82,10 @@ export const catalog: Engine[] = [
     models: [
       { id: "anthropic/claude-opus-5-5", name: "Opus 5.5" },
       { id: "anthropic/claude-sonnet-5-5", name: "Sonnet 5.5" },
+      { id: "opencode/big-pickle", name: "big-pickle" },
+      { id: "opencode/one-free", name: "one-free" },
     ],
+    keylessKnown: true,
   },
   engine("antigravity", "Antigravity", "Google", "agy", false, "agy"),
   engine("pi", "pi", "", "pi", false, "pi"),

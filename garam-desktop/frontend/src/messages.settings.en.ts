@@ -12,6 +12,26 @@ export const settingsEn = {
   "secrets.refused": "The keyring refused: {detail}",
   "secrets.gatewayRefused":
     "Kept in the keyring, but the egress gateway did not take the change: {detail}. garam tries again when it next starts.",
+  "address.new": "Confirm the address of {host}",
+  "address.changed": "The address of {host} changed",
+  "address.barred": "Nothing can be sent to {host}",
+  "address.taken": "The address for {host} is set",
+  "address.confirmed": "Confirmed address",
+  "address.now": "Address now",
+  "address.foundAbout":
+    "Bots send nothing to the new address until you confirm it.",
+  "address.barredAbout":
+    "This is an address of this computer or of a cloud service, and can’t be confirmed. Change the site.",
+  "address.takenAbout":
+    "Bots send to this address alone. You are asked again if it changes.",
+  "address.confirm": "Confirm this address",
+  "address.ok": "OK",
+  "address.failed": "Couldn’t confirm the address: {reason}",
+  "address.ask":
+    "This site is inside a network. Bots send to this address alone.",
+  "address.confirmAdd": "Confirm the address and add",
+  "address.confirmSave": "Confirm the address and save",
+  "address.confirmGrant": "Confirm the address and grant",
   "secrets.sites": "Allowed sites",
   "secrets.addFailed": "Couldn’t add the secret: {reason}",
   "secrets.name": "Name",
@@ -31,6 +51,7 @@ export const settingsEn = {
   "secrets.provider": "Provider",
   "secrets.provider.anthropic": "Anthropic",
   "secrets.provider.openai": "OpenAI",
+  "secrets.provider.foundry": "Microsoft Foundry",
   "secrets.modelsPick": "Allowed models (at least one)",
   "secrets.modelsField": "Allowed models (one per line, at least one)",
   "secrets.tokensField": "Tokens per day (none for no limit)",
@@ -313,6 +334,8 @@ export const settingsEn = {
   "model.changing": "Changing…",
   "model.change": "Change model",
   "model.askBody": "Changing the model restarts the bot.",
+  "model.free":
+    "This model is free and needs no key. Its provider may use what is said with it to improve the model.",
   "engine.notInstalled": "not installed",
   "engine.notSignedIn": "not signed in",
   "engine.unreadable": "Couldn’t read the engine: {reason}",
@@ -331,7 +354,7 @@ export const settingsEn = {
   "engine.signInSettings":
     "Sign in to {engine} first, under AI accounts in Settings.",
   "engine.runsOnKey":
-    "{engine} runs on a model key, not on your login. Afterwards, choose the bot’s model and give it that model’s key.",
+    "{engine} runs on a model key, not on your login. Afterwards, choose the bot’s model and give it that model’s key. The free models of opencode need no key.",
   "engine.signInWith": "Sign in first with",
   "engine.onThisPc": " on this PC.",
   "workspace.hostSandbox": "OS sandbox",

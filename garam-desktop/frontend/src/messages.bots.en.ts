@@ -292,7 +292,7 @@ export const botsEn = {
   "botScreen.pauseButton": "Pause",
   "suggestions.label": "Suggest what to say next",
   "suggestions.hint":
-    "When a Claude Code bot answers, the empty message box shows what you might say next; Tab puts it in. It can use more of the engine’s limit.",
+    "When a bot that uses Claude Code answers, the empty message box shows what you might say next; Tab puts it in. It can use more of the engine’s limit.",
   "suggestions.readFailed": "Couldn’t read the setting: {reason}",
   "suggestions.saveFailed": "Couldn’t save the setting: {reason}",
   "screen.tab": "Screen",
@@ -369,6 +369,8 @@ export const botsEn = {
     "The bot stopped and nothing was removed. Unmount the disk in its folder, then delete it again.",
   "delete.chatKept":
     "The bot stopped and its folders are gone. Its chat and the bot remain; delete it again.",
+  "delete.secretsKept":
+    "The bot stopped. It still holds a secret you gave it, so it was not deleted; delete it again.",
   "delete.botKept":
     "Its folders and chat are gone. The stopped bot remains; delete it again.",
   "delete.botKeptArchived":

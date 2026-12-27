@@ -108,6 +108,7 @@ export function EngineSetting({
             signIn: { kind: SignInKind.$zero, command: "" },
             hosts: null,
             models: [],
+            keylessKnown: false,
           },
           ...catalog,
         ]

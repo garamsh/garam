@@ -8,6 +8,7 @@ import * as BotPermissionService from "./botpermissionservice.js";
 import * as BotStatusService from "./botstatusservice.js";
 import * as ChangeService from "./changeservice.js";
 import * as ClosingService from "./closingservice.js";
+import * as CloudService from "./cloudservice.js";
 import * as ConnectorService from "./connectorservice.js";
 import * as CoworkCommentService from "./coworkcommentservice.js";
 import * as CoworkFileService from "./coworkfileservice.js";
@@ -55,6 +56,7 @@ export {
     BotStatusService,
     ChangeService,
     ClosingService,
+    CloudService,
     ConnectorService,
     CoworkCommentService,
     CoworkFileService,
@@ -115,6 +117,7 @@ export type {
     BotIsolation,
     BotPermissions,
     ChatPage,
+    CloudAccount,
     ConnectorAnswer,
     CoworkFile,
     CoworkNotices,
@@ -153,6 +156,7 @@ export type {
     SeatLink,
     SecretAnswer,
     Sender,
+    SiteAddress,
     SkillImport,
     SkillPreview,
     StartAnswer,

@@ -71,7 +71,9 @@ export function Daemon(): $CancellablePromise<$models.DaemonStatus> {
  * and returns then. Start undoes it until it has been deleted. Once it
  * has stopped, its folders go, as removal says, then its chat, deleted
  * where removal takes the conversations and archived, to be read only,
- * where it does not (ADR-0413), then the Bot.
+ * where it does not (ADR-0413), then every secret given to it is taken
+ * back, then the Bot. One whose secrets stayed given is not deleted: a
+ * grant goes by the Bot's name, which a later Bot may take.
  */
 export function DeleteAfterTask(name: string, removal: place$0.FolderRemoval): $CancellablePromise<$models.DeleteAnswer> {
     return $Call.ByID(3322718380, name, removal);

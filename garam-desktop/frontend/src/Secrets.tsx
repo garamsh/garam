@@ -26,6 +26,7 @@ import {
   SecretKind,
   SecretProvider,
   SecretState,
+  type SiteAddress,
 } from "./hub";
 import { useFormat, useLanguage, useT } from "./i18n";
 import { message } from "./message";
@@ -34,6 +35,13 @@ import type { Core } from "./place";
 import { nameOf } from "./names";
 import { loginPlaceOf, PlaceLabel, placeOf } from "./secretPlace";
 import { clock, dayLimitEnds } from "./state";
+import {
+  isOf,
+  SiteAddressNotice,
+  SiteAsk,
+  says,
+  useSiteAsk,
+} from "./SiteAddress";
 import { usePolled } from "./usePolled";
 import { WorkspaceKind } from "./workspaceKind";
 
@@ -96,6 +104,10 @@ export function Secrets({
   const t = useT();
   const { data: secrets, failure, refresh } = usePolled(core.secrets);
   const { data: participants } = usePolled(core.participants);
+  const { data: addresses, refresh: readAddresses } = usePolled(
+    core.siteAddresses,
+  );
+  const waiting = (addresses ?? []).filter(says);
   const names = nameOf(participants);
   const [adding, setAdding] = useState(false);
   // Where a bot with no kind of its own works.
@@ -131,6 +143,17 @@ export function Secrets({
           {t("secrets.unreadable", { reason: failure })}
         </SettingsFailure>
       )}
+      {/* A service of this PC's settings has no secret here. */}
+      {waiting
+        .filter(
+          (one) =>
+            secrets && !secrets.some((each) => isOf(one, each.sites ?? [])),
+        )
+        .map((one) => (
+          <div key={one.host} className={`${SETTINGS_BOX} px-4.5 py-3`}>
+            <SiteAddressNotice core={core} one={one} done={readAddresses} />
+          </div>
+        ))}
       {adding && (
         <NewSecretForm
           core={core}
@@ -151,6 +174,8 @@ export function Secrets({
           secret={secret}
           names={names}
           noKeyBots={noKeyBots}
+          waiting={waiting.filter((one) => isOf(one, secret.sites ?? []))}
+          readAddresses={readAddresses}
           changed={refresh}
         />
       ))}
@@ -261,11 +286,14 @@ function ModelOptions({
   const t = useT();
   return (
     <>
-      <AllowedModels
-        provider={provider}
-        models={models}
-        setModels={setModels}
-      />
+      {/* A Foundry resource's are what Claude Code's settings name. */}
+      {provider !== SecretProvider.ProviderFoundry && (
+        <AllowedModels
+          provider={provider}
+          models={models}
+          setModels={setModels}
+        />
+      )}
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t("secrets.tokensField")}
         <Input
@@ -302,18 +330,25 @@ function NewSecretForm({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   useUnsaved(name !== "" || value !== "");
+  const ask = useSiteAsk(core);
   const complete =
     name.trim() !== "" &&
     value !== "" &&
     (kind !== SecretKind.KindHTTP || !!sitesOf(sites).length) &&
     (kind !== SecretKind.KindModel || validLimit(tokens));
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!complete) return;
     setBusy(true);
     setFailure(undefined);
     const model = kind === SecretKind.KindModel;
+    if (
+      kind === SecretKind.KindHTTP &&
+      !ask.asked &&
+      (await ask.check(sitesOf(sites)))
+    )
+      return setBusy(false);
     core
       .addSecret({
         name,
@@ -325,15 +360,18 @@ function NewSecretForm({
         sites: kind === SecretKind.KindHTTP ? sitesOf(sites) : [],
       })
       .then(
-        (answer) => {
+        async (answer) => {
           // A secret the gateway did not take is kept in the keyring all
           // the same, and the core tries the gateway again at its next
           // start, so it is added.
           if (
             answer.state === SecretState.SecretDone ||
             answer.state === SecretState.SecretGatewayRefused
-          )
+          ) {
+            // One not kept is asked for again in the Inbox.
+            await ask.confirm().catch(() => {});
             return added();
+          }
           setFailure(unanswered(t, answer));
           setBusy(false);
         },
@@ -385,7 +423,16 @@ function NewSecretForm({
           />
         </label>
         {kind === SecretKind.KindHTTP && (
-          <SitesField value={sites} onChange={setSites} />
+          <SitesField
+            value={sites}
+            onChange={(text) => {
+              setSites(text);
+              ask.clear();
+            }}
+          />
+        )}
+        {kind === SecretKind.KindHTTP && ask.asked && (
+          <SiteAsk asked={ask.asked} />
         )}
         {kind === SecretKind.KindModel && (
           <>
@@ -428,7 +475,13 @@ function NewSecretForm({
             {t("secrets.cancel")}
           </Button>
           <Button type="submit" size="sm" disabled={!complete}>
-            {busy ? t("secrets.adding") : t("secrets.add")}
+            {t(
+              busy
+                ? "secrets.adding"
+                : kind === SecretKind.KindHTTP && ask.asked
+                  ? "address.confirmAdd"
+                  : "secrets.add",
+            )}
           </Button>
         </div>
       </fieldset>
@@ -441,6 +494,8 @@ function SecretCard({
   secret,
   names,
   noKeyBots,
+  waiting,
+  readAddresses,
   changed,
 }: {
   core: HubCore;
@@ -448,6 +503,9 @@ function SecretCard({
   names: (id: string) => string;
   // The bots no model key can reach, by name.
   noKeyBots: string[];
+  // The addresses of its sites that wait for the owner.
+  waiting: SiteAddress[];
+  readAddresses: () => void;
   changed: () => void;
 }) {
   const t = useT();
@@ -458,6 +516,7 @@ function SecretCard({
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const ask = useSiteAsk(core);
   const sites = secret.sites ?? [];
   const uses = secret.uses ?? [];
   const model = secret.kind === SecretKind.KindModel;
@@ -503,9 +562,11 @@ function SecretCard({
       )
       .finally(() => setBusy(false));
   };
-  const save = (event: React.FormEvent) => {
+  const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (draft === undefined || !sitesOf(draft).length) return;
+    setBusy(true);
+    if (!ask.asked && (await ask.check(sitesOf(draft)))) return setBusy(false);
     step(
       "secrets.changeFailed",
       // An empty value keeps the one the keyring holds.
@@ -517,7 +578,12 @@ function SecretCard({
           allowedModels: allowed,
           limits: secret.limits,
         }),
-      () => setDraft(undefined),
+      () => {
+        setDraft(undefined);
+        ask.clear();
+        // One not kept is asked for again in the Inbox.
+        ask.confirm().then(readAddresses, () => {});
+      },
     );
   };
   const saveOptions = (event: React.FormEvent) => {
@@ -538,6 +604,7 @@ function SecretCard({
   };
   const close = () => {
     setDraft(undefined);
+    ask.clear();
     setOptions(undefined);
     setRemoving(false);
     setFailure(undefined);
@@ -669,7 +736,14 @@ function SecretCard({
         ) : (
           <form onSubmit={save} aria-label={t("secrets.changeSites")}>
             <fieldset disabled={busy} className="flex flex-col gap-2">
-              <SitesField value={draft} onChange={setDraft} />
+              <SitesField
+                value={draft}
+                onChange={(text) => {
+                  setDraft(text);
+                  ask.clear();
+                }}
+              />
+              {ask.asked && <SiteAsk asked={ask.asked} />}
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" onClick={close}>
                   {t("secrets.cancel")}
@@ -679,12 +753,20 @@ function SecretCard({
                   size="sm"
                   disabled={!sitesOf(draft).length}
                 >
-                  {t("secrets.save")}
+                  {t(ask.asked ? "address.confirmSave" : "secrets.save")}
                 </Button>
               </div>
             </fieldset>
           </form>
         )}
+        {waiting.map((one) => (
+          <SiteAddressNotice
+            key={one.host}
+            core={core}
+            one={one}
+            done={readAddresses}
+          />
+        ))}
         {uses.length > 0 && (
           <ul aria-label={t("secrets.givenTo")} className="flex flex-col gap-1">
             {uses.map((use) => (

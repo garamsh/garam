@@ -1,7 +1,12 @@
 import { createContext, useContext } from "react";
 
 import type { Word } from "./messages.en";
-import type { AccountsAnswer, EngineAccount, LoginSession } from "./place";
+import type {
+  AccountsAnswer,
+  CloudAccount,
+  EngineAccount,
+  LoginSession,
+} from "./place";
 
 // The engines the app shows accounts of, in the screen's order, by the
 // names their makers give them. opencode has none: its bots run on a
@@ -26,6 +31,9 @@ export const DEFAULT_ACCOUNT = "default";
 
 // The method of a sign-in to a Claude Console account (LOGIN-13).
 export const CONSOLE = "console";
+// The method of Codex's sign-in by a code, asked for where the one that
+// comes back from the browser does not (LOGIN-14).
+export const CODE = "code";
 
 // The engine's usual sign-in, asked for whatever the account had before.
 export const USUAL = "";
@@ -44,7 +52,7 @@ export const ACCOUNTS_EVERY = 10_000;
 
 // One usage limit of an account, as the engine last reported it.
 export interface UsageLimit {
-  window: "fiveHour" | "week";
+  window: "fiveHour" | "week" | "month";
   // The share used, 0 to 100, absent where the engine named none.
   percent?: number;
   // The engine refused a request on this limit.
@@ -79,7 +87,7 @@ export const accountLabel = (label: string, t: (word: Word) => string) =>
 export const shownAccount = (account: EngineAccount): ShownAccount => ({
   ...account,
   usage: account.usage?.flatMap(({ window, percent, resetsAt, ...rest }) =>
-    window === "fiveHour" || window === "week"
+    window === "fiveHour" || window === "week" || window === "month"
       ? [
           {
             ...rest,
@@ -92,18 +100,38 @@ export const shownAccount = (account: EngineAccount): ShownAccount => ({
   ),
 });
 
+export interface Switches {
+  // Null where nothing has set it yet.
+  claude: boolean | null;
+  codex: boolean;
+}
+
 // What the screen asks of a place that moves bots between accounts. A
 // Core without it shows no switch of either kind.
 export interface AccountSwitching {
   // Has the engine's bots go on with the account once the answer each
   // is giving ends.
   use?(harness: string, account: string): Promise<AccountsAnswer>;
-  // Whether a reached limit moves on to the next account, and nothing
-  // where the place has no such switch.
-  auto(): Promise<boolean | undefined>;
-  setAuto(on: boolean): Promise<void>;
+  // Whether a reached limit moves on to the next account, by engine,
+  // and nothing where the place has no such switches.
+  auto(): Promise<Switches | undefined>;
+  setAuto(harness: string, on: boolean): Promise<void>;
+  // Sets Claude's switch where nothing has set it.
+  settle(on: boolean): Promise<void>;
   // Has a bot kept to accounts of its own run on the one in use.
   follow?(bot: string): Promise<void>;
+}
+
+// The clouds Claude Code's settings on this PC name (bot ADR 0137). Each
+// call answers them as they are then.
+export interface Clouds {
+  list(): Promise<CloudAccount[]>;
+  // Has every bot on Claude Code run on the cloud.
+  use(): Promise<CloudAccount[]>;
+  // Has them run on the logins again.
+  leave(): Promise<CloudAccount[]>;
+  // The clouds of those settings that no bot can run on yet.
+  coming(): Promise<string[]>;
 }
 
 // An account nothing runs on until the person signs in to it. One the
@@ -136,7 +164,7 @@ export interface EngineAccounts {
 // A sign-in under way for one of an engine's accounts.
 export interface SigningIn {
   account: string;
-  // CONSOLE, or none for the engine's usual sign-in.
+  // CONSOLE, CODE, or none for the engine's usual sign-in.
   method?: string;
   // The daemon is too old for the method asked for last.
   older?: boolean;

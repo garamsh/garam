@@ -2,6 +2,7 @@ package egress_test
 
 import (
 	"bufio"
+	"context"
 	"io"
 	"net"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -30,13 +32,14 @@ const envNetwork = "GARAM_TEST_OWN_NETWORK"
 const ownNetwork = `ip link set lo up && ip route add local 10.9.0.0/24 dev lo && ip route add local 198.18.0.0/24 dev lo && mount --bind "$1" /etc/hosts &&
 	exec "$2" -test.run='^TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt$' -test.v`
 
-const names = `10.9.0.5 written.example standard.example under.wild.example service.example connection.example other.example
+const names = `10.9.0.5 written.example standard.example under.wild.example service.example connection.example other.example moved.example moved.service.example
 127.0.0.1 loop.example
 198.18.0.5 vpn.wild.example vpn.connection.example vpn.unnamed.example
 `
 
 // The gateway reaches a private address for a site the owner named
-// exactly, and for nothing else that resolves to one. An address a VPN
+// exactly and confirmed the address of, and for nothing else that
+// resolves to one. An address a VPN
 // answers instead of a public one is reached for any name the bot has.
 func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 	program := os.Getenv(envNetwork)
@@ -73,13 +76,19 @@ func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 	}
 	dir := gatewayDir(t)
 	runIn(t, program, dir)
-	g := egress.New(dir)
+	var mu sync.Mutex
+	waiting := map[string]bool{"moved.example": true, "moved.service.example": true}
+	g := egress.New(dir, func(_ context.Context, host string) (bool, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return !waiting[host], nil
+	})
 	require.NoError(t, g.SetApps(t.Context(), []egress.App{
-		{Bot: "ann", Registration: "R", Organization: "acme", Connection: "codehub", Hosts: []string{"service.example:8443"}, OwnersHosts: true},
+		{Bot: "ann", Registration: "R", Organization: "acme", Connection: "codehub", Hosts: []string{"service.example:8443", "moved.service.example:8443"}, OwnersHosts: true},
 		{Bot: "ann", Registration: "R", Organization: "acme", Connection: "mail", Hosts: []string{"connection.example:8443", "vpn.connection.example:8443"}},
 	}))
 	setAll(t, g, []secret.Copy{
-		httpSecret("written", "ann", "written.example:8443", "standard.example"),
+		httpSecret("written", "ann", "written.example:8443", "standard.example", "moved.example:8443"),
 		httpSecret("wild", "ann", "*.wild.example:8443"),
 		httpSecret("loop", "ann", "loop.example:8443"),
 		httpSecret("other", "bob", "other.example:8443"),
@@ -104,6 +113,9 @@ func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 		"connection.example:8443": false,
 		"loop.example:8443":       false,
 
+		"moved.example:8443":         false,
+		"moved.service.example:8443": false,
+
 		"vpn.wild.example:8443":       true,
 		"vpn.connection.example:8443": true,
 		"vpn.unnamed.example:8443":    false,
@@ -112,6 +124,19 @@ func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 	}
 	assert.True(t, goes("bob", "other.example:8443"))
 	assert.False(t, goes("bob", "written.example:8443"), "another bot's")
+
+	mu.Lock()
+	waiting = map[string]bool{"written.example": true, "service.example": true}
+	mu.Unlock()
+	require.NoError(t, g.Again(t.Context()))
+	for site, want := range map[string]bool{
+		"moved.example:8443":         true,
+		"moved.service.example:8443": true,
+		"written.example:8443":       false,
+		"service.example:8443":       false,
+	} {
+		assert.Equal(t, want, goes("ann", site), "%s, once the owner answered", site)
+	}
 }
 
 // connect asks bot's proxy socket for a way to site, and answers the

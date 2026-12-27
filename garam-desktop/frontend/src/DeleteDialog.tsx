@@ -25,6 +25,7 @@ function failedWords({ left, mounted, withChat }: Failed): Word {
   if (left === DeleteStep.StepFolders)
     return mounted ? "delete.mounted" : "delete.foldersKept";
   if (left === DeleteStep.StepChat) return "delete.chatKept";
+  if (left === DeleteStep.StepSecrets) return "delete.secretsKept";
   return withChat ? "delete.botKept" : "delete.botKeptArchived";
 }
 

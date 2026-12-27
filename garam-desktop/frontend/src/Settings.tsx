@@ -18,6 +18,7 @@ import { SkillsSettings } from "@garam/design/skills/screen";
 import { useHeldScroll } from "@garam/design/hooks/use-held";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useReturnable } from "./places";
 import { Advanced } from "./Advanced";
 import type { Person } from "./account";
 import { Automations } from "./Automations";
@@ -406,6 +407,7 @@ function OrgSkills({
     [core, account],
   );
   const [open, setOpen] = useState<string>();
+  useReturnable("settings.skill", open, setOpen);
   if (!port) return null;
   return (
     <SkillsProvider env={env}>

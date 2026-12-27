@@ -19,6 +19,7 @@ exclude:
   changeMyPassword: the CLI never sees a password, and only a browser session may call it
   requestEmailCode: the first step of a browser's sign-in; the CLI signs in by the device grant (ADR-0120, ADR-0421)
   verifyEmailCode: the CLI never sees a password (ADR-0120)
+  receiveAppleNotification: Apple calls it (ADR-0462)
   getHeldSignIn: what a browser's sign-in with a provider left for it (ADR-0462)
   createAccountOfHeldSignIn: the end of that browser's sign-in (ADR-0462)
   addMySignIn: only a sign-in of the last ten minutes may call it, and the CLI's is one approved in a browser (ADR-0462)

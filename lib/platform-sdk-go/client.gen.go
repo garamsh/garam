@@ -2264,8 +2264,33 @@ func (e IamPolicyTrialDecision) Valid() bool {
 	}
 }
 
+// Defines values for IamRoleLinkRole.
+const (
+	IamRoleLinkRoleAdmin  IamRoleLinkRole = "admin"
+	IamRoleLinkRoleMember IamRoleLinkRole = "member"
+	IamRoleLinkRoleOwner  IamRoleLinkRole = "owner"
+	IamRoleLinkRoleWorker IamRoleLinkRole = "worker"
+)
+
+// Valid indicates whether the value is a known member of the IamRoleLinkRole enum.
+func (e IamRoleLinkRole) Valid() bool {
+	switch e {
+	case IamRoleLinkRoleAdmin:
+		return true
+	case IamRoleLinkRoleMember:
+		return true
+	case IamRoleLinkRoleOwner:
+		return true
+	case IamRoleLinkRoleWorker:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IamRoleLinkScope.
 const (
+	IamRoleLinkScopeBot           IamRoleLinkScope = "bot"
 	IamRoleLinkScopeOrganization  IamRoleLinkScope = "organization"
 	IamRoleLinkScopeTeamOrProject IamRoleLinkScope = "team-or-project"
 )
@@ -2273,6 +2298,8 @@ const (
 // Valid indicates whether the value is a known member of the IamRoleLinkScope enum.
 func (e IamRoleLinkScope) Valid() bool {
 	switch e {
+	case IamRoleLinkScopeBot:
+		return true
 	case IamRoleLinkScopeOrganization:
 		return true
 	case IamRoleLinkScopeTeamOrProject:
@@ -4068,6 +4095,12 @@ type AppSessionRequest struct {
 
 	// Register `PasswordRegistration` without an invitation, which is accepted on the site.
 	Register *AppSessionRegistration `json:"register,omitempty"`
+}
+
+// AppleNotification defines model for AppleNotification.
+type AppleNotification struct {
+	// Payload The notice, a JWT that Apple signs.
+	Payload string `json:"payload"`
 }
 
 // AuditRecord One record of the policy service's audit (ADR-0148). It holds no policy text, no context, no token and no fault text.
@@ -8661,11 +8694,16 @@ type IamRoleLink struct {
 	// Principal GRN of the user, bot, team or project linked.
 	Principal string `json:"principal"`
 
-	// Resource GRN of the organization, team or project linked to.
-	Resource string           `json:"resource"`
-	Role     Role             `json:"role"`
-	Scope    IamRoleLinkScope `json:"scope"`
+	// Resource GRN of the organization, team, project or bot linked to.
+	Resource string `json:"resource"`
+
+	// Role `worker` is what the link a bot is created with grants; it is no role a member is given.
+	Role  IamRoleLinkRole  `json:"role"`
+	Scope IamRoleLinkScope `json:"scope"`
 }
+
+// IamRoleLinkRole `worker` is what the link a bot is created with grants; it is no role a member is given.
+type IamRoleLinkRole string
 
 // IamRoleLinkScope defines model for IamRoleLink.Scope.
 type IamRoleLinkScope string
@@ -13079,6 +13117,9 @@ type RequestIssuerTokenFormdataRequestBody RequestIssuerTokenFormdataBody
 // CreateAppSessionJSONRequestBody defines body for CreateAppSession for application/json ContentType.
 type CreateAppSessionJSONRequestBody = AppSessionRequest
 
+// ReceiveAppleNotificationJSONRequestBody defines body for ReceiveAppleNotification for application/json ContentType.
+type ReceiveAppleNotificationJSONRequestBody = AppleNotification
+
 // OauthFormCallbackFormdataRequestBody defines body for OauthFormCallback for application/x-www-form-urlencoded ContentType.
 type OauthFormCallbackFormdataRequestBody = OAuthFormCallback
 
@@ -13993,6 +14034,28 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/auth/app/session (the `CreateAppSession` operationId).
 	CreateAppSession(ctx context.Context, params *CreateAppSessionParams, body CreateAppSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReceiveAppleNotificationWithBody Take what Apple tells of a person's Apple Account.
+	//
+	// Apple posts here, as the developer account names the address, that a person stopped using their Apple Account with garam, deleted it, or turned the forwarding of its address off or on (ADR-0462). No session and no key is asked for: the notice is taken for Apple's signature, its issuer, an audience garam signs in with, on the web or in its app, and times that are not ahead. Anything else is refused and changes nothing.
+	//
+	// `consent-revoked` and `account-deleted` end every sign-in that came by Apple up to the time the notice gives, with what was opened from them. One whose way garam does not know counts as one of them. The account and its ways to sign in stay, and so does a later sign-in. `email-disabled` and `email-enabled`, and a kind garam does not know, are logged alone. A person garam does not know is answered as one it does, and the same notice sent again answers the same.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/auth/apple/notifications (the `ReceiveAppleNotification` operationId).
+	ReceiveAppleNotificationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReceiveAppleNotification Take what Apple tells of a person's Apple Account.
+	//
+	// Apple posts here, as the developer account names the address, that a person stopped using their Apple Account with garam, deleted it, or turned the forwarding of its address off or on (ADR-0462). No session and no key is asked for: the notice is taken for Apple's signature, its issuer, an audience garam signs in with, on the web or in its app, and times that are not ahead. Anything else is refused and changes nothing.
+	//
+	// `consent-revoked` and `account-deleted` end every sign-in that came by Apple up to the time the notice gives, with what was opened from them. One whose way garam does not know counts as one of them. The account and its ways to sign in stay, and so does a later sign-in. `email-disabled` and `email-enabled`, and a kind garam does not know, are logged alone. A person garam does not know is answered as one it does, and the same notice sent again answers the same.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/auth/apple/notifications (the `ReceiveAppleNotification` operationId).
+	ReceiveAppleNotification(ctx context.Context, body ReceiveAppleNotificationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// OauthCallback Complete the OAuth authorization code flow.
 	//
@@ -20111,6 +20174,48 @@ func (c *Client) CreateAppSessionWithBody(ctx context.Context, params *CreateApp
 // Corresponds with POST /v1/auth/app/session (the `CreateAppSession` operationId).
 func (c *Client) CreateAppSession(ctx context.Context, params *CreateAppSessionParams, body CreateAppSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateAppSessionRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReceiveAppleNotificationWithBody Take what Apple tells of a person's Apple Account.
+//
+// Apple posts here, as the developer account names the address, that a person stopped using their Apple Account with garam, deleted it, or turned the forwarding of its address off or on (ADR-0462). No session and no key is asked for: the notice is taken for Apple's signature, its issuer, an audience garam signs in with, on the web or in its app, and times that are not ahead. Anything else is refused and changes nothing.
+//
+// `consent-revoked` and `account-deleted` end every sign-in that came by Apple up to the time the notice gives, with what was opened from them. One whose way garam does not know counts as one of them. The account and its ways to sign in stay, and so does a later sign-in. `email-disabled` and `email-enabled`, and a kind garam does not know, are logged alone. A person garam does not know is answered as one it does, and the same notice sent again answers the same.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/auth/apple/notifications (the `ReceiveAppleNotification` operationId).
+func (c *Client) ReceiveAppleNotificationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReceiveAppleNotificationRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReceiveAppleNotification Take what Apple tells of a person's Apple Account.
+//
+// Apple posts here, as the developer account names the address, that a person stopped using their Apple Account with garam, deleted it, or turned the forwarding of its address off or on (ADR-0462). No session and no key is asked for: the notice is taken for Apple's signature, its issuer, an audience garam signs in with, on the web or in its app, and times that are not ahead. Anything else is refused and changes nothing.
+//
+// `consent-revoked` and `account-deleted` end every sign-in that came by Apple up to the time the notice gives, with what was opened from them. One whose way garam does not know counts as one of them. The account and its ways to sign in stay, and so does a later sign-in. `email-disabled` and `email-enabled`, and a kind garam does not know, are logged alone. A person garam does not know is answered as one it does, and the same notice sent again answers the same.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/auth/apple/notifications (the `ReceiveAppleNotification` operationId).
+func (c *Client) ReceiveAppleNotification(ctx context.Context, body ReceiveAppleNotificationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReceiveAppleNotificationRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -33109,6 +33214,46 @@ func NewCreateAppSessionRequestWithBody(server string, params *CreateAppSessionP
 		req.Header.Set("DPoP", headerParam0)
 
 	}
+
+	return req, nil
+}
+
+// NewReceiveAppleNotificationRequest calls the generic ReceiveAppleNotification builder with application/json body
+func NewReceiveAppleNotificationRequest(server string, body ReceiveAppleNotificationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReceiveAppleNotificationRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReceiveAppleNotificationRequestWithBody constructs an http.Request for the ReceiveAppleNotification method, with any body, and a specified content type
+func NewReceiveAppleNotificationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/auth/apple/notifications"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -57933,6 +58078,28 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/auth/app/session (the `CreateAppSession` operationId).
 	CreateAppSessionWithResponse(ctx context.Context, params *CreateAppSessionParams, body CreateAppSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAppSessionResponse, error)
 
+	// ReceiveAppleNotificationWithBodyWithResponse Take what Apple tells of a person's Apple Account.
+	//
+	// Apple posts here, as the developer account names the address, that a person stopped using their Apple Account with garam, deleted it, or turned the forwarding of its address off or on (ADR-0462). No session and no key is asked for: the notice is taken for Apple's signature, its issuer, an audience garam signs in with, on the web or in its app, and times that are not ahead. Anything else is refused and changes nothing.
+	//
+	// `consent-revoked` and `account-deleted` end every sign-in that came by Apple up to the time the notice gives, with what was opened from them. One whose way garam does not know counts as one of them. The account and its ways to sign in stay, and so does a later sign-in. `email-disabled` and `email-enabled`, and a kind garam does not know, are logged alone. A person garam does not know is answered as one it does, and the same notice sent again answers the same.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/apple/notifications (the `ReceiveAppleNotification` operationId).
+	ReceiveAppleNotificationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReceiveAppleNotificationResponse, error)
+
+	// ReceiveAppleNotificationWithResponse Take what Apple tells of a person's Apple Account.
+	//
+	// Apple posts here, as the developer account names the address, that a person stopped using their Apple Account with garam, deleted it, or turned the forwarding of its address off or on (ADR-0462). No session and no key is asked for: the notice is taken for Apple's signature, its issuer, an audience garam signs in with, on the web or in its app, and times that are not ahead. Anything else is refused and changes nothing.
+	//
+	// `consent-revoked` and `account-deleted` end every sign-in that came by Apple up to the time the notice gives, with what was opened from them. One whose way garam does not know counts as one of them. The account and its ways to sign in stay, and so does a later sign-in. `email-disabled` and `email-enabled`, and a kind garam does not know, are logged alone. A person garam does not know is answered as one it does, and the same notice sent again answers the same.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/apple/notifications (the `ReceiveAppleNotification` operationId).
+	ReceiveAppleNotificationWithResponse(ctx context.Context, body ReceiveAppleNotificationJSONRequestBody, reqEditors ...RequestEditorFn) (*ReceiveAppleNotificationResponse, error)
+
 	// OauthCallbackWithResponse Complete the OAuth authorization code flow.
 	//
 	// Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
@@ -64835,6 +65002,68 @@ func (r CreateAppSessionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateAppSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReceiveAppleNotificationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReceiveAppleNotificationResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReceiveAppleNotificationResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReceiveAppleNotificationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ReceiveAppleNotificationResponse) GetApplicationproblemJSON413() *Error {
+	return r.ApplicationproblemJSON413
+}
+
+// GetBody returns the raw response body bytes
+func (r ReceiveAppleNotificationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReceiveAppleNotificationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReceiveAppleNotificationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReceiveAppleNotificationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -100130,6 +100359,40 @@ func (c *ClientWithResponses) CreateAppSessionWithResponse(ctx context.Context, 
 	return ParseCreateAppSessionResponse(rsp)
 }
 
+// ReceiveAppleNotificationWithBodyWithResponse Take what Apple tells of a person's Apple Account.
+//
+// Apple posts here, as the developer account names the address, that a person stopped using their Apple Account with garam, deleted it, or turned the forwarding of its address off or on (ADR-0462). No session and no key is asked for: the notice is taken for Apple's signature, its issuer, an audience garam signs in with, on the web or in its app, and times that are not ahead. Anything else is refused and changes nothing.
+//
+// `consent-revoked` and `account-deleted` end every sign-in that came by Apple up to the time the notice gives, with what was opened from them. One whose way garam does not know counts as one of them. The account and its ways to sign in stay, and so does a later sign-in. `email-disabled` and `email-enabled`, and a kind garam does not know, are logged alone. A person garam does not know is answered as one it does, and the same notice sent again answers the same.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/apple/notifications (the `ReceiveAppleNotification` operationId).
+func (c *ClientWithResponses) ReceiveAppleNotificationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReceiveAppleNotificationResponse, error) {
+	rsp, err := c.ReceiveAppleNotificationWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReceiveAppleNotificationResponse(rsp)
+}
+
+// ReceiveAppleNotificationWithResponse Take what Apple tells of a person's Apple Account.
+//
+// Apple posts here, as the developer account names the address, that a person stopped using their Apple Account with garam, deleted it, or turned the forwarding of its address off or on (ADR-0462). No session and no key is asked for: the notice is taken for Apple's signature, its issuer, an audience garam signs in with, on the web or in its app, and times that are not ahead. Anything else is refused and changes nothing.
+//
+// `consent-revoked` and `account-deleted` end every sign-in that came by Apple up to the time the notice gives, with what was opened from them. One whose way garam does not know counts as one of them. The account and its ways to sign in stay, and so does a later sign-in. `email-disabled` and `email-enabled`, and a kind garam does not know, are logged alone. A person garam does not know is answered as one it does, and the same notice sent again answers the same.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/apple/notifications (the `ReceiveAppleNotification` operationId).
+func (c *ClientWithResponses) ReceiveAppleNotificationWithResponse(ctx context.Context, body ReceiveAppleNotificationJSONRequestBody, reqEditors ...RequestEditorFn) (*ReceiveAppleNotificationResponse, error) {
+	rsp, err := c.ReceiveAppleNotification(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReceiveAppleNotificationResponse(rsp)
+}
+
 // OauthCallbackWithResponse Complete the OAuth authorization code flow.
 //
 // Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
@@ -111022,6 +111285,56 @@ func ParseCreateAppSessionResponse(rsp *http.Response) (*CreateAppSessionRespons
 			headers.DPoPNonce = &value
 		}
 		response.Headers400 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseReceiveAppleNotificationResponse parses an HTTP response from a ReceiveAppleNotificationWithResponse call
+func ParseReceiveAppleNotificationResponse(rsp *http.Response) (*ReceiveAppleNotificationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReceiveAppleNotificationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
 	}
 
 	return response, nil

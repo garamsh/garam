@@ -54,6 +54,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/apple/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take what Apple tells of a person's Apple Account.
+         * @description Apple posts here, as the developer account names the address, that a person stopped using their Apple Account with garam, deleted it, or turned the forwarding of its address off or on (ADR-0462). No session and no key is asked for: the notice is taken for Apple's signature, its issuer, an audience garam signs in with, on the web or in its app, and times that are not ahead. Anything else is refused and changes nothing.
+         *
+         *     `consent-revoked` and `account-deleted` end every sign-in that came by Apple up to the time the notice gives, with what was opened from them. One whose way garam does not know counts as one of them. The account and its ways to sign in stay, and so does a later sign-in. `email-disabled` and `email-enabled`, and a kind garam does not know, are logged alone. A person garam does not know is answered as one it does, and the same notice sent again answers the same.
+         */
+        post: operations["receiveAppleNotification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -8738,6 +8760,10 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        AppleNotification: {
+            /** @description The notice, a JWT that Apple signs. */
+            payload: string;
+        };
         HeldAccountRequest: {
             ageConfirmed?: components["schemas"]["AgeConfirmed"];
             separate?: components["schemas"]["SeparateAccount"];
@@ -9504,12 +9530,16 @@ export interface components {
         /** @enum {string} */
         IamPolicyKind: "role-link" | "guardrail" | "permit";
         IamRoleLink: {
-            role: components["schemas"]["Role"];
+            /**
+             * @description `worker` is what the link a bot is created with grants; it is no role a member is given.
+             * @enum {string}
+             */
+            role: "owner" | "admin" | "member" | "worker";
             /** @enum {string} */
-            scope: "organization" | "team-or-project";
+            scope: "organization" | "team-or-project" | "bot";
             /** @description GRN of the user, bot, team or project linked. */
             principal: string;
-            /** @description GRN of the organization, team or project linked to. */
+            /** @description GRN of the organization, team, project or bot linked to. */
             resource: string;
         };
         /** @description What one version says: `text` for a guardrail (one Cedar `forbid`) or a permit (one Cedar `permit`), `roleLink` for a role link. The service validates the Cedar text; the platform refuses only the role links it derives from a membership. */
@@ -14610,6 +14640,40 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    receiveAppleNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppleNotification"];
+            };
+        };
+        responses: {
+            /** @description Taken. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            /** @description This garam does not sign in with Apple. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            413: components["responses"]["Error"];
         };
     };
     logout: {

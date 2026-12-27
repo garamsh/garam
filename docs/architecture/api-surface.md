@@ -168,6 +168,9 @@ has an account; both are to take JSON alone, refuse another site's
 `Origin` and have bounds of their own; the password sign-in is to take
 an address where it takes a username
 ([ADR-0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)).
+The sign-up page that calls them is to ask the address, password and name
+together, with a box for the age and one for the terms
+([ADR-0463](./adr/0463-sign-up-asks-the-address-password-and-name-together-with-a-box-for-the-age-and-one-for-the-terms.md)).
 `/v1/me/deletion` is to take a browser session signed in within ten
 minutes to ask for the account's deletion, to refuse who is the one
 active owner of an organization, and to be the one route beside signing
@@ -177,7 +180,9 @@ out that a session of an account so asked for reaches
 and take one off, for a session signed in within ten minutes. A
 provider's sign-in that makes no account at once is to be held for its
 browser, and `/v1/auth/held` reads it and makes the account with no
-credential but the cookie that names it
+credential but the cookie that names it. `/v1/auth/apple/notifications`
+is to take Apple's notices of a person's Apple Account with no
+credential but Apple's signature on them
 ([ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)).
 An account is to be made only for a person who confirmed they are of the
 age it takes: a password registration, a code with a name and a
@@ -1275,6 +1280,9 @@ document owes an update.
 - [ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)
   — ways to sign in are added by proof of both sides, and a sign-in with
   no account yet is held
+- [ADR-0463](./adr/0463-sign-up-asks-the-address-password-and-name-together-with-a-box-for-the-age-and-one-for-the-terms.md)
+  — not built: the sign-up page asks the address, password and name with
+  a box for the age and one for the terms
 - [ADR-0339](./adr/0339-a-process-exports-traces-over-otlp-only-where-the-standard-environment-names-an-endpoint-and-a-stored-message-carries-its-traceparent.md)
   — a stored message carries the `traceparent` of the request that
   stored it as `Message.traceparent`; traces are exported only where

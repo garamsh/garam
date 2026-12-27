@@ -338,6 +338,51 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /v1/auth/apple/notifications:
+    post:
+      operationId: receiveAppleNotification
+      tags: [auth]
+      summary: Take what Apple tells of a person's Apple Account.
+      description: >-
+        Apple posts here, as the developer account names the address,
+        that a person stopped using their Apple Account with garam,
+        deleted it, or turned the forwarding of its address off or on
+        (ADR-0462). No session and no key is asked for: the notice is
+        taken for Apple's signature, its issuer, an audience garam signs
+        in with, on the web or in its app, and times that are not ahead.
+        Anything else is refused and changes nothing.
+
+
+        `consent-revoked` and `account-deleted` end every sign-in that
+        came by Apple up to the time the notice gives, with what was
+        opened from them. One whose way garam does not know counts as
+        one of them. The account and its ways to sign in stay, and so
+        does a later sign-in. `email-disabled` and `email-enabled`, and
+        a kind garam does not know, are logged alone. A person garam
+        does not know is answered as one it does, and the same notice
+        sent again answers the same.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppleNotification'
+      responses:
+        '200':
+          description: Taken.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: This garam does not sign in with Apple.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          $ref: '#/components/responses/Error'
   /v1/auth/logout:
     post:
       operationId: logout
@@ -19845,6 +19890,15 @@ components:
         expiresAt:
           type: string
           format: date-time
+    AppleNotification:
+      type: object
+      required: [payload]
+      properties:
+        payload:
+          type: string
+          minLength: 1
+          maxLength: 8192
+          description: The notice, a JWT that Apple signs.
     HeldAccountRequest:
       type: object
       additionalProperties: false
@@ -21429,16 +21483,20 @@ components:
       required: [role, scope, principal, resource]
       properties:
         role:
-          $ref: '#/components/schemas/Role'
+          type: string
+          enum: [owner, admin, member, worker]
+          description: >-
+            `worker` is what the link a bot is created with grants; it
+            is no role a member is given.
         scope:
           type: string
-          enum: [organization, team-or-project]
+          enum: [organization, team-or-project, bot]
         principal:
           type: string
           description: GRN of the user, bot, team or project linked.
         resource:
           type: string
-          description: GRN of the organization, team or project linked to.
+          description: GRN of the organization, team, project or bot linked to.
     IamPolicyBody:
       type: object
       required: [kind]

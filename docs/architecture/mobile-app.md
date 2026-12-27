@@ -7,7 +7,8 @@ is for and what a viewer may do are in
 **Built in part, and released to nobody.** The app opens, shows its
 bottom menu of Home, Chat and Cowork, draws what waits for the owner,
 the list of chats and one chat, takes answers and words written there,
-and has the app lock. It links to no PC, and says so on each screen.
+and has the app lock. It signs a person in with a password and out
+again. It links to no PC, and says so on each screen.
 
 ## Current decisions
 
@@ -21,6 +22,13 @@ and has the app lock. It links to no PC, and says so on each screen.
   `HostPort` (`lib/host/`). `lib/main.dart` is the composition site and
   gives it the implementation of a phone that no PC has approved.
   `demo/main.dart` gives it made-up data, for development and pictures.
+- **A person signs in on the app's own screens** (ADR-0452 of
+  garam-server), and nothing of the app is shown before. The password is
+  sent once and kept nowhere. The session is bound to a P-256 key that
+  stays in the Secure Enclave or the Android Keystore; its tokens are in
+  the Keychain or sealed under a Keystore key, and move to no other
+  phone. The first run after an install forgets what an earlier one left.
+  A build names one deployment (`GARAM_ENDPOINT`), over https.
 - **The app lock is on from the first start**
   ([ADR-0457](./adr/0457-garam-is-trusted-for-who-signed-in-and-a-pc-or-a-phone-says-which-browser-reaches-it.md)
   §24) and reached through one port, `LockPort` (`lib/auth/`). Nothing

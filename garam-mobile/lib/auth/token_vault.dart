@@ -22,6 +22,11 @@ abstract interface class TokenVault {
   Future<Tokens?> read();
   Future<void> write(Tokens tokens);
   Future<void> clear();
+
+  /// The mark garam knows this phone's earlier sign-in by. It is no
+  /// credential, and signing out keeps it as a browser keeps the cookie.
+  Future<String?> readKnown();
+  Future<void> writeKnown(String known);
 }
 
 /// The Keychain, or storage sealed under an Android Keystore key. Neither
@@ -58,4 +63,11 @@ class SecureVault implements TokenVault {
 
   @override
   Future<void> clear() => _storage.delete(key: _key);
+
+  @override
+  Future<String?> readKnown() => _storage.read(key: 'known');
+
+  @override
+  Future<void> writeKnown(String known) =>
+      _storage.write(key: 'known', value: known);
 }

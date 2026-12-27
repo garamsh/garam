@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/lock_port.dart';
+import '../auth/session_port.dart';
 import '../design/back_arrow.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
@@ -8,9 +9,10 @@ import '../l10n/app_localizations.dart';
 
 /// What the person sets on this phone.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.lock});
+  const SettingsScreen({super.key, required this.lock, required this.session});
 
   final LockPort lock;
+  final SessionPort session;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -135,6 +137,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      SettingsMeasures.side,
+                      SettingsMeasures.sectionTop,
+                      SettingsMeasures.side,
+                      SettingsMeasures.sectionBottom,
+                    ),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        words.account,
+                        style: SettingsMeasures.section.style(muted),
+                      ),
+                    ),
+                  ),
+                  Semantics(
+                    container: true,
+                    button: true,
+                    child: InkWell(
+                      onTap: widget.session.signOut,
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minHeight: SettingsMeasures.rowMin,
+                        ),
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: SettingsMeasures.side,
+                          vertical: SettingsMeasures.rowPad,
+                        ),
+                        child: Text(
+                          words.signOut,
+                          style: SettingsMeasures.name.style(
+                            palette.foreground,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),

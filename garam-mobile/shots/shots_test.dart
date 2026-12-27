@@ -11,6 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
+import 'package:garam_mobile/auth/password_screen.dart';
+import 'package:garam_mobile/auth/session_port.dart';
+import 'package:garam_mobile/design/wide_button.dart';
 import 'package:garam_mobile/design/back_arrow.dart';
 import 'package:garam_mobile/settings/settings_screen.dart';
 import 'package:garam_mobile/chat/chat_header.dart';
@@ -32,6 +35,7 @@ import 'package:garam_mobile/host/unlinked_host.dart';
 
 import '../demo/fake_host.dart';
 import '../demo/fake_lock.dart';
+import '../demo/fake_session.dart';
 import 'drawing.dart' as drawing;
 
 const _screen = Key('screen');
@@ -73,6 +77,7 @@ Future<void> _show(
   double textScale = 1,
   HostPort? host,
   LockPort? lock,
+  SessionPort? session,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -87,6 +92,7 @@ Future<void> _show(
       child: GaramApp(
         host: host ?? FakeHost(),
         lock: lock ?? FakeLock(on: false),
+        session: session ?? FakeSession(),
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -304,6 +310,61 @@ Map<String, Finder> _settingsParts() {
   };
 }
 
+/// The password screen of the drawing: a wrong password just refused.
+Future<void> _showPassword(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    session: FakeSession(signedIn: false, refusal: SignInRefusal.wrong),
+  );
+  await tester.tap(find.text('비밀번호로 로그인'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField).first, 'sam@example.com');
+  await tester.enterText(find.byType(TextField).last, 'a long password');
+  await tester.ensureVisible(find.byType(WideButton));
+  await tester.tap(find.byType(WideButton));
+  await tester.pumpAndSettle();
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+}
+
+Map<String, Finder> _passwordParts() {
+  final screen = find.byType(PasswordScreen);
+  Finder field(int at) => find
+      .ancestor(
+        of: find.byType(TextField).at(at),
+        matching: find.byType(Container),
+      )
+      .first;
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'title': find.text('garam에 로그인'),
+    'name label': find.text('이메일 또는 사용자 이름'),
+    'name field': field(0),
+    'password label': find.text('비밀번호'),
+    'password field': field(1),
+    'reveal': find
+        .ancestor(
+          of: find.byWidgetPredicate(
+            (w) => w is Line && w.icon == LineIcon.eye,
+          ),
+          matching: find.byType(SizedBox),
+        )
+        .first,
+    'refusal': find.text('이메일이나 비밀번호가 맞지 않습니다.'),
+    'button': find.byType(WideButton),
+  };
+}
+
 /// The rows are found by what they say: above the centre of the scroll
 /// the latest is first in the tree.
 Map<String, Finder> _chatParts() {
@@ -412,6 +473,22 @@ void main() {
         }
       }
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _show(
+            tester,
+            phone,
+            theme: theme,
+            textScale: scale,
+            session: FakeSession(signedIn: false),
+          );
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-start-${theme.name}$size');
+          await _showPassword(tester, phone, theme: theme, textScale: scale);
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-password-${theme.name}$size');
+        }
+      }
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
         await _showChat(tester, phone, theme: theme);
         await _save(tester, '${phone.name}-talk-${theme.name}');
         await _showChat(tester, phone, theme: theme, textScale: phone.largest);
@@ -513,6 +590,13 @@ void main() {
       drawing.homeTexts,
       (phone) => _show(tester, phone, size: framed, tab: AppTab.home),
       _homeParts,
+    );
+    await measure(
+      'password',
+      [(_iphone, drawing.passwordIos), (_android, drawing.passwordAndroid)],
+      drawing.passwordTexts,
+      (phone) => _showPassword(tester, phone, size: framed),
+      _passwordParts,
     );
     await measure(
       'send',

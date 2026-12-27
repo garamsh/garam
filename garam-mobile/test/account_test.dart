@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/auth/account.dart';
+import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/auth/token_vault.dart';
 
 import 'fake_issuer.dart';
@@ -131,4 +132,56 @@ void main() {
       );
     }
   });
+
+  test('a password opens a session bound to the phone', () async {
+    final phone = account();
+    await phone.open(firstRun: false);
+    expect(phone.signedIn, isFalse);
+
+    await phone.signIn('sam', 'a long password');
+
+    expect(phone.signedIn, isTrue);
+    expect(vault.kept!.access, 'access-app');
+    expect(vault.known, 'known-1');
+    final sent = issuer.received.last;
+    expect(sent.json, {
+      'client': 'mobile',
+      'deviceName': 'iPhone',
+      'password': {'username': 'sam', 'password': 'a long password'},
+    });
+    expect(sent.proof['htu'], '${issuer.origin}/api/v1/auth/app/session');
+    expect(sent.proof['nonce'], 'first');
+    expect(issuer.received, hasLength(2));
+  });
+
+  test('the next sign-in says the phone is known', () async {
+    final phone = account();
+    await phone.open(firstRun: false);
+    await phone.signIn('sam', 'a long password');
+    await phone.signOut();
+
+    await phone.signIn('sam', 'a long password');
+
+    expect(issuer.received.last.json['known'], 'known-1');
+  });
+
+  for (final (status, reason, why) in [
+    (401, null, SignInRefusal.wrong),
+    (429, null, SignInRefusal.tooMany),
+    (409, 'account_erasing', SignInRefusal.erasing),
+    (403, null, SignInRefusal.unreachable),
+  ]) {
+    test('a $status refuses as ${why.name} and keeps nothing', () async {
+      issuer.refused = (status, reason);
+      final phone = account();
+      await phone.open(firstRun: false);
+
+      await expectLater(
+        phone.signIn('sam', 'a long password'),
+        throwsA(isA<SignInRefused>().having((e) => e.why, 'why', why)),
+      );
+      expect(phone.signedIn, isFalse);
+      expect(vault.kept, isNull);
+    });
+  }
 }

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import 'device_key.dart';
 import 'dpop.dart';
+import 'session_port.dart';
 import 'token_vault.dart';
 
 /// The client the issuer knows the phone app as.
@@ -29,13 +30,14 @@ class SignInFailed implements Exception {
 
 /// The session of the person on this phone: keeping its tokens, renewing
 /// them and ending them.
-class Account extends ChangeNotifier {
+class Account extends ChangeNotifier implements SessionPort {
   Account({
     required String endpoint,
     required this.vault,
     required this.key,
     HttpClient? http,
     this.now = DateTime.now,
+    this.deviceName = 'iPhone',
   }) : endpoint = _origin(endpoint),
        _http = http ?? HttpClient();
 
@@ -44,14 +46,19 @@ class Account extends ChangeNotifier {
   final TokenVault vault;
   final DeviceKey key;
   final DateTime Function() now;
+
+  /// The name the session is listed under at garam.
+  final String deviceName;
   final HttpClient _http;
 
   final _random = Random.secure();
   String? _nonce;
   Tokens? _tokens;
+  var _opened = false;
   Future<String?>? _refreshing;
 
-  bool get signedIn => _tokens != null;
+  @override
+  bool? get signedIn => _opened ? _tokens != null : null;
 
   String get _issuer => '$endpoint/api';
 
@@ -74,8 +81,43 @@ class Account extends ChangeNotifier {
   /// iPhone keeps it past the app.
   Future<void> open({required bool firstRun}) async {
     if (firstRun) await _forget();
-    _tokens = await vault.read();
+    try {
+      _tokens = await vault.read();
+    } catch (error) {
+      // What cannot be read is no session.
+      debugPrint('session unreadable: ${error.runtimeType}');
+      await _forget();
+    }
+    _opened = true;
     notifyListeners();
+  }
+
+  @override
+  Future<void> signIn(String username, String password) async {
+    final int status;
+    final Map<String, Object?> body;
+    try {
+      (status, body) = await _appSession({
+        'password': {'username': username, 'password': password},
+      }).timeout(const Duration(seconds: 30));
+      if (status == HttpStatus.ok) {
+        await _keep(body);
+        final known = body['known'];
+        if (known is String) await vault.writeKnown(known);
+      }
+    } on Exception catch (error) {
+      // Only the kind of failure: a message could quote the request.
+      debugPrint('sign-in failed: ${error.runtimeType}');
+      throw const SignInRefused(SignInRefusal.unreachable);
+    }
+    if (status == HttpStatus.ok) return notifyListeners();
+    throw SignInRefused(switch (status) {
+      HttpStatus.unauthorized => SignInRefusal.wrong,
+      HttpStatus.tooManyRequests => SignInRefusal.tooMany,
+      HttpStatus.conflict when body['reason'] == 'account_erasing' =>
+        SignInRefusal.erasing,
+      _ => SignInRefusal.unreachable,
+    });
   }
 
   String _secret() =>
@@ -114,8 +156,32 @@ class Account extends ChangeNotifier {
     throw SignInFailed('${body['error'] ?? status}');
   }
 
+  /// Sends [credential] to the app's sign-in with a proof of this phone's
+  /// key, once more where garam asks for its nonce or refuses a proof
+  /// that left late (ADR-0452 of garam-server).
+  Future<(int, Map<String, Object?>)> _appSession(
+    Map<String, Object?> credential,
+  ) async {
+    final known = await vault.readKnown();
+    final body = utf8.encode(
+      jsonEncode({
+        'client': clientId,
+        'deviceName': deviceName,
+        'known': ?known,
+        ...credential,
+      }),
+    );
+    return _proved(
+      '/v1/auth/app/session',
+      ContentType.json,
+      body,
+      (json) => json['reason'],
+    );
+  }
+
   /// Ends the session at garam and deletes what this phone keeps of it.
   /// The phone forgets it even where garam is not reached.
+  @override
   Future<void> signOut() async {
     try {
       final access = await accessToken();
@@ -157,11 +223,24 @@ class Account extends ChangeNotifier {
     _tokens = tokens;
   }
 
-  /// Posts [form] to the token endpoint with a proof of this phone's key,
-  /// once more where the issuer asks for its nonce or refuses a proof that
-  /// left late.
-  Future<(int, Map<String, Object?>)> _token(Map<String, String> form) async {
-    final target = Uri.parse('$_issuer/oauth/token');
+  Future<(int, Map<String, Object?>)> _token(Map<String, String> form) =>
+      _proved(
+        '/oauth/token',
+        ContentType('application', 'x-www-form-urlencoded'),
+        utf8.encode(Uri(queryParameters: form).query),
+        (json) => json['error'],
+      );
+
+  /// Posts [body] to [path] with a DPoP proof. [refusal] reads the code
+  /// an answer refuses a proof with, which the token endpoint and the
+  /// rest of the API carry in different members.
+  Future<(int, Map<String, Object?>)> _proved(
+    String path,
+    ContentType type,
+    List<int> body,
+    Object? Function(Map<String, Object?> json) refusal,
+  ) async {
+    final target = Uri.parse('$_issuer$path');
     var nonced = false;
     var reproved = false;
     while (true) {
@@ -175,9 +254,9 @@ class Account extends ChangeNotifier {
       final request = await _http.postUrl(target);
       request.followRedirects = false;
       request.headers
-        ..contentType = ContentType('application', 'x-www-form-urlencoded')
+        ..contentType = type
         ..set('DPoP', proof);
-      request.write(Uri(queryParameters: form).query);
+      request.add(body);
       final response = await request.close();
       final text = await utf8.decodeStream(response);
       final given = response.headers.value('DPoP-Nonce');
@@ -191,9 +270,10 @@ class Account extends ChangeNotifier {
       if (json is! Map<String, Object?>) {
         throw SignInFailed('${response.statusCode}');
       }
-      if (json['error'] == 'use_dpop_nonce' && given != null && !nonced) {
+      final refused = refusal(json);
+      if (refused == 'use_dpop_nonce' && given != null && !nonced) {
         nonced = true;
-      } else if (json['error'] == 'invalid_dpop_proof' && !reproved) {
+      } else if (refused == 'invalid_dpop_proof' && !reproved) {
         reproved = true;
       } else {
         return (response.statusCode, json);

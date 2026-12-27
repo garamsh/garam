@@ -254,6 +254,9 @@ abstract final class ButtonMeasures {
   /// How much of the foreground an outlined button's edge takes.
   static const double edge = 0.18;
 
+  /// What is left of a button while its press is carried out.
+  static const double busy = 0.62;
+
   /// Buttons stand one over another from this text scale.
   static const double stackFrom = 1.6;
   static const label = TextSpec(size: 16, weight: 600);
@@ -314,4 +317,45 @@ abstract final class SettingsMeasures {
   static const section = TextSpec(size: 14);
   static const name = TextSpec(size: 16.5, weight: 600);
   static const note = TextSpec(size: 14.5);
+}
+
+/// The first screen, before a session.
+abstract final class StartMeasures {
+  static const double side = 24;
+  static const double bottom = 14;
+  static const double faceLarge = 124;
+  static const double face = 92;
+  static const double faceOverlap = 6;
+  static const double markTop = 30;
+  static const double mark = 30;
+  static const double markGap = 10;
+  static const double buttonGap = 12;
+  static const word = TextSpec(size: 25, weight: 650, letterSpacing: 0.02);
+}
+
+/// A screen of fields to fill in.
+abstract final class FormMeasures {
+  static const double side = 24;
+  static const double top = 8;
+  static const double fieldTop = 24;
+  static const double labelGap = 8;
+  static const double fieldHeight = 54;
+  static const double fieldStart = 16;
+  static const double fieldEnd = 5;
+  static const double refusalTop = 18;
+  static const double buttonTop = 28;
+  static const double refusedButtonTop = 16;
+  static const double linkTop = 8;
+  static const double linkHeight = 44;
+  static const double reveal = 44;
+  static const title = TextSpec(
+    size: 27,
+    weight: 700,
+    height: 1.3,
+    letterSpacing: -0.02,
+  );
+  static const label = TextSpec(size: 15, weight: 600);
+  static const input = TextSpec(size: 16);
+  static const refusal = TextSpec(size: 15);
+  static const link = TextSpec(size: 15.5, weight: 500);
 }

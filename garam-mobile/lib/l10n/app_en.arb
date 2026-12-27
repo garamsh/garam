@@ -132,5 +132,19 @@
   "unlockReason": "Unlock the app",
   "turnOffReason": "Turn the app lock off",
   "needScreenLock": "Set a screen lock on this phone",
-  "needScreenLockHow": "Turn on a passcode or fingerprint in the phone's settings, then open the app again."
+  "needScreenLockHow": "Turn on a passcode or fingerprint in the phone's settings, then open the app again.",
+  "signInPassword": "Sign in with a password",
+  "signInTitle": "Sign in to garam",
+  "userField": "Email or username",
+  "passwordField": "Password",
+  "signIn": "Sign in",
+  "signingIn": "Signing in…",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "wrongPassword": "The email or password is wrong.",
+  "tooManyTries": "Too many requests. Try again in a while.",
+  "accountErasing": "This account is being erased, so you cannot sign in.",
+  "unreachable": "garam cannot be reached now. Try again in a while.",
+  "account": "Account",
+  "signOut": "Sign out"
 }

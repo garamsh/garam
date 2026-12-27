@@ -168,3 +168,34 @@ final settingsTexts = <(String, double, int, int)>[
   ('name', 16.5, 600, _foreground),
   ('note', 14.5, 400, _muted),
 ];
+
+// Signing in with a password, a wrong one said (b-login-password-wrong).
+const passwordIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, null, 35.1),
+  ('name label', 24, 178.1, null, 22.5),
+  ('name field', 24, 208.6, 452, 54),
+  ('password label', 24, 286.6, null, 22.5),
+  ('password field', 24, 317.1, 452, 54),
+  ('reveal', 426, 322.1, 44, 44),
+  ('refusal', 24, 389.1, null, 22.5),
+  ('button', 24, 427.6, 452, 54),
+];
+
+const passwordAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, null, 35.1),
+  ('name label', 24, 171.1, null, 22.5),
+  ('name field', 24, 201.6, 452, 54),
+  ('password label', 24, 279.6, null, 22.5),
+  ('password field', 24, 310.1, 452, 54),
+  ('reveal', 426, 315.1, 44, 44),
+  ('refusal', 24, 382.1, null, 22.5),
+  ('button', 24, 420.6, 452, 54),
+];
+
+final passwordTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('name label', 15, 600, _foreground),
+  ('refusal', 15, 400, argb(0.5, 0.19, 27, 1)),
+];

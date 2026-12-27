@@ -32,15 +32,26 @@ class MemoryVault implements TokenVault {
 
   @override
   Future<void> clear() async => kept = null;
+
+  String? known;
+
+  @override
+  Future<String?> readKnown() async => known;
+
+  @override
+  Future<void> writeKnown(String known) async => this.known = known;
 }
 
 /// What one request to the fake issuer said.
 class Received {
-  Received(this.path, this.headers, this.form);
+  Received(this.path, this.headers, this.body);
 
   final String path;
   final HttpHeaders headers;
-  final Map<String, String> form;
+  final String body;
+
+  Map<String, String> get form => Uri.splitQueryString(body);
+  Map<String, Object?> get json => jsonDecode(body) as Map<String, Object?>;
 
   Map<String, Object?> get proof {
     final claims = headers.value('DPoP')!.split('.')[1];
@@ -78,15 +89,13 @@ class FakeIssuer {
 
   Future<void> _answer(HttpRequest request) async {
     final body = await utf8.decodeStream(request);
-    final got = Received(
-      request.uri.path,
-      request.headers,
-      Uri.splitQueryString(body),
-    );
+    final got = Received(request.uri.path, request.headers, body);
     received.add(got);
     final response = request.response;
     if (got.path == '/api/v1/auth/logout') {
       response.statusCode = HttpStatus.noContent;
+    } else if (got.path == '/api/v1/auth/app/session') {
+      _appSession(got, response);
     } else if (got.proof['nonce'] != nonce) {
       response.headers.set('DPoP-Nonce', nonce);
       response.statusCode = HttpStatus.badRequest;
@@ -105,5 +114,32 @@ class FakeIssuer {
       );
     }
     await response.close();
+  }
+
+  /// The status the app's sign-in refuses with, or null to answer tokens.
+  (int, String?)? refused;
+
+  void _appSession(Received got, HttpResponse response) {
+    void problem(int status, String? reason) {
+      response.statusCode = status;
+      response.write(jsonEncode({'status': status, 'reason': ?reason}));
+    }
+
+    if (got.proof['nonce'] != nonce) {
+      response.headers.set('DPoP-Nonce', nonce);
+      problem(HttpStatus.badRequest, 'use_dpop_nonce');
+    } else if (refused case (final status, final reason)?) {
+      problem(status, reason);
+    } else {
+      response.write(
+        jsonEncode({
+          'access_token': 'access-app',
+          'refresh_token': 'refresh-app',
+          'token_type': 'Bearer',
+          'expires_in': 3600,
+          'known': 'known-1',
+        }),
+      );
+    }
   }
 }

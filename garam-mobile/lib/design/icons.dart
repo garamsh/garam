@@ -17,6 +17,8 @@ enum LineIcon {
   check,
   lock,
   settings,
+  eye,
+  eyeOff,
 }
 
 class Line extends StatelessWidget {
@@ -115,6 +117,17 @@ class _LinePainter extends CustomPainter {
             ..addOval(Rect.fromCircle(center: Offset(knob, y), radius: 2.5))
             ..moveTo(knob + 2.5, y)
             ..lineTo(20, y);
+        }
+      case LineIcon.eye || LineIcon.eyeOff:
+        path
+          ..moveTo(2.5, 12)
+          ..quadraticBezierTo(12, -0.5, 21.5, 12)
+          ..quadraticBezierTo(12, 24.5, 2.5, 12)
+          ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 3));
+        if (icon == LineIcon.eyeOff) {
+          path
+            ..moveTo(4, 4)
+            ..lineTo(20, 20);
         }
       case LineIcon.chevronBack:
         path

@@ -65,6 +65,8 @@ void main() {
     said = [];
     shown = [];
     views = HostViews(
+      write: (host, name, {data}) async => RandomId.random(),
+      waiting: (host) async => [],
       say: (host, name, data) async {
         final id = RandomId.random();
         said.add((name, data, id));

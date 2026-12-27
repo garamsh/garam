@@ -4033,7 +4033,7 @@ type AppSession struct {
 	// Known Where garam remembers the sign-in's place, what to send as `known` next time.
 	Known *string `json:"known,omitempty"`
 
-	// RefreshToken Spent once for the next pair at `/oauth/token`, with a proof by the same key. It lapses 90 days after the session's last use.
+	// RefreshToken Spent for the next pair at `/oauth/token`, with a proof by the same key, and taken once more within a minute where that answer was lost. It lapses 90 days after the session's last use.
 	RefreshToken string `json:"refresh_token"`
 
 	// TokenType Always `Bearer`.
@@ -5569,7 +5569,7 @@ type ClientTokenResponse struct {
 	// IdToken The RS256 JWT, answered to an authorization code and not to a refresh.
 	IdToken *string `json:"id_token,omitempty"`
 
-	// RefreshToken A native client's alone. Spent once for the next pair; garam stores only its hash.
+	// RefreshToken A native client's alone, spent for the next pair; garam stores only its hash. The one the last refresh spent is taken once more within a minute, by the same key and while the next one is unspent, for a client whose answer was lost.
 	RefreshToken *string `json:"refresh_token,omitempty"`
 
 	// Scope The scope granted, space-separated.
@@ -8124,6 +8124,9 @@ type EmailAddition struct {
 type EmailCodeRequest struct {
 	// Email Example: alice@example.com
 	Email string `json:"email"`
+
+	// Known For the app, which keeps no cookie: the `known` an earlier sign-in answered, counted as the `garam_known` cookie is.
+	Known *string `json:"known,omitempty"`
 }
 
 // EmailCodeSent defines model for EmailCodeSent.

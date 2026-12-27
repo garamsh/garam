@@ -8537,7 +8537,7 @@ export interface components {
             expires_in: number;
             /** @description The RS256 JWT, answered to an authorization code and not to a refresh. */
             id_token?: string;
-            /** @description A native client's alone. Spent once for the next pair; garam stores only its hash. */
+            /** @description A native client's alone, spent for the next pair; garam stores only its hash. The one the last refresh spent is taken once more within a minute, by the same key and while the next one is unspent, for a client whose answer was lost. */
             refresh_token?: string;
             /** @description The scope granted, space-separated. */
             scope?: string;
@@ -8806,6 +8806,8 @@ export interface components {
         EmailCodeRequest: {
             /** @example alice@example.com */
             email: string;
+            /** @description For the app, which keeps no cookie: the `known` an earlier sign-in answered, counted as the `garam_known` cookie is. */
+            known?: string;
         };
         EmailCodeSent: {
             /** @description What `verifyEmailCode` takes with the code. A client keeps it in memory alone: not in a URL, a cookie or a store. */
@@ -8978,7 +8980,7 @@ export interface components {
         AppSession: {
             /** @description The session's access token, a bearer token. */
             access_token: string;
-            /** @description Spent once for the next pair at `/oauth/token`, with a proof by the same key. It lapses 90 days after the session's last use. */
+            /** @description Spent for the next pair at `/oauth/token`, with a proof by the same key, and taken once more within a minute where that answer was lost. It lapses 90 days after the session's last use. */
             refresh_token: string;
             /** @description Always `Bearer`. */
             token_type: string;

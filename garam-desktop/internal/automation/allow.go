@@ -2,6 +2,7 @@ package automation
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -46,6 +47,11 @@ func (a Allow) Permits(tool string) bool {
 		}
 	}
 	return false
+}
+
+// PermitsConnector says whether a allows a tool of the connector id.
+func (a Allow) PermitsConnector(id string) bool {
+	return a.All || slices.ContainsFunc(a.Tools, func(t string) bool { return strings.HasPrefix(t, id+"__") })
 }
 
 // normalized answers a with its lists without blanks, each once, or

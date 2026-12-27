@@ -124,8 +124,9 @@ type Relay interface {
 	// Follow hands each event of the device's connection to on, and
 	// returns once the connection ends or on fails.
 	Follow(ctx context.Context, device format.Hash, on func(Event) error) error
-	// Send gives garam an envelope, or answers ErrBoxFull.
-	Send(ctx context.Context, e format.Envelope) error
+	// Send gives garam an envelope, or answers ErrBoxFull. wake asks
+	// garam to push to the recipient, a phone.
+	Send(ctx context.Context, e format.Envelope, wake bool) error
 	// Taken has garam delete envelopes that the device took.
 	Taken(ctx context.Context, device format.Hash, taken []Name) error
 

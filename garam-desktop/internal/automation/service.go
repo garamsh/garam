@@ -77,6 +77,9 @@ type Service interface {
 	// may call the tool named tool: what its allow list says, and
 	// nothing for one that is gone.
 	Permits(ctx context.Context, id, tool string) (bool, error)
+	// PermitsConnector says whether the automation id allows a tool of
+	// the connector.
+	PermitsConnector(ctx context.Context, id, connector string) (bool, error)
 	// Connect gives the Service what requests from outside need. Until
 	// then no webhook is made and no request is taken.
 	Connect(o Outside)
@@ -319,14 +322,26 @@ func (s *service) Remove(ctx context.Context, id string) error {
 }
 
 func (s *service) Permits(ctx context.Context, id, tool string) (bool, error) {
+	allow, err := s.allowOf(ctx, id)
+	return allow.Permits(tool), err
+}
+
+// PermitsConnector implements Service.
+func (s *service) PermitsConnector(ctx context.Context, id, connector string) (bool, error) {
+	allow, err := s.allowOf(ctx, id)
+	return allow.PermitsConnector(connector), err
+}
+
+// allowOf is what the automation id allows, nothing where it is gone.
+func (s *service) allowOf(ctx context.Context, id string) (Allow, error) {
 	r, err := s.repository.Get(ctx, id)
 	if errors.Is(err, ErrUnknown) {
-		return false, nil
+		return Allow{}, nil
 	}
 	if err != nil {
-		return false, err
+		return Allow{}, err
 	}
-	return r.Spec.Allow.Permits(tool), nil
+	return r.Spec.Allow, nil
 }
 
 // valid answers d with its schedule, condition and allow list

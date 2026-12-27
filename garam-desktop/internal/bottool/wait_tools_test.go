@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/githubwait"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
@@ -47,4 +48,29 @@ func TestCall_MakeWaitTakesMinutesOrATime(t *testing.T) {
 			assert.Equal(t, tc.want == nil, answer.Failed, answer.Text)
 		})
 	}
+}
+
+// watching records the waits for GitHub asked for.
+type watching struct{ asked []githubwait.Target }
+
+func (w *watching) Wait(
+	_ context.Context, _, _ string, target githubwait.Target, when message.When,
+) (message.Wait, error) {
+	w.asked = append(w.asked, target)
+	return message.Wait{ID: "w"}, nil
+}
+
+func TestCall_MakeWaitTakesAPullRequestOrACIRun(t *testing.T) {
+	kept, github := &waiting{}, &watching{}
+	s := bottool.NewService(kept, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, &servers{}, nil, never,
+		bottool.WithGitHubWaits(github))
+
+	pull := s.Call(t.Context(), call(bottool.MakeWait, `{"repository":"o/r","pull_request":7}`))
+	run := s.Call(t.Context(), call(bottool.MakeWait, `{"repository":"o/r","checks_of":"main","after_minutes":5}`))
+
+	assert.False(t, pull.Failed, pull.Text)
+	assert.False(t, run.Failed, run.Text)
+	assert.Equal(t, []githubwait.Target{{Repository: "o/r", PullRequest: 7}, {Repository: "o/r", Ref: "main"}},
+		github.asked)
+	assert.Empty(t, kept.asked, "not a wait for a time alone")
 }

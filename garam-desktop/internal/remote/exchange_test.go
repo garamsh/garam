@@ -309,6 +309,7 @@ func TestBrowser_StaysVoidOnceItWas(t *testing.T) {
 		v.give(v.seal(format.ClassLive, 1, v.word(format.SayViewGet, format.ViewGetData{})))
 		require.Equal(t, 1, count(t, a, "SELECT void FROM remote_peers"))
 		a.ahead.Store(0)
+		assert.True(t, a.status(t).Devices[1].Released, "released, whatever the agreed time says")
 		_, err := a.db.Exec("UPDATE remote_peers SET sent_at = 0")
 		require.NoError(t, err)
 		v.at, v.read, v.numbers[format.ClassLive] = 0, len(g.sent), 1

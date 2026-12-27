@@ -152,11 +152,19 @@ type Service interface {
 	AddWait(ctx context.Context, bot, task string, when When) (Wait, error)
 	Waits(ctx context.Context, bot, task string) ([]Wait, error)
 	CancelWait(ctx context.Context, bot, task, id string) error
+	// Watches lists the waits for something watched that have not ended,
+	// Watching keeps what reads one, and EndWatch ends one.
+	Watches(ctx context.Context) ([]Watch, error)
+	Watching(ctx context.Context, id, data string, seen time.Time) error
+	EndWatch(ctx context.Context, id, how string) error
 	// ForgetWakes drops what is kept of waking a bot that is gone.
 	ForgetWakes(ctx context.Context, bot string) error
 	// TellLimited calls tell once for each bot a limit newly holds back
 	// wakes of (ADR-0450 decision 20).
 	TellLimited(ctx context.Context, tell func(Limited) error) error
+	// TellUnwoken calls tell once for each bot and person whose messages
+	// to it came since the last call (decision 27).
+	TellUnwoken(ctx context.Context, tell func(Unwoken) error) error
 	// Requests answers the grant requests waiting for the owner.
 	Requests(ctx context.Context) ([]Request, error)
 	// Grant adds the grant the request id asks for.

@@ -163,6 +163,12 @@ type Listed struct {
 	By    format.Hash
 	// New is one the person has not yet said they saw.
 	New bool
+	// Released is a browser that this PC serves no more, for 30 days
+	// without use.
+	Released bool
+	// LimitedAt is when this PC last found a browser at a limit of
+	// messages, zero for never.
+	LimitedAt time.Time
 }
 
 // Status is how remote use stands.

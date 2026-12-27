@@ -341,7 +341,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
     list, and judged once garam said that all that waited was given. It
     is given 500 messages in any hour and 2,000 in any 24, and not after
     30 days without its page. Nothing but what it is to delete is sealed
-    to it 5 minutes after it last asked.
+    to it 5 minutes after it last asked. Where it asks past a limit the
+    phones are given `news` of it and woken, once in any hour, and the
+    status of remote use says when a limit was last met and which browser
+    this PC released.
   - **Served so far:** the lists, a chat, one message, the owner's words
     and what they read. A card, a letter, the steps of a work, stopping
     one and approving a send are answered as unavailable.
@@ -1141,8 +1144,29 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     one step deeper in the chain of the turn that made it, and it counts
     in the bot's 60 an hour. A registered bot is not served the tools,
     a bot that garam does not wake is refused one, as is a turn that
-    read outside content. Waits for a pull request or a CI run are not
-    built.
+    read outside content.
+  - The same tool waits for a GitHub pull request, until it is closed,
+    merged or made or unmade a draft, or for the CI of a commit, branch
+    or tag, until every check suite of it has completed; a suite with no
+    run counts for GitHub Actions alone, and a commit with more than 100
+    suites is not watched. The deadline is 7 days unless it says, and
+    a wake at the deadline says when the state was last read. In a task
+    an automation gave, the automation must allow a tool of the GitHub
+    connector too. `internal/githubwait` asks GitHub's REST API with
+    the sign-in that connector keeps, only for a bot given it, checked
+    before each request, with the last `ETag`, following no redirect.
+    One thing is asked about at most once a minute whoever waits for
+    it, nothing before the time GitHub named where it limits the rate,
+    four at once, and nothing while the stop switch is on. It keeps of
+    an answer the state alone, and the wake names what the bot itself
+    named. A wait also ends, and says so, once the bot is no longer
+    given the connector or the thing cannot be read. A token renewed
+    as the app closes is still kept, and the closing waits at most 15
+    seconds for the sweep.
+  - Another person's message, which the organization's carrier brings,
+    wakes nobody: it stays in the Inbox, and the owner is told of it by
+    a notification, once for what came from one person to one bot since
+    the last telling (decision 27).
   - The wake is a chat in the owner's chat with the bot that carries
     how many messages and task changes came and from whom, a turn of
     that conversation and not the owner's word: the turn and a later

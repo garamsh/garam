@@ -221,8 +221,32 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	status.Devices, err = d.listed()
-	return status, err
+	if status.Devices, err = d.listed(); err != nil {
+		return Status{}, err
+	}
+	if self, _ := d.self(); !self.Role.Hosts() {
+		return status, nil
+	}
+	for i, one := range status.Devices {
+		if one.Kind != format.KindBrowser {
+			continue
+		}
+		peer, err := s.repository.Peer(ctx, d.Folder, one.ID)
+		if err != nil {
+			return Status{}, err
+		}
+		last := peer.OpenedAt
+		if last == 0 {
+			last = one.Added.UnixMilli()
+		}
+		// By the agreed time, so that a clock that is wrong releases
+		// none.
+		status.Devices[i].Released = peer.Void || format.BrowserVoid(last, use.Agreed)
+		if peer.LimitedAt != 0 {
+			status.Devices[i].LimitedAt = time.UnixMilli(peer.LimitedAt)
+		}
+	}
+	return status, nil
 }
 
 // ServeWeb implements Service.

@@ -19,7 +19,7 @@ function sentence(t: PermissionsEnv["t"], did: RuleChange["did"]): string {
     case "used":
       return t(`rules.view.history.${did.kind}`, {
         version: String(did.version),
-        particle: particle(did.version),
+        eul: particle(did.version),
       });
     case "renamed":
       return did.from && did.to

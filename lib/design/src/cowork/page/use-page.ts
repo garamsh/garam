@@ -226,8 +226,9 @@ const noteSoon = (port: CoworkPort, s: Session) => {
 
 // Tells the store whether the page is the person's to write. A store
 // that cannot be told keeps what it has.
-const access = (port: CoworkPort, page: string, writes: boolean) =>
-  void port.drafts?.access(page, writes).catch(() => undefined);
+const access = async (port: CoworkPort, page: string, writes: boolean) => {
+  await port.drafts?.access(page, writes).catch(() => undefined);
+};
 
 const drop = (port: CoworkPort, record: string | null | undefined) => {
   if (record) void port.drafts?.drop(record).catch(() => undefined);
@@ -744,8 +745,9 @@ export function usePage(port: CoworkPort, id: string) {
         s.tell?.();
         void flush(s);
         if (port.drafts) {
-          access(port, id, canEdit(r));
-          if (canEdit(r)) void bring(s);
+          const told = access(port, id, canEdit(r));
+          // A refusal noted earlier holds the records back until cleared.
+          if (canEdit(r)) void told.then(() => bring(s));
         }
         const opened = port.openLive(
           id,

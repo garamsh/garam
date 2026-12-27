@@ -5,7 +5,14 @@ import { makePage } from "../../../testing/cowork";
 import type { Page } from "../../port/model";
 import type { CoworkPort, DraftStore, KeptWriting } from "../../port/port";
 import { draftOf } from "../draft";
-import { discard, dropAll, stranded, noteAll, usePage, useUnsaved } from "../use-page";
+import {
+  discard,
+  dropAll,
+  stranded,
+  noteAll,
+  usePage,
+  useUnsaved,
+} from "../use-page";
 
 const line = (id: string, text: string) => ({
   id,
@@ -259,6 +266,20 @@ describe("putting a record back", () => {
     await open(at.window());
     await waitFor(() => expect(store.records.size).toBe(0));
     expect(at.lines()).toEqual(["untouched", "second", "restored"]);
+  });
+
+  it("takes the records once the store has heard the page may be written", async () => {
+    const store = memory();
+    await left(store, "r1", { blocks: added("restored") });
+    let heard = () => {};
+    store.access.mockImplementationOnce(
+      () => new Promise<void>((done) => (heard = done)),
+    );
+    const at = server(store);
+    await open(at.window());
+    expect(store.take).not.toHaveBeenCalled();
+    act(() => heard());
+    await waitFor(() => expect(store.records.size).toBe(0));
   });
 
   it("puts a line once where the write was taken and more typed", async () => {

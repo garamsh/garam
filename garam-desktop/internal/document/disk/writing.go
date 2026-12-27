@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -57,8 +58,17 @@ func writingBlobOf(space string) string {
 	return orgsWritingBlob
 }
 
-// readWriting opens the records of a blob, without those past their
-// seven days. One that does not open is thrown away.
+// damaged says whether err is of a file that will never open, as
+// against one that could not be read this time.
+func damaged(err error) bool {
+	var syntax *json.SyntaxError
+	var mistyped *json.UnmarshalTypeError
+	return errors.Is(err, page.ErrSealed) || errors.As(err, &syntax) || errors.As(err, &mistyped)
+}
+
+// readWriting opens the records of a blob, without the records and the
+// refusals past seven days. A damaged blob is thrown away; any other
+// failure to read leaves it.
 func (u *Unsent) readWriting(blob string) (writings, error) {
 	all := writings{Records: map[string]writingRecord{}, Refused: map[string]int64{}}
 	if err := u.vault.Locked(); err != nil {
@@ -72,6 +82,9 @@ func (u *Unsent) readWriting(blob string) (writings, error) {
 	if err == nil {
 		err = json.Unmarshal(data, &read)
 	}
+	if err != nil && !damaged(err) {
+		return all, errorx.Wrap(err, "read unsaved writing")
+	}
 	if err != nil {
 		slog.Error("unsaved writing does not open and is thrown away", "error", err)
 		return all, u.vault.RemoveBlob(blob)
@@ -84,7 +97,9 @@ func (u *Unsent) readWriting(blob string) (writings, error) {
 		}
 	}
 	for key, at := range read.Refused {
-		all.Refused[key] = at
+		if at >= since {
+			all.Refused[key] = at
+		}
 	}
 	return all, nil
 }
@@ -98,27 +113,36 @@ func (u *Unsent) writeWriting(blob string, all writings) error {
 }
 
 // keepWritingFor keeps the organizations' writing for account, under
-// u.mu: another account's is forgotten. What is past its seven days
-// goes from both records.
+// u.mu: another account's is forgotten, whether or not the person's own
+// space can be read. What is past its seven days goes from both
+// records.
 func (u *Unsent) keepWritingFor(account string) error {
+	return errors.Join(u.keepOwnWriting(), u.keepOrgsWriting(account))
+}
+
+func (u *Unsent) keepOwnWriting() error {
 	own, err := u.readWriting(ownWritingBlob)
 	if err != nil {
 		return err
 	}
-	if err := u.writeWriting(ownWritingBlob, own); err != nil {
-		return err
-	}
+	return u.writeWriting(ownWritingBlob, own)
+}
+
+func (u *Unsent) keepOrgsWriting(account string) error {
 	all, err := u.readWriting(orgsWritingBlob)
 	if err != nil {
 		return err
 	}
-	if all.Account != account {
+	others := all.Account != account
+	if others {
 		all = writings{Account: account}
 	}
-	if err := u.writeWriting(orgsWritingBlob, all); err != nil {
+	err = u.writeWriting(orgsWritingBlob, all)
+	if err != nil && others {
+		// Another account's records must not stay to be read.
 		return errors.Join(err, u.vault.RemoveBlob(orgsWritingBlob))
 	}
-	return nil
+	return err
 }
 
 // KeepWriting keeps the record of a page in the space, over what it

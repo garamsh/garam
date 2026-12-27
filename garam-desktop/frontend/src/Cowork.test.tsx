@@ -1045,6 +1045,63 @@ test("closing asks where the store does not take what cannot be written", async 
   expect(close).not.toHaveBeenCalled();
 });
 
+// Closes the app over an organization's page that cannot be written
+// while nobody can say who is signed in.
+async function closeOffline(keeping: "kept" | "off") {
+  const space = sample();
+  space.pages.change = async () => {
+    throw new TypeError("offline");
+  };
+  const store = writings(keeping);
+  let ask = (_: boolean) => {};
+  const close = vi.fn(async () => {});
+  const core = stubCore({
+    coworkSpace: () => space,
+    writings: store.calls,
+    me: async () => {
+      throw new TypeError("offline");
+    },
+    onClosing: (to) => {
+      ask = to;
+      return () => {};
+    },
+    close,
+  });
+  render(
+    <>
+      <Cowork
+        openLink={openLink}
+        core={core}
+        space="acme"
+        title="Acme"
+        account="alice"
+      />
+      <CloseGuard core={core} />
+    </>,
+  );
+  fireEvent.click(await row("Readme"));
+  await retitle("Unsent");
+  await screen.findByText("Not saved: the server cannot be reached");
+  act(() => ask(false));
+  return { close, store };
+}
+
+test("closing offline leaves an organization's writing in the store", async () => {
+  const { close, store } = await closeOffline("kept");
+
+  await waitFor(() => expect(close).toHaveBeenCalled());
+  expect([...store.records.values()][0]?.draft).toMatchObject({
+    title: { text: "Unsent" },
+  });
+});
+
+test("closing offline asks where an organization's writing is not taken", async () => {
+  const { close } = await closeOffline("off");
+
+  expect(await screen.findByRole("alertdialog")).toBeTruthy();
+  expect(close).not.toHaveBeenCalled();
+});
+
 test("the home lists the pages with unsaved writing, and discards one", async () => {
   const space = sample();
   const store = writings("kept");

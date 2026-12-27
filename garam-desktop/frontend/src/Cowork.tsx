@@ -206,7 +206,8 @@ export const keepCowork = async (
 
 // Has the store of unsaved writing take what `keepCowork` could not
 // write, and says whether it holds all of it: the next run of the app
-// shows it again.
+// shows it again. While nobody can say who is signed in, each
+// organization's is taken for the account its store is of.
 export const noteCowork = async (
   core: CoworkCore,
   account: string | undefined,
@@ -214,7 +215,12 @@ export const noteCowork = async (
   (
     await Promise.all(
       [...keptOn(core).values()]
-        .filter((one) => one.account === "" || one.account === account)
+        .filter(
+          (one) =>
+            one.account === "" ||
+            account === undefined ||
+            one.account === account,
+        )
         .map((one) => !holdsAny(one.port) || noteAll(one.port)),
     )
   ).every(Boolean);

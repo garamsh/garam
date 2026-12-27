@@ -234,18 +234,20 @@ func (u *Unsent) KeepFor(account string) error {
 	}
 	// Any organization's slug names the one record they share.
 	all, err := u.read("any")
+	others := err != nil || all.Account != "" && all.Account != account
 	if err != nil {
 		slog.Error("what is unsent of the organizations does not open and is thrown away", "error", err)
-		all = nothingUnsent()
-	} else if all.Account != "" && all.Account != account {
+	}
+	if others {
 		all = nothingUnsent()
 	}
 	all.Account = account
-	if err := u.write(orgsBlob, all); err != nil {
+	err = u.write(orgsBlob, all)
+	if err != nil && others {
 		// Another account's records must not stay to be read.
-		return errors.Join(err, u.vault.RemoveBlob(orgsBlob), u.vault.RemoveBlob(orgsWritingBlob))
+		err = errors.Join(err, u.vault.RemoveBlob(orgsBlob))
 	}
-	return u.keepWritingFor(account)
+	return errors.Join(err, u.keepWritingFor(account))
 }
 
 // ForgetOrganizations forgets what is kept of every organization, which

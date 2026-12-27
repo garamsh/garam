@@ -35,7 +35,7 @@ func (s secretsFailing) Change(_ context.Context, id string, c secret.Change) (s
 
 func (s secretsFailing) TakeBack(context.Context, string, string) error { return s.err }
 
-func (s secretsFailing) Give(context.Context, string, string) error { return s.err }
+func (s secretsFailing) GiveWhole(context.Context, string, string) error { return s.err }
 
 // Taking a secret back needs no value, so it waits for no prompt.
 func TestSecretService_TakeBackAsksForNoUnlockedKeyring(t *testing.T) {

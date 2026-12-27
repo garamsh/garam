@@ -397,7 +397,12 @@ Both only rise. A device that is given a lower value than before, by a word that
 
 A number is **missing** where a higher one, or a higher `oldest`, is known and it neither came nor ended. A head whose ciphertext the relay deleted at its end shows that the number has ended. The device MUST check it as an envelope: the form of the head, and checks 2 to 7 and 9 of Section 8.4. It ends the number only where the class is `kept` and `until` is more than 5 minutes behind the device's clock. A head of another class is refused with `class`, and one that came before that time with `not_ended`, since its envelope may still be taken. A number that was used stays used. The recipient asks for what is missing with the word `resend`.
 
-A device that is sent an envelope for a receiving key it no longer has answers `resend` with that number and its newest key document. The sender seals to the new key, with the same number and `id`.
+A device that is sent an envelope for a receiving key it no longer has answers `resend` with that number and its newest key document. The sender then seals to the new key:
+
+- each `kept` word that was not taken, with the same number and `id`;
+- of `latest`, what it said last, unless it knows that it was carried out, under a new number. Such an envelope may have waited longer than the key it was sealed to was kept.
+
+A `live` word is not sent again. Where the sender's newest key for the device is still the one that is gone, it sends nothing, since the same answer would come again.
 
 A device that took a `kept` envelope and has nothing to say sends `ack` within a minute.
 
@@ -564,8 +569,8 @@ A relay:
 - knows which session is which device by a **session claim**: a document of `account`, `at`, `device`, `session` (the name the relay gives the session) and `v`, signed by the identity key. A claim for another session is refused with `claim`, one of a device that is not listed or that left with `device_unknown`, one of another account with `account`, and one that another key signed with `signature`;
 - gives each device what was sent to it over one connection that the device opened, and never calls a device;
 - first gives a device that connects all that waits, and then says so with the last `kept` number of each sender;
-- deletes an envelope once its recipient said that it took it, or at `until`. Of a `kept` one that ended it keeps the signed head for 30 days;
-- refuses an envelope past a limit on what waits ([Section 12](#12-limits)) and says that the box is full. The three limits are counted apart from each other. A device whose role is `both` counts as a host, and a head whose ciphertext was deleted is not counted. The sender of a `kept` one keeps it and sends it again later, under the same number. The sender of a `live` one drops it;
+- deletes an envelope once its recipient said that it took it, or at `until`. Of a `kept` one that ended it keeps the signed head for 30 days, and deletes none before that to make room;
+- refuses an envelope past a limit on what waits ([Section 12](#12-limits)) and says that the box is full. The three limits on envelopes that wait are counted apart from each other. A device whose role is `both` counts as a host, and a head whose ciphertext was deleted is not counted in them. Those heads have a limit of their own for each account, and past it a new `kept` one is refused in the same way. The sender of a `kept` one keeps it and sends it again later, under the same number. The sender of a `live` one drops it;
 - writes something on a quiet connection every 30 seconds. A device that hears nothing for 90 seconds opens it anew, after 1 second at first, doubling to 30, with a random part;
 - on a removal, a browser's sign-out or a leaving ends the device's session, its connection and its other tokens at once and deletes what waits for it;
 - holds what an approval carries for 2 minutes and never changes a part once it was given.
@@ -585,6 +590,7 @@ A device takes nothing on the relay's word. That a relay checks a signature is f
 | `kept` envelopes waiting for hosts | 200 for each host, and 32 MiB for an account |
 | `kept` envelopes waiting for viewers | 1,000 for each device, and 32 MiB for an account |
 | `live` envelopes waiting | 256 for each pair of a sender and a recipient, and 32 MiB for an account |
+| Heads of `kept` envelopes that ended | 30 days, and 128 MiB for an account |
 | A document | 16,384 bytes |
 | A list | 32 devices at once |
 | A word | 65,532 bytes |

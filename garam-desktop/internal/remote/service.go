@@ -28,8 +28,11 @@ type Service interface {
 	// Run keeps this PC's one connection to garam while remote use is on,
 	// until ctx is done.
 	Run(ctx context.Context)
-	// Wake has Run look again at once, after another person signed in.
+	// Wake has Run look again at once, after somebody signed in.
 	Wake()
+	// AccountChanged ends the connection at once and has Run look again,
+	// after somebody signed out or in as another.
+	AccountChanged()
 	Status(ctx context.Context) (Status, error)
 
 	// TurnOn turns remote use on, once the person confirmed it. The first
@@ -80,7 +83,8 @@ type service struct {
 	now        func() time.Time
 	log        *slog.Logger
 
-	change    sync.Mutex
+	change sync.Mutex
+	// discarded says that no device an earlier run made is left.
 	discarded bool
 	wake      chan struct{}
 
@@ -112,9 +116,13 @@ func NewService(c Config) Service {
 		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub,
 		now: c.Now, log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
 	}
-	if s.now == nil {
-		s.now = time.Now
+	now := s.now
+	if now == nil {
+		now = time.Now
 	}
+	// By the wall clock alone, since the other stands still while the
+	// computer sleeps.
+	s.now = func() time.Time { return now().Round(0) }
 	return s
 }
 
@@ -154,16 +162,26 @@ func (s *service) load(ctx context.Context) (device, error) {
 // active is load where remote use is on and not stopped. A stop for what
 // a device named does not hold for removing that device.
 func (s *service) active(ctx context.Context, removing ...format.Hash) (device, error) {
+	if err := s.on(ctx, removing...); err != nil {
+		return device{}, err
+	}
+	return s.load(ctx)
+}
+
+// on answers nil while remote use is on and not stopped. Whatever opens
+// or seals asks it each time, since the person turns remote use off
+// without waiting for what is under way.
+func (s *service) on(ctx context.Context, removing ...format.Hash) error {
 	use, err := s.repository.Use(ctx)
 	switch {
 	case err != nil:
-		return device{}, err
+		return err
 	case !use.On:
-		return device{}, ErrOff
+		return ErrOff
 	case use.Stopped != "" && !(use.Stopped == StoppedEntry && slices.Contains(removing, use.By)):
-		return device{}, ErrStopped
+		return ErrStopped
 	}
-	return s.load(ctx)
+	return nil
 }
 
 // Status implements Service.
@@ -205,12 +223,37 @@ func (s *service) Told(ctx context.Context) error {
 	return s.repository.Told(ctx, d.Folder, int64(len(d.entries)))
 }
 
-// ready has the keyring open for a step of the person's.
+// ready has the keyring open for a step of the person's, and deletes
+// what it did not let go before.
 func (s *service) ready(ctx context.Context) error {
 	if err := s.keyring.Available(ctx); err != nil {
 		return err
 	}
-	return s.keyring.Unlock(ctx)
+	if err := s.keyring.Unlock(ctx); err != nil {
+		return err
+	}
+	s.change.Lock()
+	defer s.change.Unlock()
+	s.tidy(ctx)
+	return nil
+}
+
+// leaves are the devices of the list this PC follows, none where it
+// follows none.
+func (s *service) leaves(ctx context.Context) ([]format.Device, error) {
+	d, err := s.load(ctx)
+	if errors.Is(err, ErrOff) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var all []format.Device
+	for _, id := range d.list.Devices() {
+		one, _ := d.list.Device(id)
+		all = append(all, one)
+	}
+	return all, nil
 }
 
 // Wake implements Service.
@@ -221,6 +264,9 @@ func (s *service) Wake() {
 	}
 }
 
+// AccountChanged implements Service.
+func (s *service) AccountChanged() { s.look() }
+
 // TurnOn implements Service.
 func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	if err := checkNamed(b.Name, b.Role); err != nil {
@@ -229,7 +275,15 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 	if err := s.ready(ctx); err != nil {
 		return err
 	}
-	if err := s.confirmer.Confirm(ctx, Act{Kind: ActTurnOn}); err != nil {
+	act := Act{Kind: ActTurnOn}
+	if b.Anew {
+		leaves, err := s.leaves(ctx)
+		if err != nil {
+			return err
+		}
+		act = Act{Kind: ActAnew, Leaves: leaves}
+	}
+	if err := s.confirmer.Confirm(ctx, act); err != nil {
 		return err
 	}
 	s.drop()
@@ -292,7 +346,6 @@ func (s *service) begin(ctx context.Context, b Begin) error {
 // adopt takes up the list this PC began where garam took its first entry
 // and the answer was lost. Any other device that was made is discarded.
 func (s *service) adopt(ctx context.Context, at Standing) (bool, error) {
-	s.discard(ctx)
 	made, err := s.repository.Devices(ctx, StateMade)
 	if err != nil {
 		return false, err
@@ -311,6 +364,8 @@ func (s *service) adopt(ctx context.Context, at Standing) (bool, error) {
 		self, _ := list.Device(one.Device)
 		return true, s.list(ctx, one.Folder, self, list.Entries())
 	}
+	// From here on one that is made is of this run.
+	s.discarded = true
 	return false, nil
 }
 
@@ -362,10 +417,14 @@ func (s *service) TurnOff(ctx context.Context) error {
 
 // GoOn implements Service.
 func (s *service) GoOn(ctx context.Context) error {
+	from, err := s.repository.Use(ctx)
+	if err != nil {
+		return err
+	}
 	if err := s.confirmer.Confirm(ctx, Act{Kind: ActGoOn}); err != nil {
 		return err
 	}
-	if err := s.repository.Go(ctx); err != nil {
+	if err := s.repository.Go(ctx, from); err != nil {
 		return err
 	}
 	s.look()

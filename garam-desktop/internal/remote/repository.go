@@ -18,9 +18,11 @@ type Repository interface {
 	// removal.
 	TurnOn(ctx context.Context) error
 	TurnOff(ctx context.Context) error
-	// Stop has remote use stand still until Go.
+	// Stop has remote use stand still until Go, in place of any stop
+	// there is.
 	Stop(ctx context.Context, why Stopped) error
-	Go(ctx context.Context) error
+	// Go ends the stop that from has. One that came since stays.
+	Go(ctx context.Context, from Use) error
 
 	// Tries are the wrong numbers typed at this PC.
 	Tries(ctx context.Context) (format.Tries, error)
@@ -72,7 +74,8 @@ type WordStore interface {
 	SetWeb(ctx context.Context, on bool) error
 	// Agreed records that garam's clock agreed with this PC's at now.
 	Agreed(ctx context.Context, now int64) error
-	// StopBy is Stop where a device named an entry that garam lacks.
+	// StopBy stops where a device named an entry that garam lacks. It
+	// takes the place of no other stop.
 	StopBy(ctx context.Context, by format.Hash) error
 
 	// Peer is what is counted for a device, zero for one never heard of.

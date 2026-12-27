@@ -194,8 +194,9 @@ func (s *service) request(ctx context.Context, h *heard, id format.RandomID) err
 	return nil
 }
 
-// resend seals again what a device misses, to its newer key where it
-// gives one.
+// resend seals again what a device misses. To a newer key, where it gives
+// one, goes the last word to delete too, since the device may have been
+// sent that for the key it no longer has (Section 9.4).
 func (s *service) resend(ctx context.Context, h *heard) error {
 	var data format.ResendData
 	if err := h.word.Read(&data); err != nil {
@@ -203,7 +204,8 @@ func (s *service) resend(ctx context.Context, h *heard) error {
 	}
 	if data.KeyDocument != nil {
 		held := h.d.document(h.from.ID(), h.from)
-		if _, err := format.NextKeyDocument(held, *data.KeyDocument, h.d.Account, h.from); err != nil {
+		next, err := format.NextKeyDocument(held, *data.KeyDocument, h.d.Account, h.from)
+		if err != nil {
 			s.log.WarnContext(ctx, "a device's key document was refused", "device", h.from.ID(), "err", err)
 			return nil
 		}
@@ -212,6 +214,24 @@ func (s *service) resend(ctx context.Context, h *heard) error {
 			return err
 		}
 		h.d.documents[one.Device] = one
+		_, key, err := format.ChooseKey(h.from, next)
+		if err != nil {
+			return err
+		}
+		if key.Number == data.OldKey {
+			// Sealed to it once more, it would be asked for once more.
+			s.log.WarnContext(ctx, "a device lacks its newest key", "device", h.from.ID())
+			return nil
+		}
+		peer, err := s.repository.Peer(ctx, h.d.Folder, h.from.ID())
+		if err != nil {
+			return err
+		}
+		if peer.Erase > 0 {
+			if err := s.erase(ctx, h.d, h.from.ID()); err != nil {
+				return err
+			}
+		}
 	}
 	return s.flush(ctx, h.d, h.from.ID())
 }

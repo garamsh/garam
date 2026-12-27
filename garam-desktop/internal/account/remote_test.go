@@ -1,6 +1,7 @@
 package account_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -263,5 +264,85 @@ func TestRemote_CarriesEnvelopes(t *testing.T) {
 	for _, data := range []string{"event: envelope\ndata: {\"head\":\"=\"}\n\n", "event: ready\ndata: {\"kept\":[{\"from\":\"x\"}]}\n\n", "event: ended\ndata: x\n\n"} {
 		r, _ := newRemote(t, map[string]remoteAnswer{"GET " + own + "/stream": {200, data}})
 		assert.True(t, errorx.IsKind(r.Follow(t.Context(), me, func(remote.Event) error { return nil }), errorx.KindUnavailable), data)
+	}
+}
+
+func TestRemote_ReadsNoEndlessAnswer(t *testing.T) {
+	list := hashOf(1)
+	_, entry := signedText(`{"one":1}`)
+	entries := "GET /v1/me/remote/lists/" + list.String() + "/entries"
+	page := remoteAnswer{200, `{"entries":[` + entry + `],"nextPageToken":"more"}`}
+	devices := remoteAnswer{200, `{"devices":[],"nextPageToken":"more"}`}
+	r, _ := newRemote(t, map[string]remoteAnswer{
+		entries: page, entries + " more": page,
+		"GET /v1/me/remote/devices": devices, "GET /v1/me/remote/devices more": devices,
+	})
+	_, err := r.Entries(t.Context(), list, 0)
+	assert.True(t, errorx.IsKind(err, errorx.KindResourceExhausted), "%v", err)
+	_, err = r.Known(t.Context())
+	assert.True(t, errorx.IsKind(err, errorx.KindResourceExhausted), "%v", err)
+
+	// 100 entries of the longest document fit in one answer, and little
+	// more does.
+	_, longest := signedText(`"` + strings.Repeat("a", 16382) + `"`)
+	full := func(entries int) string {
+		return `{"entries":[` + strings.TrimSuffix(strings.Repeat(longest+",", entries), ",") + `]}`
+	}
+	r, _ = newRemote(t, map[string]remoteAnswer{entries: {200, full(200)}})
+	got, err := r.Entries(t.Context(), list, 0)
+	require.NoError(t, err)
+	assert.Len(t, got, 200)
+	r, _ = newRemote(t, map[string]remoteAnswer{entries: {200, full(300)}})
+	_, err = r.Entries(t.Context(), list, 0)
+	assert.True(t, errorx.IsKind(err, errorx.KindUnavailable), "%v", err)
+}
+
+// A stream that stays open and says nothing has ended.
+func TestRemote_LeavesASilentStream(t *testing.T) {
+	for lines, events := range map[int]int{0: 0, 5: 2} {
+		said := make(chan struct{})
+		api := &remoteAPI{answers: map[string]remoteAnswer{}, sent: map[string]string{}}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !strings.HasSuffix(r.URL.Path, "/stream") {
+				api.ServeHTTP(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "text/event-stream")
+			_ = http.NewResponseController(w).Flush()
+			for range lines {
+				_, _ = io.WriteString(w, ": here\n")
+				_ = http.NewResponseController(w).Flush()
+				time.Sleep(50 * time.Millisecond)
+			}
+			for range events {
+				_, _ = io.WriteString(w, "event: keys\ndata: {}\n\n")
+				_ = http.NewResponseController(w).Flush()
+				time.Sleep(400 * time.Millisecond)
+			}
+			close(said)
+			<-r.Context().Done()
+		}))
+		t.Cleanup(srv.Close)
+		path, err := account.SessionPath(t.TempDir())
+		require.NoError(t, err)
+		client := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+		signIn(t, client, srv)
+
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		r := account.Quiet(account.Remote{Client: client}, 200*time.Millisecond)
+		got := 0
+		assert.Error(t, r.Follow(ctx, hashOf(2), func(remote.Event) error {
+			got++
+			time.Sleep(500 * time.Millisecond)
+			return nil
+		}))
+		assert.NoError(t, ctx.Err(), "it ended by itself")
+		assert.Equal(t, events, got, "what an event has the PC do is no silence")
+		select {
+		case <-said:
+		default:
+			t.Error("garam's comment lines are no silence")
+		}
 	}
 }

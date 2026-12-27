@@ -104,6 +104,9 @@ var errAside = errors.New("nothing is sealed to this browser now")
 
 // send seals a word to a device's newest key and gives it to garam.
 func (s *service) send(ctx context.Context, d device, to format.Hash, head format.Head, word format.Word) error {
+	if err := s.on(ctx); err != nil {
+		return err
+	}
 	device, ok := d.list.Reachable(to)
 	if !ok {
 		return format.ErrDeviceUnknown

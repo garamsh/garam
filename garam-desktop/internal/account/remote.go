@@ -2,6 +2,7 @@ package account
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,6 +25,10 @@ const remoteLine = 1 << 20
 // of 100 entries or devices.
 const remotePages = 100
 
+// remoteAnswer bounds one answer of these routes. The longest is a page
+// of 100 devices, each with two signed documents of 16 KiB in base64.
+const remoteAnswer = 5 << 20
+
 // The reasons garam refuses a remote route with that a device acts by.
 const (
 	reasonListMoved  = "remote.list_moved"
@@ -36,7 +41,11 @@ const (
 
 // Remote carries what the person's devices say to each other
 // (ADR-0447), as the person.
-type Remote struct{ Client *Client }
+type Remote struct {
+	Client *Client
+	// idle is how long the stream may say nothing; zero is liveIdle.
+	idle time.Duration
+}
 
 var _ devices.Relay = Remote{}
 
@@ -74,7 +83,13 @@ func (r Remote) call(ctx context.Context, what string, want int, do func(context
 	if err != nil {
 		return err
 	}
-	resp, body, err := do(ctx, api)
+	client, ok := api.ClientInterface.(*platformsdk.Client)
+	if !ok {
+		return errorx.New(errorx.KindInternal, "the API client is of another kind")
+	}
+	short := *client
+	short.Client = shortAnswers{client.Client}
+	resp, body, err := do(ctx, &platformsdk.ClientWithResponses{ClientInterface: &short})
 	if err != nil {
 		return errorx.Wrap(err, what, errorx.KindUnavailable)
 	}
@@ -82,6 +97,17 @@ func (r Remote) call(ctx context.Context, what string, want int, do func(context
 		return remoteRefusal(resp, body)
 	}
 	return nil
+}
+
+// shortAnswers fails the reading of an answer longer than remoteAnswer.
+type shortAnswers struct{ platformsdk.HttpRequestDoer }
+
+func (s shortAnswers) Do(r *http.Request) (*http.Response, error) {
+	resp, err := s.HttpRequestDoer.Do(r)
+	if err == nil {
+		resp.Body = http.MaxBytesReader(nil, resp.Body, remoteAnswer)
+	}
+	return resp, err
 }
 
 // unread is an answer of garam's that is not in its form.
@@ -298,7 +324,8 @@ func (r Remote) Follow(ctx context.Context, device format.Hash, on func(devices.
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	idle := time.AfterFunc(liveIdle, cancel)
+	quiet := cmp.Or(r.idle, liveIdle)
+	idle := time.AfterFunc(quiet, cancel)
 	defer idle.Stop()
 	resp, err := api.StreamMyRemoteDevice(ctx, device.String())
 	if err != nil {
@@ -309,10 +336,10 @@ func (r Remote) Follow(ctx context.Context, device format.Hash, on func(devices.
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 		return remoteRefusal(resp, body)
 	}
-	return readRemote(resp.Body, func() { idle.Reset(liveIdle) }, func(e devices.Event) error {
+	return readRemote(resp.Body, func() { idle.Reset(quiet) }, func(e devices.Event) error {
 		// What an event has the PC do is no silence of garam's.
 		idle.Stop()
-		defer idle.Reset(liveIdle)
+		defer idle.Reset(quiet)
 		return on(e)
 	})
 }

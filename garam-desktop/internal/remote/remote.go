@@ -44,6 +44,11 @@ var (
 	// ErrEarlierCopy is a PC whose keys changed since what it holds: it
 	// was put back to an earlier copy of itself.
 	ErrEarlierCopy = errorx.New(errorx.KindDataLoss, "this PC was put back to an earlier copy: approve this PC anew")
+	// ErrSignedOut is a sign-in that garam ended, as it does with that of
+	// a device that is removed. Which of the two it was, the list says once
+	// somebody signed in again: garam's answer alone deletes no key.
+	ErrSignedOut = errorx.New(errorx.KindUnauthenticated,
+		"the sign-in of this PC ended, and another device may have removed this PC: sign in again")
 	// ErrBegun is a device that is in a list already.
 	ErrBegun = errorx.New(errorx.KindFailedPrecondition, "this PC follows a list already")
 
@@ -178,6 +183,9 @@ type Act struct {
 	// Left are browsers that signed out, which are removed with it
 	// (Section 5.6).
 	Left []format.Device
+	// Leaves are the devices of the list this PC follows, where the act
+	// ends that and deletes this PC's keys for it.
+	Leaves []format.Device
 }
 
 // ActKind is a kind of Act.
@@ -186,7 +194,13 @@ type ActKind string
 // The acts that need the person.
 const (
 	ActTurnOn ActKind = "turn_on"
-	ActJoin   ActKind = "join"
+	// ActAnew begins a new list in the place of the account's, which ends
+	// for every device in it.
+	ActAnew ActKind = "begin_anew"
+	ActJoin ActKind = "join"
+	// ActLeave joins the account's list and leaves the one this PC
+	// follows.
+	ActLeave  ActKind = "leave_and_join"
 	ActAdd    ActKind = "add"
 	ActRemove ActKind = "remove"
 	ActGoOn   ActKind = "go_on"

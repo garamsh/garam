@@ -38,6 +38,8 @@ type hub struct {
 	written []remote.Words
 	// refuse is what each call answers, and refuseWrite what Write does.
 	refuse, refuseWrite error
+	// onWrite is what Write answers for certain words.
+	onWrite func(remote.Words) error
 }
 
 type change struct {
@@ -139,6 +141,9 @@ func (h *hub) Messages(_ context.Context, bot string, ids []string) ([]remote.Me
 func (h *hub) Write(_ context.Context, words remote.Words) error {
 	h.mu.Lock()
 	refuse := cmp.Or(h.refuseWrite, h.refuse)
+	if h.onWrite != nil {
+		refuse = cmp.Or(refuse, h.onWrite(words))
+	}
 	if refuse == nil {
 		h.written = append(h.written, words)
 	}
@@ -202,8 +207,11 @@ func (v *viewer) seal(class format.Class, number int64, word format.Word) format
 		Account: account, At: at, Class: class, From: v.ID(), To: to, Key: key.Number, Number: number, Suite: format.SuiteAES,
 		Until: at + time.Minute.Milliseconds(),
 	}
-	if class == format.ClassKept {
+	switch class {
+	case format.ClassKept:
 		head.Until = at + 7*24*time.Hour.Milliseconds()
+	case format.ClassLatest:
+		head.Until = 0
 	}
 	head.List, _ = v.g.list.Newest()
 	if v.list != nil {
@@ -268,6 +276,16 @@ func read[T any](t *testing.T, w format.Word) T {
 	var data T
 	require.NoError(t, w.Read(&data))
 	return data
+}
+
+// names are the words it hears, by name.
+func (v *viewer) names() []string {
+	v.t.Helper()
+	var names []string
+	for _, w := range v.hears() {
+		names = append(names, w.Name)
+	}
+	return names
 }
 
 // hears opens every envelope that came to it since it last looked.
@@ -708,7 +726,9 @@ func TestErase_IsSaidUntilItIsDone(t *testing.T) {
 		v.numbers[format.ClassKept] = 1
 		v.keepsNothing(format.SayErased, format.ErasedData{Number: number - 1})
 		a.restart()
-		assert.NotEmpty(t, erases(), "an earlier one was carried out")
+		said = erases()
+		require.NotEmpty(t, said, "an earlier one was carried out")
+		assert.Len(t, said[0].Items, 2)
 		number = v.marks.Latest
 		v.keepsNothing(format.SayErased, format.ErasedData{Number: number})
 		a.restart()
@@ -998,11 +1018,9 @@ func TestBrowser_IsSentNothingItDidNotAskFor(t *testing.T) {
 		a.hub.hide("mira", true)
 		other := view(t, g, a, format.KindPhone)
 		other.views()
-		var names []string
-		for _, w := range v.hears() {
-			names = append(names, w.Name)
-		}
-		assert.Equal(t, []string{format.SayErase}, names)
+		all := strings.Join(v.opened(v.read), "\n")
+		assert.Contains(t, all, `"`+format.SayTakenBack+`"`, "a receipt that waited names the bot no longer")
+		assert.Equal(t, []string{format.SayErase}, v.names())
 	})
 }
 

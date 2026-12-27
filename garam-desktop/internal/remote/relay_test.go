@@ -22,8 +22,10 @@ type garam struct {
 	documents map[format.Hash]format.Signed
 	leavings  map[format.Hash]format.Signed
 	claimed   map[string]format.Hash
-	streams   map[format.Hash]chan remote.Event
-	approval  *remote.Carried
+	// revoked are the sessions of devices that were removed.
+	revoked  map[string]bool
+	streams  map[format.Hash]chan remote.Event
+	approval *remote.Carried
 	// calls is the number of the calls of each kind.
 	calls map[string]int
 	// answer stands in for what a call answers, by its name.
@@ -46,7 +48,7 @@ type garam struct {
 func newGaram() *garam {
 	return &garam{
 		documents: map[format.Hash]format.Signed{}, leavings: map[format.Hash]format.Signed{},
-		claimed: map[string]format.Hash{}, streams: map[format.Hash]chan remote.Event{},
+		claimed: map[string]format.Hash{}, revoked: map[string]bool{}, streams: map[format.Hash]chan remote.Event{},
 		calls: map[string]int{}, answer: map[string]func() error{}, after: map[string]func() error{},
 		waiting: map[format.Hash][]format.Envelope{}, ended: map[format.Hash][]format.Envelope{},
 	}
@@ -134,6 +136,11 @@ func (g *garam) taken(entry format.Signed) error {
 	for id := range g.documents {
 		if _, ok := g.list.Device(id); !ok {
 			delete(g.documents, id)
+			for session, device := range g.claimed {
+				if device == id {
+					g.revoked[session] = true
+				}
+			}
 			if stream := g.streams[id]; stream != nil {
 				close(stream)
 				delete(g.streams, id)
@@ -158,6 +165,25 @@ type sessionOf struct {
 }
 
 func (g *garam) as(session string) sessionOf { return sessionOf{g, session, account} }
+
+// did is garam's, which answers no session of a removed device.
+func (r sessionOf) did(name string) error {
+	if err := r.garam.did(name); err != nil {
+		return err
+	}
+	if r.revoked[r.session] {
+		return errorx.New(errorx.KindUnauthenticated, "the session ended")
+	}
+	return nil
+}
+
+// signIn is the person of the device signing in again.
+func (r sessionOf) signIn() {
+	r.set(func() {
+		delete(r.revoked, r.session)
+		delete(r.claimed, r.session)
+	})
+}
 
 func (r sessionOf) Standing(ctx context.Context) (remote.Standing, error) {
 	r.mu.Lock()

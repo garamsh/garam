@@ -39,6 +39,7 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **DEV-33.** The `id` and the receipt of a used number are kept until its envelope ended, and forgotten then. A number that was forgotten is refused with `ended`.
 - **DEV-34.** Where the app stops before what an envelope changed was stored, the same envelope is taken anew, and once.
 - **DEV-35.** Of two checks that both fail, the earlier one of Section 8.4 gives the reason.
+- **DEV-36.** A device that is told that a key is gone sends again its last `latest` word that is not known to be carried out, sealed to the new key and under a new number. It sends nothing where its newest key for the device is the one that is gone.
 
 ## Approval (APP)
 
@@ -102,5 +103,6 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **REL-9.** The first entry of a new list is refused from a session signed in more than 10 minutes ago, and where the last entry of the present list is not named.
 - **REL-10.** Of two entries on top of the same one, the later is refused with `previous`, and no device is given it.
 - **REL-11.** The 201st `kept` envelope that waits for a host, the 1,001st for a viewer and the 257th `live` one of a sender and recipient are each refused, and so is one that takes any of the three past 32 MiB for the account. A full box of one of the three refuses nothing of the other two.
-- **REL-12.** A device whose role is `both` has the limit of a host. A head without its ciphertext counts for no limit.
+- **REL-12.** A device whose role is `both` has the limit of a host. A head without its ciphertext counts for none of the limits of REL-11.
 - **REL-13.** A `kept` envelope that was refused for a full box is taken under the same number once there is room.
+- **REL-14.** Where the heads of ended `kept` envelopes of an account take 128 MiB, a new `kept` one is refused as for a full box, and no head is deleted before its 30 days are over.

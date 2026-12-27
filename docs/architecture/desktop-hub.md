@@ -258,7 +258,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
     that parted from what this PC took stops remote use, also after a
     restart, until the person goes on or forgets the list. An older one
     is refused. Where the list no longer names this PC, its keys are
-    deleted.
+    deleted, also where the app ended before it could.
+  - **A sign-in that garam ended deletes nothing.** garam ends that of a
+    device that is removed, so remote use stands still and says that
+    this PC may have been removed. The list tells once somebody signed
+    in again.
   - **The receiving key changes after 7 days** and the old one is
     deleted 8 days after a newer took its place. A PC that finds a key
     document of its own that it does not know takes itself for an
@@ -266,11 +270,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   - **An approval is one of the format's two ways.** The numbers typed
     wrong are counted in `hub.db` before the person learns the answer.
     A PC has no camera, so it takes part in the QR way only as the one
-    that shows the code.
+    that shows the code. Its 2 minutes are the wall clock's, and a clock
+    that goes back ends it.
   - **One connection is kept** and opened again after 1 to 30 seconds
-    and a random part, after 15 minutes where garam has nothing for this
-    PC, and not before the person does something where only they can
-    change it.
+    and a random part, more seldom the more of them were lost within a
+    minute, after 15 minutes where garam has nothing for this PC, and
+    not before the person does something where only they can change it.
   - A test holds that the package reaches none of those that hold a
     login ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
     §What keeps a login on its PC).
@@ -460,7 +465,23 @@ The app around them is [desktop-app.md](./desktop-app.md).
   secret; no value reaches `hub.db`, a log, an error or the page, which
   sets one and never reads it back. A site is a host, or `*.` and a
   domain, with a port where it is not 443. The bots given a secret are
-  its `secret.use` grants. No route gives a bot the value: the hub
+  its `secret.use` grants. The owner gives one from its card under
+  Settings > Connectors, which offers the bots that do not hold it: a
+  model key to one whose engine takes its provider and that works in no
+  workspace of its own, where the daemon puts none, and an HTTP secret
+  to no bot of an organization, which the hub refuses. Before a model
+  key is given the card says that the bot is charged on it, and in
+  whose place. A bot of this PC's own is also set on a model key, or
+  back on the account, in the Engine section of its settings, and the
+  New bot card offers the keys its engine takes, so that someone signed
+  in to no engine can make a bot: the card makes it and then gives it
+  the key. Where that give failed, the card keeps all but the key as
+  made and settles the bot on the choice from what it then holds. A
+  give from the page that the gateway or the keyring refused is taken
+  back where the bot did not hold the secret before (`GiveWhole`), so
+  that no grant said to have failed takes effect later. A new key is
+  given before the one it replaces is taken back, and nothing changes
+  what a bot runs on by itself. No route gives a bot the value: the hub
   keeps no environment variable and gives a daemon's message none
   (ADR-0324), so a bot holds the stand-in the egress gateway swaps, or
   sends through the hub. A secret of another kind reaches no bot: `Add`,

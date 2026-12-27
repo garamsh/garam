@@ -50,6 +50,9 @@ func (s *service) follow(ctx context.Context, d *device, at Place) error {
 	if at.ID != d.list.ID() {
 		return ErrOtherList
 	}
+	if err := s.still(ctx, *d); err != nil {
+		return err
+	}
 	hash, sequence := d.list.Newest()
 	if at.Hash == hash {
 		return nil
@@ -69,6 +72,9 @@ func (s *service) follow(ctx context.Context, d *device, at Place) error {
 	if errors.Is(refused, format.ErrPrevious) {
 		refused = s.judge(ctx, *d)
 	}
+	// What garam gave out is acted on to its end, also where the call that
+	// asked for it is over.
+	ctx = context.WithoutCancel(ctx)
 	// What held is kept also where something after it did not: a removal
 	// counts from the entry on.
 	if len(taken) > 0 {
@@ -85,12 +91,20 @@ func (s *service) follow(ctx context.Context, d *device, at Place) error {
 		if err := s.repository.Stop(ctx, StoppedFork); err != nil {
 			return err
 		}
+		s.look()
 		return ErrStopped
 	}
-	if _, still := d.self(); !still {
-		return s.removed(ctx, *d)
+	return cmp.Or(s.still(ctx, *d), refused)
+}
+
+// still answers nil while the list that is kept here names this PC. Else
+// it ends the device, also where the app had no time to as it took the
+// removal, and answers ErrOff. change is held.
+func (s *service) still(ctx context.Context, d device) error {
+	if _, ok := d.self(); ok {
+		return nil
 	}
-	return refused
+	return s.removed(context.WithoutCancel(ctx), d)
 }
 
 // takeEntries has d take entries, and answers those it took and why it
@@ -146,17 +160,36 @@ func (s *service) judge(ctx context.Context, d device) error {
 // device did it.
 func (s *service) removed(ctx context.Context, d device) error {
 	at := s.now()
-	last, err := d.entries[len(d.entries)-1].read()
-	if err != nil {
-		return err
-	}
-	if last.Signer == d.Device {
-		at = time.Time{}
+	for _, entry := range slices.Backward(d.entries) {
+		removes, by, err := entry.removes(d.Device)
+		if err != nil {
+			return err
+		}
+		if removes {
+			if by == d.Device {
+				at = time.Time{}
+			}
+			break
+		}
 	}
 	if err := s.end(ctx, d.Folder, at); err != nil {
 		return err
 	}
+	s.look()
 	return ErrOff
+}
+
+// removes says whether the entry removes the device id, and by whom.
+func (e Entry) removes(id format.Hash) (bool, format.Hash, error) {
+	of, err := e.read()
+	if err != nil || of.Op != format.OpRemove {
+		return false, format.Hash{}, err
+	}
+	var device format.Hash
+	if err := json.Unmarshal(of.Device, &device); err != nil {
+		return false, format.Hash{}, errorx.Wrap(err, "read whom an entry of the list removes")
+	}
+	return device == id, of.Signer, nil
 }
 
 // take follows the list to where garam says it stands.
@@ -207,8 +240,9 @@ func (s *service) learn(ctx context.Context) error {
 		}
 		_, err := format.NextKeyDocument(held, one.Document, d.Account, of)
 		switch {
-		case one.Device == d.Device && err == nil:
-			// It is signed by this PC, which does not know it.
+		case one.Device == d.Device && (err == nil || errors.Is(err, format.ErrSequenceSame) || errors.Is(err, format.ErrDevice)):
+			// It is signed by this PC, which does not know it: a later one,
+			// or one that names other keys than its own.
 			return ErrEarlierCopy
 		case one.Device == d.Device && errors.Is(err, format.ErrSequenceLow):
 			if err := s.publish(ctx, d.documents[d.Device]); err != nil {
@@ -239,12 +273,14 @@ func (s *service) Remove(ctx context.Context, id format.Hash) error {
 	if err != nil {
 		return err
 	}
+	// The removal is done, also where the call is over.
+	ctx = context.WithoutCancel(ctx)
 	use, err := s.repository.Use(ctx)
 	if err != nil || use.Stopped != StoppedEntry || use.By != id {
 		return err
 	}
 	// The device whose word stopped remote use is gone.
-	if err := s.repository.Go(ctx); err != nil {
+	if err := s.repository.Go(ctx, use); err != nil {
 		return err
 	}
 	s.look()
@@ -299,6 +335,10 @@ func (s *service) sign(ctx context.Context, removing []format.Hash, act func(dev
 		if err := s.give(ctx, &d, removal); err != nil {
 			return err
 		}
+		// Whoever added something since changed what the person confirmed.
+		if last, _ := d.list.Newest(); last != entryHash(removal) {
+			return ErrListMoved
+		}
 	}
 	signed, err := entry(d, approval)
 	if err != nil {
@@ -336,13 +376,26 @@ func (s *service) catchUp(ctx context.Context, d *device) error {
 
 // give gives garam an entry this PC signed. The PC acts by it only once
 // it is in the list garam gives out (Section 5.2), which also tells
-// whether garam took it where the answer was lost.
+// whether garam took it where the answer was lost. The PC's own removal
+// ends its session with garam, so that one counts as garam takes it.
 func (s *service) give(ctx context.Context, d *device, entry format.Signed) error {
 	refused := s.relay.Append(ctx, d.list.ID(), entry)
+	if refused == nil {
+		own, _, err := Entry{Signed: entry}.removes(d.Device)
+		if err != nil {
+			return err
+		}
+		if own {
+			if err := s.end(context.WithoutCancel(ctx), d.Folder, time.Time{}); err != nil {
+				return err
+			}
+			s.look()
+			return nil
+		}
+	}
 	followed := s.catchUp(ctx, d)
 	if d.list.Has(entryHash(entry)) {
 		if errors.Is(followed, ErrOff) {
-			s.look()
 			return nil
 		}
 		return followed

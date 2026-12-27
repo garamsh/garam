@@ -135,6 +135,9 @@ func (h *heard) receipt(id format.RandomID, data format.ReceiptData) error {
 // open opens e as the last list and numbers have it. refused is why the
 // format refuses it, and err what this PC could not read.
 func (s *service) open(ctx context.Context, d device, e format.Envelope) (taken format.Taken, refused, err error) {
+	if err := s.on(ctx); err != nil {
+		return format.Taken{}, nil, err
+	}
 	r := s.recipient(ctx, d, &err)
 	taken, refused = r.Open(e, s.now().UnixMilli())
 	return taken, refused, err
@@ -371,7 +374,7 @@ func (s *service) beginSaid(ctx context.Context, d device) error {
 		if peer.Marks.Through < said.Number {
 			continue
 		}
-		if held[said.Bot] || v.has(said.Bot) != nil {
+		if held[said.Bot] {
 			continue
 		}
 		err = v.write(ctx, said.Words)

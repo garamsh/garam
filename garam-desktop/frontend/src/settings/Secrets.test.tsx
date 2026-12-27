@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -22,7 +23,10 @@ import { loginPlaceOf, placeOf } from "./secretPlace";
 import { clock, dayLimitEnds } from "../bots/state";
 import { stubHub } from "../testing/stubHub";
 import { stubOrganization } from "../testing/stubOrganization";
-import { stubRegisteredBots } from "../testing/stubRegisteredBots";
+import {
+  registrationOf,
+  stubRegisteredBots,
+} from "../testing/stubRegisteredBots";
 import { stubWorkspace, WorkspaceKind } from "../bots/workspaceKind";
 
 // Stands for the second kind of workspace a microVM brings back (#3007).
@@ -109,6 +113,8 @@ test("adds a secret, and shows its value nowhere after", async () => {
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         secrets: async () => kept,
         addSecret,
       }}
@@ -140,7 +146,16 @@ test("adds a secret, and shows its value nowhere after", async () => {
 });
 
 test("adds no secret without a name, a value and a site", async () => {
-  render(<Secrets core={{ ...stubHub, ...stubWorkspace }} />);
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
+      }}
+    />,
+  );
 
   const form = await fill();
   const add = within(form).getByRole<HTMLButtonElement>("button", {
@@ -215,6 +230,8 @@ test("changes the allowed sites and keeps the value", async () => {
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         secrets: async () => [kept],
         changeSecret,
       }}
@@ -251,6 +268,8 @@ test("removes a secret once the owner says so again", async () => {
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         secrets: async () => kept,
         removeSecret,
       }}
@@ -324,6 +343,8 @@ test("labels each use as kept outside the bot wherever it works, and explains th
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         participants: async () => [
           { ...PEOPLE[0], workspaceKind: MICROVM },
           PEOPLE[1],
@@ -359,6 +380,8 @@ test("says no bot can use a secret of another kind, and gives it no place", asyn
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         participants: async () => PEOPLE,
         secrets: async () => [
           { ...CLAUDE_KEY, kind: SecretKind.KindOther, provider: undefined },
@@ -381,6 +404,8 @@ test("shows where each Claude bot's login lives, and no value", async () => {
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         participants: async () => [
           { ...PEOPLE[0], workspaceKind: MICROVM },
           PEOPLE[1],
@@ -407,6 +432,8 @@ test("says on a model key which bots cannot be given one", async () => {
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         participants: async () => [
           { ...PEOPLE[0], harness: "antigravity" },
           PEOPLE[1],
@@ -437,6 +464,8 @@ test("adds a model key with its provider, allowed models and limit", async () =>
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         secrets: async () => [],
         addSecret,
       }}
@@ -479,6 +508,8 @@ test("offers no secret of another kind, and refuses a limit that is no count", a
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         secrets: async () => [],
         addSecret,
       }}
@@ -523,6 +554,8 @@ test("changes a model key's models and limit and keeps its value", async () => {
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         secrets: async () => [CLAUDE_KEY],
         changeSecret,
       }}
@@ -572,6 +605,8 @@ test("shows no login place until the PC's default is known", async () => {
   const core = {
     ...stubHub,
     ...stubWorkspace,
+    ...stubOrganization,
+    ...stubRegisteredBots,
     workspaceDefault: () => new Promise<WorkspaceKind>((r) => (answer = r)),
     participants: async () => [PEOPLE[0]],
   };
@@ -591,6 +626,8 @@ test("shows each bot's model usage of a model key as information, and nothing wh
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         participants: async () => PEOPLE,
         secrets: async () => [
           {
@@ -659,6 +696,8 @@ test("says that a limit may not hold where the use could not be read", async () 
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         secrets: async () => [{ ...CLAUDE_KEY, unread: true }],
       }}
     />,
@@ -676,6 +715,8 @@ test("shows no usage note where no bot's usage arrived", async () => {
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         participants: async () => PEOPLE,
         secrets: async () => [CLAUDE_KEY],
       }}
@@ -704,6 +745,8 @@ test("takes back a use, and says why where the core would not", async () => {
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         participants: async () => PEOPLE,
         secrets: async () => [BASE_URL],
         takeBackSecret,
@@ -760,6 +803,8 @@ test("lists each organization's keys by name with why one cannot be used, and ta
       core={{
         ...stubHub,
         ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
         orgKeys: async () => ORG_KEYS,
       }}
     />,
@@ -781,10 +826,189 @@ test("lists each organization's keys by name with why one cannot be used, and ta
 });
 
 test("shows no organization keys while the owner is in no organization", async () => {
-  render(<Secrets core={{ ...stubHub, ...stubWorkspace }} />);
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
+      }}
+    />,
+  );
 
   await screen.findByText("No secrets yet.");
   expect(
     screen.queryByRole("region", { name: "Organization keys" }),
   ).toBeNull();
+});
+
+const modelKeyed = (
+  id: string,
+  provider: SecretProvider,
+  ...bots: string[]
+): Secret => ({
+  ...STRIPE,
+  id,
+  name: id,
+  kind: SecretKind.KindModel,
+  provider,
+  sites: [],
+  uses: bots.map((bot) => ({ bot, usage: null, spent: false })),
+});
+
+const giving = (secrets: Secret[], over: Partial<typeof stubHub> = {}) =>
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
+        participants: async () => PEOPLE,
+        secrets: async () => secrets,
+        ...over,
+      }}
+    />,
+  );
+
+test("gives a secret to a bot that was not given it, and to no other", async () => {
+  const giveSecret = vi.fn(async () => {});
+  giving([{ ...STRIPE, uses: [STRIPE.uses![0]!] }], { giveSecret });
+
+  const card = await screen.findByRole("article", { name: "Stripe" });
+  press(card, "Give Stripe to a bot");
+  const form = within(card).getByRole("form", { name: "Give Stripe to a bot" });
+  expect(
+    within(form)
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual(["Bo"]);
+  expect(giveSecret).not.toHaveBeenCalled();
+  await act(async () => press(form, "Give"));
+
+  expect(giveSecret).toHaveBeenCalledExactlyOnceWith("stripe", "bo");
+});
+
+test("offers no giving of a secret no route reaches a bot with, or every bot holds", async () => {
+  giving(
+    [STRIPE, { ...STRIPE, id: "o", name: "Old", uses: [] }].map((each) =>
+      each.id === "o" ? { ...each, kind: SecretKind.KindOther } : each,
+    ),
+  );
+
+  await screen.findByRole("article", { name: "Old" });
+  await screen.findAllByText("Ada");
+  expect(screen.queryByRole("button", { name: /to a bot/ })).toBeNull();
+});
+
+test("gives a bot the new model key before it takes its old one back", async () => {
+  const calls: string[] = [];
+  giving(
+    [
+      modelKeyed("Old key", SecretProvider.ProviderAnthropic, "ada"),
+      modelKeyed("New key", SecretProvider.ProviderAnthropic, "bo"),
+    ],
+    {
+      giveSecret: async (id, bot) => void calls.push(`give ${id} ${bot}`),
+      takeBackSecret: async (id, bot) => void calls.push(`take ${id} ${bot}`),
+    },
+  );
+
+  const card = await screen.findByRole("article", { name: "New key" });
+  press(card, "Give New key to a bot");
+  await act(async () => press(card, "Give"));
+
+  expect(calls).toEqual(["give New key ada", "take Old key ada"]);
+});
+
+const openGiving = async (name: string) => {
+  const card = await screen.findByRole("article", { name });
+  press(card, `Give ${name} to a bot`);
+  return within(card).getByRole("form", { name: `Give ${name} to a bot` });
+};
+
+const optionsOf = (form: HTMLElement) =>
+  within(form)
+    .getAllByRole("option")
+    .map((option) => option.textContent);
+
+test("says before a key is given that the bot is charged on it, and in whose place", async () => {
+  giving([
+    modelKeyed("Old key", SecretProvider.ProviderAnthropic, "ada"),
+    modelKeyed("New key", SecretProvider.ProviderAnthropic),
+  ]);
+
+  const form = await openGiving("New key");
+  expect(form.textContent).toContain(
+    "Ada will use this key in place of Old key. You are charged",
+  );
+
+  fireEvent.change(within(form).getByLabelText("Bot"), {
+    target: { value: "bo" },
+  });
+  expect(form.textContent).toContain(
+    "Bo will use this key from now on. You are charged",
+  );
+});
+
+test("says nothing of charges when a secret that is no model key is given", async () => {
+  giving([{ ...STRIPE, uses: [] }]);
+
+  const form = await openGiving("Stripe");
+
+  expect(form.textContent).not.toContain("charged");
+});
+
+test("tells bots of one name apart by their organization, else their role", async () => {
+  giving(
+    [
+      { ...STRIPE, uses: [] },
+      modelKeyed("Key", SecretProvider.ProviderAnthropic),
+    ],
+    {
+      participants: async () => [
+        { ...PEOPLE[0]!, role: "Planner" },
+        { ...PEOPLE[1]!, name: "Ada" },
+        { ...PEOPLE[1]!, id: "cy", name: "Cy" },
+        { ...PEOPLE[1]!, id: "di", name: "Di" },
+        { ...PEOPLE[1]!, id: "di2", name: "Di" },
+      ],
+    },
+  );
+
+  const form = await openGiving("Key");
+
+  await vi.waitFor(() =>
+    expect(optionsOf(form)).toEqual([
+      "Ada · Planner",
+      "Ada · bo",
+      "Cy",
+      "Di · di",
+      "Di · di2",
+    ]),
+  );
+});
+
+test("offers no model key to a bot with its own workspace", async () => {
+  giving([modelKeyed("Key", SecretProvider.ProviderAnthropic)], {
+    participants: async () => [
+      PEOPLE[0]!,
+      { ...PEOPLE[1]!, workspaceKind: MICROVM },
+    ],
+  });
+
+  const form = await openGiving("Key");
+
+  expect(optionsOf(form)).toEqual(["Ada"]);
+});
+
+test("offers no HTTP secret to a bot of an organization", async () => {
+  giving([{ ...STRIPE, uses: [] }], {
+    registrations: async () => [registrationOf({ bot: "bo" })],
+  } as never);
+
+  const form = await openGiving("Stripe");
+
+  expect(optionsOf(form)).toEqual(["Ada"]);
 });

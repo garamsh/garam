@@ -26,7 +26,8 @@ func (r *Repository) Agreed(ctx context.Context, now int64) error {
 
 // StopBy implements remote.Repository.
 func (r *Repository) StopBy(ctx context.Context, by format.Hash) error {
-	return errorx.Wrap(r.use(ctx, "stopped = ?, stopped_by = ?", remote.StoppedEntry, by[:]), "keep that remote use is stopped")
+	_, err := r.db.ExecContext(ctx, "UPDATE remote_use SET stopped = ?, stopped_by = ? WHERE id = 1 AND stopped = ''", remote.StoppedEntry, by[:])
+	return errorx.Wrap(err, "keep that remote use is stopped")
 }
 
 func (r *Repository) use(ctx context.Context, set string, args ...any) error {

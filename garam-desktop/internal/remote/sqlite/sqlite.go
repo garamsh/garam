@@ -76,13 +76,17 @@ func (r *Repository) TurnOff(ctx context.Context) error {
 
 // Stop implements remote.Repository.
 func (r *Repository) Stop(ctx context.Context, why remote.Stopped) error {
-	_, err := r.db.ExecContext(ctx, "INSERT INTO remote_use (id, stopped) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET stopped = excluded.stopped", why)
+	_, err := r.db.ExecContext(ctx, "INSERT INTO remote_use (id, stopped) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET stopped = excluded.stopped, stopped_by = NULL", why)
 	return errorx.Wrap(err, "keep that remote use was stopped")
 }
 
 // Go implements remote.Repository.
-func (r *Repository) Go(ctx context.Context) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE remote_use SET stopped = '', stopped_by = NULL")
+func (r *Repository) Go(ctx context.Context, from remote.Use) error {
+	var by []byte
+	if from.By != (format.Hash{}) {
+		by = from.By[:]
+	}
+	_, err := r.db.ExecContext(ctx, "UPDATE remote_use SET stopped = '', stopped_by = NULL WHERE stopped = ? AND stopped_by IS ?", from.Stopped, by)
 	return errorx.Wrap(err, "keep that remote use goes on")
 }
 

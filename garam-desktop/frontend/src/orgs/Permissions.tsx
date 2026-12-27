@@ -44,9 +44,8 @@ function usePermissionsEnv(): PermissionsEnv {
       t: (word, values) => t(`permissions.${word}` as Word, values),
       // An identifier no word is written for is said as it is.
       label: (what, id) => {
-        const key = `${LABEL[what]}${id}`;
-        const word = t(key as Word);
-        return word === key ? id : word;
+        const word = t(`${LABEL[what]}${id}` as Word) as string | undefined;
+        return word ?? id;
       },
       why: (error) =>
         error instanceof Error ? error.message : String(error ?? ""),
@@ -144,11 +143,9 @@ function EditRule(screen: Screen & { rule: string }) {
   const { core, port, org, rule, go } = screen;
   const t = useT();
   const load = useCallback(() => port.rule(org, rule), [port, org, rule]);
-  const read = useRead(load, undefined, {
-    org,
-    screen: "permissions",
-    id: rule,
-  });
+  // Not held: the editor starts with the text it is given, and a save
+  // over a text read earlier would undo a version saved since.
+  const read = useRead(load);
   const check = useCheck(screen);
   const ask = useAsk(screen, rule);
   const saving = useSaving(async (draft) => {
@@ -234,7 +231,7 @@ export function Permissions({ core, org }: { core: RulesCore; org: string }) {
   const [at, go] = useState<At>({ screen: "list" });
   return (
     <PermissionsProvider env={env}>
-      <div className="mx-auto flex w-full flex-col p-6">
+      <div data-wide className="flex w-full flex-col">
         <Screens core={core} port={port} org={org} go={go} at={at} />
       </div>
     </PermissionsProvider>

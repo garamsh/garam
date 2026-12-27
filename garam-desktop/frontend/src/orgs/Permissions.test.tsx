@@ -167,4 +167,63 @@ describe("a rule of the permissions screen", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Create rule" })).toBeNull();
   });
+
+  test("says an action it has no word for by its name", async () => {
+    const names = await stubAdministration.ruleNames("acme");
+    render(
+      drawn({
+        ...answering,
+        checkRule: async () => ({
+          status: "ok",
+          problems: [],
+          choices: { who: [], actions: [], where: [], when: [] },
+          text: "permit;",
+        }),
+        ruleNames: async () => ({
+          ...names,
+          catalogue: [{ name: "future.thing", principals: [], resources: [] }],
+        }),
+      }),
+    );
+    fireEvent.click(await screen.findByText(rule.name));
+
+    expect((await screen.findAllByText("future.thing")).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  test("edits the text just read, not the one held from before", async () => {
+    const saveRuleVersion = vi.fn(async () => {});
+    let text = "before;";
+    render(
+      drawn({
+        ...answering,
+        saveRuleVersion,
+        rule: async (org, id) => {
+          const read = await stubAdministration.rule(org, id);
+          const [first] = read.versions!;
+          return {
+            ...read,
+            versions: [{ ...first, body: { ...first.body, text } }],
+          };
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByText(rule.name));
+    const edit = await screen.findByRole("button", { name: "Edit" });
+
+    // Someone else saves, after the rule's page read it.
+    text = "since;";
+    fireEvent.click(edit);
+    fireEvent.click(await screen.findByRole("button", { name: "Save as v2" }));
+
+    await vi.waitFor(() =>
+      expect(saveRuleVersion).toHaveBeenCalledWith(
+        "acme",
+        "r1",
+        "permit",
+        "since;",
+      ),
+    );
+  });
 });

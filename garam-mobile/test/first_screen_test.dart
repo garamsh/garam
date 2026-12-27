@@ -106,4 +106,23 @@ void main() {
     expect(find.text('만 14세 이상입니다'), findsNothing);
     expect(find.text(google), findsOneWidget);
   });
+
+  testWidgets('reading the terms is not leaving the app', (tester) async {
+    await open(tester, FakeSession(signedIn: false, unmade: '샘'));
+    await press(tester, find.text(google));
+    await tester.tapOnText(find.textRange.ofSubstring('이용약관'));
+
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('만 14세 이상입니다'), findsOneWidget);
+  });
 }

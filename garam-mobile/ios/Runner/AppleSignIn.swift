@@ -6,7 +6,7 @@ import UIKit
 final class AppleSignIn: NSObject {
   private var answer: FlutterResult?
 
-  static func register(with registrar: FlutterPluginRegistrar) {
+  static func register(with registrar: FlutterApplicationRegistrar) {
     let messenger = registrar.messenger()
     let handler = AppleSignIn()
     FlutterMethodChannel(name: "sh.garam.mobile/apple", binaryMessenger: messenger)

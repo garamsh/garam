@@ -4,7 +4,9 @@
 > limits, what is said of them, and the wait for room); superseded in
 > part by
 > [ADR-0471](./0471-a-wrapped-commands-connection-also-says-its-end-and-a-command-whose-wrapper-is-gone-is-ended-whole.md)
-> (decision 2: that the socket does one thing)
+> (decision 2: that the socket does one thing) and by
+> [ADR-0472](./0472-what-keeps-a-workspace-runs-outside-the-conversations-group-and-the-engine-joins-it.md)
+> (decisions 1 and 3: what starts and stays in the conversation's group)
 > Date: 2026-12-28
 
 ## Context

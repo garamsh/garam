@@ -22,6 +22,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/harnessproxy"
 	"github.com/garamsh/garam/bot/internal/loginrenewal"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 // Harness is the name Info answers: what a Bot's spec.agent.harness names.
@@ -293,6 +294,11 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 	runs, release := loginrenewal.After(ctx)
 	defer release()
 	cmd := exec.CommandContext(runs, s.cfg.Command, args...)
+	// The place that names a shell prefix has groups: the engine joins the
+	// conversation's, and this process stays out of it (garam ADR-0472).
+	if prefix := os.Getenv(shellPrefixVariable); prefix != "" {
+		guest.InConversation(cmd, prefix)
+	}
 	cmd.Dir = dir
 	cmd.Env = s.harnessEnv(task.Environment)
 	cmd.Stdin = strings.NewReader(prompt(task))

@@ -35,7 +35,7 @@ func TestEngine_PutsThePlacesProgramBeforeEveryShell(t *testing.T) {
 	self, err := os.Executable()
 	require.NoError(t, err)
 	log, program := filepath.Join(ran, "lines"), filepath.Join(files, "shell")
-	require.NoError(t, os.WriteFile(program, []byte("#!/bin/bash\nprintf '%s\\n' \"$1\" >> "+log+"\nexec -a "+guest.ShellPath+" "+self+" \"$1\"\n"), 0o700)) //nolint:gosec // the engine runs it
+	require.NoError(t, os.WriteFile(program, []byte("#!/bin/bash\n# More than one argument is a command joining the conversation's group.\n[ $# -gt 1 ] && exec \"$@\"\nprintf '%s\\n' \"$1\" >> "+log+"\nexec -a "+guest.ShellPath+" "+self+" \"$1\"\n"), 0o700)) //nolint:gosec // the engine runs it
 	t.Setenv("GARAM_BOT_SHELL_PREFIX", program)
 	marks := func(name string) string { return "echo " + name + " > " + filepath.Join(ran, name) }
 	// Each shell has its own name's version variable and not the other's.

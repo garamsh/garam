@@ -14,7 +14,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -635,49 +634,44 @@ func (e *Engines) SignIn(ctx context.Context, harness, account, method string, h
 	if method != v1alpha1.MethodBrowser {
 		return e.signIn(ctx, harness, account, method, hooks, nil)
 	}
+	// The browser is taken back from the user who asked alone.
+	owner, known := v1alpha1.Peer(ctx)
+	if !known {
+		return e.signIn(ctx, harness, account, "", hooks, nil)
+	}
 	address := e.Callback
 	if address == "" {
 		address = codexCallbackHost
 	}
-	back, err := listenCallback(address)
+	back, err := listenCallback(address, owner)
 	if err != nil {
 		// Something else holds the port.
 		return e.signIn(ctx, harness, account, "", hooks, nil)
 	}
-	// The browser run that is given up for the device sign-in ends without ending the sign-in.
-	var givenUp atomic.Bool
-	first := hooks
-	first.Ended = func(signedIn bool) error {
-		if givenUp.Load() {
-			return nil
-		}
-		return hooks.Ended(signedIn)
-	}
-	run, err := e.signIn(ctx, harness, account, "", first, back)
-	if err != nil {
-		return nil, err
-	}
-	if returnsTo(run.URL()) == codexRedirect {
+	run, err := e.signIn(ctx, harness, account, "", hooks, back)
+	switch {
+	case err == nil && comesBack(run.URL()):
 		return run, nil
+	case err == nil:
+		run.End()
+	case ctx.Err() != nil:
+		return nil, errors.Join(err, hooks.Ended(false))
 	}
-	givenUp.Store(true)
-	run.End()
 
 	return e.signIn(ctx, harness, account, "", hooks, nil)
 }
 
-// returnsTo is the address the sign-in page at address sends the browser back to.
-func returnsTo(address string) string {
+// comesBack says that the sign-in page at address is the provider's and sends the browser back to where
+// the daemon listens.
+func comesBack(address string) bool {
 	page, err := url.Parse(address)
-	if err != nil {
-		return ""
-	}
 
-	return page.Query().Get("redirect_uri")
+	return err == nil && page.Scheme == "https" && page.Host == codexPageHost && page.Query().Get("redirect_uri") == codexRedirect
 }
 
 // signIn runs one sign-in of the engine, returned to by way of back where that is not nil, which it
-// closes.
+// closes. A run returned to that way whose address does not come back there ends nothing: hooks.Ended
+// is not called for it, so that another sign-in can take its place.
 func (e *Engines) signIn(ctx context.Context, harness, account, method string, hooks daemon.LoginSignInHooks, back *callback) (daemon.LoginSignIn, error) {
 	closeBack := func() {
 		if back != nil {
@@ -687,6 +681,9 @@ func (e *Engines) signIn(ctx context.Context, harness, account, method string, h
 	in, codes, err := os.Pipe()
 	if err != nil {
 		closeBack()
+		if back != nil {
+			return nil, err
+		}
 		return nil, errors.Join(err, hooks.Ended(false))
 	}
 	run := &engineSignIn{codes: codes, seen: make(chan struct{}), left: make(chan struct{}), done: make(chan struct{})}
@@ -725,6 +722,10 @@ func (e *Engines) signIn(ctx context.Context, harness, account, method string, h
 		_, _ = in.Close(), codes.Close()
 		if err == nil && code != 0 {
 			err = fmt.Errorf("the sign-in ended with %d", code)
+		}
+		if back != nil && !comesBack(run.URL()) {
+			run.err = err
+			return
 		}
 		run.err, run.endErr = err, hooks.Ended(err == nil)
 	}()

@@ -10,8 +10,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,7 +33,7 @@ func anEngineBehind(t *testing.T, handler http.HandlerFunc) (address string, c *
 	}))
 	t.Cleanup(engine.Close)
 	address = freeAddress(t)
-	c, err := listenCallback(address)
+	c, err := listenCallback(address, os.Getuid())
 	require.NoError(t, err)
 	t.Cleanup(c.close)
 	c.reach(func(ctx context.Context) (net.Conn, error) {
@@ -146,13 +149,62 @@ func TestCallback_ListensNoMoreOnceClosed(t *testing.T) {
 
 func TestCallback_ListensOnTheLoopbackAlone(t *testing.T) {
 	for _, address := range []string{"0.0.0.0:0", ":0", "[::]:0", "192.0.2.1:0", "localhost:0"} {
-		c, err := listenCallback(address)
+		c, err := listenCallback(address, os.Getuid())
 		assert.Error(t, err, address)
 		assert.Nil(t, c, address)
 	}
 	_, err := netip.ParseAddrPort(codexCallbackHost)
 	require.NoError(t, err)
-	c, err := listenCallback("127.0.0.1:0")
+	c, err := listenCallback("127.0.0.1:0", os.Getuid())
 	require.NoError(t, err)
 	c.close()
+}
+
+func TestCallback_TakesTheCallOfTheUserWhoStartedTheSignInAlone(t *testing.T) {
+	const target = codexCallbackPath + "?code=c&state=s"
+	for name, spoil := range map[string]func(t *testing.T, c *callback){
+		"another user's": func(_ *testing.T, c *callback) { c.owner++ },
+		"one the table does not list": func(t *testing.T, c *callback) {
+			c.table = filepath.Join(t.TempDir(), "tcp")
+			require.NoError(t, os.WriteFile(c.table, []byte("  sl  local_address rem_address   st\n"), 0o600))
+		},
+		"where there is no table": func(t *testing.T, c *callback) { c.table = filepath.Join(t.TempDir(), "none") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			address, c, asked := anEngineBehind(t, func(http.ResponseWriter, *http.Request) {})
+			spoil(t, c)
+
+			res, _ := call(t, http.MethodGet, address, codexCallbackHost, target)
+
+			assert.Equal(t, http.StatusForbidden, res.StatusCode)
+			assert.Empty(t, asked())
+		})
+	}
+	t.Run("the user's own", func(t *testing.T) {
+		address, _, asked := anEngineBehind(t, func(http.ResponseWriter, *http.Request) {})
+
+		res, _ := call(t, http.MethodGet, address, codexCallbackHost, target)
+
+		assert.Equal(t, http.StatusOK, res.StatusCode)
+		assert.Len(t, asked(), 1)
+	})
+}
+
+func TestCallback_ClosesAtOnceOnConnectionsThatAskedNothing(t *testing.T) {
+	address, c, _ := anEngineBehind(t, func(http.ResponseWriter, *http.Request) {})
+	silent, err := net.Dial("tcp", address)
+	require.NoError(t, err)
+	defer silent.Close()
+	half, err := net.Dial("tcp", address)
+	require.NoError(t, err)
+	defer half.Close()
+	_, err = io.WriteString(half, "GET /auth/")
+	require.NoError(t, err)
+	// Both are the server's before it is closed.
+	call(t, http.MethodGet, address, codexCallbackHost, "/")
+
+	started := time.Now()
+	c.close()
+
+	assert.Less(t, time.Since(started), 2*time.Second)
 }

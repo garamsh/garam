@@ -15,6 +15,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
@@ -75,13 +76,13 @@ const codexReturn = "http://127.0.0.1:1455/auth/callback"
 
 // browserSignIn is a daemon's engines on a scripted codex whose page sends the browser to redirect,
 // the address they listen at, and what each sign-in ended with.
-func browserSignIn(t *testing.T, redirect string) (*loginrun.Engines, string, daemon.LoginSignInHooks, *[]bool) {
+func browserSignIn(t *testing.T, redirect string, edits ...string) (*loginrun.Engines, string, daemon.LoginSignInHooks, *[]bool) {
 	t.Helper()
 	if _, err := os.Stat("/usr/bin/python3"); err != nil {
 		t.Skip("the scripted engine needs /usr/bin/python3")
 	}
 	program := filepath.Join(t.TempDir(), "codex")
-	require.NoError(t, os.WriteFile(program, []byte(strings.Replace(codexScript, "REDIRECT", redirect, 1)), 0o700)) //nolint:gosec // the engine is run
+	require.NoError(t, os.WriteFile(program, []byte(strings.NewReplacer(append(edits, "REDIRECT", redirect)...).Replace(codexScript)), 0o700)) //nolint:gosec // the engine is run
 	p := hostworkspace.NewScriptedEnginePlace(t, program)
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -97,6 +98,21 @@ func browserSignIn(t *testing.T, redirect string) (*loginrun.Engines, string, da
 }
 
 // back is the person's browser coming back from the provider.
+// asTheUser is the context of a request the person who runs the test made over the daemon's socket.
+func asTheUser(t *testing.T) context.Context {
+	t.Helper()
+	pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM, 0)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = unix.Close(pair[1]) })
+	file := os.NewFile(uintptr(pair[0]), "caller")
+	defer file.Close()
+	conn, err := net.FileConn(file)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+
+	return v1alpha1.ConnContext(t.Context(), conn)
+}
+
 func back(t *testing.T, address, state string) (int, string) {
 	t.Helper()
 	r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+address+"/auth/callback?code=c&state="+state, nil)
@@ -122,7 +138,7 @@ func signsIn(t *testing.T, run daemon.LoginSignIn) daemon.LoginDeviceSignIn {
 
 func TestEngines_CodexIsSignedInByTheBrowserComingBackToThisPC(t *testing.T) {
 	engines, address, with, ended := browserSignIn(t, codexReturn)
-	run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, v1alpha1.MethodBrowser, with)
+	run, err := engines.SignIn(asTheUser(t), "codex", hostworkspace.DefaultAccount, v1alpha1.MethodBrowser, with)
 	require.NoError(t, err)
 	t.Cleanup(run.End)
 	device := signsIn(t, run)
@@ -142,7 +158,7 @@ func TestEngines_CodexIsSignedInByTheBrowserComingBackToThisPC(t *testing.T) {
 
 func TestEngines_CodexsBrowserSignInListensOnlyWhileItRuns(t *testing.T) {
 	engines, address, with, ended := browserSignIn(t, codexReturn)
-	run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, v1alpha1.MethodBrowser, with)
+	run, err := engines.SignIn(asTheUser(t), "codex", hostworkspace.DefaultAccount, v1alpha1.MethodBrowser, with)
 	require.NoError(t, err)
 	conn, err := net.Dial("tcp", address)
 	require.NoError(t, err)
@@ -154,26 +170,37 @@ func TestEngines_CodexsBrowserSignInListensOnlyWhileItRuns(t *testing.T) {
 }
 
 func TestEngines_CodexShowsACodeWhereTheBrowserCannotComeBack(t *testing.T) {
-	for name, taken := range map[string]bool{"another program holds the port": true, "the engine names another address": false} {
+	for name, tt := range map[string]struct {
+		redirect string
+		edits    []string
+		taken    bool
+		nobody   bool
+	}{
+		"another program holds the port":    {redirect: codexReturn, taken: true},
+		"the engine names another address":  {redirect: "http://127.0.0.1:1457/auth/callback"},
+		"the engine's page is elsewhere":    {redirect: codexReturn, edits: []string{"https://auth.openai.com/oauth", "https://auth.example/oauth"}},
+		"the engine ends with no address":   {redirect: codexReturn, edits: []string{"server = http.server.HTTPServer", "sys.exit(1)\nserver = http.server.HTTPServer"}},
+		"nobody is known to have asked for": {redirect: codexReturn, nobody: true},
+	} {
 		t.Run(name, func(t *testing.T) {
-			redirect := "http://127.0.0.1:1457/auth/callback"
-			if taken {
-				redirect = codexReturn
-			}
-			engines, address, with, ended := browserSignIn(t, redirect)
-			if taken {
+			engines, address, with, ended := browserSignIn(t, tt.redirect, tt.edits...)
+			if tt.taken {
 				held, err := net.Listen("tcp4", address)
 				require.NoError(t, err)
 				defer held.Close()
 			}
-			run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, v1alpha1.MethodBrowser, with)
+			ctx := asTheUser(t)
+			if tt.nobody {
+				ctx = t.Context()
+			}
+			run, err := engines.SignIn(ctx, "codex", hostworkspace.DefaultAccount, v1alpha1.MethodBrowser, with)
 			require.NoError(t, err)
 			t.Cleanup(run.End)
 			device := signsIn(t, run)
-			assert.Equal(t, "ABCD-1234", device.UserCode())
+			require.Equal(t, "ABCD-1234", device.UserCode())
 			require.NoError(t, device.Wait(func() {}))
 			assert.Equal(t, []bool{true}, *ended, "the sign-in ends once, however it was made")
-			if !taken {
+			if !tt.taken {
 				_, err = net.Dial("tcp", address)
 				assert.Error(t, err)
 			}

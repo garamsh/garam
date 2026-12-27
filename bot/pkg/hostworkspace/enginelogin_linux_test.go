@@ -441,7 +441,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 		address := l.Addr().String()
 		engines := &loginrun.Engines{Provider: p.Provider, Callback: address}
 		with := hooks
-		run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, daemonv1.MethodBrowser, with)
+		run, err := engines.SignIn(asTheUser(t), "codex", hostworkspace.DefaultAccount, daemonv1.MethodBrowser, with)
 		require.NoError(t, err)
 		device := signsIn(t, run)
 		require.Empty(t, device.UserCode(), "the engine names the address the daemon listens at")

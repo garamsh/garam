@@ -113,7 +113,7 @@ importers:
         version: 5.9.3
       vite:
         specifier: 8.3.7
-        version: 8.3.7(@types/node@24.13.3)(jiti@2.7.0)
+        version: 8.3.7(@types/node@24.13.3)(esbuild@0.25.12)(jiti@2.7.0)
       vitest:
         specifier: 4.1.12
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(jsdom@30.0.1)(msw@2.15.0(@types/node@24.13.3)(typescript@5.9.3))(vite@8.3.7(@types/node@24.13.3)(jiti@2.7.0))
@@ -242,12 +242,18 @@ importers:
       '@types/node':
         specifier: 24.13.3
         version: 24.13.3
+      esbuild:
+        specifier: 0.25.12
+        version: 0.25.12
       eslint:
         specifier: 9.39.5
         version: 9.39.5(jiti@2.7.0)
       eslint-config-next:
         specifier: 16.5.3
         version: 16.5.3(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
+      playwright-core:
+        specifier: 1.62.1
+        version: 1.62.1
       prettier:
         specifier: 3.9.6
         version: 3.9.6
@@ -8098,7 +8104,7 @@ snapshots:
       '@tailwindcss/node': 4.3.3
       '@tailwindcss/oxide': 4.3.3
       tailwindcss: 4.3.3
-      vite: 8.3.7(@types/node@24.13.3)(jiti@2.7.0)
+      vite: 8.3.7(@types/node@24.13.3)(esbuild@0.25.12)(jiti@2.7.0)
 
   '@testing-library/dom@10.4.2':
     dependencies:
@@ -8539,7 +8545,7 @@ snapshots:
   '@vitejs/plugin-react@6.0.5(babel-plugin-react-compiler@1.0.0)(vite@8.3.7(@types/node@24.13.3)(jiti@2.7.0))':
     dependencies:
       '@rolldown/pluginutils': 1.0.1
-      vite: 8.3.7(@types/node@24.13.3)(jiti@2.7.0)
+      vite: 8.3.7(@types/node@24.13.3)(esbuild@0.25.12)(jiti@2.7.0)
     optionalDependencies:
       babel-plugin-react-compiler: 1.0.0
 
@@ -8559,7 +8565,7 @@ snapshots:
       magic-string: 0.30.21
     optionalDependencies:
       msw: 2.15.0(@types/node@24.13.3)(typescript@5.9.3)
-      vite: 8.3.7(@types/node@24.13.3)(jiti@2.7.0)
+      vite: 8.3.7(@types/node@24.13.3)(esbuild@0.25.12)(jiti@2.7.0)
 
   '@vitest/pretty-format@4.1.12':
     dependencies:
@@ -11856,7 +11862,7 @@ snapshots:
 
   validate-npm-package-name@7.0.2: {}
 
-  vite@8.3.7(@types/node@24.13.3)(jiti@2.7.0):
+  vite@8.3.7(@types/node@24.13.3)(esbuild@0.25.12)(jiti@2.7.0):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -11865,6 +11871,7 @@ snapshots:
       tinyglobby: 0.2.17
     optionalDependencies:
       '@types/node': 24.13.3
+      esbuild: 0.25.12
       fsevents: 2.3.3
       jiti: 2.7.0
 
@@ -11888,7 +11895,7 @@ snapshots:
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.2.0
-      vite: 8.3.7(@types/node@24.13.3)(jiti@2.7.0)
+      vite: 8.3.7(@types/node@24.13.3)(esbuild@0.25.12)(jiti@2.7.0)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
@@ -11917,7 +11924,7 @@ snapshots:
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.2.0
-      vite: 8.3.7(@types/node@24.13.3)(jiti@2.7.0)
+      vite: 8.3.7(@types/node@24.13.3)(esbuild@0.25.12)(jiti@2.7.0)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@opentelemetry/api': 1.9.1

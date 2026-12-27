@@ -20,12 +20,15 @@
     "lint": "eslint",
     "format": "prettier . --check",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:browsers": "node --test browser/keys.mjs"
   },
   "devDependencies": {
     "@types/node": "24.13.3",
+    "esbuild": "0.25.12",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
+    "playwright-core": "1.62.1",
     "prettier": "3.9.6",
     "typescript": "5.9.3",
     "vitest": "4.1.12"

@@ -157,7 +157,7 @@ for path in .github/workflows/x.yml app/build.mk api/openapi.yaml specs/x/schema
 	app/packaging/a lib/versions/a.go app/internal/update/a.go app/internal/store/a.go \
 	app/internal/migrate/a.go app/internal/Login/a.go web/src/session.ts app/token.go \
 	app/internal/seal/a.go app/internal/permission/a.go web/src/Approve.tsx \
-	lib/remote/a.go garam-desktop/internal/remote/a.go garam-desktop/internal/app/remote_hub.go \
+	lib/remote/a.go lib/remote-ts/browser/a.mjs garam-desktop/internal/remote/a.go garam-desktop/internal/app/remote_hub.go \
 	app/internal/sandbox/a.go app/internal/egress/a.go app/internal/capability/a.go \
 	app/internal/adapter/a.go bot/operator/internal/a.go; do
 	cases=$((cases + 1))

@@ -5,7 +5,15 @@
 
 SEALED := $(CURDIR)/build/sealed.json
 
-.PHONY: ci install format lint test
+.PHONY: ci install format lint test check-browsers
+
+# The engines of BROWSERS, which check-browsers downloads and runs in.
+# CI adds --with-deps to install what they need of the system.
+BROWSERS ?= chromium firefox webkit
+BROWSER_INSTALL_FLAGS ?=
+comma := ,
+empty :=
+space := $(empty) $(empty)
 
 ci: install format lint test
 
@@ -33,3 +41,9 @@ test:
 	cd ../remote && go test -count=1 -v . \
 		-run '^TestOpen_WhatAnotherImplementationSealed$$' -sealed=$(SEALED) \
 		| tee /dev/stderr | grep '^--- PASS: ' >/dev/null
+
+# A slow check, no part of `ci`: it downloads browsers and asks whether
+# each keeps the keys of a device (browser/keys.mjs).
+check-browsers: install
+	pnpm exec playwright-core install $(BROWSER_INSTALL_FLAGS) $(BROWSERS)
+	BROWSERS='$(subst $(space),$(comma),$(strip $(BROWSERS)))' pnpm check:browsers

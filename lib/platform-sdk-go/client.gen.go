@@ -14568,7 +14568,9 @@ type ClientInterface interface {
 	//
 	// garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
 	//
-	// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower. A full box is 409 `remote.box_full`: 200 of the class `kept` for a host, and 32 MiB for an account.
+	// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+	//
+	// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
 	//
 	// The answer says that garam has it, and never that the recipient does.
 	//
@@ -14581,7 +14583,9 @@ type ClientInterface interface {
 	//
 	// garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
 	//
-	// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower. A full box is 409 `remote.box_full`: 200 of the class `kept` for a host, and 32 MiB for an account.
+	// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+	//
+	// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
 	//
 	// The answer says that garam has it, and never that the recipient does.
 	//
@@ -21639,7 +21643,9 @@ func (c *Client) TookMyRemoteEnvelopes(ctx context.Context, remoteDeviceIdPath R
 //
 // garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
 //
-// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower. A full box is 409 `remote.box_full`: 200 of the class `kept` for a host, and 32 MiB for an account.
+// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+//
+// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
 //
 // The answer says that garam has it, and never that the recipient does.
 //
@@ -21662,7 +21668,9 @@ func (c *Client) SendMyRemoteEnvelopeWithBody(ctx context.Context, contentType s
 //
 // garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
 //
-// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower. A full box is 409 `remote.box_full`: 200 of the class `kept` for a host, and 32 MiB for an account.
+// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+//
+// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
 //
 // The answer says that garam has it, and never that the recipient does.
 //
@@ -57802,7 +57810,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
 	//
-	// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower. A full box is 409 `remote.box_full`: 200 of the class `kept` for a host, and 32 MiB for an account.
+	// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+	//
+	// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
 	//
 	// The answer says that garam has it, and never that the recipient does.
 	//
@@ -57815,7 +57825,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
 	//
-	// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower. A full box is 409 `remote.box_full`: 200 of the class `kept` for a host, and 32 MiB for an account.
+	// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+	//
+	// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
 	//
 	// The answer says that garam has it, and never that the recipient does.
 	//
@@ -99756,7 +99768,9 @@ func (c *ClientWithResponses) TookMyRemoteEnvelopesWithResponse(ctx context.Cont
 //
 // garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
 //
-// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower. A full box is 409 `remote.box_full`: 200 of the class `kept` for a host, and 32 MiB for an account.
+// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+//
+// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
 //
 // The answer says that garam has it, and never that the recipient does.
 //
@@ -99775,7 +99789,9 @@ func (c *ClientWithResponses) SendMyRemoteEnvelopeWithBodyWithResponse(ctx conte
 //
 // garam reads the head, checks its form, its size, that both devices are listed, its times and its signature, and takes it only from the session that claimed the sender. It keeps no part of a refused one and logs none of either.
 //
-// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower. A full box is 409 `remote.box_full`: 200 of the class `kept` for a host, and 32 MiB for an account.
+// One with the sender, recipient, class and number of one that waits takes its place. Of the class `latest` a higher number takes the place of any lower.
+//
+// A full box is 409 `remote.box_full`. Each of these is counted apart: of the class `kept`, 200 for each host and 32 MiB for the account; of `kept` for a viewer, 1,000 for each device and 32 MiB for the account; of `live`, 256 for each pair of a sender and a recipient and 32 MiB for the account. A device whose role is `both` is a host here, and a head whose ciphertext was deleted is not counted. The sender keeps a refused `kept` one and sends it again later, and drops a `live` one.
 //
 // The answer says that garam has it, and never that the recipient does.
 //

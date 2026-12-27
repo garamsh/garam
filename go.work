@@ -15,6 +15,7 @@ use (
 	./lib/grn
 	./lib/platform-sdk-go
 	./lib/pluginregistry
+	./lib/remote
 	./lib/session
 	./lib/skilltext
 	./lib/tracing

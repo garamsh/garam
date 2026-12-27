@@ -148,6 +148,7 @@ updates:
       - "/lib/grn"
       - "/lib/pluginregistry"
       - "/lib/platform-sdk-go"
+      - "/lib/remote"
       - "/lib/session"
       - "/lib/skilltext"
       - "/lib/tracing"

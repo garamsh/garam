@@ -4,6 +4,7 @@ import type { Word } from "./messages.en";
 import type {
   AccountsAnswer,
   CloudAccount,
+  Engine,
   EngineAccount,
   LoginSession,
 } from "./place";
@@ -217,3 +218,10 @@ export const AccountsContext = createContext<Accounts>({
 });
 
 export const useAccounts = () => useContext(AccountsContext);
+
+// An engine the catalog names no host for is one no bot is made on yet:
+// a bot given no sites could reach no model on it (garam#2635). null is
+// an engine the catalog lacks, of which nothing is known.
+export function unready(engine: Engine): boolean {
+  return engine.hosts?.length === 0;
+}

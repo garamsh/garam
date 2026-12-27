@@ -341,6 +341,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
     "이 PC의 {engine}은(는) garam의 봇이 쓸 수 있는 자리에 없습니다.",
   "engine.unusable": "봇이 쓸 수 없음",
   "engine.notSignedIn": "로그인되지 않음",
+  "engine.preparing": "준비 중입니다.",
   "engine.unreadable": "엔진을 읽지 못했습니다: {reason}",
   "engine.changeFailed": "엔진을 변경하지 못했습니다: {reason}",
   "engine.label": "엔진",

@@ -744,9 +744,29 @@ func (s *service) allowed(ctx context.Context, h *heard, messages int) (int, err
 		messages = min(messages, most-given)
 	}
 	if messages <= 0 {
+		if err := s.limited(ctx, h); err != nil {
+			s.log.WarnContext(ctx, "the phones were not told of a browser's limit", "err", err)
+		}
 		return 0, errLimit
 	}
 	return messages, nil
+}
+
+// limited tells the person on their phones that a browser asked for more
+// messages than it may have, once in any hour (Section 10.7).
+func (s *service) limited(ctx context.Context, h *heard) error {
+	browser := h.from.ID()
+	peer, err := s.repository.Peer(ctx, h.d.Folder, browser)
+	if err != nil {
+		return err
+	}
+	if (time.Duration(h.took.Now-peer.LimitedAt) * time.Millisecond).Abs() < time.Hour {
+		return nil
+	}
+	if err := s.tellPhones(ctx, h.d, format.NewsData{About: "browser", Device: &browser, At: h.took.Now}); err != nil {
+		return err
+	}
+	return s.repository.Limited(ctx, h.d.Folder, browser, h.took.Now)
 }
 
 func (s *service) gave(ctx context.Context, h *heard, messages int) error {

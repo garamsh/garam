@@ -341,24 +341,42 @@ The app around them is [desktop-app.md](./desktop-app.md).
     list, and judged once garam said that all that waited was given. It
     is given 500 messages in any hour and 2,000 in any 24, and not after
     30 days without its page. Nothing but what it is to delete is sealed
-    to it 5 minutes after it last asked.
+    to it 5 minutes after it last asked. Where it asks past a limit the
+    phones are given `news` of it and woken, once in any hour, and the
+    status of remote use says when a limit was last met and which browser
+    this PC released.
   - **A choice is answered on another device as on this PC's screen,**
     once and only as it was shown: the device names the digest of what
     it was given, and the first answer stands. `internal/ask/` keeps
     which device answered, and the press, so that an answer that comes
     again after a crash is told from a second one. The turn that goes on
     bears `message.MarkAway`, also where a press on the PC starts it and
-    it is told of the other device's answer. Only a `choose` or a
-    `contact` card that the device was given whole has buttons there,
-    and a task's question and every other kind are answered on the PC.
+    it is told of the other device's answer. A card has buttons there
+    where the device was given the whole of it, and a task's question, a
+    skill and a connector are answered on the PC.
     - An answer waits for all that the PC was not given yet, and for
       each number of that device before its own. Until then garam keeps
       it, so nothing is done of one whose connection ended.
     - A card is told of only where the message whose turn asked it is,
       and where no bot that it offers by name stays on this PC.
+  - **A held send is let go or refused from another device for the
+    moment, once.** The device opens the card and is given the whole of
+    what would be sent and a value of the PC's, which is in memory
+    alone, is of that card and that device and ends after 2 minutes. It
+    is spent as it comes back, before anything is checked. The approval
+    is checked over what this PC has of the card, and what is let go
+    bears `message.MarkAway`: the message, or the page that a task or a
+    comment is written to and the wake by it.
+    - A send whose text does not fit one word, or has what is covered as
+      a secret, is answered on the PC, and so is every one by a device
+      without an approval key. The space it goes to is said only where
+      each recipient is a bot the device knows.
+    - 20 approvals of a browser are taken in any 24 hours, counted in
+      `hub.db` before the send is done. Each send that a browser let go
+      is told on the PC and, by `news`, on the phones.
   - **Served so far:** the lists, a chat, one message, the owner's words,
-    what they read and an answer to a choice. A letter, taking words
-    back, the steps of a work, stopping one and approving a send are
+    what they read, an answer to a choice and the approval of a send. A
+    letter, taking words back, the steps of a work and stopping one are
     answered as unavailable.
   - A test holds that the package reaches none of those that hold a
     login ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)

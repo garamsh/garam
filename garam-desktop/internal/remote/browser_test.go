@@ -1,6 +1,7 @@
 package remote_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -150,5 +151,88 @@ func TestServeWeb_IsOfOneDevice(t *testing.T) {
 		require.NoError(t, a.ServeWeb(t.Context(), true))
 		require.NoError(t, a.Forget(t.Context()))
 		assert.False(t, a.status(t).Web)
+	})
+}
+
+func TestBrowser_ThePhonesAreToldWhereItMetALimit(t *testing.T) {
+	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		require.NoError(t, a.ServeWeb(t.Context(), true))
+		phone := view(t, g, a, format.KindPhone)
+		for i := range 50 {
+			a.hub.say("mira", fmt.Sprint("M", i), "x", false)
+		}
+		_, chat := v.of("Mira")
+		asks := func() format.Word {
+			answers := v.asks(format.SayChatGet, format.ChatGetData{Chat: chat, Limit: 50})
+			require.Len(t, answers, 1)
+			return answers[0]
+		}
+		news := func() []format.NewsData {
+			var all []format.NewsData
+			for _, w := range phone.hears() {
+				if w.Name == format.SayNews {
+					all = append(all, read[format.NewsData](t, w))
+				}
+			}
+			return all
+		}
+		met := func() time.Time {
+			for range 20 {
+				if asks().Name == format.SayRefused {
+					return time.Now()
+				}
+			}
+			t.Fatal("no limit was met")
+			return time.Time{}
+		}
+		listed := func() remote.Listed {
+			for _, one := range a.status(t).Devices {
+				if one.ID == v.ID() {
+					return one
+				}
+			}
+			t.Fatal("the browser is not listed")
+			return remote.Listed{}
+		}
+		assert.Empty(t, news())
+		assert.Zero(t, listed().LimitedAt)
+
+		first := met()
+		told := news()
+		require.Len(t, told, 1)
+		assert.Equal(t, 1, count(t, a, "SELECT count(DISTINCT device) FROM remote_outbox WHERE name = 'news'"), "for the phone alone")
+		browser := v.ID()
+		assert.Equal(t, format.NewsData{About: "browser", Device: &browser, At: first.UnixMilli()}, told[0])
+		assert.Equal(t, []format.Hash{phone.ID()}, g.woke(), "the phone alone, and once")
+		assert.Equal(t, first.UnixMilli(), listed().LimitedAt.UnixMilli())
+
+		later(59 * time.Minute)
+		assert.Equal(t, format.SayRefused, asks().Name)
+		assert.Empty(t, news(), "once in any hour")
+
+		later(time.Hour + time.Minute)
+		met()
+		assert.Len(t, news(), 1)
+	})
+}
+
+func TestBrowser_IsListedAsReleasedAfter30DaysWithoutUse(t *testing.T) {
+	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		released := func() (of []bool) {
+			for _, one := range a.status(t).Devices {
+				of = append(of, one.Released)
+			}
+			return of
+		}
+		later(30*day - time.Minute)
+		a.restart()
+		assert.Equal(t, []bool{false, false}, released())
+		a.ahead.Store(int64(2 * day))
+		a.restart()
+		assert.Equal(t, []bool{false, false}, released(), "a clock that is wrong releases none")
+		a.ahead.Store(0)
+		later(time.Minute)
+		a.restart()
+		assert.Equal(t, []bool{false, true}, released())
 	})
 }

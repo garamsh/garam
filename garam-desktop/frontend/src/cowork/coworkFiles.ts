@@ -9,7 +9,7 @@ import {
   CoworkPageService,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type { CoworkUpload } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
-import { refused } from "./coworkPort";
+import { refused } from "./coworkRefusal";
 
 // The shared screens' door to a space's files (ADR-0387 decision 5),
 // over the core: its bound calls, and the addresses of its own port for

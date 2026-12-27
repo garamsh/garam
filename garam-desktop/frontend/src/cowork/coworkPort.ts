@@ -12,174 +12,35 @@ import {
 } from "@garam/design/cowork/editor/markdown";
 import type {
   Block,
-  Kind,
   Page,
-  PropDef,
   Role,
-  Span,
-  Value,
   Version,
-  ViewSort,
-  ViewType,
 } from "@garam/design/cowork/port/model";
 import type { CoworkPort, Named } from "@garam/design/cowork/port/port";
 
-import {
-  type CoworkSpace,
-  ShareRole,
-  type Sheet,
-  type StoredPage,
-  type PageSharing,
+import type {
+  CoworkSpace,
+  Sheet,
+  StoredPage,
+  PageSharing,
 } from "../core/coworkCore";
-import { answeredInTime } from "../core/tasks";
+import { keptChoices, type ViewChoice } from "./coworkChoices";
+import { openLive } from "./coworkLive";
+import {
+  isSpan,
+  pageOf,
+  sortKey,
+  span,
+  toWire,
+  valuesOf,
+  withoutFiles,
+  withoutTasks,
+} from "./coworkModel";
+import { call, gone } from "./coworkRefusal";
+import { pageShares } from "./coworkShares";
 
 // The shared screens' one door to a space's pages (ADR-0370), over the
 // core's bindings.
-
-const KINDS: readonly string[] = [
-  "text",
-  "number",
-  "checkbox",
-  "date",
-  "person",
-  "people",
-  "status",
-  "select",
-  "relation",
-];
-
-// The person's choices of how a page shows the pages inside, kept on
-// this PC. A sheet has no list layout, so a list the person makes the
-// page open with is kept here.
-export interface ViewChoice {
-  view?: "list";
-  group?: string;
-  dateProp?: string;
-  columns?: string[];
-}
-
-const two = (n: number) => String(n).padStart(2, "0");
-
-// A time as the core writes it, RFC 3339, in this PC's clock.
-const toLocal = (at: string) => {
-  if (!at.includes("T")) return at;
-  const d = new Date(at);
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
-};
-const toWire = (at: string) =>
-  at.includes("T") ? new Date(at).toISOString() : at;
-
-const isSpan = (v: unknown): v is Span =>
-  typeof v === "object" && v !== null && "start" in v;
-
-const span = (v: Span, time: (at: string) => string): Span => ({
-  start: time(v.start),
-  ...(v.end && { end: time(v.end) }),
-});
-
-export const propDefs = (
-  sheet: Sheet | undefined,
-  list: "properties" | "ownProperties" = "properties",
-): PropDef[] =>
-  (sheet?.[list] ?? []).map((d) => ({
-    id: d.id,
-    name: d.name,
-    kind: KINDS.includes(d.kind) ? (d.kind as Kind) : "unknown",
-    ...(d.options && {
-      options: d.options.map((o) => ({ id: o.id, name: o.name })),
-    }),
-  }));
-
-// The built-in properties the pages of a collection are listed by
-// (ADR-0363): no sheet defines them, and their names are the app's.
-export const BUILTINS = [
-  { id: "status", kind: "status", name: "cowork.prop.status" },
-  { id: "assignee", kind: "person", name: "cowork.prop.assignee" },
-  { id: "due", kind: "date", name: "cowork.prop.due" },
-] as const;
-
-export const isBuiltin = (id: string) => BUILTINS.some((b) => b.id === id);
-
-// The view a sheet says the page opens with. Every page is answered with
-// a sheet, a table first where nobody wrote one, so that one says
-// nothing.
-const opensWith = (sheet: Sheet | undefined) => {
-  const first = sheet?.views?.[0];
-  if (!first || (first.id === "table" && !sheet?.properties?.length))
-    return undefined;
-  return first.layout as string as ViewType;
-};
-
-// The numbers a refused file is worded with.
-const SAID = ["limit", "left", "returning", "returnsAt", "retryAfter"] as const;
-
-// Gives an error the HTTP status and the code the screens tell a refusal
-// by, which the core puts in its cause, and the numbers it says.
-export const refused = (error: unknown): never => {
-  if (error instanceof Error) {
-    const { status, code, params } = (error.cause ?? {}) as {
-      status?: unknown;
-      code?: unknown;
-      params?: Record<string, string>;
-    };
-    if (typeof status === "number") Object.assign(error, { status });
-    if (typeof code === "string") Object.assign(error, { code });
-    for (const name of SAID)
-      if (params?.[name] !== undefined)
-        Object.assign(error, { [name]: Number(params[name]) });
-  }
-  throw error;
-};
-const call = <T>(work: Promise<T>) => work.catch(refused);
-
-const valuesOf = (stored: StoredPage): Record<string, Value> =>
-  Object.fromEntries(
-    Object.entries(stored.properties ?? {}).map(([id, v]) => [
-      id,
-      isSpan(v) ? span(v, toLocal) : (v as Value),
-    ]),
-  );
-
-// A page with an assignee is a task (ADR-0377), which the tree and the
-// search for a page leave out.
-export const isTask = (page: Pick<Page, "values">) => !!page.values.assignee;
-
-// How often an organization's open page is asked for new comments.
-export const COMMENTS_POLL = 15_000;
-
-// The pages that are neither a task nor under one.
-export const withoutTasks = (pages: Page[]) => {
-  const under = new Map(pages.map((page) => [page.id, page]));
-  const ofTask = (page: Page | undefined): boolean =>
-    !!page && (isTask(page) || ofTask(under.get(page.parent ?? "")));
-  return pages.filter((page) => !ofTask(page));
-};
-
-// The pages that are neither a file under a page nor under one
-// (ADR-0388 decision 4). A file at the top stays.
-export const withoutFiles = (pages: Page[]) => {
-  const under = new Map(pages.map((page) => [page.id, page]));
-  const inFile = (page: Page | undefined): boolean =>
-    !!page &&
-    ((!!page.file && !!page.parent) || inFile(under.get(page.parent ?? "")));
-  return pages.filter((page) => !inFile(page));
-};
-
-// The facts of a page a list sorts by, as the core names them.
-const SORTS = {
-  title: "title",
-  changed: ".changed",
-  type: ".type",
-  size: ".size",
-} as const;
-
-const sortKey = (sort: ViewSort | undefined) =>
-  sort && sort.by !== "order"
-    ? {
-        property: SORTS[sort.by],
-        direction: sort.desc ? ("descending" as const) : ("ascending" as const),
-      }
-    : undefined;
 
 export interface Port extends CoworkPort {
   // An organization's templates, a page from one, and one made of a
@@ -236,27 +97,10 @@ export function coworkPort(
         ).skills
       : p.title;
   const held = new Map<string, StoredPage>();
-  const earlier = new Set<string>();
-  const answered = new Map<string, PageSharing>();
   // The lines of each body read or written, with the text they are of.
   const bodies = new Map<string, { text: string; blocks: Block[] }>();
   const moments = new Map<string, Map<number, number>>();
-  const key = (id: string) =>
-    `garam-desktop:cowork-view:${account}:${space}:${id}`;
-  const sortAt = (id: string) =>
-    `garam-desktop:cowork-sort:${account}:${space}:${id}`;
-  const layoutAt = (id: string) =>
-    `garam-desktop:cowork-layout:${account}:${space}:${id}`;
-  const wideAt = (id: string) =>
-    `garam-desktop:cowork-wide:${account}:${space}:${id}`;
-
-  const chosen = (id: string): ViewChoice => {
-    try {
-      return JSON.parse(window.localStorage.getItem(key(id)) ?? "{}");
-    } catch {
-      return {};
-    }
-  };
+  const kept = keptChoices(account, space);
 
   // The lines a body makes, each keeping the ID it had in `held`, or in
   // the body read before.
@@ -280,47 +124,12 @@ export function coworkPort(
       stored.kind === "page" && stored.body != null
         ? read(stored.id, stored.body, stored.editor)
         : bodies.get(stored.id)?.blocks;
-    const { view: kept, ...choice } = chosen(stored.id);
-    const sheet = stored.sheet;
-    const opens = opensWith(sheet);
-    // A view is on the page where someone put one there. The table and
-    // the properties of a sheet alone show nothing until a page is inside.
-    const first = sheet?.views?.[0];
-    const collection = (!!first && first.id !== "table") || kept === "list";
-    return {
-      id: stored.id,
-      version: stored.version,
-      parent: stored.parent || null,
+    return pageOf(stored, {
       title: named(stored),
-      blocks: blocks ?? [
-        { id: `${stored.id}-blank`, type: "p", text: "", by: viewer() },
-      ],
-      values: valuesOf(stored),
-      valueBy: {},
-      sheet: propDefs(sheet),
-      ...(sheet?.ownProperties && {
-        own: propDefs(sheet, "ownProperties"),
-      }),
-      view: opens ?? (sheet?.properties?.length ? "table" : "list"),
-      collection,
-      ...choice,
-      // A list kept on this PC gives way to a sheet that holds one.
-      ...(kept &&
-        !sheet?.views?.some((v) => String(v.layout) === "list") && {
-          view: kept,
-        }),
-      order: stored.order,
-      folder: stored.kind === "page" && stored.sheet?.folder === true,
-      // The core reads no reserved page but the skills'.
-      ...(stored.reserved === "skills" && { reserved: "skills" as const }),
-      ...(stored.file && { file: stored.file }),
-      ...(stored.commentsState && { commentsState: stored.commentsState }),
-      // Absent, the tree goes by the shares read of the page.
-      ...(stored.shared && { shared: true }),
-      by: stored.editor,
-      at: Date.parse(stored.changedAt),
-      trashed: !!stored.trashedAt,
-    };
+      blocks,
+      viewer,
+      chosen: kept.chosen(stored.id),
+    });
   };
 
   const keep = (stored: StoredPage) => {
@@ -340,9 +149,6 @@ export function coworkPort(
     bodies.delete(id);
     moments.delete(id);
   };
-  const gone = (error: unknown) =>
-    [403, 404].includes((error as { status?: number }).status ?? 0);
-
   // The revision of the comments each page was last given out with.
   const given = new Map<string, number | undefined>();
 
@@ -440,74 +246,13 @@ export function coworkPort(
           ...(p.kind === "file" && { file: true }),
         };
       }),
-    layouts: {
-      read: (id) => {
-        try {
-          const kept = window.localStorage.getItem(layoutAt(id));
-          return kept === "cards" || kept === "list" ? kept : undefined;
-        } catch {
-          return undefined;
-        }
-      },
-      write: (id, layout) => {
-        try {
-          window.localStorage.setItem(layoutAt(id), layout);
-        } catch {
-          // The choice then lasts as long as the screen is open.
-        }
-      },
-    },
-    widths: {
-      read: (id) => {
-        try {
-          return window.localStorage.getItem(wideAt(id)) === "1";
-        } catch {
-          return false;
-        }
-      },
-      write: (id, wide) => {
-        try {
-          if (wide) window.localStorage.setItem(wideAt(id), "1");
-          else window.localStorage.removeItem(wideAt(id));
-        } catch {
-          // Not kept: it lasts while the screen is open.
-        }
-      },
-    },
-    sorts: {
-      read: (id) => {
-        try {
-          const kept = JSON.parse(
-            window.localStorage.getItem(sortAt(id)) ?? "null",
-          ) as ViewSort | null;
-          if (!kept || !(kept.by === "order" || kept.by in SORTS))
-            return undefined;
-          return { by: kept.by, desc: kept.desc === true };
-        } catch {
-          return undefined;
-        }
-      },
-      write: (id, sort) => {
-        try {
-          window.localStorage.setItem(sortAt(id), JSON.stringify(sort));
-        } catch {
-          // The order then lasts as long as the screen is open.
-        }
-      },
-    },
+    layouts: kept.layouts,
+    widths: kept.widths,
+    sorts: kept.sorts,
     stored: (id) => held.get(id),
     viewer,
     page: keep,
-    choose: (id, choice) => {
-      try {
-        window.localStorage.setItem(
-          key(id),
-          JSON.stringify({ ...chosen(id), ...choice }),
-        );
-      } catch {
-        // The choice still applies until the screen closes.
-      }
-    },
+    choose: kept.choose,
     listPages: async (parent, options) => {
       const pages = await all(options?.trashed);
       const worked = options?.withoutTasks ? withoutTasks(pages) : pages;
@@ -582,57 +327,7 @@ export function coworkPort(
         await call(cowork.pages.move(id, parent ?? "", after ?? "", confirmed)),
       );
     },
-    openLive: (id, onChange, onLost, onCursors) => {
-      const lost = (e: Error) => {
-        // A read that only failed is read again at the next change.
-        if (gone(e)) onLost?.(e);
-      };
-      // What the screen was last told, which a list read in between does
-      // not move.
-      let told = given.get(id);
-      const tell = (page: Page) => {
-        told = page.commentsState?.revision;
-        onChange(page);
-      };
-      const stop = cowork.pages.watch(
-        id,
-        () => {
-          getPage(id).then(tell, lost);
-        },
-        onCursors,
-      );
-      // The live document of an organization's page does not tell of a
-      // comment, which moves the page's revision and nothing else. The
-      // next read is asked once the one before it is over.
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let closed = false;
-      const poll = () => {
-        timer = setTimeout(() => {
-          fetched(id, answeredInTime(cowork.pages.get(id)))
-            .then(
-              (page) => {
-                if (!closed && page.commentsState?.revision !== told)
-                  tell(page);
-              },
-              (e: Error) => {
-                if (!closed) lost(e);
-              },
-            )
-            .finally(() => {
-              if (!closed) poll();
-            });
-        }, COMMENTS_POLL);
-      };
-      if (cowork.storage === "server") poll();
-      return {
-        close: () => {
-          closed = true;
-          clearTimeout(timer);
-          stop();
-        },
-        place: stop.place,
-      };
-    },
+    openLive: openLive(cowork, { given, getPage, fetched }),
     queryView: async (id, view, options) => {
       // The core answers a calendar every page inside, so the days it
       // shows are not asked for; a list in its own order is the pages
@@ -647,40 +342,7 @@ export function coworkPort(
     },
     roleOn: async (id) =>
       ((held.get(id) ?? (await cowork.pages.get(id))).role as Role) || null,
-    listShares: async (id) => {
-      const sharing = await call(cowork.sharing(id)).catch((e: unknown) => {
-        // A page with no title yet has nothing to share it by.
-        const page = held.get(id);
-        if ((e as { status?: number }).status === 404 && page && !page.title)
-          return { shares: [] };
-        throw e;
-      });
-      return (sharing.shares ?? []).map((s) => ({
-        who: s.recipient,
-        role: s.role as Role,
-      }));
-    },
-    tookEarlier: (id) => earlier.delete(id),
-    wrote: (id) => {
-      const sharing = answered.get(id);
-      answered.delete(id);
-      return sharing;
-    },
-    setShares: async (id, shares, restricted) => {
-      const sharing = await call(
-        cowork.setShares(
-          id,
-          // Each role goes as it came: one left alone stays what it was.
-          shares.map((g) => ({
-            recipient: g.who,
-            role: g.role as ShareRole,
-          })),
-          restricted,
-        ),
-      );
-      answered.set(id, sharing);
-      if (sharing.earlierComments) earlier.add(id);
-    },
+    ...pageShares(cowork, held),
     listVersions: async (id) => {
       const kept = await call(cowork.pages.versions(id));
       const at = new Map<number, number>();

@@ -3,11 +3,9 @@ import { codeOf, refusalOf } from "@garam/design/cowork/port/port";
 import { expect, test, vi } from "vitest";
 
 import { NodeType } from "../core/coworkCore";
-import {
-  COMMENTS_POLL,
-  coworkPort,
-  refused as refusedWith,
-} from "./coworkPort";
+import { COMMENTS_POLL } from "./coworkLive";
+import { coworkPort } from "./coworkPort";
+import { refused as refusedWith } from "./coworkRefusal";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
 import { TASK_WAIT } from "../core/tasks";
 

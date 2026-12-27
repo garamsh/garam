@@ -33,6 +33,12 @@ $(VERBS):
 		echo "$@: $$m"; $(MAKE) --no-print-directory -C $$m $@ || failed="$$failed $$m"; \
 	done; test -z "$$failed" || { echo "$@: failed in$$failed" >&2; exit 1; }
 
+# lint-changed lints the Go packages a change since origin/dev reaches,
+# in every module of go.work, for a quick look; `lint` covers them all.
+.PHONY: lint-changed
+lint-changed:
+	@tooling/ci/lint-changed.sh
+
 # affected prints the modules a change since BASE can affect, each with
 # its reason; tooling/ci/affected.sh states how it chooses. CI runs the
 # same script to pick its jobs.

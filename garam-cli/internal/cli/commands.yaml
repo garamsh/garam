@@ -38,6 +38,8 @@ exclude:
   listMyRemoteDevices: what an app shows beside the entries it checked (ADR-0459)
   putMyRemoteKeyDocument: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
   claimMyRemoteDevice: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
+  putMyRemotePushToken: a phone's own app says where it is woken (ADR-0447)
+  deleteMyRemotePushToken: a phone's own app says where it is woken (ADR-0447)
   putMyRemoteLeaving: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
   leaveRemote: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
   streamMyRemoteDevice: a server-sent event stream of sealed envelopes, which only the device opens (ADR-0459)

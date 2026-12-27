@@ -211,6 +211,9 @@ func (s *service) Join(ctx context.Context, name string, role format.Role) (Appr
 	if err := s.confirmer.Confirm(ctx, act); err != nil {
 		return Approval{}, err
 	}
+	if _, err := s.freshly(ctx, func(_ Standing, same bool) bool { return same }); err != nil {
+		return Approval{}, err
+	}
 	s.drop()
 	a, err := s.join(ctx, name, role, act.Kind)
 	if err != nil {
@@ -551,7 +554,7 @@ func (s *service) ConfirmApproval(ctx context.Context) (Approval, error) {
 	if view.Side == SideNew {
 		return view, nil
 	}
-	err := s.sign(ctx, func(device) (Act, error) {
+	err := s.sign(ctx, nil, func(device) (Act, error) {
 		return Act{Kind: ActAdd, Devices: []format.Device{*view.Other}}, nil
 	}, func(d device, approval crypto.Signer) (format.Signed, error) {
 		if s.viewOf(a).Step != StepList {

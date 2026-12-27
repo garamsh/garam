@@ -132,6 +132,16 @@ func (r *Repository) History(ctx context.Context, a, b string, before int64) (pa
 	return page, nil
 }
 
+// ChatEntries answers those of ids that are messages of the chat between
+// a and b, oldest first.
+func (r *Repository) ChatEntries(ctx context.Context, a, b string, ids []string) ([]message.PlacedEntry, error) {
+	all, err := r.placed(ctx, inChat+" AND m.id IN (SELECT value FROM json_each(?3))", a, b, list(ids))
+	if err != nil {
+		return nil, fmt.Errorf("read messages of the chat: %w", err)
+	}
+	return all, nil
+}
+
 // placed answers the entries of chats where holds, oldest first, as
 // Conversation shows each.
 func (r *Repository) placed(ctx context.Context, where string, args ...any) (all []message.PlacedEntry, err error) {
@@ -177,4 +187,51 @@ func list(ids []string) string {
 	// Strings and a nil slice always marshal; json_each of null is empty.
 	encoded, _ := json.Marshal(ids)
 	return string(encoded)
+}
+
+// UnreadIn answers which messages of its chat with sender the recipient
+// has not read.
+func (r *Repository) UnreadIn(ctx context.Context, recipient, sender string) ([]string, error) {
+	ids, err := r.ids(ctx, "SELECT id FROM messages WHERE recipient = ? AND sender = ? AND "+unreadChat, recipient, sender)
+	if err != nil {
+		return nil, fmt.Errorf("read what is unread in the chat: %w", err)
+	}
+	return ids, nil
+}
+
+// LastPlace answers the place of the last message there is, 0 for none.
+func (r *Repository) LastPlace(ctx context.Context) (place int64, err error) {
+	if err := r.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq), 0) FROM messages").Scan(&place); err != nil {
+		return 0, fmt.Errorf("read the last place: %w", err)
+	}
+	return place, nil
+}
+
+// Chains answers those of messages that began a chain some message is of
+// still.
+func (r *Repository) Chains(ctx context.Context, messages []string) ([]string, error) {
+	ids, err := r.ids(ctx, "SELECT value FROM json_each(?) WHERE EXISTS (SELECT 1 FROM messages WHERE chain = value)", list(messages))
+	if err != nil {
+		return nil, fmt.Errorf("read which chains go on: %w", err)
+	}
+	return ids, nil
+}
+
+// ids answers the one column of a query. It is empty and not nil for
+// none.
+func (r *Repository) ids(ctx context.Context, query string, args ...any) (all []string, err error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	all = []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		all = append(all, id)
+	}
+	return all, rows.Err()
 }

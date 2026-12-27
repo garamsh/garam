@@ -1,10 +1,13 @@
 package remote_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
 	"github.com/garamsh/garam/lib/errorx"
@@ -21,8 +24,15 @@ type garam struct {
 	documents map[format.Hash]format.Signed
 	leavings  map[format.Hash]format.Signed
 	claimed   map[string]format.Hash
-	// ended are the sessions of devices that were removed.
-	ended    map[string]bool
+	// revoked are the sessions of devices that were removed.
+	revoked map[string]bool
+	// recent are the sessions of a person who signed in just now.
+	recent map[string]bool
+	// other stands in for the account of whoever is signed in.
+	other string
+	// signIns is how often the person of each session signed in again,
+	// which is a session of its own.
+	signIns  map[string]int
 	streams  map[format.Hash]chan remote.Event
 	approval *remote.Carried
 	// calls is the number of the calls of each kind.
@@ -35,13 +45,21 @@ type garam struct {
 	served func(after int64) []format.Signed
 	// place stands in for where the list is said to stand.
 	place *remote.Place
+	// waiting is what each device is still to take, and sent every
+	// envelope garam was given, in order.
+	waiting map[format.Hash][]format.Envelope
+	ended   map[format.Hash][]format.Envelope
+	sent    []format.Envelope
+	// skew is how far garam's clock is from the devices'.
+	skew time.Duration
 }
 
 func newGaram() *garam {
 	return &garam{
 		documents: map[format.Hash]format.Signed{}, leavings: map[format.Hash]format.Signed{},
-		claimed: map[string]format.Hash{}, ended: map[string]bool{}, streams: map[format.Hash]chan remote.Event{},
+		claimed: map[string]format.Hash{}, signIns: map[string]int{}, revoked: map[string]bool{}, recent: map[string]bool{}, streams: map[format.Hash]chan remote.Event{},
 		calls: map[string]int{}, answer: map[string]func() error{}, after: map[string]func() error{},
+		waiting: map[format.Hash][]format.Envelope{}, ended: map[format.Hash][]format.Envelope{},
 	}
 }
 
@@ -129,7 +147,7 @@ func (g *garam) taken(entry format.Signed) error {
 			delete(g.documents, id)
 			for session, device := range g.claimed {
 				if device == id {
-					g.ended[session] = true
+					g.revoked[session] = true
 				}
 			}
 			if stream := g.streams[id]; stream != nil {
@@ -162,7 +180,7 @@ func (r sessionOf) did(name string) error {
 	if err := r.garam.did(name); err != nil {
 		return err
 	}
-	if r.ended[r.session] {
+	if r.revoked[r.session] {
 		return errorx.New(errorx.KindUnauthenticated, "the session ended")
 	}
 	return nil
@@ -171,8 +189,9 @@ func (r sessionOf) did(name string) error {
 // signIn is the person of the device signing in again.
 func (r sessionOf) signIn() {
 	r.set(func() {
-		delete(r.ended, r.session)
+		delete(r.revoked, r.session)
 		delete(r.claimed, r.session)
+		r.signIns[r.session]++
 	})
 }
 
@@ -185,7 +204,25 @@ func (r sessionOf) Standing(ctx context.Context) (remote.Standing, error) {
 	if err := ctx.Err(); err != nil {
 		return remote.Standing{}, err
 	}
-	return remote.Standing{Account: r.account, Session: r.session, List: r.at()}, nil
+	return remote.Standing{Account: cmp.Or(r.other, r.account), Session: r.named(), List: r.at()}, nil
+}
+
+// named is the name of the session. mu is held.
+func (r sessionOf) named() string { return fmt.Sprint(r.session, r.signIns[r.session]) }
+
+func (r sessionOf) SignInAgain(_ context.Context, account string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.did("sign in"); err != nil {
+		return err
+	}
+	if account != cmp.Or(r.other, r.account) {
+		return remote.ErrOtherAccount
+	}
+	r.signIns[r.session]++
+	delete(r.claimed, r.session)
+	r.recent[r.session] = true
+	return nil
 }
 
 func (r sessionOf) Begin(ctx context.Context, entry format.Signed, replaces *format.Hash) error {
@@ -197,6 +234,9 @@ func (r sessionOf) Begin(ctx context.Context, entry format.Signed, replaces *for
 	if r.list != nil {
 		if last, _ := r.list.Newest(); replaces == nil || *replaces != last {
 			return remote.ErrListMoved
+		}
+		if !r.recent[r.session] {
+			return remote.ErrSignInAgain
 		}
 	}
 	list, err := format.ReadList(r.account, []format.Signed{entry}, nil)
@@ -285,16 +325,19 @@ func (r sessionOf) Claim(_ context.Context, id format.Hash, claim format.Signed)
 	if err := r.did("claim"); err != nil {
 		return err
 	}
-	of, err := r.list.ReadClaim(claim, r.session)
+	of, err := r.list.ReadClaim(claim, r.named())
 	if err != nil || of != id {
 		return errors.Join(err, errorx.New(errorx.KindInvalidArgument, "claim"))
+	}
+	if was, claimed := r.claimed[r.session]; claimed && was != id {
+		return remote.ErrClaimed
 	}
 	r.claimed[r.session] = id
 	return nil
 }
 
 func (r sessionOf) Follow(ctx context.Context, id format.Hash, on func(remote.Event) error) error {
-	stream := make(chan remote.Event, 64)
+	stream := make(chan remote.Event, 1024)
 	r.mu.Lock()
 	err := r.did("follow")
 	if err == nil && r.claimed[r.session] != id {
@@ -303,7 +346,18 @@ func (r sessionOf) Follow(ctx context.Context, id format.Hash, on func(remote.Ev
 	if err == nil {
 		r.streams[id] = stream
 		stream <- remote.Event{Moved: r.at()}
-		stream <- remote.Event{Ready: true}
+		var later []format.Envelope
+		for _, e := range r.waiting[id] {
+			stream <- remote.Event{Envelope: &e}
+			if head, _ := format.ReadHead(e); head.Class != format.ClassLive {
+				later = append(later, e)
+			}
+		}
+		r.waiting[id] = later
+		for _, e := range r.ended[id] {
+			stream <- remote.Event{Ended: &e}
+		}
+		stream <- remote.Event{Ready: r.ready(id)}
 	}
 	r.mu.Unlock()
 	if err != nil {
@@ -397,4 +451,72 @@ func (r sessionOf) EndApproval(_ context.Context, id format.RandomID) error {
 		r.approval = nil
 	}
 	return nil
+}
+
+func (r sessionOf) Send(_ context.Context, e format.Envelope) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.did("send"); err != nil {
+		return err
+	}
+	head, err := format.ReadHead(e)
+	if err != nil {
+		return err
+	}
+	from, ok := r.list.Reachable(head.From)
+	if !ok || r.claimed[r.session] != head.From {
+		return errorx.New(errorx.KindPermissionDenied, "other device")
+	}
+	if _, ok := r.list.Reachable(head.To); !ok {
+		return errorx.New(errorx.KindInvalidArgument, "recipient")
+	}
+	if err := e.CheckSignature(from); err != nil {
+		return err
+	}
+	r.carry(head, e)
+	return r.done("send")
+}
+
+// carry holds an envelope for its recipient and gives it to its stream.
+// mu is held.
+func (g *garam) carry(head format.Head, e format.Envelope) {
+	g.sent = append(g.sent, e)
+	stream := g.streams[head.To]
+	if stream != nil {
+		stream <- remote.Event{Envelope: &e}
+	}
+	if head.Class == format.ClassLive && stream != nil {
+		return
+	}
+	g.waiting[head.To] = append(slices.DeleteFunc(g.waiting[head.To], func(o format.Envelope) bool {
+		other, _ := format.ReadHead(o)
+		return other.From == head.From && other.Class == head.Class && (other.Number == head.Number || head.Class == format.ClassLatest)
+	}), e)
+}
+
+func (r sessionOf) Taken(_ context.Context, id format.Hash, taken []remote.Name) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.did("taken"); err != nil {
+		return err
+	}
+	for _, name := range taken {
+		r.waiting[id] = slices.DeleteFunc(r.waiting[id], func(o format.Envelope) bool {
+			head, _ := format.ReadHead(o)
+			return head.From == name.From && head.Class == name.Class && head.Number == name.Number && *head.CiphertextHash == name.CiphertextHash
+		})
+	}
+	return nil
+}
+
+// ready is what a stream says once all that waited was given. mu is
+// held.
+func (g *garam) ready(id format.Hash) *remote.Ready {
+	ready := &remote.Ready{Now: time.Now().Add(g.skew), Kept: map[format.Hash]int64{}}
+	for _, e := range slices.Concat(g.sent, g.ended[id]) {
+		if head, _ := format.ReadHead(e); head.To == id && head.Class == format.ClassKept {
+			ready.Kept[head.From] = max(ready.Kept[head.From], head.Number)
+		}
+	}
+	return ready
 }

@@ -267,6 +267,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
     deleted 8 days after a newer took its place. A PC that finds a key
     document of its own that it does not know takes itself for an
     earlier copy and stops asking.
+  - **A new list in the place of another is begun after a sign-in of
+    now,** by the account the person confirmed it for: another's sign-in
+    is not kept. garam asks that the person signed in within the last 10
+    minutes. It also knows one sign-in as one device, so a PC that lost
+    its keys signs in anew before it is a device again.
   - **An approval is one of the format's two ways.** The numbers typed
     wrong are counted in `hub.db` before the person learns the answer.
     A PC has no camera, so it takes part in the QR way only as the one
@@ -276,6 +281,53 @@ The app around them is [desktop-app.md](./desktop-app.md).
     and a random part, more seldom the more of them were lost within a
     minute, after 15 minutes where garam has nothing for this PC, and
     not before the person does something where only they can change it.
+  - **Whatever is opened or sealed asks each time** whether remote use
+    is on and not stopped, and whether the device is listed and in use.
+    A changed account, a removal and a list that parted end the open
+    connection.
+  - **What an envelope did is stored at once** with its number, its
+    receipt and the ID its message will have in the chat, so the owner's
+    words are in the chat once, whatever becomes of the answers. They go
+    into it after all that waited was taken, in their order, and not
+    before a number that is missing. A word that is refused as garam's
+    box is full stays here and is sent again.
+  - **Which bots leave this PC is decided in one place,**
+    `RemoteHub.Shown` in `internal/app/`: those of the owner's own whose
+    commands are isolated. Every read and every write goes through what
+    it answered, which a test holds. A device knows a bot and its chat
+    by a random ID and by numbers of its own without gaps, so it is not
+    told that there is another. A bot that is no longer shown is one
+    that never was, and each device that was told of it is told to
+    delete it until it says that it did. Its receipts that wait are
+    taken back.
+  - **What was said while a bot was not shown stays here,** also once it
+    is shown again: a device is given one line in its place, and nothing
+    of it is a chat's last message, counted as unread or named as what
+    another answers. The PC keeps the times in which it knows the bot to
+    have been shown, and looks at each request and every 5 minutes. Two
+    looks are of one time where the daemon's run and the organizations
+    the bot has left are the same, since developer mode is fixed for a
+    run. Where they are not, what is not known to be of the new run
+    stays here, and so does all from before remote use was turned on.
+  - **A task that began on another device is looked at once more** as
+    the hub is to give it to a bot, through another bot too. Where the
+    bot is not shown by then it is not given, and the chat says that it
+    was not started. `message.WithHeld` asks and `BegunAwayHeld` in
+    `internal/app/` answers.
+  - **What waits ends with what it came through:** once the device was
+    removed, the browser is served no more, remote use is off or this PC
+    is another device, it does not begin and its text is deleted. The
+    owner may begin what waits only for a number that is missing.
+  - **What has the form of a secret is covered** in what leaves, with
+    the forms `internal/secretform/` knows.
+  - **A browser is served where the person turned that on** for this
+    list, and judged once garam said that all that waited was given. It
+    is given 500 messages in any hour and 2,000 in any 24, and not after
+    30 days without its page. Nothing but what it is to delete is sealed
+    to it 5 minutes after it last asked.
+  - **Served so far:** the lists, a chat, one message, the owner's words
+    and what they read. A card, a letter, the steps of a work, stopping
+    one and approving a send are answered as unavailable.
   - A test holds that the package reaches none of those that hold a
     login ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
     §What keeps a login on its PC).

@@ -3,6 +3,7 @@ package remote_test
 import (
 	"bytes"
 	"context"
+	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -154,6 +155,7 @@ type pc struct {
 	db     *sql.DB
 	ring   *ring
 	person *person
+	hub    *hub
 	relay  sessionOf
 	log    *bytes.Buffer
 	stop   func()
@@ -168,7 +170,7 @@ func newPC(t *testing.T, g *garam, name string) *pc {
 	db, err := store.Open(context.Background(), path)
 	require.NoError(t, err)
 	p := &pc{
-		name: name, db: db, ring: &ring{values: map[string]remote.Secret{}}, person: &person{},
+		name: name, db: db, ring: &ring{values: map[string]remote.Secret{}}, person: &person{}, hub: newHub(),
 		relay: g.as("session of " + name), log: &bytes.Buffer{},
 	}
 	p.start()
@@ -178,9 +180,11 @@ func newPC(t *testing.T, g *garam, name string) *pc {
 // start starts the app on what the PC holds.
 func (p *pc) start() {
 	p.Service = remote.NewService(remote.Config{
-		Repository: sqlite.New(p.db), Keyring: p.ring, Relay: p.relay, Confirmer: p.person,
+		Repository: sqlite.New(p.db), Keyring: p.ring, Relay: p.relay, Confirmer: p.person, Hub: p.hub,
 		Now: func() time.Time { return time.Now().Add(time.Duration(p.ahead.Load())) },
-		Log: slog.New(slog.NewTextHandler(&locked{to: p.log}, nil)),
+		// A test that lasts weeks looks thousands of times else.
+		LookEvery: time.Hour,
+		Log:       slog.New(slog.NewTextHandler(&locked{to: p.log}, nil)),
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	var running sync.WaitGroup
@@ -279,10 +283,20 @@ func later(d time.Duration) {
 type other struct {
 	format.Device
 	identity, approval *ecdsa.PrivateKey
+	receiving          *ecdh.PrivateKey
 }
 
 func newOther(t *testing.T, kind format.Kind, name string) other {
 	t.Helper()
+	return newOtherAs(t, kind, name, format.RoleViewer)
+}
+
+func newOtherAs(t *testing.T, kind format.Kind, name string, role format.Role) other {
+	t.Helper()
+	suites := []int64{format.SuiteAES}
+	if role.Hosts() {
+		suites = []int64{format.SuiteChaCha, format.SuiteAES}
+	}
 	key := func() (*ecdsa.PrivateKey, []byte) {
 		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		require.NoError(t, err)
@@ -293,12 +307,19 @@ func newOther(t *testing.T, kind format.Kind, name string) other {
 	identity, identityPoint := key()
 	approval, approvalPoint := key()
 	o := other{identity: identity, approval: approval, Device: format.Device{
-		IdentityKey: identityPoint, Kind: kind, Name: name, Role: format.RoleViewer, Suites: []int64{format.SuiteAES},
+		IdentityKey: identityPoint, Kind: kind, Name: name, Role: role, Suites: suites,
 	}}
 	if kind != format.KindBrowser {
 		o.ApprovalKey = &format.ApprovalKey{Alg: format.AlgorithmP256, Key: approvalPoint}
 	}
-	o.KeyDocument = o.document(t, 1)
+	var err error
+	o.receiving, err = ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	o.KeyDocument, err = format.KeyDocument{
+		Account: account, At: time.Now().UnixMilli(), Device: o.ID(), Sequence: 1,
+		Keys: []format.ReceivingKey{{Key: o.receiving.PublicKey().Bytes(), Number: 1, Suites: suites}},
+	}.Sign(o.identity)
+	require.NoError(t, err)
 	return o
 }
 

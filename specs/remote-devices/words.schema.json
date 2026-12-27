@@ -183,6 +183,19 @@
       "properties": {"document": {"$ref": "#/$defs/bytes"}, "signature": {"$ref": "#/$defs/bytes"}}
     },
     "digest": {"type": "string", "description": "What the card held as it was shown, by the host.", "minLength": 1, "maxLength": 128},
+    "space": {
+      "type": "object",
+      "description": "The owner's own space or an organization's. A `kind` that is not known is read as a space that is not known, and its name is not shown.",
+      "required": ["kind"],
+      "properties": {
+        "kind": {"type": "string", "examples": ["personal", "organization"]},
+        "name": {"type": "string", "description": "An organization's. The owner's own space has none: the viewer says it in its own words.", "minLength": 1}
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "organization"}}}, "then": {"required": ["kind", "name"]}},
+        {"if": {"properties": {"kind": {"const": "personal"}}}, "then": {"properties": {"name": false}}}
+      ]
+    },
     "itemRef": {
       "type": "object",
       "required": ["kind", "id"],
@@ -223,7 +236,7 @@
         "name": {"type": "string"},
         "look": {"type": "string", "description": "How the bot is drawn, as the host's app wrote it. Passed over where it is not understood."},
         "state": {"type": "string", "description": "One that is not known is read as `online`.", "examples": ["offline", "online", "working"]},
-        "space": {"type": "string", "description": "The name of the space the bot is shown under."}
+        "space": {"$ref": "#/$defs/space", "description": "The space the bot is shown under."}
       }
     },
     "chat": {
@@ -270,7 +283,15 @@
         },
         "bot": {"$ref": "#/$defs/id"},
         "chat": {"$ref": "#/$defs/id"},
-        "space": {"type": "string"},
+        "space": {"$ref": "#/$defs/space", "description": "The space the bot is shown under."},
+        "sender": {
+          "type": "object",
+          "description": "The person who sent it, for a task, a comment or a meeting. Missing where no person did, or the host does not know.",
+          "required": ["name"],
+          "properties": {
+            "name": {"type": "string", "description": "As the host's own screen shows it, and no address or number of theirs."}
+          }
+        },
         "title": {"type": "string", "description": "A short title, where the bot gave one."},
         "text": {"type": "string"},
         "textBytes": {"$ref": "#/$defs/integer", "description": "The size of the whole text, where `text` is its beginning. `here` is then false."},
@@ -595,6 +616,7 @@
         "digest": {"$ref": "#/$defs/digest"},
         "value": {"$ref": "#/$defs/bytes32"},
         "recipient": {"type": "string"},
+        "recipientSpace": {"$ref": "#/$defs/space", "description": "The space the recipient is in. Missing where the host does not know, which never means the owner's own."},
         "text": {"type": "string"},
         "facts": {"type": "array", "items": {"$ref": "#/$defs/fact"}},
         "buttons": {"type": "array", "items": {"type": "string", "enum": ["allow_once", "reject_once"]}}

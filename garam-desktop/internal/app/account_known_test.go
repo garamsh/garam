@@ -92,3 +92,26 @@ func TestAccountHooks_RunOnceTheDecisionsAreDropped(t *testing.T) {
 	assert.Equal(t, []int{1}, in)
 	assert.Equal(t, []int{1, 2, 3}, out)
 }
+
+// Signing in again for a new list of devices does all that a sign-in
+// does, and another person's nothing.
+func TestFinishSignInAs_DoesWhatASignInDoes(t *testing.T) {
+	for person, does := range map[string]bool{issuertest.Subject: true, "grn:user/eve": false} {
+		decisions := &forgetting{}
+		gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
+		in, out := 0, 0
+		service := app.NewAccountServiceWith(signingIn(t), gate, app.NewSpeech(nil, ""), decisions, app.AccountHooks{
+			SignedIn: func(context.Context) { in++ }, SignedOut: func() { out++ },
+		})
+
+		err := app.FinishSignInAs(t.Context(), service, person)
+
+		if !does {
+			assert.ErrorIs(t, err, session.ErrOtherPerson)
+			assert.Zero(t, in+out+len(decisions.forgot))
+			continue
+		}
+		require.NoError(t, err)
+		assert.Equal(t, []int{1, 1, 1}, []int{in, out, len(decisions.forgot)})
+	}
+}

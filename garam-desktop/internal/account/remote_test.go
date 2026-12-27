@@ -3,9 +3,11 @@ package account_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -202,17 +204,18 @@ func TestRemote_FollowsTheStream(t *testing.T) {
 	device := hashOf(2)
 	at := remote.Place{ID: hashOf(1), Hash: hashOf(3), Sequence: 2}
 	leaving, leavingText := signedText(`{"leaving":1}`)
+	now, leaver := time.Date(2027, 1, 15, 8, 0, 0, 0, time.UTC), hashOf(5)
 	stream := "GET /v1/me/remote/devices/" + device.String() + "/stream"
 	r, _ := newRemote(t, map[string]remoteAnswer{stream: {200, "event: list\ndata: " + placeText(at) + "\n\n: still here\n\n" +
 		"event: later\ndata: a kind of event this app does not know\n\n" +
-		"event: ready\ndata: {\"now\":\"2027-01-15T08:00:00Z\",\"kept\":[]}\n\n" +
+		"event: ready\ndata: {\"now\":\"2027-01-15T08:00:00Z\",\"kept\":[{\"from\":\"" + leaver.String() + "\",\"number\":4}]}\n\n" +
 		"event: keys\ndata: {\"device\":\"" + device.String() + "\"}\n\nevent: leaving\ndata: " + leavingText + "\n\n"}})
 	var got []remote.Event
 	require.NoError(t, r.Follow(t.Context(), device, func(e remote.Event) error {
 		got = append(got, e)
 		return nil
 	}))
-	assert.Equal(t, []remote.Event{{Moved: &at}, {Ready: true}, {Keys: true}, {Leaving: &leaving}}, got)
+	assert.Equal(t, []remote.Event{{Moved: &at}, {Ready: &remote.Ready{Now: now, Kept: map[format.Hash]int64{leaver: 4}}}, {Keys: true}, {Leaving: &leaving}}, got)
 
 	stop := errorx.New(errorx.KindAborted, "stop")
 	assert.ErrorIs(t, r.Follow(t.Context(), device, func(remote.Event) error { return stop }), stop)
@@ -227,6 +230,73 @@ func TestRemote_FollowsTheStream(t *testing.T) {
 	}
 	r, _ = newRemote(t, map[string]remoteAnswer{stream: {403, `{"kind":"permission_denied","detail":"no","reason":"remote.other_device"}`}})
 	assert.True(t, errorx.IsKind(r.Follow(t.Context(), device, nil), errorx.KindPermissionDenied))
+}
+
+// The browser is asked for a sign-in of now, and a page that cannot be
+// opened is no sign-in.
+func TestRemote_SignsInAgain(t *testing.T) {
+	srv := httptest.NewServer(newFake())
+	t.Cleanup(srv.Close)
+	path, err := account.SessionPath(t.TempDir())
+	require.NoError(t, err)
+	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	var opened []string
+	r := account.Remote{Client: c, Finish: c.FinishSignInAs, Open: func(page string) error {
+		opened = append(opened, page)
+		_, err := issuertest.Approve(srv.Client(), page)
+		return err
+	}}
+	require.NoError(t, r.SignInAgain(t.Context(), issuertest.Subject))
+	require.Len(t, opened, 1)
+	page, err := url.Parse(opened[0])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"login"}, page.Query()["prompt"])
+	assert.True(t, c.SignedIn(t.Context()))
+	assert.ErrorIs(t, r.SignInAgain(t.Context(), "grn:user/eve"), remote.ErrOtherAccount)
+	assert.True(t, c.SignedIn(t.Context()), "whoever was signed in still is")
+	shown, err := c.StartSignIn(t.Context())
+	require.NoError(t, err)
+	assert.NotContains(t, shown.URL, "prompt")
+
+	r.Open = func(string) error { return errors.New("no browser") }
+	assert.True(t, errorx.IsKind(r.SignInAgain(t.Context(), issuertest.Subject), errorx.KindUnavailable))
+}
+
+func TestRemote_CarriesEnvelopes(t *testing.T) {
+	me, from := hashOf(2), hashOf(5)
+	envelope := format.Envelope{Head: []byte(`{"class":"kept"}`), Signature: make([]byte, 64), Ciphertext: []byte("sealed")}
+	raw, err := json.Marshal(envelope)
+	require.NoError(t, err)
+	head := envelope
+	head.Ciphertext = nil
+	rawHead, err := json.Marshal(map[string]any{"head": envelope.Head, "signature": envelope.Signature})
+	require.NoError(t, err)
+	own := "/v1/me/remote/devices/" + me.String()
+	r, api := newRemote(t, map[string]remoteAnswer{
+		"POST /v1/me/remote/envelopes": {201, "{}"},
+		"POST " + own + "/taken":       {204, ""},
+		"GET " + own + "/stream": {200, "event: envelope\ndata: " + string(raw) + "\n\n" +
+			"event: ended\ndata: " + string(rawHead) + "\n\n"},
+	})
+
+	require.NoError(t, r.Send(t.Context(), envelope))
+	assert.JSONEq(t, `{"envelope":`+string(raw)+`}`, api.sent["POST /v1/me/remote/envelopes"])
+	require.NoError(t, r.Taken(t.Context(), me, []remote.Name{{From: from, Class: format.ClassKept, Number: 7, CiphertextHash: hashOf(6)}}))
+	assert.JSONEq(t, `{"envelopes":[{"from":"`+from.String()+`","class":"kept","number":7,"ciphertextHash":"`+hashOf(6).String()+`"}]}`,
+		api.sent["POST "+own+"/taken"])
+	var got []remote.Event
+	require.NoError(t, r.Follow(t.Context(), me, func(e remote.Event) error { got = append(got, e); return nil }))
+	require.Len(t, got, 2)
+	assert.Equal(t, envelope, *got[0].Envelope)
+	assert.Equal(t, head.Head, got[1].Ended.Head)
+	assert.Empty(t, got[1].Ended.Ciphertext)
+
+	r, _ = newRemote(t, map[string]remoteAnswer{"POST /v1/me/remote/envelopes": {429, `{"kind":"resource_exhausted","detail":"no","reason":"remote.box_full"}`}})
+	assert.ErrorIs(t, r.Send(t.Context(), envelope), remote.ErrBoxFull)
+	for _, data := range []string{"event: envelope\ndata: {\"head\":\"=\"}\n\n", "event: ready\ndata: {\"kept\":[{\"from\":\"x\"}]}\n\n", "event: ended\ndata: x\n\n"} {
+		r, _ := newRemote(t, map[string]remoteAnswer{"GET " + own + "/stream": {200, data}})
+		assert.True(t, errorx.IsKind(r.Follow(t.Context(), me, func(remote.Event) error { return nil }), errorx.KindUnavailable), data)
+	}
 }
 
 func TestRemote_ReadsNoEndlessAnswer(t *testing.T) {

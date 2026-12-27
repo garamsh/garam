@@ -27,7 +27,8 @@ var update = flag.Bool("update", false, "write the test vectors anew")
 const (
 	account = "grn:example/iam/user/1000"
 	// now is when the vectors are of, in milliseconds.
-	now = int64(1_800_000_000_000)
+	now    = int64(1_800_000_000_000)
+	minute = int64(60_000)
 )
 
 // vectors compares made with the committed file of that name, which
@@ -168,7 +169,7 @@ func listed(t *testing.T, first actor, others ...actor) *remote.List {
 	l, err := remote.Begin(account, now, first.device, first.approval)
 	require.NoError(t, err)
 	for _, one := range others {
-		entry, err := l.SignAdd(one.device, now, first.id(), first.approval)
+		entry, err := l.SignAddUnchecked(one.device, now, first.id(), first.approval)
 		require.NoError(t, err)
 		require.NoError(t, l.Take(entry))
 	}

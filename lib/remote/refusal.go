@@ -45,8 +45,13 @@ var (
 	ErrProof        = refuse(errorx.KindPermissionDenied, "proof", "the other device did not scan this code")
 	ErrCommitment   = refuse(errorx.KindPermissionDenied, "commit", "the offer is not the one that was committed to")
 	ErrNumber       = refuse(errorx.KindPermissionDenied, "number", "the number is wrong")
+	ErrTries        = refuse(errorx.KindResourceExhausted, "tries", "too many wrong numbers: approve by numbers again in an hour")
 	ErrApprovalList = refuse(errorx.KindPermissionDenied, "approval_list", "the list is not the one of this approval")
 )
+
+// ErrEnded refuses what comes after its time, or a second time where
+// it is worth something once.
+var ErrEnded = refuse(errorx.KindDeadlineExceeded, "ended", "the time for this is over")
 
 // ErrClaim refuses a session claim for another session or device.
 var ErrClaim = refuse(errorx.KindPermissionDenied, "claim", "the claim is not for this session")

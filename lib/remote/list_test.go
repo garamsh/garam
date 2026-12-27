@@ -1,10 +1,14 @@
 package remote_test
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/json"
 	"math/big"
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,6 +31,15 @@ type listCase struct {
 type listVectors struct {
 	Account string     `json:"account"`
 	Cases   []listCase `json:"cases"`
+	// After are whole lists given to a device that took Last before.
+	After []afterCase `json:"after"`
+}
+
+type afterCase struct {
+	Name    string          `json:"name"`
+	Last    remote.Hash     `json:"last"`
+	Entries []remote.Signed `json:"entries"`
+	Refused string          `json:"refused,omitempty"`
 }
 
 func TestList_Vectors(t *testing.T) {
@@ -51,7 +64,7 @@ func TestList_Vectors(t *testing.T) {
 		made.Cases = append(made.Cases, one)
 	}
 	add := func(l *remote.List, device remote.Device, by actor) remote.Signed {
-		entry, err := l.SignAdd(device, now, by.id(), by.approval)
+		entry, err := l.SignAddUnchecked(device, now, by.id(), by.approval)
 		require.NoError(t, err)
 		return entry
 	}
@@ -117,8 +130,52 @@ func TestList_Vectors(t *testing.T) {
 	refuse("a signer that was removed", removed, afterRemoval, "signer")
 	refuse("a browser that signs", good, add(good, next.device, c.browser), "signer_kind")
 	refuse("a signature by the identity key", good, signRaw(t, "list-entry", fine.Document, c.pc.identity), "signature")
+	refuse("no signature", good, remote.Signed{Document: fine.Document, Signature: []byte{}}, "signature")
 	refuse("a signature made for another purpose", good, signRaw(t, "send-approval", fine.Document, c.pc.approval), "signature")
 	refuse("a signature of 63 bytes", good, remote.Signed{Document: fine.Document, Signature: fine.Signature[:63]}, "signature")
+
+	order := elliptic.P256().Params().N.FillBytes(make([]byte, 32))
+	for _, bad := range []struct {
+		name string
+		r, s []byte
+	}{
+		{"a signature whose r is 0", make([]byte, 32), fine.Signature[32:]},
+		{"a signature whose s is 0", fine.Signature[:32], make([]byte, 32)},
+		{"a signature whose r is the order of the curve", order, fine.Signature[32:]},
+		{"a signature whose s is the order of the curve", fine.Signature[:32], order},
+	} {
+		refuse(bad.name, good, remote.Signed{Document: fine.Document, Signature: slices.Concat(bad.r, bad.s)}, "signature")
+	}
+
+	// The form of the device in an entry.
+	refuse("a device with an unknown member", good, resign(t, "list-entry", fine, c.pc.approval, `"kind":"phone"`, `"kind":"phone","length":1`), "form")
+	refuse("a device with a repeated member", good, resign(t, "list-entry", fine, c.pc.approval, `"kind":"phone"`, `"kind":"phone","kind":"phone"`), "form")
+	refuse("a removal that holds a device", good, resign(t, "list-entry", fine, c.pc.approval, `"op":"add"`, `"op":"remove"`), "form")
+	refuse("a first entry whose device has an unknown member", nil, resign(t, "list-entry", first, c.pc.approval, `"kind":"pc"`, `"kind":"pc","length":1`), "form")
+	refuse("a device without a member", good, resign(t, "list-entry", fine, c.pc.approval, `"kind":"phone",`, ""), "form")
+	refuse("a device whose name has half a character", good, resign(t, "list-entry", fine, c.pc.approval, "New phone", `New \ud83d`), "form")
+
+	// An origin has no limit of its own, so it fills an entry up.
+	sized := func(origin int) remote.Signed {
+		of := newActor(t, remote.KindBrowser, remote.RoleViewer, "Browser", []int64{2}, func(d *remote.Device) {
+			d.ApprovalKey.Origin = "https://" + strings.Repeat("a", origin)
+		})
+		document, err := remote.Encode(of.device)
+		require.NoError(t, err)
+		last, _ := good.Newest()
+		entry, err := remote.Encode(remote.Entry{Account: account, At: now, Device: document, Op: remote.OpAdd, Previous: &last, Sequence: 5, Signer: c.pc.id(), V: 1})
+		require.NoError(t, err)
+		return signRaw(t, "list-entry", entry, c.pc.approval)
+	}
+	room := remote.MaxDocument - len(sized(0).Document)
+	full, err := remote.ReadList(account, good.Entries(), nil)
+	require.NoError(t, err)
+	require.NoError(t, full.Take(sized(room)))
+	require.Len(t, full.Entries()[4].Document, 16384)
+	accept("an entry of 16,384 bytes", full)
+	refuse("an entry of 16,385 bytes", good, sized(room+1), "size")
+	_, err = remote.Claim{Account: account, Session: strings.Repeat("s", remote.MaxDocument)}.Sign(c.pc.identity)
+	requireRefused(t, "size", err)
 
 	// Which device.
 	refuse("a device that is listed", good, add(good, c.phone.device, c.pc), "device_known")
@@ -131,6 +188,10 @@ func TestList_Vectors(t *testing.T) {
 	refuse("a device too many", many, add(many, next.device, c.pc), "too_many")
 
 	// The rules of a device.
+	otherCurve, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	require.NoError(t, err)
+	p384, err := x509.MarshalPKIXPublicKey(otherCurve.Public())
+	require.NoError(t, err)
 	viewer, host := remote.RoleViewer, remote.RoleHost
 	for _, bad := range []struct {
 		name   string
@@ -169,7 +230,9 @@ func TestList_Vectors(t *testing.T) {
 		{"a passkey without its credential", remote.KindBrowser, viewer, []int64{2}, func(d *remote.Device) { d.ApprovalKey.Credential = nil }},
 		{"a passkey with a credential of 1,024 bytes", remote.KindBrowser, viewer, []int64{2}, func(d *remote.Device) { d.ApprovalKey.Credential = make([]byte, 1024) }},
 		{"a passkey of another algorithm than its key", remote.KindBrowser, viewer, []int64{2}, func(d *remote.Device) { d.ApprovalKey.Alg = remote.AlgorithmWebAuthnRS256 }},
-		{"an RSA key of 1,024 bits", remote.KindBrowser, viewer, []int64{2}, withRSA(&rsa.PublicKey{N: new(big.Int).SetBit(rsaKey.N, 0, 1).Rsh(rsaKey.N, 1024), E: 65537})},
+		{"an RSA key of 1,024 bits", remote.KindBrowser, viewer, []int64{2}, withRSA(&rsa.PublicKey{N: new(big.Int).Rsh(rsaKey.N, 1024), E: 65537})},
+		{"an RSA key of 4,097 bits", remote.KindBrowser, viewer, []int64{2}, withRSA(&rsa.PublicKey{N: new(big.Int).SetBit(rsaKey.N, 4096, 1), E: 65537})},
+		{"a passkey on the curve P-384", remote.KindBrowser, viewer, []int64{2}, func(d *remote.Device) { d.ApprovalKey.Key = p384 }},
 		{"an RSA key with the exponent 3", remote.KindBrowser, viewer, []int64{2}, withRSA(&rsa.PublicKey{N: rsaKey.N, E: 3})},
 	} {
 		var change []func(*remote.Device)
@@ -178,6 +241,9 @@ func TestList_Vectors(t *testing.T) {
 		}
 		refuse(bad.name, good, add(good, newActor(t, bad.kind, bad.role, "Device", bad.suites, change...).device, c.pc), "device")
 	}
+	numbered := newActor(t, remote.KindPhone, viewer, "Phone", []int64{1})
+	numbered.device.KeyDocument = numbered.keys(t, 1, 0)
+	refuse("a first key document with the key number 0", good, add(good, numbered.device, c.pc), "device")
 	swapped := next.device
 	swapped.KeyDocument = stranger.device.KeyDocument
 	refuse("a key document of another device", good, add(good, swapped, c.pc), "device")
@@ -190,22 +256,46 @@ func TestList_Vectors(t *testing.T) {
 		refuse(bad.name, good, add(good, device, c.pc), "device")
 	}
 
+	shorter, err := remote.ReadList(account, good.Entries()[:3], nil)
+	require.NoError(t, err)
+	third, _ := shorter.Newest()
+	made.After = []afterCase{
+		{"the same list", last, good.Entries(), ""},
+		{"a list that went on", third, good.Entries(), ""},
+		{"a list that ends before", last, shorter.Entries(), "older"},
+		{"another list", last, listed(t, stranger).Entries(), "older"},
+	}
+
 	file := vectors(t, "list.json", made)
+	for _, tc := range file.After {
+		t.Run("after/"+tc.Name, func(t *testing.T) {
+			l, err := remote.ReadList(file.Account, tc.Entries, nil)
+			require.NoError(t, err)
+			requireRefused(t, tc.Refused, l.GoesOnFrom(tc.Last))
+		})
+	}
 	for _, tc := range file.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			before := tc.Entries[:len(tc.Entries)-1]
 			if tc.Refused == "" {
 				before = tc.Entries
 			}
-			_, err := remote.ReadList(file.Account, tc.Entries)
+			_, err := remote.ReadList(file.Account, tc.Entries, nil)
 			requireRefused(t, tc.Refused, err)
 			if len(before) == 0 {
 				return
 			}
-			l, err := remote.ReadList(file.Account, before)
+			l, err := remote.ReadList(file.Account, before, nil)
 			require.NoError(t, err)
 			if tc.Refused != "" {
-				require.Error(t, l.Take(tc.Entries[len(before)]))
+				entry := tc.Entries[len(before)]
+				require.Error(t, l.Take(entry))
+				// garam calls no entry a fork.
+				atGaram := tc.Refused
+				if atGaram == "fork" {
+					atGaram = "previous"
+				}
+				requireRefused(t, atGaram, l.Append(entry))
 			}
 			newest, sequence := l.Newest()
 			require.Equal(t, tc.Newest, newest)
@@ -248,7 +338,7 @@ func shifted(spki []byte) []byte {
 }
 
 func TestReadList_Accounts(t *testing.T) {
-	_, err := remote.ReadList(account, nil)
+	_, err := remote.ReadList(account, nil, nil)
 	requireRefused(t, "first", err)
 	for name, valid := range map[string]bool{
 		strings.Repeat("a", 200): true, strings.Repeat("a", 201): false, "": false, "a b": false, "a\u00e9": false,
@@ -270,7 +360,7 @@ func TestList_GoesOnFromTheLastEntryTaken(t *testing.T) {
 	last, _ := l.Newest()
 	require.NoError(t, listed(t, c.pc).GoesOnFrom(l.ID()))
 	require.NoError(t, l.GoesOnFrom(last))
-	older, err := remote.ReadList(account, l.Entries()[:1])
+	older, err := remote.ReadList(account, l.Entries()[:1], nil)
 	require.NoError(t, err)
 	requireRefused(t, "older", older.GoesOnFrom(last))
 }
@@ -319,6 +409,7 @@ func TestLeave_Vectors(t *testing.T) {
 	change("a hash with padding", "form", entry.String(), entry.String()+"=")
 	change("a hash with unused bits", "form", entry.String(), unusedBits(entry.String()))
 	change("a hash that is too short", "form", entry.String(), entry.String()[:42])
+	change("half a character", "form", "grn:", `grn\ud83d:`)
 	change("bytes that are not UTF-8", "form", "grn:", "gr\xff:")
 	change("version 2", "version", `"v":1`, `"v":2`)
 	change("version 2 with a member of its own", "version", `"v":1`, `"new":true,"v":2`)
@@ -329,7 +420,8 @@ func TestLeave_Vectors(t *testing.T) {
 	change("an entry that is not there", "device", entry.String(), c.phone.id().String())
 	add("signed by another key", signRaw(t, "leaving", good.Document, c.phone.identity), c.browser, "signature")
 	add("signed for another purpose", signRaw(t, "session", good.Document, c.browser.identity), c.browser, "signature")
-	phone, err := remote.Leaving{Account: account, Device: c.phone.id(), Entry: entry}.Sign(c.phone.identity)
+	ofPhone := remote.PurposeListEntry.Hash(l.Entries()[1].Document)
+	phone, err := remote.Leaving{Account: account, Device: c.phone.id(), Entry: ofPhone}.Sign(c.phone.identity)
 	require.NoError(t, err)
 	add("a phone does not leave so", phone, c.phone, "device")
 	gone, err := remote.Leaving{Account: account, Device: c.laptop.id(), Entry: entry}.Sign(c.laptop.identity)
@@ -339,7 +431,7 @@ func TestLeave_Vectors(t *testing.T) {
 	file := vectors(t, "leaving.json", made)
 	for _, tc := range file.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
-			l, err := remote.ReadList(file.Account, file.Entries)
+			l, err := remote.ReadList(file.Account, file.Entries, nil)
 			require.NoError(t, err)
 			requireRefused(t, tc.Refused, l.Leave(tc.Leaving))
 			require.Equal(t, tc.Refused == "", l.Left(tc.Device))
@@ -362,11 +454,76 @@ func TestList_ABrowserThatLeftIsRemovedByAnEntry(t *testing.T) {
 	leaving, err := remote.Leaving{Account: account, Device: c.browser.id(), Entry: entry}.Sign(c.browser.identity)
 	require.NoError(t, err)
 	require.NoError(t, l.Leave(leaving))
+	_, ok := l.Device(c.browser.id())
+	require.True(t, ok, "it is still in the list")
+	_, ok = l.Reachable(c.browser.id())
+	require.False(t, ok)
+	_, ok = l.Reachable(c.pc.id())
+	require.True(t, ok)
+	_, ok = l.Reachable(c.phone.id())
+	require.False(t, ok)
+	again, err := remote.ReadList(account, l.Entries(), l.Leavings())
+	require.NoError(t, err)
+	require.True(t, again.Left(c.browser.id()))
+	wrong := signRaw(t, "leaving", leaving.Document, c.pc.identity)
+	_, err = remote.ReadList(account, l.Entries(), []remote.Signed{wrong})
+	requireRefused(t, "signature", err)
 	removal, err := l.SignRemove(c.browser.id(), now, c.pc.id(), c.pc.approval)
 	require.NoError(t, err)
 	require.NoError(t, l.Take(removal))
 	require.Equal(t, []remote.Hash{c.pc.id()}, l.Devices())
-	without, err := remote.ReadList(account, l.Entries())
+	require.False(t, l.Left(c.browser.id()))
+	require.Empty(t, l.Leavings())
+	_, err = remote.ReadList(account, l.Entries(), []remote.Signed{leaving})
+	require.NoError(t, err, "the leaving of a browser that was removed since is passed over")
+	never := resign(t, "leaving", leaving, c.browser.identity, c.browser.id().String(), c.phone.id().String())
+	_, err = remote.ReadList(account, l.Entries(), []remote.Signed{never})
+	requireRefused(t, "device_unknown", err)
+	without, err := remote.ReadList(account, l.Entries(), nil)
 	require.NoError(t, err, "a device that never saw the leaving takes the same entries")
 	require.Equal(t, l.Devices(), without.Devices())
+}
+
+func TestList_GivesNothingAwayThatChangesIt(t *testing.T) {
+	c := newCast(t, 17)
+	l := listed(t, c.pc, c.browser)
+	entry, _ := l.Newest()
+	leaving, err := remote.Leaving{Account: account, Device: c.browser.id(), Entry: entry}.Sign(c.browser.identity)
+	require.NoError(t, err)
+	require.NoError(t, l.Leave(leaving))
+	whole := func() string {
+		b, err := json.Marshal([]any{l.Entries(), l.Leavings(), l.Devices()})
+		require.NoError(t, err)
+		device, _ := l.Device(c.browser.id())
+		d, err := json.Marshal(device)
+		require.NoError(t, err)
+		return string(b) + string(d)
+	}
+	before := whole()
+	device, _ := l.Device(c.browser.id())
+	device.IdentityKey[1] ^= 1
+	device.ApprovalKey.Key[1] ^= 1
+	device.ApprovalKey.Credential[0] ^= 1
+	device.KeyDocument.Document[1] ^= 1
+	device.KeyDocument.Signature[1] ^= 1
+	device.Suites[0] = 9
+	l.Entries()[0].Document[1] ^= 1
+	l.Entries()[0].Signature[1] ^= 1
+	l.Leavings()[0].Document[1] ^= 1
+	leaving.Document[1] ^= 1
+	l.Devices()[0] = c.phone.id()
+	require.Equal(t, before, whole())
+
+	given := l.Entries()
+	taken, err := remote.ReadList(account, given, nil)
+	require.NoError(t, err)
+	given[0].Document[1] ^= 1
+	require.Equal(t, l.Entries(), taken.Entries())
+}
+
+func TestBegin_GivesNoListWhereItIsRefused(t *testing.T) {
+	c := newCast(t, 18)
+	l, err := remote.Begin(account, now, c.browser.device, c.browser.approval)
+	requireRefused(t, "signer_kind", err)
+	require.Nil(t, l)
 }

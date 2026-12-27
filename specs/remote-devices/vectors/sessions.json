@@ -29,11 +29,20 @@
       "refused": "claim"
     },
     {
+      "name": "another form",
+      "session": "session-1",
+      "claim": {
+        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJvdFh0Y0xnSmdZb3k2NDRmTHl3ZUNMMFc5MklYMC13S0tXeTQ3cjQwblVnIiwic2Vzc2lvbiI6InNlc3Npb24tMSIsInYiOjEsIngiOjF9",
+        "signature": "osHly24vijFkbRW8IQilDNbXie3OBhfMXkd-w3qcL2sHq-AQOY1VQgQwQp_t3HqFHTX63BCJfulzDCrgUtCEqg"
+      },
+      "refused": "form"
+    },
+    {
       "name": "another key",
       "session": "session-1",
       "claim": {
         "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJvdFh0Y0xnSmdZb3k2NDRmTHl3ZUNMMFc5MklYMC13S0tXeTQ3cjQwblVnIiwic2Vzc2lvbiI6InNlc3Npb24tMSIsInYiOjF9",
-        "signature": "LZL2bzyiU5mUOWc_LJuiY5sv50Tz74pFin4SrdfuKFYcqYBAgDToIuU4O-ghcI2tZW1fPQUw-WDyfqk8DJj-Lw"
+        "signature": "LCTkOIF4EkNJIcwoC0lhSBStueUb_4rj_gMOmKXav1SgT-0f-Wl1qhrmo6uyGlvNugW9mOC7sJSdNNmHBr5UmA"
       },
       "refused": "signature"
     },
@@ -42,7 +51,7 @@
       "session": "session-1",
       "claim": {
         "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJvdFh0Y0xnSmdZb3k2NDRmTHl3ZUNMMFc5MklYMC13S0tXeTQ3cjQwblVnIiwic2Vzc2lvbiI6InNlc3Npb24tMSIsInYiOjF9",
-        "signature": "GYddM5o29uj-ECLqiyRvECTQu0CG6XbrrxwQFpejHgvC8Bct2o9KtFAhxhcFkvpiIxUhAWn8wyRgp-vgCOUQpQ"
+        "signature": "44-OirJNUymN3HR-0PdhDGdbQxh32bxobhYFxP-bnfo99uRhyW1c3nTae3sXNXUBECVBzTDQXLrjMoIag6FRIA"
       },
       "refused": "signature"
     },
@@ -51,7 +60,7 @@
       "session": "session-1",
       "claim": {
         "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMSIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJvdFh0Y0xnSmdZb3k2NDRmTHl3ZUNMMFc5MklYMC13S0tXeTQ3cjQwblVnIiwic2Vzc2lvbiI6InNlc3Npb24tMSIsInYiOjF9",
-        "signature": "PN1UQZ0_IlDBtGQ3wWPdh3fcduxUvCvLL4nKnT222P_8z36bwpk_KHs5M0rNkQ_1tz7krWw_08iauHXUuSghvA"
+        "signature": "5R368Q35AzzuRrBaYoo_uqEGNGBQH0JrKXeYXVBw1Da7NUPpHuN9pqdpHPMw1bE7Ltc6313-0X3dj1xo4dX4vg"
       },
       "refused": "account"
     },

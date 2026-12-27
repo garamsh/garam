@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/asn1"
 	"math/big"
+	"slices"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -43,6 +44,10 @@ func (p Purpose) Hash(data ...[]byte) Hash { return sha256.Sum256(p.Input(data..
 type Signed struct {
 	Document  Bytes `json:"document"`
 	Signature Bytes `json:"signature"`
+}
+
+func (s Signed) clone() Signed {
+	return Signed{Document: slices.Clone(s.Document), Signature: slices.Clone(s.Signature)}
 }
 
 // signDocument writes document and signs it for p. The key is a P-256

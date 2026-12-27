@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"crypto"
 	"encoding/json"
+	"errors"
 	"slices"
+	"time"
 )
 
 // MaxDevices is how many devices a list has at once.
@@ -43,10 +45,11 @@ type List struct {
 	hashes  []Hash
 	listed  map[Hash]Device
 	order   []Hash
-	// known holds every device that was ever added, and left those whose
-	// leaving was taken. A leaving is no entry, so it changes none of
-	// the rules above.
-	known, left map[Hash]bool
+	// known holds every device that was ever added.
+	known map[Hash]bool
+	// left holds the leavings that were taken. A leaving is no entry, so
+	// it changes none of the rules of the list.
+	left map[Hash]Signed
 }
 
 // Begin makes a list whose first entry adds device and is signed by its
@@ -57,15 +60,21 @@ func Begin(account string, at int64, device Device, approval crypto.Signer) (*Li
 	if err != nil {
 		return nil, err
 	}
-	return l, l.Take(entry)
+	if err := l.Take(entry); err != nil {
+		return nil, err
+	}
+	return l, nil
 }
 
 func newList(account string) *List {
-	return &List{account: account, listed: map[Hash]Device{}, known: map[Hash]bool{}, left: map[Hash]bool{}}
+	return &List{account: account, listed: map[Hash]Device{}, known: map[Hash]bool{}, left: map[Hash]Signed{}}
 }
 
-// ReadList takes entries, the first one first, of the list of account.
-func ReadList(account string, entries []Signed) (*List, error) {
+// ReadList takes entries, the first one first, of the list of account,
+// and then leavings. The entries do not tell who left, so whoever
+// stores a list stores Leavings beside Entries and gives both here. A
+// leaving of a browser that an entry removed since is passed over.
+func ReadList(account string, entries, leavings []Signed) (*List, error) {
 	l := newList(account)
 	for _, entry := range entries {
 		if err := l.Take(entry); err != nil {
@@ -75,13 +84,34 @@ func ReadList(account string, entries []Signed) (*List, error) {
 	if len(l.entries) == 0 {
 		return nil, ErrFirst
 	}
+	for _, leaving := range leavings {
+		if err := l.Leave(leaving); err != nil && !l.removed(leaving) {
+			return nil, err
+		}
+	}
 	return l, nil
 }
 
-// SignAdd makes the entry that adds device, signed by the approval key
-// of signer. It is not part of l until Take takes it.
-func (l *List) SignAdd(device Device, at int64, signer Hash, approval crypto.Signer) (Signed, error) {
-	return l.sign(OpAdd, device, at, signer, approval)
+// removed says whether leaving names a device that was removed.
+func (l *List) removed(leaving Signed) bool {
+	var v Leaving
+	if decode(leaving.Document, &v) != nil {
+		return false
+	}
+	_, listed := l.listed[v.Device]
+	return l.known[v.Device] && !listed
+}
+
+// SignAdd makes the entry that adds the device an approval checked,
+// signed by the approval key of the device that took part in it. It is
+// not part of l until Take takes it. Where garam took another entry
+// first, the person is asked again and it is signed anew, within the
+// time of the approval.
+func (l *List) SignAdd(newcomer Newcomer, now time.Time, approval crypto.Signer) (Signed, error) {
+	if newcomer.approval == nil || !newcomer.approval.open(now) {
+		return Signed{}, ErrEnded
+	}
+	return l.sign(OpAdd, newcomer.device, now.UnixMilli(), newcomer.by, approval)
 }
 
 // SignRemove makes the entry that removes the device id.
@@ -104,10 +134,23 @@ func (l *List) sign(op Op, device any, at int64, signer Hash, approval crypto.Si
 	return signDocument(PurposeListEntry, entry, approval)
 }
 
-// Take adds a signed entry to l. An entry that is refused changes
-// nothing. ErrFork says that the entry is as good as the one l has in
-// its place, which only garam or a copied key can bring about.
+// Take adds a signed entry to l, on a device. An entry that is refused
+// changes nothing. ErrFork says that the entry would have held in the
+// place of one that l has, which only garam or a copied key can bring
+// about, since garam gives out entries of one chain.
 func (l *List) Take(entry Signed) error {
+	err := l.Append(entry)
+	if errors.Is(err, ErrPrevious) && l.forks(entry) {
+		return ErrFork
+	}
+	return err
+}
+
+// Append adds a signed entry to l, at garam. Two devices may well sign
+// on top of the same entry, so the later one is refused with
+// ErrPrevious and is no fork: its device takes the new entries and asks
+// its person again.
+func (l *List) Append(entry Signed) error {
 	e, err := l.check(entry)
 	if err != nil {
 		return err
@@ -126,9 +169,10 @@ func (l *List) Take(entry Signed) error {
 			return err
 		}
 		delete(l.listed, id)
+		delete(l.left, id)
 		l.order = slices.DeleteFunc(l.order, func(one Hash) bool { return one == id })
 	}
-	l.entries = append(l.entries, entry)
+	l.entries = append(l.entries, entry.clone())
 	l.hashes = append(l.hashes, PurposeListEntry.Hash(entry.Document))
 	return nil
 }
@@ -145,7 +189,7 @@ func (l *List) check(entry Signed) (Entry, error) {
 		return e, l.checkFirst(entry, e)
 	}
 	if e.Previous == nil || *e.Previous != l.hashes[len(l.hashes)-1] || e.Sequence != int64(len(l.entries))+1 {
-		return Entry{}, l.parted(entry, e)
+		return Entry{}, ErrPrevious
 	}
 	signer, ok := l.listed[e.Signer]
 	switch {
@@ -207,21 +251,24 @@ func (l *List) checkFirst(entry Signed, e Entry) error {
 	return nil
 }
 
-// parted says why an entry that does not go on from the last one is
-// refused: a fork where it would have been taken in another's place.
-func (l *List) parted(entry Signed, e Entry) error {
+// forks says whether an entry that does not go on from the last one
+// would have been taken in another's place.
+func (l *List) forks(entry Signed) bool {
+	var e Entry
+	if decode(entry.Document, &e) != nil || l.Has(PurposeListEntry.Hash(entry.Document)) {
+		return false
+	}
 	at := -1
 	if e.Previous != nil {
 		at = slices.Index(l.hashes, *e.Previous)
 	}
-	if at == len(l.hashes)-1 || l.Has(PurposeListEntry.Hash(entry.Document)) {
-		return ErrPrevious
+	then := newList(l.account)
+	for _, one := range l.entries[:at+1] {
+		if then.Append(one) != nil {
+			return false
+		}
 	}
-	then, err := ReadList(l.account, l.entries[:at+1])
-	if err != nil || then.Take(entry) != nil {
-		return ErrPrevious
-	}
-	return ErrFork
+	return then.Append(entry) == nil
 }
 
 // decodeInner reads a member that has more than one type. The document
@@ -259,12 +306,30 @@ func (l *List) GoesOnFrom(last Hash) error {
 }
 
 // Entries are the entries as they were signed.
-func (l *List) Entries() []Signed { return slices.Clone(l.entries) }
+func (l *List) Entries() []Signed {
+	entries := make([]Signed, len(l.entries))
+	for i, entry := range l.entries {
+		entries[i] = entry.clone()
+	}
+	return entries
+}
 
-// Device is the listed device of that ID, and whether there is one.
+// Device is the listed device of that ID, to show it, and whether there
+// is one. A browser that left is listed until an entry removes it: ask
+// Reachable before anything is sealed to a device or opened from it.
 func (l *List) Device(id Hash) (Device, bool) {
 	device, ok := l.listed[id]
-	return device, ok
+	return device.clone(), ok
+}
+
+// Reachable is the device of that ID, and whether something may be
+// sealed to it and opened from it: it is listed and did not leave. A
+// browser that a host voided is for that host to leave out.
+func (l *List) Reachable(id Hash) (Device, bool) {
+	if l.Left(id) {
+		return Device{}, false
+	}
+	return l.Device(id)
 }
 
 // Devices are the IDs of the listed devices, in the order they were
@@ -307,12 +372,27 @@ func (l *List) Leave(leaving Signed) error {
 	case !l.added(v.Entry, v.Device):
 		return ErrDevice
 	}
-	l.left[v.Device] = true
+	l.left[v.Device] = leaving.clone()
 	return nil
 }
 
 // Left says whether the device of that ID is a browser that left.
-func (l *List) Left(id Hash) bool { return l.left[id] }
+func (l *List) Left(id Hash) bool {
+	_, left := l.left[id]
+	return left
+}
+
+// Leavings are the leavings of the listed browsers that left, as they
+// were signed.
+func (l *List) Leavings() []Signed {
+	var leavings []Signed
+	for _, id := range l.order {
+		if leaving, ok := l.left[id]; ok {
+			leavings = append(leavings, leaving.clone())
+		}
+	}
+	return leavings
+}
 
 // added says whether the entry of that hash is the one that added id.
 func (l *List) added(hash, id Hash) bool {

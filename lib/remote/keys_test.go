@@ -1,6 +1,7 @@
 package remote_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -42,6 +43,7 @@ func TestNextKeyDocument_Vectors(t *testing.T) {
 	}
 	change("another account's document", "account", "user/1000", "user/1001")
 	change("a document that names another device", "device", pc.id().String(), c.phone.id().String())
+	change("another form", "form", `"v":1`, `"v":1,"x":1`)
 	change("sequence 0", "device", `"sequence":3`, `"sequence":0`)
 	change("key number 0", "device", `"number":2`, `"number":0`)
 	change("a suite of the entry left out", "device", `"suites":[1,2]`, `"suites":[1]`)
@@ -59,6 +61,17 @@ func TestNextKeyDocument_Vectors(t *testing.T) {
 	change("five keys", "device", one, more)
 	unknown := resign(t, "key-document", third, pc.identity, one, one+`,{"key":"AAAA","number":3,"suites":[9]}`)
 	add("a key of a suite that is not known is passed over", first, unknown, 3, "")
+
+	keyOf := func(key string, number int) string {
+		return fmt.Sprintf(`{"key":"%s","number":%d,"suites":[1,2]}`, key, number)
+	}
+	otherKey := string(must(t, remote.Bytes(c.laptop.receiving.PublicKey().Bytes())))
+	fourth := func(is string) remote.Signed {
+		return resign(t, "key-document", third, pc.identity, `"sequence":3`, `"sequence":4`, one, is)
+	}
+	add("a key that stays under its number", third, fourth(one), 4, "")
+	add("another key under a number that was given", third, fourth(keyOf(otherKey, 2)), 0, "device")
+	add("a new key with a lower number", third, fourth(keyOf(otherKey, 1)), 0, "device")
 
 	file := vectors(t, "key-documents.json", made)
 	for _, tc := range file.Cases {

@@ -117,7 +117,7 @@ A device is described by one object, the same in an offer and in the entry that 
 | `kind` | `pc`, `phone` or `browser` |
 | `name` | a name |
 | `role` | `host`, `viewer` or `both` |
-| `suites` | the suite numbers the device opens, most wanted first, 1 to 8 of them, none twice |
+| `suites` | the suite numbers the device opens, most wanted first, 1 to 8 of them, each from 1 on and none twice |
 
 An approval key object is one of:
 
@@ -148,7 +148,7 @@ A device object that breaks one of these is refused with `device`, whoever signe
 
 It is signed by the device's identity key.
 
-- `number` names a receiving key for good. It starts at 1 and a new key has a number higher than any before it.
+- `number` names a receiving key for good. It starts at 1 and a new key has a number higher than any before it. Against the last document it took from that device, a reader MUST refuse with `device` one that has another key under the same number, or a new number that is not higher than all of the last one's.
 - `key` is the public key in the form its suites take: for suites 1 and 2 an X25519 public key. One key serves both.
 - A key document with a public key of another length is refused with `device`. X25519 takes any 32 bytes, so a key that gives a shared secret of zeros is found as it is used: HPKE's check ([RFC9180] Section 7.1.4) MUST be made. A sender then seals nothing, as where there is no suite, and a recipient refuses the envelope with `open`.
 - A suite stands in one key of a document at most. Every suite of the device's entry stands in one. A reader passes over a suite it does not know.
@@ -200,7 +200,7 @@ A device takes entries in order and MUST refuse one that breaks a rule. A refuse
 
 - A device keeps the last entry it took across restarts and takes only entries that go on from it. A list that does not hold it is refused with `older`.
 - A device that starts takes the list first, then the key documents and only then the envelopes.
-- Two entries that both keep Section 5.2 and name the same `previous` are a **fork** (`fork`), which only the relay or a copied key can make. A host that sees one MUST stop all remote use and MUST NOT begin again by itself: the owner chooses at the host.
+- Two entries that both keep Section 5.2 and name the same `previous` are a **fork** (`fork`), which only the relay or a copied key can make. Only a device judges it. Two devices may well sign on top of the same entry, so the relay refuses the later one with `previous` and gives out neither a second chain nor that entry. A host that sees one MUST stop all remote use and MUST NOT begin again by itself: the owner chooses at the host.
 - A host that is told of an entry it does not have, by the member `list` of an envelope ([Section 8.4](#84-opening)), MUST stop all remote use and ask the relay for the list. Where the list then has no such entry, the host shows which device named it. It goes on once it has the entry, or once that device is removed at the host.
 
 ### 5.4 Removal
@@ -217,7 +217,7 @@ Each device that takes an entry that adds one tells the person, by a notice that
 
 A browser signs its own leaving as it is approved, and gives it to the relay. Its members are `account`, `device` (its ID), `entry` (the hash of the entry that added it) and `v`. It is signed by the browser's identity key for purpose `leaving`.
 
-The relay gives it to every device once the browser is signed out. From then on a device opens nothing from the browser and seals nothing to it, as for a removed one. The list itself does not change (Section 5.2). The signature is all it takes: neither the time nor who hands it out matters. A leaving of a device that is not a browser is refused with `device`. It is no entry of the chain. The next device that signs an entry for another reason SHOULD first add one that removes the browser, with the person's confirmation of both.
+The relay gives it to every device once the browser is signed out. From then on a device opens nothing from the browser and seals nothing to it, as for a removed one. The list itself does not change (Section 5.2). The signature is all it takes: neither the time nor who hands it out matters. A leaving of a device that is not a browser, or whose `entry` is not the one that added the device, is refused with `device`, and one of a device that is not listed with `device_unknown`. A device keeps a leaving it took beside the list for as long as the browser is listed. It is no entry of the chain. The next device that signs an entry for another reason SHOULD first add one that removes the browser, with the person's confirmation of both.
 
 ### 5.7 A browser that is not used
 
@@ -239,9 +239,9 @@ With every device lost, the owner begins a new list on a new device. The relay t
 
 - An approval is begun on a listed device that is not a browser, by the person, in the app's settings. It MUST NOT begin from a link, a notice or a code read outside the app.
 - The person first chooses what they add: a phone, a PC or a browser. This is the member `adds` of the listed device's offer. A new device of any other kind is refused with `kind`.
-- It has a random ID, which the listed device draws, and ends 2 minutes after it began, by each device's own clock from when that device first took part. It works once.
+- It has a random ID, which the listed device draws, and ends 2 minutes after it began, by each device's own clock from when that device first took part. It works once: each step of Section 6.3 or 6.4 is taken once and in that order. A step that comes later than the 2 minutes, or a second time, is refused with `ended`, and any refusal ends the approval.
 - After the checks of Section 6.3 or 6.4 the person confirms on both devices. On the listed device that takes the approval key. Its screen names the new device, its kind and its role.
-- The new device then takes the whole list and MUST refuse it unless it keeps Section 5.2, holds an entry with the hash the listed device's offer names, and the entry that adds the new device comes after that one, has the device object of its own offer byte for byte, and is signed by the listed device with the approval key of its offer (`approval_list`).
+- The new device then takes the whole list and MUST refuse it unless it keeps Section 5.2, holds an entry with the hash the listed device's offer names, and the entry that adds the new device comes after that one, has the device object of its own offer byte for byte, and is signed by the listed device with the approval key of its offer (`approval_list`). That device is still in the list as it is given: where it was removed since, the new device refuses the list too.
 
 ### 6.2 Offers
 
@@ -284,7 +284,7 @@ The listed device and the new one each show and take a number of six digits. Nei
 5. Both work out `n`, the hash of purpose `approval-numbers` over `offerHash(new) ‖ offerHash(listed)`. The first number is bytes 0 to 7 of `n` as an unsigned big-endian integer, modulo 1,000,000. The second is the same of bytes 8 to 15. Both are written with six digits, with leading zeros.
 6. The new device shows the first number and the person types it on the listed one. Only once it is right the listed device shows the second, and the person types it on the new one.
 
-A device MUST NOT show the number it waits for. A wrong number ends the approval (`number`). Five wrong numbers within an hour end every approval by numbers on that device for an hour after the fifth, and the count is kept across restarts.
+A device MUST NOT show the number it waits for. A wrong number ends the approval (`number`). Five wrong numbers within an hour end every approval by numbers on that device for an hour after the fifth, and the count is kept across restarts. A device refuses to begin one, or to take a number, in that hour with `tries`. What was typed is compared as text, so that a missing zero is a wrong number.
 
 ## 7. Suites
 
@@ -552,7 +552,7 @@ A relay:
 - takes an entry only where it keeps Section 5.2 and names the last entry it holds, a first one by Section 5.8, and gives entries out in order;
 - takes a key document only where its signature holds and its `sequence` is higher than the last it holds;
 - takes an envelope only from a session that claimed the sending device, where its form, size and class keep Section 8, `from` and `to` are listed and the signature holds. It refuses anything else and writes neither a head nor a ciphertext into a log;
-- knows which session is which device by a **session claim**: a document of `account`, `at`, `device`, `session` (the name the relay gives the session) and `v`, signed by the identity key. A claim for another session, or of a device that is not listed, is refused;
+- knows which session is which device by a **session claim**: a document of `account`, `at`, `device`, `session` (the name the relay gives the session) and `v`, signed by the identity key. A claim for another session is refused with `claim`, one of a device that is not listed or that left with `device_unknown`, one of another account with `account`, and one that another key signed with `signature`;
 - gives each device what was sent to it over one connection that the device opened, and never calls a device;
 - first gives a device that connects all that waits, and then says so with the last `kept` number of each sender;
 - deletes an envelope once its recipient said that it took it, or at `until`. Of a `kept` one that ended it keeps the signed head for 30 days;

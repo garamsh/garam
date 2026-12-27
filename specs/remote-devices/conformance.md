@@ -32,6 +32,8 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **DEV-26.** A device does not act by an entry of its own before the relay took it.
 - **DEV-27.** Each device tells of a device that was added, by a notice that stays.
 - **DEV-28.** A sender whose last `at` is more than 5 minutes ahead of its clock counts from the clock again, and seals anew the `kept` envelopes that were not taken, under their numbers, and its last `erase`. After a clock that was a year ahead for one envelope, the next one is taken.
+- **DEV-29.** A key document that has another key under a number the last one had, or a new key with a lower number, is refused with `device`.
+- **DEV-30.** A browser that left is still one that left after a restart, and nothing is sealed to it.
 
 ## Approval (APP)
 
@@ -42,6 +44,7 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **APP-5.** The fifth wrong number within an hour ends approvals by numbers for an hour, also after a restart.
 - **APP-6.** A new device refuses a list that does not hold the hash it was told, and one in which its own entry is signed by another device or holds another object.
 - **APP-7.** A new device of another kind than the person chose is refused.
+- **APP-8.** No step of an approval is taken before the one before it, or twice. The listed device's offer by numbers is not made before the commitment came.
 
 ## Host (HST)
 
@@ -91,3 +94,4 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **REL-7.** A part of an approval that was given cannot be changed.
 - **REL-8.** The word it gives a push service is the same for every envelope.
 - **REL-9.** The first entry of a new list is refused from a session signed in more than 10 minutes ago, and where the last entry of the present list is not named.
+- **REL-10.** Of two entries on top of the same one, the later is refused with `previous`, and no device is given it.

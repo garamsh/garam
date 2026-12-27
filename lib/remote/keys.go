@@ -73,8 +73,25 @@ func NextKeyDocument(held, next Signed, account string, device Device) (KeyDocum
 		return KeyDocument{}, ErrSequenceLow
 	case d.Sequence == last.Sequence && !bytes.Equal(held.Document, next.Document):
 		return KeyDocument{}, ErrSequenceSame
+	case !d.goesOnFrom(last):
+		return KeyDocument{}, ErrDevice
 	}
 	return d, nil
+}
+
+// goesOnFrom says whether each key of d is one of last, under its
+// number, or has a number higher than all of last.
+func (d KeyDocument) goesOnFrom(last KeyDocument) bool {
+	highest, before := int64(0), map[int64]Bytes{}
+	for _, key := range last.Keys {
+		highest, before[key.Number] = max(highest, key.Number), key.Key
+	}
+	for _, key := range d.Keys {
+		if held, ok := before[key.Number]; ok && !bytes.Equal(held, key.Key) || !ok && key.Number <= highest {
+			return false
+		}
+	}
+	return true
 }
 
 // readKeyDocument checks that s is device's and what it holds.

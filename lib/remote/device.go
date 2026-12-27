@@ -70,6 +70,17 @@ type Device struct {
 	Suites      []int64      `json:"suites"`
 }
 
+// clone shares nothing with d that could be written to.
+func (d Device) clone() Device {
+	if d.ApprovalKey != nil {
+		key := *d.ApprovalKey
+		key.Credential, key.Key = slices.Clone(key.Credential), slices.Clone(key.Key)
+		d.ApprovalKey = &key
+	}
+	d.IdentityKey, d.KeyDocument, d.Suites = slices.Clone(d.IdentityKey), d.KeyDocument.clone(), slices.Clone(d.Suites)
+	return d
+}
+
 // ID is the hash of the device's identity key.
 func (d Device) ID() Hash { return PurposeDeviceID.Hash(d.IdentityKey) }
 

@@ -2,6 +2,7 @@ package remote_test
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +43,22 @@ type numberCase struct {
 	Refused    string        `json:"refused,omitempty"`
 }
 
+type typedCase struct {
+	Name    string `json:"name"`
+	Right   string `json:"right"`
+	Typed   string `json:"typed"`
+	Refused string `json:"refused,omitempty"`
+}
+
+// triesCase is a device on which a wrong number was typed at each time
+// of Wrong, and that begins an approval by numbers at At.
+type triesCase struct {
+	Name    string  `json:"name"`
+	Wrong   []int64 `json:"wrong"`
+	At      int64   `json:"at"`
+	Refused string  `json:"refused,omitempty"`
+}
+
 type joinCase struct {
 	Name    string          `json:"name"`
 	Own     remote.Device   `json:"own"`
@@ -62,6 +79,8 @@ type approvalVectors struct {
 	Offers  []offerCase  `json:"offers"`
 	QR      []qrCase     `json:"qr"`
 	Numbers []numberCase `json:"numbers"`
+	Typed   []typedCase  `json:"typed"`
+	Tries   []triesCase  `json:"tries"`
 	Joins   []joinCase   `json:"joins"`
 }
 
@@ -101,6 +120,8 @@ func TestApproval_Vectors(t *testing.T) {
 	changeNew("another account", "offer", `{"account":"`+account, `{"account":"`+account+"0")
 	changeNew("another approval", "offer", string(must(t, id[:])), "AAAAAAAAAAAAAAAAAAAAAA")
 	changeNew("another way", "offer", `"way":"numbers"`, `"way":"qr"`)
+	changeNew("a device with an unknown member", "form", `"kind":"pc"`, `"kind":"pc","length":1`)
+	offer("the listed device's with an unknown member", "listed", remote.KindPC, resign(t, "approval-offer", ofListed, c.pc.identity, `"v":1,"way"`, `"v":1,"w":1,"way"`), "form")
 	changeNew("a device that breaks a rule", "device", `"role":"host"`, `"role":"guest"`)
 	adds, place := `"adds":"pc",`, listMember(t, ofListed)
 	changeNew("the new device's that adds", "offer", `"approval":"`, adds+`"approval":"`)
@@ -111,10 +132,10 @@ func TestApproval_Vectors(t *testing.T) {
 	_, byBrowser := offers(t, id, remote.WayNumbers, c.laptop, c.browser, l)
 	offer("a browser that approves", "listed", remote.KindPC, byBrowser, "offer")
 
-	first, second := remote.Numbers(ofNew, ofListed)
+	first, second := remote.TwoNumbers(ofNew, ofListed)
 	again, _ := offers(t, id, remote.WayNumbers, c.laptop, c.pc, l)
 	_, mitm := offers(t, id, remote.WayNumbers, c.laptop, c.phone, l)
-	otherFirst, otherSecond := remote.Numbers(ofNew, mitm)
+	otherFirst, otherSecond := remote.TwoNumbers(ofNew, mitm)
 	made.Numbers = []numberCase{
 		{"two computers", remote.Commit(ofNew), ofNew, ofListed, first, second, ""},
 		{"another device in the listed one's place", remote.Commit(ofNew), ofNew, mitm, otherFirst, otherSecond, ""},
@@ -123,6 +144,22 @@ func TestApproval_Vectors(t *testing.T) {
 	}
 	require.NotEqual(t, first, otherFirst)
 	require.NotEqual(t, second, otherSecond)
+
+	made.Typed = []typedCase{
+		{"the number", "012345", "012345", ""},
+		{"another number", "012345", "012346", "number"},
+		{"without its zero", "012345", "12345", "number"},
+		{"nothing", "012345", "", "number"},
+	}
+	const hour = 60 * minute
+	made.Tries = []triesCase{
+		{"none was wrong", []int64{}, now, ""},
+		{"four within an hour", []int64{now, now + 1, now + 2, now + 3}, now + 4, ""},
+		{"five within an hour", []int64{now, now + 1, now + 2, now + 3, now + hour - 1}, now + hour - 1, "tries"},
+		{"almost an hour after the fifth", []int64{now, now + 1, now + 2, now + 3, now + 4}, now + hour + 3, "tries"},
+		{"an hour after the fifth", []int64{now, now + 1, now + 2, now + 3, now + 4}, now + hour + 4, ""},
+		{"the first one an hour before the fifth", []int64{now, now + 1, now + 2, now + 3, now + hour}, now + hour, ""},
+	}
 
 	phoneNew, phoneListed := offers(t, id, remote.WayQR, c.browser, c.phone, l)
 	for _, byNew := range []bool{true, false} {
@@ -160,10 +197,10 @@ func TestApproval_Vectors(t *testing.T) {
 	neither := "RD1." + base64.RawURLEncoding.EncodeToString(raw)
 	made.QR = append(made.QR, qrCase{"a side that is neither", false, neither, phoneListed, phoneNew, made.QR[5].Proof, "code"})
 
-	joined, err := remote.ReadList(account, l.Entries())
+	joined, err := remote.ReadList(account, l.Entries(), nil)
 	require.NoError(t, err)
 	take := func(on *remote.List, device remote.Device, by actor) {
-		entry, err := on.SignAdd(device, now, by.id(), by.approval)
+		entry, err := on.SignAddUnchecked(device, now, by.id(), by.approval)
 		require.NoError(t, err)
 		require.NoError(t, on.Take(entry))
 	}
@@ -213,13 +250,7 @@ func TestApproval_Vectors(t *testing.T) {
 	file := vectors(t, "approvals.json", made)
 	for _, tc := range file.Offers {
 		t.Run("offer/"+tc.Name, func(t *testing.T) {
-			a := remote.Approval{Account: file.Account, ID: tc.ID, Way: tc.Way, Adds: tc.Kind}
-			var err error
-			if tc.By == "new" {
-				_, err = a.ReadNew(tc.Offer)
-			} else {
-				_, err = a.ReadListed(tc.Offer, tc.Kind)
-			}
+			err := remote.ReadOffer(file.Account, tc.ID, tc.Way, tc.By == "new", tc.Kind, tc.Offer)
 			requireRefused(t, tc.Refused, err)
 		})
 	}
@@ -230,11 +261,9 @@ func TestApproval_Vectors(t *testing.T) {
 			if err != nil {
 				return
 			}
-			first, second := remote.Numbers(tc.New, tc.Listed)
+			first, second := remote.TwoNumbers(tc.New, tc.Listed)
 			require.Equal(t, []string{tc.First, tc.Second}, []string{first, second})
 			require.Len(t, first+second, 12)
-			require.NoError(t, remote.CheckNumber(tc.First, first))
-			requireRefused(t, "number", remote.CheckNumber(tc.Second, first))
 		})
 	}
 	for _, tc := range file.QR {
@@ -250,13 +279,37 @@ func TestApproval_Vectors(t *testing.T) {
 			requireRefused(t, tc.Refused, err)
 		})
 	}
+	for _, tc := range file.Typed {
+		t.Run("typed/"+tc.Name, func(t *testing.T) {
+			requireRefused(t, tc.Refused, remote.TypeNumber(tc.Right, tc.Typed, time.UnixMilli(now), &remote.Tries{}))
+		})
+	}
+	for _, tc := range file.Tries {
+		t.Run("tries/"+tc.Name, func(t *testing.T) {
+			var tries remote.Tries
+			for _, at := range tc.Wrong {
+				requireRefused(t, "number", remote.TypeNumber("012345", "012346", time.UnixMilli(at), &tries))
+				// Kept across a restart.
+				b, err := json.Marshal(tries)
+				require.NoError(t, err)
+				tries = remote.Tries{}
+				require.NoError(t, json.Unmarshal(b, &tries))
+			}
+			at := time.UnixMilli(tc.At)
+			_, err := remote.AsListed{List: l, Device: c.pc.device, Identity: c.pc.identity, Adds: remote.KindPC}.BeginNumbers(at, &tries)
+			requireRefused(t, tc.Refused, err)
+			_, _, err = remote.AsNew{Account: account, Device: c.laptop.device, Identity: c.laptop.identity}.BeginNumbers(id, at, &tries)
+			requireRefused(t, tc.Refused, err)
+			requireRefused(t, tc.Refused, remote.TypeNumber("012345", "012345", at, &tries))
+		})
+	}
 	for _, tc := range file.Joins {
 		t.Run("join/"+tc.Name, func(t *testing.T) {
-			l, err := remote.ReadList(file.Account, tc.Entries)
+			l, err := remote.ReadList(file.Account, tc.Entries, nil)
 			require.NoError(t, err)
-			by, err := remote.Approval{Account: file.Account, ID: id, Way: remote.WayNumbers}.ReadListed(tc.Listed, tc.Own.Kind)
+			sponsor, err := remote.SponsorOf(file.Account, tc.Own, remote.WayNumbers, id, tc.Listed)
 			require.NoError(t, err)
-			requireRefused(t, tc.Refused, l.Joined(tc.Own, by))
+			requireRefused(t, tc.Refused, l.Joined(sponsor))
 		})
 	}
 }
@@ -285,6 +338,7 @@ func TestReadClaim_Vectors(t *testing.T) {
 	file := vectors(t, "sessions.json", claimVectors{Account: account, Entries: l.Entries(), Cases: []claimCase{
 		{"this session", "session-1", claim, ""},
 		{"another session", "session-2", claim, "claim"},
+		{"another form", "session-1", resign(t, "session", claim, c.pc.identity, `"v":1`, `"v":1,"x":1`), "form"},
 		{"another key", "session-1", signRaw(t, "session", claim.Document, c.browser.identity), "signature"},
 		{"another purpose", "session-1", signRaw(t, "leaving", claim.Document, c.pc.identity), "signature"},
 		{"another account", "session-1", resign(t, "session", claim, c.pc.identity, "user/1000", "user/1001"), "account"},
@@ -292,7 +346,7 @@ func TestReadClaim_Vectors(t *testing.T) {
 	}})
 	for _, tc := range file.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
-			l, err := remote.ReadList(file.Account, file.Entries)
+			l, err := remote.ReadList(file.Account, file.Entries, nil)
 			require.NoError(t, err)
 			_, err = l.ReadClaim(tc.Claim, tc.Session)
 			requireRefused(t, tc.Refused, err)
@@ -310,24 +364,4 @@ func TestReadClaim_Vectors(t *testing.T) {
 	require.NoError(t, l.Leave(leaving))
 	_, err = l.ReadClaim(own, "s")
 	requireRefused(t, "device_unknown", err)
-}
-
-func TestTries_FiveWithinAnHour(t *testing.T) {
-	at := time.UnixMilli(now)
-	var tries remote.Tries
-	for i := range 4 {
-		tries.Add(at.Add(time.Duration(i) * time.Minute))
-	}
-	require.True(t, tries.Open(at.Add(4*time.Minute)))
-	fifth := at.Add(59 * time.Minute)
-	tries.Add(fifth)
-	require.False(t, tries.Open(fifth))
-	require.False(t, tries.Open(fifth.Add(time.Hour-time.Millisecond)))
-	require.True(t, tries.Open(fifth.Add(time.Hour)))
-
-	var slow remote.Tries
-	for i := range 5 {
-		slow.Add(at.Add(time.Duration(i) * 15 * time.Minute))
-	}
-	require.True(t, slow.Open(at.Add(time.Hour)), "the first one was an hour before the fifth")
 }

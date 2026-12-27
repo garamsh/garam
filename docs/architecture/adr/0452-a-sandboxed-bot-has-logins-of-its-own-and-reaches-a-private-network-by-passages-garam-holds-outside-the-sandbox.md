@@ -387,8 +387,8 @@ The owner decides these. The first of each is what this draft proposes.
   without privilege
 - [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628.html), sign-in by a
   code
-- Kubernetes:
-  [TokenRequest](https://kubernetes.io/docs/reference/kubernetes-api/authentication-resources/token-request-v1/),
+- Kubernetes: TokenRequest,
+  <https://kubernetes.io/docs/reference/kubernetes-api/authentication-resources/token-request-v1/>,
   [ServiceAccounts](https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/)
   and
   [good practice for Roles](https://kubernetes.io/docs/concepts/security/rbac-good-practices/)
@@ -397,4 +397,5 @@ The owner decides these. The first of each is what this draft proposes.
   which revokes the one token
 - AWS's sign-in for its command line, with `--use-device-code`,
   <https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html>
-- [PostgreSQL's checks of a certificate](https://www.postgresql.org/docs/current/libpq-ssl.html)
+- PostgreSQL's checks of a certificate,
+  <https://www.postgresql.org/docs/current/libpq-ssl.html>

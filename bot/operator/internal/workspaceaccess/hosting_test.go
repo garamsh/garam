@@ -74,6 +74,12 @@ func (h *hosts) reason(name string) string {
 	return ""
 }
 
+func (h *hosts) message(name string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.held[name].Message
+}
+
 func (h *hosts) becomes(t *testing.T, name, reason string) {
 	t.Helper()
 	require.Eventually(t, func() bool { return h.reason(name) == reason }, reporting, every,
@@ -130,7 +136,7 @@ func TestHosting_WritesWhatTheBotsProcessReports(t *testing.T) {
 	}
 	require.Equal(t, http.StatusNoContent, p.report(mira, "Queued").status)
 	held.becomes(t, mira, "Queued")
-	assert.Equal(t, "The cluster has no room for the bot's workspace yet.", held.held[mira].Message)
+	assert.Equal(t, "The cluster has no room for the bot's workspace yet.", held.message(mira))
 }
 
 // Only the credential names the Bot a report is of (HOST-1).

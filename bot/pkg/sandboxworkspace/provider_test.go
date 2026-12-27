@@ -3,6 +3,7 @@ package sandboxworkspace
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/rest"
 	k8stesting "k8s.io/client-go/testing"
 
@@ -709,4 +711,48 @@ func TestNew_RefusesAConfigWithoutWhatItNeeds(t *testing.T) {
 	assert.ErrorContains(t, err, "data volume")
 	_, err = New(Config{Rest: &rest.Config{}, Namespace: testNamespace, HelperImage: testHelper})
 	assert.ErrorContains(t, err, "RuntimeClass is required", "garam names no RuntimeClass of its own")
+}
+
+func TestGet_APendingSandboxWhosePodTheClusterHasNoNodeForWaitsForRoom(t *testing.T) {
+	const warmPod = "pool-abc"
+	unschedulable := corev1.PodStatus{Phase: corev1.PodPending, Conditions: []corev1.PodCondition{{
+		Type: corev1.PodScheduled, Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable,
+		Message: "0/3 nodes are available: 3 Insufficient cpu, node worker-a",
+	}}}
+	pending := []any{condition("Ready", "False", "DependenciesNotReady", 1)}
+	pod := func(name string, status corev1.PodStatus) *corev1.Pod {
+		return &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name}, Status: status}
+	}
+	get := func(t *testing.T, conditions []any, annotations map[string]string, pods ...runtime.Object) v1alpha1.Status {
+		t.Helper()
+		p, f := newTestProvider(t)
+		p.kube = fake.NewClientset(pods...)
+		f.paused = true
+		_, _, _ = p.Create(t.Context(), "ws", testSpec())
+		sandbox := f.sandbox(t, "ws")
+		sandbox.SetAnnotations(mergedWith(sandbox.GetAnnotations(), annotations))
+		require.NoError(t, unstructured.SetNestedSlice(sandbox.Object, conditions, "status", "conditions"))
+		require.NoError(t, f.dynamic.Tracker().Update(sandboxes, sandbox, testNamespace))
+		got, err := p.Get(t.Context(), "ws")
+		require.NoError(t, err)
+
+		return got.Status
+	}
+
+	assert.Equal(t, v1alpha1.PendingNoRoom, get(t, pending, nil, pod("ws", unschedulable)).Reason)
+	assert.Equal(t, v1alpha1.PendingNoRoom, get(t, pending, map[string]string{annotationPodName: warmPod}, pod(warmPod, unschedulable)).Reason)
+	own := get(t, pending, nil)
+	assert.Equal(t, v1alpha1.PhasePending, own.Phase, "control: it is pending")
+	assert.NotEqual(t, v1alpha1.PendingNoRoom, own.Reason, "a Pod not made yet")
+	assert.Equal(t, own, get(t, pending, nil, pod("ws", corev1.PodStatus{Phase: corev1.PodPending})), "a Pod that waits for another reason")
+	running := get(t, []any{condition("Ready", "True", "DependenciesReady", 1)}, nil, pod("ws", unschedulable))
+	assert.NotEqual(t, v1alpha1.PendingNoRoom, running.Reason, "a workspace that does not wait")
+}
+
+func mergedWith(a, b map[string]string) map[string]string {
+	all := map[string]string{}
+	maps.Copy(all, a)
+	maps.Copy(all, b)
+
+	return all
 }

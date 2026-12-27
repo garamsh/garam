@@ -115,9 +115,15 @@ func TestChart_ServesTheBotsWorkspacesOnlyWhereANamespaceIsSet(t *testing.T) {
 				object.GetKind(), object.GetNamespace(), object.GetName())
 		}
 	}
+	// Both are the bots' workspaces' alone: the deletion sweep's live read, and the availability pass's
+	// list of the Bots' Pods (bot ADR 0143).
+	ofWorkspaces := []right{liveBotGet, {"", resourcePods, verbList}}
 	for _, namespace := range watched {
-		if slices.Contains(rights(roles(t, off)[namespace+"/"+releaseName+"-connector-watched"].Rules), liveBotGet) {
-			t.Errorf("with workspaces.namespace unset the connector may get Bots in %s", namespace)
+		granted := rights(roles(t, off)[namespace+"/"+releaseName+"-connector-watched"].Rules)
+		for _, r := range ofWorkspaces {
+			if slices.Contains(granted, r) {
+				t.Errorf("with workspaces.namespace unset the connector holds %+v in %s", r, namespace)
+			}
 		}
 	}
 
@@ -143,8 +149,11 @@ func TestChart_ServesTheBotsWorkspacesOnlyWhereANamespaceIsSet(t *testing.T) {
 		t.Errorf("the connector's workspace arguments = %v, want %v", got, want)
 	}
 	for _, namespace := range watched {
-		if !slices.Contains(rights(roles(t, on)[namespace+"/"+releaseName+"-connector-watched"].Rules), liveBotGet) {
-			t.Errorf("the connector may not get Bots in %s, which the deletion sweep reads live", namespace)
+		granted := rights(roles(t, on)[namespace+"/"+releaseName+"-connector-watched"].Rules)
+		for _, r := range ofWorkspaces {
+			if !slices.Contains(granted, r) {
+				t.Errorf("the connector lacks %+v in %s", r, namespace)
+			}
 		}
 	}
 	if got := workspaceArgs(t, render(t, append(slices.Clone(workspaceValues),
@@ -180,11 +189,11 @@ func TestChart_GrantsTheConnectorThePodProvidersRightsInTheWorkspaceNamespaceAlo
 		if !strings.HasPrefix(role.Name, releaseName+"-connector") {
 			continue
 		}
-		// The connector reads a Pod in a watched namespace, to bind a credential to it, and holds
-		// none of the provider's other rights there: no exec, port-forward or Pod creation that reaches
+		// The connector reads and lists the Pods of a watched namespace, to bind a credential to one and
+		// to see that a bot's process ended, and holds none of the provider's other rights there: no exec, port-forward or Pod creation that reaches
 		// a bot's process.
 		for _, r := range rights(role.Rules) {
-			if want[r] && r != (right{"", resourcePods, readVerbs[0]}) {
+			if want[r] && r != (right{"", resourcePods, verbGet}) && r != (right{"", resourcePods, verbList}) {
 				t.Errorf("Role %s grants the Pod provider's %+v outside the workspace namespace", key, r)
 			}
 		}
@@ -319,6 +328,7 @@ func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAl
 			Verbs: []string{verbGet, verbList, verbWatch, verbCreate, "patch", verbDelete}},
 		{APIGroups: []string{""}, Resources: []string{"pods/exec", "pods/portforward"}, Verbs: []string{verbCreate}},
 		{APIGroups: []string{sandboxGroup}, Resources: []string{"egresspolicies"}, Verbs: policyVerbs},
+		{APIGroups: []string{""}, Resources: []string{resourcePods}, Verbs: []string{verbGet}},
 	}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the agent-sandbox Role grants %+v, want %+v", role.Rules, want)
@@ -340,7 +350,6 @@ func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAl
 // The gateway names a workspace by its Pod's UID, so a connector that takes its events lists the Pods of
 // the agent-sandbox namespace too.
 func TestChart_ListsTheSandboxesPodsWhereTheConnectorTakesUsageEvents(t *testing.T) {
-	listPods := rbacv1.PolicyRule{APIGroups: []string{""}, Resources: []string{resourcePods}, Verbs: []string{verbList}}
 	rules := func(args []string) []rbacv1.PolicyRule {
 		return named[rbacv1.Role](
 			t, render(t, args...), kindRole, sandboxNamespace, releaseName+"-connector-agent-sandbox").Rules
@@ -348,7 +357,10 @@ func TestChart_ListsTheSandboxesPodsWhereTheConnectorTakesUsageEvents(t *testing
 	without := rules(sandboxWorkspaceValues)
 	with := rules(append(slices.Clone(sandboxWorkspaceValues), `--set-json=connector.usage.senders=`+
 		`[{"namespace":"egress-gateway","serviceAccount":"sluice","podLabels":{"app":"sluice"}}]`))
-	if want := append(slices.Clone(without), listPods); !reflect.DeepEqual(with, want) {
+	want := slices.Clone(without)
+	last := len(want) - 1
+	want[last].Verbs = append(slices.Clone(want[last].Verbs), verbList)
+	if want[last].Resources[0] != resourcePods || !reflect.DeepEqual(with, want) {
 		t.Errorf("with a usage sender the agent-sandbox Role grants %+v, want %+v", with, want)
 	}
 }

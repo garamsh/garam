@@ -834,12 +834,47 @@ an account.
 The screen draws what the daemon answers and nothing else: the account
 in use, a "Switch" on each other one, the two usage limits of an account
 (`usage`, release 0.31.0), and the setting that has bots go on with the
-next account at a limit. That setting is off until the person turns it
-on, which the app asks about once on each PC; while it is on, a row's
-menu and a drag handle order the accounts. A daemon older than release
-0.34.0 answers no account in use: the screen then shows no badge, no
-"Switch" and no setting, and the menu orders the accounts, in whose
-order such a daemon moves on by itself.
+next account at a limit, each engine's in its card where the engine has
+more than one account (release 0.48.0, bot ADR 0136). Claude Code's is
+on until the person turns it off. Every other engine's is off until they
+turn it on, which the app asks about once on each PC. While an engine's
+is on, a row's menu and a drag handle order its accounts. As it starts,
+the app settles Claude Code's where the daemon answers `unset`
+(`frontend/src/autoSwitch.ts`): off where an older app's mark says this
+PC was asked to turn the one switch on, or this app's says it was turned
+off, or the marks cannot be read, and on otherwise. A daemon older than release 0.48.0 shows no
+setting, and the menu orders the accounts. One older than release 0.34.0
+answers no account in use either: the screen then shows no badge and no
+"Switch", and such a daemon moves on by itself in that order.
+
+Under the accounts of `claude-code`, a row names the Microsoft Foundry
+resource that the person's own `~/.claude/settings.json` sets Claude
+Code up with (bot ADR 0137): "Microsoft Foundry" and the resource, with
+"API key". `internal/claudesettings/` reads the settings it names from
+that file, writes nothing, and says of a file it cannot read only that;
+there is then no row. `CloudService` lists it, and the page reads it
+with the accounts. "Switch" on the row has every bot on Claude Code run
+on it, also one made or moved to Claude Code later; the accounts then
+show none in use, and "Switch" on one of them, or "Stop using" on the
+row, has the bots run on the logins again. No bot goes to it or leaves
+it by itself. A bot moved to another engine is on it no more, and one
+given a model key of its own runs on that alone. While it is in use and
+the settings no longer name the resource, the row says so and the bots
+wait. Beside a daemon older than 0.49.0, which has a bot ask for a model
+the resource does not have, the row has no "Switch". Models the settings
+name anew reach a bot whose session is open within 10 minutes, before
+its next message.
+
+What the person sets up themselves is a resource, its API key and at
+least one model's deployment, by the names Claude Code documents for
+Foundry. A sign-in with Microsoft Entra ID is not read. None of this was
+tried with a real Foundry resource.
+
+No bot can run on Amazon Bedrock or Google Vertex AI yet. Where those
+settings have Claude Code run on one, a line under Claude Code's name in
+AI accounts, and where a login is asked for a new bot, says so and that
+bots run only on an account signed in to in the app or a key they were
+given (`CloudService.Coming`). Until there is one, the bots wait.
 
 A bot's profile shows, under its model, the account the bot runs on,
 where its engine has more than one. A bot whose own list
@@ -894,9 +929,13 @@ the daemon's message as its sentence.
 On the first-run card, a place that keeps Claude accounts makes "Sign in
 with another account" add one (`new`) beside this PC's login instead of
 replacing it. An opencode bot is given no login and runs on a model key
-alone (bot ADR 0138). The card says so and has its model chosen before
-the bot is made; a bot given a key is offered the models that key
-allows, as `provider/model`. Under a message to one that has no model
+alone, or on a free model of opencode's, which needs none (bot ADR 0138).
+The card says so and has its model chosen before the bot is made, from a
+list and never typed; a bot given a key is offered the models that key
+allows, as `provider/model`, and the free ones. A free model is said to
+be one whose provider may use what is said with it. The model of a bot's
+tasks is offered of the same sort as the bot's own, since a bot reaches
+either. Under a message to one that has no model
 or no key, the chat says to choose the model and give its key. For an
 engine the owner signs in to with its own command, the card names that
 command. The app hands the daemon no login: Claude Code and Codex

@@ -1,7 +1,12 @@
 import { createContext, useContext } from "react";
 
 import type { Word } from "./messages.en";
-import type { AccountsAnswer, EngineAccount, LoginSession } from "./place";
+import type {
+  AccountsAnswer,
+  CloudAccount,
+  EngineAccount,
+  LoginSession,
+} from "./place";
 
 // The engines the app shows accounts of, in the screen's order, by the
 // names their makers give them. opencode has none: its bots run on a
@@ -92,18 +97,38 @@ export const shownAccount = (account: EngineAccount): ShownAccount => ({
   ),
 });
 
+export interface Switches {
+  // Null where nothing has set it yet.
+  claude: boolean | null;
+  codex: boolean;
+}
+
 // What the screen asks of a place that moves bots between accounts. A
 // Core without it shows no switch of either kind.
 export interface AccountSwitching {
   // Has the engine's bots go on with the account once the answer each
   // is giving ends.
   use?(harness: string, account: string): Promise<AccountsAnswer>;
-  // Whether a reached limit moves on to the next account, and nothing
-  // where the place has no such switch.
-  auto(): Promise<boolean | undefined>;
-  setAuto(on: boolean): Promise<void>;
+  // Whether a reached limit moves on to the next account, by engine,
+  // and nothing where the place has no such switches.
+  auto(): Promise<Switches | undefined>;
+  setAuto(harness: string, on: boolean): Promise<void>;
+  // Sets Claude's switch where nothing has set it.
+  settle(on: boolean): Promise<void>;
   // Has a bot kept to accounts of its own run on the one in use.
   follow?(bot: string): Promise<void>;
+}
+
+// The clouds Claude Code's settings on this PC name (bot ADR 0137). Each
+// call answers them as they are then.
+export interface Clouds {
+  list(): Promise<CloudAccount[]>;
+  // Has every bot on Claude Code run on the cloud.
+  use(): Promise<CloudAccount[]>;
+  // Has them run on the logins again.
+  leave(): Promise<CloudAccount[]>;
+  // The clouds of those settings that no bot can run on yet.
+  coming(): Promise<string[]>;
 }
 
 // An account nothing runs on until the person signs in to it. One the

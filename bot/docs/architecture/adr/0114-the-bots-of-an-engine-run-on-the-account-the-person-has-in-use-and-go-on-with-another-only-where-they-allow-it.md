@@ -18,7 +18,7 @@ It replaces decision 3 of ADR 0070, the choice of an account, and the move to th
 2. **A Bot follows the account in use where its own list is empty or names it,** wherever in the list it stands. The list is not rewritten.
 3. **A Bot whose list does not name the account in use stays.** It runs on the first account of its list, since the person may have left the other out for whose it is or what it costs. The daemon answers which account each Bot runs on, and the app shows it in the Bot's profile with one button, "follow the account in use", which empties the list. A Bot whose list names removed accounts alone runs on none, and has the same button.
 4. **A Bot ends the task it has in hand first.** It is moved as the task ends, before the next one, and one with no task at once. One that waits for a sign-in to the account it ran on, or for the engine to say whose that login is, moves too: ADR 0109 holds it there so that it does not carry a login it may have changed on to another account by itself, and here the person says where it goes. That holds for every account but the one the person chose, so also for one whose login is refused just after the switch. An account the Bot left holds it again only after a new sign-in there, or once the Bot runs there again.
-5. **Going on at a usage limit is a switch, off until the person turns it on.** Off, a Bot waits for the limit to end, for the whole account's and for one model's alike. On, it goes on with the next account of its own list, or of the place's order where the list is empty, that rests at no limit and needs no sign-in: one that lost its login is passed over. It never leaves its list, never goes from a subscription to a paid key, never from or to a Claude Console account ([ADR 0137](./0137-claude-code-signs-in-to-a-claude-console-account-without-an-api-key-by-the-request-its-own-sdk-sends.md) decision 7), and changes neither engine nor model. With its first task after the limit of the account in use ended it is back there. Where every account rests it waits for the first to end.
+5. **Going on at a usage limit is a switch of each engine,** off until the person turns it on, save Claude Code's, which is on until they turn it off (ADR 0136). Off, a Bot waits for the limit to end, for the whole account's and for one model's alike. On, it goes on with the next account of its own list, or of the place's order where the list is empty, that rests at no limit and needs no sign-in: one that lost its login is passed over. It never leaves its list, never goes from a subscription to a paid key, never from or to a Claude Console account ([ADR 0137](./0137-claude-code-signs-in-to-a-claude-console-account-without-an-api-key-by-the-request-its-own-sdk-sends.md) decision 7), and changes neither engine nor model. With its first task after the limit of the account in use ended it is back there. Where every account rests it waits for the first to end.
 6. **A usage limit alone moves a Bot by itself.** A refused login, an engine that did not answer and any other failure do not.
 7. **A paid key is never the account in use,** since a Bot spends money only where its own `paidKeys` allows it.
 8. **A move takes nothing from a Bot.** Its workspace, its memory and the records of its runs are its own and not the account's (ADR 0109), so all stay where they are. What a task is given of the conversation before it is the same with a move as without one.
@@ -26,7 +26,7 @@ It replaces decision 3 of ADR 0070, the choice of an account, and the move to th
 
 ## Consequences
 
-- After the update a Bot that went on by itself at a limit waits, until the person turns the switch on. The app says when the limit ends.
+- A Bot whose switch is off waits at a limit, and the app says when the limit ends.
 - A Bot whose list names several accounts in an order of its own now follows the account in use, and its order counts only where it goes on at a limit.
 - Setting the place's order no longer moves the Bots of a place where an account was signed in to.
 
@@ -34,4 +34,4 @@ It replaces decision 3 of ADR 0070, the choice of an account, and the move to th
 
 - **Moving a Bot outside its list, with a word to the person.** The word comes after the work was done on the wrong company's account.
 - **Clearing the lists at the update.** What a person wrote is theirs, and nothing would say what it was.
-- **The switch on by default.** It is what the daemon did, but the person never said so, and the terms of one provider forbid it.
+- **Every engine's switch on by default.** The terms of one provider forbid going on without the person saying so.

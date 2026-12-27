@@ -31,6 +31,7 @@ export const settingsEn = {
   "secrets.provider": "Provider",
   "secrets.provider.anthropic": "Anthropic",
   "secrets.provider.openai": "OpenAI",
+  "secrets.provider.foundry": "Microsoft Foundry",
   "secrets.modelsPick": "Allowed models (at least one)",
   "secrets.modelsField": "Allowed models (one per line, at least one)",
   "secrets.tokensField": "Tokens per day (none for no limit)",
@@ -313,6 +314,8 @@ export const settingsEn = {
   "model.changing": "Changing…",
   "model.change": "Change model",
   "model.askBody": "Changing the model restarts the bot.",
+  "model.free":
+    "This model is free and needs no key. Its provider may use what is said with it to improve the model.",
   "engine.notInstalled": "not installed",
   "engine.notSignedIn": "not signed in",
   "engine.unreadable": "Couldn’t read the engine: {reason}",
@@ -331,7 +334,7 @@ export const settingsEn = {
   "engine.signInSettings":
     "Sign in to {engine} first, under AI accounts in Settings.",
   "engine.runsOnKey":
-    "{engine} runs on a model key, not on your login. Afterwards, choose the bot’s model and give it that model’s key.",
+    "{engine} runs on a model key, not on your login. Afterwards, choose the bot’s model and give it that model’s key. The free models of opencode need no key.",
   "engine.signInWith": "Sign in first with",
   "engine.onThisPc": " on this PC.",
   "workspace.hostSandbox": "OS sandbox",

@@ -2,6 +2,7 @@ import { Browser, Clipboard, Events } from "@wailsio/runtime";
 
 import type * as daemon from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import {
+  CloudService,
   DaemonService,
   EngineService,
   EngineAccountService,
@@ -26,7 +27,7 @@ import { workspaceCore } from "./workspaceKind";
 // The types of what the place takes and answers are generated from the
 // core's and the daemon's Go types (make -C garam-desktop gen); these
 // are the page's names for them.
-import type { AccountSwitching } from "./accounts";
+import type { AccountSwitching, Clouds } from "./accounts";
 import { countWrites, NOT_WRITES } from "./countWrites";
 
 export {
@@ -43,6 +44,7 @@ export {
   Fault,
   StopMode,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
+export type CloudAccount = app.CloudAccount;
 export type FinishedTask = daemon.FinishedTask;
 // An item a worker or subagent of a bot's task works on (interface 12's
 // ACT-9, release 0.19.0).
@@ -367,10 +369,20 @@ const calls = {
     use: async (harness: string, account: string) =>
       await EngineAccountService.Use(harness, account),
     auto: async () => (await EngineAccountService.Auto()) ?? undefined,
-    setAuto: async (on: boolean) => await EngineAccountService.SetAuto(on),
+    setAuto: async (harness: string, on: boolean) =>
+      await EngineAccountService.SetAuto(harness, on),
+    settle: async (on: boolean) => await EngineAccountService.SettleAuto(on),
     // Has a bot kept to accounts of its own run on the one in use, after
     // its task in hand.
     follow: async (bot: string) => await EngineAccountService.Follow(bot),
+  },
+  // The clouds Claude Code's settings on this PC name, with no credential,
+  // and the bots on Claude Code put on one of them or on the logins again.
+  clouds: {
+    list: async () => (await CloudService.List()) ?? [],
+    use: async () => (await CloudService.Use()) ?? [],
+    leave: async () => (await CloudService.Leave()) ?? [],
+    coming: async () => (await CloudService.Coming()) ?? [],
   },
   // The folders that records of a harness's earlier runs stayed in;
   // none where the place says none.
@@ -386,7 +398,8 @@ const calls = {
 export type Calls = typeof calls;
 export const core = countWrites(calls, NOT_WRITES);
 
-export type Core = Omit<typeof calls, "accountSwitching"> & {
+export type Core = Omit<typeof calls, "accountSwitching" | "clouds"> & {
   // Absent where the app moves no bot between accounts.
   accountSwitching?: AccountSwitching;
+  clouds?: Clouds;
 };

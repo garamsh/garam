@@ -87,6 +87,11 @@ export const ko: Record<Word, string> = {
   "aiAccounts.apiKey": "API 키",
   "aiAccounts.inUse": "사용 중",
   "aiAccounts.use": "전환",
+  "aiAccounts.cloudLeave": "그만 쓰기",
+  "aiAccounts.cloudGone":
+    "Claude Code 설정에 이 리소스가 없거나 읽을 수 없어 봇이 기다립니다.",
+  "aiAccounts.cloudComing":
+    "이 PC의 Claude Code는 {cloud}{eul} 씁니다. 봇은 아직 쓸 수 없고 준비 중입니다. 봇은 여기서 로그인한 계정이나 API 키로 일합니다.",
   "aiAccounts.ofBot": "AI 계정",
   "aiAccounts.kept": "이 봇은 이 계정만 씁니다",
   "aiAccounts.keptSeveral": "이 봇은 정해 둔 계정만 씁니다",
@@ -142,7 +147,7 @@ export const ko: Record<Word, string> = {
     "이 봇은 이 PC의 {engine} 계정으로 일합니다. 아직 로그인하지 않았다면 설정의 AI 계정에서 로그인하세요.",
   "newBot.openAccounts": "AI 계정 열기",
   "newBot.runsOnKey":
-    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. 모델을 고른 뒤 설정의 비밀 값에서 그 모델의 키를 봇에게 주세요.",
+    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. 모델을 고른 뒤 설정의 비밀 값에서 그 모델의 키를 봇에게 주세요. opencode의 무료 모델은 키가 없어도 됩니다.",
   "newBot.engineLogin":
     "이 봇은 직접 쓰실 때와 같은 이 PC의 {engine} 로그인을 씁니다. 아직 로그인하지 않았다면 이 PC에서 “{command}”를 실행하세요.",
   "settings.permissions": "권한",

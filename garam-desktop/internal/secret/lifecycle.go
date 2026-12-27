@@ -30,9 +30,15 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 	if n.Kind == KindOther {
 		return Secret{}, ErrNoRoute
 	}
+	if n.Provider == ProviderFoundry {
+		return Secret{}, ErrKind
+	}
 	shaped, err := shape(n.Kind, n.Provider, n.Sites, n.AllowedModels, n.Limits)
 	if err != nil {
 		return Secret{}, err
+	}
+	if shaped.Kind == KindModel && isOAuthToken(n.Value) {
+		return Secret{}, ErrOAuthToken
 	}
 	if err := s.keyring.Available(ctx); err != nil {
 		return Secret{}, err
@@ -83,11 +89,12 @@ func (s *service) forget(ctx context.Context, id string) error {
 }
 
 func (s *service) List(ctx context.Context) ([]Secret, error) {
-	kept, err := s.repository.List(ctx)
+	kept, err := s.kept(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for i := range kept {
+		kept[i], _ = s.live(kept[i])
 		if kept[i].Uses, err = s.uses(ctx, kept[i]); err != nil {
 			return nil, err
 		}
@@ -139,9 +146,19 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	if err != nil {
 		return Secret{}, err
 	}
+	if was.Provider == ProviderFoundry {
+		// Its key, its site and its models are the settings' to say.
+		if c.Value != "" {
+			return Secret{}, ErrKind
+		}
+		c.Sites, c.AllowedModels = was.Sites, was.AllowedModels
+	}
 	changed, err := shape(was.Kind, was.Provider, c.Sites, c.AllowedModels, c.Limits)
 	if err != nil {
 		return Secret{}, err
+	}
+	if was.Kind == KindModel && isOAuthToken(c.Value) {
+		return Secret{}, ErrOAuthToken
 	}
 	if c.Value != "" {
 		if err := s.keyring.Set(ctx, ref(id), Value(c.Value)); err != nil {
@@ -169,8 +186,11 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.keyring.Delete(ctx, ref(id)); err != nil {
-		return err
+	// A Foundry key was never in the keyring, which may be locked or absent.
+	if was.Provider != ProviderFoundry {
+		if err := s.keyring.Delete(ctx, ref(id)); err != nil {
+			return err
+		}
 	}
 	if err := s.forget(ctx, id); err != nil {
 		return err

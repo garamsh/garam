@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -276,6 +277,29 @@ func TestSandbox_ReachesOpencodesHostsForAModelOfItsOwnAlone(t *testing.T) {
 			assert.Empty(t, s.loginHosts)
 		}
 	}
+}
+
+// A Bot on a model key, a cloud's among them, has no login: none of the hosts a login is for is open to it, and its
+// shell finds no login of the person's.
+func TestSandbox_ABotOnAKeyReachesNoneOfItsEnginesHostsAndSeesNoLogin(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	for account, open := range map[string]bool{DefaultAccount: true, "": false} {
+		spec := engineSpec(ClaudeHarness, account)
+		s := p.sandbox("w", spec, p.layout("w", open), p.release())
+		require.NoError(t, s.err)
+		assert.Equal(t, open, slices.Contains(s.loginHosts, "api.anthropic.com"), "on the account %q", account)
+		if !open {
+			assert.Empty(t, s.loginHosts)
+		}
+	}
+	running(t, p, "key", engineSpec(ClaudeHarness, ""))
+	running(t, p, "login", engineSpec(ClaudeHarness, DefaultAccount))
+	find := []string{"sh", "-c", "find / \\( -path /proc -o -path /sys -o -path /dev -o -path /usr -o -path /opt \\) -prune -o -name .credentials.json -print 2>/dev/null"}
+	_, out := run(t, p, "key", find...)
+	assert.Empty(t, out)
+	_, out = run(t, p, "login", find...)
+	assert.NotEmpty(t, out, "control: a Bot on the login has it")
 }
 
 func TestLogins_TheEngineRenewsTheLoginEveryWorkspaceOfTheAccountSees(t *testing.T) {

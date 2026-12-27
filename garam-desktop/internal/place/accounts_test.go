@@ -67,17 +67,21 @@ func TestUseEngineAccount_ChoosesOneAndRefusesOneThatNeedsASignIn(t *testing.T) 
 	require.Error(t, err)
 }
 
-func TestAccountAuto_IsWhatWasSet(t *testing.T) {
+func TestAccountAuto_IsWhatWasSetForEachEngine(t *testing.T) {
 	serveOwned(t)
 	client := place.New(nil)
 
-	on, err := client.AccountAuto(t.Context())
+	read, err := client.AccountAuto(t.Context())
 	require.NoError(t, err)
-	assert.False(t, on)
-	require.NoError(t, client.SetAccountAuto(t.Context(), true))
-	on, err = client.AccountAuto(t.Context())
+	assert.Equal(t, place.AccountSwitching{Claude: new(true)}, read)
+
+	require.NoError(t, client.SetAccountAuto(t.Context(), "codex", true))
+	require.NoError(t, client.SetAccountAuto(t.Context(), "claude-code", false))
+	require.NoError(t, client.SettleAccountAuto(t.Context(), true))
+
+	read, err = client.AccountAuto(t.Context())
 	require.NoError(t, err)
-	assert.True(t, on)
+	assert.Equal(t, place.AccountSwitching{Claude: new(false), Codex: true}, read, "what is set is not settled again")
 }
 
 func TestLeftRecords_ReadsTheReferencePlaces(t *testing.T) {

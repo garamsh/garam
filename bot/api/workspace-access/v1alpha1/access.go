@@ -71,6 +71,10 @@ type Workspace struct {
 // model gateway's trust of releases 0.3.0 to 0.10.0 is removed in release 0.11.0 (bot ADR 0096).
 type Model struct {
 	BaseURL string `json:"baseUrl"`
+	// Runs are the models the route's key is for, where the bot's declaration does not know their
+	// names. The harness runs the model the bot declares where that is one of them, and the first
+	// otherwise. Absent, it runs the declared one (WS-1, release 0.18.0, bot ADR 0137).
+	Runs []string `json:"runs,omitempty"`
 }
 
 // Tool is one MCP server the workspace reaches: at the place's tool proxy, at URL, or at a Unix socket

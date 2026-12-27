@@ -53,7 +53,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   each with the program it runs as, whether `PATH` holds that program,
   how it signs in, and the hosts it reaches its model at, which
   Claude Code's and opencode's name yet. `internal/app/`'s
-  `EngineService` binds it.
+  `EngineService` binds it. The models of opencode that need no key are
+  the ones the installed opencode lists when it is asked with an empty
+  home and no key (`internal/engine/opencode/`): once an hour at most,
+  a page waits three seconds for the first answer, and until there is
+  one `opencode/big-pickle` alone is listed. `keylessKnown` says whether
+  there was an answer.
   A participant keeps its bot's engine, which the Bot declares as
   `spec.agent.harness`; an engine the catalog does not hold is refused,
   and so is a bot given no hosts whose engine names none. Bots kept
@@ -393,7 +398,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the value may be sent to and the value; a model key also keeps its
   provider, which fixes its one site, the models it allows and the
   tokens the owner lets each bot use of it on a day, which is no plan
-  limit and which the app holds (ADR-0444, below). Its
+  limit and which the app holds (ADR-0444, below). A model
+  key's value is an API key: `Add` and `Change` answer
+  `secret.ErrOAuthToken` to an OAuth token (`sk-ant-oat`). Its
   SQLite code is in
   `sqlite/` and its keyring in `keyring/`. `hub.db` keeps the name and
   the sites, the Secret Service keyring the value under `secret/` and
@@ -449,6 +456,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
   named by `secret.GatewayName`, its value sealed with `sealed` to the
   first key `GET /v1/keys` answers, under every other field of it; a
   model key is an `llm` secret with its model API and models.
+  The key of the owner's Foundry resource (`secret.ProviderFoundry`, bot
+  ADR 0137) is one too, at the resource's host below `/anthropic`. Its
+  value and its models are read from the owner's settings of Claude Code
+  each time the table is set, and `hub.db` keeps its host alone, with the
+  models of when it was chosen; the keyring holds none. Its row is an
+  `anthropic` key's whose `cloud` is `foundry`, so that a version that
+  knows no cloud has its bots wait for the value. `UseFoundry` makes and
+  gives it, and of another resource changes the row in place, `Add`
+  refuses it, and `LeaveFoundry` removes it. A bot given an Anthropic key
+  of its own has no copy of it, whether that key can be used or not.
+  `Foundry`, which the page asks, has the table set again where the
+  settings changed. Settings that name another resource or none leave the
+  bots' copy out as a value that is gone.
   A workspace's `internal` list holds each site of the owner's HTTP
   secrets and of the services this PC's settings name, `<host>:<port>`,
   443 where the site has none. The gateway reaches those on the owner's

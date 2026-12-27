@@ -112,10 +112,17 @@ export enum Provider {
     $zero = "",
 
     /**
-     * The providers of a model key, each with the one host its key goes to.
+     * The providers of a model key, each of whose keys goes to one host.
      */
     ProviderAnthropic = "anthropic",
     ProviderOpenAI = "openai",
+
+    /**
+     * ProviderFoundry is the owner's Microsoft Foundry resource, whose key
+     * is no one's to add: it stays in the owner's settings of Claude Code,
+     * and UseFoundry has the bots run on it (bot ADR 0137).
+     */
+    ProviderFoundry = "foundry",
 };
 
 /**

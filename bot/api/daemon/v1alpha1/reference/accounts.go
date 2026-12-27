@@ -144,14 +144,25 @@ func (s *Server) getAccountSwitching(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) putAccountSwitching(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var body struct {
-		Auto *bool `json:"auto"`
-	}
-	if err := decode(r, &body); err != nil || body.Auto == nil {
+	var body v1alpha1.AccountSwitchingWrite
+	if err := decode(r, &body); err != nil || body.Auto == nil && body.Claude == nil && body.Codex == nil {
 		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "the body says not whether")
 		return
 	}
-	s.switching.Auto = *body.Auto
+	claude, codex := body.Claude, body.Codex
+	if body.Auto != nil {
+		claude, codex = body.Auto, body.Auto
+	}
+	if claude != nil && (!body.IfUnset || s.switching.Claude == v1alpha1.ClaudeUnset) {
+		s.switching.Claude = v1alpha1.ClaudeOff
+		if *claude {
+			s.switching.Claude = v1alpha1.ClaudeOn
+		}
+	}
+	if codex != nil {
+		s.switching.Codex = *codex
+	}
+	s.switching.Auto = s.switching.Claude == v1alpha1.ClaudeOn && s.switching.Codex
 	answer(w, http.StatusOK, s.switching)
 }
 

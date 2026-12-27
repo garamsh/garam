@@ -12,6 +12,7 @@ import {
 
 import { CONSOLE, DEFAULT_ACCOUNT, methodOf, NEW_ACCOUNT } from "./accounts";
 import { ClaudeInstall } from "./ClaudeInstall";
+import { CloudComing } from "./CloudComing";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
@@ -257,6 +258,7 @@ export function ClaudeLogin({
   }
   return (
     <Frame>
+      <CloudComing core={core} />
       {choose && signedIn && !running(session) ? (
         <fieldset className="flex flex-col gap-2 text-sm">
           <legend className="sr-only">{t("claude.account")}</legend>

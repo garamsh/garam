@@ -1,4 +1,5 @@
 import type { ModelPickerWords } from "@garam/design/components/model-picker";
+import { isFree } from "@garam/design/lib/models";
 import { useMemo } from "react";
 
 import { type Secret, SecretKind, SecretProvider } from "./hub";
@@ -8,7 +9,10 @@ import { type Engine, SignInKind } from "./place";
 // The providers whose model keys each engine's bot reaches its model
 // with. opencode's model names which, as provider/model.
 const KEY_PROVIDERS: Record<string, SecretProvider[]> = {
-  "claude-code": [SecretProvider.ProviderAnthropic],
+  "claude-code": [
+    SecretProvider.ProviderAnthropic,
+    SecretProvider.ProviderFoundry,
+  ],
   codex: [SecretProvider.ProviderOpenAI],
   opencode: [SecretProvider.ProviderAnthropic, SecretProvider.ProviderOpenAI],
 };
@@ -36,7 +40,8 @@ export const modelKey = (
 // refuses the rest. The first key listed is the bot's (bot ADR-0096).
 // named is that a model has to be chosen: the engine's own may be one
 // the key refuses, and an engine that runs on a key alone has none.
-// Such a one takes a key of each provider, the first listed of each.
+// Such a one takes a key of each provider, the first listed of each, and
+// its free models need none.
 export function botModels(
   engine: Engine | undefined,
   secrets: Secret[] = [],
@@ -53,13 +58,27 @@ export function botModels(
     const allowed = keys.flatMap((key) =>
       (key.allowedModels ?? []).map((model) => `${key.provider}/${model}`),
     );
-    return { ids: keys.length ? allowed : ids, named: true };
+    return {
+      ids: keys.length ? [...allowed, ...ids.filter(isFree)] : ids,
+      named: true,
+    };
   }
   const key = modelKey(engine?.id, secrets, bot);
   if (!key || ids.length === 0) return { ids, named: false };
   const allowed = key.allowedModels ?? [];
-  return { ids: ids.filter((id) => allowed.includes(id)), named: true };
+  return {
+    ids: ids.filter((id) => allowed.includes(id)),
+    // A bot runs the resource's first deployment where its own model is
+    // none of them (bot ADR 0137).
+    named: key.provider !== SecretProvider.ProviderFoundry,
+  };
 }
+
+// Those of ids a bot may use beside other, its model or its tasks': a
+// bot reaches either the free models or those of its key. An empty other
+// is the same model as this one.
+export const usableWith = (ids: string[], other: string) =>
+  other ? ids.filter((id) => isFree(id) === isFree(other)) : ids;
 
 export function useModelWords(): ModelPickerWords {
   const t = useT();

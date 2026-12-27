@@ -547,7 +547,7 @@ func pauseOf(c secret.Copy) *egressapi.Pause {
 
 // modelOf is the model key c as the daemon hands it the bot's engine.
 func modelOf(c secret.Copy) egresssocket.Model {
-	return egresssocket.Model{Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder}
+	return egresssocket.Model{Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder, Runs: c.LLM.Runs}
 }
 
 // missingWord is why in the words the daemon reads.
@@ -639,7 +639,7 @@ func sealedSecret(key egressapi.Key, c secret.Copy) (egressapi.Secret, error) {
 		models := slices.Clone(c.LLM.AllowedModels)
 		slices.Sort(models)
 		s.Provider = egressapi.ProviderLLM
-		s.LLM = &egressapi.LLM{Provider: string(c.LLM.Provider), AllowedModels: models}
+		s.LLM = &egressapi.LLM{Provider: string(c.LLM.Provider), AllowedModels: models, BasePath: c.LLM.BasePath}
 	}
 	info, err := s.Fields().Info(sealed.ValueLabel)
 	if err != nil {

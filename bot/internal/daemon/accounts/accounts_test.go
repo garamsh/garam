@@ -53,13 +53,14 @@ func TestSetOrder_NamesEveryAccountOnceAndChoiceFollowsIt(t *testing.T) {
 func TestChoose_SkipsARestingAccountUntilItsResetAndAnExpiredOneAlways(t *testing.T) {
 	s, now := aPlace(t)
 	a, _ := s.Create("")
+	require.NoError(t, s.SetAuto(new(false), nil, false))
 	require.NoError(t, s.Rest("claude-code", DefaultID, t0.Add(2*time.Hour)))
 
 	c, err := s.Choose("claude-code", nil, false, "")
 	require.NoError(t, err)
 	assert.Empty(t, c.ID, "it waits until the person has it go on elsewhere")
 	assert.Equal(t, t0.Add(2*time.Hour), *c.ResumesAt)
-	require.NoError(t, s.SetAuto(true))
+	require.NoError(t, s.SetAuto(new(true), new(true), false))
 	c, err = s.Choose("claude-code", nil, false, "")
 	require.NoError(t, err)
 	assert.Equal(t, a.ID, c.ID, "the next account takes over")
@@ -89,7 +90,7 @@ func TestChoose_UsesABotsOwnListAndSkipsWhatItDoesNotName(t *testing.T) {
 	assert.Equal(t, a.ID, c.ID, "an account that does not exist is skipped")
 	c, _ = s.Choose("claude-code", []string{a.ID, DefaultID}, false, "")
 	assert.Equal(t, DefaultID, c.ID, "a list that names the account in use follows it, whatever its order")
-	require.NoError(t, s.SetAuto(true))
+	require.NoError(t, s.SetAuto(new(true), new(true), false))
 	require.NoError(t, s.Rest("claude-code", a.ID, t0.Add(time.Hour)))
 	c, _ = s.Choose("claude-code", []string{a.ID}, false, "")
 	assert.Empty(t, c.ID, "the default is not the Bot's to use")
@@ -435,10 +436,87 @@ func TestPick_TakesAPaidKeyOnlyWhereItIsAllowed(t *testing.T) {
 	assert.Equal(t, "key", pick(key, true).ID)
 }
 
+func TestOrdered_ASwitchNeverChangesTheKind_ACCT11(t *testing.T) {
+	dir := t.TempDir()
+	store := Open(time.Now).WithLogins(filepath.Join(dir, "accounts"), filepath.Join(dir, "logins"))
+	require.NoError(t, store.SetAuto(new(true), new(true), false))
+	for name, kinds := range map[string][2]Kind{
+		"from a subscription to a key": {KindSubscription, KindAPIKey},
+		"from a key to a subscription": {KindAPIKey, KindSubscription},
+		"between another kind":         {"console", "console"},
+	} {
+		list := []Account{{ID: DefaultID, Kind: kinds[0]}, {ID: "b", Kind: kinds[1]}}
+		for _, harness := range []string{"claude-code", "codex"} {
+			assert.Len(t, store.orderedLocked(harness, list, nil, ""), 1, "%s of %s", name, harness)
+		}
+	}
+}
+
+// No switch goes on to or from a Console account, whose use costs money,
+// though it is a subscription's kind.
+func TestOrdered_ASwitchMovesNoBotFromOrToAConsoleAccount_ACCT11(t *testing.T) {
+	dir := t.TempDir()
+	store := Open(time.Now).WithLogins(filepath.Join(dir, "accounts"), filepath.Join(dir, "logins"))
+	require.NoError(t, store.SetAuto(new(true), new(true), false))
+	for name, console := range map[string][2]bool{
+		"to a Console account":   {false, true},
+		"from a Console account": {true, false},
+		"between two of them":    {true, true},
+		"control: neither":       {false, false},
+	} {
+		list := []Account{
+			{ID: DefaultID, Kind: KindSubscription, Console: console[0]},
+			{ID: "b", Kind: KindSubscription, Console: console[1]},
+		}
+		want := 1
+		if !console[0] && !console[1] {
+			want = 2
+		}
+		assert.Len(t, store.orderedLocked(claudeHarness, list, nil, ""), want, name)
+	}
+}
+
+func TestOrdered_ClaudesKeysMoveOnlyWhereThePersonTurnedItOn_ACCT11(t *testing.T) {
+	keys := []Account{{ID: DefaultID, Kind: KindAPIKey}, {ID: "b", Kind: KindAPIKey}}
+	for name, c := range map[string]struct {
+		// old is the file an older daemon left.
+		old  string
+		set  func(*Store) error
+		want int
+	}{
+		"on in a new place":           {want: 1},
+		"turned on before the update": {old: `{"auto":true}`, want: 2},
+		"turned on since": {
+			set:  func(s *Store) error { return s.SetAuto(new(true), nil, false) },
+			want: 2,
+		},
+		"settled on by the app": {
+			old:  `{"inUse":{"claude-code":{"account":"default"}}}`,
+			set:  func(s *Store) error { return s.SetAuto(new(true), nil, true) },
+			want: 1,
+		},
+	} {
+		dir := t.TempDir()
+		records := filepath.Join(dir, "accounts")
+		if c.old != "" {
+			require.NoError(t, os.MkdirAll(records, 0o700))
+			require.NoError(t, os.WriteFile(filepath.Join(records, switchingFile), []byte(c.old), 0o600))
+		}
+		store := Open(time.Now).WithLogins(records, filepath.Join(dir, "logins"))
+		if c.set != nil {
+			require.NoError(t, c.set(store), name)
+		}
+		// Another write of the file keeps what the person had chosen.
+		require.NoError(t, store.SetAuto(nil, new(true), false), name)
+
+		assert.Len(t, store.orderedLocked("claude-code", keys, nil, ""), c.want, name)
+	}
+}
+
 func TestOrdered_ALimitOfASubscriptionMovesNoBotToAPaidKey_ACCT11(t *testing.T) {
 	dir := t.TempDir()
 	store := Open(time.Now).WithLogins(filepath.Join(dir, "accounts"), filepath.Join(dir, "logins"))
-	require.NoError(t, store.SetAuto(true))
+	require.NoError(t, store.SetAuto(new(true), new(true), false))
 	until := time.Now().Add(time.Hour)
 	list := []Account{
 		{ID: DefaultID, Kind: KindSubscription, State: StateResting, RestUntil: &until},

@@ -45,7 +45,8 @@ type Presence struct {
 	// platform does not tell the account.
 	Doing string
 	// Judged and Reason are what garam judges of a bot on a cluster
-	// (ADR-0197), from which Status is read; empty for anyone else.
+	// (ADR-0197), with what its cluster made of its setup (standings),
+	// from which Status is read; empty for anyone else.
 	Judged string
 	Reason string
 }
@@ -197,9 +198,11 @@ func (c *Client) Presence(ctx context.Context, org string) ([]Presence, error) {
 }
 
 // withPlaced adds how each bot on a cluster stands, which reports no
-// presence of its own: online where it can take a message, and still
-// working where its presence says so, else offline. Where the list of
-// them does not read, the presence is answered as it is.
+// presence of its own: online where it is on, and still working where
+// its presence says so, else offline with why. It is on where garam says
+// it can take a message, or where garam has no word of that and its
+// cluster says it runs (standings). Where the list of them does not
+// read, the presence is answered as it is.
 func (c *Client) withPlaced(ctx context.Context, api *platformsdk.ClientWithResponses, org string, out []Presence) []Presence {
 	resp, err := api.ListChatBotsWithResponse(ctx, org)
 	if err != nil || resp.JSON200 == nil {
@@ -209,6 +212,7 @@ func (c *Client) withPlaced(ctx context.Context, api *platformsdk.ClientWithResp
 	for i, p := range out {
 		at[p.Who] = i
 	}
+	stands := newStandings(api, org)
 	for _, b := range resp.JSON200.Bots {
 		a := b.Availability
 		if a == nil {
@@ -220,9 +224,10 @@ func (c *Client) withPlaced(ctx context.Context, api *platformsdk.ClientWithResp
 			out = append(out, Presence{Who: b.Grn})
 		}
 		one := &out[i]
-		one.Judged, one.Reason = string(a.Status), a.Reason
+		status, reason := stands.of(ctx, b.Instance, lastSegment(b.Grn), Status(a.Status), a.Reason)
+		one.Judged, one.Reason = string(status), reason
 		switch {
-		case a.Status != platformsdk.ChatBotAvailabilityStatusTrue:
+		case status != StatusTrue:
 			one.Status, one.Doing = string(platformsdk.Offline), ""
 		case one.Status != string(platformsdk.PresenceStateWorking):
 			one.Status = string(platformsdk.Online)

@@ -469,8 +469,9 @@ Teams' bots lists in one table
 this PC's bots, the organization's registrations whose bot is not on
 this PC (`RegisteredBotService`), and the bots placed on its clusters
 (ADR-0303) with their state from garam's `AccountService.Availability`,
-derived as the console derives it; each row says where the bot runs as
-a tag. A bot of this PC's profile holds its registration with the
+derived as the console derives it, so a bot whose availability its
+cluster does not report stands as the cluster says it runs; each row
+says where the bot runs as a tag. A bot of this PC's profile holds its registration with the
 organization, or Register with the organization, which offers it; a
 cluster bot's profile holds its name, place and state, Chat and Check
 tasks now;

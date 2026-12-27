@@ -16,6 +16,8 @@ Two indexes carry the file lists; this page does not repeat them.
 
 How a person sets something up, step by step.
 
+- [guides/desktop-app.md](./guides/desktop-app.md) — install the app,
+  sign in to an AI account, and set up what needs setting up.
 - [guides/organization-cluster.md](./guides/organization-cluster.md) —
   register an organization's cluster with garam and connect it.
 

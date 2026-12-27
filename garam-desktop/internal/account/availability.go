@@ -42,7 +42,9 @@ type Availability struct {
 // Availability reads whether b can take a message. A nil after reads
 // the current answer at once; one that names the version the caller
 // holds is held until the version moves or the poll's wait ends, and
-// then answers the version it holds, so the caller asks again.
+// then answers the version it holds, so the caller asks again. Where b's
+// place is named, the answer is what garam judges with what the place
+// made of the bot's setup (standings).
 func (c *Client) Availability(ctx context.Context, b Bot, after *int64) (Availability, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
@@ -65,7 +67,11 @@ func (c *Client) Availability(ctx context.Context, b Bot, after *int64) (Availab
 	if status != StatusTrue && status != StatusFalse {
 		status = StatusUnknown
 	}
-	return Availability{Status: status, Reason: a.Reason, Version: a.Version, Since: a.Since, LastContactAt: a.LastContactAt}, nil
+	reason := a.Reason
+	if b.Place.GRN != "" {
+		status, reason = newStandings(api, b.Place.Org).of(ctx, b.Place.GRN, b.ID, status, reason)
+	}
+	return Availability{Status: status, Reason: reason, Version: a.Version, Since: a.Since, LastContactAt: a.LastContactAt}, nil
 }
 
 // StartWorkspace asks garam to start again the workspace that the place

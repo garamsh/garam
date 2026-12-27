@@ -205,6 +205,4 @@ sudo groupdel garam-bot   # where userdel did not already remove it
 
 ## Test the packages
 
-`make test-packages` installs the .deb and .rpm in a privileged Debian and Fedora container that boot systemd, verifies the user unit, starts it as a person with lingering on, checks the modes of their state and runtime folders and of the socket, reaches the socket as that person and not as another account, checks the polkit actions, and removes the package.
-
 `make test-package-arch` installs the Arch package in an unprivileged container that runs no systemd, and checks the files, that it makes no account, and the user unit, without starting the service. A privileged Arch container, or systemd inside one, is not run on this host. It configures no workspaces.

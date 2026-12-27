@@ -7614,7 +7614,9 @@ paths:
               $ref: '#/components/schemas/ChatDraft'
       responses:
         '201':
-          description: The message.
+          description: >-
+            The message; the one already kept, where this send was made
+            before under its `requestId`.
           content:
             application/json:
               schema:
@@ -10614,6 +10616,13 @@ paths:
         Once seats are served, a message to a member's bot is refused 400
         `chat.bot_takes_messages`: it is written to at its seat, by
         `sendSeatMail` (ADR-0394 decision 16).
+
+
+        A send made again under its `requestId` is answered 201 with the
+        message already kept. One that says or answers something else
+        under it is refused 409 `message.request_reused`, and a
+        `requestId` that is not 1 to 128 letters, digits and `._~-` is
+        refused 400 `message.request_id`.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -10624,7 +10633,9 @@ paths:
               $ref: '#/components/schemas/ChatDraft'
       responses:
         '201':
-          description: The message.
+          description: >-
+            The message; the one already kept, where this send was made
+            before under its `requestId`.
           content:
             application/json:
               schema:
@@ -25771,7 +25782,9 @@ components:
             written; with either changed it is refused with 409. garam keeps
             the name as long as it keeps the message; once the message is
             deleted, the name may name a new one. Without one every send is a
-            new message.
+            new message. A garam that does not know this field passes over it:
+            it keeps the send as a new message and answers without
+            `requestId`.
     ChatMessage:
       type: object
       required: [id, kind, sender, recipient, toGroup, body, sentAt]

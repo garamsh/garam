@@ -101,7 +101,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 	s := sandboxSpec{
 		hostname:  string(name),
 		home:      homePath,
-		env:       []map[string]string{p.cfg.Env, spec.Env},
+		env:       []map[string]string{p.cfg.Env, gitName(spec), spec.Env},
 		egressDir: l.egress,
 		folders: []string{
 			"--bind", l.data, v1alpha1.DataPath,
@@ -157,6 +157,11 @@ func (p *Provider) adapterMount(s *sandboxSpec) {
 
 // claudeCommandVariable names the claude command to the claude-code adapter (cmd/claude-adapter).
 const claudeCommandVariable = "CLAUDE_COMMAND"
+
+// GitNameVariable is the variable in which a workspace on a person's
+// PC names its Bot to the adapter, which writes the Bot's git identity
+// of it. The adapters spell it for themselves.
+const GitNameVariable = "GARAM_BOT_GIT_NAME"
 
 // claudeCommand gives a claude-code workspace the person's own claude command where the system's
 // paths hold none: the file Config.ClaudeCommand names or links to, bound read-only at its own path
@@ -319,4 +324,14 @@ func (p *Provider) entrypoint(spec v1alpha1.Spec) []string {
 	}
 
 	return p.cfg.Entrypoint
+}
+
+// gitName names the spec's Bot to its adapter, for the git identity of
+// what it commits.
+func gitName(spec v1alpha1.Spec) map[string]string {
+	if name := spec.Labels[LabelBotName]; name != "" {
+		return map[string]string{GitNameVariable: name}
+	}
+
+	return nil
 }

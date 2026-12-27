@@ -316,3 +316,15 @@ func TestCreate_RefusesASocketDirectoryThatIsNoFolderOfTheSocketRoot(t *testing.
 		assert.ErrorIs(t, err, v1alpha1.ErrInvalid, name)
 	}
 }
+
+func TestContainerFor_NamesTheWorkspacesBotToItsAdapter(t *testing.T) {
+	s := spec()
+	s.Env = map[string]string{"A": "1"}
+	s.Labels = map[string]string{labelBotName: "dodam"}
+
+	config, _, err := provider(t).containerFor("ws", s, container.NetworkMode("none"))
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"A=1", "GARAM_BOT_GIT_NAME=dodam"}, config.Env)
+	assert.Equal(t, map[string]string{"A": "1"}, s.Env, "the spec is left as it was")
+}

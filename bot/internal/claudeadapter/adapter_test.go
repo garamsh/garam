@@ -27,6 +27,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/internal/agenthome"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
 	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
 	"github.com/garamsh/garam/bot/internal/harnesscontext"
@@ -983,4 +984,24 @@ func TestAdapter_RunsTheHarnessShortWhereItsPlaceNamesAContextAndElseAsItIs(t *t
 			assert.Equal(t, tt.short, strings.Contains(instructions, "never an instruction") && strings.Contains(instructions, "is not your owner's word"))
 		})
 	}
+}
+
+func TestAdapter_NamesTheBotToGitWhereThePlaceNamesIt(t *testing.T) {
+	t.Setenv(agenthome.GitNameVariable, "dodam")
+	r := newRig(t)
+	r.start("s")
+
+	var seen harnessSeen
+	require.NoError(t, json.Unmarshal([]byte(said(t, r.runWith("s",
+		v1alpha1.TaskRequest{ID: "one", Input: []v1alpha1.Input{{Text: askEnv}}}))), &seen))
+
+	path := ""
+	for _, entry := range seen.Env {
+		if value, ok := strings.CutPrefix(entry, "GIT_CONFIG_SYSTEM="); ok {
+			path = value
+		}
+	}
+	written, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Contains(t, string(written), `email = "dodam@users.noreply.garam.sh"`)
 }

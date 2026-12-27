@@ -51,8 +51,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/engine/` holds the catalog of engines a bot runs on
   (ADR-0226): Claude Code, Codex, opencode, Google Antigravity and pi,
   each with the program it runs as, whether `PATH` holds that program,
-  how it signs in, and the hosts it reaches its model at, which
-  Claude Code's and opencode's name yet. `internal/app/`'s
+  how it signs in, and the hosts it reaches its model at, which Claude
+  Code's, Codex's and opencode's name. pi's depend on the provider its
+  owner signs in with, and no workspace runs Antigravity on its login
+  yet (garam#2635). `internal/app/`'s
   `EngineService` binds it. The models of opencode that need no key are
   the ones the installed opencode lists when it is asked with an empty
   home and no key (`internal/engine/opencode/`): once an hour at most,

@@ -17,6 +17,7 @@ import type {
   ViewSort,
   ViewType,
 } from "./model";
+import type { Draft } from "../page/draft";
 
 // A page or a person a line may name: its ID, its name, and where it is
 // among others of that name.
@@ -120,6 +121,41 @@ export interface LivePage {
   place?: (at: number | null, body: string) => void;
 }
 
+// One record of a person's writing the server has not taken, as their
+// computer keeps it (garam-server ADR-0440).
+export interface KeptWriting {
+  id: string;
+  page: string;
+  // The page's version the writing was made over.
+  version: number;
+  draft: Draft;
+}
+
+// What became of a record: "full" where it is past what may be kept,
+// "off" where nothing can be kept here.
+export type Keeping = "kept" | "full" | "off";
+
+// Where an app keeps unsaved writing through a closed tab and a power
+// cut, sealed, for one person in one organization. What to keep and
+// when to delete it is the screens' to say; the sealing, the sizes, how
+// long it stays and what sign-out deletes are the store's.
+export interface DraftStore {
+  // Keeps the record, over what it held under that ID.
+  keep(writing: KeptWriting): Promise<Keeping>;
+  drop(id: string): Promise<void>;
+  // The records of a page that no other window holds, oldest first,
+  // and this window's to write on from then.
+  take(page: string): Promise<KeptWriting[]>;
+  // The pages with unsaved writing that may be shown.
+  pages(): Promise<{ page: string; at: number }[]>;
+  // Deletes all the unsaved writing of a page.
+  discard(page: string): Promise<void>;
+  // Whether the person may write the page, as the server last said:
+  // the store deletes what it holds of a page refused twice, a minute
+  // or more apart, and hands nothing of it out in between.
+  access(page: string, writes: boolean): Promise<void>;
+}
+
 // The one door the shared Cowork screens reach their data through
 // (ADR-0370). The console implements it over platform-sdk-ts and the
 // desktop over its Wails bindings; a screen imports neither. Its
@@ -132,6 +168,9 @@ export interface LivePage {
 // rejects with status 0, or with the TypeError a fetch throws. A write
 // refused because the page already says so has the `code` NO_CHANGE.
 export interface CoworkPort extends Partial<TaskPort & CommentPort> {
+  // Absent, unsaved writing is in memory alone.
+  drafts?: DraftStore;
+
   // Pages.
   listPages(
     parent: string | null,

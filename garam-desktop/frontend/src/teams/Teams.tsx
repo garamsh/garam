@@ -31,8 +31,8 @@ import { useTaskScreenEnv } from "../cowork/useTaskScreenEnv";
 export type { TeamsPart };
 
 // Every seat of the organization's, for the list of its bots that the
-// Teams screen shows.
-const SeatList = createContext<ReactNode>(null);
+// Teams screen shows, and the menu that adds one.
+const SeatList = createContext<{ list?: ReactNode; more?: ReactNode }>({});
 export const useSeatList = () => useContext(SeatList);
 
 const TEAM_ACTS = [
@@ -228,7 +228,11 @@ export function Teams({
   const why = useCallback((error: unknown) => message(error, t), [t]);
   const seatsEnv = useSeatsEnv();
   const seatPort = useMemo(() => seatsPort(core, account), [core, account]);
-  const { seats, list, dialog } = useTeamSeats(seatsEnv, seatPort, screen.org);
+  const { seats, list, more, dialog } = useTeamSeats(
+    seatsEnv,
+    seatPort,
+    screen.org,
+  );
   const env = useMemo(
     () => ({
       seats,
@@ -243,7 +247,7 @@ export function Teams({
   const port = useMemo(() => teamsPort(core, t), [core, t]);
   return (
     <TeamsProvider env={env}>
-      <SeatList.Provider value={list}>
+      <SeatList.Provider value={{ list, more }}>
         <TeamsScreen port={port} {...screen} />
       </SeatList.Provider>
       {dialog}

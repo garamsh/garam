@@ -525,3 +525,12 @@ func TestCoworkNodesFileGet_SendsTheRangeAsHeaders(t *testing.T) {
 	assert.Equal(t, `"tag"`, got.Header.Get("If-Range"))
 	assert.Equal(t, "2", got.URL.Query().Get("version"))
 }
+
+// A photo is the address of a picture, so no table has a column of it.
+func TestAPIOperations_ShowNoPhotoColumn(t *testing.T) {
+	for _, op := range apiOperations {
+		for _, column := range op.Columns {
+			assert.NotEqual(t, "photo", column, op.ID)
+		}
+	}
+}

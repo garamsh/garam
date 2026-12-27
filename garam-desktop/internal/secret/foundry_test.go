@@ -204,6 +204,7 @@ func TestFoundry_FollowsTheSettings(t *testing.T) {
 		assert.Empty(t, h.p.table.Load().Secrets, name)
 	}
 
+	h.settings, h.fails = nil, nil
 	require.ErrorIs(t, h.UseFoundry(t.Context(), []string{"ann"}), secret.ErrNoFoundry)
 	h.settings, h.fails = other, nil
 	require.NoError(t, h.UseFoundry(t.Context(), nil))

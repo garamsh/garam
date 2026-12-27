@@ -64,6 +64,7 @@ async function show(
       use,
       auto: async () => undefined,
       setAuto: async () => {},
+      settle: async () => {},
     },
     clouds,
   });

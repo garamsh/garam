@@ -1070,7 +1070,9 @@ for the PC, and draws no choice while one kind is all there is.
   before the change is kept, and the core refuses a kind this PC
   cannot run.
 - Running with no sandbox is a developer-mode setting and is not a
-  kind.
+  kind. **Decided, not built:** it becomes a setting of each bot, which
+  root keeps and no declaration names, and developer mode goes
+  ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)).
 - **Not built:** "This desktop" is an environment a bot can be made
   with, beside the OS sandbox, which stays the default. It is no
   workspace kind: the engine stays in the host sandbox, and the bot

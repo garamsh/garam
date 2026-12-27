@@ -6,7 +6,9 @@
 set -eu
 
 script=$(pwd)/tooling/ci/warm.sh
-test -x "$script" || { echo 'warm-test: run from the repository root' >&2; exit 2; }
+test -x "$script" || {
+	echo 'warm-test: run from the repository root' >&2; exit 2
+}
 
 repo=$(mktemp -d)
 trap 'rm -rf "$repo"' EXIT

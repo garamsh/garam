@@ -6,6 +6,9 @@ import type { Word } from "./words";
 // gives the same object across draws.
 export interface PermissionsEnv {
   t: (word: Word, values?: Record<string, string>) => string;
+  // What an action, a condition's key or a kind of thing is called; the
+  // identifier itself where the app has no word.
+  label: (what: "action" | "key" | "kind", id: string) => string;
   // A failed call in the app's words.
   why: (error: unknown) => string;
 }

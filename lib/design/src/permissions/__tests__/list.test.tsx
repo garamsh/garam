@@ -10,6 +10,7 @@ afterEach(cleanup);
 
 const env: PermissionsEnv = {
   t: (word, values) => [word, ...Object.values(values ?? {})].join(" "),
+  label: (_, id) => id,
   why: (error) => (error as Error).message,
 };
 

@@ -496,7 +496,8 @@ func outside(r Row) bool {
 
 // following is the owner's next message, which tells the bot of every
 // answer it was not told of. It is nil while the asking turn has
-// another card open.
+// another card open. It bears the marks of each turn whose card it tells
+// of, since what the card says is that turn's.
 func (s *Service) following(
 	ctx context.Context, r Row, e effect, asked message.Message, said string, w *Writes,
 ) (*message.Message, error) {
@@ -516,6 +517,15 @@ func (s *Service) following(
 			if err := json.Unmarshal(one.Effect, &other); err != nil {
 				return nil, err
 			}
+			turn, err := s.messages.Turn(ctx, one.Task)
+			if errors.Is(err, message.ErrUnknown) {
+				// What the turn bore is not known any more.
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			asked.Marks |= turn.Marks
 			lines, told = append(lines, note(one, other)), append(told, one.ID)
 		}
 	}

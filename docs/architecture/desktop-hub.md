@@ -323,7 +323,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
       one for a sandbox alone, and ends it where the bot's workspace has
       none as the task is to run, also after it started anew in
       developer mode (interface 12's MSG-17). The chat says so. An older
-      daemon, which cannot be told that, is given no such task.
+      daemon, which cannot be told that, is given no such task. Where a
+      daemon from before interface 12's 0.53.0 is put back while one it
+      was given waits, that daemon does not know the mark and runs it as
+      any other.
     - **A list gives an item with the mark, and marks the turn,** as
       reading it does. A bot that is not shown is given none of it in
       any turn: a list says that it is hidden, and a read and a write of

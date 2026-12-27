@@ -144,6 +144,11 @@ export function Transcript({
     // Where the login ended partway the task is not sent again, which
     // could do a thing twice.
     const lost = entry.task === "failed" && entry.reason === "signInLost";
+    // Sent again it would be stopped again: it still began on another
+    // device, and this bot is not for those.
+    const elsewhere =
+      entry.task === "failed" &&
+      (entry.reason === "notBegun" || entry.reason === "noSandbox");
     const spent =
       entry.task === "failed"
         ? SPENT[entry.reason as keyof typeof SPENT]
@@ -286,6 +291,7 @@ export function Transcript({
             twice. */}
           {!held &&
             !lost &&
+            !elsewhere &&
             !told &&
             mark &&
             mark !== "queued" &&

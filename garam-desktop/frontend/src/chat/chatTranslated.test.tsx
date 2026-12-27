@@ -154,7 +154,7 @@ test("a key whose limit of the day is used up is said for why a message failed",
   expect(screen.queryByText(/이 메시지에 답하지/)).toBeNull();
 });
 
-test("words from another device that did not begin say so", () => {
+test("words from another device that did not begin are not sent again", () => {
   const { container } = korean(
     <Transcript
       entries={[
@@ -174,13 +174,26 @@ test("words from another device that did not begin say so", () => {
           task: "failed",
           reason: "noSandbox",
         } as never,
+        {
+          id: "3",
+          sender: "me",
+          recipient: "b",
+          body: "hi",
+          task: "failed",
+          reason: "keyLimit",
+        } as never,
       ]}
       left="b"
+      again={vi.fn()}
       names={(id) => (id === "b" ? "Ada" : "나")}
     />,
   );
   expect(container.textContent).toContain("시작하지 않음");
   expect(container.textContent).toContain("격리 없이 실행되어 멈췄습니다");
+  // The third message alone, which failed for another reason.
+  expect(screen.getAllByRole("button", { name: /다시 보내기/ })).toHaveLength(
+    1,
+  );
 });
 
 test("a request for a grant is in Korean", () => {

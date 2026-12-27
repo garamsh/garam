@@ -109,7 +109,7 @@ export function Reply(space: string, key: string): $CancellablePromise<string> {
 /**
  * WritingAccess says whether the page is the person's to write.
  */
-export function WritingAccess(space: string, account: string, page: string, writes: boolean): $CancellablePromise<void> {
+export function WritingAccess(space: string, account: string, page: string, writes: boolean): $CancellablePromise<boolean> {
     return $Call.ByID(1895737119, space, account, page, writes);
 }
 

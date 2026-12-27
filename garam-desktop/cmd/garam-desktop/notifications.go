@@ -16,7 +16,7 @@ import (
 )
 
 // openBotEvent asks the page to open the screen of the Bot it names.
-// frontend/src/place.ts spells it and the one below too.
+// frontend/src/core/place.ts spells it and the one below too.
 const openBotEvent = "open-bot"
 
 // openChatEvent asks the page to open the chat and the message a

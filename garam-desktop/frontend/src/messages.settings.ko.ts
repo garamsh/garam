@@ -14,6 +14,25 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.refused": "키링이 거부했습니다: {detail}",
   "secrets.gatewayRefused":
     "키링에는 보관했지만 출구 게이트웨이가 변경을 받지 않았습니다: {detail}. garam이 다음에 시작할 때 다시 시도합니다.",
+  "address.new": "{host}의 주소를 확인해 주세요",
+  "address.changed": "{host}의 주소가 바뀌었습니다",
+  "address.barred": "{host}에는 보낼 수 없습니다",
+  "address.taken": "{host}에 쓸 주소를 정했습니다",
+  "address.confirmed": "확인한 주소",
+  "address.now": "지금 주소",
+  "address.foundAbout": "확인할 때까지 봇이 새 주소로 보내지 않습니다.",
+  "address.barredAbout":
+    "이 컴퓨터나 클라우드 서비스의 주소라서 확인할 수 없습니다. 사이트를 바꾸세요.",
+  "address.takenAbout":
+    "봇이 이 주소로만 보냅니다. 주소가 바뀌면 다시 묻습니다.",
+  "address.confirm": "이 주소 확인",
+  "address.ok": "확인",
+  "address.failed": "주소를 확인하지 못했습니다: {reason}",
+  "address.ask":
+    "내부 네트워크에 있는 사이트입니다. 봇이 이 주소로만 보냅니다.",
+  "address.confirmAdd": "주소 확인하고 추가",
+  "address.confirmSave": "주소 확인하고 저장",
+  "address.confirmGrant": "주소 확인하고 허용",
   "secrets.sites": "허용된 사이트",
   "secrets.addFailed": "비밀 값을 추가하지 못했습니다: {reason}",
   "secrets.name": "이름",

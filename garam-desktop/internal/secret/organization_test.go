@@ -295,7 +295,7 @@ func TestTakeBack_WithALockedKeyringEmptiesTheGatewayAnAppBeforeFilled(t *testin
 	key := claude(t, open(p.gateway), "ann", "bob")
 	require.Len(t, p.holds(), 2)
 	k.locked = true
-	next := open(egress.New(p.dir))
+	next := open(egress.New(p.dir, confirmed))
 	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrKeyringLocked)
 	require.Len(t, p.holds(), 2, "nothing was taken back yet")
 
@@ -307,7 +307,7 @@ func TestTakeBack_WithALockedKeyringEmptiesTheGatewayAnAppBeforeFilled(t *testin
 
 	require.NoError(t, next.Give(t.Context(), key.ID, "ann"))
 	k.locked = true
-	next = open(egress.New(p.dir))
+	next = open(egress.New(p.dir, confirmed))
 	p.off.Store(true)
 	require.ErrorIs(t, next.TakeBack(t.Context(), key.ID, "bob"), secret.ErrGateway, "it may hold it still")
 	p.off.Store(false)
@@ -330,12 +330,12 @@ func TestSyncGateway_WithALockedKeyringEmptiesTheGatewayOfWhatIsDeniedNow(t *tes
 	claude(t, open(p.gateway, check, governs), "ann", "bob")
 	require.Len(t, p.holds(), 2)
 	k.locked = true
-	next := open(egress.New(p.dir), check, governs)
+	next := open(egress.New(p.dir, confirmed), check, governs)
 	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrKeyringLocked)
 	require.Len(t, p.holds(), 2, "control: both are allowed")
 
 	denies, holds = true, nil
-	next = open(egress.New(p.dir), check, governs)
+	next = open(egress.New(p.dir, confirmed), check, governs)
 	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrKeyringLocked)
 	assert.Empty(t, p.holds())
 	assert.Equal(t, []int{2, 2}, holds)
@@ -352,7 +352,7 @@ func TestSyncGateway_WhoseTableWasNotTakenEmptiesTheGatewayOfWhatIsDeniedNow(t *
 	require.NoError(t, other.TakeBack(t.Context(), key.ID, "ann"), "it knows nothing of this gateway")
 	require.Len(t, p.holds(), 2)
 
-	next := open(egress.New(p.dir))
+	next := open(egress.New(p.dir, confirmed))
 	p.refuses.Store(true)
 	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrGateway)
 	p.refuses.Store(false)
@@ -395,7 +395,7 @@ func TestSyncGateway_WithALockedKeyringTakesNoUseThatWasNotAskedAboutForDenied(t
 			require.NoError(t, open(p.gateway, check, governs).SyncGateway(t.Context()))
 			require.Len(t, p.holds(), 2)
 			k.locked = true
-			next := open(egress.New(p.dir), check, governs)
+			next := open(egress.New(p.dir, confirmed), check, governs)
 			before(t, p, next)
 			require.ErrorIs(t, next.FollowErrands(t.Context()), secret.ErrKeyringLocked)
 			assert.True(t, next.GatewayBehind())
@@ -417,7 +417,7 @@ func TestSyncGateway_ThatReachedNoGatewayLeavesTheUsesToBeAskedAbout(t *testing.
 	})
 	key := claude(t, open(p.gateway, check), "ann", "bob")
 	k.locked = true
-	next := open(egress.New(p.dir), check)
+	next := open(egress.New(p.dir, confirmed), check)
 	require.NoError(t, next.TakeBack(t.Context(), key.ID, "ann"))
 	p.off.Store(true)
 	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrGateway)

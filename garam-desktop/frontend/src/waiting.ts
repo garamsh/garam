@@ -6,6 +6,7 @@ import { type HubCard, type HubCore, OWNER } from "./hub";
 import { seatWaits } from "./InboxSeat";
 import { botChats } from "./orgChats";
 import { unreadOrg } from "./orgReads";
+import { waits } from "./SiteAddress";
 import type { Core } from "./place";
 import { answeredInTime, TASK_CHANGED, type TaskCalls } from "./tasks";
 
@@ -67,7 +68,8 @@ export function useYoursCount(
 }
 
 // How many of the person's bots' questions, requests for more access and
-// held messages, tasks and comments wait for their decision.
+// held messages, tasks and comments, and the changed addresses of their
+// sites, wait for their decision.
 export function useHeldCount(
   core: Pick<
     HubCore,
@@ -78,6 +80,7 @@ export function useHeldCount(
     | "heldMessages"
     | "heldTasks"
     | "heldComments"
+    | "siteAddresses"
   >,
   shown: string | undefined,
 ) {
@@ -95,6 +98,7 @@ export function useHeldCount(
       answeredInTime(core.heldMessages()),
       answeredInTime(core.heldTasks()),
       answeredInTime(core.heldComments()),
+      answeredInTime(core.siteAddresses().then((all) => all.filter(waits))),
     ]);
     return all.reduce(
       (sum, one) =>

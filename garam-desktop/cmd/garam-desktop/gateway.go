@@ -30,14 +30,22 @@ const gatewayRetry = time.Minute
 // nothing is due: its organization may have taken it back.
 const gatewayRecheck = 10 * time.Minute
 
+// addressLook is how often the names the bots' secrets and services go to
+// are looked up again.
+const addressLook = time.Minute
+
 // gatewayStart is the gateway's part of the app's start, once the
 // window is up: the egress gateway started as the owner's process (bot
 // ADR 0096) with the token broker it asks served beside it
 // (ADR-0346), the gateway brought in step, then the gateway's records
-// of model usage read for as long as the app runs. It binds nothing to
-// the page. The app asks the owner for no admin rights when it starts.
+// of model usage read, and the addresses of the bots' sites looked up,
+// for as long as the app runs. It binds nothing to the page. The app
+// asks the owner for no admin rights when it starts.
 type gatewayStart struct {
 	secrets secret.Service
+	// addresses are looked up before the gateway is first brought in step,
+	// and then for as long as the app runs (ADR-0449).
+	addresses *app.SiteAddresses
 	// gateway runs the egress gateway until the app ends; nil runs none.
 	gateway *egress.Runner
 	// broker answers the gateway's requests for app connection tokens
@@ -61,6 +69,13 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 	m.done = make(chan struct{})
 	go func() {
 		defer close(m.done)
+		m.addresses.LookUp(ctx)
+		looked := make(chan struct{})
+		go func() {
+			defer close(looked)
+			m.addresses.Watch(ctx, time.Tick(addressLook))
+		}()
+		defer func() { <-looked }()
 		first := make(chan struct{})
 		kept := make(chan struct{})
 		served := make(chan struct{})

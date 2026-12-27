@@ -3227,6 +3227,13 @@ ADRs:
   each other and garam carries it unread; the phone's Home is a view of
   the PC's Inbox and states; supersedes 0417 in part (decision
   10); accepted, not built
+- [0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
+  — on a PC, a name a bot's HTTP secret or service goes to is reached at
+  a public address or at one inside a network that the owner confirmed
+  for it; a changed one waits, in the Inbox and on the secrets' screen;
+  the PC's own addresses and metadata services are never reached; what
+  was there before is taken once, and the owner is told; supersedes 0442
+  in part; accepted
 - [0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
   — a change in a bot's Inbox or the end of a wait wakes it with one
   line; the owner's bots from the start, others only where the owner

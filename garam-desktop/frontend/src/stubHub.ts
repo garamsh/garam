@@ -114,6 +114,14 @@ export const stubHub: HubCore = {
   }),
   cancelConnectorSignIn: async () => {},
   secrets: async () => [],
+  siteAddresses: async () => [],
+  checkSites: async () => [],
+  confirmSite: async () => {
+    throw new Error("no hub");
+  },
+  siteTold: async () => {
+    throw new Error("no hub");
+  },
   checkUpdate: async () => ({
     current: "0.1.0",
     currentDate: "0001-01-01T00:00:00Z",

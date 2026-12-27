@@ -61,7 +61,7 @@ func TestGateway_ACallThatIsNeverAnsweredEnds(t *testing.T) {
 			})}
 			go func() { _ = srv.Serve(l) }()
 			t.Cleanup(func() { close(over); _ = srv.Close() })
-			g := New(dir)
+			g := New(dir, func(context.Context, string) (bool, error) { return false, nil })
 			require.Equal(t, callLimit, g.limit)
 			g.limit = 50 * time.Millisecond
 

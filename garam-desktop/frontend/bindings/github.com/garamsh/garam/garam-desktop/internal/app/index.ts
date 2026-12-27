@@ -156,6 +156,7 @@ export type {
     SeatLink,
     SecretAnswer,
     Sender,
+    SiteAddress,
     SkillImport,
     SkillPreview,
     StartAnswer,

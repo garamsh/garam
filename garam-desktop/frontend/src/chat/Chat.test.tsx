@@ -12,6 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { forgetHeld, HeldFor } from "@garam/design/hooks/use-held";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { DaemonAnsweredContext } from "../lib/useDaemonRead";
 import {
   Kind as MessageKind,
   State,
@@ -785,6 +786,38 @@ test("says what could not be read about one bot and keeps the others", async () 
   );
   fireEvent.click(screen.getByRole("button", { name: /^Bo/ }));
   expect(await head("Bo")).toBeDefined();
+});
+
+test("reads where the bots run again once the daemon answers again", async () => {
+  let down = true;
+  const readBot = async (name: string) => {
+    if (down) throw new Error("daemon down");
+    return await stubCore().readBot(name);
+  };
+  const core = hubOf({ ...two, readBot });
+  const shown = (answered: number, finding = false) => (
+    <DaemonAnsweredContext.Provider value={answered}>
+      <Chat
+        finding={finding}
+        setFinding={() => {}}
+        profile={() => null}
+        newBot={() => {}}
+        signInToClaude={() => {}}
+        core={core}
+      />
+    </DaemonAnsweredContext.Provider>
+  );
+  const { rerender } = render(shown(1));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t read where the bots run: daemon down",
+  );
+
+  down = false;
+  rerender(shown(2));
+
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  rerender(shown(2, true));
+  expect((await screen.findAllByText("This PC")).length).toBeGreaterThan(0);
 });
 
 test("says the engines could not be read", async () => {

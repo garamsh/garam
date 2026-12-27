@@ -3,6 +3,7 @@ import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { useCallback, useEffect, useState } from "react";
 
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import type { HubCore, OrganizationDecisions } from "../core/hub";
 import { useT } from "../i18n";
@@ -48,15 +49,25 @@ export function BotPermissions({
   const [decisions, setDecisions] = useState<OrganizationDecisions>();
   const [host, setHost] = useHanded(`botAccess.site ${name}`, "");
 
-  useEffect(() => {
-    core
-      .readBot(name)
-      .then(setDeclared, (error: unknown) =>
-        setProblem(
-          t("botPermissions.readFailed", { reason: message(error, t) }),
-        ),
-      );
-  }, [core, name, t]);
+  const readDeclared = useCallback(
+    (current: () => boolean) =>
+      core.readBot(name).then(
+        (bot) => {
+          if (!current()) return;
+          setDeclared(bot);
+          setProblem(undefined);
+        },
+        (error: unknown) => {
+          if (current())
+            setProblem(
+              t("botPermissions.readFailed", { reason: message(error, t) }),
+            );
+          return false;
+        },
+      ),
+    [core, name, t],
+  );
+  useDaemonRead(readDeclared);
 
   const declaredHosts = (declared?.settings.environment.internet ?? []).join(
     ",",

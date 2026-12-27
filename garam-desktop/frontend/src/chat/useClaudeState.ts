@@ -4,6 +4,7 @@ import { ADDS, useAccounts } from "../auth/accounts";
 import { type Secret } from "../core/hub";
 import { ListingState, LoginState } from "../core/place";
 import { PlaceStateContext } from "../computer/PlaceState";
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { type ChatCore } from "./Chat";
 
 // What stands between this PC's bots and Claude: its login and the
@@ -33,13 +34,19 @@ export function useClaudeState(core: ChatCore, open?: string) {
       if (state !== LoginState.LoginNone && !out && !old) return undefined;
       return { keys: await core.secrets().catch(() => []), old };
     };
-    const found = await read().catch(() => undefined);
+    let failed = false;
+    const found = await read().catch(() => {
+      failed = true;
+      return undefined;
+    });
     if (at !== claudeReads.current) return;
     if (found) claudeFollows.current = true;
     setNoClaude(found);
+    return !failed;
   }, [core]);
   // Read again as a chat opens and as the service comes and goes.
-  useEffect(() => void readClaude(), [readClaude, place, open]);
+  const readAsShown = useCallback(readClaude, [readClaude, place, open]);
+  useDaemonRead(readAsShown);
   // And with the accounts, which a sign-in changes. A daemon that does
   // not name the bots that wait runs Claude Code for each read, so it
   // is asked this often only while the chat says something of its
@@ -51,17 +58,25 @@ export function useClaudeState(core: ChatCore, open?: string) {
   // Whether the service says the host sandbox, which gives a bot its
   // workspace, is not ready (ADR-0361); read as the Claude login is.
   const [noSandbox, setNoSandbox] = useState(false);
-  useEffect(() => {
-    core.daemonStatus().then(
-      (answer) =>
+  const readSandbox = useCallback(
+    async (current: () => boolean) => {
+      try {
+        const answer = await core.daemonStatus();
+        if (!current()) return;
         setNoSandbox(
           answer.state === ListingState.ListingRead &&
             (answer.status.providers ?? []).some(
               (one) => one.name === "host-sandbox" && !one.ready,
             ),
-        ),
-      () => setNoSandbox(false),
-    );
-  }, [core, place, open]);
+        );
+        return answer.state !== ListingState.ListingDown;
+      } catch {
+        if (current()) setNoSandbox(false);
+        return false;
+      }
+    },
+    [core, place, open],
+  );
+  useDaemonRead(readSandbox);
   return { noClaude, readClaude, accounts, noSandbox };
 }

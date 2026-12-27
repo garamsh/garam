@@ -13,6 +13,7 @@ import {
 import { CONSOLE, DEFAULT_ACCOUNT, methodOf, NEW_ACCOUNT } from "./accounts";
 import { EngineInstall } from "./EngineInstall";
 import { CloudComing } from "./CloudComing";
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
 import type { Word } from "../messages.en";
@@ -104,13 +105,16 @@ export function ClaudeLogin({
           setAnswer(next);
           setFailure(undefined);
         },
-        (error: unknown) => setFailure(message(error, t)),
+        (error: unknown) => {
+          setFailure(message(error, t));
+          return false;
+        },
       ),
     [core, t],
   );
-  useEffect(() => {
-    void read();
-  }, [read, place]);
+  // Read again as the service comes and goes.
+  const readAsShown = useCallback(() => read(), [read, place]);
+  useDaemonRead(readAsShown);
 
   useEffect(() => {
     if (!choose) return;

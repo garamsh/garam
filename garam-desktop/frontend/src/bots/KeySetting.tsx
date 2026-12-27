@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { useDaemonRead } from "../lib/useDaemonRead";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
@@ -35,10 +36,17 @@ export function KeySetting({ core, bot }: { core: Core; bot: Bot }) {
   );
   useEffect(() => {
     // The engine's row says why a bot could not be read.
-    core.readBot(name).then(setDeclared, () => {});
     core.workspaceDefault().then(setFallback, () => {});
     void read();
-  }, [core, name, read]);
+  }, [core, read]);
+  const readDeclared = useCallback(
+    () =>
+      core.readBot(name).then(setDeclared, () => {
+        return false;
+      }),
+    [core, name],
+  );
+  useDaemonRead(readDeclared);
 
   // The bot as it is listed now is ahead of what was read of it.
   const engine = bot.harness || declared?.settings.definition.harness || "";

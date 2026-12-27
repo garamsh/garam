@@ -299,6 +299,15 @@ func (s *Service) OpenCards(ctx context.Context) ([]Card, error) {
 	return slices.DeleteFunc(all, func(c Card) bool { return c.State != card.StateOpen }), err
 }
 
+// contacts is r's card with the IDs its buttons stand for.
+func contacts(r Row) Card {
+	var e effect
+	if r.Kind == card.KindContact && json.Unmarshal(r.Effect, &e) == nil {
+		r.Contacts = e.Targets
+	}
+	return r.Card
+}
+
 func (s *Service) list(ctx context.Context, rows func() ([]Row, error)) ([]Card, error) {
 	out := []Card{}
 	s.mu.Lock()
@@ -332,7 +341,7 @@ func (s *Service) list(ctx context.Context, rows func() ([]Row, error)) ([]Card,
 				}
 				r = read
 			}
-			out = append(out, r.Card)
+			out = append(out, contacts(r))
 		}
 		return nil
 	})
@@ -366,7 +375,7 @@ func (s *Service) refuseHeld(ctx context.Context, r Row) error {
 	if err != nil || !waits {
 		return err
 	}
-	return s.world.Decide(ctx, r.RefKind, r.Ref, false, false)
+	return s.world.Decide(ctx, r.RefKind, r.Ref, Decision{})
 }
 
 // HasOpen says whether bot has asked a card that is still open. A held
@@ -384,6 +393,41 @@ func HasOpen(ctx context.Context, r Repository, bot string) (bool, error) {
 // the card as it stands, with card.ErrChanged where it changed.
 func (s *Service) Answer(
 	ctx context.Context, id, revision string, a card.Answer, said string,
+) (Card, error) {
+	return s.answer(ctx, id, revision, a, said, Away{})
+}
+
+// AnswerAway is Answer for the owner on another of their devices, whose
+// screen answers a choice, and a held send for the moment (ADR-0447
+// section 8). What the answer starts, and what it lets go, began away
+// from this PC (ADR-0457 decision 22).
+func (s *Service) AnswerAway(
+	ctx context.Context, id, revision string, a card.Answer, said string, from Away,
+) (Card, error) {
+	r, err := s.repository.Get(ctx, id)
+	if err != nil {
+		return Card{}, err
+	}
+	if from.Press == "" || !answersAway(r, a) {
+		return Card{}, ErrHere
+	}
+	return s.answer(ctx, id, revision, a, said, from)
+}
+
+// answersAway says whether another device may answer r with a.
+func answersAway(r Row, a card.Answer) bool {
+	switch r.Kind {
+	case card.KindChoose, card.KindContact:
+		// A task's question is answered on the task.
+		return r.RefKind == ""
+	case card.KindSend:
+		return a.Action == card.Accept && (a.Pick == card.AllowOnce || a.Pick == card.RejectOnce)
+	}
+	return false
+}
+
+func (s *Service) answer(
+	ctx context.Context, id, revision string, a card.Answer, said string, from Away,
 ) (Card, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -410,7 +454,7 @@ func (s *Service) Answer(
 				return err
 			}
 		}
-		out = r.Card
+		out = contacts(r)
 		a.By, a.At = participant.OwnerID, s.now().UTC()
 		answered, err := card.Answered(r.Card.Card, revision, a)
 		if err != nil {
@@ -419,8 +463,8 @@ func (s *Service) Answer(
 		if said = strings.TrimSpace(said); said == "" {
 			return ErrSaid
 		}
-		r.Card.Card = answered
-		w = Writes{Card: id, Answer: a, Bot: r.Bot}
+		r.Card.Card, r.Device, r.Press = answered, from.Device, from.Press
+		w = Writes{Card: id, Answer: a, Away: from, Bot: r.Bot}
 		if asked, err = s.messages.Turn(ctx, r.Task); err != nil {
 			return err
 		}
@@ -436,7 +480,7 @@ func (s *Service) Answer(
 			err = card.ErrAnswered
 		}
 		if err == nil {
-			out = r.Card
+			out = contacts(r)
 		}
 		return err
 	}
@@ -473,6 +517,8 @@ func (s *Service) Answer(
 	if pressed != nil && !errors.As(pressed, &ended) {
 		return out, pressed
 	}
+	// What went stays gone, so nothing cuts its answer short.
+	ctx = context.WithoutCancel(ctx)
 	err = s.messages.Deciding(func() error {
 		if ended != nil && !ended.Sent {
 			r.Unsent, w.Unsent = true, true
@@ -486,6 +532,9 @@ func (s *Service) Answer(
 		}
 		return commit()
 	})
+	if err != nil && r.Kind == card.KindSend && a.Action == card.Accept && a.Pick != card.RejectOnce && (ended == nil || ended.Sent) {
+		return out, &Ended{Sent: true, Err: errors.Join(pressed, err)}
+	}
 	return out, errors.Join(pressed, err)
 }
 
@@ -494,10 +543,21 @@ func outside(r Row) bool {
 	return r.RefKind == RefHeldTask || r.RefKind == RefHeldComment || r.RefKind == RefQuestion
 }
 
+func (r Row) away() Away { return Away{Device: r.Device, Press: r.Press} }
+
+// Marks are those of what an answer given there starts and lets go.
+func (a Away) Marks() message.Marks {
+	if a.Press == "" {
+		return 0
+	}
+	return message.MarkAway
+}
+
 // following is the owner's next message, which tells the bot of every
 // answer it was not told of. It is nil while the asking turn has
 // another card open. It bears the marks of each turn whose card it tells
-// of, since what the card says is that turn's.
+// of, since what the card says is that turn's, and began away where one
+// of the answers did.
 func (s *Service) following(
 	ctx context.Context, r Row, e effect, asked message.Message, said string, w *Writes,
 ) (*message.Message, error) {
@@ -525,10 +585,11 @@ func (s *Service) following(
 			if err != nil {
 				return nil, err
 			}
-			asked.Marks |= turn.Marks
+			asked.Marks |= turn.Marks | one.away().Marks()
 			lines, told = append(lines, note(one, other)), append(told, one.ID)
 		}
 	}
+	asked.Marks |= r.away().Marks()
 	lines, told = append(lines, note(r, e)), append(told, r.ID)
 	body := said
 	if w.Answer.Words != "" {

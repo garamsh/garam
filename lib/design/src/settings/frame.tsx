@@ -25,7 +25,7 @@ export function SettingsButton({
 
 // Where looking through the settings arrives, shown for as long as the
 // focus stays there.
-const SHOWN =
+export const SHOWN =
   "outline-none data-shown:bg-accent data-shown:ring-2 data-shown:ring-ring data-shown:ring-inset focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
 // The settings' one shape: a screen's name, and under it named boxes of
@@ -34,9 +34,12 @@ export function SettingsPage({
   title,
   count,
   action,
+  wide,
   children,
 }: {
   title: string;
+  // A screen laid out in columns takes more of the window.
+  wide?: boolean;
   // How many of what the screen lists there are.
   count?: number;
   action?: ReactNode;
@@ -45,9 +48,13 @@ export function SettingsPage({
   return (
     <section
       aria-label={title}
-      className="mx-auto flex w-full max-w-220 flex-col gap-8"
+      data-wide={wide || undefined}
+      className={cn(
+        "mx-auto flex w-full flex-col",
+        wide ? "max-w-270 gap-6" : "max-w-220 gap-8",
+      )}
     >
-      <div className="flex min-h-11 items-center gap-3">
+      <div className={cn("flex items-center gap-3", !wide && "min-h-11")}>
         <h1 className="screen-title">{title}</h1>
         {count !== undefined && (
           <span className="text-sm text-muted-foreground">{count}</span>

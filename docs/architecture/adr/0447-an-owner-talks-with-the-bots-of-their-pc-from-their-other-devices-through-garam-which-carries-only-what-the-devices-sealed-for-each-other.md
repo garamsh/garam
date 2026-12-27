@@ -685,6 +685,10 @@ gets the same receipt, and another message, which is refused.
   and changed, a key document is swapped, a removal is hidden and a
   false device is put between the two. 8 and 11 add an envelope held
   back until after its end and an approval given late.
+- 11 leaves one part of the specification's Section 9.5 to a later row:
+  the PC does not show an answer that a missing number stands before,
+  and the owner cannot have it go there. It waits until the number came
+  or ended.
 - Before 14, a phone of each kind shows that the approval key asks at
   each use, and that the extension reads the shared items while the
   phone is locked.

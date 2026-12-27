@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:garam_mobile/auth/session_port.dart';
+import 'package:garam_mobile/deletion/deletion_port.dart';
 
 import 'fake_host.dart';
 
 /// A session made up: it refuses what it was told to.
-class FakeSession with ChangeNotifier implements SessionPort {
+class FakeSession with ChangeNotifier implements DeletionPort {
   FakeSession({
     this.signedIn = true,
     this.refusal,
@@ -14,6 +15,7 @@ class FakeSession with ChangeNotifier implements SessionPort {
     this.email = false,
     this.unreached = false,
     this.unmade,
+    this.account = const AccountDeletion(nickname: '샘'),
   });
 
   @override
@@ -39,8 +41,21 @@ class FakeSession with ChangeNotifier implements SessionPort {
   /// provider gave.
   String? unmade;
 
-  /// Set, what sends a request is not answered until it is completed.
+  /// How the account stands.
+  AccountDeletion account;
+
+  /// Set, neither [deletion] nor what sends a request is answered until
+  /// it is completed.
   Completer<void>? held;
+
+  /// Set, [deletion] is refused with it.
+  DeletionRefusal? unread;
+
+  /// What asking for the deletion, or taking it back, is refused with.
+  DeletionRefused? deletionRefusal;
+
+  /// Whether the person is in an organization.
+  bool member = false;
 
   /// Whether the last sign-in with a provider came with the age.
   bool? aged;
@@ -95,6 +110,53 @@ class FakeSession with ChangeNotifier implements SessionPort {
   Future<void> signOut() async {
     signedIn = false;
     notifyListeners();
+  }
+
+  @override
+  bool deletionUnsure = false;
+
+  @override
+  Future<AccountDeletion> deletion() async {
+    await held?.future;
+    if (unread case final why?) throw DeletionRefused(why);
+    return account;
+  }
+
+  @override
+  Future<bool> inOrganization() async => member;
+
+  @override
+  Future<void> signInAgain(String username, String password) async {
+    asked.add('$demoMarker sign in again $username');
+    _open();
+  }
+
+  @override
+  Future<bool> signInAgainWith(SignInWith way) async {
+    asked.add('$demoMarker sign in again with ${way.name}');
+    _open();
+    return true;
+  }
+
+  @override
+  Future<void> requestDeletion() async {
+    asked.add('$demoMarker ask for deletion');
+    await held?.future;
+    if (deletionRefusal case final refusal?) throw refusal;
+    await signOut();
+  }
+
+  @override
+  Future<void> keepAccount() async {
+    asked.add('$demoMarker keep account');
+    if (deletionRefusal case final refusal?) throw refusal;
+    account = AccountDeletion(nickname: account.nickname, offered: true);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> openOrganization(String slug, OrganizationPage page) async {
+    asked.add('$demoMarker open $slug ${page.name}');
   }
 
   void _open() {

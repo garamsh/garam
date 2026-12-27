@@ -33,7 +33,93 @@ type heard struct {
 func (s *service) receive(ctx context.Context, e format.Envelope, acts bool) error {
 	s.change.Lock()
 	defer s.change.Unlock()
-	return s.receiveOne(ctx, e, acts, acts)
+	if err := s.receiveOne(ctx, e, acts, acts); err != nil {
+		return err
+	}
+	return s.answerHeld(ctx)
+}
+
+// heldMost is how many words are held of one device. One beyond is not
+// taken, so that garam keeps it.
+const heldMost = 64
+
+// heldWord is a kept word that was not taken yet, an answer to a card or
+// one that this PC cannot do now: garam keeps it, and gives it again on
+// the next connection.
+type heldWord struct {
+	heldNumber
+	envelope format.Envelope
+}
+
+// heldNumber names a held word.
+type heldNumber struct {
+	from   format.Hash
+	number int64
+}
+
+// holds counts the words that are held of a device.
+func (s *service) holds(from format.Hash) (held int) {
+	for _, one := range s.held {
+		if one.from == from {
+			held++
+		}
+	}
+	return held
+}
+
+// hold keeps a word until all that waited has come, and then until each
+// number before its own has (Section 9.5) and this PC can do it.
+func (s *service) hold(ctx context.Context, h *heard, e format.Envelope, acts bool) error {
+	is := heldNumber{h.head.From, h.head.Number}
+	s.held = slices.DeleteFunc(s.held, func(one heldWord) bool { return one.heldNumber == is })
+	if s.holds(h.head.From) >= heldMost {
+		s.beyond[h.head.From] = max(s.beyond[h.head.From], h.head.Number)
+		s.log.WarnContext(ctx, "a word is left at garam, since many of its device wait", "from", h.head.From, "number", h.head.Number)
+		return nil
+	}
+	s.held = append(s.held, heldWord{is, e})
+	if !acts {
+		return nil
+	}
+	return s.askMissing(ctx, h.d, h.head.From, h.head.Number-1)
+}
+
+// answerHeld takes the held words that nothing stands before any more,
+// each once. change is held.
+func (s *service) answerHeld(ctx context.Context) error {
+	tried := map[heldNumber]bool{}
+	for at := 0; s.settled && at < len(s.held); {
+		d, err := s.active(ctx)
+		if err != nil {
+			return err
+		}
+		one := s.held[at]
+		if tried[one.heldNumber] {
+			at++
+			continue
+		}
+		peer, err := s.repository.Peer(ctx, d.Folder, one.from)
+		if err != nil {
+			return err
+		}
+		if _, ok := d.list.Reachable(one.from); ok && peer.Marks.Through < one.number-1 {
+			at++
+			continue
+		}
+		s.held = slices.Delete(s.held, at, at+1)
+		tried[one.heldNumber] = true
+		if err := s.receiveOne(ctx, one.envelope, true, true); err != nil {
+			return err
+		}
+		if last := s.beyond[one.from]; last > 0 && s.holds(one.from) == 0 {
+			delete(s.beyond, one.from)
+			if err := s.askMissing(ctx, d, one.from, last); err != nil {
+				return err
+			}
+		}
+		at = 0
+	}
+	return nil
 }
 
 // receiveOne is receive with change held. judges says that it is known
@@ -76,6 +162,9 @@ func (s *service) receiveOne(ctx context.Context, e format.Envelope, acts, judge
 	if refusal == nil {
 		refusal = s.serves(ctx, h, judges)
 	}
+	if refusal == nil && h.word.Name == format.SayCardAnswer && (!acts || h.took.Change.Marks.Through < h.head.Number) {
+		return s.hold(ctx, h, e, acts)
+	}
 	if h.head.Class != format.ClassKept {
 		if err := s.repository.Take(ctx, d.Folder, h.took); err != nil {
 			return err
@@ -83,7 +172,12 @@ func (s *service) receiveOne(ctx context.Context, e format.Envelope, acts, judge
 		s.took(ctx, d, h.head)
 		return s.answer(ctx, h, taken.ID, refusal)
 	}
-	return s.keepWord(ctx, h, taken.ID, refusal, acts)
+	err = s.keepWord(ctx, h, taken.ID, refusal, acts)
+	if errors.Is(err, errLater) {
+		s.log.InfoContext(ctx, "a word from another device waits", "word", h.word.Name)
+		return s.hold(ctx, h, e, acts)
+	}
+	return err
 }
 
 // keepWord stores a kept word with its receipt, and gives the receipt.
@@ -270,7 +364,7 @@ func (s *service) receiveEnded(ctx context.Context, e format.Envelope) error {
 		return err
 	}
 	s.took(ctx, d, head)
-	return nil
+	return s.answerHeld(ctx)
 }
 
 // took has garam delete an envelope. Where that fails garam gives it
@@ -341,14 +435,25 @@ func (s *service) arrived(ctx context.Context, ready Ready) error {
 	if !self.Role.Hosts() {
 		return nil
 	}
-	return s.beginSaid(ctx, d, "")
+	if err := s.beginSaid(ctx, d, ""); err != nil {
+		return err
+	}
+	return s.answerHeld(ctx)
 }
 
 // withdraw has the devices delete what they are no longer served, also
-// where none of them asks for anything. change is held.
+// where none of them asks for anything, and tells of the sends that the
+// person was not told of. change is held.
 func (s *service) withdraw(ctx context.Context, d device) {
-	if _, err := s.serve(ctx, d); err != nil && ctx.Err() == nil {
-		s.log.InfoContext(ctx, "it is not known now which bots the devices are served", "err", err)
+	v, err := s.serve(ctx, d)
+	if err != nil {
+		if ctx.Err() == nil {
+			s.log.InfoContext(ctx, "it is not known now which bots the devices are served", "err", err)
+		}
+		return
+	}
+	if err := s.tellUntold(ctx, d, v); err != nil && ctx.Err() == nil {
+		s.log.WarnContext(ctx, "the person is told later of a send that a browser approved", "err", err)
 	}
 }
 
@@ -364,7 +469,9 @@ func (s *service) askMissing(ctx context.Context, d device, id format.Hash, last
 		return err
 	}
 	peer.Marks.Known = max(peer.Marks.Known, last)
-	missing := format.ReadNumbers(peer.Marks, rows).Missing(askAgain)
+	missing := slices.DeleteFunc(format.ReadNumbers(peer.Marks, rows).Missing(askAgain), func(number int64) bool {
+		return slices.ContainsFunc(s.held, func(one heldWord) bool { return one.heldNumber == heldNumber{id, number} })
+	})
 	if len(missing) == 0 {
 		return nil
 	}

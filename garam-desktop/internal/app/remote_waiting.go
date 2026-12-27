@@ -2,7 +2,11 @@ package app
 
 import (
 	"context"
+	"errors"
+	"log/slog"
+	"slices"
 	"strings"
+	"time"
 
 	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -13,6 +17,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
 	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/cowork"
+	"github.com/garamsh/garam/lib/errorx"
 	format "github.com/garamsh/garam/lib/remote"
 )
 
@@ -24,14 +29,25 @@ const (
 	waitingTask  = "task"
 )
 
+var _ WaitCards = (*cardask.Service)(nil)
+
+// WaitCards are the bots' cards. *ask.Service is it.
+type WaitCards interface {
+	OpenCards(ctx context.Context) ([]cardask.Card, error)
+	Cards(ctx context.Context, bot string) ([]cardask.Card, error)
+	AnswerAway(
+		ctx context.Context, id, revision string, a card.Answer, said string, from cardask.Away,
+	) (cardask.Card, error)
+}
+
 // Waits are the parts that hold what waits for the owner on this PC.
 // Nothing here is read from garam: what an organization has waiting, a
 // device reads there itself.
 type Waits struct {
-	// Cards are the bots' cards, *ask.Service.
-	Cards interface {
-		OpenCards(ctx context.Context) ([]cardask.Card, error)
-	}
+	Cards WaitCards
+	// Speech picks the language in which the chat says what was answered
+	// on another device, nil for English.
+	Speech *Speech
 	// Inbox are the lists of the Inbox, each without what a card holds.
 	// *MessageService is it.
 	Inbox interface {
@@ -49,15 +65,20 @@ type Waits struct {
 	Held interface {
 		List(ctx context.Context) ([]bottool.HeldTask, error)
 		Comments(ctx context.Context) ([]bottool.HeldComment, error)
+		Thread(ctx context.Context, c bottool.HeldComment) (first document.Comment, quote string, err error)
 	}
-	// Tasks are those of the personal Cowork, nil for none.
+	// Tasks are those of the personal Cowork, nil for none, and Bots whose
+	// words a page of it can have.
 	Tasks interface {
 		Tasks(ctx context.Context, caller string) (document.TaskList, error)
+		Bots(ctx context.Context, page string) (document.PageBots, error)
 	}
 }
 
 type waitingReads interface {
 	read(ctx context.Context) ([]remote.Waiting, error)
+	cardsOf(ctx context.Context, bot string) ([]remote.Waiting, error)
+	answer(ctx context.Context, press remote.Press) error
 }
 
 // WithWaiting has h tell the devices what waits for the owner in w.
@@ -74,25 +95,50 @@ func (h *RemoteHub) Waiting(ctx context.Context) ([]remote.Waiting, error) {
 	return h.waits.read(ctx)
 }
 
+// Cards implements remote.Hub.
+func (h *RemoteHub) Cards(ctx context.Context, bot string) ([]remote.Waiting, error) {
+	if h.waits == nil {
+		return nil, nil
+	}
+	return h.waits.cardsOf(ctx, bot)
+}
+
+// Answer implements remote.Hub.
+func (h *RemoteHub) Answer(ctx context.Context, press remote.Press) error {
+	if h.waits == nil {
+		return remote.ErrNoBot
+	}
+	return h.waits.answer(ctx, press)
+}
+
 type waiting struct {
 	Waits
 	participants participant.Service
 }
 
-// recipients are whom each held send is to, by what it is kept as.
-type recipients map[cardask.Ref]map[string][]string
+// tells are the bots that something which waits tells of besides its own:
+// whom it is to, and whose words it shows. made is when each wrote them.
+type tells struct {
+	also []string
+	made []remote.Made
+}
+
+// heldSends are what each held send tells of, by what it is kept as. One
+// of which that is not known is not among them, and no device is told of
+// it.
+type heldSends map[cardask.Ref]map[string]tells
 
 func (w waiting) read(ctx context.Context) ([]remote.Waiting, error) {
 	names, err := w.names(ctx)
 	if err != nil {
 		return nil, err
 	}
-	to, err := w.recipients(ctx)
+	to, err := w.heldSends(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var all []remote.Waiting
-	for _, read := range []func(context.Context, map[string]string, recipients) ([]remote.Waiting, error){
+	for _, read := range []func(context.Context, map[string]string, heldSends) ([]remote.Waiting, error){
 		w.cards, w.messages, w.tasks, w.comments, w.grants, w.asks, w.cowork,
 	} {
 		some, err := read(ctx, names, to)
@@ -116,14 +162,74 @@ func (w waiting) names(ctx context.Context) (map[string]string, error) {
 	return names, nil
 }
 
-func (w waiting) recipients(ctx context.Context) (recipients, error) {
-	to := recipients{cardask.RefHeldMessage: {}, cardask.RefHeldTask: {}, cardask.RefHeldComment: {}}
+// onPage is what words of a page of the personal Cowork tell of.
+func (w waiting) onPage(ctx context.Context, page string) (tells, error) {
+	if w.Tasks == nil {
+		return tells{}, errNoPages
+	}
+	bots, err := w.Tasks.Bots(ctx, page)
+	if err != nil {
+		return tells{}, err
+	}
+	on := tells{also: bots.Named}
+	for _, one := range bots.Writes {
+		on.wrote(one.By, one.At)
+	}
+	return on, nil
+}
+
+var errNoPages = errorx.New(errorx.KindUnavailable, "the pages of the Cowork are not read here")
+
+// wrote adds words of bot.
+func (t *tells) wrote(bot string, at time.Time) {
+	t.also, t.made = append(t.also, bot), append(t.made, remote.Made{Bot: bot, At: at})
+}
+
+// heldTask is what the held task t tells of: whom it is to, who wrote
+// the page that it moves, and who the page that it goes under.
+func (w waiting) heldTask(ctx context.Context, t bottool.HeldTask) (tells, error) {
+	out := tells{also: []string{t.To}}
+	for _, id := range []string{t.Page, t.Parent} {
+		if id == "" {
+			continue
+		}
+		on, err := w.onPage(ctx, id)
+		if err != nil {
+			return tells{}, err
+		}
+		out.also, out.made = append(out.also, on.also...), append(out.made, on.made...)
+	}
+	return out, nil
+}
+
+// heldComment is what the held comment c tells of: whom it brings in,
+// who wrote the page and who began the conversation.
+func (w waiting) heldComment(ctx context.Context, c bottool.HeldComment) (tells, error) {
+	out, err := w.onPage(ctx, c.Page)
+	if err != nil {
+		return tells{}, err
+	}
+	out.also = append(out.also, c.Mentions...)
+	if c.Thread != "" {
+		first, _, err := w.Held.Thread(ctx, c)
+		if err != nil {
+			return tells{}, err
+		}
+		if !document.IsPerson(first.Author) {
+			out.wrote(first.Author, first.At)
+		}
+	}
+	return out, nil
+}
+
+func (w waiting) heldSends(ctx context.Context) (heldSends, error) {
+	to := heldSends{cardask.RefHeldMessage: {}, cardask.RefHeldTask: {}, cardask.RefHeldComment: {}}
 	held, err := w.Messages.Held(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, m := range held {
-		to[cardask.RefHeldMessage][m.ID] = []string{m.Recipient}
+		to[cardask.RefHeldMessage][m.ID] = tells{also: []string{m.Recipient}}
 	}
 	if w.Held == nil {
 		return to, nil
@@ -132,23 +238,45 @@ func (w waiting) recipients(ctx context.Context) (recipients, error) {
 	if err != nil && !page.IsLocked(err) {
 		return nil, err
 	}
+	keep := func(ref cardask.Ref, id string, one tells, err error) {
+		if err != nil {
+			slog.InfoContext(ctx, "a held send is told of here alone, since whose words it shows is not known", "err", err)
+			return
+		}
+		to[ref][id] = one
+	}
 	for _, t := range tasks {
-		to[cardask.RefHeldTask][t.ID] = []string{t.To}
+		if t.State != bottool.TaskHeld || t.Organization {
+			// Who wrote a page of an organization is not known here.
+			continue
+		}
+		one, err := w.heldTask(ctx, t)
+		keep(cardask.RefHeldTask, t.ID, one, err)
 	}
 	comments, err := w.Held.Comments(ctx)
 	if err != nil && !page.IsLocked(err) {
 		return nil, err
 	}
 	for _, c := range comments {
-		to[cardask.RefHeldComment][c.ID] = c.Mentions
+		if c.State != bottool.TaskHeld || c.Organization {
+			continue
+		}
+		one, err := w.heldComment(ctx, c)
+		keep(cardask.RefHeldComment, c.ID, one, err)
 	}
 	return to, nil
+}
+
+// at is what one of these tells of that bot itself made at a time, as a
+// Waiting has it.
+func (t tells) at(bot string, at time.Time) []remote.Made {
+	return append([]remote.Made{{Bot: bot, At: at}}, t.made...)
 }
 
 // cards are those the Inbox lists: a cowork question is listed as the
 // task it is, and what a card only points at while its asked text is
 // unread is listed where it waits.
-func (w waiting) cards(ctx context.Context, _ map[string]string, to recipients) ([]remote.Waiting, error) {
+func (w waiting) cards(ctx context.Context, _ map[string]string, to heldSends) ([]remote.Waiting, error) {
 	cards, err := w.Cards.OpenCards(ctx)
 	if err != nil {
 		return nil, err
@@ -158,26 +286,120 @@ func (w waiting) cards(ctx context.Context, _ map[string]string, to recipients) 
 		if c.RefKind == cardask.RefQuestion || c.Unread && c.RefKind != "" {
 			continue
 		}
-		one := remote.Waiting{
-			Key: "card:" + c.ID, Kind: string(c.Kind), Bot: c.Bot, InChat: true, Also: to[c.RefKind][c.Ref],
-			Text: c.Message, At: c.AskedAt,
+		of, known := to[c.RefKind][c.Ref]
+		if _, send := to[c.RefKind]; send && !known {
+			// Held since they were read, or decided, or of words nobody knows.
+			continue
 		}
-		for _, f := range c.Facts {
-			switch {
-			case c.Kind == card.KindSend && f.Name == cardask.FactText:
-				one.Text = f.Value
-			case c.Kind == card.KindSend && f.Name == cardask.FactTitle:
-				one.Title = f.Value
-			default:
-				one.Facts = append(one.Facts, format.Fact{Name: f.Name, Value: f.Value, Of: f.Of})
-			}
-		}
-		for _, b := range c.Choices {
-			one.Buttons = append(one.Buttons, format.Button{Const: b.Const, Title: b.Title, Note: b.Note})
-		}
-		all = append(all, one)
+		all = append(all, waitingCard(c, of))
 	}
 	return all, nil
+}
+
+// cardKey begins the Key of a card.
+const cardKey = "card:"
+
+// waitingCard is c as the devices may be told of it. Whom a contact card
+// offers is told by name, as whom a held send is to.
+func waitingCard(c cardask.Card, of tells) remote.Waiting {
+	one := remote.Waiting{
+		Key: cardKey + c.ID, Kind: string(c.Kind), Bot: c.Bot, InChat: true, Turn: c.Task,
+		Also: slices.Concat(of.also, c.Contacts), Made: of.at(c.Bot, c.AskedAt),
+		Text: c.Message, At: c.AskedAt, Digest: c.Revision, State: string(c.State), Press: c.Press,
+	}
+	for _, f := range c.Facts {
+		switch {
+		case c.Kind == card.KindSend && f.Name == cardask.FactText:
+			one.Text = f.Value
+		case c.Kind == card.KindSend && f.Name == cardask.FactTitle:
+			one.Title = f.Value
+		default:
+			one.Facts = append(one.Facts, format.Fact{Name: f.Name, Value: f.Value, Of: f.Of})
+		}
+	}
+	for _, b := range c.Choices {
+		one.Buttons = append(one.Buttons, format.Button{Const: b.Const, Title: b.Title, Note: b.Note})
+	}
+	if a := c.Answer; a != nil {
+		one.Answer = &format.EntryAnswer{
+			Action: string(a.Action), Pick: a.Pick, Words: a.Words, At: a.At.UnixMilli(), Device: c.Device,
+		}
+	}
+	return one
+}
+
+// cardsOf are the choices of the chat with bot. Whom a send that is
+// decided was to is not known here any more, so it is not among them.
+func (w waiting) cardsOf(ctx context.Context, bot string) ([]remote.Waiting, error) {
+	cards, err := w.Cards.Cards(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	var all []remote.Waiting
+	for _, c := range cards {
+		if c.RefKind == "" {
+			all = append(all, waitingCard(c, tells{}))
+		}
+	}
+	return all, nil
+}
+
+func (w waiting) answer(ctx context.Context, press remote.Press) error {
+	cards, err := w.Cards.Cards(ctx, press.Bot)
+	if err != nil {
+		return err
+	}
+	at := slices.IndexFunc(cards, func(c cardask.Card) bool { return cardKey+c.ID == press.Card })
+	if at < 0 {
+		return remote.ErrNoBot
+	}
+	c := cards[at]
+	answer := card.Answer{Action: card.Action(press.Action), Pick: press.Pick, Words: press.Words}
+	_, err = w.Cards.AnswerAway(ctx, c.ID, press.Digest, answer, saidOf(c, answer, w.Speech.Tongue(ctx)),
+		cardask.Away{Device: press.Device, Press: press.ID})
+	var ended *cardask.Ended
+	switch {
+	case errors.As(err, &ended) && ended.Sent:
+		slog.WarnContext(ctx, "a send that another device let go is done, and not all of its answer was kept", "err", err)
+		return nil
+	case errors.As(err, &ended):
+		// It could no longer be sent as it was shown, so nothing went.
+		return remote.ErrCardChanged
+	case errors.Is(err, card.ErrChanged), errors.Is(err, card.ErrAnswered), errors.Is(err, card.ErrWithdrawn):
+		return remote.ErrCardChanged
+	case errors.Is(err, cardask.ErrHere):
+		return remote.ErrAnswerHere
+	case errors.Is(err, bottool.ErrHeldUnsure), errors.Is(err, bottool.ErrCommentUnsure):
+		return remote.ErrMayHaveGone
+	case errors.Is(err, card.ErrAnswer), errors.Is(err, cardask.ErrSaid):
+		return format.ErrWord
+	}
+	return err
+}
+
+// saidOf is what the chat says of an answer to c, as the card's screen
+// words it (chosen in lib/design's chat/card/port.ts). A press of
+// no button of c says nothing, and is refused.
+func saidOf(c cardask.Card, a card.Answer, t Tongue) string {
+	switch {
+	case a.Action != card.Accept:
+		return unansweredWords(t, a.Action == card.Cancel)
+	case a.Words != "":
+		return a.Words
+	case c.Kind == card.KindSend:
+		return sendWords(t, a.Pick == card.AllowOnce)
+	}
+	for _, f := range c.Facts {
+		if f.Name == card.FactName && f.Of == a.Pick {
+			return f.Value
+		}
+	}
+	for _, b := range c.Choices {
+		if b.Const == a.Pick {
+			return b.Title
+		}
+	}
+	return ""
 }
 
 // named is the fact that says whom ids are, none where one of them has
@@ -195,7 +417,7 @@ func named(names map[string]string, ids []string) []format.Fact {
 	return []format.Fact{{Name: card.FactName, Value: strings.Join(all, ", ")}}
 }
 
-func (w waiting) messages(ctx context.Context, names map[string]string, _ recipients) ([]remote.Waiting, error) {
+func (w waiting) messages(ctx context.Context, names map[string]string, _ heldSends) ([]remote.Waiting, error) {
 	held, err := w.Inbox.HeldMessages(ctx)
 	if err != nil {
 		return nil, err
@@ -211,44 +433,45 @@ func (w waiting) messages(ctx context.Context, names map[string]string, _ recipi
 	return all, nil
 }
 
-func (w waiting) tasks(ctx context.Context, names map[string]string, _ recipients) ([]remote.Waiting, error) {
+func (w waiting) tasks(ctx context.Context, names map[string]string, sends heldSends) ([]remote.Waiting, error) {
 	held, err := w.Inbox.HeldTasks(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var all []remote.Waiting
 	for _, t := range held {
-		if t.State != bottool.TaskHeld {
+		of, known := sends[cardask.RefHeldTask][t.ID]
+		if !known {
 			continue
 		}
-		to := []string{t.To}
 		all = append(all, remote.Waiting{
-			Key: "held-task:" + t.ID, Kind: waitingHeld, Bot: t.Bot, Also: to,
-			Title: t.Title, Text: t.Body, Facts: named(names, to), At: t.HeldAt,
+			Key: "held-task:" + t.ID, Kind: waitingHeld, Bot: t.Bot, Also: of.also, Made: of.at(t.Bot, t.HeldAt),
+			Title: t.Title, Text: t.Body, Facts: named(names, []string{t.To}), At: t.HeldAt,
 		})
 	}
 	return all, nil
 }
 
-func (w waiting) comments(ctx context.Context, names map[string]string, _ recipients) ([]remote.Waiting, error) {
+func (w waiting) comments(ctx context.Context, names map[string]string, sends heldSends) ([]remote.Waiting, error) {
 	held, err := w.Inbox.HeldComments(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var all []remote.Waiting
 	for _, c := range held {
-		if c.State != bottool.TaskHeld {
+		of, known := sends[cardask.RefHeldComment][c.ID]
+		if !known {
 			continue
 		}
 		all = append(all, remote.Waiting{
-			Key: "held-comment:" + c.ID, Kind: waitingHeld, Bot: c.Bot, Also: c.Mentions,
+			Key: "held-comment:" + c.ID, Kind: waitingHeld, Bot: c.Bot, Also: of.also, Made: of.at(c.Bot, c.HeldAt),
 			Title: c.Title, Text: c.Body, Facts: named(names, c.Mentions), At: c.HeldAt,
 		})
 	}
 	return all, nil
 }
 
-func (w waiting) grants(ctx context.Context, names map[string]string, _ recipients) ([]remote.Waiting, error) {
+func (w waiting) grants(ctx context.Context, names map[string]string, _ heldSends) ([]remote.Waiting, error) {
 	open, err := w.Inbox.GrantRequests(ctx)
 	if err != nil {
 		return nil, err
@@ -270,7 +493,7 @@ func (w waiting) grants(ctx context.Context, names map[string]string, _ recipien
 	return all, nil
 }
 
-func (w waiting) asks(ctx context.Context, _ map[string]string, _ recipients) ([]remote.Waiting, error) {
+func (w waiting) asks(ctx context.Context, _ map[string]string, _ heldSends) ([]remote.Waiting, error) {
 	open, err := w.Inbox.OwnerAsks(ctx)
 	if err != nil {
 		return nil, err
@@ -293,7 +516,7 @@ func (w waiting) asks(ctx context.Context, _ map[string]string, _ recipients) ([
 // the bot that made the last move or else asked for the task. One that
 // neither is a bot's is none of a bot's. Its title and note can be of
 // any bot that moved it, asked for it or has it.
-func (w waiting) cowork(ctx context.Context, _ map[string]string, _ recipients) ([]remote.Waiting, error) {
+func (w waiting) cowork(ctx context.Context, _ map[string]string, _ heldSends) ([]remote.Waiting, error) {
 	if w.Tasks == nil {
 		return nil, nil
 	}
@@ -316,15 +539,17 @@ func (w waiting) cowork(ctx context.Context, _ map[string]string, _ recipients) 
 		if !bot.Bot {
 			continue
 		}
-		var also []string
-		for _, one := range []document.TaskPerson{t.Last.By, t.RequestedBy, t.Assignee} {
-			if one.Bot {
-				also = append(also, one.ID)
-			}
+		of, err := w.onPage(ctx, t.Page)
+		if err != nil {
+			slog.InfoContext(ctx, "a task is told of here alone, since whose words it has is not known", "err", err)
+			continue
+		}
+		if t.Last.By.Bot {
+			of.wrote(t.Last.By.ID, t.Last.At)
 		}
 		all = append(all, remote.Waiting{
-			Key: "task:" + t.Page, Kind: waitingTask, Bot: bot.ID, Also: also,
-			Title: t.Title, Text: t.Last.Note, At: t.Last.At,
+			Key: "task:" + t.Page, Kind: waitingTask, Bot: bot.ID, Also: of.also,
+			Title: t.Title, Text: t.Last.Note, At: t.Last.At, Made: append([]remote.Made{}, of.made...),
 		})
 	}
 	return all, nil

@@ -13,6 +13,17 @@ import (
 // whether it is there or not.
 var ErrNoBot = errorx.New(errorx.KindNotFound, "no such bot, chat or message is served to the devices")
 
+// The refusals of an answer from a device.
+var (
+	// ErrCardChanged is a card that is not as it was shown, or was
+	// answered or taken back.
+	ErrCardChanged = errorx.New(errorx.KindAborted, "the card changed or was answered")
+	// ErrAnswerHere is a card that this PC's own screen alone answers.
+	ErrAnswerHere = errorx.New(errorx.KindPermissionDenied, "the card is answered on this PC alone")
+	// ErrMayHaveGone is a send of which nobody can say whether it went.
+	ErrMayHaveGone = errorx.New(errorx.KindUnknown, "the send may have gone or not")
+)
+
 // Bot is a bot of this PC, as the devices are told of it.
 type Bot struct {
 	ID, Name, Look string
@@ -89,12 +100,43 @@ type Waiting struct {
 	// Also are the others it is to, so that it is told of only where each
 	// of them may be.
 	Also []string
-	// InChat says that it was asked in the owner's chat with Bot.
+	// InChat says that it was asked in the owner's chat with Bot, and
+	// Turn is the message there whose turn asked it, empty for none. It is
+	// told of only where that message is.
 	InChat      bool
+	Turn        string
 	Title, Text string
 	Buttons     []format.Button
 	Facts       []format.Fact
 	At          time.Time
+	// Made says which bots' words Title and Text are and when each made
+	// them, nil where they are Bot's of At. It is told of only where each of
+	// them was shown then.
+	Made []Made
+	// Digest is of all that an answer would do and that is shown of it,
+	// empty for what no device answers.
+	Digest string
+	// State is EntryOpen where it is empty. Answer is what an
+	// answered one was given, and Press names the press on another device
+	// that gave it.
+	State  string
+	Answer *format.EntryAnswer
+	Press  string
+}
+
+// Made is when a bot made something.
+type Made struct {
+	Bot string
+	At  time.Time
+}
+
+// Press is the owner's answer to a card on another device.
+type Press struct {
+	// Card is the Waiting's Key, and Digest that which was shown.
+	Card, Bot, Digest   string
+	Action, Pick, Words string
+	// Device is what the device is called, and ID the one press on it.
+	Device, ID string
 }
 
 // Words are the owner's, to be put into their chat with a bot.
@@ -113,6 +155,13 @@ type Hub interface {
 	Shown(ctx context.Context) (Shown, error)
 	// Waiting is all that waits for the owner, the oldest first.
 	Waiting(ctx context.Context) ([]Waiting, error)
+	// Cards are those of the owner's chat with a bot, the ones that wait
+	// no more among them.
+	Cards(ctx context.Context, bot string) ([]Waiting, error)
+	// Answer answers a card with what is kept of it here. The bot goes on
+	// as from this PC's own screen, by a turn that began away from it. It
+	// is ErrCardChanged where the card is not as the press names it.
+	Answer(ctx context.Context, press Press) error
 	Conversations(ctx context.Context) ([]Conversation, error)
 	// Changes are changes of a chat's messages after a number, lowest
 	// first. They reach through a number, after which there are more.
@@ -260,6 +309,13 @@ func (v served) write(ctx context.Context, words Words) error {
 	return v.hub.Write(ctx, words)
 }
 
+func (v served) answer(ctx context.Context, press Press) error {
+	if err := v.has(press.Bot); err != nil {
+		return err
+	}
+	return v.hub.Answer(ctx, press)
+}
+
 func (v served) markRead(ctx context.Context, bot string, place int64) error {
 	if err := v.has(bot); err != nil {
 		return err
@@ -273,6 +329,10 @@ func reasonOf(err error) format.Reason {
 	switch {
 	case errors.Is(err, ErrNoBot):
 		return format.ReasonUnknown
+	case errors.Is(err, ErrCardChanged):
+		return format.ReasonChanged
+	case errors.Is(err, ErrAnswerHere):
+		return format.ReasonAnswerOnHost
 	case errors.Is(err, errLimit):
 		return format.ReasonLimit
 	}

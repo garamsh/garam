@@ -32,7 +32,9 @@ test("the profile shows the name and organizations and signs out", () => {
     screen.getByRole("heading", { level: 1, name: "Profile" }),
   ).toBeDefined();
   expect(screen.getByText("Sam")).toBeDefined();
-  expect(screen.getByText("Acme")).toBeDefined();
+  expect(
+    screen.getByRole("region", { name: "Organizations" }).textContent,
+  ).toContain("Acme");
   fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
   expect(signOut).toHaveBeenCalled();
 });
@@ -212,14 +214,16 @@ test("the name is changed from the profile and the new one is asked for", async 
     />,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  fireEvent.click(screen.getByRole("button", { name: "Change name" }));
   fireEvent.change(screen.getByLabelText("Name"), {
     target: { value: "Sam L." },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(rename).toHaveBeenCalledWith("Sam L.");
-  expect(await screen.findByRole("button", { name: "Change" })).toBeDefined();
+  expect(
+    await screen.findByRole("button", { name: "Change name" }),
+  ).toBeDefined();
 });
 
 test("a name the platform refuses is said and stays in the box", async () => {
@@ -236,7 +240,7 @@ test("a name the platform refuses is said and stays in the box", async () => {
     />,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  fireEvent.click(screen.getByRole("button", { name: "Change name" }));
   fireEvent.change(screen.getByLabelText("Name"), {
     target: { value: "x" },
   });
@@ -259,7 +263,7 @@ test("an empty name cannot be saved", () => {
     />,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  fireEvent.click(screen.getByRole("button", { name: "Change name" }));
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "  " } });
 
   expect(

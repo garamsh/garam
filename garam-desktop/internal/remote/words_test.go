@@ -43,6 +43,13 @@ type hub struct {
 	refuse, refuseWrite error
 	// waiting is what waits for the owner.
 	waiting []remote.Waiting
+	// cards are those of the chats, and pressed the answers they took.
+	cards   []remote.Waiting
+	pressed []remote.Press
+	// onAnswer is what Answer answers, before it looks at the card.
+	onAnswer func(remote.Press) error
+	// refuseWaiting is what Waiting answers.
+	refuseWaiting error
 	// onWrite is what Write answers for certain words.
 	onWrite func(remote.Words) error
 }
@@ -123,7 +130,47 @@ func (h *hub) rerun(run string, since time.Time) {
 func (h *hub) Waiting(context.Context) ([]remote.Waiting, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return slices.Clone(h.waiting), nil
+	all := slices.Clone(h.waiting)
+	for _, one := range h.cards {
+		if one.State == "" {
+			all = append(all, one)
+		}
+	}
+	return all, h.refuseWaiting
+}
+
+func (h *hub) Cards(_ context.Context, bot string) ([]remote.Waiting, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.DeleteFunc(slices.Clone(h.cards), func(c remote.Waiting) bool { return c.Bot != bot }), h.refuse
+}
+
+func (h *hub) Answer(ctx context.Context, press remote.Press) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.onAnswer != nil {
+		if err := h.onAnswer(press); err != nil {
+			return err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	at := slices.IndexFunc(h.cards, func(c remote.Waiting) bool { return c.Key == press.Card && c.Bot == press.Bot })
+	if h.cards[at].State != "" || h.cards[at].Digest != press.Digest {
+		return remote.ErrCardChanged
+	}
+	h.pressed = append(h.pressed, press)
+	h.settle(at, press)
+	return nil
+}
+
+// settle answers the card at a place. mu is held.
+func (h *hub) settle(at int, press remote.Press) {
+	h.cards[at].State, h.cards[at].Press = remote.EntryAnswered, press.ID
+	h.cards[at].Answer = &format.EntryAnswer{
+		Action: press.Action, Pick: press.Pick, Words: press.Words, At: time.Now().UnixMilli(), Device: press.Device,
+	}
 }
 
 func (h *hub) Conversations(context.Context) ([]remote.Conversation, error) {
@@ -231,7 +278,12 @@ func view(t *testing.T, g *garam, a *pc, kind format.Kind) *viewer {
 
 func viewAs(t *testing.T, g *garam, a *pc, kind format.Kind, role format.Role) *viewer {
 	t.Helper()
-	v := &viewer{other: newOtherAs(t, kind, "My "+string(kind), role), t: t, g: g, host: a, numbers: map[format.Class]int64{}, marks: &format.Numbers{}}
+	return viewOf(t, g, a, newOtherAs(t, kind, "My "+string(kind), role))
+}
+
+func viewOf(t *testing.T, g *garam, a *pc, o other) *viewer {
+	t.Helper()
+	v := &viewer{other: o, t: t, g: g, host: a, numbers: map[format.Class]int64{}, marks: &format.Numbers{}}
 	v.add(t, a)
 	return v
 }
@@ -690,7 +742,9 @@ func TestShown_AnUnansweredDaemonTellsNothing(t *testing.T) {
 		assert.Equal(t, format.ReasonUnavailable, v.refused(format.SayViewGet, format.ViewGetData{}))
 		for _, ids := range [][2]string{{bot, chat}, {"never", "never"}} {
 			assert.Equal(t, format.ReasonUnavailable, v.refused(format.SayChatGet, format.ChatGetData{Chat: ids[1]}))
-			assert.Equal(t, format.ReasonUnavailable, v.keeps(format.SayChatWrite, format.ChatWriteData{Bot: ids[0], Text: "x"}).Reason)
+			v.numbers[format.ClassKept]++
+			v.give(v.seal(format.ClassKept, v.numbers[format.ClassKept], v.word(format.SayChatWrite, format.ChatWriteData{Bot: ids[0], Text: "x"})))
+			assert.Empty(t, v.hears(), "what is kept waits")
 		}
 		a.hub.refuse = nil
 		again, _ := v.of("Mira")
@@ -1112,7 +1166,7 @@ func TestWords_ThatAreNotServedAreRefused(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
 		assert.Equal(t, format.ReasonUnavailable, v.refused(format.SayWorkStop, format.WorkStopData{Work: "x"}))
 		assert.Equal(t, format.ReasonUnavailable, v.refused(format.SayStepsGet, format.StepsGetData{Work: "x"}))
-		assert.Equal(t, format.ReasonUnavailable, v.keeps(format.SayCardAnswer, format.CardAnswerData{Card: "x", Digest: "x", Action: "x"}).Reason)
+		assert.Equal(t, format.ReasonUnknown, v.keeps(format.SayCardAnswer, format.CardAnswerData{Card: "x", Digest: "x", Action: "decline"}).Reason)
 		assert.Equal(t, format.ReasonUnknownWord, v.refused("files.get", nil))
 		assert.Equal(t, format.ReasonUnknownWord, v.keeps("files.put", nil).Reason)
 		assert.Equal(t, format.ReasonWord, v.refused(format.SayView, format.ViewData{Page: 1, Pages: 1}), "a viewer may not say it")
@@ -1143,6 +1197,6 @@ func TestHub_IsReachedThroughWhatIsShownAlone(t *testing.T) {
 	}
 	assert.Equal(t, map[string]int{
 		"serve": 2, "conversations": 1, "changes": 1, "messages": 1, "write": 1, "markRead": 1, "forgetSaid": 1,
-		"entries": 1,
+		"entries": 1, "waits": 1, "card": 1, "answer": 1,
 	}, in)
 }

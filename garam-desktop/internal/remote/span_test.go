@@ -156,18 +156,18 @@ func TestLook_Sees(t *testing.T) {
 		before *remote.Look
 		want   remote.Span
 	}{
-		"first":                   {now, remote.Bot{Run: "a"}, nil, nil, remote.Span{After: 20, Through: 20, Till: 5000, Run: "a"}},
-		"new since the last look": {now, remote.Bot{Run: "a"}, nil, &remote.Look{At: 4000, Place: 15, Run: "a"}, remote.Span{After: 15, Through: 20, Began: 4000, Till: 5000, Run: "a"}},
-		"new in another run":      {now, remote.Bot{Run: "a"}, nil, &remote.Look{At: 4000, Place: 15, Run: "b"}, remote.Span{After: 20, Through: 20, Till: 5000, Run: "a"}},
-		"new in runs not known":   {now, remote.Bot{}, nil, &remote.Look{At: 4000, Place: 15}, remote.Span{After: 20, Through: 20, Till: 5000}},
+		"first":                   {now, remote.Bot{Run: "a"}, nil, nil, remote.Span{After: 20, Through: 20, Till: 5000, Looked: 5000, Run: "a"}},
+		"new since the last look": {now, remote.Bot{Run: "a"}, nil, &remote.Look{At: 4000, Place: 15, Run: "a"}, remote.Span{After: 15, Through: 20, Began: 4000, Till: 5000, Looked: 5000, Run: "a"}},
+		"new in another run":      {now, remote.Bot{Run: "a"}, nil, &remote.Look{At: 4000, Place: 15, Run: "b"}, remote.Span{After: 20, Through: 20, Till: 5000, Looked: 5000, Run: "a"}},
+		"new in runs not known":   {now, remote.Bot{}, nil, &remote.Look{At: 4000, Place: 15}, remote.Span{After: 20, Through: 20, Till: 5000, Looked: 5000}},
 		"the same run":            {now, remote.Bot{Run: "a"}, &last, nil, remote.Span{ID: 7, After: 2, Through: 20, Began: 100, Till: 5000, Run: "a"}},
 		"a clock set back":        {remote.Look{At: 500, Place: 5}, remote.Bot{Run: "a"}, &last, nil, last},
-		"another run":             {now, remote.Bot{Run: "b", Since: at(3000)}, &last, nil, remote.Span{After: 10, Through: 20, Began: 3000, Till: 5000, Run: "b"}},
-		"since not known":         {now, remote.Bot{Run: "b"}, &last, nil, remote.Span{After: 20, Through: 20, Till: 5000, Run: "b"}},
-		"since before the last":   {now, remote.Bot{Run: "b", Since: at(900)}, &last, nil, remote.Span{After: 20, Through: 20, Till: 5000, Run: "b"}},
-		"a run not named":         {now, remote.Bot{Since: at(3000)}, &last, nil, remote.Span{After: 20, Through: 20, Till: 5000}},
-		"never named":             {now, remote.Bot{}, &remote.Span{ID: 7, After: 2, Through: 10, Till: 1000}, nil, remote.Span{After: 20, Through: 20, Till: 5000}},
-		"since to come":           {now, remote.Bot{Run: "b", Since: at(9000)}, &last, nil, remote.Span{After: 20, Through: 20, Till: 5000, Run: "b"}},
+		"another run":             {now, remote.Bot{Run: "b", Since: at(3000)}, &last, nil, remote.Span{After: 10, Through: 20, Began: 3000, Till: 5000, Looked: 5000, Run: "b"}},
+		"since not known":         {now, remote.Bot{Run: "b"}, &last, nil, remote.Span{After: 20, Through: 20, Till: 5000, Looked: 5000, Run: "b"}},
+		"since before the last":   {now, remote.Bot{Run: "b", Since: at(900)}, &last, nil, remote.Span{After: 20, Through: 20, Till: 5000, Looked: 5000, Run: "b"}},
+		"a run not named":         {now, remote.Bot{Since: at(3000)}, &last, nil, remote.Span{After: 20, Through: 20, Till: 5000, Looked: 5000}},
+		"never named":             {now, remote.Bot{}, &remote.Span{ID: 7, After: 2, Through: 10, Till: 1000}, nil, remote.Span{After: 20, Through: 20, Till: 5000, Looked: 5000}},
+		"since to come":           {now, remote.Bot{Run: "b", Since: at(9000)}, &last, nil, remote.Span{After: 20, Through: 20, Till: 5000, Looked: 5000, Run: "b"}},
 	} {
 		assert.Equal(t, one.want, one.now.Sees(one.bot, one.last, one.before), name)
 	}
@@ -196,6 +196,30 @@ func TestStands_ByPlaceAndByTime(t *testing.T) {
 		assert.Equal(t, one.want, remote.Stands(spans, one.place, time.UnixMilli(one.at), 6000), name)
 	}
 	assert.Equal(t, "later", remote.Stands(nil, 1, time.UnixMilli(1), 1), "a bot nobody looked at")
+}
+
+func TestMadeShown_IsInATimeThatIsKnown(t *testing.T) {
+	spans := []remote.Span{
+		{Till: 1000, Looked: 500}, {Began: 3000, Till: 5000, Looked: 4000}, {Till: 7000, Looked: 6000}, {Till: 7600}, {Began: 8000, Till: 9000, Looked: 8500},
+	}
+	for name, one := range map[string]struct {
+		at   int64
+		want bool
+	}{
+		"before the first look":                   {499, false},
+		"in the first":                            {500, true},
+		"between two":                             {1001, false},
+		"in one before its look":                  {3000, true},
+		"before one whose beginning nobody knows": {5999, false},
+		"in that one":                             {6000, true},
+		"in one of which nothing is known":        {7500, false},
+		"in the last":                             {9000, true},
+		"newer than the look":                     {9001, false},
+		"of a clock that was ahead":               {9900, true},
+	} {
+		assert.Equal(t, one.want, remote.MadeShown(spans, time.UnixMilli(one.at), 9500), name)
+	}
+	assert.False(t, remote.MadeShown(nil, time.UnixMilli(1), 1))
 }
 
 // More than is kept at once has the places of the hub's order all the

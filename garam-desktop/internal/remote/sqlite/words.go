@@ -206,9 +206,13 @@ func queue(ctx context.Context, tx *sql.Tx, folder string, to format.Hash, word 
 	if _, err := tx.ExecContext(ctx, "UPDATE remote_peers SET kept = kept + 1 WHERE folder = ? AND device = ?", folder, to[:]); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, "INSERT INTO remote_outbox (folder, device, number, word, name, answers, data) "+
-		"SELECT folder, device, kept, ?, ?, ?, ? FROM remote_peers WHERE folder = ? AND device = ?",
-		word.ID[:], word.Name, idBytes(word.Answers), string(word.Data), folder, to[:])
+	names, err := json.Marshal(append([]string{}, word.Names...))
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO remote_outbox (folder, device, number, word, name, answers, data, names) "+
+		"SELECT folder, device, kept, ?, ?, ?, ?, ? FROM remote_peers WHERE folder = ? AND device = ?",
+		word.ID[:], word.Name, idBytes(word.Answers), string(word.Data), string(names), folder, to[:])
 	return err
 }
 
@@ -337,10 +341,12 @@ func (r *Repository) Name(ctx context.Context, now remote.Shown, at int64) (name
 			"INSERT INTO remote_erases (folder, device, kind, id) SELECT c.folder, c.device, n.kind, n.id " +
 				"FROM remote_chats c JOIN remote_names n ON n.bot = c.bot WHERE n.bot IN " + hidden + " ON CONFLICT DO NOTHING",
 			"UPDATE remote_said SET state = 'undelivered', body = '' WHERE state = 'waiting' AND bot IN " + hidden,
-			"UPDATE remote_outbox SET name = '" + format.SayTakenBack + "', answers = NULL, data = '' WHERE name = '" + format.SayReceipt +
-				"' AND json_extract(data, '$.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ")",
-			"UPDATE remote_used SET receipt = json_remove(receipt, '$.data.chat', '$.data.message') WHERE receipt <> '' " +
-				"AND json_extract(receipt, '$.data.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ")",
+			"UPDATE remote_outbox SET name = '" + format.SayTakenBack + "', answers = NULL, data = '' WHERE name IN ('" + format.SayReceipt +
+				"', '" + format.SayNews + "') AND (json_extract(data, '$.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ") " +
+				"OR EXISTS (SELECT 1 FROM json_each(names) WHERE value IN " + hidden + "))",
+			"UPDATE remote_used SET receipt = json_remove(receipt, '$.data.chat', '$.data.message', '$.data.entry') WHERE receipt <> '' " +
+				"AND (json_extract(receipt, '$.data.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ") " +
+				"OR EXISTS (SELECT 1 FROM json_each(receipt, '$.names') WHERE value IN " + hidden + "))",
 			"DELETE FROM remote_chats WHERE bot IN " + hidden,
 			"DELETE FROM remote_spans WHERE bot IN " + hidden,
 			"DELETE FROM remote_names WHERE bot IN " + hidden,
@@ -401,10 +407,10 @@ func look(ctx context.Context, tx *sql.Tx, shown remote.Shown, at int64, spans m
 	if err := scanAll(ctx, tx, func(rows *sql.Rows) error {
 		var bot string
 		var one remote.Span
-		err := rows.Scan(&bot, &one.ID, &one.After, &one.Through, &one.Began, &one.Till, &one.Run)
+		err := rows.Scan(&bot, &one.ID, &one.After, &one.Through, &one.Began, &one.Till, &one.Looked, &one.Run)
 		spans[bot] = append(spans[bot], one)
 		return err
-	}, "SELECT bot, id, after, through, began, till, run FROM remote_spans ORDER BY id"); err != nil {
+	}, "SELECT bot, id, after, through, began, till, looked, run FROM remote_spans ORDER BY id"); err != nil {
 		return err
 	}
 	var before remote.Look
@@ -431,8 +437,8 @@ func look(ctx context.Context, tx *sql.Tx, shown remote.Shown, at int64, spans m
 			has[len(has)-1] = one
 			continue
 		}
-		if err := tx.QueryRowContext(ctx, "INSERT INTO remote_spans (bot, after, through, began, till, run) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
-			bot.ID, one.After, one.Through, one.Began, one.Till, one.Run).Scan(&one.ID); err != nil {
+		if err := tx.QueryRowContext(ctx, "INSERT INTO remote_spans (bot, after, through, began, till, looked, run) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+			bot.ID, one.After, one.Through, one.Began, one.Till, one.Looked, one.Run).Scan(&one.ID); err != nil {
 			return err
 		}
 		spans[bot.ID] = append(has, one)
@@ -635,4 +641,59 @@ func (r *Repository) Give(ctx context.Context, folder string, to format.Hash, no
 		_, err := tx.ExecContext(ctx, "INSERT INTO remote_given (folder, device, at, messages) VALUES (?, ?, ?, ?)", folder, to[:], now, messages)
 		return err
 	})
+}
+
+// Approvals implements remote.Repository.
+func (r *Repository) Approvals(ctx context.Context, folder string, of format.Hash, since int64) (all int, err error) {
+	err = r.db.QueryRowContext(ctx, "SELECT count(*) FROM remote_sends WHERE folder = ? AND device = ? AND at > ?", folder, of[:], since).Scan(&all)
+	return all, errorx.Wrap(err, "read how many sends a browser approved")
+}
+
+// Approved implements remote.Repository.
+func (r *Repository) Approved(ctx context.Context, folder string, of format.Hash, now int64, untold *remote.Untold) (id int64, err error) {
+	err = r.within(ctx, "keep that a browser approved a send", func(tx *sql.Tx) error {
+		// The limit counts none that is older than a day.
+		if _, err := tx.ExecContext(ctx, "DELETE FROM remote_sends WHERE folder = ? AND device = ? AND at <= ?", folder, of[:], now-24*time.Hour.Milliseconds()); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT INTO remote_sends (folder, device, at) VALUES (?, ?, ?)", folder, of[:], now); err != nil || untold == nil {
+			return err
+		}
+		send, err := json.Marshal(untold)
+		if err != nil {
+			return err
+		}
+		return tx.QueryRowContext(ctx, "INSERT INTO remote_untold (folder, send) VALUES (?, ?) RETURNING id", folder, string(send)).Scan(&id)
+	})
+	return id, err
+}
+
+// Untold implements remote.Repository.
+func (r *Repository) Untold(ctx context.Context, folder string) ([]remote.Untold, error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT id, send FROM remote_untold WHERE folder = ? ORDER BY id", folder)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read the sends the person was not told of")
+	}
+	defer rows.Close()
+	var all []remote.Untold
+	for rows.Next() {
+		var (
+			one  remote.Untold
+			send string
+		)
+		if err := rows.Scan(&one.ID, &send); err != nil {
+			return nil, errorx.Wrap(err, "read a send the person was not told of")
+		}
+		if err := json.Unmarshal([]byte(send), &one); err != nil {
+			return nil, errorx.Wrap(err, "read a send the person was not told of")
+		}
+		all = append(all, one)
+	}
+	return all, errorx.Wrap(rows.Err(), "read the sends the person was not told of")
+}
+
+// DropUntold implements remote.Repository.
+func (r *Repository) DropUntold(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, "DELETE FROM remote_untold WHERE id = ?", id)
+	return errorx.Wrap(err, "forget that the person was not told of a send")
 }

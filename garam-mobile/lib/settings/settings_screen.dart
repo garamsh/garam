@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../auth/lock_port.dart';
-import '../auth/session_port.dart';
+import '../deletion/delete_login_screen.dart';
+import '../deletion/deletion_port.dart';
 import '../design/back_arrow.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
@@ -12,7 +15,7 @@ class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.lock, required this.session});
 
   final LockPort lock;
-  final SessionPort session;
+  final DeletionPort session;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -23,12 +26,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool? _on;
   var _busy = false;
 
+  /// Whether the account's deletion has a row: not until the deployment
+  /// has said, and not where it takes none. A read that failed keeps it.
+  var _deletable = false;
+
   @override
   void initState() {
     super.initState();
+    unawaited(_readDeletion());
     widget.lock.isOn().then((on) {
       if (mounted) setState(() => _on = on);
     });
+  }
+
+  Future<void> _readDeletion() async {
+    var deletable = true;
+    try {
+      deletable = (await widget.session.deletion()).offered;
+    } on DeletionRefused {
+      // Entering it reads again.
+    }
+    if (mounted) setState(() => _deletable = deletable);
   }
 
   /// Turning the lock off asks for the person once more.
@@ -152,29 +170,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  Semantics(
-                    container: true,
-                    button: true,
-                    child: InkWell(
-                      onTap: widget.session.signOut,
-                      child: Container(
-                        constraints: const BoxConstraints(
-                          minHeight: SettingsMeasures.rowMin,
-                        ),
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: SettingsMeasures.side,
-                          vertical: SettingsMeasures.rowPad,
-                        ),
-                        child: Text(
-                          words.signOut,
-                          style: SettingsMeasures.name.style(
-                            palette.foreground,
-                          ),
+                  _ActionRow(
+                    words.signOut,
+                    color: palette.foreground,
+                    onTap: widget.session.signOut,
+                  ),
+                  if (_deletable)
+                    _ActionRow(
+                      words.deleteAccount,
+                      color: palette.danger,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              DeleteLoginScreen(port: widget.session),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -183,6 +194,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+}
+
+/// A row that is pressed for what it names.
+class _ActionRow extends StatelessWidget {
+  const _ActionRow(this.label, {required this.color, required this.onTap});
+
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: true,
+    child: InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(
+          minHeight: SettingsMeasures.actionRow,
+        ),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(
+          horizontal: SettingsMeasures.side,
+          vertical: SettingsMeasures.rowPad,
+        ),
+        child: Text(label, style: SettingsMeasures.action.style(color)),
+      ),
+    ),
+  );
 }
 
 /// The drawing's switch; the row around it takes the press.

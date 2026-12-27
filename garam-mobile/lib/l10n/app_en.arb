@@ -121,5 +121,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "answerFailed": "Your answer did not go through. Press again."
 }

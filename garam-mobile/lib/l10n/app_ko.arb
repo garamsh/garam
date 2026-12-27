@@ -48,5 +48,6 @@
   "loading": "불러오는 중",
   "loadFailed": "불러오지 못했습니다",
   "reload": "다시 불러오기",
-  "answeredOn": "{device}에서 답했습니다"
+  "answeredOn": "{device}에서 답했습니다",
+  "answerFailed": "답하지 못했습니다. 다시 눌러 주세요."
 }

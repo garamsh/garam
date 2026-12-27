@@ -408,6 +408,9 @@ Responsibility documents:
 - [shared-screens.md](./shared-screens.md) — the screens the desktop
   and the web console both draw: one drawing in `lib/design`, a port and
   words from each app, and which screens are shared; built in part
+- [remote-devices.md](./remote-devices.md) — how an owner talks with
+  the bots of their PC from another PC and a phone: the devices, what
+  they seal for each other and what garam carries; proposed, not built
 
 ADRs:
 
@@ -3216,3 +3219,8 @@ ADRs:
   where the engine cannot go on, it is given the chat's latest messages
   as material; deleting words deletes the engine's whole record of it;
   adds to 0413 and 0418; accepted
+- [0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
+  — an owner talks with the bots of their PC from another PC's app and
+  the phone app; the devices sign their own list, seal every word for
+  each other and garam carries it unread; the phone's Home is a view of
+  the PC's Inbox and states; proposed, not built

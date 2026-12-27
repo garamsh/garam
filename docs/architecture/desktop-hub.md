@@ -1751,6 +1751,10 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
+  — proposed, not built: what the hub
+  gives the owner's other devices, and a rising number for its changes
+  ([remote-devices.md](./remote-devices.md))
 - [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
   — built: a work's name, steps, output and stop. Not built: garam being
   sent a work's name, for the bot's owner

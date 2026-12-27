@@ -105,6 +105,11 @@ so on each screen.
   it names shows its description.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
+- **A phone that no PC has approved is led to linking once**
+  (`lib/devices/`): the camera reads the PC's code, the person confirms
+  the PC it names, and the PC allows it too. Linking goes through one
+  port, `LinkPort`, which a release has no implementation of, so a
+  release shows none of these screens.
 - **Home is drawn from each PC's latest view** and its waiting entries
   (`specs/remote-devices`). A card offers its buttons only where this
   phone may answer it. A `send` is read whole from the PC before a

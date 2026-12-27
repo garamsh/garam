@@ -184,6 +184,10 @@ export const rulesEn = {
   "permissions.rules.view.selected": "v{version} selected",
   "permissions.rules.view.compare": "Compare",
   "permissions.rules.view.compareWith": "Compare with v{version}",
+  "permissions.rules.view.stop": "Stop using",
+  "permissions.rules.view.stop.title": "Stop using this rule?",
+  "permissions.rules.view.stop.body":
+    "It becomes a draft and decides nothing until it is applied again.",
   "permissions.rules.view.useVersion": "Use this version",
   "permissions.rules.view.useVersion.title": "Use v{version}?",
   "permissions.rules.view.useVersion.body": "This version applies from now on.",

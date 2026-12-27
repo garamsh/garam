@@ -19,6 +19,7 @@ enum LineIcon {
   settings,
   eye,
   eyeOff,
+  close,
 }
 
 class Line extends StatelessWidget {
@@ -129,6 +130,12 @@ class _LinePainter extends CustomPainter {
             ..moveTo(4, 4)
             ..lineTo(20, 20);
         }
+      case LineIcon.close:
+        path
+          ..moveTo(5, 5)
+          ..lineTo(19, 19)
+          ..moveTo(19, 5)
+          ..lineTo(5, 19);
       case LineIcon.chevronBack:
         path
           ..moveTo(15, 18)

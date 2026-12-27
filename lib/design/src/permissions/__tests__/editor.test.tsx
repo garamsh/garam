@@ -80,6 +80,27 @@ describe("the rule editor", () => {
     expect(screen.getByText("old")).toBeTruthy();
   });
 
+  test("saves a saved rule under the name written, where the app renames", async () => {
+    const user = userEvent.setup();
+    const { onSave } = open({
+      rule: { name: "old", effect: "block", text: "forbid" },
+      renamable: true,
+    });
+    const field = screen.getByRole("textbox", { name: "rules.edit.name" });
+
+    await user.clear(field);
+    await user.type(field, "new");
+    const save = screen.getByRole("button", { name: "rules.save" });
+    await waitFor(() => expect(save).toHaveProperty("disabled", false));
+    await user.click(save);
+
+    expect(onSave).toHaveBeenCalledWith({
+      name: "new",
+      effect: "block",
+      text: "forbid",
+    });
+  });
+
   test("says which version a save makes", () => {
     open({ rule: { name: "old", effect: "block", text: "forbid" }, next: 3 });
 

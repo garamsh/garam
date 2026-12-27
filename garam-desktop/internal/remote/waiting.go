@@ -61,26 +61,34 @@ func (v served) told(ctx context.Context, all []Waiting) ([]entry, error) {
 		}
 		return false
 	})
-	places := map[string]int64{}
+	shown := map[string]bool{}
 	for bot, ids := range turns {
 		found, err := v.messages(ctx, bot, ids)
 		if err != nil {
 			return nil, err
 		}
 		for id, m := range found {
-			if is, _ := stands(v.names.Spans[bot], m.Place, m.At, v.at); is == standsShown {
-				places[id] = m.Place
-			}
+			is, _ := stands(v.names.Spans[bot], m.Place, m.At, v.at)
+			shown[id] = is == standsShown
 		}
 	}
 	var told []entry
 	for _, one := range all {
-		place, shown := places[one.Turn]
-		if one.Turn == "" || shown && madeShown(v.names.Spans[one.Bot], place, one.At, v.at) {
+		if (one.Turn == "" || shown[one.Turn]) && v.madeShown(one) {
 			told = append(told, v.entry(one))
 		}
 	}
 	return told, nil
+}
+
+// madeShown says whether each bot whose words one has was shown as it
+// made them.
+func (v served) madeShown(one Waiting) bool {
+	made := one.Made
+	if made == nil {
+		made = []Made{{Bot: one.Bot, At: one.At}}
+	}
+	return !slices.ContainsFunc(made, func(m Made) bool { return !madeShown(v.names.Spans[m.Bot], m.At, v.at) })
 }
 
 // card is the entry that a device knows by an ID, also one that waits no

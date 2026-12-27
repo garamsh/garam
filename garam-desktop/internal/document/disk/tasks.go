@@ -154,7 +154,7 @@ func (s *Store) taskPage(p page.Page) (document.TaskPage, error) {
 	}
 	out := document.TaskPage{
 		ID: p.ID, Title: p.Title, Body: p.Body, Kind: p.Kind, Task: taskOf(p), Trashed: s.trashed(p), Record: r,
-		Version: p.Version,
+		Version: p.Version, CreatedAt: p.CreatedAt,
 	}
 	if v, ok := p.Properties[cowork.PropertyDue]; ok {
 		var d document.TaskDate

@@ -163,8 +163,9 @@ type TaskPage struct {
 	// Version is the page's, which a change of its record alone leaves.
 	Version int
 	// Trashed is a page in the trash, which takes no move.
-	Trashed bool
-	Record  TaskRecord
+	Trashed   bool
+	CreatedAt time.Time
+	Record    TaskRecord
 }
 
 // TaskSeen is what a page said when a move on it was written. Its

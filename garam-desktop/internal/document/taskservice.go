@@ -172,6 +172,9 @@ type Task struct {
 	Moves     []cowork.Move `json:"moves"`
 	Later     *time.Time    `json:"later,omitempty"`
 	DoneAt    *time.Time    `json:"doneAt,omitempty"`
+	// CreatedAt is when the page of a personal task was made, zero for an
+	// organization's.
+	CreatedAt time.Time `json:"-"`
 	// Errand is the live one of an organization's task, and MayErrand
 	// whether the reader may give one: `yes`, or why not. Both are empty
 	// from a garam that gives no errands, and in the personal Cowork.
@@ -914,7 +917,7 @@ func (s *TaskService) task(ctx context.Context, p TaskPage, who string) Task {
 		Page: p.ID, Title: p.Title, Status: statusOf(t), Stage: t.StageFor(who),
 		Assignee: s.person(ctx, t.Assignee), RequestedBy: s.person(ctx, t.RequestedBy),
 		Accountable: s.optional(ctx, t.Accountable), Next: s.optional(ctx, t.Next),
-		Due: p.Due, Origin: p.Origin, Moves: t.MovesOf(who), DoneAt: p.Record.DoneAt,
+		Due: p.Due, Origin: p.Origin, Moves: t.MovesOf(who), DoneAt: p.Record.DoneAt, CreatedAt: p.CreatedAt,
 	}
 	if last := p.last(); last.ID != "" {
 		out.Last = s.move(ctx, last)

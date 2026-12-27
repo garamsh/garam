@@ -378,6 +378,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
     - 20 approvals of a browser are taken in any 24 hours, counted in
       `hub.db` before the send is done. Each send that a browser let go
       is told on the PC and, by `news`, on the phones.
+  - **Whatever else waits for the owner is of the time in which it was
+    made,** as a card is: a held message, task or comment, a request and
+    a question. A task's title is of the bot that asked for it as the
+    page was made, and its note of the bot that moved it last. Each of
+    them must have been shown then.
   - **A word waits for the bots' daemon** where that does not answer yet,
     and the later ones of its device wait for it. A request is answered
     as unavailable meanwhile.

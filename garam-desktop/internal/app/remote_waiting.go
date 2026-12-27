@@ -437,9 +437,18 @@ func (w waiting) cowork(ctx context.Context, _ map[string]string, _ recipients) 
 				also = append(also, one.ID)
 			}
 		}
+		// The title is from as the task was asked for, and the note is the
+		// last move's.
+		var made []remote.Made
+		if t.RequestedBy.Bot {
+			made = append(made, remote.Made{Bot: t.RequestedBy.ID, At: t.CreatedAt})
+		}
+		if t.Last.By.Bot {
+			made = append(made, remote.Made{Bot: t.Last.By.ID, At: t.Last.At})
+		}
 		all = append(all, remote.Waiting{
 			Key: "task:" + t.Page, Kind: waitingTask, Bot: bot.ID, Also: also,
-			Title: t.Title, Text: t.Last.Note, At: t.Last.At,
+			Title: t.Title, Text: t.Last.Note, At: t.Last.At, Made: made,
 		})
 	}
 	return all, nil

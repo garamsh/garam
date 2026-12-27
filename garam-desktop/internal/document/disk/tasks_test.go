@@ -155,6 +155,9 @@ func TestTheListCountsWhatCallsAndLeavesOutWhatIsPutOff(t *testing.T) {
 	list, err := s.Tasks(t.Context(), "owner")
 	require.NoError(t, err)
 	require.Len(t, list.Tasks, 2)
+	assert.False(t, given.CreatedAt.IsZero())
+	assert.True(t, given.CreatedAt.Before(s.now), "it stays as the task moves")
+	assert.Equal(t, given.CreatedAt, list.Tasks[slices.IndexFunc(list.Tasks, func(one document.Task) bool { return one.Page == given.Page })].CreatedAt)
 	assert.Equal(t, 1, list.Counts.Yours, "one given to oneself and not begun is listed and not counted")
 
 	later, err := s.Defer(t.Context(), "owner", given.Page, s.now.Add(time.Hour))

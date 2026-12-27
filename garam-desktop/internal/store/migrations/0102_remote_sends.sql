@@ -7,3 +7,8 @@ CREATE TABLE remote_sends (
     FOREIGN KEY (folder, device) REFERENCES remote_peers (folder, device) ON DELETE CASCADE
 ) STRICT;
 CREATE INDEX remote_sends_device ON remote_sends (folder, device, at);
+
+-- The time of the look that a span was first seen at, in milliseconds.
+-- Where it is not known when the span began, what was made from then on
+-- is of it. 0 is not known.
+ALTER TABLE remote_spans ADD COLUMN looked INTEGER NOT NULL DEFAULT 0;

@@ -159,13 +159,14 @@ func TestRemoteHub_TellsAPersonalTaskUnderTheBotThatHadAHandInIt(t *testing.T) {
 	mira := document.TaskPerson{ID: "mira", Bot: true}
 	owner := document.TaskPerson{ID: participant.OwnerID}
 	task := func(id string, stage cowork.Stage, last, requested document.TaskPerson) document.Task {
-		return document.Task{Page: id, Stage: stage, RequestedBy: requested, Last: document.TaskMove{By: last, At: time.Now()}}
+		return document.Task{Page: id, Stage: stage, RequestedBy: requested, CreatedAt: time.UnixMilli(1000), Last: document.TaskMove{By: last, At: time.UnixMilli(2000)}}
 	}
 	waits := app.Waits{
 		Cards: waitingCards{}, Inbox: waitingInbox{}, Messages: allHeld{},
 		Tasks: personalTasks{all: []document.Task{
 			task("moved", cowork.StageYours, mira, owner),
 			task("asked", cowork.StageYours, owner, mira),
+			task("both", cowork.StageYours, mira, mira),
 			task("none", cowork.StageYours, owner, owner),
 			task("other", cowork.Stage("elsewhere"), mira, mira),
 		}},
@@ -174,7 +175,11 @@ func TestRemoteHub_TellsAPersonalTaskUnderTheBotThatHadAHandInIt(t *testing.T) {
 
 	all := byKey(t, h)
 
-	require.Len(t, all, 2)
+	require.Len(t, all, 3)
+	created, moved := remote.Made{Bot: "mira", At: time.UnixMilli(1000)}, remote.Made{Bot: "mira", At: time.UnixMilli(2000)}
+	assert.Equal(t, []remote.Made{moved}, all["task:moved"].Made)
+	assert.Equal(t, []remote.Made{created}, all["task:asked"].Made)
+	assert.Equal(t, []remote.Made{created, moved}, all["task:both"].Made, "the title and the note")
 	assert.Equal(t, "mira", all["task:moved"].Bot)
 	assert.Equal(t, "mira", all["task:asked"].Bot)
 

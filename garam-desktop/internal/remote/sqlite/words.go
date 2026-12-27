@@ -407,10 +407,10 @@ func look(ctx context.Context, tx *sql.Tx, shown remote.Shown, at int64, spans m
 	if err := scanAll(ctx, tx, func(rows *sql.Rows) error {
 		var bot string
 		var one remote.Span
-		err := rows.Scan(&bot, &one.ID, &one.After, &one.Through, &one.Began, &one.Till, &one.Run)
+		err := rows.Scan(&bot, &one.ID, &one.After, &one.Through, &one.Began, &one.Till, &one.Looked, &one.Run)
 		spans[bot] = append(spans[bot], one)
 		return err
-	}, "SELECT bot, id, after, through, began, till, run FROM remote_spans ORDER BY id"); err != nil {
+	}, "SELECT bot, id, after, through, began, till, looked, run FROM remote_spans ORDER BY id"); err != nil {
 		return err
 	}
 	var before remote.Look
@@ -437,8 +437,8 @@ func look(ctx context.Context, tx *sql.Tx, shown remote.Shown, at int64, spans m
 			has[len(has)-1] = one
 			continue
 		}
-		if err := tx.QueryRowContext(ctx, "INSERT INTO remote_spans (bot, after, through, began, till, run) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
-			bot.ID, one.After, one.Through, one.Began, one.Till, one.Run).Scan(&one.ID); err != nil {
+		if err := tx.QueryRowContext(ctx, "INSERT INTO remote_spans (bot, after, through, began, till, looked, run) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+			bot.ID, one.After, one.Through, one.Began, one.Till, one.Looked, one.Run).Scan(&one.ID); err != nil {
 			return err
 		}
 		spans[bot.ID] = append(has, one)

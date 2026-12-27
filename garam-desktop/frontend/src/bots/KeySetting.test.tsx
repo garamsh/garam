@@ -9,12 +9,13 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { KeySetting } from "./KeySetting";
-import { type Secret, SecretKind, SecretProvider } from "../core/hub";
-import type { Core } from "../core/place";
+import { Kind, type Secret, SecretKind, SecretProvider } from "../core/hub";
+import type { Bot, Core } from "../core/place";
 import { ConnectorsOpener } from "../lib/connectorsOpener";
 import { stubCore } from "../testing/stubCore";
 import { botSettings } from "../testing/stubSettings";
 import { WorkspaceKind } from "./workspaceKind";
+import { Fault } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 
 afterEach(cleanup);
 
@@ -39,6 +40,18 @@ const key = (
 
 const on = (harness: string) => botSettings(harness);
 
+// The participant ada is, working where the kind says.
+const working = (workspaceKind: WorkspaceKind) => async () => [
+  {
+    id: "ada",
+    kind: Kind.KindBot,
+    name: "Ada",
+    role: "",
+    look: "",
+    workspaceKind,
+  },
+];
+
 // A hub holding keys, which records what it is asked to give and take.
 function hub(secrets: Secret[], over: Partial<Core> = {}) {
   const calls: string[] = [];
@@ -52,18 +65,29 @@ function hub(secrets: Secret[], over: Partial<Core> = {}) {
   return { core, calls };
 }
 
+const ada: Bot = {
+  name: "ada",
+  owner: "cluster",
+  origin: Origin.$zero,
+  revision: "1",
+  role: "",
+  harness: "claude-code",
+  model: "",
+  stopped: false,
+  stopping: false,
+  activity: { finished: null },
+  fault: Fault.$zero,
+};
+
 const open = async (
   core: Core,
   connectors?: () => void,
-  listed: object = {},
+  listed: Partial<Bot> = {},
 ) => {
   await act(async () => {
     render(
       <ConnectorsOpener.Provider value={connectors}>
-        <KeySetting
-          core={core}
-          bot={{ name: "ada", harness: "claude-code", ...listed } as never}
-        />
+        <KeySetting core={core} bot={{ ...ada, ...listed }} />
       </ConnectorsOpener.Provider>,
     );
   });
@@ -179,9 +203,11 @@ test("offers the keys of the engine a bot is listed on, not of the one read befo
 });
 
 test("offers no key for a bot with its own workspace", async () => {
-  const { core } = hub([key("Work", SecretProvider.ProviderAnthropic)]);
+  const { core } = hub([key("Work", SecretProvider.ProviderAnthropic)], {
+    participants: working(APART),
+  });
 
-  await open(core, () => {}, { workspaceKind: APART });
+  await open(core, () => {});
 
   expect(screen.queryByRole("combobox")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
@@ -195,4 +221,15 @@ test("offers no key for a bot that follows a PC where bots work apart", async ()
   await open(core, () => {});
 
   expect(screen.queryByRole("combobox")).toBeNull();
+});
+
+test("offers a key to a bot on this PC where bots otherwise work apart", async () => {
+  const { core } = hub([key("Work", SecretProvider.ProviderAnthropic)], {
+    workspaceDefault: async () => APART,
+    participants: working(WorkspaceKind.KindHostSandbox),
+  });
+
+  await open(core);
+
+  expect(offered()).toEqual(["This PC’s account", "Work"]);
 });

@@ -17,17 +17,6 @@ const KEY_PROVIDERS: Record<string, SecretProvider[]> = {
   opencode: [SecretProvider.ProviderAnthropic, SecretProvider.ProviderOpenAI],
 };
 
-// Whether secret is a model key of the bot's that its engine takes.
-const isKeyOf = (
-  engine: string | undefined,
-  secret: Secret,
-  bot: string | undefined,
-) =>
-  secret.kind === SecretKind.KindModel &&
-  !!engine &&
-  !!KEY_PROVIDERS[engine]?.some((one) => one === secret.provider) &&
-  (secret.uses ?? []).some((use) => use.bot === bot);
-
 // The model keys a bot on engine can run on, held or not.
 export const keysFor = (engine: string | undefined, secrets: Secret[]) =>
   secrets.filter(

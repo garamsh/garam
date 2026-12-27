@@ -15,7 +15,7 @@ import type { Names } from "../lib/names";
 import { dayClock } from "../lib/dayClock";
 import { UNABLE } from "../bots/unable";
 import type { Unanswered } from "./unanswered";
-import { wokeWords } from "./wokeWords";
+import { wokeWords } from "../core/wokeWords";
 
 // Whether a sign-in holds this message. Nothing is said under it: the
 // chat asks for the sign-in itself.

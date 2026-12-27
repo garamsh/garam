@@ -15,7 +15,7 @@ import {
   useSteps,
   useStop,
 } from "./works";
-import { wokeWords } from "./wokeWords";
+import { wokeWords } from "../core/wokeWords";
 
 // How long the place may go unanswered before the work of its bot is
 // said to be disconnected (ADR-0417 decision 8).

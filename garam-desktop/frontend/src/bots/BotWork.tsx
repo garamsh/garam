@@ -14,7 +14,7 @@ import type { Bot, FinishedTask, WorkItem } from "../core/place";
 import { dayClock } from "../lib/dayClock";
 import { clock, stateOf } from "./state";
 import { TaskSummary } from "./TaskSummary";
-import { wokeWords } from "../chat/wokeWords";
+import { wokeWords } from "../core/wokeWords";
 import { usePolled } from "../lib/usePolled";
 
 // What a bot works on, as its workers and subagents carry it: the task

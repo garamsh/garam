@@ -1,4 +1,4 @@
-import type { Entry } from "../core/hub";
+import type { Entry } from "./hub";
 import type { useT } from "../i18n";
 
 type Woke = NonNullable<Entry["woke"]>;

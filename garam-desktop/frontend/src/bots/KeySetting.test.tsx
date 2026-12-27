@@ -1,0 +1,160 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import { KeySetting } from "./KeySetting";
+import { type Secret, SecretKind, SecretProvider } from "../core/hub";
+import type { Core } from "../core/place";
+import { ConnectorsOpener } from "../lib/connectorsOpener";
+import { stubCore } from "../testing/stubCore";
+import { botSettings } from "../testing/stubSettings";
+
+afterEach(cleanup);
+
+const key = (
+  id: string,
+  provider: SecretProvider,
+  ...bots: string[]
+): Secret => ({
+  id,
+  name: id,
+  kind: SecretKind.KindModel,
+  provider,
+  allowedModels: ["claude-sonnet-5-5"],
+  limits: { tokensPerDay: 0 },
+  sites: [],
+  uses: bots.map((bot) => ({ bot, usage: null, spent: false })),
+  unread: false,
+});
+
+const on = (harness: string) => botSettings(harness);
+
+// A hub holding keys, which records what it is asked to give and take.
+function hub(secrets: Secret[], over: Partial<Core> = {}) {
+  const calls: string[] = [];
+  const core = stubCore({
+    readBot: async () => on("claude-code"),
+    secrets: async () => secrets,
+    giveSecret: async (id, bot) => void calls.push(`give ${id} ${bot}`),
+    takeBackSecret: async (id, bot) => void calls.push(`take ${id} ${bot}`),
+    ...over,
+  });
+  return { core, calls };
+}
+
+const open = async (core: Core, connectors?: () => void) => {
+  await act(async () => {
+    render(
+      <ConnectorsOpener.Provider value={connectors}>
+        <KeySetting
+          core={core}
+          bot={{ name: "ada", harness: "claude-code" } as never}
+        />
+      </ConnectorsOpener.Provider>,
+    );
+  });
+};
+
+const picker = () =>
+  screen.getByRole<HTMLSelectElement>("combobox", { name: "Model key" });
+
+const offered = () => [...picker().options].map((option) => option.textContent);
+
+const choose = async (value: string) => {
+  await act(async () => {
+    fireEvent.change(picker(), { target: { value } });
+  });
+};
+
+test("keeps a bot on the account until a key is chosen for it", async () => {
+  const { core, calls } = hub([
+    key("Work", SecretProvider.ProviderAnthropic),
+    key("Other engine", SecretProvider.ProviderOpenAI),
+  ]);
+  await open(core);
+
+  expect(offered()).toEqual(["This PC’s account", "Work"]);
+  expect(picker().value).toBe("");
+  expect(calls).toEqual([]);
+
+  await choose("Work");
+
+  expect(calls).toEqual(["give Work ada"]);
+});
+
+test("takes a bot's key back when the account is chosen", async () => {
+  const { core, calls } = hub([
+    key("Work", SecretProvider.ProviderAnthropic, "ada"),
+  ]);
+  await open(core);
+  expect(picker().value).toBe("Work");
+
+  await choose("");
+
+  expect(calls).toEqual(["take Work ada"]);
+});
+
+test("leaves an opencode bot its key of another provider", async () => {
+  const { core, calls } = hub(
+    [
+      key("A", SecretProvider.ProviderAnthropic, "ada"),
+      key("O", SecretProvider.ProviderOpenAI, "ada"),
+      key("B", SecretProvider.ProviderAnthropic),
+    ],
+    { readBot: async () => on("opencode") },
+  );
+  await open(core);
+  expect(offered()).toEqual(["Choose a key", "A", "O", "B"]);
+
+  await choose("B");
+
+  expect(calls).toEqual(["give B ada", "take A ada"]);
+});
+
+test("leads to where a key is made where there is none", async () => {
+  const connectors = vi.fn();
+  await open(hub([]).core, connectors);
+
+  expect(screen.queryByRole("combobox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Add a model key" }));
+
+  expect(connectors).toHaveBeenCalledOnce();
+});
+
+test("offers no key for a bot a file declares", async () => {
+  const { core } = hub([key("Work", SecretProvider.ProviderAnthropic)], {
+    readBot: async () =>
+      botSettings("claude-code", { origin: Origin.OriginFile }),
+  });
+  await open(core, () => {});
+
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("says why a key was not changed, and takes none back", async () => {
+  const { core, calls } = hub(
+    [
+      key("Work", SecretProvider.ProviderAnthropic, "ada"),
+      key("New", SecretProvider.ProviderAnthropic),
+    ],
+    {
+      giveSecret: async () => {
+        throw new Error("no keyring");
+      },
+    },
+  );
+  await open(core);
+
+  await choose("New");
+
+  expect(screen.getByRole("alert").textContent).toContain("no keyring");
+  expect(calls).toEqual([]);
+  expect(picker().value).toBe("Work");
+});

@@ -44,6 +44,8 @@ import {
 } from "../inbox/SiteAddress";
 import { usePolled } from "../lib/usePolled";
 import { WorkspaceKind } from "../bots/workspaceKind";
+import { setBotKey } from "../bots/botKeys";
+import { keysFor } from "../bots/botModels";
 
 // The select the forms of this screen share.
 const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
@@ -54,6 +56,9 @@ const CLAUDE = "claude-code";
 
 // The engine that signs in with a Google login alone and cannot be
 // pointed at a model API, so no model key reaches a bot on it.
+// The engine a bot's record names, where it names none the default.
+const engineOf = (bot: Participant) => bot.harness || "claude-code";
+
 const ANTIGRAVITY = "antigravity";
 
 // What the owner does about a step a secret's answer did not take.
@@ -121,6 +126,7 @@ export function Secrets({
     participants?.find((p) => p.id === bot)?.workspaceKind || fallback;
   // The bots no model key can reach: the ones on a harness that signs
   // in on its own and cannot be pointed at a model API.
+  const bots = (participants ?? []).filter((p) => p.kind === Kind.KindBot);
   const noKeyBots = (participants ?? [])
     .filter((p) => p.kind === Kind.KindBot && p.harness === ANTIGRAVITY)
     .map((p) => names(p.id));
@@ -174,6 +180,8 @@ export function Secrets({
           secret={secret}
           names={names}
           noKeyBots={noKeyBots}
+          bots={bots}
+          secrets={secrets ?? []}
           waiting={waiting.filter((one) => isOf(one, secret.sites ?? []))}
           readAddresses={readAddresses}
           changed={refresh}
@@ -494,6 +502,8 @@ function SecretCard({
   secret,
   names,
   noKeyBots,
+  bots,
+  secrets,
   waiting,
   readAddresses,
   changed,
@@ -503,6 +513,10 @@ function SecretCard({
   names: (id: string) => string;
   // The bots no model key can reach, by name.
   noKeyBots: string[];
+  // This PC's bots, and every secret, of which a bot given a model key
+  // holds the one it replaces.
+  bots: Participant[];
+  secrets: Secret[];
   // The addresses of its sites that wait for the owner.
   waiting: SiteAddress[];
   readAddresses: () => void;
@@ -514,6 +528,8 @@ function SecretCard({
   const [draft, setDraft] = useState<string>();
   useBusyHands(draft !== undefined);
   const [removing, setRemoving] = useState(false);
+  // The bot chosen to be given it, while one is being chosen.
+  const [giving, setGiving] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const ask = useSiteAsk(core);
@@ -602,7 +618,41 @@ function SecretCard({
       () => setOptions(undefined),
     );
   };
+  // Who may be given it and was not.
+  const others = bots.filter(
+    (bot) =>
+      secret.kind !== SecretKind.KindOther &&
+      !uses.some((use) => use.bot === bot.id) &&
+      (!model || keysFor(engineOf(bot), [secret]).length > 0),
+  );
+  const give = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const bot = others.find((each) => each.id === giving);
+    if (!bot) return;
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      // A site at an address inside a network is confirmed first.
+      if (http) {
+        if (ask.asked) await ask.confirm();
+        else if (await ask.check(sites)) return;
+      }
+      if (model) {
+        await setBotKey(core, bot.id, engineOf(bot), secrets, secret);
+      } else {
+        await core.giveSecret(secret.id, bot.id);
+      }
+      close();
+    } catch (error) {
+      setFailure(t("secrets.giveFailed", { reason: message(error, t) }));
+    } finally {
+      setBusy(false);
+      changed();
+    }
+  };
   const close = () => {
+    setGiving(undefined);
+    ask.clear();
     setDraft(undefined);
     ask.clear();
     setOptions(undefined);
@@ -633,30 +683,41 @@ function SecretCard({
           </span>
         }
       >
-        {draft === undefined && options === undefined && !removing && (
-          <div className="flex gap-2">
-            {http && (
-              <SettingsButton onClick={() => setDraft(sites.join("\n"))}>
-                {t("secrets.editSites")}
+        {draft === undefined &&
+          options === undefined &&
+          giving === undefined &&
+          !removing && (
+            <div className="flex gap-2">
+              {others.length > 0 && (
+                <SettingsButton
+                  aria-label={t("secrets.giveNamed", { name: secret.name })}
+                  onClick={() => setGiving(others[0]!.id)}
+                >
+                  {t("secrets.give")}
+                </SettingsButton>
+              )}
+              {http && (
+                <SettingsButton onClick={() => setDraft(sites.join("\n"))}>
+                  {t("secrets.editSites")}
+                </SettingsButton>
+              )}
+              {model && (
+                <SettingsButton
+                  onClick={() =>
+                    setOptions({
+                      models: allowed.join("\n"),
+                      tokens: String(secret.limits.tokensPerDay || ""),
+                    })
+                  }
+                >
+                  {t("secrets.editOptions")}
+                </SettingsButton>
+              )}
+              <SettingsButton onClick={() => setRemoving(true)}>
+                {t("secrets.remove")}
               </SettingsButton>
-            )}
-            {model && (
-              <SettingsButton
-                onClick={() =>
-                  setOptions({
-                    models: allowed.join("\n"),
-                    tokens: String(secret.limits.tokensPerDay || ""),
-                  })
-                }
-              >
-                {t("secrets.editOptions")}
-              </SettingsButton>
-            )}
-            <SettingsButton onClick={() => setRemoving(true)}>
-              {t("secrets.remove")}
-            </SettingsButton>
-          </div>
-        )}
+            </div>
+          )}
       </SettingsRow>
       {/* Gone where the secret has nothing but its row. */}
       <div className="flex flex-col gap-3 px-4.5 py-3 empty:hidden">
@@ -804,6 +865,41 @@ function SecretCard({
           <p className="text-xs text-muted-foreground">
             {t("secrets.usageNote")}
           </p>
+        )}
+        {giving !== undefined && (
+          <form
+            onSubmit={give}
+            aria-label={t("secrets.giveNamed", { name: secret.name })}
+          >
+            <fieldset disabled={busy} className="flex flex-col gap-2">
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                {t("secrets.giveBot")}
+                <select
+                  value={giving}
+                  onChange={(event) => {
+                    setGiving(event.target.value);
+                    ask.clear();
+                  }}
+                  className={SELECT}
+                >
+                  {others.map((bot) => (
+                    <option key={bot.id} value={bot.id}>
+                      {bot.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {ask.asked && <SiteAsk asked={ask.asked} />}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={close}>
+                  {t("secrets.cancel")}
+                </Button>
+                <Button type="submit" size="sm">
+                  {t(ask.asked ? "address.confirmGrant" : "secrets.giveAction")}
+                </Button>
+              </div>
+            </fieldset>
+          </form>
         )}
         {model && noKeyBots.length > 0 && (
           <p className="text-xs text-muted-foreground">

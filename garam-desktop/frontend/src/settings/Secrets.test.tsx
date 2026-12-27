@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -787,4 +788,83 @@ test("shows no organization keys while the owner is in no organization", async (
   expect(
     screen.queryByRole("region", { name: "Organization keys" }),
   ).toBeNull();
+});
+
+const modelKeyed = (
+  id: string,
+  provider: SecretProvider,
+  ...bots: string[]
+): Secret => ({
+  ...STRIPE,
+  id,
+  name: id,
+  kind: SecretKind.KindModel,
+  provider,
+  sites: [],
+  uses: bots.map((bot) => ({ bot, usage: null, spent: false })),
+});
+
+const giving = (secrets: Secret[], over: Partial<typeof stubHub> = {}) =>
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        ...stubOrganization,
+        ...stubRegisteredBots,
+        participants: async () => PEOPLE,
+        secrets: async () => secrets,
+        ...over,
+      }}
+    />,
+  );
+
+test("gives a secret to a bot that was not given it, and to no other", async () => {
+  const giveSecret = vi.fn(async () => {});
+  giving([{ ...STRIPE, uses: [STRIPE.uses![0]!] }], { giveSecret });
+
+  const card = await screen.findByRole("article", { name: "Stripe" });
+  press(card, "Give Stripe to a bot");
+  const form = within(card).getByRole("form", { name: "Give Stripe to a bot" });
+  expect(
+    within(form)
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual(["Bo"]);
+  expect(giveSecret).not.toHaveBeenCalled();
+  await act(async () => press(form, "Give"));
+
+  expect(giveSecret).toHaveBeenCalledExactlyOnceWith("stripe", "bo");
+});
+
+test("offers no giving of a secret no route reaches a bot with, or every bot holds", async () => {
+  giving(
+    [STRIPE, { ...STRIPE, id: "o", name: "Old", uses: [] }].map((each) =>
+      each.id === "o" ? { ...each, kind: SecretKind.KindOther } : each,
+    ),
+  );
+
+  await screen.findByRole("article", { name: "Old" });
+  await screen.findAllByText("Ada");
+  expect(screen.queryByRole("button", { name: /to a bot/ })).toBeNull();
+});
+
+test("gives a bot the new model key before it takes its old one back", async () => {
+  const calls: string[] = [];
+  giving(
+    [
+      modelKeyed("Old key", SecretProvider.ProviderAnthropic, "ada"),
+      modelKeyed("New key", SecretProvider.ProviderAnthropic, "bo"),
+    ],
+    {
+      giveSecret: async (id, bot) => void calls.push(`give ${id} ${bot}`),
+      takeBackSecret: async (id, bot) => void calls.push(`take ${id} ${bot}`),
+    },
+  );
+
+  const card = await screen.findByRole("article", { name: "New key" });
+  press(card, "Give New key to a bot");
+  await act(async () => press(card, "Give"));
+
+  expect(calls).toEqual(["give New key ada", "take Old key ada"]);
 });

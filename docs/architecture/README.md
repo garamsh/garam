@@ -3242,5 +3242,13 @@ ADRs:
   bots' folders and the keyring among it; no outside content wakes it,
   and only bots the owner chose may ask it; no bot in an organization
   runs so, and no seat's bot beside one unless its organization allowed
-  that PC; developer mode goes; supersedes
-  0220 decision 4, amends 0351, 0393, 0394 and 0450; accepted, not built
+  that PC; developer mode goes; supersedes 0220 decision 4, amends 0351,
+  0393, 0394 and 0450; accepted, not built
+- [0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)
+  — a sandboxed bot has logins of its own, never a copy of the owner's,
+  and reaches a private network by passages: one name in the sandbox and
+  one address and port outside, held by a program of garam's with the
+  tunnel's key; `kubectl` runs as it is with a token of one hour; a turn
+  garam started opens only what its rule names; the first step, a
+  cluster by a tunnel the PC has, is what is built now; adds to 0220,
+  0324 and 0366; accepted, not built

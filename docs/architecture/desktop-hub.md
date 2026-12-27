@@ -1811,6 +1811,12 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)
+  — accepted, not built: a personal bot in the sandbox reaches one
+  address and port at a time of a private network by a passage garam
+  holds outside it, open only in turns that may use it, and has logins
+  of its own. Its first step, a cluster by a tunnel the PC has, waits
+  for the marks of ADR-0450
 - [ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
   — accepted, not built: one bot without isolation, who may turn it on
   and ask it, and the end of developer mode

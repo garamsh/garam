@@ -412,7 +412,8 @@ from the code each touches.
   build. Until 8 to 11 are there, every seat's bot of such a PC stays
   stopped, which is what decision 28 begins with.
 - A runner that does set commands outside the sandbox is no part of
-  this.
+  this. [ADR-0452](./0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)
+  keeps the place for one.
 - Security review is due at 1, 3, 4, 5, 9 and 11.
 - To be measured in 2, before it is offered for an engine: that the
   engine keeps to its folder while `HOME` is the person's. In 3: that

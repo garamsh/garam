@@ -121,6 +121,28 @@ it("puts the focus on a row drawn after it was looked for", async () => {
   expect(document.activeElement?.getAttribute("data-setting")).toBe("late");
 });
 
+describe("the members screen's tabs", () => {
+  it("draws them and leaves the counting to them", () => {
+    function Screen() {
+      return (
+        <MembersSettings
+          members={people}
+          roles={roles}
+          team={ANY}
+          chooseTeam={() => {}}
+          role={ANY}
+          chooseRole={() => {}}
+          tabs={<nav aria-label="tabs">Projects 3</nav>}
+        />
+      );
+    }
+    show(<Screen />);
+    expect(screen.getByRole("navigation", { name: "tabs" })).toBeDefined();
+    const head = screen.getByRole("heading", { level: 1 }).parentElement;
+    expect(head?.textContent).toBe("prefs.members");
+  });
+});
+
 describe("members", () => {
   it("narrows by name and by role", async () => {
     show(<Members />);

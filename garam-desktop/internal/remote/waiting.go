@@ -30,8 +30,8 @@ type entry struct {
 }
 
 // entries are what waits for the owner that a device may be told of,
-// the latest first. One that is of, or to, a bot the device may not know
-// of is as one that is not there.
+// the latest first. One that is of, or to, a bot the device may not
+// know of is as one that is not there.
 func (v served) entries(ctx context.Context) ([]entry, error) {
 	all, err := v.hub.Waiting(ctx)
 	if err != nil {

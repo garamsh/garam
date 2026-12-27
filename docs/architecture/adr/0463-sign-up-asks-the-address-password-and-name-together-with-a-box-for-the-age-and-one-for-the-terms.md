@@ -17,11 +17,14 @@ the code.
    and the code alone on the next. The password and the name stay in the
    page until the code is spent, and no address, storage or cookie holds
    them.
-2. **Two boxes stand before an account is made**: that the person is 14
-   or older, and that they agree to the Terms of Service. The privacy
-   policy is read and never agreed to. A provider's button is not held
-   back by them, but the age is said with it only while both are checked,
-   so a first sign-in without both makes no account until both are given.
+2. **Sign-up has two boxes before it makes an account**: that the person
+   is 14 or older, and that they agree to the Terms of Service. The
+   privacy policy is read and never agreed to. A provider's button is not
+   held back by them, but the age is said with it only while both are
+   checked, so a first sign-in without both makes no account by itself.
+   On the page of a held sign-in (ADR 0462 decisions 10 and 11) the age
+   has its box, and the sentence right under the button, "계정을 만들면
+   이용약관에 동의하게 됩니다", stands in place of the second box.
 3. **A right code for an address that has an account asks, at sign-up,
    in these words**, with the address above them:
 
@@ -49,6 +52,7 @@ sentence, the two buttons being on its first step.
 - **The password with the code, as ADR-0421 decision 21 had it.** It
   keeps no password in the page while the mail is on its way, and splits
   what a person chooses over two steps.
-- **One sentence under the button in place of the terms box.** A
-  provider's button above it could make an account for someone who never
-  read it.
+- **One sentence under the button in place of the terms box, on
+  sign-up.** A provider's button above it could make an account for
+  someone who never read it. The page of a held sign-in has one button
+  that makes the account, with the sentence right under it.

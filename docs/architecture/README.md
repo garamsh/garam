@@ -3329,6 +3329,10 @@ ADRs:
   — sign-up asks the address, password and name together, with a box for
   the age and one for the terms, and then the code alone; supersedes 0421
   in part; accepted, not built
+- [0464](./adr/0464-update-signatures-stay-openpgp-by-the-packages-key-until-after-general-availability.md)
+  — an update's files stay signed with the packages key and do not move
+  to TUF before general availability; the signature does not show that
+  the newest release is offered; accepted
 - [0465](./adr/0465-the-garam-package-is-the-only-linux-package.md)
   — the `garam` package is the only Linux package: the `garam-desktop`
   and `garam-bot-daemon` packages and the AppImage are not built;

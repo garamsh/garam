@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../auth/lock_port.dart';
+import '../auth/session_port.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
 import '../cowork/cowork_screen.dart';
@@ -24,12 +25,14 @@ class TabShell extends StatefulWidget {
     super.key,
     required this.host,
     required this.lock,
+    required this.session,
     required this.startTab,
     required this.now,
   });
 
   final HostPort host;
   final LockPort lock;
+  final SessionPort session;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -78,7 +81,8 @@ class _TabShellState extends State<TabShell> {
   void _openSend(String cardId) =>
       _push(SendScreen(host: widget.host, cardId: cardId, now: widget.now));
 
-  void _openSettings() => _push(SettingsScreen(lock: widget.lock));
+  void _openSettings() =>
+      _push(SettingsScreen(lock: widget.lock, session: widget.session));
 
   void _push(Widget screen) =>
       Navigator.of(context)

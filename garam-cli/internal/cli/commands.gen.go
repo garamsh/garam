@@ -88,7 +88,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"grn", "name", "coworkDefaultRole", "errands", "botInternet", "createdAt"},
+		Columns: []string{"grn", "name", "role", "coworkDefaultRole", "errands", "botInternet", "createdAt"},
 		Rows:    "organizations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListOrgsRequest(server, nil)
@@ -102,7 +102,7 @@ var apiOperations = []apiOperation{
 			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "coworkDefaultRole", "errands", "botInternet", "createdAt"},
+		Columns:  []string{"grn", "name", "role", "coworkDefaultRole", "errands", "botInternet", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateOrgRequestWithBody(server, contentType, body)
 		},
@@ -111,7 +111,7 @@ var apiOperations = []apiOperation{
 		ID: "getOrg", Method: "GET", Path: "/v1/orgs/{org}",
 		Words: []string{"orgs"}, Verb: "get", Short: "Get an organization. Requires the `member` role.",
 		Args: []string{"org"}, FromOrg: false,
-		Columns: []string{"grn", "name", "coworkDefaultRole", "errands", "botInternet", "createdAt"},
+		Columns: []string{"grn", "name", "role", "coworkDefaultRole", "errands", "botInternet", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetOrgRequest(server, path[0])
 		},
@@ -128,7 +128,7 @@ var apiOperations = []apiOperation{
 			{Name: "botHosts", In: "body", Kind: "strings", Required: false, Help: "The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "coworkDefaultRole", "errands", "botInternet", "createdAt"},
+		Columns:  []string{"grn", "name", "role", "coworkDefaultRole", "errands", "botInternet", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUpdateOrgRequestWithBody(server, path[0], contentType, body)
 		},
@@ -2378,6 +2378,7 @@ var apiOperations = []apiOperation{
 		Fields: []apiField{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+			{Name: "policy", In: "query", Kind: "string", Required: false, Help: "The identifier of the policy whose writes to read."},
 		},
 		Columns: []string{"id", "kind", "firstAt", "lastAt", "count", "service", "subject", "action", "resource", "outcome", "versionFrom", "versionTo", "day", "trial.by", "trial.now", "trial.applied"},
 		Rows:    "records",

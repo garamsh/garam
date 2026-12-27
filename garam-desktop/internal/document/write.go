@@ -1,6 +1,7 @@
 package document
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -37,7 +38,7 @@ func (s *service) Create(ctx context.Context, author string, d Draft) (Document,
 	now := s.now().UTC()
 	doc := Document{
 		Summary: Summary{
-			ID: rand.Text(), Title: d.Title, Description: d.Description, Format: d.Format, Folder: d.Folder,
+			ID: cmp.Or(d.Key, rand.Text()), Title: d.Title, Description: d.Description, Format: d.Format, Folder: d.Folder,
 			Author: author, Editor: author, Version: 1, CreatedAt: now, ChangedAt: now,
 		},
 		Content: d.Content,

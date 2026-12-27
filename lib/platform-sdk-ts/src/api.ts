@@ -3084,6 +3084,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/remote/devices/{device}/reader-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a phone's notification extension a token of its own.
+         * @description From the session that claimed the phone alone, else 403 `remote.other_device`. A device that is no phone is refused with 400 `remote.reader`. The token opens `listRemoteWaiting` and no other route. One stands for a device, and this one ends the one before. garam keeps its hash. It ends after 30 days, as the phone is removed, as its session ends and as the account is closed. An app asks for a new one as it opens, where the one it has is a day old.
+         */
+        post: operations["openMyRemoteReader"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/remote/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what a phone was woken for.
+         * @description For a phone's notification extension, with the token of `openMyRemoteReader` and nothing else: a session is 401 here, and so is a token that ended. The token says which device reads. A request with `Origin` or a `Sec-Fetch-` header is 403. Given are the `kept` envelopes that wait for the device and whose sender asked for it to be woken (`wake`), newest first: at most 5, and as many as together have at most 262,144 characters of `head`, `signature` and `ciphertext`. Reading changes nothing. Nothing is taken, the device does not count as connected, and the extension keeps what it has already shown. A token reads 30 times a minute, past which the answer is 429 with `Retry-After`.
+         */
+        get: operations["listRemoteWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/remote/devices/{device}/leaving": {
         parameters: {
             query?: never;
@@ -4658,6 +4698,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/iam-policies/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+         * @description Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+         */
+        post: operations["testPermissions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}": {
         parameters: {
             query?: never;
@@ -4676,7 +4736,11 @@ export interface paths {
         delete: operations["deleteIamPolicy"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename a role link, guardrail or permit.
+         * @description Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+         */
+        patch: operations["renameIamPolicy"];
         trace?: never;
     };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}/versions": {
@@ -4719,6 +4783,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop using a role link, guardrail or permit.
+         * @description Relayed to the policy service as the caller. The policy is a draft again and decides nothing until it is activated; its versions stay. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. It is recorded in the organization's audit.
+         */
+        post: operations["deactivateIamPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}/rollback": {
         parameters: {
             query?: never;
@@ -4745,7 +4829,7 @@ export interface paths {
         };
         /**
          * Read an organization's audit records, newest first.
-         * @description Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered.
+         * @description Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered. With `policy`, only the writes of that policy are read.
          */
         get: operations["listAuditRecords"];
         put?: never;
@@ -8859,6 +8943,8 @@ export interface components {
             /** @example grn:garam/iam/org/acme */
             grn: string;
             name: string;
+            /** @description The caller's own role in the organization. `listOrgs` answers it. */
+            role?: components["schemas"]["Role"];
             coworkDefaultRole?: components["schemas"]["CoworkDefaultRole"];
             /** @description Whether members may have bots of their own do the tasks assigned to them (ADR-0398 decision 17). True unless an administrator turned it off, which stops what is under way with its next request. Absent from a garam that gives no errands. */
             errands?: boolean;
@@ -9400,7 +9486,7 @@ export interface components {
             action: string;
             /** @description The GRN asked about; for a write, the policy's. */
             resource: string;
-            /** @description `deny`, or `created`, `version-added`, `activated`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing. */
+            /** @description `deny`, or `created`, `version-added`, `activated`, `deactivated`, `renamed`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing. */
             outcome: string;
             /** @description The policies of a denial's reasons, `fault` for a reason that is an evaluation fault; for a write, the policy; for a trial, the policy the text would have replaced, if any. */
             policyIds: string[];
@@ -9608,8 +9694,66 @@ export interface components {
             status: components["schemas"]["PolicyStatus"];
             /** Format: int32 */
             defaultVersion: number;
-            /** @description What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. For display only: it changes nothing about what the policy decides or who may change or delete it. */
+            /** @description What the default version says. `listIamPolicies` answers it. */
+            body?: components["schemas"]["IamPolicyBody"];
+            /**
+             * Format: date-time
+             * @description When the policy was last changed. `listIamPolicies` answers it.
+             */
+            updatedAt?: string;
+            /** @description The GRN of who wrote the default version, empty where the service wrote it with no writer. `listIamPolicies` answers it. */
+            updatedBy?: string;
+            /** @description What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. It changes nothing about what the policy decides. A policy that carries it is refused a rename and a deactivation. */
             managedBy?: string;
+        };
+        IamPolicyRename: {
+            name: string;
+        };
+        IamPermissionTest: {
+            subject: components["schemas"]["IamPolicyEntity"];
+            resource: components["schemas"]["IamPolicyEntity"];
+            /** @description Catalogue names, as `iam:org.read`. */
+            actions: string[];
+            /** @description The values of the context keys the actions declare. */
+            context?: {
+                [key: string]: string;
+            };
+            draft?: components["schemas"]["IamPermissionTestDraft"];
+        };
+        /** @description A guardrail or a permit that is not saved. */
+        IamPermissionTestDraft: {
+            kind: components["schemas"]["IamPolicyKind"];
+            text: string;
+            /** @description The policy whose default version the text would replace. Absent, the text is added as a new policy. */
+            policy?: string;
+        };
+        IamPermissionTestResult: {
+            /** @description What a save would refuse the draft for. With any, there are no results. */
+            problems: components["schemas"]["IamPolicyProblem"][];
+            /** @description One for each action, in the order asked. */
+            results: components["schemas"]["IamPermissionTestAnswer"][];
+        };
+        IamPermissionTestAnswer: {
+            action: string;
+            /** @description Context keys the action declares and the request left out. With any, there is no decision. */
+            needs: string[];
+            now?: components["schemas"]["IamPolicyTrialDecision"];
+            /** @description With the draft in force; absent without a draft. */
+            applied?: components["schemas"]["IamPolicyTrialDecision"];
+            /** @description For a bot a user owns, what is decided where the bot acts for that user, present where it differs. */
+            forOwner?: components["schemas"]["IamPermissionTestOwner"];
+            /** @description The policies `now` rests on: none where it is a denial no policy made. Absent for a caller who does not hold `iam:policy.read`. */
+            policies?: components["schemas"]["IamPermissionTestPolicy"][];
+        };
+        IamPermissionTestOwner: {
+            now: components["schemas"]["IamPolicyTrialDecision"];
+            applied?: components["schemas"]["IamPolicyTrialDecision"];
+        };
+        IamPermissionTestPolicy: {
+            /** @description The policy's identifier, or the file name of a system policy. */
+            id: string;
+            /** @description Absent on a system policy. */
+            name?: string;
         };
         IamPolicyVersion: {
             /** Format: int32 */
@@ -11687,7 +11831,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -11811,6 +11955,16 @@ export interface components {
              */
             language: "ko" | "en";
         };
+        /** @description The token of a phone's notification extension. */
+        RemoteReader: {
+            /** @description Presented as `Authorization: Bearer` to `listRemoteWaiting`. It starts with `grm_reader_` and is opaque after that. */
+            token: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        RemoteWaiting: {
+            envelopes: components["schemas"]["RemoteEnvelope"][];
+        };
         /** @description Where the account's list of devices stands. */
         RemoteList: {
             /** @description The hash of the first entry. */
@@ -11895,7 +12049,7 @@ export interface components {
         /** @description An envelope to send. */
         RemoteEnvelopeSend: {
             envelope: components["schemas"]["RemoteEnvelope"];
-            /** @description Asks for a push to the recipient. Read from a host for a phone, and passed over otherwise. The push says one fixed sentence. */
+            /** @description Asks for a push to the recipient. Read from a host for a phone, and passed over otherwise. The push says one fixed sentence. A `kept` envelope sent with it is one `listRemoteWaiting` gives. */
             wake?: boolean;
         };
         /** @description What garam did with an envelope. */
@@ -20045,6 +20199,60 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    openMyRemoteReader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The device's ID, the hash of its identity key. */
+                device: components["parameters"]["remoteDevice"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The token, given out this once. */
+            201: {
+                headers: {
+                    /** @description `no-store`. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteReader"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listRemoteWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What waits, none where nothing does. */
+            200: {
+                headers: {
+                    /** @description `no-store`. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteWaiting"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
     putMyRemoteLeaving: {
         parameters: {
             query?: never;
@@ -23025,6 +23233,40 @@ export interface operations {
             504: components["responses"]["Error"];
         };
     };
+    testPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamPermissionTest"];
+            };
+        };
+        responses: {
+            /** @description The decisions, or why the draft gives none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IamPermissionTestResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
     getIamPolicy: {
         parameters: {
             query?: never;
@@ -23076,6 +23318,40 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
+    renameIamPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Identifier of a role link, guardrail or permit of the policy service (the last GRN segment). */
+                iamPolicy: components["parameters"]["iamPolicy"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamPolicyRename"];
+            };
+        };
+        responses: {
+            /** @description Policy renamed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -23149,6 +23425,35 @@ export interface operations {
             504: components["responses"]["Error"];
         };
     };
+    deactivateIamPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Identifier of a role link, guardrail or permit of the policy service (the last GRN segment). */
+                iamPolicy: components["parameters"]["iamPolicy"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policy deactivated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
     rollbackIamPolicy: {
         parameters: {
             query?: never;
@@ -23190,6 +23495,8 @@ export interface operations {
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
                 pageToken?: components["parameters"]["pageToken"];
+                /** @description The identifier of the policy whose writes to read. */
+                policy?: string;
             };
             header?: never;
             path: {

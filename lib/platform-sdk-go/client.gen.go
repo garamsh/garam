@@ -4124,7 +4124,7 @@ type AuditRecord struct {
 	// LastAt When a denial last occurred; a write's `firstAt`.
 	LastAt time.Time `json:"lastAt"`
 
-	// Outcome `deny`, or `created`, `version-added`, `activated`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing.
+	// Outcome `deny`, or `created`, `version-added`, `activated`, `deactivated`, `renamed`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing.
 	Outcome string `json:"outcome"`
 
 	// PolicyIds The policies of a denial's reasons, `fault` for a reason that is an evaluation fault; for a write, the policy; for a trial, the policy the text would have replaced, if any.
@@ -5285,7 +5285,7 @@ type ChatCardRefusal struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -7235,7 +7235,7 @@ type CoworkQuestionConflict struct {
 	// Question A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 	Question *CoworkQuestion `json:"question,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -8265,7 +8265,7 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -8520,18 +8520,96 @@ type IDTokenAddition struct {
 	IdToken string `json:"idToken"`
 }
 
+// IamPermissionTest defines model for IamPermissionTest.
+type IamPermissionTest struct {
+	// Actions Catalogue names, as `iam:org.read`.
+	Actions []string `json:"actions"`
+
+	// Context The values of the context keys the actions declare.
+	Context *map[string]string `json:"context,omitempty"`
+
+	// Draft A guardrail or a permit that is not saved.
+	Draft    *IamPermissionTestDraft `json:"draft,omitempty"`
+	Resource IamPolicyEntity         `json:"resource"`
+	Subject  IamPolicyEntity         `json:"subject"`
+}
+
+// IamPermissionTestAnswer defines model for IamPermissionTestAnswer.
+type IamPermissionTestAnswer struct {
+	Action string `json:"action"`
+
+	// Applied With the draft in force; absent without a draft.
+	Applied *IamPolicyTrialDecision `json:"applied,omitempty"`
+
+	// ForOwner For a bot a user owns, what is decided where the bot acts for that user, present where it differs.
+	ForOwner *IamPermissionTestOwner `json:"forOwner,omitempty"`
+
+	// Needs Context keys the action declares and the request left out. With any, there is no decision.
+	Needs []string `json:"needs"`
+
+	// Now `unknown` is a decision that met a condition it had no value for; it is not a denial.
+	Now *IamPolicyTrialDecision `json:"now,omitempty"`
+
+	// Policies The policies `now` rests on: none where it is a denial no policy made. Absent for a caller who does not hold `iam:policy.read`.
+	Policies *[]IamPermissionTestPolicy `json:"policies,omitempty"`
+}
+
+// IamPermissionTestDraft A guardrail or a permit that is not saved.
+type IamPermissionTestDraft struct {
+	Kind IamPolicyKind `json:"kind"`
+
+	// Policy The policy whose default version the text would replace. Absent, the text is added as a new policy.
+	Policy *string `json:"policy,omitempty"`
+	Text   string  `json:"text"`
+}
+
+// IamPermissionTestOwner defines model for IamPermissionTestOwner.
+type IamPermissionTestOwner struct {
+	// Applied `unknown` is a decision that met a condition it had no value for; it is not a denial.
+	Applied *IamPolicyTrialDecision `json:"applied,omitempty"`
+
+	// Now `unknown` is a decision that met a condition it had no value for; it is not a denial.
+	Now IamPolicyTrialDecision `json:"now"`
+}
+
+// IamPermissionTestPolicy defines model for IamPermissionTestPolicy.
+type IamPermissionTestPolicy struct {
+	// Id The policy's identifier, or the file name of a system policy.
+	Id string `json:"id"`
+
+	// Name Absent on a system policy.
+	Name *string `json:"name,omitempty"`
+}
+
+// IamPermissionTestResult defines model for IamPermissionTestResult.
+type IamPermissionTestResult struct {
+	// Problems What a save would refuse the draft for. With any, there are no results.
+	Problems []IamPolicyProblem `json:"problems"`
+
+	// Results One for each action, in the order asked.
+	Results []IamPermissionTestAnswer `json:"results"`
+}
+
 // IamPolicy defines model for IamPolicy.
 type IamPolicy struct {
-	DefaultVersion int32         `json:"defaultVersion"`
-	Id             string        `json:"id"`
-	Kind           IamPolicyKind `json:"kind"`
+	// Body What the default version says. `listIamPolicies` answers it.
+	Body           *IamPolicyBody `json:"body,omitempty"`
+	DefaultVersion int32          `json:"defaultVersion"`
+	Id             string         `json:"id"`
+	Kind           IamPolicyKind  `json:"kind"`
 
-	// ManagedBy What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. For display only: it changes nothing about what the policy decides or who may change or delete it.
+	// ManagedBy What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder, `members` the role of a member, a group or a project or a team's grant, `bots` a bot's role or the owner role on a bot, and `clusters` a permit an installed connector was given. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. It changes nothing about what the policy decides. A policy that carries it is refused a rename and a deactivation.
 	ManagedBy *string `json:"managedBy,omitempty"`
 	Name      string  `json:"name"`
 
 	// Status A policy's lifecycle state. Only an `active` policy contributes its default version to decisions.
 	Status PolicyStatus `json:"status"`
+
+	// UpdatedAt When the policy was last changed. `listIamPolicies` answers it.
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+
+	// UpdatedBy The GRN of who wrote the default version, empty where the service wrote it with no writer. `listIamPolicies` answers it.
+	UpdatedBy *string `json:"updatedBy,omitempty"`
 }
 
 // IamPolicyBody What one version says: `text` for a guardrail (one Cedar `forbid`) or a permit (one Cedar `permit`), `roleLink` for a role link. The service validates the Cedar text; the platform refuses only the role links it derives from a membership.
@@ -8613,6 +8691,11 @@ type IamPolicyProblem struct {
 
 	// Message The words a save refuses with.
 	Message string `json:"message"`
+}
+
+// IamPolicyRename defines model for IamPolicyRename.
+type IamPolicyRename struct {
+	Name string `json:"name"`
 }
 
 // IamPolicyTarget One item of who or of where: `entity` alone is that one, `within` alone is all that are in it, `kind` alone is all of that type, and `kind` with `within` is all of that type in it. No other combination is one.
@@ -10061,6 +10144,9 @@ type Organization struct {
 	// Grn Example: grn:garam/iam/org/acme
 	Grn  string `json:"grn"`
 	Name string `json:"name"`
+
+	// Role The caller's own role in the organization. `listOrgs` answers it.
+	Role *Role `json:"role,omitempty"`
 }
 
 // OrganizationCreate defines model for OrganizationCreate.
@@ -10861,7 +10947,7 @@ type RegistrationGone struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// RegistrationState The registration ended. Absent where the caller is not told there is one.
@@ -11069,7 +11155,7 @@ type RemoteEnvelopeSend struct {
 	// Envelope One sealed envelope. garam reads its head and cannot open it.
 	Envelope RemoteEnvelope `json:"envelope"`
 
-	// Wake Asks for a push to the recipient. Read from a host for a phone, and passed over otherwise. The push says one fixed sentence.
+	// Wake Asks for a push to the recipient. Read from a host for a phone, and passed over otherwise. The push says one fixed sentence. A `kept` envelope sent with it is one `listRemoteWaiting` gives.
 	Wake *bool `json:"wake,omitempty"`
 }
 
@@ -11128,6 +11214,14 @@ type RemotePushTokenLanguage string
 // RemotePushTokenPlatform Which push service gave the token.
 type RemotePushTokenPlatform string
 
+// RemoteReader The token of a phone's notification extension.
+type RemoteReader struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Token Presented as `Authorization: Bearer` to `listRemoteWaiting`. It starts with `grm_reader_` and is opaque after that.
+	Token string `json:"token"`
+}
+
 // RemoteReady All that waited was sent.
 type RemoteReady struct {
 	// Kept For each sender, its last `kept` number to this device.
@@ -11164,6 +11258,11 @@ type RemoteState struct {
 // RemoteTaken The envelopes a device took.
 type RemoteTaken struct {
 	Envelopes []RemoteEnvelopeName `json:"envelopes"`
+}
+
+// RemoteWaiting defines model for RemoteWaiting.
+type RemoteWaiting struct {
+	Envelopes []RemoteEnvelope `json:"envelopes"`
 }
 
 // ReportConnector defines model for ReportConnector.
@@ -12401,6 +12500,9 @@ type ListAuditRecordsParams struct {
 
 	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+
+	// Policy The identifier of the policy whose writes to read.
+	Policy *string `form:"policy,omitempty" json:"policy,omitempty"`
 }
 
 // ListBotsParams defines parameters for ListBots.
@@ -13438,8 +13540,14 @@ type CreateIamPolicyJSONRequestBody = IamPolicyCreate
 // CheckIamPolicyJSONRequestBody defines body for CheckIamPolicy for application/json ContentType.
 type CheckIamPolicyJSONRequestBody = IamPolicyCheck
 
+// TestPermissionsJSONRequestBody defines body for TestPermissions for application/json ContentType.
+type TestPermissionsJSONRequestBody = IamPermissionTest
+
 // TryIamPolicyJSONRequestBody defines body for TryIamPolicy for application/json ContentType.
 type TryIamPolicyJSONRequestBody = IamPolicyTrial
+
+// RenameIamPolicyJSONRequestBody defines body for RenameIamPolicy for application/json ContentType.
+type RenameIamPolicyJSONRequestBody = IamPolicyRename
 
 // RollbackIamPolicyJSONRequestBody defines body for RollbackIamPolicy for application/json ContentType.
 type RollbackIamPolicyJSONRequestBody = PolicyRollback
@@ -15018,6 +15126,13 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/me/remote/devices/{device}/push-token (the `PutMyRemotePushToken` operationId).
 	PutMyRemotePushToken(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body PutMyRemotePushTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// OpenMyRemoteReader Give a phone's notification extension a token of its own.
+	//
+	// From the session that claimed the phone alone, else 403 `remote.other_device`. A device that is no phone is refused with 400 `remote.reader`. The token opens `listRemoteWaiting` and no other route. One stands for a device, and this one ends the one before. garam keeps its hash. It ends after 30 days, as the phone is removed, as its session ends and as the account is closed. An app asks for a new one as it opens, where the one it has is a day old.
+	//
+	// Corresponds with POST /v1/me/remote/devices/{device}/reader-token (the `OpenMyRemoteReader` operationId).
+	OpenMyRemoteReader(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ClaimMyRemoteDeviceWithBody Say with a signature that the caller's session is this device.
 	//
 	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
@@ -15492,7 +15607,7 @@ type ClientInterface interface {
 
 	// ListAuditRecords Read an organization's audit records, newest first.
 	//
-	// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered.
+	// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered. With `policy`, only the writes of that policy are read.
 	//
 	// Corresponds with GET /v1/orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 	ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17478,6 +17593,24 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
 	CheckIamPolicy(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// TestPermissionsWithBody Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+	//
+	// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+	TestPermissionsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestPermissions Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+	//
+	// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+	TestPermissions(ctx context.Context, org Org, body TestPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// TryIamPolicyWithBody Try a guardrail or a permit without saving it, against one question.
 	//
 	// Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
@@ -17508,12 +17641,37 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/iam-policies/{iamPolicy} (the `GetIamPolicy` operationId).
 	GetIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RenameIamPolicyWithBody Rename a role link, guardrail or permit.
+	//
+	// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+	RenameIamPolicyWithBody(ctx context.Context, org Org, iamPolicyId IamPolicyId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameIamPolicy Rename a role link, guardrail or permit.
+	//
+	// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+	RenameIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, body RenameIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ActivateIamPolicy Activate a role link, guardrail or permit.
 	//
 	// An active policy contributes its default version to decisions.
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/activate (the `ActivateIamPolicy` operationId).
 	ActivateIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeactivateIamPolicy Stop using a role link, guardrail or permit.
+	//
+	// Relayed to the policy service as the caller. The policy is a draft again and decides nothing until it is activated; its versions stay. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. It is recorded in the organization's audit.
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate (the `DeactivateIamPolicy` operationId).
+	DeactivateIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RollbackIamPolicyWithBody Point a role link, guardrail or permit at a stored version.
 	//
@@ -19851,6 +20009,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/remote/leavings (the `LeaveRemote` operationId).
 	LeaveRemote(ctx context.Context, body LeaveRemoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRemoteWaiting Read what a phone was woken for.
+	//
+	// For a phone's notification extension, with the token of `openMyRemoteReader` and nothing else: a session is 401 here, and so is a token that ended. The token says which device reads. A request with `Origin` or a `Sec-Fetch-` header is 403. Given are the `kept` envelopes that wait for the device and whose sender asked for it to be woken (`wake`), newest first: at most 5, and as many as together have at most 262,144 characters of `head`, `signature` and `ciphertext`. Reading changes nothing. Nothing is taken, the device does not count as connected, and the extension keeps what it has already shown. A token reads 30 times a minute, past which the answer is 429 with `Retry-After`.
+	//
+	// Corresponds with GET /v1/remote/waiting (the `ListRemoteWaiting` operationId).
+	ListRemoteWaiting(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UploadOrderFileWithBody Upload a document to attach to an order. Requires a signed-in person.
 	//
@@ -22293,6 +22458,23 @@ func (c *Client) PutMyRemotePushToken(ctx context.Context, remoteDeviceIdPath Re
 	return c.Client.Do(req)
 }
 
+// OpenMyRemoteReader Give a phone's notification extension a token of its own.
+//
+// From the session that claimed the phone alone, else 403 `remote.other_device`. A device that is no phone is refused with 400 `remote.reader`. The token opens `listRemoteWaiting` and no other route. One stands for a device, and this one ends the one before. garam keeps its hash. It ends after 30 days, as the phone is removed, as its session ends and as the account is closed. An app asks for a new one as it opens, where the one it has is a day old.
+//
+// Corresponds with POST /v1/me/remote/devices/{device}/reader-token (the `OpenMyRemoteReader` operationId).
+func (c *Client) OpenMyRemoteReader(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOpenMyRemoteReaderRequest(c.Server, remoteDeviceIdPath)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ClaimMyRemoteDeviceWithBody Say with a signature that the caller's session is this device.
 //
 // Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
@@ -23267,7 +23449,7 @@ func (c *Client) DeleteAppKey(ctx context.Context, org Org, appSlug AppSlug, kid
 
 // ListAuditRecords Read an organization's audit records, newest first.
 //
-// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered.
+// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered. With `policy`, only the writes of that policy are read.
 //
 // Corresponds with GET /v1/orgs/{org}/audit-records (the `ListAuditRecords` operationId).
 func (c *Client) ListAuditRecords(ctx context.Context, org Org, params *ListAuditRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -27481,6 +27663,44 @@ func (c *Client) CheckIamPolicy(ctx context.Context, org Org, body CheckIamPolic
 	return c.Client.Do(req)
 }
 
+// TestPermissionsWithBody Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+//
+// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+func (c *Client) TestPermissionsWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestPermissionsRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestPermissions Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+//
+// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+func (c *Client) TestPermissions(ctx context.Context, org Org, body TestPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestPermissionsRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // TryIamPolicyWithBody Try a guardrail or a permit without saving it, against one question.
 //
 // Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
@@ -27551,6 +27771,44 @@ func (c *Client) GetIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolic
 	return c.Client.Do(req)
 }
 
+// RenameIamPolicyWithBody Rename a role link, guardrail or permit.
+//
+// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+func (c *Client) RenameIamPolicyWithBody(ctx context.Context, org Org, iamPolicyId IamPolicyId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameIamPolicyRequestWithBody(c.Server, org, iamPolicyId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenameIamPolicy Rename a role link, guardrail or permit.
+//
+// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+func (c *Client) RenameIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, body RenameIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameIamPolicyRequest(c.Server, org, iamPolicyId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ActivateIamPolicy Activate a role link, guardrail or permit.
 //
 // An active policy contributes its default version to decisions.
@@ -27558,6 +27816,23 @@ func (c *Client) GetIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolic
 // Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/activate (the `ActivateIamPolicy` operationId).
 func (c *Client) ActivateIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewActivateIamPolicyRequest(c.Server, org, iamPolicyId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeactivateIamPolicy Stop using a role link, guardrail or permit.
+//
+// Relayed to the policy service as the caller. The policy is a draft again and decides nothing until it is activated; its versions stay. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. It is recorded in the organization's audit.
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate (the `DeactivateIamPolicy` operationId).
+func (c *Client) DeactivateIamPolicy(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeactivateIamPolicyRequest(c.Server, org, iamPolicyId)
 	if err != nil {
 		return nil, err
 	}
@@ -32532,6 +32807,23 @@ func (c *Client) LeaveRemote(ctx context.Context, body LeaveRemoteJSONRequestBod
 	return c.Client.Do(req)
 }
 
+// ListRemoteWaiting Read what a phone was woken for.
+//
+// For a phone's notification extension, with the token of `openMyRemoteReader` and nothing else: a session is 401 here, and so is a token that ended. The token says which device reads. A request with `Origin` or a `Sec-Fetch-` header is 403. Given are the `kept` envelopes that wait for the device and whose sender asked for it to be woken (`wake`), newest first: at most 5, and as many as together have at most 262,144 characters of `head`, `signature` and `ciphertext`. Reading changes nothing. Nothing is taken, the device does not count as connected, and the extension keeps what it has already shown. A token reads 30 times a minute, past which the answer is 429 with `Retry-After`.
+//
+// Corresponds with GET /v1/remote/waiting (the `ListRemoteWaiting` operationId).
+func (c *Client) ListRemoteWaiting(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRemoteWaitingRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // UploadOrderFileWithBody Upload a document to attach to an order. Requires a signed-in person.
 //
 // The body is the file's bytes, at most 8 MiB (413 above it); its media type is read from the name's extension, which is one of a document, a sheet, a slide deck, text, data, an image or an archive (415 for any other). The file waits as the person's until an order is placed with its identifier, and is removed after an hour if none is. A person has at most 10 waiting files.
@@ -36876,6 +37168,40 @@ func NewPutMyRemotePushTokenRequestWithBody(server string, remoteDeviceIdPath Re
 	return req, nil
 }
 
+// NewOpenMyRemoteReaderRequest constructs an http.Request for the OpenMyRemoteReader method
+func NewOpenMyRemoteReaderRequest(server string, remoteDeviceIdPath RemoteDeviceIdPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "device", remoteDeviceIdPath, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/remote/devices/" + pathParam0 + "/reader-token"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewClaimMyRemoteDeviceRequest calls the generic ClaimMyRemoteDevice builder with application/json body
 func NewClaimMyRemoteDeviceRequest(server string, remoteDeviceIdPath RemoteDeviceIdPath, body ClaimMyRemoteDeviceJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -38563,6 +38889,18 @@ func NewListAuditRecordsRequest(server string, org Org, params *ListAuditRecords
 		if params.PageToken != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Policy != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "policy", *params.Policy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -47481,6 +47819,53 @@ func NewCheckIamPolicyRequestWithBody(server string, org Org, contentType string
 	return req, nil
 }
 
+// NewTestPermissionsRequest calls the generic TestPermissions builder with application/json body
+func NewTestPermissionsRequest(server string, org Org, body TestPermissionsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTestPermissionsRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewTestPermissionsRequestWithBody constructs an http.Request for the TestPermissions method, with any body, and a specified content type
+func NewTestPermissionsRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/iam-policies/test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewTryIamPolicyRequest calls the generic TryIamPolicy builder with application/json body
 func NewTryIamPolicyRequest(server string, org Org, body TryIamPolicyJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -47610,6 +47995,60 @@ func NewGetIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId) (*h
 	return req, nil
 }
 
+// NewRenameIamPolicyRequest calls the generic RenameIamPolicy builder with application/json body
+func NewRenameIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId, body RenameIamPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRenameIamPolicyRequestWithBody(server, org, iamPolicyId, "application/json", bodyReader)
+}
+
+// NewRenameIamPolicyRequestWithBody constructs an http.Request for the RenameIamPolicy method, with any body, and a specified content type
+func NewRenameIamPolicyRequestWithBody(server string, org Org, iamPolicyId IamPolicyId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "iamPolicy", iamPolicyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/iam-policies/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewActivateIamPolicyRequest constructs an http.Request for the ActivateIamPolicy method
 func NewActivateIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId) (*http.Request, error) {
 	var err error
@@ -47634,6 +48073,47 @@ func NewActivateIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId
 	}
 
 	operationPath := "/v1/orgs/" + pathParam0 + "/iam-policies/" + pathParam1 + "/activate"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeactivateIamPolicyRequest constructs an http.Request for the DeactivateIamPolicy method
+func NewDeactivateIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "iamPolicy", iamPolicyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/iam-policies/" + pathParam1 + "/deactivate"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -57280,6 +57760,33 @@ func NewLeaveRemoteRequestWithBody(server string, contentType string, body io.Re
 	return req, nil
 }
 
+// NewListRemoteWaitingRequest constructs an http.Request for the ListRemoteWaiting method
+func NewListRemoteWaitingRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/remote/waiting"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewUploadOrderFileRequestWithBody constructs an http.Request for the UploadOrderFile method, with any body, and a specified content type
 func NewUploadOrderFileRequestWithBody(server string, params *UploadOrderFileParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
@@ -59044,6 +59551,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/me/remote/devices/{device}/push-token (the `PutMyRemotePushToken` operationId).
 	PutMyRemotePushTokenWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, body PutMyRemotePushTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyRemotePushTokenResponse, error)
 
+	// OpenMyRemoteReaderWithResponse Give a phone's notification extension a token of its own.
+	//
+	// From the session that claimed the phone alone, else 403 `remote.other_device`. A device that is no phone is refused with 400 `remote.reader`. The token opens `listRemoteWaiting` and no other route. One stands for a device, and this one ends the one before. garam keeps its hash. It ends after 30 days, as the phone is removed, as its session ends and as the account is closed. An app asks for a new one as it opens, where the one it has is a day old.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/remote/devices/{device}/reader-token (the `OpenMyRemoteReader` operationId).
+	OpenMyRemoteReaderWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, reqEditors ...RequestEditorFn) (*OpenMyRemoteReaderResponse, error)
+
 	// ClaimMyRemoteDeviceWithBodyWithResponse Say with a signature that the caller's session is this device.
 	//
 	// Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
@@ -59562,7 +60078,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListAuditRecordsWithResponse Read an organization's audit records, newest first.
 	//
-	// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered.
+	// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered. With `policy`, only the writes of that policy are read.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -61762,6 +62278,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
 	CheckIamPolicyWithResponse(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckIamPolicyResponse, error)
 
+	// TestPermissionsWithBodyWithResponse Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+	//
+	// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+	TestPermissionsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestPermissionsResponse, error)
+
+	// TestPermissionsWithResponse Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+	//
+	// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+	TestPermissionsWithResponse(ctx context.Context, org Org, body TestPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*TestPermissionsResponse, error)
+
 	// TryIamPolicyWithBodyWithResponse Try a guardrail or a permit without saving it, against one question.
 	//
 	// Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
@@ -61796,6 +62330,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/iam-policies/{iamPolicy} (the `GetIamPolicy` operationId).
 	GetIamPolicyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*GetIamPolicyResponse, error)
 
+	// RenameIamPolicyWithBodyWithResponse Rename a role link, guardrail or permit.
+	//
+	// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+	RenameIamPolicyWithBodyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameIamPolicyResponse, error)
+
+	// RenameIamPolicyWithResponse Rename a role link, guardrail or permit.
+	//
+	// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+	RenameIamPolicyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, body RenameIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameIamPolicyResponse, error)
+
 	// ActivateIamPolicyWithResponse Activate a role link, guardrail or permit.
 	//
 	// An active policy contributes its default version to decisions.
@@ -61804,6 +62356,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/activate (the `ActivateIamPolicy` operationId).
 	ActivateIamPolicyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*ActivateIamPolicyResponse, error)
+
+	// DeactivateIamPolicyWithResponse Stop using a role link, guardrail or permit.
+	//
+	// Relayed to the policy service as the caller. The policy is a draft again and decides nothing until it is activated; its versions stay. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. It is recorded in the organization's audit.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate (the `DeactivateIamPolicy` operationId).
+	DeactivateIamPolicyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*DeactivateIamPolicyResponse, error)
 
 	// RollbackIamPolicyWithBodyWithResponse Point a role link, guardrail or permit at a stored version.
 	//
@@ -64343,6 +64904,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/remote/leavings (the `LeaveRemote` operationId).
 	LeaveRemoteWithResponse(ctx context.Context, body LeaveRemoteJSONRequestBody, reqEditors ...RequestEditorFn) (*LeaveRemoteResponse, error)
+
+	// ListRemoteWaitingWithResponse Read what a phone was woken for.
+	//
+	// For a phone's notification extension, with the token of `openMyRemoteReader` and nothing else: a session is 401 here, and so is a token that ended. The token says which device reads. A request with `Origin` or a `Sec-Fetch-` header is 403. Given are the `kept` envelopes that wait for the device and whose sender asked for it to be woken (`wake`), newest first: at most 5, and as many as together have at most 262,144 characters of `head`, `signature` and `ciphertext`. Reading changes nothing. Nothing is taken, the device does not count as connected, and the extension keeps what it has already shown. A token reads 30 times a minute, past which the answer is 429 with `Retry-After`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/remote/waiting (the `ListRemoteWaiting` operationId).
+	ListRemoteWaitingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListRemoteWaitingResponse, error)
 
 	// UploadOrderFileWithBodyWithResponse Upload a document to attach to an order. Requires a signed-in person.
 	//
@@ -70144,6 +70714,82 @@ func (r PutMyRemotePushTokenResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutMyRemotePushTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// OpenMyRemoteReaderResponse201Headers the declared response headers of an HTTP 201 response for OpenMyRemoteReader
+type OpenMyRemoteReaderResponse201Headers struct {
+	CacheControl *string
+}
+
+type OpenMyRemoteReaderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RemoteReader
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *OpenMyRemoteReaderResponse201Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r OpenMyRemoteReaderResponse) GetJSON201() *RemoteReader {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r OpenMyRemoteReaderResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r OpenMyRemoteReaderResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r OpenMyRemoteReaderResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r OpenMyRemoteReaderResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r OpenMyRemoteReaderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r OpenMyRemoteReaderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OpenMyRemoteReaderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r OpenMyRemoteReaderResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -85181,6 +85827,96 @@ func (r CheckIamPolicyResponse) ContentType() string {
 	return ""
 }
 
+type TestPermissionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IamPermissionTestResult
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// ApplicationproblemJSON504 the response for an HTTP 504 `application/problem+json` response
+	ApplicationproblemJSON504 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TestPermissionsResponse) GetJSON200() *IamPermissionTestResult {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetApplicationproblemJSON504 returns the response for an HTTP 504 `application/problem+json` response
+func (r TestPermissionsResponse) GetApplicationproblemJSON504() *Error {
+	return r.ApplicationproblemJSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r TestPermissionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TestPermissionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TestPermissionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TestPermissionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type TryIamPolicyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -85423,6 +86159,89 @@ func (r GetIamPolicyResponse) ContentType() string {
 	return ""
 }
 
+type RenameIamPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// ApplicationproblemJSON504 the response for an HTTP 504 `application/problem+json` response
+	ApplicationproblemJSON504 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetApplicationproblemJSON504 returns the response for an HTTP 504 `application/problem+json` response
+func (r RenameIamPolicyResponse) GetApplicationproblemJSON504() *Error {
+	return r.ApplicationproblemJSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r RenameIamPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RenameIamPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RenameIamPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RenameIamPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ActivateIamPolicyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -85493,6 +86312,82 @@ func (r ActivateIamPolicyResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ActivateIamPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeactivateIamPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// ApplicationproblemJSON504 the response for an HTTP 504 `application/problem+json` response
+	ApplicationproblemJSON504 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeactivateIamPolicyResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeactivateIamPolicyResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeactivateIamPolicyResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeactivateIamPolicyResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeactivateIamPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetApplicationproblemJSON504 returns the response for an HTTP 504 `application/problem+json` response
+func (r DeactivateIamPolicyResponse) GetApplicationproblemJSON504() *Error {
+	return r.ApplicationproblemJSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r DeactivateIamPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeactivateIamPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeactivateIamPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeactivateIamPolicyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -99106,6 +100001,75 @@ func (r LeaveRemoteResponse) ContentType() string {
 	return ""
 }
 
+// ListRemoteWaitingResponse200Headers the declared response headers of an HTTP 200 response for ListRemoteWaiting
+type ListRemoteWaitingResponse200Headers struct {
+	CacheControl *string
+}
+
+type ListRemoteWaitingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RemoteWaiting
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListRemoteWaitingResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRemoteWaitingResponse) GetJSON200() *RemoteWaiting {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListRemoteWaitingResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListRemoteWaitingResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ListRemoteWaitingResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRemoteWaitingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRemoteWaitingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRemoteWaitingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRemoteWaitingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type UploadOrderFileResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -101846,6 +102810,21 @@ func (c *ClientWithResponses) PutMyRemotePushTokenWithResponse(ctx context.Conte
 	return ParsePutMyRemotePushTokenResponse(rsp)
 }
 
+// OpenMyRemoteReaderWithResponse Give a phone's notification extension a token of its own.
+//
+// From the session that claimed the phone alone, else 403 `remote.other_device`. A device that is no phone is refused with 400 `remote.reader`. The token opens `listRemoteWaiting` and no other route. One stands for a device, and this one ends the one before. garam keeps its hash. It ends after 30 days, as the phone is removed, as its session ends and as the account is closed. An app asks for a new one as it opens, where the one it has is a day old.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/remote/devices/{device}/reader-token (the `OpenMyRemoteReader` operationId).
+func (c *ClientWithResponses) OpenMyRemoteReaderWithResponse(ctx context.Context, remoteDeviceIdPath RemoteDeviceIdPath, reqEditors ...RequestEditorFn) (*OpenMyRemoteReaderResponse, error) {
+	rsp, err := c.OpenMyRemoteReader(ctx, remoteDeviceIdPath, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOpenMyRemoteReaderResponse(rsp)
+}
+
 // ClaimMyRemoteDeviceWithBodyWithResponse Say with a signature that the caller's session is this device.
 //
 // Sent after each sign-in. The claim names the `session` that `getMyRemote` answers, and the device's identity key signs it. garam then takes and gives the device's envelopes at this session alone, and a session the device had before is no longer it. A claim that names another session, or whose signature does not hold, is 400 `remote.claim`. A session is one device: where it has claimed another one this answers 403 `remote.other_device`, and only a new sign-in is a device of its own. A browser's session that claims a device that is no browser gets the same answer.
@@ -102664,7 +103643,7 @@ func (c *ClientWithResponses) DeleteAppKeyWithResponse(ctx context.Context, org 
 
 // ListAuditRecordsWithResponse Read an organization's audit records, newest first.
 //
-// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered.
+// Relayed to the policy service as the caller, which decides, read current, whether the caller holds `iam:audit.read` on the organization (ADR-0148, ADR-0176). A caller it refuses is answered 403. The platform keeps none of the records. A page is read with the token the previous page answered. With `policy`, only the writes of that policy are read.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -106212,6 +107191,36 @@ func (c *ClientWithResponses) CheckIamPolicyWithResponse(ctx context.Context, or
 	return ParseCheckIamPolicyResponse(rsp)
 }
 
+// TestPermissionsWithBodyWithResponse Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+//
+// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+func (c *ClientWithResponses) TestPermissionsWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestPermissionsResponse, error) {
+	rsp, err := c.TestPermissionsWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestPermissionsResponse(rsp)
+}
+
+// TestPermissionsWithResponse Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+//
+// Relayed to the policy service as the caller. It decides each action by the stored policies, and, with a `draft`, also as if the draft were in force, and stores no policy. Without a draft a caller asks by the right that writing a guardrail asks, and with one by the right a save of its kind asks. The resource and the subject are held to what `tryIamPolicy` holds them to: anything else, whether or not it exists, is one 404. The policies behind a decision are told only to a caller who holds `iam:policy.read` on the organization. Every question answered is recorded in the organization's audit, and one that cannot be recorded answers 503. Each action counts as one against the same 60 a minute as a check.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/test (the `TestPermissions` operationId).
+func (c *ClientWithResponses) TestPermissionsWithResponse(ctx context.Context, org Org, body TestPermissionsJSONRequestBody, reqEditors ...RequestEditorFn) (*TestPermissionsResponse, error) {
+	rsp, err := c.TestPermissions(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestPermissionsResponse(rsp)
+}
+
 // TryIamPolicyWithBodyWithResponse Try a guardrail or a permit without saving it, against one question.
 //
 // Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
@@ -106270,6 +107279,36 @@ func (c *ClientWithResponses) GetIamPolicyWithResponse(ctx context.Context, org 
 	return ParseGetIamPolicyResponse(rsp)
 }
 
+// RenameIamPolicyWithBodyWithResponse Rename a role link, guardrail or permit.
+//
+// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+func (c *ClientWithResponses) RenameIamPolicyWithBodyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameIamPolicyResponse, error) {
+	rsp, err := c.RenameIamPolicyWithBody(ctx, org, iamPolicyId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameIamPolicyResponse(rsp)
+}
+
+// RenameIamPolicyWithResponse Rename a role link, guardrail or permit.
+//
+// Relayed to the policy service as the caller. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. The rename is recorded in the organization's audit.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/iam-policies/{iamPolicy} (the `RenameIamPolicy` operationId).
+func (c *ClientWithResponses) RenameIamPolicyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, body RenameIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameIamPolicyResponse, error) {
+	rsp, err := c.RenameIamPolicy(ctx, org, iamPolicyId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameIamPolicyResponse(rsp)
+}
+
 // ActivateIamPolicyWithResponse Activate a role link, guardrail or permit.
 //
 // An active policy contributes its default version to decisions.
@@ -106283,6 +107322,21 @@ func (c *ClientWithResponses) ActivateIamPolicyWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseActivateIamPolicyResponse(rsp)
+}
+
+// DeactivateIamPolicyWithResponse Stop using a role link, guardrail or permit.
+//
+// Relayed to the policy service as the caller. The policy is a draft again and decides nothing until it is activated; its versions stay. The service refuses a writer who may not update this kind of policy. A policy the platform wrote (`managedBy`) is refused with 409. It is recorded in the organization's audit.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate (the `DeactivateIamPolicy` operationId).
+func (c *ClientWithResponses) DeactivateIamPolicyWithResponse(ctx context.Context, org Org, iamPolicyId IamPolicyId, reqEditors ...RequestEditorFn) (*DeactivateIamPolicyResponse, error) {
+	rsp, err := c.DeactivateIamPolicy(ctx, org, iamPolicyId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeactivateIamPolicyResponse(rsp)
 }
 
 // RollbackIamPolicyWithBodyWithResponse Point a role link, guardrail or permit at a stored version.
@@ -110402,6 +111456,21 @@ func (c *ClientWithResponses) LeaveRemoteWithResponse(ctx context.Context, body 
 		return nil, err
 	}
 	return ParseLeaveRemoteResponse(rsp)
+}
+
+// ListRemoteWaitingWithResponse Read what a phone was woken for.
+//
+// For a phone's notification extension, with the token of `openMyRemoteReader` and nothing else: a session is 401 here, and so is a token that ended. The token says which device reads. A request with `Origin` or a `Sec-Fetch-` header is 403. Given are the `kept` envelopes that wait for the device and whose sender asked for it to be woken (`wake`), newest first: at most 5, and as many as together have at most 262,144 characters of `head`, `signature` and `ciphertext`. Reading changes nothing. Nothing is taken, the device does not count as connected, and the extension keeps what it has already shown. A token reads 30 times a minute, past which the answer is 429 with `Retry-After`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/remote/waiting (the `ListRemoteWaiting` operationId).
+func (c *ClientWithResponses) ListRemoteWaitingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListRemoteWaitingResponse, error) {
+	rsp, err := c.ListRemoteWaiting(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRemoteWaitingResponse(rsp)
 }
 
 // UploadOrderFileWithBodyWithResponse Upload a document to attach to an order. Requires a signed-in person.
@@ -115178,6 +116247,73 @@ func ParsePutMyRemotePushTokenResponse(rsp *http.Response) (*PutMyRemotePushToke
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseOpenMyRemoteReaderResponse parses an HTTP response from a OpenMyRemoteReaderWithResponse call
+func ParseOpenMyRemoteReaderResponse(rsp *http.Response) (*OpenMyRemoteReaderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OpenMyRemoteReaderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RemoteReader
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers OpenMyRemoteReaderResponse201Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers201 = &headers
 	}
 
 	return response, nil
@@ -127286,6 +128422,81 @@ func ParseCheckIamPolicyResponse(rsp *http.Response) (*CheckIamPolicyResponse, e
 	return response, nil
 }
 
+// ParseTestPermissionsResponse parses an HTTP response from a TestPermissionsWithResponse call
+func ParseTestPermissionsResponse(rsp *http.Response) (*TestPermissionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TestPermissionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IamPermissionTestResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseTryIamPolicyResponse parses an HTTP response from a TryIamPolicyWithResponse call
 func ParseTryIamPolicyResponse(rsp *http.Response) (*TryIamPolicyResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -127486,6 +128697,77 @@ func ParseGetIamPolicyResponse(rsp *http.Response) (*GetIamPolicyResponse, error
 	return response, nil
 }
 
+// ParseRenameIamPolicyResponse parses an HTTP response from a RenameIamPolicyWithResponse call
+func ParseRenameIamPolicyResponse(rsp *http.Response) (*RenameIamPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RenameIamPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseActivateIamPolicyResponse parses an HTTP response from a ActivateIamPolicyWithResponse call
 func ParseActivateIamPolicyResponse(rsp *http.Response) (*ActivateIamPolicyResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -127495,6 +128777,70 @@ func ParseActivateIamPolicyResponse(rsp *http.Response) (*ActivateIamPolicyRespo
 	}
 
 	response := &ActivateIamPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeactivateIamPolicyResponse parses an HTTP response from a DeactivateIamPolicyWithResponse call
+func ParseDeactivateIamPolicyResponse(rsp *http.Response) (*DeactivateIamPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeactivateIamPolicyResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -138659,6 +140005,66 @@ func ParseLeaveRemoteResponse(rsp *http.Response) (*LeaveRemoteResponse, error) 
 		}
 		response.ApplicationproblemJSON429 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseListRemoteWaitingResponse parses an HTTP response from a ListRemoteWaitingWithResponse call
+func ParseListRemoteWaitingResponse(rsp *http.Response) (*ListRemoteWaitingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRemoteWaitingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RemoteWaiting
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListRemoteWaitingResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

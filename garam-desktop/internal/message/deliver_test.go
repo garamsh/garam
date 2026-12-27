@@ -33,6 +33,8 @@ import (
 
 // hub is the app over the reference daemon, with the bot mira.
 type hub struct {
+	// later is how far the clock has been moved on.
+	later time.Duration
 	// applications are what the owner sent at a bot's ask.
 	applications registrar
 	api          *reference.Server
@@ -41,6 +43,10 @@ type hub struct {
 	// isolated says the PC's bots run isolated, which lets a letter
 	// between them go with no allow; false holds it for the owner.
 	isolated bool
+	// unwakeable are the bots that neither wake nor are woken.
+	unwakeable map[string]bool
+	// unsure has the daemon not say whether bots run isolated.
+	unsure bool
 	// lost drops the answer of that many gives, which the daemon took.
 	lost int
 	// cut fails every stop before it reaches the daemon, and lostStops
@@ -166,6 +172,9 @@ func (h *hub) Stop(ctx context.Context, bot, id string) error {
 	return err
 }
 
+// now is the clock, which a test may move on.
+func (h *hub) now() time.Time { return time.Now().Add(h.later) }
+
 // start opens the app over what an earlier start kept.
 func (h *hub) start(t *testing.T) {
 	t.Helper()
@@ -178,13 +187,20 @@ func (h *hub) start(t *testing.T) {
 	kept := sqlite.New(db)
 	h.kept = kept
 	h.participants = participants
-	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, time.Now,
-		permission.WithIsolation(func(context.Context, string) bool { return h.isolated }))
-	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, time.Now, message.WithRegistrar(&h.applications),
+	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, h.now,
+		permission.WithIsolation(func(context.Context, string) (bool, bool) { return h.isolated, !h.unsure }))
+	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
 		message.WithHeld(func(_ context.Context, chain, bot string) (bool, error) {
 			return h.holds == chain+" for "+bot, h.holdsUnknown
 		}),
-		message.WithEngines(h), message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }))
+		message.WithEngines(h),
+		message.WithWaking(func(_ context.Context, bot string) (bool, error) {
+			if h.unsure {
+				return false, message.ErrUnreachable
+			}
+			return h.isolated && !h.unwakeable[bot], nil
+		}),
+		message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }))
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)
 	if len(all) == 1 {

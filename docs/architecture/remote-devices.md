@@ -54,6 +54,9 @@ phone app itself is built is [mobile-app.md](./mobile-app.md).
 - **A push says nothing of what was said.** The phone opens the words
   itself, once its owner turned that on. It is answered from the
   notification after unlocking, but for a message a bot wants to send.
+  An iPhone's notification extension reads with a token that gives the
+  sealed envelopes it was woken for and nothing else, since it has a few
+  seconds and never spends the session's refresh token.
 - **The phone's app lock is on from the first start.** A phone without a
   screen lock cannot be approved.
 - **A browser is a device of a weaker kind.** A phone or a PC approves

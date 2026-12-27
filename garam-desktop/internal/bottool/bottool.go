@@ -78,6 +78,17 @@ type Messages interface {
 	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
 	RecordToolUse(ctx context.Context, bot, task, tool string) error
 	NameWork(ctx context.Context, bot, task, name string, done, total *int) error
+	MarkTurn(ctx context.Context, bot, task string, marks message.Marks) error
+	TurnMarked(ctx context.Context, bot, task string) (message.Marks, error)
+	MarkItems(ctx context.Context, items []string, marks message.Marks) error
+	ItemsMarked(ctx context.Context, items []string) (message.Marks, error)
+	// Origin, Happened and Seen are message.Service's: what a bot writes
+	// in a task, which may wake whom it goes to.
+	Origin(ctx context.Context, bot, task string) (message.Origin, error)
+	Happened(ctx context.Context, from, to, page string, o message.Origin) error
+	Seen(ctx context.Context, bot, page string, upTo int64) error
+	Changes(ctx context.Context) (int64, error)
+	Woken(ctx context.Context, bot, task string) (bool, error)
 }
 
 // Participants is who a bot can address. participant.Service is it.
@@ -100,6 +111,7 @@ type Documents interface {
 	Undo(ctx context.Context, editor, id string, number int) (document.Document, error)
 	Suggest(ctx context.Context, author string, s document.NewSuggestion) (document.Suggestion, error)
 	Suggestions(ctx context.Context, id string) ([]document.Suggestion, error)
+	Suggestion(ctx context.Context, id string) (document.Suggestion, error)
 	DecideSuggestion(ctx context.Context, decider, id string, accept bool) (document.Suggestion, error)
 	WriteCopy(ctx context.Context, author string, c document.NewCopy) (document.Copy, error)
 	Copies(ctx context.Context, id string) ([]document.Copy, error)

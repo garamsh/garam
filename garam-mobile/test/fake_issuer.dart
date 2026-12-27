@@ -1,0 +1,226 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:garam_mobile/auth/device_key.dart';
+import 'package:garam_mobile/auth/identity_port.dart';
+import 'package:garam_mobile/auth/session_port.dart';
+import 'package:garam_mobile/auth/token_vault.dart';
+
+/// A key that signs nothing real: a DER signature of r = 1 and s = 2.
+class FakeKey implements DeviceKey {
+  bool deleted = false;
+
+  @override
+  Future<Uint8List> publicPoint() async =>
+      Uint8List.fromList([4, ...List.filled(32, 1), ...List.filled(32, 2)]);
+
+  @override
+  Future<Uint8List> sign(Uint8List message) async =>
+      Uint8List.fromList([0x30, 6, 2, 1, 1, 2, 1, 2]);
+
+  @override
+  Future<void> delete() async => deleted = true;
+}
+
+/// The providers' own sign-ins: [given] is what the person comes back
+/// with, null where they gave up.
+class FakeIdentity implements IdentityProviders {
+  IdCredential? given = const IdCredential('id-token', name: '샘');
+  Set<SignInWith> supported = {...SignInWith.values};
+  bool fails = false;
+  final nonces = <String>[];
+
+  @override
+  bool supports(SignInWith way) => supported.contains(way);
+
+  @override
+  Future<IdCredential?> ask(SignInWith way, {required String nonce}) async {
+    nonces.add(nonce);
+    if (fails) throw const FormatException('no');
+    return given;
+  }
+}
+
+class MemoryVault implements TokenVault {
+  Tokens? kept;
+
+  /// How many reads and writes fail before one works.
+  int unread = 0;
+  int unwritten = 0;
+  Object readFault = Exception('locked');
+  bool knownFails = false;
+
+  @override
+  Future<Tokens?> read() async {
+    if (unread-- > 0) throw readFault;
+    return kept;
+  }
+
+  @override
+  Future<void> write(Tokens tokens) async {
+    if (unwritten-- > 0) throw Exception('broken');
+    kept = tokens;
+  }
+
+  @override
+  Future<void> reset() async {
+    kept = null;
+    known = null;
+  }
+
+  @override
+  Future<void> clear() async => kept = null;
+
+  String? known;
+
+  @override
+  Future<String?> readKnown() async => known;
+
+  @override
+  Future<void> writeKnown(String known) async {
+    if (knownFails) throw Exception('broken');
+    this.known = known;
+  }
+}
+
+/// What one request to the fake issuer said.
+class Received {
+  Received(this.path, this.headers, this.body);
+
+  final String path;
+  final HttpHeaders headers;
+  final String body;
+
+  Map<String, String> get form => Uri.splitQueryString(body);
+  Map<String, Object?> get json => jsonDecode(body) as Map<String, Object?>;
+
+  Map<String, Object?> get proof {
+    final claims = headers.value('DPoP')!.split('.')[1];
+    return jsonDecode(
+      utf8.decode(base64Url.decode(base64Url.normalize(claims))),
+    ) as Map<String, Object?>;
+  }
+}
+
+/// garam's sign-in, token and logout endpoints on this machine.
+class FakeIssuer {
+  FakeIssuer._(this._server);
+
+  final HttpServer _server;
+  final received = <Received>[];
+
+  /// The nonce every proof has to name.
+  String nonce = 'first';
+
+  /// The refusal the next token requests get, or null to answer tokens.
+  String? refusal;
+  int _issued = 0;
+
+  /// The paths that get no answer until [release] is completed.
+  final held = <String>{};
+  final release = Completer<void>();
+
+  /// Set, a proof made more than a minute from it is refused, and every
+  /// answer is dated by it.
+  DateTime? clock;
+
+  String get origin => 'http://127.0.0.1:${_server.port}';
+
+  static Future<FakeIssuer> start() async {
+    final issuer = FakeIssuer._(
+      await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+    );
+    issuer._server.listen(issuer._answer);
+    return issuer;
+  }
+
+  Future<void> stop() => _server.close(force: true);
+
+  Future<void> _answer(HttpRequest request) async {
+    final body = await utf8.decodeStream(request);
+    final got = Received(request.uri.path, request.headers, body);
+    received.add(got);
+    final response = request.response;
+    if (held.contains(got.path)) await release.future;
+    if (clock case final time?) {
+      response.headers.date = time;
+      final made = got.headers.value('DPoP') == null
+          ? null
+          : got.proof['iat']! as int;
+      final at = time.millisecondsSinceEpoch ~/ 1000;
+      if (made != null && (made - at).abs() > 60) {
+        response.statusCode = HttpStatus.badRequest;
+        response.write(
+          jsonEncode({
+            'reason': 'invalid_dpop_proof',
+            'error': 'invalid_dpop_proof',
+          }),
+        );
+        await response.close();
+        return;
+      }
+    }
+    if (got.path == '/api/v1/auth/logout') {
+      response.statusCode = HttpStatus.noContent;
+    } else if (got.path == '/api/v1/auth/providers') {
+      response.write(jsonEncode(providers));
+    } else if (got.path == '/api/v1/auth/app/session') {
+      _appSession(got, response);
+    } else if (got.proof['nonce'] != nonce) {
+      response.headers.set('DPoP-Nonce', nonce);
+      response.statusCode = HttpStatus.badRequest;
+      response.write(jsonEncode({'error': 'use_dpop_nonce'}));
+    } else if (refusal != null) {
+      response.statusCode = HttpStatus.badRequest;
+      response.write(jsonEncode({'error': refusal}));
+    } else {
+      _issued++;
+      response.write(
+        jsonEncode({
+          'access_token': 'access-$_issued',
+          'refresh_token': 'refresh-$_issued',
+          'expires_in': 3600,
+        }),
+      );
+    }
+    await response.close();
+  }
+
+  /// What the providers' list answers.
+  Object providers = ['google', 'apple', 'email', 'later'];
+
+  /// Whether a provider's sign-in finds no account until the person
+  /// confirms their age.
+  bool unmade = false;
+
+  /// The status the app's sign-in refuses with, or null to answer tokens.
+  (int, String?)? refused;
+
+  void _appSession(Received got, HttpResponse response) {
+    void problem(int status, String? reason) {
+      response.statusCode = status;
+      response.write(jsonEncode({'status': status, 'reason': ?reason}));
+    }
+
+    if (got.proof['nonce'] != nonce) {
+      response.headers.set('DPoP-Nonce', nonce);
+      problem(HttpStatus.badRequest, 'use_dpop_nonce');
+    } else if (refused case (final status, final reason)?) {
+      problem(status, reason);
+    } else if (unmade && !got.body.contains('"ageConfirmed":true')) {
+      problem(HttpStatus.badRequest, 'age_unconfirmed');
+    } else {
+      response.write(
+        jsonEncode({
+          'access_token': 'access-app',
+          'refresh_token': 'refresh-app',
+          'token_type': 'Bearer',
+          'expires_in': 3600,
+          'known': 'known-1',
+        }),
+      );
+    }
+  }
+}

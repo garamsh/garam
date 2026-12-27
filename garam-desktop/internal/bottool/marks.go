@@ -1,0 +1,337 @@
+package bottool
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/google/uuid"
+
+	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// A turn that a hub tool gave outside content marks all it writes from
+// then on (ADR-0450 decision 13). What a tool gives is outside where it
+// comes from garam-server, or bears the mark. A tool marks the turn
+// before it answers with such content, and what a marked turn writes
+// before it is written, so that nothing is read unmarked or left so by
+// a call that was cut short; it fails where the mark cannot be kept.
+//
+// A list or a search of what is on this PC does not give a marked item:
+// it answers its ID with what was written withheld, and marks nothing.
+// Reading the one item gives it, and marks.
+
+// hidden stands where a list withholds a marked item's words.
+const hidden = "[Hidden: it came from outside. Open it by its ID to read it; " +
+	"in a turn garam started, ask your owner about it.]"
+
+// errWithheld is a read that a turn garam started is not answered
+// (ADR-0450 decision 14).
+var errWithheld = errorx.New(errorx.KindPermissionDenied,
+	"hidden: it came from outside, and a turn that garam started is not given it. Ask your owner about it.")
+
+// withheld says whether a list withholds what item says.
+func (s *service) withheld(ctx context.Context, item string) (bool, error) {
+	marks, err := s.messages.ItemsMarked(ctx, []string{item})
+	return marks.Outside(), err
+}
+
+// keyed answers the ID to make a new item under, one newID made and
+// marked as c's turn is, and empty where the turn bears no mark.
+func (s *service) keyed(ctx context.Context, c Call, newID func() string) (string, error) {
+	marks, err := s.messages.TurnMarked(ctx, c.Bot, c.Task)
+	if err != nil || marks == 0 {
+		return "", err
+	}
+	id := newID()
+	if err := s.messages.MarkItems(ctx, []string{id}, marks); err != nil {
+		return "", fmt.Errorf("mark what is to be written: %w", err)
+	}
+	return id, nil
+}
+
+// took answers a read of c's: it gives the turn the marks of items, and
+// MarkOutside where outside is set. A wake is not given outside content.
+func (s *service) took(ctx context.Context, c Call, outside bool, items ...string) error {
+	marks, err := s.marksOf(ctx, outside, items)
+	if err != nil {
+		return err
+	}
+	if marks.Outside() {
+		woken, err := s.messages.Woken(ctx, c.Bot, c.Task)
+		if err != nil {
+			return err
+		}
+		if woken {
+			return errWithheld
+		}
+	}
+	return s.mark(ctx, c, marks)
+}
+
+// echoed is took for what a write of c's was answered with.
+func (s *service) echoed(ctx context.Context, c Call, outside bool, items ...string) error {
+	marks, err := s.marksOf(ctx, outside, items)
+	if err != nil {
+		return err
+	}
+	return s.mark(ctx, c, marks)
+}
+
+func (s *service) marksOf(ctx context.Context, outside bool, items []string) (message.Marks, error) {
+	marks, err := s.messages.ItemsMarked(ctx, items)
+	if outside {
+		marks |= message.MarkOutside
+	}
+	return marks, err
+}
+
+func (s *service) mark(ctx context.Context, c Call, marks message.Marks) error {
+	if marks == 0 {
+		return nil
+	}
+	if err := s.messages.MarkTurn(ctx, c.Bot, c.Task, marks); err != nil {
+		return fmt.Errorf("mark the turn: %w", err)
+	}
+	return nil
+}
+
+// left gives items, which c's turn writes, the turn's marks.
+func (s *service) left(ctx context.Context, c Call, items ...string) error {
+	marks, err := s.messages.TurnMarked(ctx, c.Bot, c.Task)
+	if err != nil || marks == 0 {
+		return err
+	}
+	if err := s.messages.MarkItems(ctx, items, marks); err != nil {
+		return fmt.Errorf("mark what was written: %w", err)
+	}
+	return nil
+}
+
+// answeredBy marks by what a call of a document's or of the board's
+// tools was answered with. The board is garam-server's.
+func (s *service) answeredBy(ctx context.Context, c Call, value any) error {
+	var write bool
+	switch c.Name {
+	// The list withholds what is marked.
+	case ListDocuments:
+		return nil
+	// A skill's words and what a site answered are another's. A woken
+	// turn is given it, since the call is its own reach to that site, and
+	// bears the mark from then on.
+	case SendWithSecret:
+		return s.echoed(ctx, c, true)
+	case ReadDocument, ListSuggestions, ReadDraft, ListVersions, ReadCanvas:
+	case CreateDocument, ChangeDocument, SuggestChange, DecideSuggestion, WriteDraft, DecideDraft, UndoVersion:
+		write = true
+	default:
+		if isBoardTool(c.Name) {
+			return s.took(ctx, c, true)
+		}
+		return nil
+	}
+	items, err := documentsOf(c.Arguments, value)
+	if err != nil {
+		return err
+	}
+	if !write {
+		return s.took(ctx, c, false, items...)
+	}
+	if err := s.echoed(ctx, c, false, items...); err != nil {
+		return err
+	}
+	return s.left(ctx, c, items...)
+}
+
+// documentsOf answers the IDs of the documents, suggestions and draft
+// copies that a call named and was answered with.
+func documentsOf(arguments json.RawMessage, value any) ([]string, error) {
+	type named struct {
+		ID       string `json:"id"`
+		Document string `json:"document"`
+		Draft    string `json:"draft"`
+	}
+	var ids []string
+	add := func(n ...named) {
+		for _, one := range n {
+			ids = append(ids, one.ID, one.Document, one.Draft)
+		}
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, fmt.Errorf("read the answer: %w", err)
+	}
+	var asked, got named
+
+	for _, read := range []struct {
+		data []byte
+		into any
+	}{{arguments, &asked}, {data, &got}} {
+		if len(read.data) == 0 {
+			continue
+		}
+		if err := json.Unmarshal(read.data, read.into); err != nil {
+			return nil, fmt.Errorf("read the documents of a call: %w", err)
+		}
+	}
+	add(asked, got)
+	return ids, nil
+}
+
+// writesDocument says whether the call name writes a document.
+func writesDocument(name string) bool {
+	switch name {
+	case ChangeDocument, SuggestChange, DecideSuggestion, WriteDraft, DecideDraft, UndoVersion:
+		return true
+	}
+	return false
+}
+
+// keyedTasks is Tasks that make a new one under an ID they are given.
+type keyedTasks interface {
+	Keyed(id string) tasktool.Tasks
+}
+
+// markedTasks marks by what the task tools of one call read and write.
+// A task is a page of the Cowork, and the mark is on the page.
+type markedTasks struct {
+	tasktool.Tasks
+	service *service
+	call    Call
+	// limited says the tasks are the organization's, on garam-server.
+	limited bool
+}
+
+// List implements tasktool.Tasks.
+func (t markedTasks) List(ctx context.Context, done bool) (tasktool.List, error) {
+	l, err := t.Tasks.List(ctx, done)
+	if err != nil {
+		return l, err
+	}
+	// An organization's tasks are all outside, and given as they are.
+	if t.limited {
+		return l, t.service.took(ctx, t.call, true)
+	}
+	for i, one := range l.Tasks {
+		withheld, err := t.service.withheld(ctx, one.ID)
+		if err != nil {
+			return tasktool.List{}, err
+		}
+		if withheld {
+			l.Tasks[i].Title, l.Tasks[i].Last.Note = hidden, ""
+		}
+	}
+	return l, nil
+}
+
+// Read implements tasktool.Tasks.
+func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Page, error) {
+	// Taken before the read: a change made meanwhile still wakes.
+	upTo, err := t.service.messages.Changes(ctx)
+	if err != nil {
+		return tasktool.Page{}, err
+	}
+	p, err := t.Tasks.Read(ctx, id)
+	if err != nil {
+		return p, err
+	}
+	if err := t.service.took(ctx, t.call, t.limited, p.Task.ID); err != nil {
+		return p, err
+	}
+	return p, t.service.messages.Seen(ctx, t.call.Bot, id, upTo)
+}
+
+// Give implements tasktool.Tasks.
+func (t markedTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error) {
+	tasks := t.Tasks
+	if own, ok := tasks.(keyedTasks); ok {
+		id, err := t.service.keyed(ctx, t.call, uuid.NewString)
+		if err != nil {
+			return tasktool.Task{}, err
+		}
+		if id != "" {
+			tasks = own.Keyed(id)
+		}
+	}
+	made, err := tasks.Give(ctx, d)
+	if made, err = t.wrote(ctx, made, err); err != nil {
+		return made, err
+	}
+	return made, t.tell(ctx, made.Assignee.ID, made.ID)
+}
+
+// Move implements tasktool.Tasks.
+func (t markedTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (tasktool.Task, error) {
+	if err := t.service.left(ctx, t.call, id); err != nil {
+		return tasktool.Task{}, err
+	}
+	moved, err := t.Tasks.Move(ctx, id, d)
+	made, err := t.wrote(ctx, moved, err)
+	if err != nil {
+		return made, err
+	}
+	var to string
+	switch d.Move {
+	case tasktool.MoveAsk:
+		to = d.To
+	case tasktool.MoveAssign:
+		to = made.Assignee.ID
+	case tasktool.MoveReturn, tasktool.MoveFinish:
+		to = made.RequestedBy.ID
+	}
+	return made, t.tell(ctx, to, made.ID)
+}
+
+// tell keeps that the call's bot wrote to the bot to in the task of the
+// page, which may wake it (ADR-0450 decision 4). An organization's bots
+// are not woken.
+func (t markedTasks) tell(ctx context.Context, to, page string) error {
+	if t.limited || to == "" || to == t.call.Bot {
+		return nil
+	}
+	// The write is done, so what it wakes is kept though the call, or the
+	// app, is ending.
+	ctx = context.WithoutCancel(ctx)
+	o, err := t.service.messages.Origin(ctx, t.call.Bot, t.call.Task)
+	if err != nil {
+		return err
+	}
+	return t.service.messages.Happened(ctx, t.call.Bot, to, page, o)
+}
+
+// Answer implements tasktool.Tasks.
+func (t markedTasks) Answer(
+	ctx context.Context, id, question string, d tasktool.AnswerDraft,
+) (tasktool.Task, error) {
+	if err := t.service.left(ctx, t.call, id); err != nil {
+		return tasktool.Task{}, err
+	}
+	answered, err := t.Tasks.Answer(ctx, id, question, d)
+	if answered, err = t.wrote(ctx, answered, err); err != nil || t.limited {
+		return answered, err
+	}
+	asked, err := t.service.coworks.PersonalTasks.Questions(ctx, t.call.Bot, id)
+	if err != nil {
+		return answered, err
+	}
+	for _, q := range asked {
+		if q.ID == question {
+			return answered, t.tell(ctx, q.By.ID, id)
+		}
+	}
+	return answered, nil
+}
+
+// wrote marks the page of a task that was written, which the answer
+// shows.
+func (t markedTasks) wrote(ctx context.Context, made tasktool.Task, err error) (tasktool.Task, error) {
+	if err != nil {
+		return made, err
+	}
+	if err := t.service.echoed(ctx, t.call, t.limited, made.ID); err != nil {
+		return made, err
+	}
+	return made, t.service.left(ctx, t.call, made.ID)
+}

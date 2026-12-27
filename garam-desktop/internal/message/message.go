@@ -33,6 +33,11 @@ type Marks uint32
 // server carried it, or what sent it was marked.
 const MarkOutside Marks = 1 << 0
 
+// Outside says whether MarkOutside is among m. What holds a message
+// back or asks the owner is asked of that reason, never of m being
+// empty: a set may hold reasons that hold back nothing.
+func (m Marks) Outside() bool { return m&MarkOutside != 0 }
+
 // Standing is the mark the message server puts on a message it hands
 // out: where its sender stands to the recipient's organization
 // (ADR-0321). It says nothing of what the message asks: a bot reads a
@@ -126,6 +131,19 @@ type Message struct {
 	// having pressed or said anything: the owner's stop switch stops it
 	// (StopSwitch).
 	ByItself bool `json:"-"`
+	// Waits says the letter is past its sender's hour and is sent when
+	// the hour allows. It stands held until then, and is not for the
+	// owner to decide. Set on what Send answers alone.
+	Waits bool `json:"-"`
+	// Wake says the message is garam's line that something waits for the
+	// bot: a turn of its chat that no one wrote (ADR-0450 decision 6).
+	Wake bool `json:"-"`
+	// Woke is what a wake's line counts and names, for a screen to say
+	// in the app's words; nil on every other message.
+	Woke *Woke `json:"woke,omitempty"`
+	// StatusOnly says a bot's letter only tells where things stand, so it
+	// wakes nobody (ADR-0450 decision 4).
+	StatusOnly bool `json:"-"`
 	// Own says the owner wrote the message themselves in the app. What
 	// the hub sends as the owner, a meeting's start, an automation's
 	// firing or the fixed words of Check tasks now among it, is not: that
@@ -213,6 +231,8 @@ type Draft struct {
 	// Files are the files the message carries; only the owner's chat to
 	// a bot carries any.
 	Files []Upload
+	// StatusOnly is Message.StatusOnly.
+	StatusOnly bool
 	// Task is the task a bot sends from, the one it has in hand: what it
 	// sends is in that task's wake chain (ADR-0219 decision 9). The
 	// owner sends from none.
@@ -237,6 +257,9 @@ type Draft struct {
 	// Marks are those of the message sent again. A send adds to what it
 	// is given and removes nothing.
 	Marks Marks
+	// Wake is that of the message sent again: what was asked in a woken
+	// turn is run again as one.
+	Wake bool `json:"-"`
 	// Again is the owner's chat to Recipient this one sends again: the
 	// new one takes that one's Body, Automation, Own and
 	// ForOrganization and replies to
@@ -303,7 +326,13 @@ type Task struct {
 	StopAsked bool
 	// NewsAt is the Result's, as the hub last kept it.
 	NewsAt time.Time
+	// Marks are what the turn took from what hub tools gave it
+	// (ADR-0450 decision 13), beside those its message came with.
+	Marks Marks
 }
+
+// Sends are the marks of all the turn writes.
+func (t Task) Sends() Marks { return t.Message.Marks | t.Marks }
 
 // Entry is one message of a conversation.
 type Entry struct {

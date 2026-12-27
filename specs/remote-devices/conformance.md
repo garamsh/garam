@@ -122,3 +122,5 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **REL-17.** The first entry of a list in the place of another is refused from a session whose person signed in more than 10 minutes ago, also where the session itself is newer, and any first entry from a session that is not bound to a key of an app's.
 - **REL-18.** A push token is taken from the session of that phone alone, and for no other kind of device. After a removal, a leaving, a sign-out, and an answer of the push service that it does not know the token, none is kept.
 - **REL-19.** A phone with an open connection is sent no push. Of those asked close together one is sent.
+- **REL-20.** A reader token is given to the session of that phone alone and for no other kind of device, and a new one ends the one before. After a removal, a sign-out and its 30 days it is refused.
+- **REL-21.** A reader token reads the `kept` envelopes that wait for its device and asked for it to be woken, at most 5, and reading changes nothing. Every other route refuses it.

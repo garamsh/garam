@@ -48,6 +48,8 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	for _, task := range untaken {
 		failed = append(failed, waits(task, s.take(ctx, task)))
 	}
+	failed = append(failed, s.sendWaiting(ctx))
+	failed = append(failed, s.wake(ctx))
 	failed = append(failed, s.repository.DropOutputs(ctx, s.now().Add(-outputKept)))
 	return replies, errors.Join(failed...)
 }
@@ -272,6 +274,12 @@ func (s *service) give(ctx context.Context, task Task, runs bool) error {
 	if !runs {
 		return s.notRun(ctx, id, ReasonAutomationOnLogin)
 	}
+	if task.Message.Woke != nil {
+		may, err := s.stillWakes(ctx, task)
+		if err != nil || !may {
+			return err
+		}
+	}
 	unread, err := s.repository.Unread(ctx, task.Bot)
 	if err != nil {
 		return err
@@ -337,14 +345,18 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 			body, said = OpenCardNote+"\n\n"+body, OpenCardNote+"\n\n"+m.Body
 		}
 	}
-	content := input(m.Sender, body, unread)
+	sender := m.Sender
+	if m.Woke != nil {
+		sender = lineSender
+	}
+	content := input(sender, body, unread)
 	// A message near the longest a task takes goes without its quote,
 	// and then without garam's line.
 	if !s.bots.Fits(content) {
-		content = input(m.Sender, said, unread)
+		content = input(sender, said, unread)
 	}
 	if !s.bots.Fits(content) {
-		content = input(m.Sender, m.Body, unread)
+		content = input(sender, m.Body, unread)
 	}
 	return content, nil
 }
@@ -421,7 +433,7 @@ func (s *service) reply(ctx context.Context, task Task, result Result) (Message,
 	}
 	m := s.message(kind, task.Bot, to.ID, text, task.Message.ID)
 	m.Chain, m.Depth, m.Result = task.Message.Chain, task.Message.Depth+1, true
-	m.Marks = task.Message.Marks
+	m.Marks = task.Sends()
 	return m, nil
 }
 

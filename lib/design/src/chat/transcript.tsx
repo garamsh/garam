@@ -12,6 +12,9 @@ import { ChatQuote } from "./quote";
  */
 export interface ChatLine {
   id: string;
+  // Whether it is a line the app says in a message's place: no one
+  // wrote it, so it has no bubble, time, copy or reply.
+  note?: boolean;
   // Whether the reader wrote it.
   mine: boolean;
   // The writer's name, drawn over another's message.
@@ -137,77 +140,87 @@ export function ChatTranscript({
                   {line.day}
                 </p>
               )}
-              <div className={cn("flex gap-2", line.mine && "justify-end")}>
-                {named && line.face && (
-                  <span aria-hidden className="shrink-0">
-                    {line.face}
-                  </span>
-                )}
-                {/* Focusable, so a tap shows what an app lays over it. */}
-                <div
-                  tabIndex={-1}
-                  {...press}
-                  className={cn(
-                    "group/said relative flex min-w-0 flex-col outline-none",
-                    !!line.menu &&
-                      "touch:select-none touch:[-webkit-touch-callout:none]",
-                    line.mine
-                      ? "max-w-75 items-end sm:max-w-130"
-                      : "flex-1 items-start",
-                  )}
-                >
-                  {line.said && <span className="sr-only">{line.said}</span>}
-                  {named && (
-                    <p className="mb-0.5 max-w-full truncate">
-                      <span
-                        aria-hidden={line.said ? true : undefined}
-                        className="font-name"
-                      >
-                        {line.name}
-                      </span>
-                    </p>
-                  )}
+              {line.note ? (
+                <div className="flex flex-col items-center gap-1">
                   {line.above}
-                  {line.mine ? (
-                    <div className="relative flex max-w-full min-w-0 flex-col items-end md:pb-1">
-                      <div
-                        className={cn(
-                          "max-w-full min-w-0 rounded-composer bg-muted px-4 py-3 text-read leading-chat break-keep wrap-anywhere",
-                          line.current && "ring-2 ring-ring",
-                        )}
-                      >
-                        {line.quote && (
-                          <ChatQuote
-                            {...line.quote}
-                            className="mb-2 max-w-115"
-                          />
-                        )}
-                        {line.body}
-                      </div>
-                      {meta}
-                    </div>
-                  ) : (
-                    <>
-                      <div
-                        className={cn(
-                          "w-full min-w-0 text-read leading-chat break-keep wrap-anywhere",
-                          line.current && "ring-2 ring-ring",
-                        )}
-                      >
-                        {line.quote && (
-                          <ChatQuote
-                            {...line.quote}
-                            className="mb-2 max-w-115"
-                          />
-                        )}
-                        {line.body}
-                      </div>
-                      {meta}
-                    </>
-                  )}
+                  <p className="text-center text-caption text-muted-foreground">
+                    {line.body}
+                  </p>
                   {line.under}
                 </div>
-              </div>
+              ) : (
+                <div className={cn("flex gap-2", line.mine && "justify-end")}>
+                  {named && line.face && (
+                    <span aria-hidden className="shrink-0">
+                      {line.face}
+                    </span>
+                  )}
+                  {/* Focusable, so a tap shows what an app lays over it. */}
+                  <div
+                    tabIndex={-1}
+                    {...press}
+                    className={cn(
+                      "group/said relative flex min-w-0 flex-col outline-none",
+                      !!line.menu &&
+                        "touch:select-none touch:[-webkit-touch-callout:none]",
+                      line.mine
+                        ? "max-w-75 items-end sm:max-w-130"
+                        : "flex-1 items-start",
+                    )}
+                  >
+                    {line.said && <span className="sr-only">{line.said}</span>}
+                    {named && (
+                      <p className="mb-0.5 max-w-full truncate">
+                        <span
+                          aria-hidden={line.said ? true : undefined}
+                          className="font-name"
+                        >
+                          {line.name}
+                        </span>
+                      </p>
+                    )}
+                    {line.above}
+                    {line.mine ? (
+                      <div className="relative flex max-w-full min-w-0 flex-col items-end md:pb-1">
+                        <div
+                          className={cn(
+                            "max-w-full min-w-0 rounded-composer bg-muted px-4 py-3 text-read leading-chat break-keep wrap-anywhere",
+                            line.current && "ring-2 ring-ring",
+                          )}
+                        >
+                          {line.quote && (
+                            <ChatQuote
+                              {...line.quote}
+                              className="mb-2 max-w-115"
+                            />
+                          )}
+                          {line.body}
+                        </div>
+                        {meta}
+                      </div>
+                    ) : (
+                      <>
+                        <div
+                          className={cn(
+                            "w-full min-w-0 text-read leading-chat break-keep wrap-anywhere",
+                            line.current && "ring-2 ring-ring",
+                          )}
+                        >
+                          {line.quote && (
+                            <ChatQuote
+                              {...line.quote}
+                              className="mb-2 max-w-115"
+                            />
+                          )}
+                          {line.body}
+                        </div>
+                        {meta}
+                      </>
+                    )}
+                    {line.under}
+                  </div>
+                </div>
+              )}
               {line.below}
             </li>
             {line.after}

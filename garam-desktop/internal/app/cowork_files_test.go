@@ -109,7 +109,7 @@ func TestCoworkShares_ASharedPagesCopyNamesItsFilesAndHoldsNone(t *testing.T) {
 	ctx := t.Context()
 	s, store := filesService(t, "")
 	platform := newPlatformCopies()
-	shares := app.NewCoworkShareService(store, platform, store.Shares(), store, func(string, any) {})
+	shares := app.NewCoworkShareService(store, platform, store.Shares(), store, &marks{}, func(string, any) {})
 	up, err := s.Start(ctx, "", document.CoworkUploadStart{Name: "a.pdf", Size: 0})
 	require.NoError(t, err)
 	file, err := s.Finish(ctx, "", up.ID)

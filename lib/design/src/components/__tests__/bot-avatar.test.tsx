@@ -64,6 +64,15 @@ describe("BotAvatar", () => {
     expect(parseFloat(stack?.style.top ?? "")).toBeCloseTo(-5.56, 1);
   });
 
+  it.each([29, 96])("shows the head alone at %ipx when asked to", (size) => {
+    const { container } = render(
+      <BotAvatar look={dressed} size={size} headOnly />,
+    );
+    expect(crop(container)).toBe("head");
+    const stack = container.querySelector("img")?.parentElement;
+    expect(parseFloat(stack?.style.width ?? "")).toBeCloseTo(142.22, 1);
+  });
+
   it.each([29, 40, 96])("shows the whole bot at %ipx", (size) => {
     const { container } = render(<BotAvatar look={dressed} size={size} />);
     expect(crop(container)).toBe("none");

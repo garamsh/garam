@@ -102,7 +102,8 @@ func IsComment(name string) bool { return in(commentTools, name) }
 var sendSchema = json.RawMessage(`{"type":"object","properties":{` +
 	`"to":{"type":"string","description":"The id of whom it goes to: one a message, a page or a task gave you, or one of ` + ListContacts + ` or ` + FindContacts + `"},` +
 	`"text":{"type":"string","description":"What to say"},` +
-	`"replyTo":{"type":"string","description":"The id of the message this answers, if it answers one. It goes to who wrote that one, so to names them"}},` +
+	`"replyTo":{"type":"string","description":"The id of the message this answers, if it answers one. It goes to who wrote that one, so to names them"},` +
+	`"statusOnly":{"type":"boolean","description":"For mail: true where it only says where things stand and asks for nothing, which wakes nobody"}},` +
 	`"required":["to","text"],"additionalProperties":false}`)
 
 var messageTools = []Tool{
@@ -114,7 +115,8 @@ var messageTools = []Tool{
 	},
 	{
 		Name: SendMail,
-		Description: "Mail a participant or a team, the way to reach another bot. Mail waits in their inbox and wakes nobody. " +
+		Description: "Mail a participant or a team, the way to reach another bot. Mail waits in their inbox; " +
+			"it wakes them only where the hub wakes for it, and never where it is status alone. " +
 			"A team's contact receives its mail and answers in its name; who that is may change while it waits. Where " +
 			"mailNote of the team or note of the answer says that " + readElsewhere + ", do not send what the team alone " +
 			"should read. Answering mail under teamMail of " + ListInbox + " with replyTo takes it and answers in that " +

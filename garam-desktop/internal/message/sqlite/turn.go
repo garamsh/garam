@@ -22,15 +22,17 @@ func (r *Repository) ChatConversation(ctx context.Context, bot, fresh string) (n
 	return name, nil
 }
 
-// ownTurn holds for a message m the owner wrote themselves to the bot ?1.
-const ownTurn = "m.kind = 'chat' AND m.sender = 'owner' AND m.recipient = ?1 AND m.own = 1 AND m.automation = '' AND m.outside = ''"
+// ownTurn holds for a message m the owner wrote themselves to the bot ?1,
+// and for a wake of it.
+const ownTurn = "m.kind = 'chat' AND m.sender = 'owner' AND m.recipient = ?1 AND (m.own = 1 OR m.wake = 1) AND m.automation = '' AND m.outside = ''"
 
 // Turns implements message.Repository.
 func (r *Repository) Turns(ctx context.Context, bot, before string, limit int) (all []message.Message, err error) {
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+" FROM messages m WHERE m.state = 'sent' AND m.seq < (SELECT seq FROM messages WHERE id = ?2) AND ("+
 			"("+ownTurn+") OR (m.sender = ?1 AND m.recipient = 'owner' AND (m.kind = 'chat' OR m.result = 1) AND "+
-			"m.chain IN (SELECT m.id FROM messages m WHERE "+ownTurn+"))) "+
+			"(m.chain IN (SELECT m.id FROM messages m WHERE "+ownTurn+") OR "+
+			"m.replied_to IN (SELECT m.id FROM messages m WHERE "+ownTurn+")))) "+
 			"ORDER BY m.seq DESC LIMIT ?3", bot, before, limit)
 	if err != nil {
 		return nil, fmt.Errorf("read the chat's turns: %w", err)

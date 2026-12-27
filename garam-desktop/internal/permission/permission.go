@@ -49,11 +49,18 @@ const (
 	AnswerDeny  Answer = "deny"
 	// NeedsGrant is what the owner can still allow.
 	AnswerNeedsGrant Answer = "needs-grant"
+	// AnswerWait is a letter between the owner's bots past what its
+	// sender may send in an hour: it is kept and sent when the hour
+	// allows.
+	AnswerWait Answer = "wait"
 )
 
 // About is the context of an action. Its zero value is an action that
 // answers no message and starts a wake chain.
 type About struct {
+	// Waited says the asker keeps what it asks about and asks again, so
+	// what cannot be known now is waited for and not put to the owner.
+	Waited bool
 	// RepliedTo is the message answered.
 	RepliedTo string
 	// Chain is the wake chain a chat, a mail or a wake is in.
@@ -99,6 +106,11 @@ type Grant struct {
 	Action    Action
 	Resource  string
 }
+
+// LettersPerHour is how many letters a bot may send the owner's other
+// bots in an hour. It is apart from Settings.MailsPerHour, which stays
+// for every other send (ADR-0450 decision 19).
+const LettersPerHour = 120
 
 // Settings are what the owner changes about the check.
 type Settings struct {

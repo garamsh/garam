@@ -7008,6 +7008,80 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /v1/me/remote/devices/{device}/reader-token:
+    post:
+      operationId: openMyRemoteReader
+      tags: [remote]
+      summary: Give a phone's notification extension a token of its own.
+      description: >-
+        From the session that claimed the phone alone, else 403
+        `remote.other_device`. A device that is no phone is refused with 400
+        `remote.reader`. The token opens `listRemoteWaiting` and no other
+        route. One stands for a device, and this one ends the one before.
+        garam keeps its hash. It ends after 30 days, as the phone is removed,
+        as its session ends and as the account is closed. An app asks for a
+        new one as it opens, where the one it has is a day old.
+      parameters:
+        - $ref: '#/components/parameters/remoteDevice'
+      responses:
+        '201':
+          description: The token, given out this once.
+          headers:
+            Cache-Control:
+              description: >-
+                `no-store`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteReader'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/remote/waiting:
+    get:
+      operationId: listRemoteWaiting
+      tags: [remote]
+      summary: Read what a phone was woken for.
+      description: >-
+        For a phone's notification extension, with the token of
+        `openMyRemoteReader` and nothing else: a session is 401 here, and so
+        is a token that ended. The token says which device reads. A request
+        with `Origin` or a `Sec-Fetch-` header is 403. Given are the `kept`
+        envelopes that wait for the device and whose sender asked for it to
+        be woken (`wake`), newest first: at most 5, and as many as together
+        have at most 262,144 characters of `head`, `signature` and
+        `ciphertext`. Reading changes nothing. Nothing is taken, the device
+        does not count as connected, and the extension keeps what it has
+        already shown. A token reads 30 times a minute, past which the answer
+        is 429 with `Retry-After`.
+      security:
+        - remoteReader: []
+      responses:
+        '200':
+          description: What waits, none where nothing does.
+          headers:
+            Cache-Control:
+              description: >-
+                `no-store`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteWaiting'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
   /v1/me/remote/devices/{device}/leaving:
     put:
       operationId: putMyRemoteLeaving
@@ -10527,7 +10601,89 @@ paths:
           $ref: '#/components/responses/Error'
         '504':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/iam-policies/test:
+    post:
+      operationId: testPermissions
+      tags: [policy]
+      summary: Ask what a person or a bot is allowed on one resource, up to 20 actions at once.
+      description: >-
+        Relayed to the policy service as the caller. It decides each
+        action by the stored policies, and, with a `draft`, also as if
+        the draft were in force, and stores no policy. Without a draft a
+        caller asks by the right that writing a guardrail asks, and with
+        one by the right a save of its kind asks. The resource and the
+        subject are held to what `tryIamPolicy` holds them to: anything
+        else, whether or not it exists, is one 404. The policies behind a
+        decision are told only to a caller who holds `iam:policy.read` on
+        the organization. Every question answered is recorded in the
+        organization's audit, and one that cannot be recorded answers
+        503. Each action counts as one against the same 60 a minute as a
+        check.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IamPermissionTest'
+      responses:
+        '200':
+          description: The decisions, or why the draft gives none.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IamPermissionTestResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/iam-policies/{iamPolicy}:
+    patch:
+      operationId: renameIamPolicy
+      tags: [policy]
+      summary: Rename a role link, guardrail or permit.
+      description: >-
+        Relayed to the policy service as the caller. The service refuses
+        a writer who may not update this kind of policy. A policy the
+        platform wrote (`managedBy`) is refused with 409. The rename is
+        recorded in the organization's audit.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/iamPolicy'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IamPolicyRename'
+      responses:
+        '204':
+          description: Policy renamed.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
     get:
       operationId: getIamPolicy
       tags: [policy]
@@ -10640,6 +10796,35 @@ paths:
           $ref: '#/components/responses/Error'
         '504':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/iam-policies/{iamPolicy}/deactivate:
+    post:
+      operationId: deactivateIamPolicy
+      tags: [policy]
+      summary: Stop using a role link, guardrail or permit.
+      description: >-
+        Relayed to the policy service as the caller. The policy is a
+        draft again and decides nothing until it is activated; its
+        versions stay. The service refuses a writer who may not update
+        this kind of policy. A policy the platform wrote (`managedBy`) is
+        refused with 409. It is recorded in the organization's audit.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/iamPolicy'
+      responses:
+        '204':
+          description: Policy deactivated.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/iam-policies/{iamPolicy}/rollback:
     post:
       operationId: rollbackIamPolicy
@@ -10681,11 +10866,17 @@ paths:
         current, whether the caller holds `iam:audit.read` on the
         organization (ADR-0148, ADR-0176). A caller it refuses is
         answered 403. The platform keeps none of the records. A page is
-        read with the token the previous page answered.
+        read with the token the previous page answered. With `policy`,
+        only the writes of that policy are read.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/pageToken'
+        - name: policy
+          in: query
+          description: The identifier of the policy whose writes to read.
+          schema:
+            type: string
       responses:
         '200':
           description: A page of records.
@@ -20075,6 +20266,11 @@ components:
           example: grn:garam/iam/org/acme
         name:
           type: string
+        role:
+          $ref: '#/components/schemas/Role'
+          description: >-
+            The caller's own role in the organization. `listOrgs` answers
+            it.
         coworkDefaultRole:
           $ref: '#/components/schemas/CoworkDefaultRole'
         errands:
@@ -21237,8 +21433,8 @@ components:
           type: string
           description: >-
             `deny`, or `created`, `version-added`, `activated`,
-            `rolled-back` or `removed`; `tried` on a trial, which
-            decided nothing.
+            `deactivated`, `renamed`, `rolled-back` or `removed`;
+            `tried` on a trial, which decided nothing.
         policyIds:
           type: array
           items:
@@ -21642,6 +21838,18 @@ components:
         defaultVersion:
           type: integer
           format: int32
+        body:
+          description: What the default version says. `listIamPolicies` answers it.
+          $ref: '#/components/schemas/IamPolicyBody'
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the policy was last changed. `listIamPolicies` answers it.
+        updatedBy:
+          type: string
+          description: >-
+            The GRN of who wrote the default version, empty where the
+            service wrote it with no writer. `listIamPolicies` answers it.
         managedBy:
           type: string
           description: >-
@@ -21651,9 +21859,115 @@ components:
             grant, `bots` a bot's role or the owner role on a bot, and
             `clusters` a permit an installed connector was given. Absent
             on a policy a person made. A client treats a value it does
-            not know as a policy the platform made. For display only: it
-            changes nothing about what the policy decides or who may
-            change or delete it.
+            not know as a policy the platform made. It changes nothing
+            about what the policy decides. A policy that carries it is
+            refused a rename and a deactivation.
+    IamPolicyRename:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+    IamPermissionTest:
+      type: object
+      required: [subject, resource, actions]
+      properties:
+        subject:
+          $ref: '#/components/schemas/IamPolicyEntity'
+        resource:
+          $ref: '#/components/schemas/IamPolicyEntity'
+        actions:
+          type: array
+          description: Catalogue names, as `iam:org.read`.
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+        context:
+          type: object
+          description: The values of the context keys the actions declare.
+          additionalProperties:
+            type: string
+        draft:
+          $ref: '#/components/schemas/IamPermissionTestDraft'
+    IamPermissionTestDraft:
+      type: object
+      required: [kind, text]
+      description: A guardrail or a permit that is not saved.
+      properties:
+        kind:
+          $ref: '#/components/schemas/IamPolicyKind'
+        text:
+          type: string
+        policy:
+          type: string
+          description: >-
+            The policy whose default version the text would replace.
+            Absent, the text is added as a new policy.
+    IamPermissionTestResult:
+      type: object
+      required: [problems, results]
+      properties:
+        problems:
+          type: array
+          description: What a save would refuse the draft for. With any, there are no results.
+          items:
+            $ref: '#/components/schemas/IamPolicyProblem'
+        results:
+          type: array
+          description: One for each action, in the order asked.
+          items:
+            $ref: '#/components/schemas/IamPermissionTestAnswer'
+    IamPermissionTestAnswer:
+      type: object
+      required: [action, needs]
+      properties:
+        action:
+          type: string
+        needs:
+          type: array
+          description: >-
+            Context keys the action declares and the request left out.
+            With any, there is no decision.
+          items:
+            type: string
+        now:
+          $ref: '#/components/schemas/IamPolicyTrialDecision'
+        applied:
+          description: With the draft in force; absent without a draft.
+          $ref: '#/components/schemas/IamPolicyTrialDecision'
+        forOwner:
+          description: >-
+            For a bot a user owns, what is decided where the bot acts for
+            that user, present where it differs.
+          $ref: '#/components/schemas/IamPermissionTestOwner'
+        policies:
+          type: array
+          description: >-
+            The policies `now` rests on: none where it is a denial no
+            policy made. Absent for a caller who does not hold
+            `iam:policy.read`.
+          items:
+            $ref: '#/components/schemas/IamPermissionTestPolicy'
+    IamPermissionTestOwner:
+      type: object
+      required: [now]
+      properties:
+        now:
+          $ref: '#/components/schemas/IamPolicyTrialDecision'
+        applied:
+          $ref: '#/components/schemas/IamPolicyTrialDecision'
+    IamPermissionTestPolicy:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          description: The policy's identifier, or the file name of a system policy.
+        name:
+          type: string
+          description: Absent on a system policy.
     IamPolicyVersion:
       type: object
       required: [version, body, createdBy]
@@ -25840,7 +26154,8 @@ components:
             rule or whose signature does not hold; `remote.envelope`,
             on the 400 of an envelope garam does not take;
             `remote.push`, on the 400 of a push token for a device that
-            is no phone;
+            is no phone; `remote.reader`, on the 400 of a reader token for
+            a device that is no phone;
             `remote.unlisted`, on the 404 of a device that is not
             listed; `remote.other_device`, on the 403 of a session that
             is not that device; `remote.sequence`, on the 409 of an
@@ -26078,6 +26393,29 @@ components:
           enum: [ko, en]
           description: >-
             The language of the one sentence a push says.
+    RemoteReader:
+      type: object
+      description: >-
+        The token of a phone's notification extension.
+      required: [token, expiresAt]
+      properties:
+        token:
+          type: string
+          description: >-
+            Presented as `Authorization: Bearer` to `listRemoteWaiting`. It
+            starts with `grm_reader_` and is opaque after that.
+        expiresAt:
+          type: string
+          format: date-time
+    RemoteWaiting:
+      type: object
+      required: [envelopes]
+      properties:
+        envelopes:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/RemoteEnvelope'
     RemoteList:
       type: object
       description: >-
@@ -26254,7 +26592,8 @@ components:
           type: boolean
           description: >-
             Asks for a push to the recipient. Read from a host for a phone,
-            and passed over otherwise. The push says one fixed sentence.
+            and passed over otherwise. The push says one fixed sentence. A
+            `kept` envelope sent with it is one `listRemoteWaiting` gives.
     RemoteEnvelopeState:
       type: object
       description: >-
@@ -30919,6 +31258,12 @@ components:
       type: apiKey
       in: cookie
       name: garam_session
+    remoteReader:
+      type: http
+      scheme: bearer
+      description: >-
+        The token of `openMyRemoteReader`. It reads what waits for one phone
+        and reaches no other route.
     sessionBearer:
       type: http
       scheme: bearer

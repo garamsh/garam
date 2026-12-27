@@ -30,5 +30,6 @@ export type {
     Said,
     Step,
     Upload,
+    Woke,
     Work
 } from "./models.js";

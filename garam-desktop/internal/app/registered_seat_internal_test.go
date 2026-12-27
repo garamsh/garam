@@ -207,18 +207,20 @@ func (d daemonSays) Daemon(context.Context) (place.DaemonStatus, error) { return
 // (ADR-0453), so what does not say counts as not.
 func TestIsolatedBots(t *testing.T) {
 	cases := map[string]struct {
-		seats SeatPlace
-		want  bool
+		seats     SeatPlace
+		on, known bool
 	}{
-		"no sandbox off": {daemonSays{status: place.DaemonStatus{DeveloperModeKnown: true}}, true},
-		"developer mode": {daemonSays{status: place.DaemonStatus{DeveloperModeKnown: true, DeveloperMode: true}}, false},
-		"does not say":   {daemonSays{}, false},
-		"cannot be read": {daemonSays{err: errors.New("down")}, false},
-		"no daemon":      {nil, false},
+		"no sandbox off": {daemonSays{status: place.DaemonStatus{DeveloperModeKnown: true}}, true, true},
+		"developer mode": {daemonSays{status: place.DaemonStatus{DeveloperModeKnown: true, DeveloperMode: true}}, false, true},
+		"does not say":   {daemonSays{}, false, false},
+		"cannot be read": {daemonSays{err: errors.New("down")}, false, false},
+		"no daemon":      {nil, false, false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			assert.Equal(t, tc.want, isolatedBots(tc.seats)(t.Context(), "mira"))
+			on, known := isolatedBots(tc.seats)(t.Context(), "mira")
+			assert.Equal(t, tc.on, on)
+			assert.Equal(t, tc.known, known)
 		})
 	}
 }

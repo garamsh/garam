@@ -138,13 +138,13 @@ func main() {
 	}
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
 	var window *application.WebviewWindow
-	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), speech: speech, open: func(event string, data any) {
+	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, participants: hub.Participants, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), speech: speech, open: func(event string, data any) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()
 		wails.Event.Emit(event, data)
 	}}
-	shares := app.NewCoworkShareService(cowork, signedIn, cowork.Shares(), cowork, func(event string, data any) {
+	shares := app.NewCoworkShareService(cowork, signedIn, cowork.Shares(), cowork, hub.Messages, func(event string, data any) {
 		wails.Event.Emit(event, data)
 	})
 	comments := app.NewCoworkCommentService(shares)
@@ -217,7 +217,7 @@ func main() {
 		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
 		hub.Organizations)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
-		disk.OpenMenus(disk.MenusPath(cowork.Location()))),
+		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
 		func(ctx context.Context) error {
 			// A locked Cowork took none of the hub's documents at start.
 			return app.MoveDocuments(ctx, hub.Documents, cowork)
@@ -288,6 +288,7 @@ func main() {
 			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}, opencode.Models{}))),
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),
+			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),
 			app.Bound(app.NewStopSwitchService(hub.Messages)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),

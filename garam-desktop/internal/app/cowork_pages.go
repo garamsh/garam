@@ -87,6 +87,7 @@ type CoworkPageService struct {
 	own     PageStore
 	orgs    OrgPages
 	menus   CoworkMenus
+	marks   ItemMarks
 	// changes tells the page of a write to the person's own space.
 	changes *CoworkService
 	// unlocked runs what a locked Cowork put off, nil where nothing was.
@@ -94,8 +95,10 @@ type CoworkPageService struct {
 }
 
 // NewCoworkPageService returns the service over both spaces' pages.
-func NewCoworkPageService(own PageStore, orgs OrgPages, changes *CoworkService, menus CoworkMenus) *CoworkPageService {
-	return &CoworkPageService{own: own, orgs: orgs, changes: changes, menus: menus}
+func NewCoworkPageService(
+	own PageStore, orgs OrgPages, changes *CoworkService, menus CoworkMenus, marks ItemMarks,
+) *CoworkPageService {
+	return &CoworkPageService{own: own, orgs: orgs, changes: changes, menus: menus, marks: marks}
 }
 
 // WithUnlocked has s run then once the person's Cowork is unlocked. It
@@ -223,7 +226,8 @@ func (s *CoworkPageService) SaveTemplate(ctx context.Context, space, id string) 
 		return s.orgs.OrgSaveTemplate(ctx, space, id)
 	}
 	return s.written(func() (document.CoworkPage, error) {
-		return s.own.SaveTemplate(ctx, participant.OwnerID, id)
+		made, err := s.own.SaveTemplate(ctx, participant.OwnerID, id)
+		return s.madeFrom(ctx, id, made, err)
 	})
 }
 
@@ -234,8 +238,24 @@ func (s *CoworkPageService) StartTemplate(ctx context.Context, space, template, 
 		return s.orgs.OrgStartTemplate(ctx, space, template, parent, after)
 	}
 	return s.written(func() (document.CoworkPage, error) {
-		return s.own.StartTemplate(ctx, participant.OwnerID, template, parent, after)
+		made, err := s.own.StartTemplate(ctx, participant.OwnerID, template, parent, after)
+		return s.madeFrom(ctx, template, made, err)
 	})
+}
+
+// madeFrom gives the page made the marks of src, which its words came
+// from.
+func (s *CoworkPageService) madeFrom(
+	ctx context.Context, src string, made document.CoworkPage, err error,
+) (document.CoworkPage, error) {
+	if err != nil {
+		return made, err
+	}
+	marks, err := s.marks.ItemsMarked(ctx, []string{src})
+	if err == nil && marks != 0 {
+		err = s.marks.MarkItems(ctx, []string{made.ID}, marks)
+	}
+	return made, err
 }
 
 // CreateFolder makes a blank folder under parent, the top where empty,

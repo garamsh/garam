@@ -46,7 +46,7 @@ func TestCoworkService_APageABotMadeNamesTheIDItsChatDoes(t *testing.T) {
 
 	pages, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
-	tools := bottool.NewService(nil, people, nil, nil,
+	tools := bottool.NewService(&post{}, people, nil, nil,
 		bottool.Coworks{Personal: bottool.PersonalCowork{Nodes: pages}}, nil, nil,
 		func(context.Context, string) (bool, error) { return false, nil })
 	answer := tools.Call(t.Context(), bottool.Call{

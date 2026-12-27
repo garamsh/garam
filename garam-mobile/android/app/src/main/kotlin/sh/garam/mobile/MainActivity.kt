@@ -16,6 +16,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sh.garam.mobile/key")
+            .setMethodCallHandler(DeviceKey)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sh.garam.mobile/recents")
             .setMethodCallHandler { call, result ->
                 if (call.method == "pictured") {

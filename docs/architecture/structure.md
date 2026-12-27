@@ -108,7 +108,8 @@ edges no workspace file declares.
     `api/openapi.yaml`;
   - `lib/remote/`, what an owner's devices sign, seal and approve, for
     the platform and the desktop app: the Go form of
-    `specs/remote-devices/`, held to its test vectors
+    `specs/remote-devices/`, held to its test vectors, which that
+    folder also gives as a Go module for tests alone
     ([ADR-0459](./adr/0459-what-an-owners-devices-exchange-is-fixed-in-a-public-spec-as-one-form-of-json-that-gives-the-same-bytes-in-every-language.md));
   - `lib/session/`, the person's session with garam-server: the
     credentials file, the device grant, the authorization code with

@@ -205,21 +205,24 @@ the same verb in two modules. A module whose tests need a running
 stack adds `stack-up`, which brings it up, and `suites`, which runs
 them; no module listed in `tooling/ci/modules` has one now, since the
 server's stack and suites are garam-server's (ADR-0334).
-The modules and the edges between them that no workspace file declares
-are listed in `tooling/ci/modules`.
+The modules CI runs are listed in `tooling/ci/modules`.
 
 The root `Makefile` runs a verb in every module defining it: `make ci`
 is the whole set over both toolchains. The rest:
 
-- `make affected BASE=<ref>` prints the modules a change since `<ref>`
-  can affect, each with its reason (§One entry point per task).
+- `make affected BASE=<ref>` prints what CI runs for a change since
+  `<ref>`, with the reasons: every module's fast gate, and the slow
+  checks its paths reach (§One entry point per task).
 - `package` builds the `garam` package, and `test-package-arch` and
   `test-packages` install the built packages in unprivileged
   containers (ADR-0217, `packaging/README.md`).
 
 `bot/` keeps its own `Makefile` and its own workflows (ADR-0218). Before
-a merge, CI runs `make -C <module> ci` for each module `make affected`
-selects. The slow checks run after it, on `dev`: `make packages-check`,
+a merge, CI runs `make -C <module> ci` for every module, unless the
+change holds documents or files of `bot/` alone, so the modules a change
+can affect are always among them. A Go test whose package did not change
+may then answer from the cache `dev` saved; where the slow checks run,
+and on `dev`, every test runs. The slow checks run after it, on `dev`: `make packages-check`,
 every check of the packages; `garam-mobile`'s `shots`, `check-android`,
 `build-ios` and `shots-ios`; `bot/`'s `test-acp-engines` and
 `test-privileged-container`; and the operator's `test-e2e` and

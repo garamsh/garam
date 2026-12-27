@@ -66,13 +66,13 @@ Each root folder is an executable unit or what supports one
 
 Every module has a `Makefile` answering the same verbs, so
 `make -C <module> ci` is that module's gate and `make ci` runs every
-module's. `make affected BASE=origin/dev` prints the modules a change
-can affect, each with its reason, which is what CI runs. See
+module's. `make affected BASE=origin/dev` prints what CI runs for a
+change, the slow checks its paths reach included. See
 [docs/convention/ci.md](./docs/convention/ci.md). `bot/` keeps its own
 gate and workflows (`.github/workflows/bot-*`, `operator-*`).
 
 ```sh
-make affected BASE=origin/dev   # the modules this branch can affect
+make affected BASE=origin/dev   # what CI runs for this branch
 make -C garam-cli ci            # one module's gate
 make ci                         # every module's — run it before you push
 ```

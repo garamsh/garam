@@ -1,16 +1,17 @@
 # The daemon on Linux
 
-This file governs how a person installs, configures, runs and removes `garam-bot daemon` from the Linux packages. How the daemon behaves is [runtime.md](../architecture/runtime.md) §A host of several Bots.
+This file governs how a person installs, configures, runs and removes `garam-bot daemon` from the `garam` package. How the daemon behaves is [runtime.md](../architecture/runtime.md) §A host of several Bots.
 
-The packages are built from a checkout of this repository and installed on a machine with systemd. No package and no image is published.
+The daemon has no package of its own: the `garam` package carries it with the desktop app ([garam ADR-0465](../../../docs/architecture/adr/0465-the-garam-package-is-the-only-linux-package.md)), for x86-64, on a machine with systemd. No image is published.
 
-## What the package installs
+## What the package installs for the daemon
 
 | Path | What it is |
 |---|---|
-| `/usr/bin/garam-bot` | The binary |
-| `/usr/lib/garam-bot/claude-adapter` | The `claude-code` adapter each host sandbox workspace starts |
-| `/usr/lib/garam-bot/acp-adapter` | The adapter of the `codex`, `opencode` and `antigravity` harnesses, started with the harness's name |
+| `/usr/bin/garam-bot` | A launcher, which starts the binary of the version it picks ([garam desktop-update.md](../../../docs/architecture/desktop-update.md)) |
+| `/usr/lib/garam/garam-bot` | The binary |
+| `/usr/lib/garam/claude-adapter` | The `claude-code` adapter each host sandbox workspace starts |
+| `/usr/lib/garam/acp-adapter` | The adapter of the `codex`, `opencode` and `antigravity` harnesses, started with the harness's name |
 | `/usr/lib/systemd/user/garam-bot-daemon.service` | The user unit, `garam-bot-daemon.service`, each person's own |
 | `/usr/lib/systemd/user/garam-bot-runner@.service` | The user unit of one Bot's workspace, which the daemon starts and stops |
 | `/usr/lib/systemd/user/garam-bots.slice` | The slice that holds every Bot's workspace |
@@ -22,24 +23,22 @@ The packages are built from a checkout of this repository and installed on a mac
 | `/usr/lib/tmpfiles.d/garam-bot.conf` | The directories under `/etc` `systemd-tmpfiles` makes |
 | `/usr/share/polkit-1/actions/sh.garam.bot.admit.policy` | The polkit actions that let `pkexec` run `garam-bot admit`, `developer-mode` and `system-state` |
 
-The `garam` package has the binary and both adapters in `/usr/lib/garam/`, and a launcher at `/usr/bin/garam-bot` that starts them or the version before ([garam desktop-update.md](../../../docs/architecture/desktop-update.md)). The daemon takes the adapters beside its own binary where they are there, and those of `/usr/lib/garam-bot/` where not.
-
 The daemon is the signed-in person's own `systemd --user` service ([ADR 0100](../architecture/adr/0100-the-pc-daemon-runs-as-the-signed-in-users-own-service.md)), so the package makes no account. It keeps its state in `$XDG_STATE_HOME/garam-bot` (`~/.local/state/garam-bot`) and serves interface 12 on `$XDG_RUNTIME_DIR/garam-bot/api.sock`, each folder mode 0700, and its socket admits the person's own uid alone (T-3, T-4). A Bot's engine runs on an account the person signed in to for their Bots, in the desktop app's settings, or on a model key, and not on the login they use in a terminal ([ADR 0109](../architecture/adr/0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md)); opencode alone runs on the person's own. Each Bot's host sandbox, not the daemon's account, keeps the person's home from it. Bots run while the person's session does, unless they turn lingering on (`loginctl enable-linger`).
 
 No connector reaches a person's socket: garam ships no host connector (garam ADR-0331, garam#3017), and a PC runs its person's own Bots only.
 
 ## Build and install
 
-Building needs Go, at the version `go.mod` names, and a container engine for the images.
+A release is installed as [garam.sh/download](https://garam.sh/download) says. To build one, at the repository root ([packaging/README.md](../../../packaging/README.md)):
 
 ```sh
-make packages
-sudo apt-get install ./dist/packages/*.deb   # Debian, Ubuntu
-sudo dnf install ./dist/packages/*.rpm       # Fedora
-sudo pacman -U ./dist/packages/*.pkg.tar.zst # Arch
+make package
+sudo apt-get install ./packaging/out/dist/*.deb   # Debian, Ubuntu
+sudo dnf install ./packaging/out/dist/*.rpm       # Fedora
+sudo pacman -U ./packaging/out/dist/*.pkg.tar.zst # Arch
 ```
 
-The packages are for the building machine's architecture. Installing neither enables nor starts the service: the desktop app does, for the person who opens it, or the person themselves:
+Installing does not start the daemon for every person: the desktop app does, for the person who opens it, or the person themselves:
 
 ```sh
 systemctl --user enable --now garam-bot-daemon
@@ -70,7 +69,7 @@ It needs three things of the computer, and needs no flag:
    bwrap --unshare-all --die-with-parent --ro-bind / / true && echo works
    ```
 
-   The `garam` `.deb` installs a profile, `/etc/apparmor.d/garam-bwrap`, for its own copy of bubblewrap, `/usr/lib/garam/bwrap`, and makes the daemon run that copy, so the daemon's Bots get their workspaces while every other program keeps the profile Ubuntu gives it. The second line above runs `/usr/bin/bwrap` and may still fail there; that is Ubuntu's. The separate `garam-bot-daemon` package and the other formats install none. Where the daemon's log says `bwrap: loopback: Failed RTM_NEWADDR` or `setting up uid map: Permission denied`, make such a copy and profile yourself, and name it with `--sandbox-bwrap=/usr/local/lib/garam-bot/bwrap` in `DAEMON_EXTRA_FLAGS`:
+   The `garam` `.deb` installs a profile, `/etc/apparmor.d/garam-bwrap`, for its own copy of bubblewrap, `/usr/lib/garam/bwrap`, and makes the daemon run that copy, so the daemon's Bots get their workspaces while every other program keeps the profile Ubuntu gives it. The second line above runs `/usr/bin/bwrap` and may still fail there; that is Ubuntu's. The other formats install none. Where the daemon's log says `bwrap: loopback: Failed RTM_NEWADDR` or `setting up uid map: Permission denied`, make such a copy and profile yourself, and name it with `--sandbox-bwrap=/usr/local/lib/garam-bot/bwrap` in `DAEMON_EXTRA_FLAGS`:
 
    ```sh
    sudo install -D -m 0755 /usr/bin/bwrap /usr/local/lib/garam-bot/bwrap
@@ -184,10 +183,12 @@ curl --unix-socket "$XDG_RUNTIME_DIR/garam-bot/api.sock" http://localhost/daemon
 
 ## Uninstall
 
+Removing the package removes the desktop app with the daemon.
+
 ```sh
-sudo apt-get remove garam-bot-daemon   # Debian, Ubuntu; purge also removes /etc/garam-bot
-sudo dnf remove garam-bot-daemon       # Fedora
-sudo pacman -R garam-bot-daemon        # Arch
+sudo apt-get remove garam   # Debian, Ubuntu; purge also removes /etc/garam-bot
+sudo dnf remove garam       # Fedora
+sudo pacman -R garam        # Arch
 ```
 
 Removal stops the daemon and every Bot of each person signed in. A purge of the Debian package, and the removal of the rpm or the Arch package, also forget who a system daemon admitted. Each person's state folder, login folder and `systemctl --user enable` link, and the workspaces' containers and volumes, stay. To remove a person's state, as them: `rm -rf ~/.local/state/garam-bot`.
@@ -202,7 +203,3 @@ sudo userdel garam-bot
 sudo groupdel garam-bot-users
 sudo groupdel garam-bot   # where userdel did not already remove it
 ```
-
-## Test the packages
-
-`make test-package-arch` installs the Arch package in an unprivileged container that runs no systemd, and checks the files, that it makes no account, and the user unit, without starting the service. A privileged Arch container, or systemd inside one, is not run on this host. It configures no workspaces.

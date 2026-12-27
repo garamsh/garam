@@ -1,6 +1,7 @@
 # ADR 0216: The desktop app's Linux artifacts include an Arch package
 
-> Status: accepted
+> Status: accepted; its artifact list superseded by
+> [ADR-0465](./0465-the-garam-package-is-the-only-linux-package.md)
 > Date: 2026-12-08
 
 Supersedes the artifact list of

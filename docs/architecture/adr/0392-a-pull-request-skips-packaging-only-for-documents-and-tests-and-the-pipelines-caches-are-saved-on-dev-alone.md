@@ -1,6 +1,7 @@
 # ADR 0392: A pull request skips packaging only for documents and tests, and the pipeline's caches are saved on dev alone
 
-> Status: accepted
+> Status: accepted; the selection of modules in decision 1 superseded
+> by ADR-0466
 > Date: 2026-12-22
 
 ## Context

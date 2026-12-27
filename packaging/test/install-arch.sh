@@ -13,16 +13,7 @@ daemon_unit=/usr/lib/systemd/user/garam-bot-daemon.service
 runner_unit=/usr/lib/systemd/user/garam-bot-runner@.service
 slice=/usr/lib/systemd/user/garam-bots.slice
 
-fail() {
-	echo "install test: $*" >&2
-	exit 1
-}
-. "$(dirname "$0")/previous.sh"
-
-mode() {
-	got=$(stat -c '%a %U:%G' "$1")
-	[ "$got" = "$2" ] || fail "$1 is [$got], want [$2]"
-}
+. "$(dirname "$0")/checks.sh"
 
 pacman -U --noconfirm \
 	--assume-installed gtk4 \
@@ -32,28 +23,11 @@ pacman -U --noconfirm \
 	--assume-installed git \
 	"$package"
 
+check_installed arch
 for file in \
-	/usr/bin/garam-desktop \
 	"$desktop" \
 	/usr/share/icons/hicolor/scalable/apps/garam-desktop.svg \
-	/usr/bin/garam-bot \
-	/usr/lib/garam/claude-adapter \
-	/usr/lib/garam/acp-adapter \
-	/usr/lib/garam/garam-desktop \
-	/usr/lib/garam/garam-bot \
-	/usr/lib/garam/garam-launch \
-	/usr/lib/garam/garam-install \
-	/usr/share/polkit-1/actions/sh.garam.update.policy \
-	/usr/lib/systemd/user/garam-egress@.service \
-	/usr/lib/garam/sluice \
-	/usr/lib/garam/update.json \
-	/usr/share/garam/packages-key.asc \
-	"$daemon_unit" \
-	"$runner_unit" \
-	"$slice" \
-	/etc/garam-bot/daemon.env \
 	/etc/garam-bot/declarations/workspaceclass-standard.yaml \
-	/etc/garam-bot/declarations/workspaceclass-container.yaml \
 	/etc/garam-bot/bindings \
 	/etc/garam-bot/admit.d \
 	/usr/lib/tmpfiles.d/garam-bot.conf \
@@ -63,50 +37,15 @@ do
 done
 
 grep -qx 'Exec=garam-desktop %u' "$desktop" || fail "the desktop entry runs another command"
-grep -qx 'MimeType=x-scheme-handler/garam;' "$desktop" || fail "the desktop entry takes no garam address"
 grep -qx 'Name=garam' "$desktop" || fail "the desktop entry names another app"
 
-# What a person and the units start is the launcher, and the programs it
-# runs are one version's (ADR-0395).
-[ /usr/bin/garam-desktop -ef /usr/lib/garam/garam-desktop ] && fail "/usr/bin/garam-desktop is the app and not the launcher"
-[ "$(sha256sum </usr/bin/garam-desktop)" = "$(sha256sum </usr/bin/garam-bot)" ] || fail "the two commands are not one launcher"
-[ "$(readlink -f /usr/lib/garam/garam-launch)" = "$(readlink -f /usr/bin/garam-bot)" ] || fail "garam-launch is not the launcher"
-garam-bot --help | grep -q 'garam-bot \[command\]' || fail "/usr/bin/garam-bot does not become the package's garam-bot"
-/usr/lib/garam/garam-launch 2>&1 | grep -q 'settle' || fail "garam-launch does not take its own verbs"
-[ "$(/usr/lib/garam/garam-install format)" = arch ] || fail "garam-install does not find the package installed"
-# Root installs nothing that is not signed, and nothing where the
-# administrator turned updates in the app off.
-if /usr/lib/garam/garam-install install </usr/lib/garam/update.json 2>/dev/null; then fail "garam-install took what nobody signed"; fi
-mkdir -p /etc/garam
-echo 'in-app-updates = off' >/etc/garam/update.conf
-/usr/lib/garam/garam-install install </dev/null 2>&1 | grep -q 'updates in the app are off' || fail "garam-install does not read the administrator's file"
-rm -r /etc/garam
 
-# No host connector (ADR-0331): no account, unit or setting of its own.
-! getent passwd garam-connector >/dev/null || fail "the package made an account garam-connector"
 ! getent group garam-connector >/dev/null || fail "the package made a group garam-connector"
-for file in /usr/bin/garam-connector /usr/lib/systemd/system/garam-connector.service \
-	/usr/lib/sysusers.d/garam-connector.conf /etc/garam/connector.env /etc/garam/server-root.crt; do
-	[ ! -e "$file" ] || fail "$file is installed"
-done
 # The daemon is each person's own systemd --user service (garam-bot
 # ADR 0100): no account of its own, and no docker group (#2429).
-! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"
 ! getent group docker >/dev/null || fail "the package made a docker group"
 [ -z "$(ls -A /etc/garam-bot/admit.d)" ] || fail "post_install admitted an account"
-[ -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is not enabled for every account (ADR-0359)"
-# Its filter makes openat2 fail, which the host sandbox needs (ADR-0360).
-! grep -q '^RestrictSUIDSGID=' /usr/lib/systemd/user/garam-bot-daemon.service || fail "the unit restricts SUID and SGID files, which stops openat2"
 [ ! -e /usr/lib/systemd/system/garam-bot-daemon.service ] || fail "the package installs a system unit for the daemon"
-
-mode /usr/lib/garam/claude-adapter "755 root:root"
-mode /usr/lib/garam/acp-adapter "755 root:root"
-mode /usr/lib/garam/sluice "755 root:root"
-mode /usr/lib/garam/update.json "644 root:root"
-mode /usr/share/garam/packages-key.asc "644 root:root"
-# The daemon trusts a browser pin by this key and only this key (ADR-0368): a public block, no secret.
-head -n 1 /usr/share/garam/packages-key.asc | grep -qx -- '-----BEGIN PGP PUBLIC KEY BLOCK-----' ||
-	fail "/usr/share/garam/packages-key.asc is not a public key block"
 
 # A user manager reads the runtime directory of a logged-in account, which a container has none of.
 XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "$daemon_unit" "$runner_unit" "$slice" /usr/lib/systemd/user/garam-egress@.service || fail "a unit does not verify"

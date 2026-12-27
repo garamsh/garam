@@ -6,6 +6,9 @@
 
 include ../tooling/make/go.mk
 
+# The coverage test reads api/openapi.yaml, outside the module (go.mk).
+GO_TEST_COUNT := -count=1
+
 .PHONY: ci format lint vet-cross test build gen check-gen
 
 ci: format lint test build check-gen

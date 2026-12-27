@@ -14,6 +14,9 @@ import (
 // Fire implements Service. One automation's failure does not hold up
 // another's firing.
 func (s *service) Fire(ctx context.Context) error {
+	if held, err := s.sender.StopSwitch(ctx); err != nil || held.On {
+		return err
+	}
 	all, err := s.repository.List(ctx)
 	if err != nil {
 		return err
@@ -42,6 +45,7 @@ func (s *service) fire(ctx context.Context, listed Resource) error {
 		return err
 	}
 	id, claimed := listed.ID, false
+	var before, claim time.Time
 	r, err := s.repository.Update(ctx, id, func(r *Resource) bool {
 		if !r.Spec.On || r.Spec.Schedule == nil {
 			return false
@@ -54,6 +58,7 @@ func (s *service) fire(ctx context.Context, listed Resource) error {
 		if !r.Spec.When.Wakes(ScheduleEvent(*r, due)) {
 			return false
 		}
+		before, claim = r.Since, due
 		r.Since, claimed = due, true
 		return true
 	})
@@ -64,7 +69,21 @@ func (s *service) fire(ctx context.Context, listed Resource) error {
 	if err != nil || !claimed {
 		return err
 	}
-	return s.send(ctx, r)
+	if err := s.send(ctx, r); !errors.Is(err, message.ErrStopped) {
+		return err
+	}
+	// The switch was turned on since Fire read it, so it stays due.
+	_, err = s.repository.Update(ctx, id, func(r *Resource) bool {
+		if !r.Since.Equal(claim) {
+			return false
+		}
+		r.Since = before
+		return true
+	})
+	if errors.Is(err, ErrUnknown) {
+		return nil
+	}
+	return err
 }
 
 // startsOnKey says whether r is due and its bot was given a model key
@@ -103,6 +122,9 @@ func (s *service) send(ctx context.Context, r Resource) error {
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: r.Spec.Bot, Body: r.Instruction,
 		Automation: r.ID,
 	})
+	if errors.Is(sendErr, message.ErrStopped) {
+		return sendErr
+	}
 	reason := ""
 	if sendErr != nil {
 		reason = sendErr.Error()

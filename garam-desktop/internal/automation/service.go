@@ -22,6 +22,8 @@ type Participants interface {
 // Sender sends a firing. message.Service is it.
 type Sender interface {
 	Send(ctx context.Context, d message.Draft) (message.Message, error)
+	// StopSwitch answers the owner's switch over what starts by itself.
+	StopSwitch(ctx context.Context) (message.StopSwitch, error)
 	// Fits says whether Send takes body as a message's text.
 	Fits(body string) bool
 }
@@ -61,7 +63,8 @@ type Service interface {
 	// runs on an API key then; otherwise it sends nothing. A due time is
 	// recorded as claimed before it is sent, so it is sent once at most,
 	// and one that fails to send or is held is not sent again. One whose
-	// bot was given a model key and has not started on it stays due.
+	// bot was given a model key and has not started on it stays due, and
+	// so does every one while the owner's stop switch is on.
 	Fire(ctx context.Context) error
 	// Permits says whether the task a firing of the automation id gave
 	// may call the tool named tool: what its allow list says, and
@@ -80,7 +83,10 @@ type Service interface {
 	// an automation of bot, empty where one can.
 	Unusable(ctx context.Context, bot string) (string, error)
 	// Fetch takes what waits at garam once. waits says a request was
-	// left for a bot to be free or able.
+	// left for a bot to be free or able, or that the owner's stop switch
+	// is on, which leaves them all. Of the requests of one automation
+	// that came before the switch was turned off, the latest starts it
+	// and the others are taken and start nothing.
 	Fetch(ctx context.Context) (waits bool, err error)
 	// Run fetches until ctx ends, and reports each failure once by
 	// failed.

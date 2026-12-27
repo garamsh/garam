@@ -33,8 +33,15 @@ type Service interface {
 	Following(asked Message, body, card, note string) (Message, error)
 	// Send keeps d if the hub allows it, holding one that needs the
 	// owner's grant, and answers ErrDenied for one it refuses. A chat to
-	// a bot becomes its task.
+	// a bot becomes its task. It is the one way a task starts by itself,
+	// which is ErrStopped while the owner's stop switch is on.
 	Send(ctx context.Context, d Draft) (Message, error)
+	// StopSwitch answers the owner's switch over what starts by itself.
+	StopSwitch(ctx context.Context) (StopSwitch, error)
+	// SetStopSwitch turns that switch on or off, which the owner alone
+	// does, on the PC's screen. Turned on, it stops the tasks that had
+	// started by themselves and leaves the owner's own.
+	SetStopSwitch(ctx context.Context, on bool) error
 	// Receive keeps mail from a correspondent, a participant that stands
 	// for someone outside this PC, in the inbox of bot, unread, with the
 	// mark the message server put on it, unknown for one it does not
@@ -311,6 +318,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	m.Uploads, m.Automation = uploads, d.Automation
 	m.Card, m.CardNote = d.Card, d.CardNote
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
+	m.ByItself = d.Again == "" && (d.ByItself || d.Automation != "")
 	m.Own = d.Own && sender.ID == participant.OwnerID
 	m.ForOrganization = d.ForOrganization && sender.ID == participant.OwnerID
 	for _, u := range uploads {
@@ -318,6 +326,9 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	}
 	if recipient.ID != d.Recipient {
 		m.Group = d.Recipient
+	}
+	if err := s.maySelfStart(ctx, m); err != nil {
+		return Message{}, err
 	}
 	if err := s.place(ctx, &m, sender, d.Task); err != nil {
 		return Message{}, err

@@ -20,7 +20,12 @@ import (
 )
 
 // chats records the chats sent.
-type chats struct{ sent []message.Draft }
+type chats struct {
+	sent []message.Draft
+	held message.StopSwitch
+}
+
+func (c *chats) StopSwitch(context.Context) (message.StopSwitch, error) { return c.held, nil }
 
 func (c *chats) Send(_ context.Context, d message.Draft) (message.Message, error) {
 	c.sent = append(c.sent, d)
@@ -204,4 +209,36 @@ func TestMeetingWakes_WakesForTheOwnersMeetingsAlone(t *testing.T) {
 			assert.Equal(t, tt.wakes, len(sent.sent) == 1)
 		})
 	}
+}
+
+// TestMeetingWakes_WakesNobodyForAMeetingTheStopSwitchHeld holds that a
+// meeting that started while the owner's switch was on wakes nobody
+// once it is off, and one that starts after it does.
+func TestMeetingWakes_WakesNobodyForAMeetingTheStopSwitchHeld(t *testing.T) {
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	s := app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {})
+	meetingsDrawer(t, s)
+	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	for name, when := range map[string]time.Time{"Held": at.Add(time.Minute), "Later": at.Add(5 * time.Minute)} {
+		_, err := s.CreateCoworkNode(t.Context(), document.NodeDraft{Parent: "Meetings", Name: name,
+			Schedule: &document.Schedule{Start: when, Attendees: []string{"mira"}}})
+		require.NoError(t, err)
+	}
+	sent := &chats{held: message.StopSwitch{On: true}}
+	now := at
+	wakes := app.NewMeetingWakes(store, sent, mira{}, apiKeys{"mira": true}, func() time.Time { return now }, nil)
+
+	now = at.Add(2 * time.Minute)
+	require.NoError(t, wakes.Sweep(t.Context()))
+	sent.held = message.StopSwitch{ReleasedAt: at.Add(3 * time.Minute)}
+	now = at.Add(4 * time.Minute)
+	require.NoError(t, wakes.Sweep(t.Context()))
+	assert.Empty(t, sent.sent)
+
+	now = at.Add(6 * time.Minute)
+	require.NoError(t, wakes.Sweep(t.Context()))
+	require.Len(t, sent.sent, 1)
+	assert.Contains(t, sent.sent[0].Body, `The meeting "Later"`)
+	assert.True(t, sent.sent[0].ByItself, "the switch reaches it")
 }

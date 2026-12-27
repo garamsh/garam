@@ -268,13 +268,22 @@ func (s *service) Fetch(ctx context.Context) (waits bool, err error) {
 			failed = append(failed, err)
 		}
 	}
+	held, err := s.sender.StopSwitch(ctx)
+	if err != nil || held.On {
+		return held.On, errors.Join(append(failed, err)...)
+	}
 	requests, err := o.Webhooks.Requests(ctx)
 	if err != nil {
 		return false, errors.Join(append(failed, err)...)
 	}
+	latest := latestBefore(requests, held.ReleasedAt)
 	asked := map[string]bool{}
 	for _, request := range requests {
 		asked[request.Automation] = true
+		if last, piled := latest[request.Automation]; piled && request.ReceivedAt.Before(held.ReleasedAt) && request.ID != last.ID {
+			failed = append(failed, o.Webhooks.Take(ctx, request.ID))
+			continue
+		}
 		waiting, err := s.fetch(ctx, o, request)
 		waits = waits || waiting
 		if err != nil {
@@ -283,6 +292,19 @@ func (s *service) Fetch(ctx context.Context) (waits bool, err error) {
 	}
 	failed = append(failed, s.settleWaiting(ctx, asked))
 	return waits, errors.Join(failed...)
+}
+
+// latestBefore is, by automation, the last of requests that came before
+// at.
+func latestBefore(requests []Request, at time.Time) map[string]Request {
+	latest := map[string]Request{}
+	for _, request := range requests {
+		if last, held := latest[request.Automation]; request.ReceivedAt.Before(at) &&
+			(!held || request.ReceivedAt.After(last.ReceivedAt)) {
+			latest[request.Automation] = request
+		}
+	}
+	return latest
 }
 
 // settleWaiting says anew why each automation with no request waits,
@@ -435,6 +457,9 @@ func (s *service) start(ctx context.Context, o *Outside, id string, request Requ
 			r.Requests = slices.DeleteFunc(r.Requests, func(taken string) bool { return taken == request.ID })
 			return true
 		})
+		if errors.Is(err, message.ErrStopped) {
+			return unclaimed
+		}
 		return errors.Join(err, unclaimed, s.record(ctx, r.ID, nil, err.Error()))
 	}
 	now := s.now()

@@ -11,6 +11,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/engineprograms"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 // The paths inside a workspace that its sandbox lays out.
@@ -131,6 +132,13 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 		s.binds = append(s.binds, "--ro-bind", path, path)
 	}
 	p.adapterMount(&s)
+	if p.grouped(spec, release) {
+		// Its commands ask the runner for a group of their own.
+		s.shell = true
+		s.binds = append(s.binds, "--ro-bind", filepath.Join(p.cfg.runnerDir(name), moveDirName), guest.MoveDir)
+		s.stage = append(s.stage, "--socket-dir", guest.MoveDir)
+		s.env = slices.Insert(s.env, 1, map[string]string{shellPrefixVariable: guest.ShellPath})
+	}
 	if err := p.loginMounts(&s, spec, l); err != nil {
 		s.err = err
 	}
@@ -139,6 +147,23 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 	}
 
 	return s
+}
+
+// shellPrefixVariable names to the claude-code adapter the program it has
+// the engine put before every command. The adapter spells it for itself.
+const shellPrefixVariable = "GARAM_BOT_SHELL_PREFIX"
+
+// limited reports whether a run of release is one Config.Limits holds: a
+// unit's, of this program's own version.
+func (p *Provider) limited(release release) bool {
+	return p.cfg.Limits != nil && p.cfg.StartRunner != nil && release.dir == ""
+}
+
+// grouped reports whether a run of spec has a group for each command: a
+// limited one of claude-code, the one engine measured to take a prefix
+// for every command (garam ADR-0469 decision 4).
+func (p *Provider) grouped(spec v1alpha1.Spec, release release) bool {
+	return p.limited(release) && p.engine(spec) == nil
 }
 
 // adapterPath is where a workspace has its adapter that no other mount shows.

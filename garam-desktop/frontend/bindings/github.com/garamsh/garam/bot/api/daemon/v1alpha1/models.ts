@@ -256,6 +256,13 @@ export interface Provider {
     "name": string;
     "ready": boolean;
     "message"?: string;
+
+    /**
+     * Unlimited says why the provider's workspaces, or some of them, run with no limit on their memory
+     * and CPU, and is empty where they are limited or the provider limits none here (PLACE-3). Since
+     * 0.54.0.
+     */
+    "unlimited"?: string;
 }
 
 /**

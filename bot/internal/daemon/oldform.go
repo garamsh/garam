@@ -14,6 +14,7 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // The place keeps its objects in the old form, a template naming a WorkspaceClass, and takes the new
@@ -42,6 +43,9 @@ type Home struct {
 	Class     string
 	Provider  string
 	Resources v1alpha1.WorkspaceResources
+	// DefaultCPU and DefaultMemory report that nobody chose that number: the template states none, and
+	// the standard class has the package's own.
+	DefaultCPU, DefaultMemory bool
 }
 
 // keptHome is what the place holds of one object beside its old form. A daemon that does not know it
@@ -106,6 +110,11 @@ func (s *service) homeLocked(bot *declaration.Bot, attachment declaration.Worksp
 	}
 	if stated.Disk != nil {
 		home.Resources.Disk = *stated.Disk
+	}
+	if home.Class == classOfProvider[HostSandboxProvider] {
+		size := defaultSize()
+		home.DefaultCPU = stated.CPU == nil && home.Resources.CPU.Cmp(size.CPU) == 0
+		home.DefaultMemory = stated.Memory == nil && home.Resources.Memory.Cmp(size.Memory) == 0
 	}
 
 	return home, true
@@ -444,4 +453,25 @@ func oldForm(o *object) ([]byte, error) {
 	}
 
 	return v1alpha1.MarshalDocument(object)
+}
+
+// ChosenResources answers the resources of a workspace's spec that somebody chose: a Bot's CPU or memory
+// that is the package's standard class's own, which no owner chose, is none. It reads the spec's labels,
+// which name the Bot and the attachment, so that no spec changes for it.
+func ChosenResources(place Service) func(workspace.Spec) workspace.Resources {
+	return func(spec workspace.Spec) workspace.Resources {
+		resources := spec.Resources
+		home, ok := place.Home(spec.Labels[labelBot], spec.Labels[labelAttachment])
+		if !ok {
+			return resources
+		}
+		if home.DefaultCPU {
+			resources.CPU = 0
+		}
+		if home.DefaultMemory {
+			resources.MemoryBytes = 0
+		}
+
+		return resources
+	}
 }

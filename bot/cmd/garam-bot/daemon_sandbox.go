@@ -15,6 +15,7 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/bot/api/engineprograms"
+	workspacev1alpha1 "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
@@ -72,8 +73,24 @@ type sandboxConfig struct {
 	// claudeCommand is the person's own claude command, which a claude-code workspace runs where the
 	// system's paths hold none (ADR 0099 decision 1); empty, a workspace runs the system's alone.
 	claudeCommand string
+	// limits holds the Bots to this PC's numbers, and unlimited says why it is nil where the host
+	// sandbox is on (limitBots).
+	limits    *pcLimits
+	unlimited string
+	// chosen are the resources of a workspace's spec that somebody chose (daemon.ChosenResources).
+	chosen func(workspacev1alpha1.Spec) workspacev1alpha1.Resources
 	// personHome is the home of the person whose own service the daemon is, empty where it is no one's.
 	personHome string
+}
+
+// unlimitedBy answers, each time it is asked, why the host sandbox's Bots
+// run with no limit.
+func (sb sandboxConfig) unlimitedBy() func() string {
+	if limits := sb.limits; limits != nil {
+		return limits.why
+	}
+
+	return func() string { return sb.unlimited }
 }
 
 // engineHarnesses are the harnesses the host sandbox runs through the ACP adapter, in the order of
@@ -325,6 +342,11 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			}
 		}
 	}
+	var ceilings *hostworkspace.Limits
+	var limitUnit func(context.Context, string, hostworkspace.Bound) error
+	if sb.limits != nil {
+		ceilings, limitUnit = &sb.limits.limits, sb.limits.holdUnit
+	}
 	link := func(place string, network bool) (*hostworkspace.Provider, error) {
 		return hostworkspace.New(hostworkspace.Config{
 			Place:          place,
@@ -351,6 +373,9 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			LoginStops:     loginStops,
 			ClaudeCommand:  sb.claudeCommand,
 			Unsandboxed:    sb.developerMode,
+			Limits:         ceilings,
+			Chosen:         sb.chosen,
+			LimitUnit:      limitUnit,
 			Logger:         cfg.options.Logger,
 			Progress:       cfg.progress,
 		})
@@ -359,7 +384,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 	if err != nil {
 		return daemon.WorkspaceProvider{}, nil, fmt.Errorf("link the host sandbox: %w", err)
 	}
-	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unsandboxed: sb.developerMode, Loginless: cfg.loginsDir == ""}
+	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unsandboxed: sb.developerMode, Loginless: cfg.loginsDir == "", Unlimited: sb.unlimitedBy()}
 	if cfg.workspaceNetwork && !sb.developerMode {
 		isolated, err := link(place+isolatedPlaceSuffix, false)
 		if err != nil {

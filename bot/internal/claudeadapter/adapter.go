@@ -397,6 +397,9 @@ func (s *session) ResultDirs() []string {
 	return []string{dir}
 }
 
+// shellPrefixVariable is the place's, which spells it for itself.
+const shellPrefixVariable = "GARAM_BOT_SHELL_PREFIX"
+
 // harnessEnv is the harness's whole environment: the adapter's own is not passed on, so no
 // credential or model endpoint in it reaches the harness (MODEL-1). Through the gateway, the harness
 // has a home of the session's, the proxy's address and the placeholder. With the user's login, it has
@@ -420,6 +423,11 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 	)
 	if lean() {
 		env = append(env, leanEnv...)
+	}
+	// Where the place limits each command apart, the harness puts the
+	// place's program before every one it starts (garam ADR-0469).
+	if prefix := os.Getenv(shellPrefixVariable); prefix != "" {
+		env = append(env, "CLAUDE_CODE_SHELL_PREFIX="+prefix)
 	}
 	if s.spec.Confined {
 		env = append(env, confinedEnv...)

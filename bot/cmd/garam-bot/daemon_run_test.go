@@ -171,6 +171,11 @@ func TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt(t *testing.T) {
 	}
 	require.NotContains(t, strings.Join(args, " "), "%")
 
+	// The unit's flags name the runners' unit: no test asks the person's own service manager of it.
+	bin := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "systemctl"), []byte("#!/bin/sh\necho 'no service manager here' >&2\nexit 1\n"), 0o700)) //nolint:gosec // it is run
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+
 	var cfg daemonConfig
 	command := daemonCommand(&cfg)
 	require.NoError(t, command.ParseFlags(args))
@@ -183,6 +188,13 @@ func TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, `"id":"default"`)
 	assert.DirExists(t, filepath.Join(root, "state", "garam-bot", "accounts"))
+	// The daemon serves before it has asked its providers, so the place lists none at first.
+	place := call(t, cfg)
+	require.Eventually(t, func() bool {
+		status, body = place(http.MethodGet, "/place", "")
+		return status == http.StatusOK && strings.Contains(body, `"name":"`+hostProvider+`"`)
+	}, 30*time.Second, 10*time.Millisecond, "the place lists the host sandbox")
+	assert.Contains(t, body, `"unlimited":"systemctl --user show`, "the place says why it limits none")
 }
 
 // inService are the settings of a unit's [Service] but for those of names.
@@ -208,7 +220,8 @@ func inService(t *testing.T, unit string, names ...string) []string {
 func TestUnits_ARunnersHardeningIsTheDaemons(t *testing.T) {
 	daemons := inService(t, "garam-bot-daemon.service", "Type", "TimeoutStartSec", "WatchdogSec", "Environment", "EnvironmentFile", "ExecStart",
 		"Restart", "RestartSec", "StateDirectory", "StateDirectoryMode", "RuntimeDirectory", "RuntimeDirectoryMode")
-	assert.Equal(t, daemons, inService(t, "garam-bot-runner@.service", "Type", "Slice", "ExecStart", "Restart"))
+	assert.Equal(t, daemons, inService(t, "garam-bot-runner@.service", "Type", "Slice", "ExecStart", "Restart", "Delegate"))
+	assert.Contains(t, inService(t, "garam-bot-runner@.service"), "Delegate=yes", "the runner divides its control group (garam ADR-0469)")
 	assert.Contains(t, daemons, "NoNewPrivileges=yes")
 	assert.Contains(t, daemons, "KillMode=mixed", "a signal of systemd's to the sandbox would cut a login's renewal")
 	assert.Contains(t, daemons, "OOMPolicy=continue", "a build that takes too much memory would end the Bot's runner")

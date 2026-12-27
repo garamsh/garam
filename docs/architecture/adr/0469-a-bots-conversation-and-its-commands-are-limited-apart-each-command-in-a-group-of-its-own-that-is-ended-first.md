@@ -1,6 +1,6 @@
 # ADR 0469: A bot's conversation and its commands are limited apart, each command in a group of its own that is ended first
 
-> Status: accepted, not built
+> Status: accepted, built in part (step 1: the groups and their limits)
 > Date: 2026-12-28
 
 ## Context

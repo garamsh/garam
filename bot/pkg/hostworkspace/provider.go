@@ -111,6 +111,21 @@ type Config struct {
 	Engines map[string]Engine
 	// Unsandboxed is developer mode: no namespace but the mounts, no Landlock and no proxy.
 	Unsandboxed bool
+	// Limits, where set, are the ceilings of this PC's Bots (garam
+	// ADR-0469). They hold a workspace whose runner StartRunner started,
+	// of the program's own version. A claude-code workspace has its
+	// conversation and each command limited apart, and one of another
+	// engine is one group with its Bot's whole limit, which is the unit's.
+	Limits *Limits
+	// Chosen, where set, are the resources of spec that somebody chose, a
+	// zero being one nobody did: Limits lowers a Bot to these, and to
+	// spec's own where it is nil.
+	Chosen func(spec v1alpha1.Spec) v1alpha1.Resources
+	// LimitUnit holds the unit of the runner id to bound, once
+	// StartRunner started it and before it has a sandbox. Where it fails,
+	// the unit runs all the same.
+	// It is asked only where Limits is set.
+	LimitUnit func(ctx context.Context, id string, bound Bound) error
 	// Progress, where set, is told as New has taken over, started or recorded as stopped one more workspace,
 	// from several goroutines at once.
 	Progress func()

@@ -1,0 +1,17 @@
+package guest
+
+import "time"
+
+// Where a sandbox whose commands each have a control group of their own
+// shows what moves them (garam ADR-0469 decision 2).
+const (
+	// ShellPath is where the helper is shown to be put before every command
+	// of an engine. Run by that path, the program calls Shell.
+	ShellPath = "/.garam/shell"
+	// MoveDir is the folder of the runner's socket, read-only.
+	MoveDir = "/run/garam-limits"
+)
+
+// moveWait is how long a command waits to be moved before it runs where it
+// is, under the conversation's smaller limit.
+const moveWait = 5 * time.Second

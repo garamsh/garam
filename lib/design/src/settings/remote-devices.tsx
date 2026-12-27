@@ -488,7 +488,9 @@ export function RemoteDevices({
           failure={failure}
           actions={
             <>
-              <DialogAction onClick={() => cancel()}>{t("remote.cancel")}</DialogAction>
+              <DialogAction onClick={() => cancel()}>
+                {t("remote.cancel")}
+              </DialogAction>
               {failure && (
                 <DialogAction primary onClick={() => setFailure(undefined)}>
                   {t("remote.again")}

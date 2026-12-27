@@ -268,7 +268,9 @@ describe("the devices of remote use", () => {
         throw new Error("signing");
       },
     });
-    await userEvent.click(screen.getByRole("button", { name: "remote.cancel" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "remote.cancel" }),
+    );
     expect(await screen.findByText("signing")).toBeDefined();
     expect(screen.getByRole("dialog")).toBeDefined();
   });

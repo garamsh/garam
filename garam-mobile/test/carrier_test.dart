@@ -19,8 +19,26 @@ class Garam {
   var listed = true;
   var follows = 0;
 
+  Object session = 1;
+
+  /// The ID the list gives the phone, the world's where null.
+  Hash? own;
+
+  /// Set, a sent envelope or a stream is answered once it completes.
+  Completer<void>? holding, holdingOpen;
+
+  /// What a sent envelope is answered with beside its status.
+  Map<String, Object?> answer = const {};
+  final clocks = <bool>[];
+
   /// Run as a stream is opened.
   void Function()? opening;
+
+  /// Set, whatever is heard meets a bug.
+  var bug = false;
+
+  /// Set, following the list meets a bug once.
+  var broken = false;
 
   /// The status a sent envelope is answered with.
   var taking = 201;
@@ -35,20 +53,32 @@ class Garam {
 
   /// Set, what is heard is not acted on.
   var failing = false;
+
+  /// Set, the first kept word is one the app has a bug for.
+  var error = false;
   final presence = <(Hash, bool)>[];
 
-  Carrier carrier({Duration quiet = const Duration(seconds: 5)}) => Carrier(
+  Carrier carrier({
+    Duration quiet = const Duration(seconds: 5),
+    Duration steady = Duration.zero,
+  }) => Carrier(
+    session: () => session,
+    steady: steady,
+    onClock: clocks.add,
+    now: () => DateTime.fromMillisecondsSinceEpoch(world.now, isUtc: true),
     call: (method, path, [body]) async {
       final json = jsonDecode(jsonEncode(body)) as Json;
       if (path.endsWith('/taken')) {
         taken.addAll(json['envelopes']! as List<Object?>);
         return (204, const <String, Object?>{});
       }
+      if (holding case final held?) await held.future;
       if (taking == 201) sent.add(json['envelope']! as Json);
-      return (taking, const <String, Object?>{});
+      return (taking, answer);
     },
     open: (path) async {
       opening?.call();
+      if (holdingOpen case final held?) await held.future;
       final number = streams.length;
       final stream = StreamController<List<int>>(
         onCancel: () => closed.add(number),
@@ -58,8 +88,16 @@ class Garam {
     },
     follow: () async {
       follows++;
+      if (broken) {
+        broken = false;
+        throw TypeError();
+      }
       if (!listed) return null;
-      return (list: world.list, own: world.phone.device.id, standing: standing);
+      return (
+        list: world.list,
+        own: own ?? world.phone.device.id,
+        standing: standing,
+      );
     },
     exchange: (list, post, follow) => Exchange(
       account: account,
@@ -74,6 +112,7 @@ class Garam {
     ),
     onHeard: (one) async {
       if (failing) throw const FormatException('not stored');
+      if (bug || error && one.number == 1) throw TypeError();
       heard.add(one);
     },
     onLost: lost.add,
@@ -293,6 +332,219 @@ void main() {
     garam.say('leaving', {'document': 'd', 'signature': 's'});
 
     await until(() => garam.follows == before + 1);
+  });
+
+  Future<Envelope> erase() => world.from(
+    'erase',
+    data: {'items': <Object>[], 'all': true},
+    envelopeClass: EnvelopeClass.latest,
+  );
+
+  test('an erase is kept until it is carried out', () async {
+    await connect();
+    garam.failing = true;
+    garam.say('ready', _ready);
+    garam.say('envelope', (await erase()).json);
+    await until(() => garam.taken.isNotEmpty);
+    expect(await carrier.exchange.unhandled(world.host), hasLength(1));
+
+    garam.failing = false;
+    garam.say('ready', _ready);
+    await until(() => garam.heard.isNotEmpty);
+    await settle();
+
+    expect(garam.heard.single.envelopeClass, EnvelopeClass.latest);
+    expect(await carrier.exchange.unhandled(world.host), isEmpty);
+  });
+
+  test('an Error from what is heard stops nothing', () async {
+    garam.error = true;
+    await connect();
+    garam.say('ready', _ready);
+
+    garam.say('envelope', (await _receipt(world)).json);
+    garam.say('envelope', (await _receipt(world)).json);
+
+    await until(() => garam.heard.length == 1);
+    await until(() => garam.taken.length == 2);
+    expect(garam.heard.single.number, 2);
+    expect(garam.streams, hasLength(1));
+  });
+
+  test('a phone that was linked again is left to another carrier', () async {
+    await connect();
+    garam.own = world.host;
+
+    await garam.streams.single.close();
+    await carrier.run();
+
+    expect(garam.streams, hasLength(1));
+  });
+
+  test('what is addressed to another device is not named', () async {
+    await connect();
+    final envelope = await world.from('list.confirmed', data: _entry(world));
+    final other = world.exchange(own: world.host);
+
+    await expectLater(other.take(envelope), throwsA(Refusal.recipient));
+    expect(mayPass(Refusal.recipient), isTrue);
+  });
+
+  test('what did not reach garam is given again while connected', () async {
+    await connect();
+    garam.say('ready', _ready);
+    await settle();
+    garam.taking = 503;
+    garam.answer = {'retryAfter': 40};
+
+    await carrier.exchange.write(world.host, 'chat.write', data: write());
+    await until(() => garam.waits.length > 1);
+    garam.taking = 201;
+
+    await until(() => garam.sent.isNotEmpty);
+    expect(garam.waits.first, const Duration(seconds: 40));
+    expect(garam.streams, hasLength(1));
+  });
+
+  test('a stream held for under a minute does not begin again at 1', () async {
+    carrier = garam.carrier(steady: const Duration(minutes: 1));
+    await connect();
+    for (var number = 0; number < 3; number++) {
+      await until(() => garam.streams.length == number + 1);
+      garam.say('ready', _ready);
+      await settle();
+      await garam.streams[number].close();
+    }
+    await until(() => garam.streams.length == 4);
+
+    expect([for (final wait in garam.waits) wait.inSeconds], [1, 2, 4]);
+  });
+
+  test('where garam has nothing for the phone it looks again later', () async {
+    garam.standing = Standing.off;
+
+    unawaited(carrier.run());
+    await until(() => garam.waits.isNotEmpty);
+    expect(garam.waits.first, const Duration(minutes: 15));
+    expect(garam.streams, isEmpty);
+
+    garam.standing = Standing.latest;
+    carrier.wake();
+    await until(() => garam.streams.isNotEmpty);
+  });
+
+  test('a stop as the stream is opened leaves it closed', () async {
+    final held = garam.holdingOpen = Completer<void>();
+    unawaited(carrier.run());
+    await until(() => garam.follows == 1);
+    await settle();
+
+    final stopped = carrier.stop();
+    held.complete();
+    await stopped;
+
+    expect(garam.closed, [0]);
+  });
+
+  test('a stop at any turn of the opening leaves the stream closed', () async {
+    for (var turns = 0; turns < 12; turns++) {
+      final held = garam.holdingOpen = Completer<void>();
+      final opened = garam.streams.length;
+      final one = garam.carrier(quiet: const Duration(minutes: 1));
+      final follows = garam.follows;
+      unawaited(one.run());
+      await until(() => garam.follows > follows);
+      await settle();
+
+      held.complete();
+      for (var turn = 0; turn < turns; turn++) {
+        await Future<void>.microtask(() {});
+      }
+      await one.stop().timeout(const Duration(seconds: 2));
+
+      expect(garam.closed, contains(opened), reason: '$turns turns');
+    }
+  });
+
+  test('an Error in following the list ends nothing', () async {
+    garam.broken = true;
+
+    await connect();
+
+    expect(garam.follows, 2);
+  });
+
+  test('an Error from a live word stops nothing', () async {
+    await connect();
+    final envelope = await world.from(
+      'view',
+      data: {'number': 1, 'whole': false, 'page': 1, 'pages': 1, 'at': wall},
+      envelopeClass: EnvelopeClass.live,
+    );
+    garam.bug = true;
+
+    garam.say('envelope', envelope.json);
+
+    await until(() => garam.taken.isNotEmpty);
+    expect(garam.streams, hasLength(1));
+  });
+
+  test('forgetting waits for what is out, and nothing follows', () async {
+    await connect();
+    final held = garam.holding = Completer<void>();
+    final written = carrier.exchange.write(
+      world.host,
+      'chat.write',
+      data: write(),
+    );
+    await settle();
+    var halted = false;
+
+    final halt = Carrier.haltAll().then((_) => halted = true);
+    await settle();
+    expect(halted, isFalse);
+    held.complete();
+    await halt;
+    await written;
+
+    await carrier.exchange.write(world.host, 'chat.write', data: write());
+    expect(garam.sent, hasLength(1));
+  });
+
+  test('nothing of one session is sent with another', () async {
+    await connect();
+    garam.session = 2;
+
+    await carrier.exchange.write(world.host, 'chat.write', data: write());
+
+    expect(garam.sent, isEmpty);
+    expect((await carrier.exchange.waiting(world.host)).single.tried, isFalse);
+  });
+
+  test('a clock that is wrong is told of', () async {
+    await connect();
+
+    garam.say('ready', _ready);
+    garam.say('ready', {'now': '2027-01-15T09:00:00Z', 'kept': <Object>[]});
+    await until(() => garam.clocks.length == 2);
+
+    expect(garam.clocks, [false, true]);
+  });
+
+  test('what garam has and the phone lacks is asked for', () async {
+    await connect();
+
+    garam.say('ready', {
+      'now': '2027-01-15T08:00:00Z',
+      'kept': [
+        {'from': world.host.text, 'number': 2},
+      ],
+    });
+    await until(() => garam.sent.isNotEmpty);
+
+    final asked = await world.open(Envelope.of(garam.sent.single));
+    expect(asked.word.name, 'resend');
+    expect(asked.word.data!['numbers'], [1, 2]);
   });
 
   test('a list that moved is followed', () async {

@@ -207,9 +207,10 @@ so on each screen.
   under a key in the Keychain or the Keystore's storage and written over
   in turn: a send waits for the write, the Android storage plugin returns
   before its own write is on the disk, and Dart cannot flush the
-  directory a rename would need. A state that cannot be read is an error
-  that asks for the phone to be connected again, never a fresh start, and
-  no new key is made while a file is left.
+  directory a rename would need. The first write fills both, so a torn one
+  takes nothing with it. A state that cannot be read, or is of a later
+  form, is an error that asks for the phone to be connected again, never
+  a fresh start, and no new key is made while a file is left.
   Words to one PC go one at a time in number order. A word the phone
   writes is stored before it is sent and sent oldest first until it
   expires; what it says to a PC that is there is not stored. An envelope
@@ -220,9 +221,15 @@ so on each screen.
 - **`lib/host/link/carrier.dart` carries the envelopes** over the routes
   of `/v1/me/remote`: the phone's event stream, which it opens anew after
   90 seconds of silence, the sending, and the naming of what was taken.
-  A kept word is acted on after garam has given all that waited, and what
-  was left undone is acted on first when the app starts again. Only what
-  garam refused counts as not having reached it. No screen starts it yet,
+  A live word is acted on as it comes. A kept or a latest one is stored
+  and acted on after garam has given all that waited, and what was left
+  undone is acted on first when the app starts again. Only what garam
+  refused counts as not having reached it. What did not reach garam is
+  given again while the stream holds, later each time up to 5 minutes.
+  Where garam has nothing for the phone as things stand, it looks again
+  after 15 minutes, or when a screen asks. Nothing of one session is sent
+  in another, and forgetting the phone waits for the requests that are
+  out. No screen starts it yet,
   the phone does not replace its own keys, and no screen reads the lists
   the PC confirms.
 - **Colours are generated** from `lib/design`'s stylesheet and the

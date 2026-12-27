@@ -62,14 +62,16 @@ final class Waiting {
   };
 }
 
-/// A kept word of the PC that was taken and not yet acted on, stored with
-/// its number so that the app ending between the two loses neither.
+/// A kept or latest word of the PC that was taken and not yet acted on,
+/// stored with its number so that the app ending between the two loses
+/// neither.
 final class Received {
   const Received({
     required this.number,
     required this.at,
     required this.id,
     required this.name,
+    this.envelopeClass = EnvelopeClass.kept,
     this.answers,
     this.data,
   });
@@ -79,6 +81,7 @@ final class Received {
       at = json['at']! as int,
       id = RandomId.read(json['id']),
       name = json['name']! as String,
+      envelopeClass = EnvelopeClass.values.byName(json['class']! as String),
       answers = switch (json['answers']) {
         null => null,
         final id => RandomId.read(id),
@@ -89,6 +92,7 @@ final class Received {
   final int number, at;
   final RandomId id;
   final String name;
+  final EnvelopeClass envelopeClass;
   final RandomId? answers;
   final Json? data;
 
@@ -99,6 +103,7 @@ final class Received {
     'at': at,
     'id': id.text,
     'name': name,
+    'class': envelopeClass.name,
     'answers': answers?.text,
     'data': data,
   };
@@ -242,7 +247,10 @@ abstract interface class PeerStore {
 /// over in turn. Dart flushes a file but no directory, so a rename might
 /// not be there after the power went, and the file before it would give a
 /// number twice. A file half written does not open, and the other one is
-/// the last that was stored. What [write] returns after is on disk: the
+/// the last that was stored; the first write fills both, so that one first
+/// file that does not open was never stored. A file of a format this app
+/// does not know is of a later one, and the older file beside it would
+/// give numbers twice. What [write] returns after is on disk: the
 /// storage's own values are written after it answers.
 class FilePeerStore implements PeerStore {
   FilePeerStore(this.directory);
@@ -304,12 +312,16 @@ class FilePeerStore implements PeerStore {
     Uint8List? key,
   ) async {
     ({File file, int turn, Json state})? latest;
-    var there = false;
-    for (final file in await _files(peer)) {
+    final files = await _files(peer);
+    final there = <String>[];
+    for (final file in files) {
       if (!await file.exists()) continue;
-      there = true;
+      there.add(file.path);
       final bytes = await file.readAsBytes();
-      if (key == null || bytes.isEmpty || bytes[0] != _format) continue;
+      // Nothing, or zeros where the power went before the bytes did.
+      if (bytes.isEmpty || bytes[0] == 0) continue;
+      if (bytes[0] != _format) throw const StateLost();
+      if (key == null) continue;
       final opened = openAtRest(key, utf8.encode(peer.text), bytes.sublist(1));
       if (opened == null) continue;
       final json = jsonDecode(utf8.decode(opened)) as Json;
@@ -318,8 +330,10 @@ class FilePeerStore implements PeerStore {
         latest = (file: file, turn: turn, state: json['state']! as Json);
       }
     }
-    if (latest == null && there) throw const StateLost();
-    return latest;
+    if (latest != null || there.isEmpty) return latest;
+    final firstWrite = there.length == 1 && there.single == files.first.path;
+    if (key == null || !firstWrite) throw const StateLost();
+    return null;
   }
 
   @override
@@ -341,17 +355,20 @@ class FilePeerStore implements PeerStore {
             jsonEncode({'turn': (latest?.turn ?? 0) + 1, 'state': state.json}),
           ),
         );
-        // Over the one that is not the latest.
+        // Over the one that is not the latest, and both the first time.
         final files = await _files(peer);
-        final next = latest?.file.path == files.first.path
-            ? files.last
-            : files.first;
-        final open = await next.open(mode: FileMode.write);
-        try {
-          await open.writeFrom([_format, ...sealed]);
-          await open.flush();
-        } finally {
-          await open.close();
+        final next = switch (latest?.file.path) {
+          null => files,
+          final path => [path == files.first.path ? files.last : files.first],
+        };
+        for (final file in next) {
+          final open = await file.open(mode: FileMode.write);
+          try {
+            await open.writeFrom([_format, ...sealed]);
+            await open.flush();
+          } finally {
+            await open.close();
+          }
         }
       });
 

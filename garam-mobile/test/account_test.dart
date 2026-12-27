@@ -553,6 +553,7 @@ void main() {
     now: () => now,
     patience: const Duration(milliseconds: 300),
     signInPatience: const Duration(milliseconds: 300),
+    openPatience: const Duration(milliseconds: 300),
   );
 
   Matcher refusedAs(SignInRefusal why) =>
@@ -578,6 +579,67 @@ void main() {
       await connections.single.timeout(const Duration(seconds: 2));
     });
   }
+
+  test('a stream that is not opened in time is cut', () async {
+    final (origin, connections) = await silent();
+    vault.kept = Tokens(
+      access: 'a',
+      accessEnds: now.add(const Duration(hours: 1)),
+      refresh: 'r',
+    );
+    final phone = quiet(origin);
+    await phone.open(firstRun: false);
+
+    await expectLater(
+      phone.openStream('/v1/me'),
+      throwsA(isA<HttpException>()),
+    );
+
+    await connections.single.timeout(const Duration(seconds: 2));
+  });
+
+  test('a stream follows no redirect', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final asked = <String>[];
+    server.listen((request) async {
+      asked.add(request.uri.path);
+      request.response
+        ..statusCode = HttpStatus.found
+        ..headers.set(HttpHeaders.locationHeader, '/elsewhere');
+      await request.response.close();
+    });
+    vault.kept = Tokens(
+      access: 'a',
+      accessEnds: now.add(const Duration(hours: 1)),
+      refresh: 'r',
+    );
+    final phone = quiet('http://127.0.0.1:${server.port}');
+    await phone.open(firstRun: false);
+
+    await expectLater(
+      phone.openStream('/v1/me'),
+      throwsA(isA<StreamRefused>().having((e) => e.status, 'status', 302)),
+    );
+
+    expect(asked, ['/api/v1/me']);
+  });
+
+  test('a stream asked for one session is none of the next', () async {
+    final phone = await signedIn();
+    issuer.people['Bearer access-0'] = 'grn:person:sam';
+    issuer.held.add('/api/v1/me');
+
+    final opening = phone.openStream('/v1/me');
+    final refused = expectLater(opening, throwsA(isA<SignInFailed>()));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final before = phone.session;
+    await phone.signOut();
+    issuer.release.complete();
+    await refused;
+
+    expect(phone.session, isNot(before));
+  });
 
   test('a refresh already sent is cut before the next one', () async {
     final (origin, connections) = await silent();

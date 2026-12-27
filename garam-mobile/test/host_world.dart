@@ -199,9 +199,9 @@ class HostWorld {
 
   Hash get host => pc.device.id;
 
-  Exchange exchange() => Exchange(
+  Exchange exchange({Hash? own}) => Exchange(
     account: account,
-    own: phone.device.id,
+    own: own ?? phone.device.id,
     list: () => list,
     identity: phone.identity,
     receiving: (number, suite) =>

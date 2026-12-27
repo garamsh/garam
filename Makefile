@@ -229,8 +229,8 @@ test-repositories:
 
 # Every check of the packages, garam-desktop's own beside the bundle's,
 # over one build: `make -j4 -O packages-check` builds, then installs and
-# packs side by side. The packages job of .github/workflows/ci.yml and
-# .github/workflows/dev-packages.yml run it. The repositories wait for
+# packs side by side. The packages job of .github/workflows/ci.yml runs
+# it. The repositories wait for
 # the build although they need none of it, since it empties their folder.
 packages-check: test-package-arch test-packages repositories-check desktop-appimage desktop-install-rpm desktop-install-arch
 	@echo 'packages-check: $(VERSION)' && ls -l $(BUNDLE_DIST) $(DESKTOP_OUT)/dist

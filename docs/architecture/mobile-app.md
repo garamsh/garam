@@ -5,8 +5,9 @@ is for and what a viewer may do are in
 [remote-devices.md](./remote-devices.md).
 
 **Built in part, and released to nobody.** The app opens, shows its
-bottom menu of Home, Chat and Cowork, and draws the list of chats. It
-links to no PC, and says so on each screen.
+bottom menu of Home, Chat and Cowork, draws the list of chats and one
+chat, and takes words written there. It links to no PC, and says so on
+each screen.
 
 ## Current decisions
 
@@ -19,6 +20,10 @@ links to no PC, and says so on each screen.
   `HostPort` (`lib/host/`). `lib/main.dart` is the composition site and
   gives it the implementation of a phone that no PC has approved.
   `demo/main.dart` gives it made-up data, for development and pictures.
+- **A reply is drawn from its Markdown and fetches nothing.** A picture
+  it names shows its description.
+- **A chat says how far the owner's words got** (ADR-0447 §5) until the
+  PC has them.
 - **A release holds nothing of `demo/`.** `test/` walks what
   `lib/main.dart` reaches, and `make check-android` searches the built
   release.

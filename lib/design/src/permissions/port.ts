@@ -30,7 +30,7 @@ export type RuleSays =
   // A role given to someone over something, each by name.
   | { kind: "role"; role: string; subject: string; over: string }
   // A text the choices cannot say.
-  | { kind: "code" };
+  | { kind: "code"; terms?: readonly string[] };
 
 export type RuleBody =
   // The text the policy service holds, and the choices it reads from it

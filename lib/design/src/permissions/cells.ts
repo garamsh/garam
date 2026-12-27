@@ -26,7 +26,7 @@ export function cellsOf(
   const { t, label } = env;
   if (says?.kind === "code") {
     const code = t("rules.view.codeRule");
-    return { ...NOTHING, who: code, searched: [code] };
+    return { ...NOTHING, who: code, searched: [code, ...(says.terms ?? [])] };
   }
   if (says?.kind === "role") {
     const { subject: who, role: may, over: where } = says;

@@ -9,9 +9,12 @@ export 'src/codec.dart'
 export 'src/device.dart';
 export 'src/device_list.dart';
 export 'src/document.dart' show Signed;
+export 'src/envelope.dart';
 export 'src/key_document.dart' hide aeadOf;
 export 'src/keys.dart'
     show AgreementKey, ReadAgreementKey, SigningKey, newAgreementKey;
+export 'src/numbers.dart' hide isPast;
 export 'src/offer.dart' show ListPlace;
 export 'src/refusal.dart';
 export 'src/send.dart';
+export 'src/word.dart' hide readWord;

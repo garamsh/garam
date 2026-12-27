@@ -1,10 +1,11 @@
 # garam-mobile/remote — what an owner's devices sign and seal, in Dart
 # for the phone app (ADR-0461). Its verbs are every module's (#1661);
 # `make -C garam-mobile/remote ci` is its gate and needs the Flutter SDK
-# that garam-mobile/pubspec.yaml names, and no device.
+# that garam-mobile/pubspec.yaml names, Go for lib/remote, and no device.
 
 DART_SELECT = git ls-files --cached --others --exclude-standard -z -- '*.dart'
 APP := ..
+SEALED := $(CURDIR)/build/sealed.json
 APK := $(APP)/build/app/outputs/flutter-apk/app-release.apk
 CHECK := remote/device/main.dart
 
@@ -27,9 +28,16 @@ lint:
 	test "$$n" -gt 0 || { echo 'lint: nothing to lint' >&2; exit 1; }
 	dart analyze --fatal-infos
 
-# `dart test` prints its count and fails where test/ holds no test.
+# `dart test` prints its count and fails where test/ holds no test. It
+# reads what lib/remote sealed, and writes $(SEALED) for lib/remote to
+# open. `go test` passes where -run names no test, so its own line is
+# looked for.
 test:
+	rm -f $(SEALED)
 	dart test
+	cd ../../lib/remote && go test -count=1 -v . \
+		-run '^TestOpen_WhatAnotherImplementationSealed$$' -sealed=$(SEALED) \
+		| tee /dev/stderr | grep '^--- PASS: ' >/dev/null
 
 # A release for the emulator adb reaches: the build that drops what the
 # app does not call from BoringSSL. $(APP) installs first, as the build

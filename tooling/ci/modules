@@ -63,8 +63,8 @@ garam-desktop/engine
 # garam-desktop/engine's bundle into internal/ (ADR-0228).
 garam-desktop garam-desktop/frontend garam-desktop/engine
 # What an owner's devices sign and seal, in Dart (ADR-0461), held to the
-# vectors.
-garam-mobile/remote specs/remote-devices
+# vectors and to lib/remote.
+garam-mobile/remote specs/remote-devices lib/remote
 # The phone app (ADR-0458). It reads lib/design's stylesheet and bot
 # characters and the desktop page's primary colour; affected.sh selects
 # it for a change to those files alone, as an edge to their modules

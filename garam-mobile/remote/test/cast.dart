@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:garam_remote/garam_remote.dart';
 import 'package:garam_remote/src/codec.dart' show version;
@@ -56,7 +57,13 @@ Future<void> expectThrows(Refusal refusal, FutureOr<void> Function() run) =>
 
 /// A device with its private keys.
 final class Actor {
-  Actor._(this.identity, this.approval, this.receiving, this.device);
+  Actor._(
+    this.identity,
+    this.approval,
+    this.receiving,
+    this.receivingPrivate,
+    this.device,
+  );
 
   static Future<Actor> of(
     Kind kind,
@@ -90,12 +97,14 @@ final class Actor {
       identity,
       approval,
       keyOf(pair.publicKey, pair.privateKey),
+      pair.privateKey,
       device(keys),
     );
   }
 
   final SoftwareKey identity, approval;
   final AgreementKey receiving;
+  final Uint8List receivingPrivate;
   final Device device;
 
   Hash get id => device.id;
@@ -144,3 +153,37 @@ Future<Signed> signLeaving(Actor browser, Hash entry) =>
       'entry': entry.text,
       'v': version,
     }, browser.identity);
+
+/// A head from one device to another that nothing is wrong with.
+Head headOf(
+  Actor from,
+  Actor to,
+  DeviceList list,
+  EnvelopeClass envelopeClass, {
+  int number = 1,
+  int? suite,
+}) => Head(
+  account: account,
+  at: now,
+  envelopeClass: envelopeClass,
+  from: from.id,
+  key: 1,
+  list: list.newest,
+  number: number,
+  suite: suite ?? to.device.suites.first,
+  to: to.id,
+  until: now + envelopeClass.lasts.inMilliseconds,
+);
+
+/// Seals [text] from one device to another, whatever it is.
+Future<Envelope> sealTo(Head head, Actor from, Actor to, String text) =>
+    seal(head, utf8.encode(text), to.receiving.publicKey, from.identity);
+
+Recipient recipientOf(Actor self, DeviceList list, [Numbers? numbers]) =>
+    Recipient(
+      account: account,
+      self: self.id,
+      list: list,
+      key: (number, _) => number == 1 ? self.receiving : null,
+      numbers: (_) => numbers,
+    );

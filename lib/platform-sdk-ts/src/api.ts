@@ -506,6 +506,47 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/v1/me/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the signed-in user's photo.
+         * @description The body is one square picture, as JPEG, PNG or WebP, at most 2 MiB and 2048 pixels a side. The size its header states is read first, and a larger one is refused without being decoded. The server decodes it and stores a new 512 pixel JPEG made from its pixels alone, so no metadata of the upload is kept and the bytes sent are not stored. A photo already there is replaced and deleted, and the new one has another address.
+         */
+        put: operations["setMyPhoto"];
+        post?: never;
+        /** Delete the signed-in user's photo. */
+        delete: operations["deleteMyPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/photos/{photo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a person's photo.
+         * @description Answered to the person themself and to a signed-in user who is a member of an organization the person is a member of. Anything else, whether or not the photo exists, is one 404. The address is one a `User` or a `Member` carries; it cannot be worked out from who the person is, and each new photo has a new one.
+         */
+        get: operations["getPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/deletion": {
         parameters: {
             query?: never;
@@ -8552,6 +8593,11 @@ export interface components {
             /** @example grn:garam/iam/user/117421510527410544321 */
             grn: string;
             nickname: string;
+            /**
+             * @description The path of the person's photo (`getPhoto`), absent where they have none. Answered by `me`, `updateMe` and `setMyPhoto`.
+             * @example /v1/photos/3q2-7wEXAMPLE
+             */
+            photo?: string;
             /** @description Whether the account signs in with a password garam verifies. Answered by `GET /v1/me` alone. */
             hasPassword?: boolean;
             /** @description Every way to sign in added to the account or taken off it within the last thirty days, the newest first, on whichever sign-in it was done, this one too. A screen shows each until the person closes it there. Answered by `GET /v1/me` alone, and absent where there is none. */
@@ -9194,6 +9240,8 @@ export interface components {
             userGrn: string;
             /** @description Display name from the member's user row. Omitted when that row is gone, which the client renders as it chooses; the GRN is never a substitute. */
             nickname?: string;
+            /** @description The path of the member's photo (`getPhoto`), absent where they have none. */
+            photo?: string;
             role: components["schemas"]["Role"];
             /** Format: date-time */
             since: string;
@@ -15433,6 +15481,82 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+        };
+    };
+    setMyPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description The user, with the new photo's address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteMyPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no photo now. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getMyDeletion: {

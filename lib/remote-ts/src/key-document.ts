@@ -12,11 +12,6 @@ export const SUITE_CHACHA = 1;
  */
 export const SUITE_AES = 2;
 
-const agreements = new Map([
-  [SUITE_CHACHA, x25519],
-  [SUITE_AES, p256],
-]);
-
 /** How long a receiving key is given out, in milliseconds. */
 export const KEY_LASTS = 7 * 24 * 60 * 60 * 1000;
 /** How long its private half is kept after a newer one was made. */
@@ -76,10 +71,14 @@ export async function readKeyDocument(
   }
   for (const key of d.keys) {
     if (key.number < 1 || key.suites.length < 1) refuse("device");
-    for (const suite of key.suites) {
-      const kem = agreements.get(suite);
-      if (!kem) continue;
-      await importPublic(kem, fromBase64(key.key)).catch(() =>
+    // Any 32 bytes are an X25519 key, and a browser may have no X25519,
+    // so suite 1's is held to its length alone. A P-256 point is read.
+    const length = fromBase64(key.key).length;
+    if (key.suites.includes(SUITE_CHACHA) && length !== x25519.publicLength) {
+      refuse("device");
+    }
+    if (key.suites.includes(SUITE_AES)) {
+      await importPublic(p256, fromBase64(key.key)).catch(() =>
         refuse("device"),
       );
     }

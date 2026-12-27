@@ -1,9 +1,10 @@
 // What browser/keys.mjs runs in a page: it makes a device's keys and
 // keeps them in IndexedDB, and in a later run of the browser uses what
 // it reads back.
-import { utf8 } from "../src/bytes";
+import { concat, toBase64, utf8, type Bytes } from "../src/bytes";
 import { suite2, open, seal } from "../src/hpke";
 import { generateDeviceKeys, publicKey } from "../src/keys";
+import { aad, info, p256Vector, plain } from "../src/rfc9180-p256";
 
 const PLAIN = "what was sealed before the browser closed";
 const ECDSA = { name: "ECDSA", hash: "SHA-256" };
@@ -50,6 +51,60 @@ async function lost(): Promise<string[]> {
   });
 }
 
+function hex(text: string): Bytes {
+  const pairs = text.match(/../g)!;
+  return concat(new Uint8Array(pairs.map((pair) => parseInt(pair, 16))));
+}
+
+// What the engine reads of others, where what it seals itself proves
+// only that it agrees with itself: a published message opens, and a
+// point off the curve is no key.
+async function published() {
+  const algorithm = { name: "ECDH", namedCurve: "P-256" };
+  const own = hex(p256Vector.recipient);
+  const privateKey = await crypto.subtle.importKey(
+    "jwk",
+    {
+      kty: "EC",
+      crv: "P-256",
+      x: toBase64(own.slice(1, 33)),
+      y: toBase64(own.slice(33)),
+      d: toBase64(hex(p256Vector.recipientPrivate)),
+    },
+    algorithm,
+    false,
+    ["deriveBits"],
+  );
+  const publicKey = await crypto.subtle.importKey(
+    "raw",
+    own,
+    algorithm,
+    true,
+    [],
+  );
+  const opened = await open(
+    suite2,
+    { privateKey, publicKey },
+    hex(p256Vector.enc),
+    hex(info),
+    hex(p256Vector.ciphertext),
+    hex(aad),
+  );
+  const off = new Uint8Array(65);
+  off[0] = 4;
+  // Asked of the engine itself, not of the library's own check.
+  const offRefused = await crypto.subtle
+    .importKey("raw", off, algorithm, false, [])
+    .then(
+      () => false,
+      () => true,
+    );
+  return {
+    opensPublished: opened.join() === hex(plain).join(),
+    offRefused,
+  };
+}
+
 async function make() {
   const keys = await generateDeviceKeys(Date.now());
   const copy = await crypto.subtle.generateKey(
@@ -93,7 +148,11 @@ async function make() {
   kept.put(copy, "copy");
   kept.put(one, "rest");
   await finished;
-  return { publicKeys: one.publicKeys, lost: await lost() };
+  return {
+    publicKeys: one.publicKeys,
+    lost: await lost(),
+    ...(await published()),
+  };
 }
 
 async function refuses(key: CryptoKey, format: "pkcs8" | "jwk" | "raw") {

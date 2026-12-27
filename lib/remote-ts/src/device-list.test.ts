@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fromBase64, toBase64 } from "./bytes";
 import { checkDevice, deviceId, type Device } from "./device";
@@ -272,6 +272,39 @@ describe("a receiving key that is not of its suite", () => {
     expect(await read(new Uint8Array(32), [1])).toBe("");
     expect(await read(point, [1])).toBe("device");
     expect(await read(point, [1, 2])).toBe("device");
+  });
+});
+
+describe("a browser without X25519", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("reads a host's key document", async () => {
+    const { identity, receiving } = await generateDeviceKeys(0);
+    const identityKey = await publicKey(identity);
+    const id = await deviceId(identityKey);
+    const signed = await signKeyDocument(
+      {
+        account: "a",
+        at: 0,
+        device: id,
+        keys: await hostKeys(receiving[0].pair),
+        sequence: 1,
+      },
+      identity.privateKey,
+    );
+    const real = crypto.subtle.importKey.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, "importKey").mockImplementation(((...args) => {
+      const algorithm = args[2] as string | { name: string };
+      if (
+        algorithm === "X25519" ||
+        JSON.stringify(algorithm).includes("X25519")
+      )
+        throw new DOMException("Unrecognized name.", "NotSupportedError");
+      return real(...(args as Parameters<typeof real>));
+    }) as typeof crypto.subtle.importKey);
+    const owner = { id, identityKey, suites: [1, 2] };
+    const d = await readKeyDocument(signed, "a", owner);
+    expect(d.keys).toHaveLength(2);
   });
 });
 

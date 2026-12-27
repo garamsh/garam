@@ -1,6 +1,8 @@
 # ADR 0461: The phone app signs and seals with BoringSSL through one file, and writes only the order that HPKE gives
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0468](./0468-a-browsers-receiving-key-is-p-256-since-webkit-does-not-keep-an-x25519-key-that-cannot-be-exported.md)
+> (decision 2: a phone has the AEAD of suite 1 alone)
 > Date: 2026-12-27
 
 ## Context

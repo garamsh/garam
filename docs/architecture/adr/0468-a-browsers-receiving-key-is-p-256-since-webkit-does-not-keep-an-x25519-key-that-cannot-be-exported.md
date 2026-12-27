@@ -3,7 +3,9 @@
 > Status: accepted; supersedes in part
 > [ADR-0457](./0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)
 > (decision 9: suite 2's KEM, the one receiving key for both suites and
-> the versions X25519 set)
+> the versions X25519 set) and
+> [ADR-0461](./0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)
+> (decision 2: the AEADs a phone has)
 > Date: 2026-12-28
 
 ## Context

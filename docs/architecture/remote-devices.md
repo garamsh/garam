@@ -62,10 +62,9 @@ Today the bots of a PC are talked to in the app on that PC.
   turned off. What was said meanwhile stays on the PC. garam's record
   of the bot is deleted. Isolation is turned off and on at that PC
   alone.
-- **What began on another device reaches such a bot one job at a time,**
-  handed over by a bot the owner set to "Start by itself" and confirmed
-  with a phone's approval key or at the PC. Nothing else that began away
-  does, and the owner looks at this way once more before it is built.
+- **What began on another device or by another PC's letter never reaches
+  such a bot,** through another bot either, also where the owner set
+  that bot to "Start by itself".
 - **A PC takes from another of the owner's PCs one thing,** a letter for
   a bot's Inbox.
 - **The owner's personal bots are reached first,** and no bot with a

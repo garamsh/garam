@@ -50,6 +50,8 @@ const engine = (
   company,
   command,
   installed,
+  missing: [],
+  elsewhere: false,
   signIn: signIn
     ? { kind: SignInKind.SignInCommand, command: signIn }
     : { kind: SignInKind.SignInPlace, command: "" },
@@ -87,8 +89,8 @@ export const catalog: Engine[] = [
     ],
     keylessKnown: true,
   },
-  engine("antigravity", "Antigravity", "Google", "agy", false, "agy"),
-  engine("pi", "pi", "", "pi", false, "pi"),
+  engine("antigravity", "Antigravity", "Google", "agy", false, "agy", []),
+  engine("pi", "pi", "", "pi", false, "pi", []),
 ];
 
 export const stubSettings: Pick<

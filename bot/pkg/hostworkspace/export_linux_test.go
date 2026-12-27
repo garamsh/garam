@@ -275,6 +275,10 @@ func NewProgramPlace(t *testing.T, program string, readable ...string) *Provider
 	return p
 }
 
+// SetCommandPath has the place's workspaces look their commands up in
+// dir.
+func SetCommandPath(p *Provider, dir string) { p.commandPath = dir }
+
 // NewScriptedEnginePlace is a place whose codex is program, for the tests of what a sign-in's sandbox
 // hands on, which need no engine.
 func NewScriptedEnginePlace(t *testing.T, program string) *Provider {

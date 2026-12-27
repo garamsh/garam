@@ -3,6 +3,7 @@ package engine_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/engineprograms"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 )
 
@@ -18,6 +20,21 @@ import (
 type found map[string]bool
 
 func (f found) Find(command string) bool { return f[command] }
+
+func (f found) Missing(harness string) ([]string, bool) {
+	var missing []string
+	for _, name := range engineprograms.Of(harness) {
+		if !f[name] {
+			missing = append(missing, name)
+		}
+	}
+	return missing, len(engineprograms.Of(harness)) > 0
+}
+
+// Elsewhere holds the programs named with a ~ in the person's folders.
+func (f found) Elsewhere(names []string) bool {
+	return slices.ContainsFunc(names, func(name string) bool { return f["~"+name] })
+}
 
 // says is an opencode that answers for its models what it returns.
 type says func(ctx context.Context) ([]string, error)
@@ -130,6 +147,25 @@ func TestList_AnswersTheCatalogWithWhatThisPCHolds(t *testing.T) {
 	assert.Equal(t, engine.SignIn{Kind: engine.SignInCommand, Command: "codex login"}, got[1].SignIn)
 	assert.Equal(t, engine.SignIn{Kind: engine.SignInKey}, got[2].SignIn, "opencode is given no login (bot ADR 0138)")
 	assert.Equal(t, engine.Default, got[0].ID)
+}
+
+// A bot of Codex needs the command its sign-in runs and its adapter's.
+func TestList_SaysWhichProgramsABotOfAnEngineDoesNotFind(t *testing.T) {
+	codex := func(host found) engine.Engine { return engine.NewService(host, unasked(t)).List(t.Context())[1] }
+
+	got := codex(found{"codex": true})
+	assert.False(t, got.Installed, "the sign-in alone would run")
+	assert.Equal(t, []string{"codex-acp"}, got.Missing)
+	assert.False(t, got.Elsewhere)
+
+	got = codex(found{"~codex": true})
+	assert.Equal(t, []string{"codex", "codex-acp"}, got.Missing)
+	assert.True(t, got.Elsewhere)
+
+	got = codex(found{"codex": true, "codex-acp": true})
+	assert.True(t, got.Installed)
+	assert.Empty(t, got.Missing)
+	assert.NotNil(t, got.Missing, "the list is never null for the page")
 }
 
 func TestList_GivesNoCallerTheCatalogToChange(t *testing.T) {

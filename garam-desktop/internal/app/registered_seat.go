@@ -78,6 +78,16 @@ func (h registeredHub) DeveloperMode(ctx context.Context) (on, known bool) {
 	return daemon.DeveloperMode, daemon.DeveloperModeKnown
 }
 
+// isolatedBots says whether a bot of this PC runs isolated now: the
+// daemon runs all of them one way, and one that cannot be read, or that
+// does not say, counts as not (ADR-0453).
+func isolatedBots(seats SeatPlace) func(ctx context.Context, bot string) bool {
+	return func(ctx context.Context, _ string) bool {
+		on, known := registeredHub{seats: seats}.DeveloperMode(ctx)
+		return known && !on
+	}
+}
+
 // OldDaemon implements registeredbot.Hub.
 func (h registeredHub) OldDaemon(ctx context.Context) bool {
 	if h.seats == nil {

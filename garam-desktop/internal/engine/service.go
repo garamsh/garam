@@ -29,7 +29,14 @@ func (s *service) List(ctx context.Context) []Engine {
 	all := make([]Engine, 0, len(catalog))
 	for _, e := range catalog {
 		e = clone(e)
-		e.Installed = s.finder.Find(e.Command)
+		if missing, named := s.finder.Missing(e.ID); named {
+			e.Installed = len(missing) == 0
+			if !e.Installed {
+				e.Missing, e.Elsewhere = missing, s.finder.Elsewhere(missing)
+			}
+		} else {
+			e.Installed = s.finder.Find(e.Command)
+		}
 		if e.Installed && e.SignIn.Kind == SignInKey {
 			if ids := s.keyless.list(ctx); len(ids) > 0 {
 				e.KeylessKnown = true

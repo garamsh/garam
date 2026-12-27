@@ -191,6 +191,9 @@ func TestDialContext_TriesTheNextAddressBesideOneThatSaysNothing(t *testing.T) {
 	require.NoError(t, w.Confirm(t.Context(), "nas.example", addresses("fd12::5", "10.1.0.6")))
 	tried := make(chan string, 3)
 	late, lateFar := net.Pipe()
+	// Set while both ends are open: a pipe refuses a deadline once the
+	// other end has closed.
+	require.NoError(t, lateFar.SetReadDeadline(time.Now().Add(5*time.Second)))
 	near, far := net.Pipe()
 	defer func() { require.NoError(t, errors.Join(near.Close(), far.Close(), lateFar.Close())) }()
 	w.connects = func(ctx context.Context, address string) (net.Conn, error) {
@@ -209,7 +212,6 @@ func TestDialContext_TriesTheNextAddressBesideOneThatSaysNothing(t *testing.T) {
 	assert.Same(t, near, conn)
 	require.NoError(t, ctx.Err())
 
-	require.NoError(t, lateFar.SetReadDeadline(time.Now().Add(5*time.Second)))
 	_, err = lateFar.Read(make([]byte, 1))
 	require.ErrorIs(t, err, io.EOF, "the connection no one waits for is closed")
 	close(tried)

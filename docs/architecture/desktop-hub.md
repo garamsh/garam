@@ -51,8 +51,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/engine/` holds the catalog of engines a bot runs on
   (ADR-0226): Claude Code, Codex, opencode, Google Antigravity and pi,
   each with the program it runs as, whether `PATH` holds that program,
-  how it signs in, and the hosts it reaches its model at, which
-  Claude Code's and opencode's name yet. `internal/app/`'s
+  how it signs in, and the hosts it reaches its model at, which Claude
+  Code's, Codex's and opencode's name. pi's depend on the provider its
+  owner signs in with, and no workspace runs Antigravity on its login
+  yet (garam#2635). `internal/app/`'s
   `EngineService` binds it. The models of opencode that need no key are
   the ones the installed opencode lists when it is asked with an empty
   home and no key (`internal/engine/opencode/`): once an hour at most,
@@ -907,8 +909,8 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     content, comments and meetings among them. Only the owner's own
     written words lift it.
   - A bot registered with an organization is not woken in the first
-    build. A message between the owner's bots is held until allowed, and
-    the owner can allow them all to each other in one act.
+    build. A message between the owner's bots goes with no allow
+    ([ADR-0453](./adr/0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)).
   - A wait is one wake for a time, a pull request or a CI run: 7 days,
     30 at most, 30 a bot. The PC asks GitHub's REST API with the
     connector's sign-in, and no comment is in the wake.
@@ -925,9 +927,14 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   `deny` or `needs-grant`. A message or wake needing a grant is held; a
   connector call or a secret use is refused and the owner gets a grant
   request (decision 12, ADR-0227).
-- The PC grants nothing because two bots share it: a bot's chat or wake
-  to a bot is denied, and its message to a bot is held unless the owner
-  granted it. The mail limit and the wake chain's limits are the
+- A bot's chat or wake to a bot is denied. Its message to another bot
+  of the owner's on the PC goes with no allow and wakes nothing
+  ([ADR-0453](./adr/0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)),
+  and is held instead where its chain holds a webhook's request, the
+  recipient is not known to run isolated, or the owner once refused one
+  in that direction. A task given or a comment's mention to a bot is
+  held unless the owner granted it. No switch stops one bot's messages
+  to another. The mail limit and the wake chain's limits are the
   owner's settings; the bot-to-bot switch is gone (decision 13,
   ADR-0321, migration 0051).
 - **Decided, not built: a personal bot manages the PC's other personal
@@ -942,7 +949,7 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   switches alone. The Permissions tab goes: a bot's connectors and
   secrets are listed under the switches on the bot that holds them, from
   the rows there are, the PC-wide limits move to Settings, and a bot
-  messages the PC's other bots of its owner with no allow.
+  gives tasks to the PC's other bots of its owner with no allow too.
 - **Every bot has contacts**
   ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)).
   `list_contacts` and `find_contacts` say whom a bot can write to. The
@@ -1862,6 +1869,10 @@ signs.
 - [ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
   — not built: what a bot may do to other bots is switches on its
   profile, a PC's kept in `hub.db`
+- [ADR-0453](./adr/0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)
+  — a message between the owner's bots on one PC goes with no allow;
+  what began outside, goes to a bot not isolated or was once refused
+  still waits, as do tasks and mentions
 - [ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
   — a bot joins an organization by a seat both sides agree to, and
   stays on the PC when it leaves

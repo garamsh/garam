@@ -56,8 +56,11 @@ const (
 type About struct {
 	// RepliedTo is the message answered.
 	RepliedTo string
-	// Chain is the wake chain a chat or a wake is in.
+	// Chain is the wake chain a chat, a mail or a wake is in.
 	Chain Chain
+	// Letter says the action is a message being sent, and not a task or
+	// a comment reaching someone.
+	Letter bool
 }
 
 // Chain is a wake chain as it stands before the action.
@@ -67,6 +70,9 @@ type Chain struct {
 	Depth int
 	// Wakes is how many wakes the chain holds.
 	Wakes int `json:"wakes"`
+	// BegunOutside says the chain holds a request that came from outside
+	// (ADR-0450).
+	BegunOutside bool
 }
 
 // Checker decides. Where a bot is registered with an organization, the

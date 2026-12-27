@@ -141,6 +141,26 @@ func (r *Repository) Refuse(ctx context.Context, id string) (bool, error) {
 	return r.changed(ctx, "UPDATE messages SET state = 'refused' WHERE id = ? AND state = 'held'", id)
 }
 
+// RefusedMail implements permission.History.
+func (r *Repository) RefusedMail(ctx context.Context, sender, recipient string) (bool, error) {
+	n, err := r.count(ctx,
+		"SELECT COUNT(*) FROM messages WHERE kind = 'mail' AND state = 'refused' AND sender = ? AND recipient = ?",
+		sender, recipient)
+	if err != nil {
+		return false, errorx.Wrap(err, "read what was refused")
+	}
+	return n > 0, nil
+}
+
+// BegunOutside implements message.Repository.
+func (r *Repository) BegunOutside(ctx context.Context, chain string) (bool, error) {
+	n, err := r.count(ctx, "SELECT COUNT(*) FROM messages WHERE chain = ? AND outside <> ''", chain)
+	if err != nil {
+		return false, errorx.Wrap(err, "read where the chain began")
+	}
+	return n > 0, nil
+}
+
 // Running implements message.Repository.
 func (r *Repository) Running(ctx context.Context, bot string) (message.Task, bool, error) {
 	all, err := r.tasks(ctx, "t.bot = ? AND "+head, bot)

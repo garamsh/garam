@@ -222,3 +222,20 @@ describe("CoworkHome", () => {
     }
   });
 });
+
+it("lists the pages with unsaved writing, to open or discard", async () => {
+  const drop = vi.fn();
+  const go = draw({
+    unsaved: {
+      title: "Not saved",
+      discard: "Discard",
+      rows: [{ id: "p", title: "Notes" }],
+      drop,
+    },
+  });
+  const list = within(screen.getByRole("region", { name: "Not saved" }));
+  await userEvent.click(list.getByRole("button", { name: "Notes" }));
+  expect(go).toHaveBeenCalledWith("p");
+  await userEvent.click(list.getByRole("button", { name: "Discard" }));
+  expect(drop).toHaveBeenCalledWith("p");
+});

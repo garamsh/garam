@@ -536,7 +536,7 @@ func (g *LoginGuard) takes(ctx context.Context, harness, account string) error {
 	}
 	g.fitKnown[harness] = asked
 	u := g.unfit[harness]
-	news := unfit != (u != nil) || unfit && !errors.Is(u.why, err)
+	news := unfit != (u != nil) || unfit && u.why.Error() != err.Error()
 	var waited []string
 	switch {
 	case !unfit && u != nil:

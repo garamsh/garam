@@ -14,6 +14,7 @@ export type Word =
   | "save.retry"
   | "save.keepMine"
   | "save.keepTheirs"
+  | `draft.${"kept" | "full" | "off" | "left" | "copy" | "discard"}`
   | "chat.aboutPage"
   | "share"
   | "share.everyone"

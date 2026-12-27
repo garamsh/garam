@@ -28,6 +28,12 @@ console draw, and how one drawing serves both.
   last, under the day they changed, which the platform lists for the web
   with a bounded number of questions
   ([ADR-0415](./adr/0415-cowork-opens-on-what-changed-last-drawn-once-and-the-server-lists-it-with-a-bounded-question.md)).
+- **Cowork keeps unsaved writing through its port**, where the port has
+  a `drafts` store: `cowork/page/use-page.ts` says what is kept, when it
+  goes and how it is put back onto the page, and the app's store how it
+  is sealed, how much and how long (garam-server ADR-0440). A port
+  without one keeps the writing in memory alone; neither app's has one
+  yet.
 - **A screen left holds where the person was.** What they chose, wrote
   and how far they scrolled is held by `hooks/use-held.ts`, by account,
   organization, screen and what on it, in memory alone. It is emptied as

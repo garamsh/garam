@@ -8,6 +8,7 @@ import { botsEn } from "./bots/messages.bots.en";
 import { chatEn } from "./chat/messages.chat.en";
 import { seatsEn } from "./teams/messages.seats.en";
 import { orgEn } from "./orgs/messages.org.en";
+import { rulesEn } from "./orgs/messages.rules.en";
 import { shellEn } from "./menu/messages.shell.en";
 import { storeEn } from "./store/messages.store.en";
 import { taskWordsEn } from "./cowork/messages.tasks.en";
@@ -235,7 +236,6 @@ export const en = {
     "The daemon still runs in developer mode: its settings file in /etc/garam-bot/daemon.env gives the flag.",
   "advanced.developerNotRead":
     "The daemon didn’t answer after the restart. Read again in a moment.",
-  "permissions.mayFailed": "Couldn’t check what you may do: {reason}",
   "permissions.canUpdate": "Change the organization",
   "permissions.canInvite": "Invite people",
   "permissions.canGroup": "Create groups",
@@ -243,16 +243,6 @@ export const en = {
   "permissions.canCluster": "Register clusters",
   "permissions.canBot": "Create bots",
   "permissions.canAudit": "Read the audit log",
-  "permissions.allow": "Allowed",
-  "permissions.deny": "Not allowed",
-  "permissions.unknown": "Decided when you do it",
-  "permissions.rulesFailed": "Couldn’t read the permission rules: {reason}",
-  "permissions.kindPermit": "Permit",
-  "permissions.kindGuardrail": "Guardrail",
-  "permissions.kindRoleLink": "Role link",
-  "permissions.version": "version {version}",
-  "permissions.active": "In force",
-  "permissions.draft": "Draft",
   "computers.failed": "Couldn’t read the computers: {reason}",
   "computers.noClusters":
     "No cluster yet. Register one under Bot clusters in the organization’s Connectors on garam.sh.",
@@ -367,6 +357,7 @@ export const en = {
   ...inboxEn,
   ...shellEn,
   ...orgEn,
+  ...rulesEn,
   ...seatsEn,
   ...coworkEn,
   ...prefixed("cowork.ui.", coworkWordsEn),

@@ -1,102 +1,242 @@
-import { PermissionSettings } from "@garam/design/settings/permissions";
-import { useCallback } from "react";
+import { Rows } from "@garam/design/components/rows-loading";
+import { RuleEditor } from "@garam/design/permissions/editor";
+import type { RuleDraft } from "@garam/design/permissions/editor";
+import { PermissionsProvider, useEnv } from "@garam/design/permissions/env";
+import type { PermissionsEnv } from "@garam/design/permissions/env";
+import type { Tab } from "@garam/design/permissions/head";
+import { RuleList } from "@garam/design/permissions/list";
+import type { Effect, PermissionsPort } from "@garam/design/permissions/port";
+import { RuleView } from "@garam/design/permissions/rule";
+import type { TrialQuestion } from "@garam/design/permissions/trial";
+import { TryRules } from "@garam/design/permissions/try-rules";
+import { useRead } from "@garam/design/skills/env";
+import { useCallback, useMemo, useState } from "react";
 
-import type { Check } from "../core/administration";
 import { useT } from "../i18n";
-import { InSettings } from "../settings/InSettings";
 import type { Word } from "../messages.en";
-import type { Core } from "../core/place";
-import { useKeptRead } from "../lib/useRead";
+import {
+  checkRule,
+  createRule,
+  mayCreate,
+  rulesPort,
+  saveRule,
+  type RulesCore,
+} from "./rulesPort";
 
-// What the person is asked about the organization itself, each in its
-// words.
-const ACTIONS: [string, Word][] = [
-  ["iam:org.update", "permissions.canUpdate"],
-  ["iam:org.invite", "permissions.canInvite"],
-  ["iam:group.create", "permissions.canGroup"],
-  ["iam:policy.create", "permissions.canRule"],
-  ["iam:operator.register", "permissions.canCluster"],
-  ["iam:bot.create", "permissions.canBot"],
-  ["iam:audit.read", "permissions.canAudit"],
-];
+// Which of the permissions screens is open.
+type At =
+  | { screen: "list" }
+  | { screen: "rule"; rule: string }
+  | { screen: "new" }
+  | { screen: "edit"; rule: string }
+  | { screen: "try"; rule?: string };
 
-const LABELS = new Map<string, Word>(ACTIONS);
+const LABEL = {
+  action: "permissions.action.",
+  key: "permissions.key.",
+  kind: "permissions.kind.",
+} as const;
 
-const CHECKS: Check[] = ACTIONS.map(([action]) => ({
-  action,
-  resourceType: "",
-  resource: "",
-}));
-
-const KINDS: Record<string, Word> = {
-  permit: "permissions.kindPermit",
-  guardrail: "permissions.kindGuardrail",
-  "role-link": "permissions.kindRoleLink",
-};
-
-const DECISIONS: Record<string, Word> = {
-  allow: "permissions.allow",
-  deny: "permissions.deny",
-  unknown: "permissions.unknown",
-};
-
-// The organization's permission rules and what the signed-in person
-// may do in it, as garam.sh decides it. Both are read, never changed.
-export function Permissions({
-  core,
-  org,
-}: {
-  core: Pick<Core, "policies" | "checkPermissions">;
-  org: string;
-}) {
+function usePermissionsEnv(): PermissionsEnv {
   const t = useT();
-  const rules = useKeptRead(
-    { org, screen: "permissions", id: "rules" },
-    useCallback(() => core.policies(org), [core, org]),
+  return useMemo(
+    () => ({
+      t: (word, values) => t(`permissions.${word}` as Word, values),
+      // An identifier no word is written for is said as it is.
+      label: (what, id) => {
+        const key = `${LABEL[what]}${id}`;
+        const word = t(key as Word);
+        return word === key ? id : word;
+      },
+      why: (error) =>
+        error instanceof Error ? error.message : String(error ?? ""),
+    }),
+    [t],
   );
-  const may = useKeptRead(
-    { org, screen: "permissions", id: "may" },
-    useCallback(() => core.checkPermissions(org, CHECKS), [core, org]),
-  );
-  const reload = () => {
-    rules.refresh();
-    may.refresh();
+}
+
+// What a save waits on and was refused with.
+function useSaving(save: (draft: RuleDraft) => Promise<void>) {
+  const env = useEnv();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  return {
+    saving,
+    error,
+    onSave: async (draft: RuleDraft) => {
+      setSaving(true);
+      setError(undefined);
+      try {
+        await save(draft);
+      } catch (refused) {
+        setError(env.why(refused));
+        setSaving(false);
+      }
+    },
   };
+}
+
+function Unread({ failure }: { failure: unknown }) {
+  const env = useEnv();
+  return failure === undefined ? (
+    <Rows label={env.t("rules.title")} />
+  ) : (
+    <p role="alert" className="text-sm text-danger">
+      {env.t("rules.failed", { reason: env.why(failure) })}
+    </p>
+  );
+}
+
+interface Screen {
+  core: RulesCore;
+  port: PermissionsPort;
+  org: string;
+  go: (at: At) => void;
+}
+
+function useAsk({ port, org }: Screen, rule?: string) {
+  return useCallback(
+    (effect: Effect, text: string, question: TrialQuestion) =>
+      port.ask(org, { rule, effect, text }, question),
+    [port, org, rule],
+  );
+}
+
+function useCheck({ core, org }: Screen) {
+  return useMemo(
+    () => (kind: string, draft: Parameters<typeof checkRule>[3]) =>
+      checkRule(core, org, kind, draft),
+    [core, org],
+  );
+}
+
+function NewRule(screen: Screen) {
+  const { core, port, org, go } = screen;
+  const load = useCallback(
+    async () => ({
+      names: await port.names(org),
+      may: await mayCreate(core, org),
+    }),
+    [core, port, org],
+  );
+  const read = useRead(load, undefined, { org, screen: "permissions" });
+  const check = useCheck(screen);
+  const ask = useAsk(screen);
+  const saving = useSaving(async (draft) => {
+    go({ screen: "rule", rule: await createRule(core, org, draft) });
+  });
+  return read.data ? (
+    <RuleEditor
+      names={read.data.names}
+      check={check}
+      ask={ask}
+      mayAllow={read.data.may.allow}
+      mayBlock={read.data.may.block}
+      onCancel={() => go({ screen: "list" })}
+      {...saving}
+    />
+  ) : (
+    <Unread failure={read.failure} />
+  );
+}
+
+function EditRule(screen: Screen & { rule: string }) {
+  const { core, port, org, rule, go } = screen;
+  const t = useT();
+  const load = useCallback(() => port.rule(org, rule), [port, org, rule]);
+  const read = useRead(load, undefined, {
+    org,
+    screen: "permissions",
+    id: rule,
+  });
+  const check = useCheck(screen);
+  const ask = useAsk(screen, rule);
+  const saving = useSaving(async (draft) => {
+    await saveRule(core, org, rule, draft);
+    go({ screen: "rule", rule });
+  });
+  const detail = read.data;
+  if (!detail) return <Unread failure={read.failure} />;
+  const current = detail.versions.find(
+    (one) => one.version === detail.current,
+  )?.body;
+  // A role is changed where it was given.
+  if (!detail.mayWrite || current?.kind !== "text") {
+    return <p>{t("permissions.why.notEditable")}</p>;
+  }
   return (
-    <InSettings>
-      <PermissionSettings
-        may={may.data?.map((one) => ({
-          id: one.action,
-          name: LABELS.has(one.action)
-            ? t(LABELS.get(one.action) as Word)
-            : one.action,
-          value: t(DECISIONS[one.decision] ?? "permissions.unknown"),
-        }))}
-        mayFailure={
-          may.failure && t("permissions.mayFailed", { reason: may.failure })
-        }
-        rules={rules.data?.map((rule) => ({
-          id: rule.id,
-          managed: rule.managedBy !== "",
-          name: rule.name,
-          detail: [
-            KINDS[rule.kind] && t(KINDS[rule.kind]),
-            t("permissions.version", { version: String(rule.version) }),
-          ]
-            .filter(Boolean)
-            .join(", "),
-          value: t(
-            rule.status === "active"
-              ? "permissions.active"
-              : "permissions.draft",
-          ),
-        }))}
-        rulesFailure={
-          rules.failure &&
-          t("permissions.rulesFailed", { reason: rules.failure })
-        }
-        reload={reload}
-      />
-    </InSettings>
+    <RuleEditor
+      names={detail.names}
+      check={check}
+      ask={ask}
+      rule={{
+        name: detail.rule.name,
+        effect: detail.rule.effect,
+        text: current.text,
+      }}
+      next={Math.max(...detail.versions.map((one) => one.version)) + 1}
+      onCancel={() => go({ screen: "rule", rule })}
+      {...saving}
+    />
+  );
+}
+
+function Screens(screen: Screen & { at: At }) {
+  const { at, port, org, go } = screen;
+  const tab = (next: Tab) =>
+    go(next === "try" ? { screen: "try" } : { screen: "list" });
+  switch (at.screen) {
+    case "list":
+      return (
+        <RuleList
+          port={port}
+          org={org}
+          onTab={tab}
+          show={(rule) => go({ screen: "rule", rule })}
+          create={() => go({ screen: "new" })}
+        />
+      );
+    case "rule":
+      return (
+        <RuleView
+          key={at.rule}
+          port={port}
+          org={org}
+          rule={at.rule}
+          back={() => go({ screen: "list" })}
+          edit={() => go({ screen: "edit", rule: at.rule })}
+          test={() => go({ screen: "try", rule: at.rule })}
+        />
+      );
+    case "try":
+      return (
+        <TryRules
+          port={port}
+          org={org}
+          rule={at.rule}
+          onTab={tab}
+          create={() => go({ screen: "new" })}
+        />
+      );
+    case "new":
+      return <NewRule {...screen} />;
+    case "edit":
+      return <EditRule {...screen} rule={at.rule} />;
+  }
+}
+
+// The organization's permission rules: the list, one rule, writing one
+// and testing permissions, each as garam.sh decides it.
+export function Permissions({ core, org }: { core: RulesCore; org: string }) {
+  const env = usePermissionsEnv();
+  const t = useT();
+  const port = useMemo(() => rulesPort(core, t), [core, t]);
+  const [at, go] = useState<At>({ screen: "list" });
+  return (
+    <PermissionsProvider env={env}>
+      <div className="mx-auto flex w-full flex-col p-6">
+        <Screens core={core} port={port} org={org} go={go} at={at} />
+      </div>
+    </PermissionsProvider>
   );
 }

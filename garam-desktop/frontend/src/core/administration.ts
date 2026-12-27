@@ -26,6 +26,35 @@ export const administrationCore = {
     (await AdministrationService.Policies(org)) ?? [],
   checkPermissions: async (org: string, checks: Check[]) =>
     (await AdministrationService.Check(org, checks)) ?? [],
+  // One permission rule with its versions, and what a rule can be
+  // written from.
+  rule: async (org: string, rule: string) =>
+    await AdministrationService.Rule(org, rule),
+  ruleNames: async (org: string) => await AdministrationService.RuleNames(org),
+  // Checks a draft, or asks one question of it, and stores nothing.
+  checkRule: async (org: string, draft: administration.Draft) =>
+    await AdministrationService.CheckRule(org, draft),
+  tryRule: async (org: string, trial: administration.Trial) =>
+    await AdministrationService.TryRule(org, trial),
+  createRule: async (org: string, name: string, kind: string, text: string) =>
+    await AdministrationService.CreateRule(org, name, kind, text),
+  saveRuleVersion: async (
+    org: string,
+    rule: string,
+    kind: string,
+    text: string,
+  ) => {
+    await AdministrationService.SaveRuleVersion(org, rule, kind, text);
+  },
+  activateRule: async (org: string, rule: string) => {
+    await AdministrationService.ActivateRule(org, rule);
+  },
+  useRuleVersion: async (org: string, rule: string, version: number) => {
+    await AdministrationService.UseRuleVersion(org, rule, version);
+  },
+  deleteRule: async (org: string, rule: string) => {
+    await AdministrationService.DeleteRule(org, rule);
+  },
   computers: async (org: string) => {
     const read = await AdministrationService.Computers(org);
     return { clusters: read.clusters ?? [], bots: read.bots ?? [] };

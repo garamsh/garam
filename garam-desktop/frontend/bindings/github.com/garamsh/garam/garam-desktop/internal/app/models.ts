@@ -1319,6 +1319,16 @@ export interface StopAnswer {
 }
 
 /**
+ * StopSwitchState is the switch as the page draws it.
+ */
+export interface StopSwitchState {
+    /**
+     * On says nothing starts by itself now.
+     */
+    "on": boolean;
+}
+
+/**
  * TaskInbox is the tasks that name the person, of every space, in the
  * order they are listed (ADR-0377 decision 18).
  */

@@ -967,7 +967,10 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     began outside reads it yet.
 - **One switch stops all that starts by itself** (ADR-0450 decision
   23): an automation's due time, a request from outside and a meeting's
-  start. The core has it and no screen turns it yet.
+  start.
+  - The app's page alone reads and turns it, through
+    `StopSwitchService`: Settings draws it under This computer, and a
+    bot's automations say that it is on and lead there.
   - `message.Service.Send` is the one way a task starts by itself. It
     reads the switch and keeps the message under one lock, and refuses
     with `ErrStopped`. What wakes a bot later sets the draft's

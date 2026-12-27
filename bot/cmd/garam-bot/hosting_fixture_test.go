@@ -387,7 +387,7 @@ func giveMessage(svc daemon.Service, name string, args []string) (any, error) {
 		}
 		env[variable] = value
 	}
-	_, err := svc.GiveMessage(name, args[0], "a message the conformance suite gives", env, nil, false)
+	_, err := svc.GiveMessage(name, args[0], v1alpha1.NewMessage{Content: "a message the conformance suite gives", Environment: env})
 	return struct{}{}, err
 }
 
@@ -426,6 +426,6 @@ func (p *hostingPlaces) giveFiles(svc daemon.Service, name string, args []string
 		}
 		files = append(files, v1alpha1.MessageFile{Name: file, Data: []byte(content)})
 	}
-	_, err := svc.GiveMessage(name, args[0], "a message the conformance suite gives", nil, files, false)
+	_, err := svc.GiveMessage(name, args[0], v1alpha1.NewMessage{Content: "a message the conformance suite gives", Files: files})
 	return struct{}{}, err
 }

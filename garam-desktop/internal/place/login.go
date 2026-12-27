@@ -29,6 +29,10 @@ const botLoginsSince = "0.15.0"
 // session it ends (LOGIN-12).
 const botSessionsSince = "0.16.0"
 
+// consoleLoginsSince is the release whose sessions sign Claude Code in to
+// a Claude Console account (LOGIN-13).
+const consoleLoginsSince = "0.45.0"
+
 // ClaudeCode is the harness whose login the owner signs in to Claude.
 const ClaudeCode = "claude-code"
 
@@ -87,13 +91,20 @@ func (c *Client) StartLogin(ctx context.Context, harness string) (Login, error) 
 // that account in again (ACCT-5). A daemon older than accountLoginsSince
 // is ErrUnsupported, an id the place does not hold, or a harness it
 // keeps no accounts of, is ErrNoLogin, and a harness whose sign-in
-// cannot add one is ErrInvalid.
-func (c *Client) StartAccountLogin(ctx context.Context, harness, account string) (Login, error) {
-	body, err := json.Marshal(v1alpha1.LoginSessionStart{Account: account})
+// cannot add one is ErrInvalid. method is v1alpha1.MethodConsole for a
+// Claude Console account, and empty for the engine's usual sign-in; a
+// daemon older than consoleLoginsSince is ErrUnsupported for the first,
+// since it would start the second instead.
+func (c *Client) StartAccountLogin(ctx context.Context, harness, account, method string) (Login, error) {
+	since := accountLoginsSince
+	if method != "" {
+		since = consoleLoginsSince
+	}
+	body, err := json.Marshal(v1alpha1.LoginSessionStart{Account: account, Method: method})
 	if err != nil {
 		return Login{}, errorx.Wrap(err, "write the sign-in's request", errorx.KindInternal)
 	}
-	return c.login(ctx, accountLoginsSince, http.MethodPost, loginPath(harness)+"/session", http.StatusCreated, body)
+	return c.login(ctx, since, http.MethodPost, loginPath(harness)+"/session", http.StatusCreated, body)
 }
 
 // StartBotLogin starts a session that signs in the workspace of bot, a

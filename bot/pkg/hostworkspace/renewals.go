@@ -41,6 +41,9 @@ type renewing struct {
 	workspace v1alpha1.Name
 	// file is the login file it writes.
 	file string
+	// lock, where not empty, is the folder it holds as a lock while it renews its login, for a host it reaches
+	// for its work too: no connection there is a renewal without it.
+	lock string
 	// within is how long it may wait for an answer there (AccountLogin.RenewsWithin).
 	within time.Duration
 }
@@ -119,12 +122,22 @@ func (r *renewal) written() bool {
 	return changed.After(r.sent) && time.Since(changed) >= renewalSettles
 }
 
+// locked reports whether the engine holds the lock of a renewal, or takes none.
+func (r *renewal) locked() bool {
+	if r.lock == "" {
+		return true
+	}
+	_, err := os.Lstat(r.lock)
+
+	return err == nil
+}
+
 // under reports whether one may be under way that of takes.
 func (r *renewals) under(of func(*renewal) bool) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for one, until := range r.until {
-		if of(one) && time.Now().Before(until) && !one.written() {
+		if of(one) && time.Now().Before(until) && one.locked() && !one.written() {
 			return true
 		}
 	}

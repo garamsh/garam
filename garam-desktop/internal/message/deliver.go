@@ -145,6 +145,11 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 			return nil, err
 		}
 	}
+	if result.Began && !task.Began {
+		if err := s.repository.Began(ctx, id); err != nil {
+			return nil, err
+		}
+	}
 	if !result.NewsAt.IsZero() && !result.NewsAt.Equal(task.NewsAt) {
 		if err := s.repository.News(ctx, id, result.NewsAt); err != nil {
 			return nil, err
@@ -269,7 +274,11 @@ func (s *service) give(ctx context.Context, task Task, runs bool) error {
 	if err != nil {
 		return err
 	}
-	err = s.bots.Give(ctx, task.Bot, id, content, files, suggest)
+	given := Given{Content: content, Files: files, Suggest: suggest}
+	if err := s.converse(ctx, task, &given); err != nil {
+		return err
+	}
+	err = s.bots.Give(ctx, task.Bot, id, given)
 	switch {
 	// A given identifier is one an earlier run gave and did not
 	// record.

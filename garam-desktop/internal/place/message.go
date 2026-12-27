@@ -27,6 +27,10 @@ const filesSince = "0.12.0"
 // VER-3).
 const suggestSince = "0.40.0"
 
+// converseSince is the release that has a Bot go on with a message's
+// conversation (MSG-16, VER-3).
+const converseSince = "0.46.0"
+
 // maxBusyWaits is how many times a message is given again after the
 // daemon answered 503 or 429, and maxBusyWait the longest wait between
 // two (T-9). The daemon answers so when it is reading other large
@@ -62,39 +66,53 @@ func newMessage(content string) ([]byte, error) {
 	return json.Marshal(v1alpha1.NewMessage{Content: content})
 }
 
-// GiveMessage gives the Bot bot a message under id, its task's
-// identifier, and files, which the daemon puts in the Bot's workspace
-// (MSG-10). It gives no environment (MSG-9): no secret reaches a bot
+// GiveMessage gives the Bot bot the message given under id, its task's
+// identifier. It gives no environment (MSG-9): no secret reaches a bot
 // as a variable, only as a stand-in the PC's egress gateway or the hub
 // puts the value in for (ADR-0324). A daemon before 0.12.0 would drop
 // files, so one is given a message with files not at all:
-// ErrUnsupported. No error names a file's bytes. suggest asks for what
-// the person might say next (MSG-14); a daemon before 0.40.0 is not
-// asked.
-func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, files []v1alpha1.MessageFile, suggest bool) error {
-	if len(files) > 0 {
-		if err := v1alpha1.CheckFiles(files); err != nil {
+// ErrUnsupported. No error names a file's bytes. A daemon before 0.40.0
+// is not asked for a suggestion (MSG-14), and one before 0.46.0 is given
+// the message as a conversation of its own (MSG-16).
+func (c *Client) GiveMessage(ctx context.Context, bot, id string, given v1alpha1.NewMessage) error {
+	given.Environment = nil
+	if len(given.Files) > 0 {
+		if err := v1alpha1.CheckFiles(given.Files); err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalid, err)
 		}
 		if err := c.CarriesFiles(ctx); err != nil {
 			return err
 		}
 	}
-	if suggest {
-		switch err := c.requires(ctx, suggestSince); {
-		case errors.Is(err, ErrUnsupported):
-			suggest = false
-		case err != nil:
+	if given.Suggest {
+		var err error
+		if given.Suggest, err = c.has(ctx, suggestSince); err != nil {
 			return err
 		}
 	}
-	body, err := json.Marshal(v1alpha1.NewMessage{Content: content, Files: files, Suggest: suggest})
+	if given.Conversation != "" {
+		continues, err := c.Converses(ctx)
+		if err != nil {
+			return err
+		}
+		if !continues {
+			given.Conversation, given.Earlier = "", ""
+		}
+	}
+	body, err := json.Marshal(given)
 	if err != nil {
 		return err
 	}
 	limit := v1alpha1.MaxBody
-	if len(files) > 0 {
+	if len(given.Files) > 0 {
 		limit = v1alpha1.MaxMessageBody
+	}
+	if len(body) > limit && given.Earlier != "" {
+		// The message itself is taken without what was said before it.
+		given.Earlier = ""
+		if body, err = json.Marshal(given); err != nil {
+			return err
+		}
 	}
 	if len(body) > limit {
 		return fmt.Errorf("%w: the message and its files pass the daemon's %d bytes", ErrInvalid, limit)
@@ -120,6 +138,21 @@ func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, files
 			return err
 		}
 	}
+}
+
+// has reports whether the daemon is of the release since or later.
+func (c *Client) has(ctx context.Context, since string) (bool, error) {
+	err := c.requires(ctx, since)
+	if errors.Is(err, ErrUnsupported) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// Converses reports whether the daemon has a Bot go on with a message's
+// conversation (MSG-16).
+func (c *Client) Converses(ctx context.Context) (bool, error) {
+	return c.has(ctx, converseSince)
 }
 
 // CarriesFiles is nil where the daemon takes a message's files, and an

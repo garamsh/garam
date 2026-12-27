@@ -25,7 +25,7 @@ func TestCalls_AreUnreachableWhereTheMessageCannotBeRead(t *testing.T) {
 	s := outside.New(daemon, unread{}, nil, time.Now)
 
 	calls := map[string]error{
-		"give": s.Give(t.Context(), "mira", "M", "content", nil, false),
+		"give": s.Give(t.Context(), "mira", "M", message.Given{Content: "content"}),
 		"take": s.Take(t.Context(), "mira", "M"),
 		"stop": s.Stop(t.Context(), "mira", "M"),
 	}

@@ -413,3 +413,65 @@ func TestAdapter_AConversationGoesOnAfterTheDaemonChangedTheAccount_ACCT10(t *te
 	require.NoError(t, err)
 	assert.Equal(t, "- likes tea\n", string(memory))
 }
+
+// turnAfter is a turn of oneChat that carries what was said earlier (CONV-4).
+func (r *rig) turnAfter(earlier, task, input string) []v1alpha1.Event {
+	return r.runWith("s", v1alpha1.TaskRequest{ID: task, Conversation: oneChat, Earlier: earlier, Input: []v1alpha1.Input{{Text: input}}})
+}
+
+func TestAdapter_WhatWasSaidEarlierIsGivenOnlyWhereTheConversationBegins_CONV4(t *testing.T) {
+	root := t.TempDir()
+	r := chatRig(t, root)
+
+	first := r.turnAfter("earlier: plum", "one", "hello")
+	second := r.turnAfter("earlier: pear", "two", "again")
+
+	assert.True(t, started(first))
+	assert.Equal(t, "echo: earlier: plum\n\nhello", said(t, first))
+	assert.False(t, started(second))
+	assert.Equal(t, "echo: again", said(t, second), "a conversation that goes on holds it already")
+	assert.Equal(t, "before: earlier: plum\n\nhello|again|", said(t, r.turnAfter("earlier: fig", "three", askSaid)))
+}
+
+func TestAdapter_AConversationThatCannotBeContinuedBeginsWithWhatWasSaidEarlier_CONV4(t *testing.T) {
+	for name, break_ := range map[string]func(t *testing.T, root string){
+		"its record is gone": func(t *testing.T, root string) { removeAll(t, filepath.Join(root, "conversations", "*.json")) },
+		"its record is broken": func(t *testing.T, root string) {
+			found, _ := filepath.Glob(filepath.Join(root, "conversations", "*.json"))
+			require.Len(t, found, 1)
+			require.NoError(t, os.WriteFile(found[0], []byte("{"), 0o600))
+		},
+		"its transcript is gone": func(t *testing.T, root string) {
+			removeAll(t, filepath.Join(root, ".claude", "projects", "*conversations*"))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			r := chatRig(t, root)
+			r.turnAfter("", "one", "the word is plum")
+			break_(t, root)
+
+			second := r.turnAfter("earlier: plum", "two", "hello")
+
+			assert.True(t, started(second))
+			assert.Equal(t, "echo: earlier: plum\n\nhello", said(t, second))
+		})
+	}
+	t.Run("the harness cannot read it", func(t *testing.T) {
+		r := chatRig(t, t.TempDir())
+		r.turnAfter("", "one", "the word is plum")
+
+		second := r.turnAfter("earlier: plum", "two", askMute)
+
+		assert.True(t, started(second))
+		assert.Contains(t, said(t, second), "earlier: plum")
+	})
+}
+
+func removeAll(t *testing.T, pattern string) {
+	t.Helper()
+	found, err := filepath.Glob(pattern)
+	require.NoError(t, err)
+	require.Len(t, found, 1)
+	require.NoError(t, os.RemoveAll(found[0]))
+}

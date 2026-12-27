@@ -318,10 +318,14 @@ func (a *Adapter) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	}
 	// The environment is the running task's alone, never kept with the session's tasks (ENV-2).
 	kept := task
-	kept.Environment = nil
+	kept.Environment, kept.Earlier = nil, ""
 	s.tasks[task.ID] = kept
-	texts := make([]string, 0, len(task.Input))
-	for _, in := range task.Input {
+	input := task.Input
+	if c := task.Conversation; c != "" && !a.conversations[c] {
+		input = task.Opening()
+	}
+	texts := make([]string, 0, len(input))
+	for _, in := range input {
 		texts = append(texts, in.Text)
 	}
 	text := strings.Join(texts, "\n")

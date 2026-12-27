@@ -51,8 +51,8 @@ func TestForgetRuns_RemovesTheRunsRecordsAndTreesAndNoOthers(t *testing.T) {
 	packed := filepath.Join(data, "repo/.git/packed-refs")
 	write(t, packed, "# pack-refs\naaa refs/heads/task/m1\n^bbb\nccc refs/heads/task/m2\n")
 
-	require.NoError(t, forgetRuns(t.Context(), data, []string{engine, "", engine}, []string{"m1"}))
-	require.NoError(t, forgetRuns(t.Context(), data, []string{engine}, []string{"m1"}))
+	require.NoError(t, forgetRuns(t.Context(), data, []string{engine, "", engine}, []string{"m1"}, nil))
+	require.NoError(t, forgetRuns(t.Context(), data, []string{engine}, []string{"m1"}, nil))
 
 	for _, file := range gone {
 		assert.NoFileExists(t, file)
@@ -70,10 +70,45 @@ func TestForgetRuns_FollowsNoLinkOutOfTheWorkspace(t *testing.T) {
 	write(t, filepath.Join(outside, "m1/theirs"), "x")
 	require.NoError(t, os.Symlink(outside, filepath.Join(data, "tasks")))
 
-	assert.Error(t, forgetRuns(t.Context(), data, nil, []string{"m1"}))
+	assert.Error(t, forgetRuns(t.Context(), data, nil, []string{"m1"}, nil))
 	assert.FileExists(t, filepath.Join(outside, "m1/theirs"))
 }
 
 func TestForgetRuns_RefusesAnIdentifierThatIsAPath(t *testing.T) {
-	assert.Error(t, forgetRuns(t.Context(), t.TempDir(), nil, []string{"../x"}))
+	assert.Error(t, forgetRuns(t.Context(), t.TempDir(), nil, []string{"../x"}, nil))
+	assert.Error(t, forgetRuns(t.Context(), t.TempDir(), nil, nil, []string{"../x"}))
+}
+
+func TestForgetRuns_RemovesAConversationsRecordsAndLeavesItsFolderAndTheOthers(t *testing.T) {
+	data, engine := t.TempDir(), t.TempDir()
+	gone := []string{
+		filepath.Join(engine, "projects/-workspace-conversations-c1/s1.jsonl"),
+		filepath.Join(engine, "projects/-workspace-conversations-c1-sub/s3.jsonl"),
+		filepath.Join(engine, "todos/s1-agent-s1.json"),
+		filepath.Join(engine, "sessions/2026/12/23/rollout-1.jsonl"),
+		filepath.Join(data, "conversations/c1.json"),
+	}
+	kept := []string{
+		filepath.Join(data, "conversations/c1/report.md"),
+		filepath.Join(data, "repo/.git/refs/heads/conversation/c1"),
+		filepath.Join(data, "conversations/c2.json"),
+		filepath.Join(engine, "projects/-workspace-conversations-c2/s2.jsonl"),
+		filepath.Join(engine, "sessions/2026/12/23/rollout-2.jsonl"),
+	}
+	for _, file := range append(append([]string{}, gone...), kept...) {
+		write(t, file, "x")
+	}
+	write(t, gone[1], `{"cwd":"/workspace/conversations/c1/sub"}`+"\n")
+	write(t, gone[3], `{"payload":{"cwd":"/workspace/conversations/c1"}}`+"\n")
+	write(t, kept[4], `{"payload":{"cwd":"/workspace/conversations/c2"}}`+"\n")
+
+	require.NoError(t, forgetRuns(t.Context(), data, []string{engine}, nil, []string{"c1"}))
+	require.NoError(t, forgetRuns(t.Context(), data, []string{engine}, nil, []string{"c1"}), "done again")
+
+	for _, file := range gone {
+		assert.NoFileExists(t, file)
+	}
+	for _, file := range kept {
+		assert.FileExists(t, file)
+	}
 }

@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"path/filepath"
 	"testing"
 	"time"
@@ -47,7 +48,7 @@ func TestMessageStart_ATaskOfNoMessageOrOfOneNotHeldKeepsNothing(t *testing.T) {
 
 func TestStopMessage_ForgetsTheVariablesOfAMessageItEnds(t *testing.T) {
 	s, _, _, _, _ := accountPlace(t)
-	_, err := s.GiveMessage("mira", "m1", "review", map[string]string{"TOKEN": "value"}, nil, false)
+	_, err := s.GiveMessage("mira", "m1", v1alpha1.NewMessage{Content: "review", Environment: map[string]string{"TOKEN": "value"}})
 	require.NoError(t, err)
 	require.NotEmpty(t, s.environments)
 

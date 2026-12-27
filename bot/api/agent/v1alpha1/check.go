@@ -218,13 +218,26 @@ func (t TaskRequest) Check() error {
 		return errors.New("task model is not 1 to 128 of a letter or digit, then letters, digits and . _ : / [ ] -")
 	}
 
-	if t.Conversation != "" {
-		if err := CheckConversation(t.Conversation); err != nil {
-			return err
-		}
+	if err := CheckTurn(t.Conversation, t.Earlier); err != nil {
+		return err
 	}
 
 	return CheckEnvironment(t.Environment)
+}
+
+// CheckTurn returns an error where conversation, empty for none, is no conversation's name (CONV-1), or
+// earlier is not what a task of it may carry (CONV-4). It repeats neither.
+func CheckTurn(conversation, earlier string) error {
+	switch {
+	case conversation == "" && earlier != "":
+		return errors.New("earlier is given with no conversation")
+	case conversation == "":
+		return nil
+	case len(earlier) > MaxEarlierBytes:
+		return fmt.Errorf("earlier is over %d bytes", MaxEarlierBytes)
+	}
+
+	return CheckConversation(conversation)
 }
 
 // CheckConversation returns an error where name is no conversation's name (CONV-1). It does not repeat
@@ -238,7 +251,8 @@ func CheckConversation(name string) error {
 }
 
 // Same says whether t and other are one task's body as TASK-1 compares them: its identifier, its
-// inputs and its conversation, and not its environment (ENV-1) or its model (WMODEL-1).
+// inputs and its conversation, and not its environment (ENV-1), its model (WMODEL-1) or what was said
+// earlier (CONV-4).
 func (t TaskRequest) Same(other TaskRequest) bool {
 	return t.ID == other.ID && t.Conversation == other.Conversation && slices.Equal(t.Input, other.Input)
 }

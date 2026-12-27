@@ -19,6 +19,8 @@
 		<string>en</string>
 		<string>ko</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Scans a QR code to link a device.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID unlocks the app.</string>
 	<key>CFBundleName</key>

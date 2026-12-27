@@ -108,8 +108,17 @@ so on each screen.
 - **A phone that no PC has approved is led to linking once**
   (`lib/devices/`): the camera reads the PC's code, the person confirms
   the PC it names, and the PC allows it too. Linking goes through one
-  port, `LinkPort`, which a release has no implementation of, so a
-  release shows none of these screens.
+  port, `LinkPort`, which only a build with remote use has an
+  implementation of (`PhoneLink`), so a release shows none of these
+  screens.
+- **The camera is read by the system's own parts**: AVFoundation on an
+  iPhone, CameraX and ZXing core on Android, where neither sends anything
+  out. Native code hands Dart the text of a QR code alone and keeps no
+  frame; Dart says whether it has the form of a listed device's code. The
+  camera stops at the first such code, on leaving the screen and as the
+  app goes behind. An Android build without remote use holds neither the
+  reader nor the camera permission. An iPhone's holds the reader, which
+  nothing opens.
 - **The settings list the account's devices and allow a new PC**: each
   device but this phone can be taken away once the person says so, and
   stays listed until the PC with the bots has said it knows. Allowing a

@@ -15,6 +15,9 @@ import UIKit
     DeviceKey.register(with: engineBridge.applicationRegistrar.messenger())
     PhoneKeys.register(with: engineBridge.applicationRegistrar.messenger())
     AppleSignIn.register(with: engineBridge.applicationRegistrar)
+    engineBridge.applicationRegistrar.register(
+      QrScanner(messenger: engineBridge.applicationRegistrar.messenger()),
+      withId: "sh.garam.mobile/qr")
     FlutterMethodChannel(
       name: "sh.garam.mobile/clock",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()

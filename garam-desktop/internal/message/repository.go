@@ -244,7 +244,13 @@ type Repository interface {
 	ForgetWakes(ctx context.Context, bot string) error
 	// WakeEvents answers what waits to be announced to a bot with no
 	// task, the oldest first.
-	WakeEvents(ctx context.Context) ([]WakeEvent, error)
+	// A wait is listed once now has reached its time.
+	WakeEvents(ctx context.Context, now time.Time) ([]WakeEvent, error)
+	// AddWait keeps a wait, Waits lists those of bot not yet announced,
+	// and CancelWait drops one of them, saying whether there was one.
+	AddWait(ctx context.Context, e WakeEvent) error
+	Waits(ctx context.Context, bot string) ([]Wait, error)
+	CancelWait(ctx context.Context, bot, id string) (bool, error)
 	// DropWakeEvents forgets events that wake nobody.
 	DropWakeEvents(ctx context.Context, ids []int64) error
 	// AddWake keeps the wake m with its task, as the announcement of

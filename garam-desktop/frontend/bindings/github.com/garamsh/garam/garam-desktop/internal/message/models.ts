@@ -694,6 +694,7 @@ export interface Upload {
 export interface Woke {
     "messages": number;
     "tasks": number;
+    "waits"?: number;
     "names": string[] | null;
 
     /**

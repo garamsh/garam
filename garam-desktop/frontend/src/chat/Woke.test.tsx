@@ -65,3 +65,9 @@ test("a meeting's wake says which meeting started", () => {
 
   expect(screen.getByText("Standup 회의가 시작해 시작했습니다")).toBeTruthy();
 });
+
+test("a wake by the bot's own wait says its wait ended", () => {
+  korean({ messages: 0, tasks: 0, waits: 1, names: null });
+
+  expect(screen.getByText("기다리던 시간이 되어 시작했습니다")).toBeTruthy();
+});

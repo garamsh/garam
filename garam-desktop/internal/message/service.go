@@ -147,6 +147,11 @@ type Service interface {
 	Changes(ctx context.Context) (int64, error)
 	// Unended says whether a task the automation id gave waits or runs.
 	Unended(ctx context.Context, automation string) (bool, error)
+	// AddWait has bot woken once at when, asked from its running task.
+	// Waits lists those it holds and CancelWait drops one.
+	AddWait(ctx context.Context, bot, task string, when When) (Wait, error)
+	Waits(ctx context.Context, bot, task string) ([]Wait, error)
+	CancelWait(ctx context.Context, bot, task, id string) error
 	// ForgetWakes drops what is kept of waking a bot that is gone.
 	ForgetWakes(ctx context.Context, bot string) error
 	// TellLimited calls tell once for each bot a limit newly holds back

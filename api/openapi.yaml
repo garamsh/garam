@@ -200,18 +200,24 @@ paths:
         taken only where it is `/console` or a path below it, or an
         authorization request of the issuer, a path starting
         `/api/oauth/authorize?` that the site's `/login` was sent to
-        continue to (ADR-0340); either is at most 2048 bytes, with no
+        continue to (ADR-0340), or the site's `/sign-in-methods` with or
+        without a query (ADR-0462); each is at most 2048 bytes, with no
         backslash, no control character and no dot segment. Anything
         else is dropped and the login lands on `/console`. It is held
         server-side with the login's state, spent with it by the
         callback that completes, and expires with it. It travels in the
         form body, so a path that names an invitation is in no URL sent
         to the provider (ADR-0006), and nothing in this answer repeats
-        it. A callback that makes no account for want of `ageConfirmed`
-        gives it back in the address of the site's `/register`, as it is
-        in the address of `/login`.
+        it. A callback that holds the sign-in holds it too.
         `ageConfirmed` is held beside it, and only the callback that
         would make a new account reads it.
+
+        With `add` true it proves a way to add to the account of the
+        browser's sign-in (ADR-0462): the callback signs nobody in and
+        makes no account, holds the proof for `addMySignIn` on that
+        sign-in, and lands on `next`. Such a request is refused 403
+        where another site's page made it, by its `Origin`, or it has
+        none, and 401 where the browser is not signed in.
       security: []
       parameters:
         - $ref: '#/components/parameters/provider'
@@ -229,6 +235,10 @@ paths:
               schema:
                 type: string
         '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
@@ -253,11 +263,14 @@ paths:
         (ADR-0165).
 
         A sign-in that finds no account makes one only where the login
-        was started with `ageConfirmed` true. Otherwise nothing is made,
-        neither an account nor a session, and it redirects to the site's
-        `/register?age=required`, with where the login was to land as
-        `/login` takes it (`next` or `continue`); the person confirms
-        their age there and starts the login again. An account whose
+        was started with `ageConfirmed` true and no account is known to
+        have the address the provider vouches for. Otherwise nothing is
+        made, neither an account nor a session: the proven sign-in is
+        held for ten minutes for the browser, by a cookie, and it
+        redirects to the site's `/register/finish`, which reads it with
+        `getHeldSignIn` and goes on without the provider (ADR-0462). A
+        login started with `add` is held whatever it finds and lands on
+        the path it was started with. An account whose
         erasing has begun is not signed in, and is sent to the site's
         `/login?error=account_erasing`.
       security: []
@@ -529,7 +542,13 @@ paths:
         409 `account_exists`, and none for an address that has no
         account is 409 `account_absent`: nothing has changed then and
         the code is still good, so a client asks the person and sends it
-        again the other way. With a right code and no other, an address
+        again the other way. Where the address has no account of its own
+        and Google or Apple accounts are known to have it, a right code
+        is 409 `account_elsewhere` instead, with `accounts`, with a
+        `nickname` or without: the person signs in to theirs and adds
+        the address with `addMySignIn`, or sends the code again with a
+        `nickname` and `separate` true to make another account
+        (ADR-0462). With a right code and no other, an address
         whose account's erasing has begun is 409 `account_erasing`, with
         a `nickname` or without: nothing has changed and the code is not
         spent. A wrong code says nothing of the account.
@@ -572,6 +591,78 @@ paths:
         '415':
           $ref: '#/components/responses/Error'
         '429':
+          $ref: '#/components/responses/Error'
+  /v1/auth/held:
+    get:
+      operationId: getHeldSignIn
+      tags: [auth]
+      summary: Read the proven sign-in held for this browser.
+      description: >-
+        What a provider's callback proved and made no account of
+        (ADR-0462), for the browser whose cookie names it. Reading it
+        changes nothing. With no such cookie, and once it lapsed or was
+        used, it is 404.
+      security: []
+      responses:
+        '200':
+          description: The held sign-in.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeldSignIn'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/auth/held/account:
+    post:
+      operationId: createAccountOfHeldSignIn
+      tags: [auth]
+      summary: Make the account of the held sign-in, and sign in.
+      description: >-
+        Makes the account of the sign-in `getHeldSignIn` reads, uses it
+        up and sets the `garam_session` cookie (ADR-0462). Where that
+        way to sign in got an account meanwhile, it signs in to that one
+        and makes none.
+
+        Without `ageConfirmed` true it is 400 `age_unconfirmed`. Where
+        an account has the same address it is 409 `account_elsewhere`,
+        with `accounts`, unless `separate` is true. An account whose
+        erasing has begun is 409 `account_erasing`. The held sign-in
+        stays good after each. One held to be added to an account is 404
+        here, as one that lapsed is. A body that is not
+        `application/json` is 415, and one another site's page sent, by
+        its `Origin`, is 403.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HeldAccountRequest'
+      responses:
+        '200':
+          description: Signed in to the account there is.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeldAccount'
+        '201':
+          description: The account was made, and signed in to.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeldAccount'
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
           $ref: '#/components/responses/Error'
   /v1/auth/device:
     post:
@@ -1170,6 +1261,10 @@ paths:
         `organizations`, whether or not anybody else is in them: they
         are handed over or deleted first. Nothing has changed then. Once
         erasing has begun it is refused 409 `account_erasing`.
+
+        Where the person signed in with Apple to ask, Apple is asked to
+        revoke garam's access; what it answers changes nothing here
+        (ADR-0462).
       responses:
         '200':
           description: The account is cut off, with the session cookie cleared.
@@ -1200,6 +1295,108 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/me/sign-ins:
+    get:
+      operationId: listMySignIns
+      tags: [auth]
+      summary: List the ways the signed-in user signs in.
+      description: >-
+        One of each kind at most (ADR-0462). No address, username or
+        provider's name is answered with one, since garam keeps none.
+        Only a person's own session may call it: a bot's token names no
+        session and answers 401.
+      responses:
+        '200':
+          description: The ways to sign in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInWays'
+        '401':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: addMySignIn
+      tags: [auth]
+      summary: Add a way to sign in to the signed-in user's account.
+      description: >-
+        Adds what the request proves (ADR-0462): the sign-in held for
+        this browser, or an address with the code `requestEmailCode`
+        mailed to it. It ends no sign-in, is recorded, and is told on
+        the account's other sign-ins (`User.signInChange`).
+
+        Only a session whose person signed in within the last ten
+        minutes may ask; an older one is refused 403 `sign_in_again`. A
+        way that leads to another account is 409 `way_elsewhere`, and a
+        kind the account has is 409 `way_exists`. Accounts are not
+        merged. The proof stays good after each.
+
+        `held` is 404 where nothing is held for the browser or it was
+        proven on another sign-in with `add`. `email` is refused as
+        `verifyEmailCode` refuses an address, a code and a password. An
+        account that has no password is given `password`, and without
+        one is 400; one that has keeps its own, and is 400 with one. A
+        body that is not `application/json` is 415.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInAddition'
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInWay'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/me/sign-ins/{kind}:
+    delete:
+      operationId: removeMySignIn
+      tags: [auth]
+      summary: Take a way to sign in off the signed-in user's account.
+      description: >-
+        Ends every sign-in that came by it, browser, desktop, phone and
+        CLI sessions with their refresh tokens, and one garam does not
+        know the way of (ADR-0462). The sign-in the request is made on
+        stays. Taking off the last of `email` and `username` erases the
+        password. It is recorded and told as adding one is.
+
+        Only a session whose person signed in within the last ten
+        minutes may ask, and by another way: an older one is refused 403
+        `sign_in_again`, and one that came by this way 403
+        `sign_in_other_way`. The only way of an account is 409
+        `last_way`, and a kind it has not is 404.
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SignInKind'
+      responses:
+        '204':
+          description: Taken off.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
           $ref: '#/components/responses/Error'
         '409':
           $ref: '#/components/responses/Error'
@@ -18991,6 +19188,8 @@ components:
           description: >-
             Whether the account signs in with a password garam verifies.
             Answered by `GET /v1/me` alone.
+        signInChange:
+          $ref: '#/components/schemas/SignInChange'
     UserPatch:
       type: object
       required: [nickname]
@@ -19291,6 +19490,151 @@ components:
           type: string
           format: date-time
           description: When the code is no longer good.
+    SignInKind:
+      type: string
+      description: What a way to sign in is. No `username` is added.
+      enum: [google, apple, email, username]
+    SignInWay:
+      type: object
+      required: [kind, addedAt, current]
+      properties:
+        kind:
+          $ref: '#/components/schemas/SignInKind'
+        addedAt:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+          description: Whether the sign-in of this request came by it.
+    SignInWays:
+      type: object
+      required: [ways]
+      properties:
+        ways:
+          type: array
+          description: The oldest first.
+          items:
+            $ref: '#/components/schemas/SignInWay'
+        address:
+          type: string
+          description: >-
+            The address this browser's person signed in with, to fill in
+            when an address is added: one a provider gave, Apple's own
+            included, or one they typed. The browser holds it for ten
+            minutes and garam does not store it. Absent past that, and
+            on any host but the one the person signed in on.
+    SignInAddition:
+      type: object
+      description: What proves the way to add. Exactly one of `held` and `email`.
+      additionalProperties: false
+      properties:
+        held:
+          type: boolean
+          description: >-
+            True adds the sign-in held for this browser, which
+            `getHeldSignIn` reads.
+        email:
+          $ref: '#/components/schemas/EmailAddition'
+    EmailAddition:
+      type: object
+      required: [email, flow, code]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          description: The address `flow` was answered for.
+          example: alice@example.com
+        flow:
+          type: string
+        code:
+          type: string
+          description: The eight digits of the mail; spaces in it are dropped.
+          example: 1234 5678
+        password:
+          type: string
+          format: password
+          description: >-
+            The password of an account that has none, bounded and
+            handled as at registration.
+    SignInChange:
+      type: object
+      description: >-
+        The latest way to sign in that another sign-in of the account
+        added or took off since this one was made, within the last
+        thirty days. A screen shows it until the person closes it there,
+        and keeps `at` to know it by. Answered by `GET /v1/me` alone, and
+        absent where there is none.
+      required: [kind, change, at]
+      properties:
+        kind:
+          $ref: '#/components/schemas/SignInKind'
+        change:
+          type: string
+          enum: [added, removed]
+        at:
+          type: string
+          format: date-time
+    HeldSignIn:
+      type: object
+      required: [kind, add, accounts, next, expiresAt]
+      properties:
+        kind:
+          type: string
+          enum: [google, apple]
+        nickname:
+          type: string
+          description: >-
+            The name the provider gave, which names a new account;
+            absent where it gave none.
+        add:
+          type: boolean
+          description: >-
+            Whether it was proven to be added to the account the browser
+            is signed in to, so that no account is made of it.
+        accounts:
+          $ref: '#/components/schemas/AccountKinds'
+        next:
+          type: string
+          description: >-
+            Where the login was to land, as `loginWithReturnPath` takes
+            it.
+        expiresAt:
+          type: string
+          format: date-time
+    HeldAccountRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        ageConfirmed:
+          $ref: '#/components/schemas/AgeConfirmed'
+        separate:
+          $ref: '#/components/schemas/SeparateAccount'
+    HeldAccount:
+      type: object
+      required: [user, next]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        next:
+          type: string
+          description: >-
+            Where the login was to land, as `loginWithReturnPath` takes
+            it.
+    AccountKinds:
+      type: array
+      description: >-
+        How the accounts that have the proven address are signed in to,
+        each kind once. It is empty where there is none, and where the
+        provider does not vouch for the address: which accounts there
+        are is told only to who proved the mailbox (ADR-0462).
+      items:
+        $ref: '#/components/schemas/SignInKind'
+    SeparateAccount:
+      type: boolean
+      description: >-
+        Whether the person was told that accounts with their address
+        exist and chose to make another. Without it such a request is
+        409 `account_elsewhere`.
     EmailCodeVerification:
       type: object
       required: [email, flow, code, password]
@@ -19319,6 +19663,8 @@ components:
             not read as absent.
         ageConfirmed:
           $ref: '#/components/schemas/AgeConfirmed'
+        separate:
+          $ref: '#/components/schemas/SeparateAccount'
     AccountDeletion:
       type: object
       required: [nickname, handOver, connections]
@@ -19351,6 +19697,13 @@ components:
           description: >-
             How many apps the person connected for an organization, which
             asking disconnects.
+        appleByHand:
+          type: boolean
+          description: >-
+            True where the account signs in with Apple and this sign-in
+            did not come by it, so that garam cannot ask Apple to revoke
+            its access and the person ends it in the settings of their
+            Apple Account.
     AccountDeletionDue:
       type: object
       required: [dueAt]
@@ -20452,6 +20805,11 @@ components:
             Whether the person confirmed on the page they come from that
             they are of the age an account takes, 14 or older. It is not
             kept, and changes nothing for an account there is.
+        add:
+          type: boolean
+          description: >-
+            Whether the login proves a way to sign in to add to the
+            account the browser is signed in to, and signs nobody in.
     OAuthFormCallback:
       type: object
       properties:
@@ -25031,8 +25389,15 @@ components:
             whatever is wrong with it; `account_exists` and
             `account_absent`, on the 409s that say an address has an
             account already or has none, to who gave its code;
+            `account_elsewhere`, on the 409 that says accounts of another
+            kind have the proven address, with `accounts`;
+            `way_elsewhere`, `way_exists` and `last_way`, on the 409s
+            that refuse adding a way to sign in that leads to another
+            account or that the account has, and taking off its only one
+            (ADR-0462); `sign_in_other_way`, on the 403 that refuses
+            taking off the way the sign-in came by;
             `sign_in_again`, on the 403 that refuses deleting an account,
-            or beginning a new list of remote devices in place of one,
+            changing its ways to sign in or beginning a new list of remote devices in place of one,
             to a sign-in older than ten minutes; `account_closing`, on
             the 403 that refuses everything but `/v1/me/deletion` and
             signing out to an account whose deletion was asked for;
@@ -25166,6 +25531,13 @@ components:
             what the request changed. A client
             that cannot repeat the request reads from it what was
             stored and goes on. Present only with those reasons.
+        accounts:
+          type: array
+          description: >-
+            How the accounts that have the proven address are signed in
+            to, each kind once. Present with `account_elsewhere`.
+          items:
+            $ref: '#/components/schemas/SignInKind'
         organizations:
           type: array
           description: >-

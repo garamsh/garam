@@ -19,7 +19,8 @@ export interface paths {
         put?: never;
         /**
          * Start the OAuth flow, landing on a console path or an authorization request afterwards.
-         * @description The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body, so a path that names an invitation is in no URL sent to the provider (ADR-0006), and nothing in this answer repeats it. A callback that makes no account for want of `ageConfirmed` gives it back in the address of the site's `/register`, as it is in the address of `/login`. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
+         * @description The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340), or the site's `/sign-in-methods` with or without a query (ADR-0462); each is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body, so a path that names an invitation is in no URL sent to the provider (ADR-0006), and nothing in this answer repeats it. A callback that holds the sign-in holds it too. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
+         *     With `add` true it proves a way to add to the account of the browser's sign-in (ADR-0462): the callback signs nobody in and makes no account, holds the proof for `addMySignIn` on that sign-in, and lands on `next`. Such a request is refused 403 where another site's page made it, by its `Origin`, or it has none, and 401 where the browser is not signed in.
          */
         post: operations["loginWithReturnPath"];
         delete?: never;
@@ -38,7 +39,7 @@ export interface paths {
         /**
          * Complete the OAuth authorization code flow.
          * @description Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
-         *     A sign-in that finds no account makes one only where the login was started with `ageConfirmed` true. Otherwise nothing is made, neither an account nor a session, and it redirects to the site's `/register?age=required`, with where the login was to land as `/login` takes it (`next` or `continue`); the person confirms their age there and starts the login again. An account whose erasing has begun is not signed in, and is sent to the site's `/login?error=account_erasing`.
+         *     A sign-in that finds no account makes one only where the login was started with `ageConfirmed` true and no account is known to have the address the provider vouches for. Otherwise nothing is made, neither an account nor a session: the proven sign-in is held for ten minutes for the browser, by a cookie, and it redirects to the site's `/register/finish`, which reads it with `getHeldSignIn` and goes on without the provider (ADR-0462). A login started with `add` is held whatever it finds and lands on the path it was started with. An account whose erasing has begun is not signed in, and is sent to the site's `/login?error=account_erasing`.
          */
         get: operations["oauthCallback"];
         put?: never;
@@ -165,10 +166,51 @@ export interface paths {
         /**
          * Make an account or replace its password with a mailed code, and sign in.
          * @description With `nickname` it makes the account of the address, and without one it replaces the password of the account there is; either sets the `garam_session` cookie (ADR-0421). Replacing the password ends every other sign-in of the account and every other code of its address, and is told to the address by mail.
-         *     A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. With a right code and no other, an address whose account's erasing has begun is 409 `account_erasing`, with a `nickname` or without: nothing has changed and the code is not spent. A wrong code says nothing of the account.
+         *     A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. Where the address has no account of its own and Google or Apple accounts are known to have it, a right code is 409 `account_elsewhere` instead, with `accounts`, with a `nickname` or without: the person signs in to theirs and adds the address with `addMySignIn`, or sends the code again with a `nickname` and `separate` true to make another account (ADR-0462). With a right code and no other, an address whose account's erasing has begun is 409 `account_erasing`, with a `nickname` or without: nothing has changed and the code is not spent. A wrong code says nothing of the account.
          *     What the request says by itself is refused before the code is looked at, which costs no try: an address or a password out of bounds is 400, so is an empty `nickname`, and a `nickname` without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded, so this answers 429 under load. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
          */
         post: operations["verifyEmailCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the proven sign-in held for this browser.
+         * @description What a provider's callback proved and made no account of (ADR-0462), for the browser whose cookie names it. Reading it changes nothing. With no such cookie, and once it lapsed or was used, it is 404.
+         */
+        get: operations["getHeldSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/held/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the account of the held sign-in, and sign in.
+         * @description Makes the account of the sign-in `getHeldSignIn` reads, uses it up and sets the `garam_session` cookie (ADR-0462). Where that way to sign in got an account meanwhile, it signs in to that one and makes none.
+         *     Without `ageConfirmed` true it is 400 `age_unconfirmed`. Where an account has the same address it is 409 `account_elsewhere`, with `accounts`, unless `separate` is true. An account whose erasing has begun is 409 `account_erasing`. The held sign-in stays good after each. One held to be added to an account is 404 here, as one that lapsed is. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403.
+         */
+        post: operations["createAccountOfHeldSignIn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -430,6 +472,7 @@ export interface paths {
          * Ask for the signed-in user's account to be deleted.
          * @description Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
          *     Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+         *     Where the person signed in with Apple to ask, Apple is asked to revoke garam's access; what it answers changes nothing here (ADR-0462).
          */
         put: operations["requestMyDeletion"];
         post?: never;
@@ -438,6 +481,53 @@ export interface paths {
          * @description Takes the deletion back until erasing begins, past its date as well, and does nothing where none was asked for. The person has their organizations again, except where an administrator suspended them. The sign-ins and the app connections it ended do not come back (ADR-0420). Once erasing has begun it is refused 409 `account_erasing`. It is called as `getMyDeletion` is.
          */
         delete: operations["cancelMyDeletion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the ways the signed-in user signs in.
+         * @description One of each kind at most (ADR-0462). No address, username or provider's name is answered with one, since garam keeps none. Only a person's own session may call it: a bot's token names no session and answers 401.
+         */
+        get: operations["listMySignIns"];
+        put?: never;
+        /**
+         * Add a way to sign in to the signed-in user's account.
+         * @description Adds what the request proves (ADR-0462): the sign-in held for this browser, or an address with the code `requestEmailCode` mailed to it. It ends no sign-in, is recorded, and is told on the account's other sign-ins (`User.signInChange`).
+         *     Only a session whose person signed in within the last ten minutes may ask; an older one is refused 403 `sign_in_again`. A way that leads to another account is 409 `way_elsewhere`, and a kind the account has is 409 `way_exists`. Accounts are not merged. The proof stays good after each.
+         *     `held` is 404 where nothing is held for the browser or it was proven on another sign-in with `add`. `email` is refused as `verifyEmailCode` refuses an address, a code and a password. An account that has no password is given `password`, and without one is 400; one that has keeps its own, and is 400 with one. A body that is not `application/json` is 415.
+         */
+        post: operations["addMySignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/sign-ins/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a way to sign in off the signed-in user's account.
+         * @description Ends every sign-in that came by it, browser, desktop, phone and CLI sessions with their refresh tokens, and one garam does not know the way of (ADR-0462). The sign-in the request is made on stays. Taking off the last of `email` and `username` erases the password. It is recorded and told as adding one is.
+         *     Only a session whose person signed in within the last ten minutes may ask, and by another way: an older one is refused 403 `sign_in_again`, and one that came by this way 403 `sign_in_other_way`. The only way of an account is 409 `last_way`, and a kind it has not is 404.
+         */
+        delete: operations["removeMySignIn"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8327,6 +8417,7 @@ export interface components {
             nickname: string;
             /** @description Whether the account signs in with a password garam verifies. Answered by `GET /v1/me` alone. */
             hasPassword?: boolean;
+            signInChange?: components["schemas"]["SignInChange"];
         };
         UserPatch: {
             /** @description The new nickname, 1 to 100 characters once trimmed. */
@@ -8501,6 +8592,82 @@ export interface components {
              */
             expiresAt: string;
         };
+        /**
+         * @description What a way to sign in is. No `username` is added.
+         * @enum {string}
+         */
+        SignInKind: "google" | "apple" | "email" | "username";
+        SignInWay: {
+            kind: components["schemas"]["SignInKind"];
+            /** Format: date-time */
+            addedAt: string;
+            /** @description Whether the sign-in of this request came by it. */
+            current: boolean;
+        };
+        SignInWays: {
+            /** @description The oldest first. */
+            ways: components["schemas"]["SignInWay"][];
+            /** @description The address this browser's person signed in with, to fill in when an address is added: one a provider gave, Apple's own included, or one they typed. The browser holds it for ten minutes and garam does not store it. Absent past that, and on any host but the one the person signed in on. */
+            address?: string;
+        };
+        /** @description What proves the way to add. Exactly one of `held` and `email`. */
+        SignInAddition: {
+            /** @description True adds the sign-in held for this browser, which `getHeldSignIn` reads. */
+            held?: boolean;
+            email?: components["schemas"]["EmailAddition"];
+        };
+        EmailAddition: {
+            /**
+             * @description The address `flow` was answered for.
+             * @example alice@example.com
+             */
+            email: string;
+            flow: string;
+            /**
+             * @description The eight digits of the mail; spaces in it are dropped.
+             * @example 1234 5678
+             */
+            code: string;
+            /**
+             * Format: password
+             * @description The password of an account that has none, bounded and handled as at registration.
+             */
+            password?: string;
+        };
+        /** @description The latest way to sign in that another sign-in of the account added or took off since this one was made, within the last thirty days. A screen shows it until the person closes it there, and keeps `at` to know it by. Answered by `GET /v1/me` alone, and absent where there is none. */
+        SignInChange: {
+            kind: components["schemas"]["SignInKind"];
+            /** @enum {string} */
+            change: "added" | "removed";
+            /** Format: date-time */
+            at: string;
+        };
+        HeldSignIn: {
+            /** @enum {string} */
+            kind: "google" | "apple";
+            /** @description The name the provider gave, which names a new account; absent where it gave none. */
+            nickname?: string;
+            /** @description Whether it was proven to be added to the account the browser is signed in to, so that no account is made of it. */
+            add: boolean;
+            accounts: components["schemas"]["AccountKinds"];
+            /** @description Where the login was to land, as `loginWithReturnPath` takes it. */
+            next: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        HeldAccountRequest: {
+            ageConfirmed?: components["schemas"]["AgeConfirmed"];
+            separate?: components["schemas"]["SeparateAccount"];
+        };
+        HeldAccount: {
+            user: components["schemas"]["User"];
+            /** @description Where the login was to land, as `loginWithReturnPath` takes it. */
+            next: string;
+        };
+        /** @description How the accounts that have the proven address are signed in to, each kind once. It is empty where there is none, and where the provider does not vouch for the address: which accounts there are is told only to who proved the mailbox (ADR-0462). */
+        AccountKinds: components["schemas"]["SignInKind"][];
+        /** @description Whether the person was told that accounts with their address exist and chose to make another. Without it such a request is 409 `account_elsewhere`. */
+        SeparateAccount: boolean;
         EmailCodeVerification: {
             /**
              * @description The address `flow` was answered for.
@@ -8521,6 +8688,7 @@ export interface components {
             /** @description The name of the account to make. Absent, the password of the account there is is replaced. An empty one is 400, and is not read as absent. */
             nickname?: string;
             ageConfirmed?: components["schemas"]["AgeConfirmed"];
+            separate?: components["schemas"]["SeparateAccount"];
         };
         AccountDeletion: {
             /**
@@ -8537,6 +8705,8 @@ export interface components {
             handOver: components["schemas"]["OwnedOrganization"][];
             /** @description How many apps the person connected for an organization, which asking disconnects. */
             connections: number;
+            /** @description True where the account signs in with Apple and this sign-in did not come by it, so that garam cannot ask Apple to revoke its access and the person ends it in the settings of their Apple Account. */
+            appleByHand?: boolean;
         };
         AccountDeletionDue: {
             /**
@@ -9039,6 +9209,8 @@ export interface components {
             next?: string;
             /** @description Whether the person confirmed on the page they come from that they are of the age an account takes, 14 or older. It is not kept, and changes nothing for an account there is. */
             ageConfirmed?: boolean;
+            /** @description Whether the login proves a way to sign in to add to the account the browser is signed in to, and signs nobody in. */
+            add?: boolean;
         };
         OAuthFormCallback: {
             /** @description The authorization code. */
@@ -11384,7 +11556,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account, or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -11392,6 +11564,8 @@ export interface components {
             line?: number;
             /** @description The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons. */
             resource?: string;
+            /** @description How the accounts that have the proven address are signed in to, each kind once. Present with `account_elsewhere`. */
+            accounts?: components["schemas"]["SignInKind"][];
             /** @description The organizations that stand in the way of deleting an account. Present with `last_owner` from `requestMyDeletion`. */
             organizations?: components["schemas"]["OwnedOrganization"][];
             /**
@@ -14220,6 +14394,8 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             429: components["responses"]["Error"];
         };
@@ -14448,6 +14624,66 @@ export interface operations {
             409: components["responses"]["Error"];
             415: components["responses"]["Error"];
             429: components["responses"]["Error"];
+        };
+    };
+    getHeldSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The held sign-in. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldSignIn"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    createAccountOfHeldSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeldAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in to the account there is. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldAccount"];
+                };
+            };
+            /** @description The account was made, and signed in to. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldAccount"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            415: components["responses"]["Error"];
         };
     };
     requestDeviceCode: {
@@ -14894,6 +15130,82 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listMySignIns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ways to sign in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInWays"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    addMySignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInAddition"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInWay"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    removeMySignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["SignInKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken off. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };
     };

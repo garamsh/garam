@@ -1,5 +1,5 @@
 {
-  "description": "The landing rule's test vectors: where a sign-in lands, a console path or the issuer's authorization request the site's /login continues to (ADR-0340). Read by garam-server's platform/internal/api/auth_return_path_test.go and garam's lib/platform-sdk-ts/src/__tests__/return-path.test.ts so the Go and TypeScript rules cannot drift. A vector with authorize true is accepted as an authorization request and not as a console path. A vector with inputHex is raw bytes; goOnly marks one a JavaScript string cannot hold.",
+  "description": "The landing rule's test vectors: where a sign-in lands, a console path, the issuer's authorization request the site's /login continues to (ADR-0340), or the site's page of a person's ways to sign in (ADR-0462). Read by garam-server's platform/internal/api/auth_return_path_test.go and garam's lib/platform-sdk-ts/src/__tests__/return-path.test.ts so the Go and TypeScript rules cannot drift. A vector with authorize true is accepted as an authorization request and not as a console path, and one with methods true as the page of the ways to sign in alone. A vector with inputHex is raw bytes; goOnly marks one a JavaScript string cannot hold.",
   "vectors": [
     {
       "name": "the console",
@@ -187,6 +187,38 @@
     {
       "name": "a dot-dot segment after the authorization endpoint",
       "input": "/api/oauth/authorize/../../v1/me?client_id=console",
+      "accepted": false
+    },
+    {
+      "name": "the ways to sign in",
+      "input": "/sign-in-methods",
+      "accepted": true,
+      "methods": true
+    },
+    {
+      "name": "the ways to sign in with a query",
+      "input": "/sign-in-methods?add=google",
+      "accepted": true,
+      "methods": true
+    },
+    {
+      "name": "a page below the ways to sign in",
+      "input": "/sign-in-methods/x",
+      "accepted": false
+    },
+    {
+      "name": "a page whose name goes on",
+      "input": "/sign-in-methods-x",
+      "accepted": false
+    },
+    {
+      "name": "a dot-dot segment after the ways to sign in",
+      "input": "/sign-in-methods/../api/v1/auth/logout",
+      "accepted": false
+    },
+    {
+      "name": "a host before the ways to sign in",
+      "input": "//evil.example/sign-in-methods",
       "accepted": false
     }
   ]

@@ -1,19 +1,24 @@
-// The app on a made-up PC: `flutter run -t demo/main.dart`.
+// The app on a made-up PC: `flutter run -t demo/main.dart`. With
+// GARAM_LINK it is a phone that no PC has approved.
 import 'package:flutter/widgets.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
+import 'package:garam_mobile/host/unlinked_host.dart';
 
 import 'fake_host.dart';
+import 'fake_link.dart';
 import 'fake_lock.dart';
 import 'fake_session.dart';
 
 const _tab = String.fromEnvironment('GARAM_TAB', defaultValue: 'chat');
+const _link = bool.fromEnvironment('GARAM_LINK');
 
 void main() => runApp(
   GaramApp(
-    host: FakeHost(),
+    host: _link ? const UnlinkedHost() : FakeHost(),
     lock: FakeLock(on: false),
     session: FakeSession(),
+    link: _link ? FakeLink() : null,
     startTab: AppTab.values.byName(_tab),
     now: () => demoNow,
   ),

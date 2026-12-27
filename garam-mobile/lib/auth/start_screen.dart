@@ -2,12 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../design/bot_avatar.dart';
+import '../design/crew.dart';
 import '../design/measures.dart';
 import '../design/provider_colours.dart';
 import '../design/theme.dart';
 import '../design/wide_button.dart';
-import '../host/bot_look.dart';
 import '../l10n/app_localizations.dart';
 import 'apple_button.dart';
 import 'password_screen.dart';
@@ -29,21 +28,6 @@ class StartScreen extends StatefulWidget {
 }
 
 class _StartScreenState extends State<StartScreen> {
-  static const _crew = [
-    (
-      look: BotLook(BotColor.teal, head: BotHeadwear.antenna),
-      side: StartMeasures.face,
-    ),
-    (
-      look: BotLook(BotColor.lime, head: BotHeadwear.cap),
-      side: StartMeasures.faceLarge,
-    ),
-    (
-      look: BotLook(BotColor.indigo, head: BotHeadwear.headset),
-      side: StartMeasures.face,
-    ),
-  ];
-
   Offers? _offers;
   var _unreached = false;
   var _busy = false;
@@ -178,11 +162,7 @@ class _StartScreenState extends State<StartScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [for (final bot in _crew) _face(context, bot)],
-              ),
+              const Crew(),
               const SizedBox(height: StartMeasures.markTop),
               const Wordmark(),
             ],
@@ -299,29 +279,4 @@ class _StartScreenState extends State<StartScreen> {
           ),
         ),
       );
-
-  /// Each takes a little less room than it is drawn in, so they stand
-  /// close.
-  Widget _face(BuildContext context, ({BotLook look, double side}) bot) {
-    final pixels = (bot.side * MediaQuery.devicePixelRatioOf(context)).round();
-    return SizedBox(
-      width: bot.side - 2 * StartMeasures.faceOverlap,
-      height: bot.side,
-      child: OverflowBox(
-        maxWidth: bot.side,
-        child: Stack(
-          children: [
-            for (final layer in botLayers(bot.look))
-              Image.asset(
-                layer,
-                width: bot.side,
-                height: bot.side,
-                cacheWidth: pixels,
-                excludeFromSemantics: true,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
 }

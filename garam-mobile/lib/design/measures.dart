@@ -3,6 +3,8 @@
 /// lib/design's scale does not hold them, so they are kept here.
 library;
 
+import 'package:flutter/painting.dart';
+
 import 'type.dart';
 
 abstract final class BodyMeasures {
@@ -455,4 +457,68 @@ abstract final class CodeMeasures {
 
   /// Over the buttons of an account made with a provider.
   static const double madeWithTop = 24;
+}
+
+/// The screens that link this phone to a PC.
+abstract final class LinkMeasures {
+  static const double side = 24;
+  static const double bottom = 14;
+  static const double middleBottom = 30;
+  static const double footGap = 12;
+  static const title = TextSpec(
+    size: 23,
+    weight: 650,
+    height: 1.35,
+    letterSpacing: -0.02,
+  );
+  static const double lineTop = 6;
+  static const line = TextSpec(size: 15.5);
+  static const double tile = 88;
+  static const double tileRadius = 26;
+  static const double tileIcon = 40;
+  static const double tileBottom = 26;
+  static const double crewBottom = 30;
+}
+
+/// The PC drawn showing its code.
+abstract final class PcDrawingMeasures {
+  static const double width = 236;
+  static const double screen = 154;
+  static const double edge = 7;
+  static const double radius = 14;
+  static const double gap = 9;
+  static const double code = 86;
+  static const double standWidth = 64;
+  static const double standHeight = 20;
+  static const double bottom = 34;
+  static const says = TextSpec(size: 10.5, weight: 650);
+}
+
+/// The drawing's own greys, the same in both themes but for the edge.
+abstract final class PcDrawingColours {
+  static const edge = Color(0xFF262628);
+  static const edgeDark = Color(0xFF47474A);
+  static const screen = Color(0xFFF9FAFB);
+  static const ink = Color(0xFF17181C);
+  static const code = Color(0xFF000000);
+  static const stand = Color(0xFF6E6F72);
+}
+
+/// The camera's screen.
+abstract final class ScanMeasures {
+  static const double frame = 220;
+
+  /// Where the frame stands: 44.7% of the way down.
+  static const double frameAlignment = -0.106;
+  static const double corner = 44;
+  static const double cornerWidth = 4;
+  static const double cornerRadius = 18;
+  static const double closeTop = 8;
+  static const double aimBottom = 56;
+  static const aim = TextSpec(size: 18, weight: 600);
+}
+
+abstract final class ScanColours {
+  static const behind = Color(0xFF000000);
+  static const ink = Color(0xFFFFFFFF);
 }

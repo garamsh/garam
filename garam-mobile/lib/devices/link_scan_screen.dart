@@ -1,0 +1,135 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../auth/lock_gate.dart';
+import '../design/icons.dart';
+import '../design/measures.dart';
+import '../l10n/app_localizations.dart';
+import 'link_port.dart';
+
+/// The camera, until it reads a code; it answers the first one.
+class LinkScanScreen extends StatefulWidget {
+  const LinkScanScreen({super.key, required this.link});
+
+  final LinkPort link;
+
+  @override
+  State<LinkScanScreen> createState() => _LinkScanScreenState();
+}
+
+class _LinkScanScreenState extends State<LinkScanScreen> {
+  var _read = false;
+
+  // The camera goes on reading while the screen is going away.
+  void _code(String code) {
+    if (_read || !mounted) return;
+    _read = true;
+    HapticFeedback.mediumImpact();
+    Navigator.of(context).pop(code);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    return Concealed(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: ScanColours.behind,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              widget.link.scanner(_code),
+              const Align(
+                alignment: Alignment(0, ScanMeasures.frameAlignment),
+                child: CustomPaint(
+                  size: Size.square(ScanMeasures.frame),
+                  painter: _Frame(),
+                ),
+              ),
+              SafeArea(
+                child: Column(
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          left: ChatHeaderMeasures.start,
+                          top: ScanMeasures.closeTop,
+                        ),
+                        child: Semantics(
+                          container: true,
+                          button: true,
+                          label: words.close,
+                          child: InkResponse(
+                            onTap: () => Navigator.of(context).pop(),
+                            child: const SizedBox.square(
+                              dimension: ChatHeaderMeasures.button,
+                              child: Center(
+                                child: Line(
+                                  LineIcon.close,
+                                  size: ChatHeaderMeasures.icon,
+                                  color: ScanColours.ink,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        LinkMeasures.side,
+                        0,
+                        LinkMeasures.side,
+                        ScanMeasures.aimBottom,
+                      ),
+                      child: Text(
+                        words.linkAim,
+                        textAlign: TextAlign.center,
+                        style: ScanMeasures.aim.style(ScanColours.ink),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The four corners the code is brought between.
+class _Frame extends CustomPainter {
+  const _Frame();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const arm = ScanMeasures.corner, round = ScanMeasures.cornerRadius;
+    const half = ScanMeasures.cornerWidth / 2;
+    final paint = Paint()
+      ..color = ScanColours.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = ScanMeasures.cornerWidth;
+    final corner = Path()
+      ..moveTo(half, arm)
+      ..lineTo(half, round)
+      ..arcToPoint(
+        const Offset(round, half),
+        radius: const Radius.circular(round - half),
+      )
+      ..lineTo(arm, half);
+    for (var turn = 0; turn < 4; turn++) {
+      canvas
+        ..drawPath(corner, paint)
+        ..translate(size.width, 0)
+        ..rotate(1.5707963267948966);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Frame old) => false;
+}

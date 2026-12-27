@@ -133,5 +133,19 @@
   "madeWithAppleElsewhere": "Apple로 만든 계정입니다. iPhone이나 웹에서 Apple로 로그인해 비밀번호를 추가하세요.",
   "createSeparate": "새 계정 만들기",
   "maybeMade": "답을 받지 못했습니다. 계정이 만들어졌을 수 있으니 로그인해 보세요.",
-  "addedRecently": "이 이메일은 추가한 지 7일이 지나야 비밀번호를 바꿀 수 있습니다. 아이디와 지금 비밀번호로 로그인하세요."
+  "addedRecently": "이 이메일은 추가한 지 7일이 지나야 비밀번호를 바꿀 수 있습니다. 아이디와 지금 비밀번호로 로그인하세요.",
+  "linkStartTitle": "PC에서 QR을 띄우고\n찍어 주세요",
+  "linkStartWhere": "PC의 설정, 기기에 있습니다.",
+  "linkPcSays": "휴대폰으로 찍어 주세요",
+  "linkScan": "QR 찍기",
+  "linkAim": "PC의 QR을 맞춰 주세요",
+  "linkAsk": "{pc}{joiner} 연결할까요?",
+  "@linkAsk": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "linkAllowOnPc": "PC에서도 허용을 눌러 주세요.",
+  "linkConnect": "연결",
+  "linked": "{pc}{joiner} 연결했습니다",
+  "@linked": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "linkBegin": "시작하기",
+  "linkFailed": "연결하지 못했습니다. PC에서 QR을 다시 띄워 주세요.",
+  "close": "닫기"
 }

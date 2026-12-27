@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,8 @@ import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
 import '../cowork/cowork_screen.dart';
 import '../design/measures.dart';
+import '../devices/link_port.dart';
+import '../devices/link_start_screen.dart';
 import '../home/home_screen.dart';
 import '../home/send_screen.dart';
 import '../host/host_port.dart';
@@ -28,11 +31,13 @@ class TabShell extends StatefulWidget {
     required this.session,
     required this.startTab,
     required this.now,
+    this.link,
   });
 
   final HostPort host;
   final LockPort lock;
   final SessionPort session;
+  final LinkPort? link;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -49,9 +54,26 @@ class _TabShellState extends State<TabShell> {
   ChatList? _latest;
   late final Stream<Home> _homes = widget.host.watchHome().asBroadcastStream();
   Home? _home;
+  StreamSubscription<Home>? _unlinked;
+
+  /// A phone that no PC has approved is led to linking once, and the way
+  /// back leads home.
+  @override
+  void initState() {
+    super.initState();
+    final link = widget.link;
+    if (link == null) return;
+    _unlinked = _homes.listen((home) {
+      if (home is! NoHomeHost) return;
+      unawaited(_unlinked?.cancel());
+      _unlinked = null;
+      _push(LinkStartScreen(link: link));
+    });
+  }
 
   @override
   void dispose() {
+    unawaited(_unlinked?.cancel());
     for (final scroll in _scrolls.values) {
       scroll.dispose();
     }

@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+
+import '../auth/lock_gate.dart';
+import '../design/back_arrow.dart';
+import '../design/measures.dart';
+import '../design/theme.dart';
+
+/// A screen of linking: something in the middle, a title under it, and
+/// what can be done at the foot. At large text the middle scrolls.
+class LinkPage extends StatelessWidget {
+  const LinkPage({
+    super.key,
+    required this.middle,
+    required this.title,
+    required this.foot,
+    this.lines = const [],
+    this.back = true,
+  });
+
+  final Widget middle;
+  final String title;
+  final List<String> lines;
+  final List<Widget> foot;
+  final bool back;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    final said = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        middle,
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: LinkMeasures.title.style(palette.foreground),
+          ),
+        ),
+        for (final line in lines)
+          Padding(
+            padding: const EdgeInsets.only(top: LinkMeasures.lineTop),
+            child: Text(
+              line,
+              textAlign: TextAlign.center,
+              style: LinkMeasures.line.style(palette.mutedForeground),
+            ),
+          ),
+      ],
+    );
+    return Concealed(
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.only(
+              left: LinkMeasures.side,
+              right: LinkMeasures.side,
+              bottom: LinkMeasures.bottom,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: ChatHeaderMeasures.minHeight,
+                  child: back
+                      // The arrow stands further out than what is read.
+                      ? Transform.translate(
+                          offset: const Offset(
+                            ChatHeaderMeasures.start - LinkMeasures.side,
+                            0,
+                          ),
+                          child: const Align(
+                            alignment: Alignment.centerLeft,
+                            child: BackArrow(),
+                          ),
+                        )
+                      : null,
+                ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, space) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: space.maxHeight),
+                        child: Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: LinkMeasures.middleBottom,
+                          ),
+                          child: said,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: LinkMeasures.footGap,
+                  children: foot,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

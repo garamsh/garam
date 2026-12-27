@@ -1,0 +1,104 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/app/garam_app.dart';
+import 'package:garam_mobile/devices/pc_words.dart';
+import 'package:garam_mobile/host/unlinked_host.dart';
+
+import '../demo/fake_link.dart';
+import '../demo/fake_lock.dart';
+import '../demo/fake_session.dart';
+
+Future<void> open(WidgetTester tester, FakeLink? link) async {
+  await tester.pumpWidget(
+    GaramApp(
+      host: const UnlinkedHost(),
+      lock: FakeLock(on: false),
+      session: FakeSession(),
+      link: link,
+      locale: const Locale('ko'),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> scan(WidgetTester tester, FakeLink link) async {
+  await tester.tap(find.text('QR 찍기'));
+  await tester.pumpAndSettle();
+  link.see!('RD1.code');
+  // The camera reads the same code again before the screen is gone.
+  link.see!('RD1.code');
+  await tester.pumpAndSettle();
+}
+
+const _title = 'PC에서 QR을 띄우고\n찍어 주세요';
+
+void main() {
+  testWidgets('a build that cannot link shows none of it', (tester) async {
+    await open(tester, null);
+    expect(find.text('QR 찍기'), findsNothing);
+  });
+
+  testWidgets('a code is read once and the PC named before linking', (
+    tester,
+  ) async {
+    final link = FakeLink();
+    await open(tester, link);
+    await scan(tester, link);
+    expect(find.text('샘의 PC와 연결할까요?'), findsOneWidget);
+    expect(link.asked, hasLength(1));
+
+    await tester.tap(find.text('연결'));
+    await tester.pumpAndSettle();
+    expect(find.text('샘의 PC와 연결했습니다'), findsOneWidget);
+    await tester.tap(find.text('시작하기'));
+    await tester.pumpAndSettle();
+    // Led there once: the app is not sent back to it.
+    expect(find.text(_title), findsNothing);
+    expect(find.text('시작하기'), findsNothing);
+  });
+
+  testWidgets('cancel links nothing', (tester) async {
+    final link = FakeLink();
+    await open(tester, link);
+    await scan(tester, link);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(find.text(_title), findsOneWidget);
+    expect(link.asked, hasLength(1));
+    expect(find.textContaining('연결하지 못했습니다'), findsNothing);
+  });
+
+  for (final (name, link) in [
+    ('a code that is none of garam\'s', FakeLink(reads: false)),
+    ('a PC that does not allow it', FakeLink(allows: false)),
+  ]) {
+    testWidgets('$name is said to have failed', (tester) async {
+      await open(tester, link);
+      await scan(tester, link);
+      if (link.reads) {
+        await tester.tap(find.text('연결'));
+        await tester.pumpAndSettle();
+      }
+      expect(tester.takeException(), isA<FormatException>());
+      expect(find.text(_title), findsOneWidget);
+      expect(find.textContaining('연결하지 못했습니다'), findsOneWidget);
+    });
+  }
+
+  testWidgets('turning back from the camera reads nothing', (tester) async {
+    final link = FakeLink();
+    await open(tester, link);
+    await tester.tap(find.text('QR 찍기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('닫기'));
+    await tester.pumpAndSettle();
+    expect(find.text(_title), findsOneWidget);
+    expect(link.asked, isEmpty);
+  });
+
+  test('the particle follows the last sound of a name', () {
+    expect(withParticle('샘의 PC'), '와');
+    expect(withParticle('사무실 컴퓨터'), '와');
+    expect(withParticle('거실'), '과');
+  });
+}

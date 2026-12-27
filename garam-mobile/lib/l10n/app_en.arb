@@ -214,5 +214,19 @@
   "createSeparate": "Create a new account",
   "@madeWith": {"placeholders": {"provider": {"type": "String"}}},
   "maybeMade": "No answer came. Your account may have been made, so try signing in.",
-  "addedRecently": "This email can reset the password seven days after it was added. Sign in with your username and password."
+  "addedRecently": "This email can reset the password seven days after it was added. Sign in with your username and password.",
+  "linkStartTitle": "Show a QR code on your PC\nand scan it",
+  "linkStartWhere": "It is in the PC's settings, under Devices.",
+  "linkPcSays": "Scan with your phone",
+  "linkScan": "Scan QR code",
+  "linkAim": "Point at the PC's QR code",
+  "linkAsk": "Connect to {pc}?",
+  "@linkAsk": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "linkAllowOnPc": "Allow it on the PC too.",
+  "linkConnect": "Connect",
+  "linked": "Connected to {pc}",
+  "@linked": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "linkBegin": "Start",
+  "linkFailed": "Could not connect. Show a new QR code on the PC.",
+  "close": "Close"
 }

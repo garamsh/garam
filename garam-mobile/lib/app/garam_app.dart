@@ -5,6 +5,7 @@ import '../auth/lock_port.dart';
 import '../auth/session_port.dart';
 import '../auth/session_gate.dart';
 import '../design/theme.dart';
+import '../devices/link_port.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
 import 'tab_shell.dart';
@@ -15,6 +16,7 @@ class GaramApp extends StatelessWidget {
     required this.host,
     required this.lock,
     required this.session,
+    this.link,
     this.startTab = AppTab.home,
     this.now = DateTime.now,
     this.locale,
@@ -24,6 +26,10 @@ class GaramApp extends StatelessWidget {
   final HostPort host;
   final LockPort lock;
   final SessionPort session;
+
+  /// Null where this build cannot link a phone to a PC, which is every
+  /// release until linking is released.
+  final LinkPort? link;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -50,6 +56,7 @@ class GaramApp extends StatelessWidget {
         host: host,
         lock: lock,
         session: session,
+        link: link,
         startTab: startTab,
         now: now,
       ),

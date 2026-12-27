@@ -201,6 +201,11 @@ func (s *service) keepTurning(ctx context.Context, hangUp context.CancelFunc) {
 	defer every.Stop()
 	for {
 		s.change.Lock()
+		if d, err := s.active(ctx); err == nil {
+			if self, _ := d.self(); self.Role.Hosts() {
+				s.withdraw(ctx, d)
+			}
+		}
 		err := s.turnKeys(ctx)
 		s.change.Unlock()
 		if errors.Is(err, ErrEarlierCopy) {

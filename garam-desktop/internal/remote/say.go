@@ -113,7 +113,7 @@ func (s *service) send(ctx context.Context, d device, to format.Hash, head forma
 		return err
 	}
 	if device.Kind == format.KindBrowser && word.Name != format.SayErase && word.Name != format.SayTakenBack &&
-		s.now().UnixMilli()-peer.AskedAt > browserAsked.Milliseconds() {
+		s.now().Sub(time.UnixMilli(peer.AskedAt)).Abs() > browserAsked {
 		return errAside
 	}
 	held := d.document(to, device)
@@ -190,6 +190,10 @@ func (s *service) eraseAll(ctx context.Context, d device) error {
 		}
 		if peer.Unsaid {
 			if err := s.erase(ctx, d, id); err != nil {
+				return err
+			}
+			// A receipt of what is withdrawn was taken back.
+			if err := s.flush(ctx, d, id); err != nil {
 				return err
 			}
 		}

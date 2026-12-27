@@ -6,7 +6,6 @@ import (
 	"crypto/ecdh"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -636,6 +635,47 @@ func TestShown_AnUnansweredDaemonTellsNothing(t *testing.T) {
 	})
 }
 
+// A receipt that names what is withdrawn is taken back under its number,
+// and one that is given again names it no longer.
+func TestHidden_ItsReceiptsAreTakenBack(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		a.hub.say("noah", "N", "hello", false)
+		bot, chat := v.of("Noah")
+		word := v.word(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "x"})
+		v.give(v.seal(format.ClassKept, 1, word))
+		from := len(g.sent)
+		a.hub.hide("noah", true)
+		a.restart()
+		v.give(v.seal(format.ClassKept, 1, word))
+		all := v.opened(from)
+		assert.NotEmpty(t, slices.DeleteFunc(slices.Clone(all), func(raw string) bool {
+			return !strings.Contains(raw, `"`+format.SayTakenBack+`"`)
+		}))
+		again := false
+		for _, raw := range all {
+			if strings.Contains(raw, `"`+format.SayErase+`"`) {
+				continue
+			}
+			again = again || strings.Contains(raw, `"`+format.SayReceipt+`"`)
+			assert.NotContains(t, raw, chat)
+			assert.NotContains(t, raw, a.hub.wrote()[0].Message)
+		}
+		assert.True(t, again)
+	})
+}
+
+func TestHidden_IsWithdrawnWithoutBeingAskedFor(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		bot, _ := v.of("Noah")
+		v.hears()
+		a.hub.hide("noah", true)
+		later(time.Hour)
+		heard := v.hears()
+		require.Len(t, heard, 1)
+		assert.Equal(t, []format.ItemRef{{Kind: "bot", ID: bot}}, slices.DeleteFunc([]format.ItemRef(read[format.EraseData](t, heard[0]).Items), func(one format.ItemRef) bool { return one.Kind != "bot" }))
+	})
+}
+
 func TestErase_IsSaidUntilItIsDone(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
 		a.hub.say("noah", "N", "hello", false)
@@ -700,7 +740,9 @@ func TestReceive_AKeyThatIsGoneIsToldAndSealedAnew(t *testing.T) {
 		gone := v.sealTo(1, 1, word)
 		v.give(gone)
 		heard := v.hears()
-		at := slices.IndexFunc(heard, func(w format.Word) bool { return w.Name == format.SayResend && read[format.ResendData](t, w).OldKey > 0 })
+		at := slices.IndexFunc(heard, func(w format.Word) bool {
+			return w.Name == format.SayResend && read[format.ResendData](t, w).OldKey > 0
+		})
 		require.GreaterOrEqual(t, at, 0)
 		told := read[format.ResendData](t, heard[at])
 		assert.EqualValues(t, 1, told.OldKey)
@@ -771,6 +813,23 @@ func TestRemoved_IsAnsweredNothing(t *testing.T) {
 		require.GreaterOrEqual(t, at, 0)
 		newest, _ := g.list.Newest()
 		assert.Equal(t, newest, read[format.ListConfirmedData](t, heard[at]).Entry)
+	})
+}
+
+// What a removed device wrote and what waits for a number that never
+// came does not begin by the removal, and nothing is kept of the device.
+func TestRemoved_ItsWaitingWordsDoNotBegin(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		bot, _ := v.of("Mira")
+		v.give(v.seal(format.ClassKept, 2, v.word(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "held", WrittenAt: 1})))
+		require.NotEmpty(t, rows(t, a.db, "remote_used"))
+		require.NoError(t, a.Remove(t.Context(), v.ID()))
+		a.restart()
+		assert.Empty(t, a.hub.wrote())
+		assert.Empty(t, rows(t, a.db, "remote_used", "remote_chats", "remote_items", "remote_outbox"))
+		var kept int
+		require.NoError(t, a.db.QueryRow("SELECT count(*) FROM remote_said WHERE body <> ''").Scan(&kept))
+		assert.Zero(t, kept)
 	})
 }
 
@@ -1017,5 +1076,3 @@ func TestHub_IsReachedThroughWhatIsShownAlone(t *testing.T) {
 		"serve": 2, "conversations": 1, "changes": 1, "messages": 1, "write": 1, "markRead": 1,
 	}, in)
 }
-
-var _ = json.Marshal

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
 	"github.com/garamsh/garam/lib/errorx"
@@ -95,8 +96,8 @@ func (r *Repository) Take(ctx context.Context, folder string, t remote.Took) err
 		if err := peer(ctx, tx, folder, t.From); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE remote_peers SET through = ?, known = ?, live = ?, latest = ?, received = ?, asked_at = ?, "+
-			"opened_at = max(opened_at, ?), void = max(void, ?) WHERE folder = ? AND device = ?",
+		if _, err := tx.ExecContext(ctx, "UPDATE remote_peers SET through = ?1, known = ?2, live = ?3, latest = ?4, received = ?5, asked_at = iif(?6 > 0, ?6, asked_at), "+
+			"opened_at = max(opened_at, ?7), void = max(void, ?8) WHERE folder = ?9 AND device = ?10",
 			m.Through, m.Known, m.Live, m.Latest, m.Received, t.Now, t.Opened, flag(t.Void), folder, device); err != nil {
 			return err
 		}
@@ -293,6 +294,10 @@ func (r *Repository) Name(ctx context.Context, shown []string) (names remote.Nam
 			"INSERT INTO remote_erases (folder, device, kind, id) SELECT c.folder, c.device, n.kind, n.id " +
 				"FROM remote_chats c JOIN remote_names n ON n.bot = c.bot WHERE n.bot IN " + hidden + " ON CONFLICT DO NOTHING",
 			"UPDATE remote_said SET state = 'undelivered', body = '' WHERE state = 'waiting' AND bot IN " + hidden,
+			"UPDATE remote_outbox SET name = '" + format.SayTakenBack + "', answers = NULL, data = '' WHERE name = '" + format.SayReceipt +
+				"' AND json_extract(data, '$.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ")",
+			"UPDATE remote_used SET receipt = json_remove(receipt, '$.data.chat', '$.data.message') WHERE receipt <> '' " +
+				"AND json_extract(receipt, '$.data.chat') IN (SELECT id FROM remote_names WHERE bot IN " + hidden + ")",
 			"DELETE FROM remote_chats WHERE bot IN " + hidden,
 			"DELETE FROM remote_names WHERE bot IN " + hidden,
 		} {
@@ -461,6 +466,12 @@ func (r *Repository) Given(ctx context.Context, folder string, to format.Hash, s
 
 // Give implements remote.Repository.
 func (r *Repository) Give(ctx context.Context, folder string, to format.Hash, now int64, messages int) error {
-	_, err := r.db.ExecContext(ctx, "INSERT INTO remote_given (folder, device, at, messages) VALUES (?, ?, ?, ?)", folder, to[:], now, messages)
-	return errorx.Wrap(err, "keep how much a browser was given")
+	return r.within(ctx, "keep how much a browser was given", func(tx *sql.Tx) error {
+		// No limit counts what is older than a day.
+		if _, err := tx.ExecContext(ctx, "DELETE FROM remote_given WHERE folder = ? AND device = ? AND at <= ?", folder, to[:], now-24*time.Hour.Milliseconds()); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, "INSERT INTO remote_given (folder, device, at, messages) VALUES (?, ?, ?, ?)", folder, to[:], now, messages)
+		return err
+	})
 }

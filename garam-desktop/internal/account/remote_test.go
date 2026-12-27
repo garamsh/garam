@@ -228,3 +228,40 @@ func TestRemote_FollowsTheStream(t *testing.T) {
 	r, _ = newRemote(t, map[string]remoteAnswer{stream: {403, `{"kind":"permission_denied","detail":"no","reason":"remote.other_device"}`}})
 	assert.True(t, errorx.IsKind(r.Follow(t.Context(), device, nil), errorx.KindPermissionDenied))
 }
+
+func TestRemote_CarriesEnvelopes(t *testing.T) {
+	me, from := hashOf(2), hashOf(5)
+	envelope := format.Envelope{Head: []byte(`{"class":"kept"}`), Signature: make([]byte, 64), Ciphertext: []byte("sealed")}
+	raw, err := json.Marshal(envelope)
+	require.NoError(t, err)
+	head := envelope
+	head.Ciphertext = nil
+	rawHead, err := json.Marshal(map[string]any{"head": envelope.Head, "signature": envelope.Signature})
+	require.NoError(t, err)
+	own := "/v1/me/remote/devices/" + me.String()
+	r, api := newRemote(t, map[string]remoteAnswer{
+		"POST /v1/me/remote/envelopes": {201, "{}"},
+		"POST " + own + "/taken":       {204, ""},
+		"GET " + own + "/stream": {200, "event: envelope\ndata: " + string(raw) + "\n\n" +
+			"event: ended\ndata: " + string(rawHead) + "\n\n"},
+	})
+
+	require.NoError(t, r.Send(t.Context(), envelope))
+	assert.JSONEq(t, `{"envelope":`+string(raw)+`}`, api.sent["POST /v1/me/remote/envelopes"])
+	require.NoError(t, r.Taken(t.Context(), me, []remote.Name{{From: from, Class: format.ClassKept, Number: 7, CiphertextHash: hashOf(6)}}))
+	assert.JSONEq(t, `{"envelopes":[{"from":"`+from.String()+`","class":"kept","number":7,"ciphertextHash":"`+hashOf(6).String()+`"}]}`,
+		api.sent["POST "+own+"/taken"])
+	var got []remote.Event
+	require.NoError(t, r.Follow(t.Context(), me, func(e remote.Event) error { got = append(got, e); return nil }))
+	require.Len(t, got, 2)
+	assert.Equal(t, envelope, *got[0].Envelope)
+	assert.Equal(t, head.Head, got[1].Ended.Head)
+	assert.Empty(t, got[1].Ended.Ciphertext)
+
+	r, _ = newRemote(t, map[string]remoteAnswer{"POST /v1/me/remote/envelopes": {429, `{"kind":"resource_exhausted","detail":"no","reason":"remote.box_full"}`}})
+	assert.ErrorIs(t, r.Send(t.Context(), envelope), remote.ErrBoxFull)
+	for _, data := range []string{"event: envelope\ndata: {\"head\":\"=\"}\n\n", "event: ready\ndata: {\"kept\":[{\"from\":\"x\"}]}\n\n", "event: ended\ndata: x\n\n"} {
+		r, _ := newRemote(t, map[string]remoteAnswer{"GET " + own + "/stream": {200, data}})
+		assert.True(t, errorx.IsKind(r.Follow(t.Context(), me, func(remote.Event) error { return nil }), errorx.KindUnavailable), data)
+	}
+}

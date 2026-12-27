@@ -283,6 +283,10 @@ func (s *service) arrived(ctx context.Context, ready Ready) error {
 	s.mu.Lock()
 	s.apart = apart
 	s.mu.Unlock()
+	self, _ := d.self()
+	if self.Role.Hosts() {
+		s.withdraw(ctx, d)
+	}
 	for _, id := range d.list.Devices() {
 		if _, ok := d.list.Reachable(id); !ok || id == d.Device {
 			continue
@@ -303,10 +307,18 @@ func (s *service) arrived(ctx context.Context, ready Ready) error {
 			}
 		}
 	}
-	if self, _ := d.self(); !self.Role.Hosts() {
+	if !self.Role.Hosts() {
 		return nil
 	}
 	return s.beginSaid(ctx, d)
+}
+
+// withdraw has the devices delete what they are no longer served, also
+// where none of them asks for anything. change is held.
+func (s *service) withdraw(ctx context.Context, d device) {
+	if _, err := s.serve(ctx, d); err != nil && ctx.Err() == nil {
+		s.log.InfoContext(ctx, "it is not known now which bots the devices are served", "err", err)
+	}
 }
 
 // askMissing asks a device for the kept numbers that did not come, up to
@@ -343,19 +355,26 @@ func (s *service) beginSaid(ctx context.Context, d device) error {
 	}
 	held := map[string]bool{}
 	for _, said := range waiting {
-		if _, listed := d.list.Device(said.Device); listed {
-			peer, err := s.repository.Peer(ctx, d.Folder, said.Device)
-			if err != nil {
+		if _, ok := d.list.Reachable(said.Device); !ok {
+			// Nothing begins for a device that was removed, least of all what
+			// waited for a number that can no longer come.
+			s.log.WarnContext(ctx, "words from a device that was removed are not begun", "device", said.Device)
+			if err := s.repository.SetSaid(ctx, said.Message, SaidUndelivered); err != nil {
 				return err
 			}
-			if peer.Marks.Through < said.Number {
-				continue
-			}
+			continue
+		}
+		peer, err := s.repository.Peer(ctx, d.Folder, said.Device)
+		if err != nil {
+			return err
+		}
+		if peer.Marks.Through < said.Number {
+			continue
 		}
 		if held[said.Bot] || v.has(said.Bot) != nil {
 			continue
 		}
-		err := v.write(ctx, said.Words)
+		err = v.write(ctx, said.Words)
 		state := SaidBegun
 		switch {
 		case err != nil && unsure(err):

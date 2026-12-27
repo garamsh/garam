@@ -572,7 +572,7 @@ func answer(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	encoder := json.NewEncoder(w)
-	// A page is bounded as encoded (EVT-4), and HTML's characters would have six bytes each.
+	// A page is bounded as encoded (EVT-3), and HTML's characters would have six bytes each.
 	encoder.SetEscapeHTML(false)
 	_ = encoder.Encode(body)
 }

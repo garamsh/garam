@@ -3273,6 +3273,9 @@ ADRs:
   — The desktop app keeps unsaved writing on a Cowork page in its core,
   sealed with the Cowork's other files, and closes on what it has kept;
   accepted
+- [0456](./adr/0456-the-desktop-pages-files-are-in-folders-by-subject-one-level-deep.md)
+  — the desktop page's files are in folders by subject, one level
+  deep; accepted
 - [0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)
   — a browser approved from a phone or a PC in use talks with the bots
   of a PC that allows it, from an origin of its own, until 30 days

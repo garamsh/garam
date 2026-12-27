@@ -8,7 +8,7 @@ import {
 import { useEffect } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { AccountMenu } from "./AccountMenu";
+import { AccountMenu } from "./auth/AccountMenu";
 import {
   type Language,
   LanguageProvider,
@@ -17,7 +17,7 @@ import {
   translate,
   useLanguage,
 } from "./i18n";
-import { Look } from "./Look";
+import { Look } from "./settings/Look";
 import { en } from "./messages.en";
 import { ko } from "./messages.ko";
 

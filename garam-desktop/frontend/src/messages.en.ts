@@ -1,17 +1,17 @@
 import { prefixed } from "./prefixed";
-import { coworkWordsEn } from "./messages.coworkUi.en";
-import { canvasEn } from "./messages.canvas.en";
-import { coworkEn } from "./messages.cowork.en";
-import { inboxEn } from "./messages.inbox.en";
-import { settingsEn } from "./messages.settings.en";
-import { botsEn } from "./messages.bots.en";
-import { chatEn } from "./messages.chat.en";
-import { seatsEn } from "./messages.seats.en";
-import { orgEn } from "./messages.org.en";
-import { shellEn } from "./messages.shell.en";
-import { storeEn } from "./messages.store.en";
-import { taskWordsEn } from "./messages.tasks.en";
-import { commentWordsEn } from "./messages.comments.en";
+import { coworkWordsEn } from "./cowork/messages.coworkUi.en";
+import { canvasEn } from "./cowork/messages.canvas.en";
+import { coworkEn } from "./cowork/messages.cowork.en";
+import { inboxEn } from "./inbox/messages.inbox.en";
+import { settingsEn } from "./settings/messages.settings.en";
+import { botsEn } from "./bots/messages.bots.en";
+import { chatEn } from "./chat/messages.chat.en";
+import { seatsEn } from "./teams/messages.seats.en";
+import { orgEn } from "./orgs/messages.org.en";
+import { shellEn } from "./menu/messages.shell.en";
+import { storeEn } from "./store/messages.store.en";
+import { taskWordsEn } from "./cowork/messages.tasks.en";
+import { commentWordsEn } from "./cowork/messages.comments.en";
 
 // The app's words in English, the language every other is written from.
 // A key is where the word is used; {name} is filled in by the caller.

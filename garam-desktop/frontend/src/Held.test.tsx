@@ -12,13 +12,13 @@ import { forgetHeld, HeldFor, useHeld } from "@garam/design/hooks/use-held";
 import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { App } from "./App";
-import { dropCowork } from "./Cowork";
-import { NodeType } from "./coworkCore";
-import { spaceMenu, toMenu, toPeople, toStore } from "./shellTesting";
-import { stubCore } from "./stubCore";
-import { coworkNode, fakeCowork } from "./stubCowork";
-import { organizationsOf } from "./stubOrganization";
-import { stubShop } from "./stubShop";
+import { dropCowork } from "./cowork/Cowork";
+import { NodeType } from "./core/coworkCore";
+import { spaceMenu, toMenu, toPeople, toStore } from "./testing/shellTesting";
+import { stubCore } from "./testing/stubCore";
+import { coworkNode, fakeCowork } from "./testing/stubCowork";
+import { organizationsOf } from "./testing/stubOrganization";
+import { stubShop } from "./testing/stubShop";
 
 stubLocalStorage();
 

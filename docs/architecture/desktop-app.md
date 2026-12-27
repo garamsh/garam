@@ -38,6 +38,15 @@ system's web view, with a TypeScript and React front end that uses
 `go.work` with the front end as a pnpm package inside it. The engine,
 `garam-bot daemon`, stays in garam-bot.
 
+The page's files are in folders by subject, one level deep, under
+`frontend/src/`: `core/` (what calls the Go core for more than one
+subject), `chat/`, `inbox/`, `cowork/`, `bots/`, `teams/`, `orgs/`,
+`settings/`, `skills/`, `store/`, `auth/` (the account and the engines'
+sign-ins), `computer/` (this PC, its daemon and the app's updates),
+`menu/`, `components/`, `lib/` and `testing/`. At the bottom is what
+opens the app
+([ADR-0456](./adr/0456-the-desktop-pages-files-are-in-folders-by-subject-one-level-deep.md)).
+
 The core is `cmd/garam-desktop/`, which creates one window and binds
 `internal/app/`'s services. The front end is `frontend/`, built by
 Vite into `frontend/dist/`, which `frontend/embed.go` embeds; only the
@@ -47,7 +56,7 @@ built. The page reaches the core through the bindings
 `frontend/bindings/`: a module per service whose functions call each
 method by its ID, and the TypeScript types of what the methods take
 and answer, generated from the Go types and their JSON tags.
-`frontend/src/hub.ts`, `account.ts` and `place.ts` call those
+`frontend/src/core/hub.ts`, `account.ts` and `place.ts` call those
 functions and give the page its names for those types; no type of the
 core's is written by hand. The bindings are committed:
 `make -C garam-desktop gen` writes them with the wails3 command go.mod
@@ -597,12 +606,12 @@ the bot's role and, with the note, its SOUL. Creating it opens its chat.
 A row of the table has a checkbox, the name, the state the AI and where
 it runs; the chosen bots of this PC start or pause together from a
 toolbar over the table, which names a bot it could not change with the
-reason. Each Bot shows one state, which `frontend/src/state.ts` picks
+reason. Each Bot shows one state, which `frontend/src/bots/state.ts` picks
 from its stop flags, its activity and the daemon's `Available`
 condition. The page asks for the list again 5 seconds after each answer.
 
 Which AI runs a bot is said as its model alone
-(`frontend/src/botAI.ts`,
+(`frontend/src/bots/botAI.ts`,
 [ADR-0412](./adr/0412-a-screen-says-the-model-a-bot-runs-on-alone-and-not-that-its-pc-reported-it.md)),
 in the table, the profile, the organization's People and beside a chat's
 Send. A bot of this PC says what it declares to the place and any other
@@ -849,7 +858,7 @@ on until the person turns it off. Every other engine's is off until they
 turn it on, which the app asks about once on each PC. While an engine's
 is on, a row's menu and a drag handle order its accounts. As it starts,
 the app settles Claude Code's where the daemon answers `unset`
-(`frontend/src/autoSwitch.ts`): off where an older app's mark says this
+(`frontend/src/auth/autoSwitch.ts`): off where an older app's mark says this
 PC was asked to turn the one switch on, or this app's says it was turned
 off, or the marks cannot be read, and on otherwise. A daemon older than release 0.48.0 shows no
 setting, and the menu orders the accounts. One older than release 0.34.0

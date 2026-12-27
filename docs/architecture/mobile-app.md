@@ -119,6 +119,8 @@ so on each screen.
   app goes behind. An Android build without remote use holds neither the
   reader nor the camera permission. An iPhone's holds the reader, which
   nothing opens.
+- **Android libraries are pinned by version**, with no file of their
+  hashes.
 - **The settings list the account's devices and allow a new PC**: each
   device but this phone can be taken away once the person says so, and
   stays listed until the PC with the bots has said it knows. Allowing a

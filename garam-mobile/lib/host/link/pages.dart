@@ -56,6 +56,12 @@ class ChatPages {
     return false;
   }
 
+  /// The IDs of the owner's words the items are of.
+  Set<String> get sent => {
+    for (final item in _items.values)
+      if (item['sentId'] case final String id) id,
+  };
+
   /// The oldest first.
   List<ChatEntry> get entries {
     final items = _items.entries.toList()

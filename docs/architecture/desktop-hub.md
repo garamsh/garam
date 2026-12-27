@@ -1043,6 +1043,10 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
     bot is no longer given the connector or the thing cannot be read.
     Nothing is asked while the stop switch is on. A commit with more
     than 100 check runs is not watched.
+  - Another person's message, which the organization's carrier brings,
+    wakes nobody: it stays in the Inbox, and the owner is told of it by
+    a notification, once for what came from one person to one bot since
+    the last telling (decision 27).
   - The wake is a chat in the owner's chat with the bot that carries
     how many messages and task changes came and from whom, a turn of
     that conversation and not the owner's word: the turn and a later

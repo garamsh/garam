@@ -170,3 +170,30 @@ func TestItemsMarked_AnswersForAnyOfThem(t *testing.T) {
 		assert.Equal(t, c.want, marked, c.items)
 	}
 }
+
+func TestTellUnwoken_TellsOnceOfAnotherPersonsMessage(t *testing.T) {
+	h := newHub(t)
+	require.NoError(t, h.participants.EnsureCorrespondent(t.Context(), "acme", "Acme"))
+	told := func() []message.Unwoken {
+		var all []message.Unwoken
+		require.NoError(t, h.TellUnwoken(t.Context(), func(u message.Unwoken) error {
+			all = append(all, u)
+			return nil
+		}))
+		return all
+	}
+	h.send(t, "the owner's own")
+	assert.Empty(t, told())
+	for range 2 {
+		_, err := h.Receive(t.Context(), "mira", "acme", "hello", "")
+		require.NoError(t, err)
+	}
+
+	assert.Equal(t, []message.Unwoken{{Bot: "mira", Sender: "acme"}}, told())
+	assert.Empty(t, told(), "once")
+
+	_, err := h.Receive(t.Context(), "mira", "acme", "again", "")
+	require.NoError(t, err)
+	require.NoError(t, h.ForgetWakes(t.Context(), "mira"))
+	assert.Empty(t, told(), "nothing of a bot that is gone")
+}

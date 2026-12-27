@@ -162,6 +162,9 @@ type Service interface {
 	// TellLimited calls tell once for each bot a limit newly holds back
 	// wakes of (ADR-0450 decision 20).
 	TellLimited(ctx context.Context, tell func(Limited) error) error
+	// TellUnwoken calls tell once for each bot and person whose messages
+	// to it came since the last call (decision 27).
+	TellUnwoken(ctx context.Context, tell func(Unwoken) error) error
 	// Requests answers the grant requests waiting for the owner.
 	Requests(ctx context.Context) ([]Request, error)
 	// Grant adds the grant the request id asks for.

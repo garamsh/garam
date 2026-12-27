@@ -21,7 +21,11 @@ Documentation lives in [`docs/`](./docs/).
 Released garam packages (`.deb`, `.rpm`, Arch), the desktop app
 included, are downloaded from [garam.sh/download](https://garam.sh/download),
 with the signing key's fingerprint and how to check a download. Releases
-are not published on GitHub Releases (ADR-0231).
+are not published on GitHub Releases (ADR-0231). The first release
+runs on Linux only.
+
+To install the app and use it:
+[docs/guides/desktop-app.md](./docs/guides/desktop-app.md).
 
 ## Contents
 - Repository layout

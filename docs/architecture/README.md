@@ -261,39 +261,38 @@ promotion by those workflows, whose run is its verdict. The server's
 images, its chart and its stack are garam-server's, and so are the
 workflows that build and test them (ADR-0334).
 
-- `.github/workflows/ci.yml` and `.github/workflows/bot-ci.yml`
-  trigger on `pull_request` into `main`, `dev` or a `goal/**` branch
-  and on nothing else. `.github/workflows/cache.yml` triggers on a
+- `.github/workflows/ci.yml` and `.github/workflows/bot-ci.yml` trigger
+  on `pull_request` into `main`, `dev` or a `goal/**` branch, on a push
+  to `dev`, and by hand. `.github/workflows/cache.yml` triggers on a
   push to `dev`, and on a pull request into `dev` that changes the
-  caching itself, and `.github/workflows/dev-packages.yml` on a push to
-  `dev`. `.github/workflows/release.yml` triggers on a
-  `v*` tag (ADR-0039); `bot-release.yml` on a `bot/v*` tag and
-  `operator-release.yml` on a `bot/operator/v*` tag.
-  `operator-checks.yml` runs only when
-  another workflow calls it. `operator-connector-e2e.yml`, the
-  connector chart's end-to-end run, triggers by hand and on a pull
-  request into the same branches that changes what it covers, a draft
-  included; no required check needs it, and a connector release does
-  (`bot/operator/docs/architecture/integration.md`). `dev` is the default branch, and every
-  pull request but the promotion pull request targets it
+  caching itself. `.github/workflows/release.yml` triggers on a `v*` tag
+  (ADR-0039); `bot-release.yml` on a `bot/v*` tag and
+  `operator-release.yml` on a `bot/operator/v*` tag, and each of the
+  three first stops unless `ci.yml` and `bot-ci.yml` have each passed
+  the tagged commit in a push to `dev` or a run by hand.
+  `operator-checks.yml` runs only when `bot-ci.yml` calls it;
+  `operator-connector-e2e.yml`, the connector chart's end-to-end run,
+  when `bot-ci.yml` calls it or by hand. `dev` is the default branch,
+  and every pull request but the promotion pull request targets it
   (`docs/convention/git.md` §Promotion).
-- **A pull request runs the modules it can affect, and one check
-  reports them (#1661).** `ci.yml`'s `changes` job runs
-  `make affected` against the pull request's base, which prints each
-  module it selects with its reason: changed, depending on a changed
-  one, a root file changed, or a file it does not know changed
+- **A pull request runs what it can affect, `dev` runs the whole set,
+  and one check per workflow reports it (#1661).** `ci.yml`'s `changes`
+  job runs `make affected` against the pull request's base, which prints
+  each module it selects with its reason: changed, depending on a
+  changed one, a root file changed, or a file it does not know changed
   (`tooling/ci/affected.sh`, over the table `tooling/ci/modules`). One
   `ci (…)` job runs garam-desktop's gate and one the other selected
-  modules', which are shorter than a job's setup, and `packages` builds
-  and install-tests the packages (`make packages-check`) unless the change holds only documents, tests and test
-  data, which the same script judges. `ci-ok` needs all of them and
-  fails when one failed, was cancelled, or was skipped while selected. A promotion into `main`
-  selects every module and packages, and
-  `.github/workflows/dev-packages.yml` packages after every push to
-  `dev`. `bot-ci.yml` selects by path and ends in `bot-ok` the same
-  way; its two suites too short for a runner each, the ACP engines and
-  the privileged Exec cases, share `engines-privileged`
-  (`make -k test-acp-engines test-privileged-container`). A draft runs
+  modules', which are shorter than a job's setup. `bot-ci.yml` selects
+  by path. The slow jobs wait for `dev`: `packages` (`make
+  packages-check`), `engines-privileged`, the operator's kind suite and
+  the connector's. The whole set, every module and every slow job, runs
+  on a push to `dev`, on a run by hand, on a promotion into `main`, and
+  before the merge on a pull request that carries the `full-ci` label or
+  changes a path the same script names as sensitive: logins,
+  permissions, secrets, data removed or moved, shapes hard to take back,
+  isolation, and the pipeline itself. `ci-ok` and `bot-ok` need their
+  workflow's jobs and fail when one failed, was cancelled, or was
+  skipped while selected. A draft runs
   none of these jobs, or `cache.yml`'s, `ci-ok` and `bot-ok` included,
   and marking it ready for review runs the checks on the same head.
   Each gate's name is an expression over the event, which a skipped job leaves unevaluated,
@@ -308,12 +307,17 @@ workflows that build and test them (ADR-0334).
   of `dev` leaves. No pnpm store is cached: restoring it took as long
   as installing without it. `tooling/ci/cache-key.sh` names their
   folders and keys.
-- **A superseded run is cancelled; a release run is not.** `ci.yml` and
-  `bot-ci.yml` each declare a concurrency group keyed on
-  `github.workflow` and the pull request's number, with
-  `cancel-in-progress`, so a push that replaces a head stops the run
-  reading the old one, and so does closing or merging the pull request
-  (`ci-closed.yml`, `bot-ci-closed.yml`), whose run takes no runner. `release.yml` declares none, and the absence is
+  The split between the two runs is
+  [ADR-0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md).
+- **A superseded pull request run is cancelled; a `dev` run and a
+  release run are not.** `ci.yml` and `bot-ci.yml` each declare a
+  concurrency group keyed on `github.workflow` and the pull request's
+  number or the ref. On a pull request it cancels in progress, so a push
+  that replaces a head stops the run reading the old one, and so does
+  closing or merging the pull request (`ci-closed.yml`,
+  `bot-ci-closed.yml`), whose run takes no runner. On `dev` the run in
+  progress finishes and the newest of those waiting replaces the rest,
+  so merges close together share a run. `release.yml` declares none, and the absence is
   what enforces it: a group cancels a pending run of that group when a
   newer one queues behind it, whichever way `cancel-in-progress` is
   set, so a group there could leave a release tag publishing nothing
@@ -337,10 +341,11 @@ workflows that build and test them (ADR-0334).
   repository publishes anything garam-server deploys. What a running garam-server serves is
   fixed by the version of `api/` it takes and the image its deployment
   set, which are garam-server's record rather than this repository's.
-- **The after-merge run is not taken.** A `push: branches: [main]`
-  trigger ran on `ci.yml` until #811. Both triggers read the merge
-  result, so what that one alone covered is a `main` that moved between
-  the pull request's run and the merge.
+- **The run after the merge is the one that reads what landed.** A push
+  to `main` starts nothing: a promotion moves `main` to a commit of
+  `dev`. A failure of `dev`'s run is the PM's to watch, and is fixed or
+  reverted before new work on what it broke (`docs/convention/ci.md`
+  §What runs before and after a merge).
 - **Nothing mechanical covers that gap; the role that merges does.** The
   obligation is stated once, in `AGENTS.md` §Roles; this bullet records
   that the gap is covered and is not that statement. The mechanical
@@ -3298,3 +3303,7 @@ ADRs:
   `specs/remote-devices/`, as one form of JSON; a third class of
   envelope holds the newest alone; supersedes 0447 and 0457 in part;
   accepted, not built
+- [0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md)
+  — a pull request waits for the fast checks over what it reaches and
+  `dev` runs the whole set; sensitive changes run it before the merge,
+  and a release needs a commit it passed on; accepted

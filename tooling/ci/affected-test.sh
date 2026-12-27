@@ -80,8 +80,8 @@ has '  app: changed (app/main.go)'
 has 'affected: 1 of 4 modules'
 has 'affected: ci=["app"] written to '"$scratch/github-output"
 has 'affected: package — changed (app/main.go)'
-printf 'ci=["app"]\npackage=true\n' | cmp -s - "$scratch/github-output" \
-	|| fail "the output file holds other lines than ci=[\"app\"] and package=true: $(cat "$scratch/github-output")"
+printf 'ci=["app"]\npackage=true\nfull=false\n' | cmp -s - "$scratch/github-output" \
+	|| fail "the output file holds other lines than ci=[\"app\"], package=true and full=false: $(cat "$scratch/github-output")"
 
 cases=$((cases + 1))
 change lib/lib.go
@@ -115,11 +115,13 @@ has 'affected: 0 of 4 modules'
 grep -q '^  ' "$out" && fail "an excluded workspace module selected something: $(cat "$out")"
 
 # bot/api is the one edge across: a change under it selects the garam
-# modules requiring it, and only those.
+# modules requiring it. It is also a shipped shape, so the whole set
+# runs.
 cases=$((cases + 1))
 change bot/api/api.go
 has '  app: requires bot/api, changed (bot/api/api.go)'
-has 'affected: 1 of 4 modules'
+has 'affected: the whole set — sensitive path (bot/api/api.go)'
+has 'affected: 4 of 4 modules'
 
 # The promotion into the branch releases are cut from: every module,
 # whatever changed.
@@ -130,6 +132,8 @@ change docs/README.md
 has '  app: a promotion into main'
 has 'affected: 4 of 4 modules'
 has 'affected: package — a promotion into main'
+grep -qxF 'full=true' "$scratch/github-output" \
+	|| fail "the output file does not say full=true: $(cat "$scratch/github-output")"
 
 # Only documents, tests and test data skip the package jobs
 # (ADR-0392). The output file says so, which is what the workflow reads.
@@ -150,6 +154,35 @@ for input in web/frontend/Makefile web/frontend/index.html bot/cmd/garam-bot/mai
 	change "$input"
 	has "affected: package — changed ($input)"
 done
+
+# The paths that run the whole set before the merge, one for each
+# pattern line of `sensitive` at least.
+for path in .github/workflows/x.yml app/build.mk api/openapi.yaml specs/x/schema.json \
+	app/packaging/a lib/versions/a.go app/internal/update/a.go app/internal/store/a.go \
+	app/internal/migrate/a.go app/internal/Login/a.go web/src/session.ts app/token.go \
+	app/internal/seal/a.go app/internal/permission/a.go web/src/Approve.tsx \
+	app/internal/sandbox/a.go app/internal/egress/a.go app/internal/capability/a.go \
+	app/internal/adapter/a.go bot/operator/internal/a.go; do
+	cases=$((cases + 1))
+	mkdir -p "$repo/$(dirname "$path")"
+	rm -f "$scratch/github-output"
+	change "$path"
+	has "affected: the whole set — sensitive path ($path)"
+	grep -qxF 'full=true' "$scratch/github-output" \
+		|| fail "$path: the output file does not say full=true: $(cat "$scratch/github-output")"
+done
+
+# A document on such a path is a document, and an ordinary file runs
+# only what it reaches.
+cases=$((cases + 1))
+mkdir -p "$repo/app/internal/token" "$repo/docs/login"
+rm -f "$scratch/github-output"
+mkdir -p "$repo/app/internal/token/testdata"
+change app/internal/token/README.md app/internal/token/a_test.go \
+	app/internal/token/testdata/a.json web/src/session.test.ts docs/login/flow.txt app/main.go
+grep -q 'the whole set' "$out" && fail "an ordinary change ran the whole set: $(cat "$out")"
+grep -qxF 'full=false' "$scratch/github-output" \
+	|| fail "the output file does not say full=false: $(cat "$scratch/github-output")"
 
 # Outside every module, a file that is no document and not under bot/
 # runs every module's check too.

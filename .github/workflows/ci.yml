@@ -5,14 +5,12 @@ name: ci
 # together only while the comment ends with that version, so a note
 # appended to one leaves it naming a version the SHA is not.
 
-# `pull_request` is the only trigger. A push to `main` re-ran what
-# the pull request's own run had just read — both read the merge
-# result, and six merges on 2026-09-01 produced six such runs at
-# three jobs each — so what it alone covered is a `main` that moved
-# between the two. Nothing mechanical covers that: AGENTS.md §Roles
-# binds the role that merges to cover it, and the mechanical
-# replacement is a required status check with "branches must be up
-# to date", a repository setting and so the account owner's.
+# A pull request runs the fast checks over what its change reaches, and
+# the whole set where it must pass before the merge: a sensitive path
+# (tooling/ci/affected.sh), the `full-ci` label, or a promotion into
+# `main`. A push to `dev` runs the whole set on what landed, and a run by
+# hand does on any ref, a release tag among them (ci.md §What runs before
+# and after a merge).
 
 # `dev` is the default branch and every pull request but the
 # promotion pull request targets it (`docs/convention/git.md`
@@ -35,18 +33,23 @@ name: ci
 on:
   pull_request:
     branches: [main, dev, "goal/**"]
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    # `labeled` starts the run again when `full-ci` is added.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled]
+  push:
+    branches: [dev]
+  workflow_dispatch:
 
 permissions: read-all
 
-# A push that supersedes a head cancels the run reading the old one.
-# The group is keyed on the pull request's number, by which ci-closed.yml
-# joins it.
-# `github.workflow` keeps this group apart from another workflow's, a
-# group being scoped to the repository.
+# A push that supersedes a pull request's head cancels the run reading
+# the old one. The group is keyed on the pull request's number, by which
+# ci-closed.yml joins it. On `dev` the run in progress finishes, and of
+# the merges that wait behind it the newest runs, whose tree holds the
+# others'. `github.workflow` keeps this group apart from another
+# workflow's, a group being scoped to the repository.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Which modules this change can affect, by the entry point a
@@ -57,13 +60,15 @@ jobs:
   # and `HEAD^1` names it. The event's `base.sha` is not that parent
   # once the base branch moved after the event: it is then absent from
   # the checkout, and git answers `Not a valid commit name` (#1733).
-  # A promotion into `main` runs every module (git.md §Promotion).
+  # Every module runs on `dev`, on a promotion into `main` (git.md
+  # §Promotion) and where a pull request carries `full-ci`.
   changes:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     outputs:
       ci: ${{ steps.affected.outputs.ci }}
       package: ${{ steps.affected.outputs.package }}
+      full: ${{ steps.affected.outputs.full }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,7 +90,11 @@ jobs:
       - id: affected
         env:
           BASE: HEAD^1
-          AFFECTED_EVERY: ${{ github.base_ref == 'main' && 'a promotion into main runs every module' || '' }}
+          AFFECTED_EVERY: >-
+            ${{ github.event_name != 'pull_request' && 'a run on dev runs every module'
+            || github.base_ref == 'main' && 'a promotion into main runs every module'
+            || contains(github.event.pull_request.labels.*.name, 'full-ci') && 'the full-ci label'
+            || '' }}
         run: AFFECTED_OUTPUT="$GITHUB_OUTPUT" make affected BASE="$BASE"
 
   # The selected modules' fast gates, `make -C <module> ci` for each: a
@@ -135,10 +144,9 @@ jobs:
           MODULES: ${{ matrix.modules }}
         run: make ci MODULES="$MODULES"
 
-  # Builds the packages and installs them, as a check, unless `changes`
-  # found only documents, tests and test data, and always on a promotion
-  # (ADR-0392). dev-packages.yml runs the same target on a push to dev.
-  # It uploads nothing: this repository is public, so an artifact of a
+  # Builds the packages and installs them, as a check, where the whole set
+  # runs and the change is more than documents, tests and test data
+  # (ADR-0392). It uploads nothing: this repository is public, so an artifact of a
   # run is a distribution.
   #
   # `packages-check` (Makefile) builds the desktop app and garam-bot's
@@ -150,7 +158,7 @@ jobs:
   # No container is privileged and none runs systemd.
   packages:
     needs: changes
-    if: needs.changes.outputs.package == 'true'
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.package == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -172,16 +180,19 @@ jobs:
         with:
           name: go-root
       - env:
-          VERSION: 0.0.0-pr.${{ github.event.pull_request.number }}
+          VERSION: ${{ github.event.pull_request.number && format('0.0.0-pr.{0}', github.event.pull_request.number) || format('0.0.0-dev.{0}', github.run_number) }}
         run: make -j4 -O packages-check VERSION="$VERSION"
 
+  # Slow checks: these two run on `dev` and where the pull request's slow
+  # checks run (`full`), `full-ci` for one that needs the screen pictures.
+  #
   # The phone app's pictures and its release build for Android
   # (ADR-0458): the screens drawn on made-up data and measured against
   # the drawing, then a release that holds none of that data. It uploads
   # the pictures and no build, a build being a distribution.
   mobile-android:
     needs: changes
-    if: contains(needs.changes.outputs.ci, 'garam-mobile')
+    if: needs.changes.outputs.full == 'true' && contains(needs.changes.outputs.ci, 'garam-mobile')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -201,7 +212,7 @@ jobs:
   # data in an iPhone simulator.
   mobile-ios:
     needs: changes
-    if: contains(needs.changes.outputs.ci, 'garam-mobile')
+    if: needs.changes.outputs.full == 'true' && contains(needs.changes.outputs.ci, 'garam-mobile')
     runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -219,7 +230,8 @@ jobs:
   # The one check branch protection needs (#1661). It fails when a job
   # above failed or was cancelled, and when one was skipped although
   # `changes` selected it; a job is skipped rightly only when its list
-  # is empty, or `package` answered false. alls-green reads every job's
+  # is empty, the change waits for `dev` for it, or `package` answered
+  # false. alls-green reads every job's
   # result from `needs`.
   #
   # A cancelled run ends it as cancelled, which is not a pass. always()
@@ -233,5 +245,5 @@ jobs:
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ !contains(needs.changes.outputs.ci, 'garam-mobile') && 'mobile-android,mobile-ios,' || '' }}${{ needs.changes.outputs.ci == '[]' && 'ci,' || '' }}${{ needs.changes.outputs.package == 'false' && 'packages' || '' }}
+          allowed-skips: ${{ (needs.changes.outputs.full == 'false' || !contains(needs.changes.outputs.ci, 'garam-mobile')) && 'mobile-android,mobile-ios,' || '' }}${{ needs.changes.outputs.ci == '[]' && 'ci,' || '' }}${{ (needs.changes.outputs.full == 'false' || needs.changes.outputs.package == 'false') && 'packages' || '' }}
           jobs: ${{ toJSON(needs) }}

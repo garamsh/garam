@@ -12,7 +12,14 @@
 # working tree, so a local run counts what is not committed yet.
 #
 # AFFECTED_EVERY, when set, selects every module with it as the reason:
-# a promotion into the branch releases are cut from runs them all.
+# a push to dev, a promotion into the branch releases are cut from and
+# the `full-ci` label run them all.
+#
+# A changed file that `sensitive` names does the same: it reaches a
+# login, a permission, a secret, the removal or move of data, something
+# hard to take back once shipped, an isolation boundary or the pipeline
+# itself, and such a change passes every check before it merges (ci.md
+# §What runs before and after a merge).
 # AFFECTED_OUTPUT, when set, names a file the selection is appended to
 # as a `ci=` line, a JSON list of the jobs that run the selected modules'
 # gates, each the modules of one job apart by a space, and a `package=`
@@ -22,6 +29,9 @@
 # A module AFFECTED_OWN_JOB names has a job of its own, and the others
 # share one: setting a runner up takes longer than most of their gates,
 # and each job waits for a runner of its own.
+#
+# `full` is true for either, and ci.yml and bot-ci.yml then run their
+# slow jobs on the pull request too.
 #
 # `package` says whether the package jobs have to run (ADR-0392). They
 # run unless every changed file is one known to reach no package:
@@ -137,6 +147,34 @@ reaches_no_package() {
 	return 1
 }
 
+# The paths whose change runs the whole set, matched on the lowercased
+# path, `*` crossing folders. A doubtful path is in. Documents, tests
+# and test data are out: they change nothing that ships, and the ones
+# changed run as the fast checks of their part.
+sensitive() {
+	lower=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+	case $lower in
+	*.md | docs/* | */docs/*) return 1 ;;
+	*_test.go | *-test.sh | *.test.* | testdata/* | */testdata/*) return 1 ;;
+	# The pipeline, the releases and what runs them.
+	.github/* | tooling/* | makefile | */makefile | *.mk | go.work) return 0 ;;
+	# Shipped shapes: the APIs, the specifications and stored formats.
+	api/* | bot/api/* | specs/* | *.proto | *.sql | *schema* | */crd/*) return 0 ;;
+	# Installing and updating the apps.
+	packaging/* | */packaging/* | garam-launch/* | lib/versions/* | *updat*) return 0 ;;
+	# Data removed or moved.
+	*migrat* | *store* | *trash* | *delete* | *remove* | *purge*) return 0 ;;
+	# Logins, permissions, secrets and sealing.
+	*auth* | *login* | *logout* | *signin* | *signature* | *session* | *account* | *identity*) return 0 ;;
+	*token* | *secret* | *credential* | *keyring* | *key* | *crypt* | *seal* | *cert* | *redact*) return 0 ;;
+	*permission* | *access* | *approv* | *grant* | *policy* | *rbac*) return 0 ;;
+	# Isolation.
+	*sandbox* | *isolat* | *egress* | *sluice* | *apparmor* | *capab* | *dockerfile*) return 0 ;;
+	*workspace* | *hostnet* | *harnessproxy* | *adapter* | bot/operator/*) return 0 ;;
+	esac
+	return 1
+}
+
 # selected holds "module<TAB>reason" lines, in the order chosen.
 selected=''
 package=''
@@ -145,17 +183,15 @@ is_selected() { printf '%s\n' "$selected" | cut -f1 | grep -qxF "$1"; }
 select_module() { is_selected "$1" || selected="$selected$1$tab$2
 "; }
 
-if test -n "${AFFECTED_EVERY:-}"; then
-	for m in $modules; do select_module "$m" "$AFFECTED_EVERY"; done
-	echo "affected: every module — $AFFECTED_EVERY"
-	package=$AFFECTED_EVERY
-else
+full=${AFFECTED_EVERY:-}
+if test -z "$full"; then
 	mergebase="$(git merge-base "$base" HEAD)" || fail "git found no merge base of $base and HEAD"
 	files="$(git diff --name-only --no-renames "$mergebase" --)"
 	nfiles="$(printf '%s' "$files" | grep -c '' || true)"
 	echo "affected: $nfiles files changed since $base (merge base $(printf '%.12s' "$mergebase")), read by git diff against the working tree"
 	outside=''
 	for f in $files; do
+		if test -z "$full" && sensitive "$f"; then full="sensitive path ($f)"; fi
 		if test -z "$package" && ! reaches_no_package "$f"; then package="changed ($f)"; fi
 		if root_file "$f"; then
 			for m in $modules; do select_module "$m" "root file $f"; done
@@ -213,6 +249,13 @@ else
 	done
 fi
 
+# The whole set: a module already chosen keeps its own reason.
+if test -n "$full"; then
+	for m in $modules; do select_module "$m" "$full"; done
+	echo "affected: the whole set — $full"
+	package=${package:-$full}
+fi
+
 n="$(printf '%s' "$selected" | grep -c '' || true)"
 echo "affected: $n of $count modules"
 ci='' shared=''
@@ -228,6 +271,8 @@ for m in $modules; do
 done
 test -z "$shared" || ci="$ci,\"${shared# }\""
 
+whole=false
+test -z "$full" || whole=true
 packaged=false
 if test -n "$package"; then
 	packaged=true
@@ -237,6 +282,6 @@ else
 fi
 
 if test -n "${AFFECTED_OUTPUT:-}"; then
-	printf 'ci=[%s]\npackage=%s\n' "${ci#,}" "$packaged" >> "$AFFECTED_OUTPUT"
+	printf 'ci=[%s]\npackage=%s\nfull=%s\n' "${ci#,}" "$packaged" "$whole" >> "$AFFECTED_OUTPUT"
 	echo "affected: ci=[${ci#,}] written to $AFFECTED_OUTPUT"
 fi

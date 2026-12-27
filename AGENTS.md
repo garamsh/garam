@@ -71,9 +71,9 @@ are that, and each is read off an artifact rather than judged:
   run's annotation names the account rather than the diff. Both halves
   are read off the run.
 - **No workflow watches the base.** Every workflow that runs on
-  `pull_request` — `ci.yml`, `bot-ci.yml` and
-  `operator-connector-e2e.yml` — carries a `branches:` list
-  (`[main, dev, "goal/**"]` in each), which selects a pull request by
+  `pull_request` to check a change — `ci.yml` and `bot-ci.yml` —
+  carries a `branches:` list
+  (`[main, dev, "goal/**"]` in both), which selects a pull request by
   the branch it targets, so a pull request into any other branch starts
   nothing. The filter is read off those files and the base off the pull
   request.
@@ -98,18 +98,14 @@ ends by itself, the first the moment a run is dispatched and the second
 the moment a `branches:` line names the base, and (iv) is owed again by
 every pull request merged under it rather than settled once.
 
-**In the development stage a goal's pull requests may defer the
-heavier checks.** The owner set this for the stage before the first
-`0.1.0-rc` (`garamsh/discussions#6`, comment 19780300). Lint and format
-are never deferred. The tests a change carries are written with it, and
-tests, build and end-to-end runs it does not run locally are marked
-`deferred to final check` in the pull request. The final check runs the
-whole set once, on the tree it covers, at a release or at a landing on
-`dev`, the default branch; each failure is traced to the pull request
-that caused it. A release, a change applied to a running environment and
-a change to a security boundary (authentication, cryptography or
-isolation) are verified on every pull request, with no exception. The
-stage ends when the first `0.1.0-rc` is cut.
+**A pull request passes the fast checks over what it reaches, and `dev`
+runs the whole set.** The slow checks, which run after the merge, are
+`packages`, `engines-privileged` and the operator's and the connector's
+kind suites; `tooling/ci/affected.sh` names the paths whose change runs
+them before the merge too, and the `full-ci` label does so by hand
+(`docs/convention/ci.md` §What runs before and after a merge). The PM
+watches the runs on `dev`; a failure there is fixed or reverted before
+new work on the part it broke.
 
 **A rule you could follow and do not is debt; a rule you cannot follow
 is a gap in the rule.** Which of the two a case is gets measured and not

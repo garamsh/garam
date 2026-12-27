@@ -107,7 +107,8 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 	// ends at the chain's depth.
 	return w, s.repository.AddWait(ctx, WakeEvent{
 		Bot: bot, Sender: bot, Ref: w.ID, Due: w.At, Watch: watched.Data, About: watched.About,
-		Origin: Origin{Chain: running.Message.Chain, Depth: running.Message.Depth + 1},
+		// The turn's marks go on to the wake it asked for (decision 13).
+		Origin: Origin{Chain: running.Message.Chain, Depth: running.Message.Depth + 1, Marks: running.Sends()},
 	})
 }
 

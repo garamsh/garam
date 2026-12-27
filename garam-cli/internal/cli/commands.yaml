@@ -177,6 +177,9 @@ pending:
   - deactivateIamPolicy
   - renameIamPolicy
   - testPermissions
+  - setMyPhoto
+  - deleteMyPhoto
+  - getPhoto
   - listProviders
   - listMySessions
   - listMySignIns

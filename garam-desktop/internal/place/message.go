@@ -31,6 +31,10 @@ const suggestSince = "0.40.0"
 // conversation (MSG-16, VER-3).
 const converseSince = "0.46.0"
 
+// sandboxOnlySince is the release that keeps a message to a sandbox
+// (MSG-17, VER-3).
+const sandboxOnlySince = "0.53.0"
+
 // maxBusyWaits is how many times a message is given again after the
 // daemon answered 503 or 429, and maxBusyWait the longest wait between
 // two (T-9). The daemon answers so when it is reading other large
@@ -73,7 +77,9 @@ func newMessage(content string) ([]byte, error) {
 // files, so one is given a message with files not at all:
 // ErrUnsupported. No error names a file's bytes. A daemon before 0.40.0
 // is not asked for a suggestion (MSG-14), and one before 0.46.0 is given
-// the message as a conversation of its own (MSG-16).
+// the message as a conversation of its own (MSG-16). One before 0.53.0 is
+// given a message for a sandbox alone not at all, as it would run it
+// without one (MSG-17): ErrUnsupported.
 func (c *Client) GiveMessage(ctx context.Context, bot, id string, given v1alpha1.NewMessage) error {
 	given.Environment = nil
 	if len(given.Files) > 0 {
@@ -81,6 +87,11 @@ func (c *Client) GiveMessage(ctx context.Context, bot, id string, given v1alpha1
 			return fmt.Errorf("%w: %w", ErrInvalid, err)
 		}
 		if err := c.CarriesFiles(ctx); err != nil {
+			return err
+		}
+	}
+	if given.SandboxOnly {
+		if err := c.requires(ctx, sandboxOnlySince); err != nil {
 			return err
 		}
 	}

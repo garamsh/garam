@@ -3,6 +3,7 @@ package bottool
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -22,20 +23,70 @@ import (
 // A list or a search of what is on this PC does not give a marked item:
 // it answers its ID with what was written withheld, and marks nothing.
 // Reading the one item gives it, and marks.
+//
+// What began on another of the owner's devices is not outside: a list
+// gives it too, and marks the turn. A bot that those devices may not know
+// of is given none of it.
 
 // hidden stands where a list withholds a marked item's words.
 const hidden = "[Hidden: it came from outside. Open it by its ID to read it; " +
 	"in a turn garam started, ask your owner about it.]"
+
+// hiddenAway stands there where the item began on another of the owner's
+// devices and the bot is one that those may not know of (ADR-0457
+// decision 22).
+const hiddenAway = "[Hidden: it began on another of your owner's devices, which reaches you with nothing. " +
+	"Ask your owner about it.]"
+
+// errAway is a read of such an item.
+var errAway = errorx.New(errorx.KindPermissionDenied,
+	"hidden: it began on another of your owner's devices, which reaches you with nothing. Ask your owner about it.")
 
 // errWithheld is a read that a turn garam started is not answered
 // (ADR-0450 decision 14).
 var errWithheld = errorx.New(errorx.KindPermissionDenied,
 	"hidden: it came from outside, and a turn that garam started is not given it. Ask your owner about it.")
 
-// withheld says whether a list withholds what item says.
-func (s *service) withheld(ctx context.Context, item string) (bool, error) {
+// withheld answers what a list of c's says in place of item's words,
+// empty where it gives them.
+func (s *service) withheld(ctx context.Context, c Call, item string) (string, error) {
 	marks, err := s.messages.ItemsMarked(ctx, []string{item})
-	return marks.Outside(), err
+	if err != nil {
+		return "", err
+	}
+	return s.stands(ctx, c, marks)
+}
+
+// stands is withheld of words that bear marks. Those that began away and
+// are given mark the turn.
+func (s *service) stands(ctx context.Context, c Call, marks message.Marks) (string, error) {
+	if marks.Outside() {
+		return hidden, nil
+	}
+	if !marks.Away() {
+		return "", nil
+	}
+	if err := s.mayTake(ctx, c, marks); errors.Is(err, errAway) {
+		return hiddenAway, nil
+	} else if err != nil {
+		return "", err
+	}
+	return "", s.mark(ctx, c, marks&message.MarkAway)
+}
+
+// mayTake is errAway where words that bear marks may not reach c's bot.
+func (s *service) mayTake(ctx context.Context, c Call, marks message.Marks) error {
+	if !marks.Away() || s.keptHere == nil {
+		return nil
+	}
+	kept, err := s.keptHere(ctx, c.Bot)
+	if err != nil {
+		return err
+	}
+	if kept {
+		return errAway
+	}
+	return nil
 }
 
 // keyed answers the ID to make a new item under, one newID made and
@@ -59,6 +110,11 @@ func (s *service) took(ctx context.Context, c Call, outside bool, items ...strin
 	if err != nil {
 		return err
 	}
+	return s.tookMarked(ctx, c, marks)
+}
+
+// tookMarked is took of what bears marks.
+func (s *service) tookMarked(ctx context.Context, c Call, marks message.Marks) error {
 	if marks.Outside() {
 		woken, err := s.messages.Woken(ctx, c.Bot, c.Task)
 		if err != nil {
@@ -68,13 +124,21 @@ func (s *service) took(ctx context.Context, c Call, outside bool, items ...strin
 			return errWithheld
 		}
 	}
-	return s.mark(ctx, c, marks)
+	return s.gave(ctx, c, marks)
 }
 
 // echoed is took for what a write of c's was answered with.
 func (s *service) echoed(ctx context.Context, c Call, outside bool, items ...string) error {
 	marks, err := s.marksOf(ctx, outside, items)
 	if err != nil {
+		return err
+	}
+	return s.gave(ctx, c, marks)
+}
+
+// gave gives c's turn the marks of what it is answered with.
+func (s *service) gave(ctx context.Context, c Call, marks message.Marks) error {
+	if err := s.mayTake(ctx, c, marks); err != nil {
 		return err
 	}
 	return s.mark(ctx, c, marks)
@@ -98,9 +162,17 @@ func (s *service) mark(ctx context.Context, c Call, marks message.Marks) error {
 	return nil
 }
 
-// left gives items, which c's turn writes, the turn's marks.
+// left gives items, which c's turn writes, the turn's marks. A bot that
+// may not be given one of them does not write it.
 func (s *service) left(ctx context.Context, c Call, items ...string) error {
-	marks, err := s.messages.TurnMarked(ctx, c.Bot, c.Task)
+	marks, err := s.messages.ItemsMarked(ctx, items)
+	if err != nil {
+		return err
+	}
+	if err := s.mayTake(ctx, c, marks); err != nil {
+		return err
+	}
+	marks, err = s.messages.TurnMarked(ctx, c.Bot, c.Task)
 	if err != nil || marks == 0 {
 		return err
 	}
@@ -215,12 +287,12 @@ func (t markedTasks) List(ctx context.Context, done bool) (tasktool.List, error)
 		return l, t.service.took(ctx, t.call, true)
 	}
 	for i, one := range l.Tasks {
-		withheld, err := t.service.withheld(ctx, one.ID)
+		instead, err := t.service.withheld(ctx, t.call, one.ID)
 		if err != nil {
 			return tasktool.List{}, err
 		}
-		if withheld {
-			l.Tasks[i].Title, l.Tasks[i].Last.Note = hidden, ""
+		if instead != "" {
+			l.Tasks[i].Title, l.Tasks[i].Last.Note = instead, ""
 		}
 	}
 	return l, nil

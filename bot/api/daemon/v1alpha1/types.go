@@ -439,6 +439,8 @@ type NewMessage struct {
 	// Earlier is what was said in the conversation before, which the harness is given where the
 	// conversation begins with this message (MSG-16). Since 0.46.0.
 	Earlier string `json:"earlier,omitempty"`
+	// SandboxOnly has the message's task run in no workspace without a sandbox (MSG-17). Since 0.53.0.
+	SandboxOnly bool `json:"sandboxOnly,omitempty"`
 }
 
 // MessageFile is one file a message carries (MSG-10). Data is base64 in JSON.

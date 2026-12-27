@@ -16,6 +16,9 @@ type Given struct {
 	// Earlier is what was said in Conversation before, which the bot is
 	// given only where its engine begins it anew.
 	Earlier string
+	// SandboxOnly has the task run in no workspace without a sandbox,
+	// also after the daemon started anew.
+	SandboxOnly bool
 }
 
 // Bots is the bots' tasks at the daemon.
@@ -29,8 +32,8 @@ type Bots interface {
 	// conversation, or answers ErrUnreachable.
 	Converses(ctx context.Context) (bool, error)
 	// Give gives bot the task id. It answers ErrGiven for an id given
-	// before, ErrGone for a bot the daemon does not hold, ErrRefused or
-	// ErrUnreachable.
+	// before, ErrGone for a bot the daemon does not hold, ErrNoSandboxOnly,
+	// ErrRefused or ErrUnreachable.
 	Give(ctx context.Context, bot, id string, given Given) error
 	// Read answers how the task id stands, or ErrGone or ErrUnreachable.
 	Read(ctx context.Context, bot, id string) (Result, error)

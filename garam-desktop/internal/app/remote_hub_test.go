@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"testing"
 	"time"
 
@@ -134,6 +135,9 @@ func TestRemoteHub_WritesTheOwnersOwnWordsOnce(t *testing.T) {
 
 	// The owner's stop switch holds what starts by itself alone.
 	require.NoError(t, h.messages.SetStopSwitch(t.Context(), true))
+	drawn, err := h.messages.Turn(t.Context(), "ANSWER")
+	require.NoError(t, err)
+	assert.Equal(t, message.MarkAway, drawn.Marks)
 	assert.NoError(t, h.Write(t.Context(), remote.Words{Message: "LATER", Bot: "mira", Text: "still"}))
 	assert.Error(t, h.Write(t.Context(), remote.Words{Message: "X", Bot: "nobody", Text: "x"}))
 }
@@ -247,43 +251,44 @@ func TestRemoteHub_ToldOfTheWorkOfTheOwnersChatAlone(t *testing.T) {
 	}
 }
 
-type begunAway struct {
-	remote.Service
-	chain string
-	err   error
-}
-
-func (b begunAway) BegunAway(_ context.Context, message string) (bool, error) {
-	return message == b.chain, b.err
-}
-
-// What began on another device reaches no bot those may not know of,
-// through another bot either, and what began at the PC does.
-func TestBegunAwayHeld_IsOfTheBotsShownNow(t *testing.T) {
+// Words from another device are marked, and a bot the devices are not shown
+// is one that nothing marked so reaches.
+func TestKeptHere_IsOfTheBotsNotShown(t *testing.T) {
 	h := newRemoteHub(t)
-	h.registered.all = []registeredbot.Registration{{Bot: "noah", State: registeredbot.StateActive}}
-	devices := begunAway{chain: "AWAY"}
-	held := app.BegunAwayHeld(devices, h.RemoteHub)
-	for _, one := range []struct {
-		chain, bot string
-		want       bool
-	}{{"AWAY", "noah", true}, {"AWAY", "mira", false}, {"HERE", "noah", false}, {"AWAY", "gone", true}} {
-		is, err := held(t.Context(), one.chain, one.bot)
+	standing := map[string]permission.Standing{"mira": permission.StandingNone, "noah": permission.StandingNone}
+	kept := app.KeptHere(func(_ context.Context, bot string) (permission.Standing, string, error) {
+		return standing[bot], "", nil
+	}, h.daemon)
+	agree := func(want map[string]bool) {
+		t.Helper()
+		shown, err := h.Shown(t.Context())
 		require.NoError(t, err)
-		assert.Equal(t, one.want, is, "%v", one)
+		for bot, is := range want {
+			got, err := kept(t.Context(), bot)
+			require.NoError(t, err)
+			assert.Equal(t, is, got, bot)
+			assert.Equal(t, is, !slices.ContainsFunc(shown.Bots, func(b remote.Bot) bool { return b.ID == bot }), "%s is shown", bot)
+		}
 	}
+	agree(map[string]bool{"mira": false, "noah": false})
+	h.registered.all = []registeredbot.Registration{{Bot: "noah", State: registeredbot.StateActive}}
+	standing["noah"] = permission.StandingActive
+	agree(map[string]bool{"mira": false, "noah": true})
+	h.registered.all[0].State, standing["noah"] = registeredbot.StateEnded, permission.StandingLeft
+	agree(map[string]bool{"mira": false, "noah": false})
 	h.daemon.DeveloperMode = true
-	is, err := held(t.Context(), "AWAY", "mira")
-	require.NoError(t, err)
-	assert.True(t, is)
-	h.daemon.err = errorx.New(errorx.KindUnavailable, "away")
-	_, err = held(t.Context(), "AWAY", "mira")
+	agree(map[string]bool{"mira": true, "noah": true})
+
+	h.daemon.DeveloperMode, h.daemon.DeveloperModeKnown = false, false
+	_, err := kept(t.Context(), "mira")
 	require.Error(t, err)
-	_, err = held(t.Context(), "HERE", "mira")
-	require.NoError(t, err, "what began here asks nothing")
-	devices.err = errorx.New(errorx.KindUnavailable, "away")
-	_, err = app.BegunAwayHeld(devices, h.RemoteHub)(t.Context(), "HERE", "mira")
+	h.daemon.DeveloperModeKnown, h.daemon.err = true, errorx.New(errorx.KindUnavailable, "away")
+	_, err = kept(t.Context(), "mira")
 	require.Error(t, err)
+	_, err = app.KeptHere(func(context.Context, string) (permission.Standing, string, error) {
+		return permission.StandingNone, "", nil
+	}, nil)(t.Context(), "mira")
+	require.Error(t, err, "a PC with no daemon")
 }
 
 func TestRemoteHub_KnowsWhichChainsGoOn(t *testing.T) {

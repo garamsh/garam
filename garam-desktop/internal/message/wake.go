@@ -380,11 +380,13 @@ func (s *service) happened(ctx context.Context, e WakeEvent) (Message, bool, err
 // the owner, in the deepest chain among them (decisions 6 and 18).
 func (s *service) announce(ctx context.Context, bot string, named []announced) error {
 	deepest := named[0].message
+	var marks Marks
 	var senders []string
 	var ids []int64
 	var ended []string
 	tasks := 0
 	for _, a := range named {
+		marks |= a.message.Marks
 		ids = append(ids, a.event.ID)
 		switch {
 		case !a.event.Due.IsZero():
@@ -410,7 +412,7 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	messages := len(named) - tasks - len(ended)
 	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(messages, tasks, names, ended), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
-	m.ByItself, m.Wake = true, true
+	m.ByItself, m.Wake, m.Marks = true, true, marks
 	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(ended), Names: names}
 	// The hour's limit counts the senders a wake names, and a wake of
 	// waits alone names the bot.

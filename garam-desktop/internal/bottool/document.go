@@ -309,12 +309,12 @@ func (s *service) listDocuments(ctx context.Context, c Call) (any, error) {
 			return nil, err
 		}
 		one := listedOf(d, access)
-		withheld, err := s.withheld(ctx, d.ID)
+		instead, err := s.withheld(ctx, c, d.ID)
 		if err != nil {
 			return nil, err
 		}
-		if withheld {
-			one.Title, one.Description = hidden, ""
+		if instead != "" {
+			one.Title, one.Description = instead, ""
 		}
 		documents = append(documents, one)
 	}

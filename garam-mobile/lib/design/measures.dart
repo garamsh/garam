@@ -123,7 +123,7 @@ abstract final class ConversationMeasures {
   /// How near the end still counts as reading the end.
   static const double followWithin = 40;
   static const text = TextSpec(size: 16, height: 1.55);
-  static const time = TextSpec(size: 13.5, height: 1.55);
+  static const time = TextSpec(size: 13.5, height: 1.55, tabular: true);
   static const status = TextSpec(size: 13.5, height: 1.55);
   static const code = TextSpec(size: 13.5);
 }

@@ -9,7 +9,7 @@ import 'package:garam_mobile/chat/reply.dart';
 import 'package:garam_mobile/host/host_port.dart';
 
 import '../demo/fake_host.dart';
-import 'app_under_test.dart';
+import 'pumped_app.dart';
 import 'scripted_host.dart';
 
 Future<void> _open(WidgetTester tester, HostPort host) async {

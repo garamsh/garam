@@ -516,6 +516,34 @@ test("says when the wait for a code ended, and reads nothing before", async () =
   expect(screen.getByRole("button", { name: "Cancel" })).toBeDefined();
 });
 
+test("does not say again that a sign-in expired once the page was left", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const one = core([account({ state: "expired" })], {
+    startAccountLogin: async () =>
+      session("waitingForCode", {
+        url: "u",
+        takesCode: true,
+        expiresAt: new Date(Date.now() + 1_000).toISOString(),
+      }),
+    accountLogin: async () => session("expired"),
+  });
+  const page = (key: string) => (
+    <AccountsProvider core={one}>
+      <AiAccounts key={key} core={one} />
+    </AccountsProvider>
+  );
+  const { rerender } = render(page("first"));
+  await act(async () => {});
+  await click("Sign in");
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect(screen.getByRole("alert").textContent).toContain("in time");
+
+  rerender(page("again"));
+  await act(async () => {});
+
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("disconnects after a confirmation, and never the engine's own login", async () => {
   const removeAccount = vi.fn(async () => read([account()]));
   await show(core([account(), second], { removeAccount }));

@@ -438,7 +438,8 @@ export interface Target {
 }
 
 /**
- * Trial is a text that is not in use, asked one question.
+ * Trial is a text that is not in use, asked what some actions on one
+ * resource come to.
  */
 export interface Trial {
     "kind": string;
@@ -450,7 +451,7 @@ export interface Trial {
      */
     "policy": string;
     "subject": Entity;
-    "action": string;
+    "actions": string[] | null;
     "resource": Entity;
     "context": { [_ in string]?: string } | null;
 }
@@ -461,6 +462,18 @@ export interface Trial {
 export interface Tried {
     "status": string;
     "problems": Problem[] | null;
+
+    /**
+     * Results are one for each action asked, in that order.
+     */
+    "results": TriedAction[] | null;
+}
+
+/**
+ * TriedAction is what one action of a trial is answered.
+ */
+export interface TriedAction {
+    "action": string;
 
     /**
      * Needs are the context keys the question left out.
@@ -474,4 +487,19 @@ export interface Tried {
      * decides something else.
      */
     "forOwner": Decisions | null;
+
+    /**
+     * Rules are those Now rests on, none for a denial no rule made, and
+     * null where the person may not be told them.
+     */
+    "rules": TriedRule[] | null;
+}
+
+/**
+ * TriedRule is a rule a decision rests on, without a name where it is one
+ * of the system's.
+ */
+export interface TriedRule {
+    "id": string;
+    "name": string;
 }

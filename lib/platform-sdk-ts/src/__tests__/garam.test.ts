@@ -151,6 +151,30 @@ describe("garamFetch", () => {
     expect(dropped).toHaveProperty("reason.line", undefined);
   });
 
+  it("carries how the accounts with the address are signed in to", async () => {
+    const refused = async (accounts: unknown) => {
+      server.use(
+        http.get(`${API_URL}/v1/me`, () =>
+          problem(409, "conflict", "the address has an account", {
+            reason: "account_elsewhere",
+            accounts,
+          }),
+        ),
+      );
+      return garamFetch("/me", User).catch((error: unknown) => error);
+    };
+
+    expect(await refused(["google", "added later"])).toMatchObject({
+      reason: {
+        code: "account_elsewhere",
+        accounts: ["google", "added later"],
+      },
+    });
+    const dropped = await refused("google");
+    expect(dropped).toHaveProperty("reason.code", "account_elsewhere");
+    expect(dropped).toHaveProperty("reason.accounts", undefined);
+  });
+
   it("keeps the status of an answer that carries no error body", async () => {
     server.use(
       http.get(`${API_URL}/v1/me`, () =>

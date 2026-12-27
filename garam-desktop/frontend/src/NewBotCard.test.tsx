@@ -135,7 +135,8 @@ test("names the command of an engine the app does not sign in", async () => {
       engines: async () =>
         catalog
           .filter((each) => each.id === "antigravity")
-          .map((each) => ({ ...each, installed: true })),
+          // As it is once the catalog names its hosts.
+          .map((each) => ({ ...each, installed: true, hosts: ["a.example"] })),
     }),
   );
   expect(await screen.findByText(/run “agy”/)).toBeDefined();
@@ -340,4 +341,29 @@ test("keeps what was written while another screen is shown, until cancelled", as
   expect(
     ((await screen.findByLabelText("Name")) as HTMLInputElement).value,
   ).toBe("");
+});
+
+test("lists an installed engine with no host and offers no bot on it", async () => {
+  const createBot = vi.fn<Core["createBot"]>(async () => ({}) as never);
+  codexCard(
+    stubCore({
+      createBot,
+      // pi first, so that it would be the default were it offered.
+      engines: async () =>
+        catalog
+          .filter((each) => each.id === "pi" || each.id === "claude-code")
+          .reverse()
+          .map((each) => ({ ...each, installed: true })),
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /More/ }));
+
+  const choice = await screen.findByRole<HTMLSelectElement>("combobox", {
+    name: "Engine",
+  });
+  expect(choice.value).toBe("claude-code");
+  const pi = screen.getByRole<HTMLOptionElement>("option", {
+    name: "pi (not ready yet)",
+  });
+  expect(pi.disabled).toBe(true);
 });

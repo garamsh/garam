@@ -372,7 +372,7 @@ func main() {
 		},
 	}
 	if devices.runs != nil {
-		options.Services = append(options.Services, parts.of(devices.runs))
+		options.Services = append(options.Services, parts.of(devices.runs), *devices.screen)
 	}
 	// An upload nothing has been sent to for a day goes.
 	go func() {

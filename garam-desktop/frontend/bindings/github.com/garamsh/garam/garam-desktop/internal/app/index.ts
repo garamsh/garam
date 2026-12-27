@@ -38,6 +38,7 @@ import * as ParticipantService from "./participantservice.js";
 import * as PersonalBotService from "./personalbotservice.js";
 import * as PlaceService from "./placeservice.js";
 import * as RegisteredBotService from "./registeredbotservice.js";
+import * as RemoteScreenService from "./remotescreenservice.js";
 import * as ScreenService from "./screenservice.js";
 import * as SeatAdminService from "./seatadminservice.js";
 import * as SeatMemoryService from "./seatmemoryservice.js";
@@ -88,6 +89,7 @@ export {
     PersonalBotService,
     PlaceService,
     RegisteredBotService,
+    RemoteScreenService,
     ScreenService,
     SeatAdminService,
     SeatMemoryService,
@@ -157,6 +159,10 @@ export type {
     PublicSkill,
     PublicSkills,
     ReferredSkill,
+    RemoteApproval,
+    RemoteDevice,
+    RemoteOther,
+    RemoteStatus,
     ScreenActivity,
     SeatLink,
     SecretAnswer,

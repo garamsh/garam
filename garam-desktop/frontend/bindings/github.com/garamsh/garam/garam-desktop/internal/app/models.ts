@@ -1091,6 +1091,109 @@ export interface ReferredSkill {
 }
 
 /**
+ * RemoteApproval is how the approval under way or ended last stands.
+ */
+export interface RemoteApproval {
+    /**
+     * Side is "listed" or "new", Way "qr" or "numbers", and Step one of
+     * "other", "number", "confirm", "list", "done" and "ended".
+     */
+    "Side": string;
+    "Way": string;
+    "Step": string;
+
+    /**
+     * QR are the rows of the code to show, a "1" for a dark module.
+     */
+    "QR": string[] | null;
+
+    /**
+     * Number is the number to show, "" for none.
+     */
+    "Number": string;
+    "Other": RemoteOther | null;
+
+    /**
+     * Reason is why it ended: "number", "tries", "late" or "other".
+     */
+    "Reason": string;
+
+    /**
+     * Ends is when it is over, in Unix milliseconds.
+     */
+    "Ends": number;
+}
+
+/**
+ * RemoteDevice is one device of the list.
+ */
+export interface RemoteDevice {
+    "ID": string;
+    "Name": string;
+
+    /**
+     * Kind is "pc", "phone" or "browser".
+     */
+    "Kind": string;
+
+    /**
+     * Self is this PC.
+     */
+    "Self": boolean;
+
+    /**
+     * Added is when it was added, in Unix milliseconds, and By the name
+     * of the device that approved it, "" for the one that began the list.
+     */
+    "Added": number;
+    "By": string;
+}
+
+/**
+ * RemoteOther is the other device of an approval.
+ */
+export interface RemoteOther {
+    "Name": string;
+    "Kind": string;
+}
+
+/**
+ * RemoteStatus is how remote use stands.
+ */
+export interface RemoteStatus {
+    "On": boolean;
+
+    /**
+     * Stopped is why it stands still until the person goes on, "" where
+     * it does not.
+     */
+    "Stopped": string;
+
+    /**
+     * Listed says that this PC is in a list of devices.
+     */
+    "Listed": boolean;
+
+    /**
+     * Web says that this PC serves the browsers of the list.
+     */
+    "Web": boolean;
+
+    /**
+     * Name is what the other devices call this PC.
+     */
+    "Name": string;
+    "Devices": RemoteDevice[] | null;
+
+    /**
+     * Problem is the code of why it is not connected, "" where it is or
+     * where remote use is off.
+     */
+    "Problem": string;
+    "ClockWrong": boolean;
+}
+
+/**
  * ScreenActivity is a screen target the owner must be shown at all
  * times, wherever the app is: one a bot is operating, one the owner
  * holds, or one a watch is open on (garam ADR 0366).

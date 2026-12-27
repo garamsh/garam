@@ -82,6 +82,7 @@ import { SECTION_WORDS } from "@garam/design/settings/sections";
 import {
   Settings,
   settingsScreens,
+  useRemoteBuilt,
   type SettingsSection,
 } from "./settings/Settings";
 import { ScreenIndicator } from "./bots/ScreenIndicator";
@@ -152,6 +153,7 @@ function Toasts({ children }: { children: ReactNode }) {
 
 function Screens({ core }: { core: Core }) {
   const t = useT();
+  const remote = useRemoteBuilt(core);
   const format = useFormat();
   const due = useDue();
   const botNames = useNames(core);
@@ -638,16 +640,19 @@ function Screens({ core }: { core: Core }) {
         setMember({ id: one.id });
       },
     })),
-    ...settingsScreens(org, role?.org === orgId ? role : undefined).map(
-      (to): Command => ({
-        key: `settings:${to}`,
-        label: t(SECTION_WORDS[to]),
-        group: "settings",
-        icon: <SettingsIcon />,
-        where: t("shell.settings"),
-        run: () => enter(screenOf("settings"), { drill: true, section: to }),
-      }),
-    ),
+    ...settingsScreens(
+      org,
+      role?.org === orgId ? role : undefined,
+      undefined,
+      remote,
+    ).map((to): Command => ({
+      key: `settings:${to}`,
+      label: t(SECTION_WORDS[to]),
+      group: "settings",
+      icon: <SettingsIcon />,
+      where: t("shell.settings"),
+      run: () => enter(screenOf("settings"), { drill: true, section: to }),
+    })),
     ...menus.map((menu): Command => {
       const Icon = MENU_ICONS[menu];
       return {

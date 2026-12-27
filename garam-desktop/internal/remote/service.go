@@ -34,6 +34,13 @@ type Service interface {
 	// after somebody signed out or in as another.
 	AccountChanged()
 	Status(ctx context.Context) (Status, error)
+	// Elsewhere says that the account has a list of devices that this PC
+	// is not in, for a screen to lead to Join before the person is asked
+	// for anything.
+	Elsewhere(ctx context.Context) (bool, error)
+	// Approvable says that a device of the account began an approval that
+	// Join would take up.
+	Approvable(ctx context.Context) (bool, error)
 
 	// TurnOn turns remote use on, once the person confirmed it. The first
 	// time it begins the account's list with this PC, and answers
@@ -291,6 +298,30 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 		}
 	}
 	return status, nil
+}
+
+// Elsewhere implements Service.
+func (s *service) Elsewhere(ctx context.Context) (bool, error) {
+	if err := s.known(ctx); err != nil {
+		return false, err
+	}
+	if _, err := s.load(ctx); !none(err) {
+		return false, err
+	}
+	at, err := s.relay.Standing(ctx)
+	if err != nil {
+		return false, err
+	}
+	return at.List != nil, nil
+}
+
+// Approvable implements Service.
+func (s *service) Approvable(ctx context.Context) (bool, error) {
+	_, err := s.relay.OpenApproval(ctx)
+	if errors.Is(err, ErrNoApproval) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // own says whether account is who is signed in.

@@ -10,6 +10,7 @@ import {
   MonitorIcon,
   PlugIcon,
   ShieldCheckIcon,
+  SmartphoneIcon,
   UserIcon,
 } from "lucide-react";
 
@@ -22,6 +23,8 @@ export const MINE = [
   "notifications",
   "look",
   "connectors",
+  // Only a build that has remote use offers it.
+  "devices",
   "computer",
 ] as const;
 
@@ -46,6 +49,7 @@ export const SECTION_WORDS: Record<SettingsKey, Word> = {
   notifications: "prefs.notifications",
   look: "prefs.look",
   connectors: "prefs.connectors",
+  devices: "prefs.devices",
   computer: "prefs.computer",
   general: "prefs.general",
   products: "prefs.products",
@@ -62,6 +66,7 @@ export const SECTION_ICONS: Record<SettingsKey, LucideIcon> = {
   notifications: BellIcon,
   look: ContrastIcon,
   connectors: PlugIcon,
+  devices: SmartphoneIcon,
   computer: MonitorIcon,
   general: HouseIcon,
   products: BoxIcon,

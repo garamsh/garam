@@ -104,7 +104,7 @@ BINDINGS := frontend/bindings
 ENGINE := $(shell sed -n 's|.*outfile: "\.\./\(.*\)".*|\1|p' engine/build.mjs)
 
 gen:
-	CGO_ENABLED=0 $(call WAILS3,-tags purego) generate bindings -ts -i -noevents -f '-tags purego' -d $(BINDINGS) ./cmd/garam-desktop
+	CGO_ENABLED=0 $(call WAILS3,-tags purego) generate bindings -ts -i -noevents -f '-tags purego,$(REMOTE_TAG)' -d $(BINDINGS) ./cmd/garam-desktop
 	@$(MAKE) --no-print-directory -C engine build
 
 # check-gen fails, naming what differs, when the committed bindings or

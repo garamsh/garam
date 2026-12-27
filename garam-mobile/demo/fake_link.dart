@@ -9,12 +9,14 @@ import 'fake_host.dart';
 class FakeLink implements LinkPort {
   FakeLink({
     this.pcName = '샘의 PC',
+    this.onPhone = false,
     this.reads = true,
     this.allows = true,
     this.erasesOther = false,
   });
 
   final String pcName;
+  final bool onPhone;
   final bool erasesOther;
 
   /// Whether the code is read, and whether the PC allows the phone.
@@ -50,7 +52,10 @@ class _FakeAsk implements LinkAsk {
   final FakeLink link;
 
   @override
-  String get pcName => link.pcName;
+  String get name => link.pcName;
+
+  @override
+  bool get onPhone => link.onPhone;
 
   @override
   bool get erasesOther => link.erasesOther;

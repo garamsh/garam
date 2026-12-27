@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/devices/adding.dart';
 import 'package:garam_mobile/devices/devices_port.dart'
-    show DeviceKind, ResultUnknown;
+    show AddTimedOut, DeviceKind, ResultUnknown;
 import 'package:garam_mobile/devices/kept_list.dart';
+import 'package:garam_mobile/devices/relay.dart';
 import 'package:garam_remote/garam_remote.dart';
 
 import 'device_world.dart';
@@ -35,7 +36,6 @@ void main() {
 
   for (final (kind, made) in [
     (DeviceKind.computer, Kind.pc),
-    (DeviceKind.phone, Kind.phone),
     (DeviceKind.browser, Kind.browser),
   ]) {
     test('a new ${kind.name} is added as what was chosen', () async {
@@ -64,6 +64,82 @@ void main() {
       );
     }
   }
+
+  test('a new phone that scanned this one\'s code is added', () async {
+    final show = await world.shows();
+    expect(world.openAdds, Kind.phone.name);
+    // What garam has when the new phone reads it.
+    expect(world.parts, contains('listed-offer'));
+    expect(await show.left(), approvalLasts);
+
+    await world.scan(show.code);
+    final ask = await show.scanned();
+
+    expect(ask.kind, DeviceKind.phone);
+    expect(ask.name, '새 휴대폰');
+    expect(ask.seesChats, isTrue);
+    expect(world.appended, isNull);
+    expect(await ask.allow(), isTrue);
+    expect(world.list.devices.last.kind, Kind.phone);
+  });
+
+  test('a shown code is not followed by a proof alone', () async {
+    final show = await world.shows();
+    await world.scan(show.code);
+    world.scannedProof = null;
+
+    final scanned = show.scanned();
+    var answered = false;
+    unawaited(scanned.then((_) => answered = true, onError: (_) => true));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(answered, isFalse);
+    await show.cancel();
+    await expectLater(scanned, throwsA(isA<AddRefused>()));
+  });
+
+  test('a proof that is not of the shown code is refused', () async {
+    final show = await world.shows();
+    await world.scan(show.code);
+    final proof = world.scannedProof!;
+    world.scannedProof =
+        (proof.startsWith('A') ? 'B' : 'A') + proof.substring(1);
+
+    await expectLater(show.scanned(), throwsA(Refusal.proof));
+    expect(world.appended, isNull);
+  });
+
+  test('a shown code is over after two minutes', () async {
+    final show = await world.shows();
+    await world.scan(show.code);
+    world.running += approvalLasts + const Duration(seconds: 1);
+
+    expect(await show.left(), Duration.zero);
+    await expectLater(show.scanned(), throwsA(isA<AddTimedOut>()));
+  });
+
+  test('a phone that was not allowed in time is not added', () async {
+    final show = await world.shows();
+    await world.scan(show.code);
+    final ask = await show.scanned();
+    world.running += approvalLasts;
+
+    await expectLater(ask.allow(), throwsA(isA<AddTimedOut>()));
+    expect(world.appended, isNull);
+  });
+
+  test('an offer garam does not take ends the approval', () async {
+    world.refusesParts = true;
+
+    await expectLater(world.shows(), throwsA(isA<RelayRefused>()));
+    expect(world.open, isNull);
+  });
+
+  test('a list that is not garam\'s latest shows no code', () async {
+    world.standing = Standing.forked;
+
+    await expectLater(world.shows(), throwsA(isA<AddRefused>()));
+    expect(world.open, isNull);
+  });
 
   test('a list that is not garam\'s latest begins no approval', () async {
     world.standing = Standing.forked;

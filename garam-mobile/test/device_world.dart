@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:garam_mobile/devices/adding.dart';
 import 'package:garam_mobile/devices/devices_port.dart'
-    show AddScan, DeviceKind;
+    show AddAsk, AddScan, AddShow, DeviceKind;
 import 'package:garam_mobile/devices/kept_list.dart';
 import 'package:garam_mobile/devices/phone_keys.dart';
 import 'package:garam_mobile/devices/relay.dart';
@@ -248,7 +248,9 @@ class World {
         200,
         <String, Object?>{
           'approval': open,
-          if (late-- <= 0) 'newOffer': shown!.json,
+          if (shown != null && late-- <= 0) 'newOffer': shown!.json,
+          'newOffer': ?scannedOffer,
+          'proof': ?scannedProof,
         },
       );
     }
@@ -266,6 +268,9 @@ class World {
           'nextPageToken': '',
         },
       );
+    }
+    if (method == 'PUT' && refusesParts) {
+      return (409, <String, Object?>{});
     }
     if (method == 'PUT') {
       parts[path.split('/').last] = body;
@@ -305,14 +310,19 @@ class World {
     String name = '새 PC',
     DeviceKind made = DeviceKind.computer,
   ]) async {
-    final scan = await begin(made);
-    final ask = await scan.read(
-      await show(name, null, switch (made) {
+    final AddAsk ask;
+    if (made == DeviceKind.phone) {
+      final show = await shows();
+      await scan(show.code, name);
+      ask = await show.scanned();
+    } else {
+      final scan = await begin(made);
+      final code = await show(name, null, switch (made) {
         DeviceKind.computer => Kind.pc,
-        DeviceKind.phone => Kind.phone,
-        DeviceKind.browser => Kind.browser,
-      }),
-    );
+        _ => Kind.browser,
+      });
+      ask = await scan.read(code);
+    }
     await ask.allow();
     return list.devices.last;
   }
@@ -328,5 +338,33 @@ class World {
   );
 
   Future<AddScan> begin([DeviceKind kind = DeviceKind.computer]) =>
-      adding().begin(kind: kind, scanner: (_) => const SizedBox.shrink());
+      adding().scan(kind: kind, scanner: (_) => const SizedBox.shrink());
+
+  Future<AddShow> shows() => adding().show();
+
+  /// The offer and proof of the new phone that scanned [code], as garam
+  /// then has them.
+  Object? scannedOffer;
+  var refusesParts = false;
+  String? scannedProof;
+
+  Future<void> scan(
+    String code, [
+    String name = '새 휴대폰',
+    Kind kind = Kind.phone,
+  ]) async {
+    final identity = SoftwareKey();
+    final device = await madeDevice(identity, SoftwareKey(), kind, name);
+    final scanned = AsNew(
+      account: account,
+      device: device,
+      identity: identity,
+    ).scan(code, moment());
+    final answer = await scanned.offer(
+      Signed.of((parts['listed-offer']! as Map<String, Object?>)['document']),
+      moment(),
+    );
+    scannedOffer = answer.own.json;
+    scannedProof = answer.proof.text;
+  }
 }

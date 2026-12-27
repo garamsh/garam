@@ -8,6 +8,7 @@ import 'package:garam_mobile/design/icons.dart';
 import 'package:garam_mobile/design/mix.dart';
 import 'package:garam_mobile/design/tokens.g.dart';
 import 'package:garam_mobile/devices/devices_port.dart';
+import 'package:garam_mobile/devices/qr_card.dart';
 import 'package:garam_mobile/devices/pc_words.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
@@ -347,5 +348,107 @@ void main() {
 
     near(argb(Palette.light), 0xfffaede3);
     near(argb(Palette.dark), 0xff252019);
+  });
+
+  testWidgets('a new phone scans the code shown and is then allowed', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await open(tester, devices);
+    await choose(tester, '휴대폰');
+
+    expect(devices.asked.first, endsWith(' add phone'));
+    expect(find.text('새 휴대폰으로 찍어 주세요'), findsOneWidget);
+    expect(find.byType(QrCard), findsOneWidget);
+    expect(find.text('1분 52초 남음'), findsOneWidget);
+    devices.remains = const Duration(seconds: 9);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('9초 남음'), findsOneWidget);
+
+    devices.scanShown();
+    await tester.pumpAndSettle();
+    expect(find.text('샘의 새 휴대폰을\n허용할까요?'), findsOneWidget);
+    expect(find.text('대화만 하는 휴대폰'), findsOneWidget);
+    await tester.tap(find.text('허용'));
+    await tester.pumpAndSettle();
+    expect(find.text('새 휴대폰에서도 연결을 눌러 주세요.'), findsOneWidget);
+    expect(devices.cancelled, 0);
+  });
+
+  testWidgets('cancelling a shown code allows nothing', (tester) async {
+    final devices = FakeDevices();
+    await open(tester, devices);
+    await choose(tester, '휴대폰');
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(QrCard), findsNothing);
+    expect(devices.cancelled, 1);
+    // What answers a screen that is gone moves nothing.
+    devices.scanShown();
+    await tester.pumpAndSettle();
+    expect(find.text('허용'), findsNothing);
+    expect(find.textContaining('허용하지 못했습니다'), findsNothing);
+  });
+
+  testWidgets('an answer as the shown code is left takes nothing else away', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await open(tester, devices);
+    await choose(tester, '휴대폰');
+    await tester.tap(find.text('취소'));
+    await tester.pump();
+    // As the approval's end answers while the screen still slides away.
+    devices.scanShown();
+    await tester.pumpAndSettle();
+
+    expect(find.text('기기 더하기'), findsOneWidget);
+  });
+
+  testWidgets('a code that ran out is begun again only when asked', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await open(tester, devices);
+    await choose(tester, '휴대폰');
+    devices.shown.completeError(AddTimedOut());
+    devices.shown = Completer();
+    await tester.pumpAndSettle();
+
+    expect(find.text('2분이 지나\n연결을 멈췄습니다'), findsOneWidget);
+    await tester.tap(find.text('다시 시작'));
+    await tester.pumpAndSettle();
+    expect(devices.cancelled, 1);
+    expect(find.byType(QrCard), findsOneWidget);
+    expect(
+      devices.asked.where((one) => one.endsWith(' add phone')),
+      hasLength(2),
+    );
+
+    devices.shown.completeError(AddTimedOut());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+    expect(find.text('기기 더하기'), findsOneWidget);
+    expect(
+      devices.asked.where((one) => one.endsWith(' add phone')),
+      hasLength(2),
+    );
+  });
+
+  testWidgets('a shown code that fails says where to begin again', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await open(tester, devices);
+    await choose(tester, '휴대폰');
+    devices.shown.completeError(const FormatException('not reached'));
+    await tester.pumpAndSettle();
+    tester.takeException();
+
+    expect(find.text('허용하지 못했습니다. QR을 다시 띄워 주세요.'), findsOneWidget);
+    expect(devices.cancelled, 1);
   });
 }

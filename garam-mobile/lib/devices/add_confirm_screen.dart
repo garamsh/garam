@@ -9,10 +9,10 @@ import 'link_page.dart';
 import 'page_tile.dart';
 import 'pc_words.dart';
 
-/// What allowing a new PC gives it, before this phone signs for it. It
-/// answers true once allowed, false where that failed, the [ResultUnknown]
-/// where which of the two is not read and null where the person turned
-/// back.
+/// What allowing a new device gives it, before this phone signs for it. It
+/// answers true once allowed, false where that failed, [AddTimedOut] where
+/// the time was over, the [ResultUnknown] where which of the two is not
+/// read and null where the person turned back.
 class AddConfirmScreen extends StatefulWidget {
   const AddConfirmScreen({super.key, required this.ask});
 
@@ -38,6 +38,8 @@ class _AddConfirmScreenState extends State<AddConfirmScreen> {
         if (mounted) setState(() => _busy = false);
         return;
       }
+    } on AddTimedOut catch (late) {
+      allowed = late;
     } on ResultUnknown catch (unknown) {
       allowed = unknown;
     } on Exception catch (error, stack) {

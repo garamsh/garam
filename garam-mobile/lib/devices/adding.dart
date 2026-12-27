@@ -7,7 +7,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:garam_remote/garam_remote.dart';
 
-import 'devices_port.dart' show AddAsk, AddScan, DeviceKind, ResultUnknown;
+import 'devices_port.dart';
 import 'joining.dart';
 import 'kept_list.dart';
 import 'phone_keys.dart';
@@ -84,28 +84,59 @@ class Adding {
   final Duration pause;
   final Timer Function(Duration, void Function()) timer;
 
-  /// Begins the approval, which the new device finds and shows its code
-  /// for.
-  Future<AddScan> begin({
+  /// Begins to allow a device that shows its code for this phone to scan.
+  Future<AddScan> scan({
     required DeviceKind kind,
     required Widget Function(ValueChanged<String>) scanner,
   }) async {
-    final followed = await _list();
-    final account = followed.list.account;
     final adds = switch (kind) {
-      DeviceKind.phone => Kind.phone,
       DeviceKind.computer => Kind.pc,
       DeviceKind.browser => Kind.browser,
+      DeviceKind.phone => throw ArgumentError.value(kind, 'kind'),
     };
-    final scan = AsListed(
-      list: followed.list,
-      device: followed.list.device(followed.own)!,
-      identity: await keys.identity(account),
-      adds: adds,
-    ).beginScan(await now());
+    final (:listed, :account, :list) = await _listed(adds);
+    final scan = listed.beginScan(await now());
     final began = await now();
     await relay.beginApproval(scan.approvalId.text, adds);
-    return _Scan(this, scan, began, account, followed.list.id, scanner);
+    return _Scan(this, scan, began, account, list, scanner);
+  }
+
+  /// Begins to allow a new phone, which scans the code this one shows.
+  Future<AddShow> show() async {
+    final (:listed, :account, :list) = await _listed(Kind.phone);
+    final shown = await listed.showCode(await now());
+    final began = await now();
+    final approval = shown.next.approvalId.text;
+    await relay.beginApproval(approval, Kind.phone);
+    final show = _Show(this, shown.next, began, account, list);
+    try {
+      // The new phone reads the offer as soon as it has the code.
+      await show._asked(
+        () =>
+            relay.give(approval, 'listed-offer', {'document': shown.own.json}),
+      );
+    } on Exception {
+      await show.cancel();
+      rethrow;
+    }
+    return show;
+  }
+
+  Future<({AsListed listed, String account, Hash list})> _listed(
+    Kind adds,
+  ) async {
+    final followed = await _list();
+    final account = followed.list.account;
+    return (
+      listed: AsListed(
+        list: followed.list,
+        device: followed.list.device(followed.own)!,
+        identity: await keys.identity(account),
+        adds: adds,
+      ),
+      account: account,
+      list: followed.list.id,
+    );
   }
 
   /// Only a list that agrees with garam's is added to.
@@ -118,34 +149,23 @@ class Adding {
   }
 }
 
-class _Scan implements AddScan {
-  _Scan(
-    this._adding,
-    this._scan,
-    this._began,
-    this._account,
-    this._list,
-    this._scanner,
-  );
+/// What both ways of an approval do with it.
+abstract class _Approval {
+  _Approval(this._adding, this._began, this._account, this._list);
 
   final Adding _adding;
-  final ListedScan _scan;
   final Moment _began;
   final String _account;
   final Hash _list;
-  final Widget Function(ValueChanged<String>) _scanner;
 
   final _left = Completer<void>();
 
-  String get _approval => _scan.approvalId.text;
-
-  @override
-  Widget scanner(ValueChanged<String> onCode) => _scanner(onCode);
+  String get _approval;
 
   Future<void> _inTime() async {
     final passed = (await _adding.now()).running - _began.running;
     if (_left.isCompleted) throw const AddRefused('cancelled');
-    if (passed >= approvalLasts) throw const AddRefused('ended');
+    if (passed >= approvalLasts) throw AddTimedOut();
     // Signed out since, the list is gone or another's.
     if ((await _adding.store.read())?.account != _account) {
       throw const AddRefused('list');
@@ -174,30 +194,13 @@ class _Scan implements AddScan {
     }
   }
 
-  @override
-  Future<AddAsk> read(String code) async {
-    final scanned = _scan.scan(code, await _adding.now());
-    // The PC may show its code before garam has its offer.
-    Object? shown;
-    while (shown == null) {
-      final open = await _asked(_adding.relay.approval);
-      if (open == null || open['approval'] != _approval) {
-        throw const AddRefused('ended');
-      }
-      shown = open['newOffer'];
-      if (shown == null) await _rest();
+  /// The open approval as garam has it now.
+  Future<Map<String, Object?>> _now() async {
+    final open = await _asked(_adding.relay.approval);
+    if (open == null || open['approval'] != _approval) {
+      throw const AddRefused('ended');
     }
-    final answer = await scanned.offer(Signed.of(shown), await _adding.now());
-    await _asked(
-      () => _adding.relay.give(_approval, 'listed-offer', {
-        'document': answer.own.json,
-      }),
-    );
-    await _asked(
-      () =>
-          _adding.relay.give(_approval, 'proof', {'value': answer.proof.text}),
-    );
-    return _Ask(this, answer.newcomer);
+    return open;
   }
 
   /// Signs the entry and gives it to garam. False where the person turned
@@ -232,7 +235,6 @@ class _Scan implements AddScan {
     return true;
   }
 
-  @override
   Future<void> cancel() async {
     if (_left.isCompleted) return;
     _left.complete();
@@ -244,10 +246,90 @@ class _Scan implements AddScan {
   }
 }
 
-class _Ask implements AddAsk {
-  _Ask(this._scan, this._newcomer);
+class _Scan extends _Approval implements AddScan {
+  _Scan(
+    Adding adding,
+    this._scan,
+    Moment began,
+    String account,
+    Hash list,
+    this._scanner,
+  ) : super(adding, began, account, list);
 
-  final _Scan _scan;
+  final ListedScan _scan;
+  final Widget Function(ValueChanged<String>) _scanner;
+
+  @override
+  String get _approval => _scan.approvalId.text;
+
+  @override
+  Widget scanner(ValueChanged<String> onCode) => _scanner(onCode);
+
+  @override
+  Future<AddAsk> read(String code) async {
+    final scanned = _scan.scan(code, await _adding.now());
+    // The PC may show its code before garam has its offer.
+    Object? shown;
+    while (shown == null) {
+      shown = (await _now())['newOffer'];
+      if (shown == null) await _rest();
+    }
+    final answer = await scanned.offer(Signed.of(shown), await _adding.now());
+    await _asked(
+      () => _adding.relay.give(_approval, 'listed-offer', {
+        'document': answer.own.json,
+      }),
+    );
+    await _asked(
+      () =>
+          _adding.relay.give(_approval, 'proof', {'value': answer.proof.text}),
+    );
+    return _Ask(this, answer.newcomer);
+  }
+}
+
+class _Show extends _Approval implements AddShow {
+  _Show(Adding adding, this._showing, Moment began, String account, Hash list)
+    : super(adding, began, account, list);
+
+  final ListedShowing _showing;
+
+  @override
+  String get _approval => _showing.approvalId.text;
+
+  @override
+  String get code => _showing.code;
+
+  @override
+  Future<Duration> left() async {
+    final passed = (await _adding.now()).running - _began.running;
+    return passed < approvalLasts ? approvalLasts - passed : Duration.zero;
+  }
+
+  @override
+  Future<AddAsk> scanned() async {
+    while (true) {
+      final open = await _now();
+      final offer = open['newOffer'];
+      final proof = open['proof'];
+      // Each is given by itself, so one may be there before the other.
+      if (offer != null && proof is String) {
+        final newcomer = _showing.offer(
+          Signed.of(offer),
+          Hash.read(proof),
+          await _adding.now(),
+        );
+        return _Ask(this, newcomer);
+      }
+      await _rest();
+    }
+  }
+}
+
+class _Ask implements AddAsk {
+  _Ask(this._from, this._newcomer);
+
+  final _Approval _from;
   final Newcomer _newcomer;
 
   @override
@@ -267,5 +349,5 @@ class _Ask implements AddAsk {
   bool get seesChats => _newcomer.device.role.views;
 
   @override
-  Future<bool> allow() => _scan._allow(_newcomer);
+  Future<bool> allow() => _from._allow(_newcomer);
 }

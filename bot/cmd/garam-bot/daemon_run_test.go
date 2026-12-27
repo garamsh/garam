@@ -171,6 +171,11 @@ func TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt(t *testing.T) {
 	}
 	require.NotContains(t, strings.Join(args, " "), "%")
 
+	// The unit's flags name the runners' unit: no test asks the person's own service manager of it.
+	bin := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "systemctl"), []byte("#!/bin/sh\necho 'no service manager here' >&2\nexit 1\n"), 0o700)) //nolint:gosec // it is run
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+
 	var cfg daemonConfig
 	command := daemonCommand(&cfg)
 	require.NoError(t, command.ParseFlags(args))
@@ -183,6 +188,9 @@ func TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, `"id":"default"`)
 	assert.DirExists(t, filepath.Join(root, "state", "garam-bot", "accounts"))
+	status, body = call(t, cfg)(http.MethodGet, "/place", "")
+	require.Equal(t, http.StatusOK, status, body)
+	assert.Contains(t, body, `"unlimited":"systemctl --user show`, "the place says why it limits none")
 }
 
 // inService are the settings of a unit's [Service] but for those of names.

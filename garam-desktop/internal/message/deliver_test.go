@@ -197,6 +197,9 @@ func (h *hub) start(t *testing.T) {
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),
+		message.WithMeetings(func(_ context.Context, bot string) (bool, error) {
+			return !h.unwakeable[bot], nil
+		}),
 		message.WithWaking(func(_ context.Context, bot string) (bool, error) {
 			if h.unsure {
 				return false, message.ErrUnreachable
@@ -911,54 +914,21 @@ func (h *hub) whyOf(t *testing.T, id string) [2]string {
 	return [2]string{}
 }
 
-var notRun = [2]string{string(message.TaskFailed), message.ReasonAutomationOnLogin}
-
-func TestDeliver_RunsNoAutomationsTaskOfABotThatCameToRunOnALogin(t *testing.T) {
+// TestDeliver_RunsAnAutomationsTaskOfABotOnALogin holds ADR-0450
+// decision 24: an automation's task runs where its bot signs in with a
+// login, given already or still waiting.
+func TestDeliver_RunsAnAutomationsTaskOfABotOnALogin(t *testing.T) {
 	h := newHub(t)
-	h.givenKey = true
+	h.onKey = false
 	first := h.send(t, "one")
 	queued := h.fire(t)
 	h.deliver(t)
-	h.onKey, h.givenKey = false, false
+	h.deliver(t)
 	require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, ""))
 	h.deliver(t)
 	h.deliver(t)
 
-	assert.Equal(t, notRun, h.whyOf(t, queued.ID))
-	_, given := h.inputs.Load(queued.ID)
-	assert.False(t, given)
-
-	// The owner's own word runs it.
-	again, err := h.Send(t.Context(), message.Draft{
-		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Again: queued.ID,
-	})
-	require.NoError(t, err)
-	h.deliver(t)
-	assert.True(t, h.waiting(t, again.ID))
-}
-
-func TestDeliver_StopsAGivenAutomationsTaskThatHasNotBegunOnceTheBotRunsOnALogin(t *testing.T) {
-	h := newHub(t)
-	m := h.fire(t)
-	h.deliver(t)
-	require.True(t, h.waiting(t, m.ID))
-	h.onKey = false
-	h.deliver(t)
-	h.deliver(t)
-
-	assert.Equal(t, notRun, h.whyOf(t, m.ID))
-}
-
-func TestDeliver_LeavesAnAutomationsTaskThatBegan(t *testing.T) {
-	h := newHub(t)
-	m := h.fire(t)
-	h.deliver(t)
-	require.NoError(t, h.api.StartMessageTask("mira", "report", m.ID))
-	h.onKey = false
-	h.deliver(t)
-	h.deliver(t)
-
-	assert.True(t, h.waiting(t, m.ID))
+	assert.True(t, h.waiting(t, queued.ID))
 	assert.Zero(t, h.stops)
 }
 
@@ -976,17 +946,4 @@ func TestDeliver_HoldsAnAutomationsTaskUntilTheBotStartsOnItsKey(t *testing.T) {
 	h.onKey = true
 	h.deliver(t)
 	assert.True(t, h.waiting(t, m.ID))
-}
-
-func TestDeliver_SaysWhyAnAutomationsTaskThatBeganAsItWasStoppedEnded(t *testing.T) {
-	h := newHub(t)
-	m := h.fire(t)
-	h.deliver(t)
-	h.onKey, h.begins = false, true
-	h.deliver(t)
-	h.deliver(t)
-	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeCancelled, ""))
-	h.deliver(t)
-
-	assert.Equal(t, notRun, h.whyOf(t, m.ID))
 }

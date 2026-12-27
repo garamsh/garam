@@ -3909,6 +3909,9 @@ type AccountDeletion struct {
 	//
 	// Example: Ada
 	Nickname string `json:"nickname"`
+
+	// Offered Whether this deployment takes a request for deletion. Where it does not, `requestMyDeletion` is refused; a deletion already asked for is still read and taken back. A client reads an absent value as false.
+	Offered bool `json:"offered"`
 }
 
 // AccountDeletionDue defines model for AccountDeletionDue.
@@ -4030,7 +4033,7 @@ type AppSession struct {
 	// Known Where garam remembers the sign-in's place, what to send as `known` next time.
 	Known *string `json:"known,omitempty"`
 
-	// RefreshToken Spent once for the next pair at `/oauth/token`, with a proof by the same key. It lapses 90 days after the session's last use.
+	// RefreshToken Spent for the next pair at `/oauth/token`, with a proof by the same key, and taken once more within a minute where that answer was lost. It lapses 90 days after the session's last use.
 	RefreshToken string `json:"refresh_token"`
 
 	// TokenType Always `Bearer`.
@@ -5566,7 +5569,7 @@ type ClientTokenResponse struct {
 	// IdToken The RS256 JWT, answered to an authorization code and not to a refresh.
 	IdToken *string `json:"id_token,omitempty"`
 
-	// RefreshToken A native client's alone. Spent once for the next pair; garam stores only its hash.
+	// RefreshToken A native client's alone, spent for the next pair; garam stores only its hash. The one the last refresh spent is taken once more within a minute, by the same key and while the next one is unspent, for a client whose answer was lost.
 	RefreshToken *string `json:"refresh_token,omitempty"`
 
 	// Scope The scope granted, space-separated.
@@ -8121,6 +8124,9 @@ type EmailAddition struct {
 type EmailCodeRequest struct {
 	// Email Example: alice@example.com
 	Email string `json:"email"`
+
+	// Known For the app, which keeps no cookie: the `known` an earlier sign-in answered, counted as the `garam_known` cookie is.
+	Known *string `json:"known,omitempty"`
 }
 
 // EmailCodeSent defines model for EmailCodeSent.
@@ -14836,7 +14842,7 @@ type ClientInterface interface {
 
 	// GetMyDeletion Read what deleting the signed-in user's account would do, and whether it is due.
 	//
-	// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+	// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). A browser session calls it, and the session garam's phone app signed in itself (garam-server ADR-0461): a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
 	//
 	// Corresponds with GET /v1/me/deletion (the `GetMyDeletion` operationId).
 	GetMyDeletion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14844,7 +14850,7 @@ type ClientInterface interface {
 	// RequestMyDeletion Ask for the signed-in user's account to be deleted.
 	//
 	// Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
-	// Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+	// Only a session `getMyDeletion` takes, whose person signed in within the last ten minutes, may ask, by whichever way they sign in; refreshing its tokens does not count. An older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
 	// Where the person signed in with Apple to ask, Apple is asked to revoke garam's access; what it answers changes nothing here (ADR-0462).
 	//
 	// Corresponds with PUT /v1/me/deletion (the `RequestMyDeletion` operationId).
@@ -21864,7 +21870,7 @@ func (c *Client) CancelMyDeletion(ctx context.Context, reqEditors ...RequestEdit
 
 // GetMyDeletion Read what deleting the signed-in user's account would do, and whether it is due.
 //
-// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). A browser session calls it, and the session garam's phone app signed in itself (garam-server ADR-0461): a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
 //
 // Corresponds with GET /v1/me/deletion (the `GetMyDeletion` operationId).
 func (c *Client) GetMyDeletion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21882,7 +21888,7 @@ func (c *Client) GetMyDeletion(ctx context.Context, reqEditors ...RequestEditorF
 // RequestMyDeletion Ask for the signed-in user's account to be deleted.
 //
 // Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
-// Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+// Only a session `getMyDeletion` takes, whose person signed in within the last ten minutes, may ask, by whichever way they sign in; refreshing its tokens does not count. An older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
 // Where the person signed in with Apple to ask, Apple is asked to revoke garam's access; what it answers changes nothing here (ADR-0462).
 //
 // Corresponds with PUT /v1/me/deletion (the `RequestMyDeletion` operationId).
@@ -59548,7 +59554,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetMyDeletionWithResponse Read what deleting the signed-in user's account would do, and whether it is due.
 	//
-	// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+	// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). A browser session calls it, and the session garam's phone app signed in itself (garam-server ADR-0461): a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -59558,7 +59564,7 @@ type ClientWithResponsesInterface interface {
 	// RequestMyDeletionWithResponse Ask for the signed-in user's account to be deleted.
 	//
 	// Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
-	// Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+	// Only a session `getMyDeletion` takes, whose person signed in within the last ten minutes, may ask, by whichever way they sign in; refreshing its tokens does not count. An older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
 	// Where the person signed in with Apple to ask, Apple is asked to revoke garam's access; what it answers changes nothing here (ADR-0462).
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -102931,7 +102937,7 @@ func (c *ClientWithResponses) CancelMyDeletionWithResponse(ctx context.Context, 
 
 // GetMyDeletionWithResponse Read what deleting the signed-in user's account would do, and whether it is due.
 //
-// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). A browser session calls it, and the session garam's phone app signed in itself (garam-server ADR-0461): a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -102947,7 +102953,7 @@ func (c *ClientWithResponses) GetMyDeletionWithResponse(ctx context.Context, req
 // RequestMyDeletionWithResponse Ask for the signed-in user's account to be deleted.
 //
 // Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
-// Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+// Only a session `getMyDeletion` takes, whose person signed in within the last ten minutes, may ask, by whichever way they sign in; refreshing its tokens does not count. An older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
 // Where the person signed in with Apple to ask, Apple is asked to revoke garam's access; what it answers changes nothing here (ADR-0462).
 //
 // Returns a wrapper object for the known response body format(s).

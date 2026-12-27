@@ -45,23 +45,125 @@ func (r *Repository) SettleWakes(ctx context.Context, now time.Time) error {
 }
 
 // WakeEvents implements message.Repository.
-func (r *Repository) WakeEvents(ctx context.Context) (all []message.WakeEvent, err error) {
+func (r *Repository) WakeEvents(ctx context.Context, now time.Time) (all []message.WakeEvent, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT id, bot, sender, ref, task, chain, depth, marks FROM wake_events WHERE wake = '' AND bot NOT IN "+
-			"(SELECT bot FROM tasks WHERE state IN ('pending', 'given')) ORDER BY id")
+		"SELECT "+eventColumns+" FROM wake_events WHERE wake = '' AND due <= ? AND bot NOT IN "+
+			"(SELECT bot FROM tasks WHERE state IN ('pending', 'given')) ORDER BY id", now.UnixMilli())
 	if err != nil {
 		return nil, errorx.Wrap(err, "list what may wake")
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
-		var e message.WakeEvent
-		if err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref, &e.Task,
-			&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks); err != nil {
+		e, err := scanEvent(rows)
+		if err != nil {
 			return nil, errorx.Wrap(err, "list what may wake")
 		}
 		all = append(all, e)
 	}
 	return all, rows.Err()
+}
+
+const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen"
+
+func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
+	var e message.WakeEvent
+	var due, seen int64
+	err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref, &e.Task,
+		&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks, &due,
+		&e.Watch, &e.About, &e.Ended, &seen)
+	if due != 0 {
+		e.Due = time.UnixMilli(due).UTC()
+	}
+	if seen != 0 {
+		e.Seen = time.UnixMilli(seen).UTC()
+	}
+	return e, err
+}
+
+// AddWait implements message.Repository.
+func (r *Repository) AddWait(ctx context.Context, e message.WakeEvent) error {
+	if _, err := r.db.ExecContext(ctx,
+		"INSERT INTO wake_events (bot, sender, ref, chain, depth, marks, due, watch, about) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		e.Bot, e.Sender, e.Ref, e.Origin.Chain, e.Origin.Depth, e.Origin.Marks, e.Due.UnixMilli(),
+		e.Watch, e.About); err != nil {
+		return errorx.Wrap(err, "keep the wait")
+	}
+	return nil
+}
+
+// Waits implements message.Repository.
+func (r *Repository) Waits(ctx context.Context, bot string) (all []message.Wait, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT ref, due, about FROM wake_events WHERE bot = ? AND due > 0 AND wake = '' ORDER BY due, id", bot)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list a bot's waits")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var w message.Wait
+		var due int64
+		if err := rows.Scan(&w.ID, &due, &w.For); err != nil {
+			return nil, errorx.Wrap(err, "list a bot's waits")
+		}
+		w.At = time.UnixMilli(due).UTC()
+		all = append(all, w)
+	}
+	return all, rows.Err()
+}
+
+// CancelWait implements message.Repository.
+func (r *Repository) CancelWait(ctx context.Context, bot, id string) (bool, error) {
+	done, err := r.db.ExecContext(ctx,
+		"DELETE FROM wake_events WHERE bot = ? AND ref = ? AND due > 0 AND wake = ''", bot, id)
+	if err != nil {
+		return false, errorx.Wrap(err, "cancel a wait")
+	}
+	n, err := done.RowsAffected()
+	return n > 0, err
+}
+
+// Watches implements message.Repository.
+func (r *Repository) Watches(ctx context.Context, now time.Time) (all []message.Watch, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT ref, bot, watch FROM wake_events WHERE watch <> '' AND ended = '' AND wake = '' "+
+			"AND due > ? ORDER BY id", now.UnixMilli())
+	if err != nil {
+		return nil, errorx.Wrap(err, "list what is watched")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var w message.Watch
+		if err := rows.Scan(&w.ID, &w.Bot, &w.Data); err != nil {
+			return nil, errorx.Wrap(err, "list what is watched")
+		}
+		all = append(all, w)
+	}
+	return all, rows.Err()
+}
+
+// Watching implements message.Repository.
+func (r *Repository) Watching(ctx context.Context, id, data string, seen time.Time) error {
+	var read int64
+	if !seen.IsZero() {
+		read = seen.UnixMilli()
+	}
+	if _, err := r.db.ExecContext(ctx,
+		"UPDATE wake_events SET watch = ?, seen = MAX(seen, ?) WHERE ref = ? AND watch <> '' AND ended = ''",
+		data, read, id); err != nil {
+		return errorx.Wrap(err, "keep what was read of a wait")
+	}
+	return nil
+}
+
+// EndWatch implements message.Repository.
+func (r *Repository) EndWatch(ctx context.Context, id, how string, now time.Time) error {
+	if _, err := r.db.ExecContext(ctx,
+		"UPDATE wake_events SET ended = ?, due = ? WHERE ref = ? AND watch <> '' AND ended = ''",
+		how, now.UnixMilli(), id); err != nil {
+		return errorx.Wrap(err, "end a wait")
+	}
+	return nil
 }
 
 // AddTaskEvent implements message.Repository. A change that waits for
@@ -230,6 +332,23 @@ func (r *Repository) ClaimLimited(ctx context.Context, now time.Time) (all []mes
 	return all, rows.Err()
 }
 
+// ClaimUntold implements message.Repository.
+func (r *Repository) ClaimUntold(ctx context.Context) (all []message.Unwoken, err error) {
+	rows, err := r.db.QueryContext(ctx, "DELETE FROM untold_mail RETURNING bot, sender")
+	if err != nil {
+		return nil, errorx.Wrap(err, "read what the owner is to be told of")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var u message.Unwoken
+		if err := rows.Scan(&u.Bot, &u.Sender); err != nil {
+			return nil, errorx.Wrap(err, "read what the owner is to be told of")
+		}
+		all = append(all, u)
+	}
+	return all, rows.Err()
+}
+
 // WakeFailures implements message.Repository. The row ends with a wake
 // that ran to its end, or with an answer to the owner's own words.
 func (r *Repository) WakeFailures(ctx context.Context, bot string) (int, time.Time, error) {
@@ -251,15 +370,14 @@ func (r *Repository) WakeFailures(ctx context.Context, bot string) (int, time.Ti
 // EventsOf implements message.Repository.
 func (r *Repository) EventsOf(ctx context.Context, wake string) (all []message.WakeEvent, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT id, bot, sender, ref, task, chain, depth, marks FROM wake_events WHERE wake = ? ORDER BY id", wake)
+		"SELECT "+eventColumns+" FROM wake_events WHERE wake = ? ORDER BY id", wake)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list what a wake announced")
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
-		var e message.WakeEvent
-		if err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref, &e.Task,
-			&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks); err != nil {
+		e, err := scanEvent(rows)
+		if err != nil {
 			return nil, errorx.Wrap(err, "list what a wake announced")
 		}
 		all = append(all, e)
@@ -294,6 +412,7 @@ func (r *Repository) ForgetWakes(ctx context.Context, bot string) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
 		for _, change := range []string{
 			"DELETE FROM wake_off WHERE bot = ?",
+			"DELETE FROM untold_mail WHERE bot = ?",
 			"DELETE FROM wake_limited WHERE bot = ?",
 			"DELETE FROM wake_events WHERE bot = ?",
 			"DELETE FROM wakes_made WHERE bot = ?",

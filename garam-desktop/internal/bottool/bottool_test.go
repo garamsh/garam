@@ -128,6 +128,14 @@ func (m *messages) MarkItems(_ context.Context, items []string, marks message.Ma
 	return nil
 }
 
+func (m *messages) AddWait(context.Context, string, string, message.When) (message.Wait, error) {
+	return message.Wait{}, nil
+}
+
+func (m *messages) Waits(context.Context, string, string) ([]message.Wait, error) { return nil, nil }
+
+func (m *messages) CancelWait(context.Context, string, string, string) error { return nil }
+
 func (m *messages) Woken(context.Context, string, string) (bool, error) {
 	return m.woken, nil
 }
@@ -262,7 +270,7 @@ var hubTools = append([]string{
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
 	bottool.SuggestChange, bottool.ListSuggestions, bottool.DecideSuggestion,
 	bottool.WriteDraft, bottool.ReadDraft, bottool.DecideDraft, bottool.ListVersions, bottool.UndoVersion, bottool.ReadCanvas, bottool.ExportCanvasPage,
-}, append(slices.Clone(coworkTools), hubtool.NameWork)...)
+}, append(slices.Clone(coworkTools), bottool.MakeWait, bottool.ListWaits, bottool.CancelWait, hubtool.NameWork)...)
 
 // coworkTools are the Cowork's tools, which every bot is served in its
 // own Cowork.

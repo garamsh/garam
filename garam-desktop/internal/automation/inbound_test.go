@@ -411,6 +411,9 @@ func TestWebhook_ARequestThatWaitedIsNotStartedOnceItsBotIsBackOnALogin(t *testi
 	assert.Empty(t, in.sender.sent)
 	assert.Empty(t, in.garam.taken)
 	assert.Equal(t, automation.ReasonSubscription, in.status(a.ID).Waiting)
+	got, err := in.Get(context.Background(), a.ID)
+	require.NoError(t, err)
+	assert.True(t, got.Status.Held, "a webhook starts no bot on a login")
 }
 
 func TestWebhook_ABotNowInAnOrganizationLosesItsWebhookAndItsRequestIsNotTaken(t *testing.T) {

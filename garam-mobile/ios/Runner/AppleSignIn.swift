@@ -115,7 +115,8 @@ private final class AppleButton: NSObject, FlutterPlatformView {
   init(frame: CGRect, channel: FlutterMethodChannel, arguments: [String: Any]) {
     self.channel = channel
     button = ASAuthorizationAppleIDButton(
-      authorizationButtonType: .signIn, authorizationButtonStyle: .white)
+      authorizationButtonType: arguments["continues"] as? Bool == true ? .continue : .signIn,
+      authorizationButtonStyle: .white)
     super.init()
     button.frame = frame
     button.cornerRadius = arguments["radius"] as? CGFloat ?? 0

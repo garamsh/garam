@@ -10,6 +10,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
 // marksOf is the marks the hub kept for the message id.
@@ -169,4 +170,54 @@ func TestItemsMarked_AnswersForAnyOfThem(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, c.want, marked, c.items)
 	}
+}
+
+func TestTellUnwoken_TellsOnceOfAnotherPersonsMessage(t *testing.T) {
+	h := newHub(t)
+	require.NoError(t, h.participants.EnsureCorrespondent(t.Context(), "acme", "Acme"))
+	told := func() []message.Unwoken {
+		var all []message.Unwoken
+		require.NoError(t, h.TellUnwoken(t.Context(), func(u message.Unwoken) error {
+			all = append(all, u)
+			return nil
+		}))
+		return all
+	}
+	h.send(t, "the owner's own")
+	assert.Empty(t, told())
+	for range 2 {
+		_, err := h.Receive(t.Context(), "mira", "acme", "hello", "")
+		require.NoError(t, err)
+	}
+
+	assert.Equal(t, []message.Unwoken{{Bot: "mira", Sender: "acme"}}, told())
+	assert.Empty(t, told(), "once")
+
+	_, err := h.Receive(t.Context(), "mira", "acme", "again", "")
+	require.NoError(t, err)
+	require.NoError(t, h.ForgetWakes(t.Context(), "mira"))
+	assert.Empty(t, told(), "nothing of a bot that is gone")
+}
+
+// A carrier brings again what failed, so the message and what the owner
+// is told of it are kept together or not at all.
+func TestReceive_KeepsNothingWhereWhatTheOwnerIsToldIsNotKept(t *testing.T) {
+	h := newHub(t)
+	require.NoError(t, h.participants.EnsureCorrespondent(t.Context(), "acme", "Acme"))
+	db, err := store.Open(t.Context(), h.path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.ExecContext(t.Context(), "CREATE TRIGGER refuse BEFORE INSERT ON untold_mail "+
+		"BEGIN SELECT RAISE(ABORT, 'refused'); END")
+	require.NoError(t, err)
+
+	_, err = h.Receive(t.Context(), "mira", "acme", "hello", "")
+
+	require.Error(t, err)
+	kept, err := h.Conversation(t.Context(), "acme", "mira")
+	require.NoError(t, err)
+	assert.Empty(t, kept)
+	var n int
+	require.NoError(t, db.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM messages").Scan(&n))
+	assert.Zero(t, n)
 }

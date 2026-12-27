@@ -333,7 +333,7 @@ function Bots({
   };
   const above = (
     <>
-      {seatList}
+      {seatList.list}
       {!!seats.failure && (
         <p role="alert" className="text-xs text-danger">
           {t("seat.away.unread")}
@@ -395,6 +395,7 @@ function Bots({
       core={core}
       changed={botsChanged}
       above={above}
+      more={seatList.more}
       remove={(bot) => {
         setRemoving(bot.name);
         setOffering(false);

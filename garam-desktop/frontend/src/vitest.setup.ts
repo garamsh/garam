@@ -1,4 +1,9 @@
+import { configure } from "@testing-library/react";
 import { afterAll } from "vitest";
+
+// A wait gives up with its test, at Vitest's 5 s per-test budget, rather
+// than at Testing Library's own 1 s, as lib/design's setup has it.
+configure({ asyncUtilTimeout: 5_000 });
 
 // @wailsio/runtime's drag.js starts a window.setInterval when it is
 // imported and clears it only from inside its own callback, 50ms later.

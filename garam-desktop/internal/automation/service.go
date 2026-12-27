@@ -24,6 +24,8 @@ type Sender interface {
 	Send(ctx context.Context, d message.Draft) (message.Message, error)
 	// StopSwitch answers the owner's switch over what starts by itself.
 	StopSwitch(ctx context.Context) (message.StopSwitch, error)
+	// Unended says whether a task the automation id gave waits or runs.
+	Unended(ctx context.Context, automation string) (bool, error)
 	// Fits says whether Send takes body as a message's text.
 	Fits(body string) bool
 }
@@ -62,17 +64,22 @@ type Service interface {
 	// Remove forgets the automation id.
 	Remove(ctx context.Context, id string) error
 	// Fire chats each due automation's instruction to its bot as the
-	// owner, in a task marked as the automation's, where the bot's engine
-	// runs on an API key then; otherwise it sends nothing. A due time is
+	// owner, in a task marked as the automation's, whatever the bot's
+	// engine signs in with (ADR-0450 decision 24). A due time is
 	// recorded as claimed before it is sent, so it is sent once at most,
-	// and one that fails to send or is held is not sent again. One whose
-	// bot was given a model key and has not started on it stays due, and
-	// so does every one while the owner's stop switch is on.
+	// and one that fails to send is not sent again. One whose bot was
+	// given a model key and has not started on it stays due, as does one
+	// whose earlier task has not ended, and every one while the owner's
+	// stop switch is on. One that stays due is sent once for all the
+	// times it missed.
 	Fire(ctx context.Context) error
 	// Permits says whether the task a firing of the automation id gave
 	// may call the tool named tool: what its allow list says, and
 	// nothing for one that is gone.
 	Permits(ctx context.Context, id, tool string) (bool, error)
+	// PermitsConnector says whether the automation id allows a tool of
+	// the connector.
+	PermitsConnector(ctx context.Context, id, connector string) (bool, error)
 	// Connect gives the Service what requests from outside need. Until
 	// then no webhook is made and no request is taken.
 	Connect(o Outside)
@@ -273,8 +280,10 @@ func sameSchedule(a, b *Schedule) bool {
 }
 
 // shown answers r with when it fires next as of now, and whether it is
-// held because its bot does not run on an API key. A sign-in that
-// cannot be read holds it too, and a held one has no next firing.
+// held: a webhook's where its bot does not run on an API key, a
+// schedule's where its bot has yet to start on the key it was given. A
+// sign-in that cannot be read holds either, and a held one has no next
+// firing.
 func (s *service) shown(ctx context.Context, r Resource) Resource {
 	r.Status.NextAt, r.Status.Held, r.Status.Unchecked = nil, false, false
 	r.Status.Restart, r.Status.CheckKey = false, false
@@ -283,6 +292,9 @@ func (s *service) shown(ctx context.Context, r Resource) Resource {
 		r.Status.Held, r.Status.Unchecked = err != nil || !runs, err != nil
 		if err == nil && !runs {
 			given, err := s.engines.GivenKey(ctx, r.Spec.Bot)
+			// A schedule fires a bot that signs in without a key too
+			// (ADR-0450 decision 24); a webhook's request does not.
+			r.Status.Held = r.Spec.Schedule == nil || err != nil || given
 			works := false
 			if err == nil && given {
 				works, err = s.engines.KeyWorks(ctx, r.Spec.Bot)
@@ -310,14 +322,26 @@ func (s *service) Remove(ctx context.Context, id string) error {
 }
 
 func (s *service) Permits(ctx context.Context, id, tool string) (bool, error) {
+	allow, err := s.allowOf(ctx, id)
+	return allow.Permits(tool), err
+}
+
+// PermitsConnector implements Service.
+func (s *service) PermitsConnector(ctx context.Context, id, connector string) (bool, error) {
+	allow, err := s.allowOf(ctx, id)
+	return allow.PermitsConnector(connector), err
+}
+
+// allowOf is what the automation id allows, nothing where it is gone.
+func (s *service) allowOf(ctx context.Context, id string) (Allow, error) {
 	r, err := s.repository.Get(ctx, id)
 	if errors.Is(err, ErrUnknown) {
-		return false, nil
+		return Allow{}, nil
 	}
 	if err != nil {
-		return false, err
+		return Allow{}, err
 	}
-	return r.Spec.Allow.Permits(tool), nil
+	return r.Spec.Allow, nil
 }
 
 // valid answers d with its schedule, condition and allow list

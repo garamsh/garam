@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/design/back_arrow.dart';
 
 import '../demo/fake_host.dart';
 import '../demo/fake_lock.dart';
+import '../demo/fake_session.dart';
 import 'pumped_app.dart';
 
 Future<void> _pump(WidgetTester tester) async {
@@ -174,5 +176,30 @@ void main() {
       await _pump(tester);
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('a screen with a password is covered with the lock off', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final lock = FakeLock(on: false);
+    await pumpApp(tester, lock: lock, session: FakeSession(signedIn: false));
+    await _pump(tester);
+    await tester.tap(find.text('비밀번호로 로그인'));
+    await _pump(tester);
+    expect(lock.concealed, isTrue);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+
+    expect(find.byType(TextField).hitTestable(), findsNothing);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.byType(TextField).hitTestable(), findsWidgets);
+
+    await tester.tap(find.byType(BackArrow));
+    await _pump(tester);
+    await _pump(tester);
+    expect(lock.concealed, isFalse);
   });
 }

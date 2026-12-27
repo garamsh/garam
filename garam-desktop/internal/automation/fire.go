@@ -36,12 +36,11 @@ func (s *service) Fire(ctx context.Context) error {
 
 // fire claims the automation's due time, where it has one, and then
 // sends it. The claim reads the automation again, so a change made since the
-// list counts, and another process claims no due time twice. One whose
-// bot has yet to start on its model key is not claimed: a daemon that
-// just started knows what the bot runs on once its workspace is asked
-// for.
+// list counts, and another process claims no due time twice. One that
+// must wait is not claimed, so the due times that pass meanwhile are one
+// firing (ADR-0450 decision 3).
 func (s *service) fire(ctx context.Context, listed Resource) error {
-	if waits, err := s.startsOnKey(ctx, listed); err != nil || waits {
+	if waits, err := s.mustWait(ctx, listed); err != nil || waits {
 		return err
 	}
 	id, claimed := listed.ID, false
@@ -86,35 +85,57 @@ func (s *service) fire(ctx context.Context, listed Resource) error {
 	return err
 }
 
-// startsOnKey says whether r is due and its bot was given a model key
-// its engine does not run on yet. A sign-in that cannot be read is
-// left to send.
-func (s *service) startsOnKey(ctx context.Context, r Resource) (bool, error) {
+// mustWait says whether r is due and may not be sent yet: the task of
+// an earlier firing has not ended, or its bot was given a model key its
+// engine does not run on yet, as a daemon that just started knows once
+// the bot's workspace is asked for.
+func (s *service) mustWait(ctx context.Context, r Resource) (bool, error) {
 	if r.Spec.Schedule == nil {
 		return false, nil
 	}
 	if _, due := r.Spec.Schedule.due(r.Since, s.now()); !due {
 		return false, nil
 	}
+	unended, err := s.sender.Unended(ctx, r.ID)
+	if err != nil || unended {
+		return unended, err
+	}
+	// A sign-in that cannot be read is left to send, which records it.
 	if runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot); err != nil || runs {
 		return false, nil
 	}
 	return s.engines.GivenKey(ctx, r.Spec.Bot)
 }
 
-// send chats r's instruction to its bot as the owner, in a task marked
-// as r's, where the bot's engine runs on an API key as it is asked now,
-// and otherwise sends nothing. It records in r's status when it fired
-// and why the send failed, or that it did not. The owner's chat starts
-// a wake chain at depth 0, and its task is held to the automation's
-// allow list.
-func (s *service) send(ctx context.Context, r Resource) error {
-	runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot)
+// waitsForKey says whether bot was given a model key its engine does
+// not run on yet. Until it is started again it would run on the login
+// the key was given in place of.
+func (s *service) waitsForKey(ctx context.Context, bot string) (bool, error) {
+	runs, err := s.engines.RunsUnattended(ctx, bot)
 	if err != nil {
-		err = errorx.Wrap(err, "read how the bot signs in")
+		return false, errorx.Wrap(err, "read how the bot signs in")
+	}
+	if runs {
+		return false, nil
+	}
+	given, err := s.engines.GivenKey(ctx, bot)
+	if err != nil {
+		return false, errorx.Wrap(err, "read whether the bot was given a key")
+	}
+	return given, nil
+}
+
+// send chats r's instruction to its bot as the owner, in a task marked
+// as r's, and sends nothing to a bot that waits to be started on the
+// key it was given. It records in r's status when it fired and why the
+// send failed, or that it did not. The owner's chat starts a wake chain
+// at depth 0, and its task is held to the automation's allow list.
+func (s *service) send(ctx context.Context, r Resource) error {
+	waits, err := s.waitsForKey(ctx, r.Spec.Bot)
+	if err != nil {
 		return errors.Join(err, s.record(ctx, r.ID, nil, err.Error()))
 	}
-	if !runs {
+	if waits {
 		return nil
 	}
 	lacks, err := s.engines.LacksModel(ctx, r.Spec.Bot)

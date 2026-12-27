@@ -1,0 +1,187 @@
+package message_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+)
+
+func after(d time.Duration) message.When { return message.When{After: d} }
+
+func TestAddWait_WakesTheBotOnceWhenItsTimeComes(t *testing.T) {
+	h, start := working(t)
+	// The owner's word of who may wake a bot is of other bots.
+	require.NoError(t, h.SetWakesFromBots(t.Context(), "mira", false))
+	wait, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	held, err := h.Waits(t.Context(), "mira", start.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []message.Wait{wait}, held)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+	assert.Empty(t, h.wakes(t, "mira"), "not before its time")
+
+	h.later = time.Hour + time.Minute
+	h.deliver(t)
+	h.deliver(t)
+
+	wakes := h.wakes(t, "mira")
+	require.Len(t, wakes, 1)
+	assert.Equal(t, "[From garam, not the owner] The time you waited for has come: "+
+		wait.At.Format(time.RFC3339)+".", wakes[0].Body)
+	assert.Equal(t, &message.Woke{Waits: 1, Names: []string{}}, wakes[0].Woke)
+	assert.Equal(t, start.Chain, wakes[0].Chain)
+	assert.Equal(t, start.Depth+1, wakes[0].Depth, "one step deeper than the turn that made it")
+
+	h.end(t, "mira", wakes[0].ID, v1alpha1.OutcomeDone)
+	h.later = 3 * time.Hour
+	h.deliver(t)
+	assert.Len(t, h.wakes(t, "mira"), 1, "once")
+}
+
+func TestAddWait_RefusesWhatItCannotKeep(t *testing.T) {
+	cases := []struct {
+		name string
+		set  func(t *testing.T, h *hub, start message.Message)
+		when message.When
+	}{
+		{name: "a time under a minute ahead", when: after(time.Minute - time.Second)},
+		{name: "a time past 30 days", when: after(message.MaxWait + time.Second)},
+		{name: "a time that has gone", when: message.When{At: time.Unix(0, 0)}},
+		{name: "a bot that is not woken", when: after(time.Hour),
+			set: func(_ *testing.T, h *hub, _ message.Message) { h.unwakeable = map[string]bool{"mira": true} }},
+		{name: "a turn that read outside content", when: after(time.Hour),
+			set: func(t *testing.T, h *hub, start message.Message) {
+				require.NoError(t, h.MarkTurn(t.Context(), "mira", start.ID, message.MarkOutside))
+			}},
+		{name: "more than a bot holds", when: after(time.Hour),
+			set: func(t *testing.T, h *hub, start message.Message) {
+				for range message.WaitsHeld {
+					_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+					require.NoError(t, err)
+				}
+			}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h, start := working(t)
+			if tc.set != nil {
+				tc.set(t, h, start)
+			}
+			before, err := h.Waits(t.Context(), "mira", start.ID)
+			require.NoError(t, err)
+
+			_, err = h.AddWait(t.Context(), "mira", start.ID, tc.when)
+
+			require.Error(t, err)
+			held, err := h.Waits(t.Context(), "mira", start.ID)
+			require.NoError(t, err)
+			assert.Len(t, held, len(before))
+		})
+	}
+}
+
+func TestCancelWait_DropsTheBotsOwnAlone(t *testing.T) {
+	h, start := working(t)
+	wait, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	noor, err := h.ask(t, "noor", "start")
+	require.NoError(t, err)
+	h.deliver(t)
+
+	require.Error(t, h.CancelWait(t.Context(), "noor", noor.ID, wait.ID), "another bot's")
+	require.NoError(t, h.CancelWait(t.Context(), "mira", start.ID, wait.ID))
+
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+	h.later = 2 * time.Hour
+	h.deliver(t)
+	assert.Empty(t, h.wakes(t, "mira"))
+}
+
+func TestDeliver_AWaitOfABotNoLongerWokenWakesNobody(t *testing.T) {
+	h, start := working(t)
+	_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+	h.unwakeable = map[string]bool{"mira": true}
+
+	h.later = 2 * time.Hour
+	h.deliver(t)
+
+	assert.Empty(t, h.wakes(t, "mira"))
+}
+
+func TestEndWatch_WakesTheBotWithHowItsWaitEnded(t *testing.T) {
+	cases := []struct {
+		name, how, line string
+		read            bool
+	}{
+		{name: "changed", how: message.EndChanged, line: "The state of pull request o/r#1 changed."},
+		{name: "no longer given", how: message.EndUngiven,
+			line: "Your wait for pull request o/r#1 ended: you are no longer given the GitHub connector."},
+		{name: "unreadable", how: message.EndUnreadable,
+			line: "Your wait for pull request o/r#1 ended: it can no longer be read."},
+		{name: "its deadline came, never read",
+			line: "Your wait for pull request o/r#1 ended at its time, and garam never read it: read it now."},
+		{name: "its deadline came", read: true,
+			line: "Your wait for pull request o/r#1 ended at its time. It had not changed when garam last read it, " +
+				"at 2027-01-02T03:04:05Z."},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h, start := working(t)
+			wait, err := h.AddWait(t.Context(), "mira", start.ID, message.When{
+				After: time.Hour, Watch: &message.Watched{About: "pull request o/r#1", Data: "kept"},
+			})
+			require.NoError(t, err)
+			watches, err := h.Watches(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, []message.Watch{{ID: wait.ID, Bot: "mira", Data: "kept"}}, watches)
+			require.NoError(t, h.Watching(t.Context(), wait.ID, "read", time.Time{}))
+			watches, err = h.Watches(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, "read", watches[0].Data)
+			if tc.read {
+				read := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
+				require.NoError(t, h.Watching(t.Context(), wait.ID, "read", read))
+				require.NoError(t, h.Watching(t.Context(), wait.ID, "read", time.Time{}), "a failed read keeps it")
+			}
+			h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+			if tc.how != "" {
+				require.NoError(t, h.EndWatch(t.Context(), wait.ID, tc.how))
+			} else {
+				h.later = time.Hour + time.Minute
+			}
+			watches, err = h.Watches(t.Context())
+			require.NoError(t, err)
+			assert.Empty(t, watches, "nothing left to read")
+			h.later += time.Second
+			h.deliver(t)
+
+			wakes := h.wakes(t, "mira")
+			require.Len(t, wakes, 1)
+			assert.Equal(t, "[From garam, not the owner] "+tc.line, wakes[0].Body)
+		})
+	}
+}
+
+func TestAddWait_CarriesWhereTheTurnBeganToItsWake(t *testing.T) {
+	h, start := working(t)
+	require.NoError(t, h.MarkTurn(t.Context(), "mira", start.ID, message.MarkAway))
+	_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+	h.later = time.Hour + time.Minute
+	h.deliver(t)
+
+	wakes := h.wakes(t, "mira")
+	require.Len(t, wakes, 1)
+	assert.Equal(t, message.MarkAway, h.marksOf(t, wakes[0].ID))
+}

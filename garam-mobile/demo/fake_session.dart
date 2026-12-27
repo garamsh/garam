@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 
@@ -9,6 +11,7 @@ class FakeSession with ChangeNotifier implements SessionPort {
     this.signedIn = true,
     this.refusal,
     this.ways = const {SignInWith.google},
+    this.email = false,
     this.unreached = false,
     this.unmade,
   });
@@ -20,12 +23,30 @@ class FakeSession with ChangeNotifier implements SessionPort {
 
   Set<SignInWith> ways;
 
+  /// Whether an account is made with an address.
+  bool email;
+
+  /// What a mailed code is refused with, until a test changes it.
+  SignInRefusal? codeRefusal;
+
+  /// The providers that refusal names.
+  Set<SignInWith> accounts = const {};
+
   /// Whether garam is not reached for [offers].
   bool unreached;
 
   /// What [signInWith] finds where no account is there yet: the name the
   /// provider gave.
   String? unmade;
+
+  /// Set, what sends a request is not answered until it is completed.
+  Completer<void>? held;
+
+  /// Whether the last sign-in with a provider came with the age.
+  bool? aged;
+
+  /// The password the last mailed code was used with.
+  String? used;
 
   /// What was asked, so a test reads it; each says [demoMarker].
   final asked = <String>[];
@@ -37,14 +58,29 @@ class FakeSession with ChangeNotifier implements SessionPort {
   }
 
   @override
-  Future<Set<SignInWith>> offers() async {
+  Future<Offers> offers() async {
     if (unreached) throw const SignInRefused(SignInRefusal.unreachable);
-    return ways;
+    return Offers(ways: ways, email: email);
   }
 
   @override
-  Future<NewAccount?> signInWith(SignInWith way) async {
+  Future<void> register(String username, String password) async {
+    asked.add('$demoMarker register $username');
+    _open();
+  }
+
+  @override
+  Future<MailedCode> mailCode(String email) async {
+    asked.add('$demoMarker mail a code to $email');
+    await held?.future;
+    if (refusal case final why?) throw SignInRefused(why);
+    return _DemoCode(this);
+  }
+
+  @override
+  Future<NewAccount?> signInWith(SignInWith way, {bool aged = false}) async {
     asked.add('$demoMarker sign in with ${way.name}');
+    this.aged = aged;
     if (unmade case final name?) return _DemoAccount(this, name);
     _open();
     return null;
@@ -79,6 +115,32 @@ class _DemoAccount implements NewAccount {
   @override
   Future<void> create() async {
     _session.asked.add('$demoMarker create account');
+    _session._open();
+  }
+}
+
+class _DemoCode implements MailedCode {
+  const _DemoCode(this._session);
+
+  final FakeSession _session;
+
+  @override
+  Future<void> use(
+    String code, {
+    required String password,
+    String? name,
+    bool separate = false,
+  }) async {
+    _session.used = password;
+    await _session.held?.future;
+    final doing = name == null ? 'replacing' : 'naming';
+    _session.asked.add(
+      '$demoMarker use code $code $doing${separate ? ' separately' : ''}',
+    );
+    // Another account is made for who asked for one.
+    if (_session.codeRefusal case final why? when !separate) {
+      throw SignInRefused(why, accounts: _session.accounts);
+    }
     _session._open();
   }
 }

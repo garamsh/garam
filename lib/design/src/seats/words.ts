@@ -56,7 +56,6 @@ export type Word =
   | "seat.mail.send"
   | "seat.mail.title"
   | "seat.more"
-  | "seat.none"
   | "seat.refuse"
   | "seat.refuse.title"
   | "seat.remove"

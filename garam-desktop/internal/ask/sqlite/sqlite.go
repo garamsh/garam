@@ -243,8 +243,7 @@ func apply(ctx context.Context, tx *sql.Tx, w ask.Writes) error {
 		}
 	}
 	if w.Release != "" {
-		if err := exec("UPDATE messages SET state = 'sent', marks = marks | ? WHERE id = ? AND state = 'held'",
-			w.Marks(), w.Release); err != nil {
+		if _, err := messagesqlite.ReleaseIn(ctx, tx, w.Release, w.Marks()); err != nil {
 			return err
 		}
 	}

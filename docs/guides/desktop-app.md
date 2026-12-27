@@ -132,4 +132,5 @@ leaves it.
 ## An organization's own cluster
 
 An organization runs its bots on a cluster it registers and connects:
-[organization-cluster.md](./organization-cluster.md).
+[organization-cluster.md](./organization-cluster.md). A bot on a cluster
+reaches its model with an API key, not a subscription.

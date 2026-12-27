@@ -14,6 +14,7 @@ AAB := build/app/outputs/bundle/release/app-release.aab
 
 .PHONY: ci assets install format lint test build gen check-gen
 .PHONY: build-android check-android build-ios build-ios-demo shots shots-ios
+.PHONY: check-keys-android check-keys-ios
 
 ci: install format lint check-gen test
 
@@ -92,6 +93,17 @@ build-ios: install
 
 build-ios-demo: install
 	flutter build ios --simulator --debug -t demo/main.dart
+
+# The device keys in the places of the system (lib/devices), which no test
+# on a computer reaches: on the emulator adb reaches, and on an iPhone
+# simulator.
+check-keys-android: install
+	flutter build apk --profile --target-platform android-x64 -t device/main.dart
+	device/android.sh $(APK)
+
+check-keys-ios: install
+	flutter build ios --simulator --debug -t device/main.dart
+	device/ios.sh build/ios/iphonesimulator/Runner.app
 
 # Pictures of the screens and their sizes beside the drawing's, into
 # build/shots/.

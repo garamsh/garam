@@ -1,0 +1,125 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, test, vi } from "vitest";
+
+import { type PermissionsEnv, PermissionsProvider } from "../env";
+import type { PermissionsPort, RuleDetail } from "../port";
+import { RuleView } from "../rule";
+
+afterEach(cleanup);
+
+const env: PermissionsEnv = {
+  t: (word, values) => [word, ...Object.values(values ?? {})].join(" "),
+  label: (_, id) => id,
+  why: (error) => (error as Error).message,
+};
+
+const detail = (of: Partial<RuleDetail> = {}): RuleDetail => ({
+  rule: {
+    id: "r1",
+    name: "refunds",
+    effect: "allow",
+    draft: false,
+    removable: true,
+  },
+  current: 2,
+  versions: [
+    { version: 1, author: "Jo", body: { kind: "text", text: "old" } },
+    {
+      version: 2,
+      author: "Sam",
+      body: {
+        kind: "text",
+        text: "new",
+        choices: {
+          who: [],
+          actions: ["iam:document.read"],
+          where: [],
+          when: [],
+        },
+      },
+    },
+  ],
+  names: {
+    org: { grn: "org", name: "Acme" },
+    members: [],
+    teams: [],
+    bots: [],
+    projects: [],
+    installations: [],
+    operators: [],
+    clusters: [],
+    actions: ["iam:document.read", "iam:document.write"],
+    catalogue: [],
+  },
+  mayWrite: true,
+  ...of,
+});
+
+function open(of?: Partial<RuleDetail>) {
+  const port: PermissionsPort = {
+    rules: vi.fn(),
+    rule: async () => detail(of),
+    activate: vi.fn(async () => {}),
+    use: vi.fn(async () => {}),
+    remove: vi.fn(async () => {}),
+  };
+  const back = vi.fn();
+  render(
+    <PermissionsProvider env={env}>
+      <RuleView
+        port={port}
+        org={`org-${Math.random()}`}
+        rule="r1"
+        back={back}
+        edit={() => {}}
+        test={() => {}}
+      />
+    </PermissionsProvider>,
+  );
+  return { port, back };
+}
+
+describe("one permission rule", () => {
+  test("says which of a kind's permissions it names", async () => {
+    const user = userEvent.setup();
+    open();
+
+    await user.click(
+      await screen.findByRole("button", { name: "rules.group.document" }),
+    );
+
+    const row = screen.getByRole("cell", { name: "iam:document.write" });
+    expect(row.parentElement?.textContent).toContain("rules.view.missing");
+  });
+
+  test("puts an earlier version in use once confirmed", async () => {
+    const user = userEvent.setup();
+    const { port } = open();
+
+    await user.click(
+      await screen.findByRole("button", { name: /rules.view.tab.versions/ }),
+    );
+    await user.click(screen.getByRole("radio", { name: "v1" }));
+    await user.click(
+      screen.getByRole("button", { name: "rules.view.useVersion" }),
+    );
+    expect(port.use).not.toHaveBeenCalled();
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "rules.view.confirm",
+      }),
+    );
+
+    expect(port.use).toHaveBeenCalledWith(expect.any(String), "r1", 1);
+  });
+
+  test("offers no change to one who may not write", async () => {
+    open({ mayWrite: false });
+
+    await screen.findByRole("heading", { name: "refunds" });
+    expect(
+      screen.queryByRole("button", { name: "rules.view.edit" }),
+    ).toBeNull();
+  });
+});

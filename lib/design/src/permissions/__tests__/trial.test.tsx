@@ -40,7 +40,9 @@ function open(
     applied: "allow",
   },
 ) {
-  const ask = vi.fn(async (_: TrialQuestion) => answer);
+  const ask = vi.fn<(question: TrialQuestion) => Promise<TrialOutcome>>(
+    async () => answer,
+  );
   render(
     <PermissionsProvider env={env}>
       <Trial text="permit" names={names} ask={ask} />

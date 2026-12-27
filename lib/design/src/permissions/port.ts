@@ -1,5 +1,6 @@
 // What an organization's permission rules are read and changed by. Each
 // app answers these its own way.
+import type { Choices, EditorNames } from "./model";
 
 export type Effect = "allow" | "block";
 
@@ -16,7 +17,35 @@ export interface Rule {
   removable: boolean;
 }
 
+export type RuleBody =
+  // The text the policy service holds, and the choices it reads from it
+  // where it can.
+  | { kind: "text"; text: string; choices?: Choices }
+  // A role given to someone over something, each by name.
+  | { kind: "role"; role: string; subject: string; over: string };
+
+export interface RuleVersion {
+  version: number;
+  // Who wrote it, by name.
+  author: string;
+  body: RuleBody;
+}
+
+export interface RuleDetail {
+  rule: Rule;
+  // The version the rule decides by once it is in use.
+  current: number;
+  versions: RuleVersion[];
+  names: EditorNames;
+  mayWrite: boolean;
+}
+
 export interface PermissionsPort {
+  rule: (org: string, rule: string) => Promise<RuleDetail>;
+  // Puts a draft in use.
+  activate: (org: string, rule: string) => Promise<void>;
+  // Makes a stored version the current one.
+  use: (org: string, rule: string, version: number) => Promise<void>;
   rules: (org: string) => Promise<{ items: Rule[]; mayCreate: boolean }>;
   remove: (org: string, rule: string) => Promise<void>;
 }

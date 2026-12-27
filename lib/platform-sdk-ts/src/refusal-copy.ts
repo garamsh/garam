@@ -239,7 +239,8 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * that asks for another device than its session is, and `remote.sequence`
  * a key document older than the last. `remote.part_given` and
  * `remote.part_order` refuse a step of an approval that the app takes
- * twice or too early. `remote.other_list` tells of a newer device list,
+ * twice or too early. `remote.push` refuses a push token for a device
+ * that is no phone. `remote.other_list` tells of a newer device list,
  * for which a device shows nothing on garam's word alone.
  */
 export const UNMAPPED_REASONS: readonly string[] = [
@@ -254,6 +255,7 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "remote.other_list",
   "remote.part_given",
   "remote.part_order",
+  "remote.push",
   "remote.sequence",
 ];
 

@@ -114,6 +114,7 @@ type WaitingEntry struct {
 	Bot       string       `json:"bot"`
 	Chat      string       `json:"chat,omitempty"`
 	Space     string       `json:"space,omitempty"`
+	Sender    *Sender      `json:"sender,omitempty"`
 	Title     string       `json:"title,omitempty"`
 	Text      string       `json:"text"`
 	TextBytes int64        `json:"textBytes,omitempty"`
@@ -124,6 +125,12 @@ type WaitingEntry struct {
 	State     string       `json:"state"`
 	Here      bool         `json:"here"`
 	Answer    *EntryAnswer `json:"answer,omitempty"`
+}
+
+// Sender is the person who sent a task, a comment or a meeting. Name is
+// as the host's own screen shows it, and no address or number of theirs.
+type Sender struct {
+	Name string `json:"name"`
 }
 
 // Work is what a bot does for one message.
@@ -329,13 +336,16 @@ type (
 	}
 	// SendValueData is what would be sent, whole, and the value.
 	SendValueData struct {
-		Card      string        `json:"card"`
-		Digest    string        `json:"digest"`
-		Value     Hash          `json:"value"`
-		Recipient string        `json:"recipient"`
-		Text      string        `json:"text"`
-		Facts     []Fact        `json:"facts,omitempty"`
-		Buttons   Array[string] `json:"buttons"`
+		Card      string `json:"card"`
+		Digest    string `json:"digest"`
+		Value     Hash   `json:"value"`
+		Recipient string `json:"recipient"`
+		// RecipientSpace names the space the recipient is in, empty where the
+		// host does not know it. A host does not guess it.
+		RecipientSpace string        `json:"recipientSpace,omitempty"`
+		Text           string        `json:"text"`
+		Facts          []Fact        `json:"facts,omitempty"`
+		Buttons        Array[string] `json:"buttons"`
 	}
 	// SendResultData is the card as it now stands.
 	SendResultData struct {

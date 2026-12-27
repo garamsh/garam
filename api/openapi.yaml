@@ -6588,6 +6588,59 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /v1/me/remote/devices/{device}/push-token:
+    put:
+      operationId: putMyRemotePushToken
+      tags: [remote]
+      summary: Say where a phone is woken.
+      description: >-
+        From the session that claimed the phone alone, else 403
+        `remote.other_device`. A device that is no phone is refused with 400
+        `remote.push`. garam keeps one token for a phone, and this one takes
+        the place of the last. garam deletes it as the phone is removed or
+        leaves, as its session ends, and once the push service no longer
+        knows it. A host asks for a push with `wake`, as it sends an
+        envelope.
+      parameters:
+        - $ref: '#/components/parameters/remoteDevice'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemotePushToken'
+      responses:
+        '204':
+          description: Kept.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteMyRemotePushToken
+      tags: [remote]
+      summary: Have garam wake a phone no more.
+      description: >-
+        From the session that claimed the phone alone, else 403
+        `remote.other_device`. A device that is no phone is refused with 400
+        `remote.push`. Where garam keeps no token the answer is 204 too.
+      parameters:
+        - $ref: '#/components/parameters/remoteDevice'
+      responses:
+        '204':
+          description: Deleted, or there was none.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
   /v1/me/remote/devices/{device}/leaving:
     put:
       operationId: putMyRemoteLeaving
@@ -25075,6 +25128,8 @@ components:
             `remote.leaving`, on the 400s of a document that breaks a
             rule or whose signature does not hold; `remote.envelope`,
             on the 400 of an envelope garam does not take;
+            `remote.push`, on the 400 of a push token for a device that
+            is no phone;
             `remote.unlisted`, on the 404 of a device that is not
             listed; `remote.other_device`, on the 403 of a session that
             is not that device; `remote.sequence`, on the 409 of an
@@ -25283,6 +25338,28 @@ components:
           pattern: '^[A-Za-z0-9_-]{86}$'
           description: >-
             r and s, 32 bytes each.
+    RemotePushToken:
+      type: object
+      description: >-
+        Where a phone is woken. No answer gives it out again.
+      required: [platform, token, language]
+      properties:
+        platform:
+          type: string
+          enum: [ios, android]
+          description: >-
+            Which push service gave the token.
+        token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: >-
+            As the push service gave it to the app.
+        language:
+          type: string
+          enum: [ko, en]
+          description: >-
+            The language of the one sentence a push says.
     RemoteList:
       type: object
       description: >-

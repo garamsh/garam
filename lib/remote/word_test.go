@@ -31,7 +31,7 @@ func said(t *testing.T) []struct {
 	c := newCast(t, 15)
 	hash, id := c.browser.id(), remote.NewRandomID()
 	entry := remote.WaitingEntry{
-		ID: "k1", Kind: "send", Bot: "b1", Chat: "c1", Space: "Home", Title: "Reply", Text: "May I send this?", TextBytes: 90,
+		ID: "k1", Kind: "send", Bot: "b1", Chat: "c1", Space: "Home", Sender: &remote.Sender{Name: "Grace"}, Title: "Reply", Text: "May I send this?", TextBytes: 90,
 		Buttons: []remote.Button{{Const: "allow_once", Title: "Send", Note: "once"}},
 		Facts:   []remote.Fact{{Name: "to", Value: "Ada", Of: "allow_once"}}, Digest: "0f1e", At: now, State: "answered",
 		Here: true, Answer: &remote.EntryAnswer{Action: "accept", Pick: "allow_once", At: now, Device: "Phone"},
@@ -88,7 +88,7 @@ func said(t *testing.T) []struct {
 		}}}},
 		{remote.SaySteps, remote.StepsData{Work: "m1"}},
 		{remote.SayWorkStopped, remote.WorkStopData{Work: "m1"}},
-		{remote.SaySendValue, remote.SendValueData{Card: "k1", Digest: "0f1e", Value: hash, Recipient: "Ada", Text: "Hello", Facts: entry.Facts, Buttons: []string{remote.ButtonAllowOnce, remote.ButtonRejectOnce}}},
+		{remote.SaySendValue, remote.SendValueData{Card: "k1", Digest: "0f1e", Value: hash, Recipient: "Ada", RecipientSpace: "Acme", Text: "Hello", Facts: entry.Facts, Buttons: []string{remote.ButtonAllowOnce, remote.ButtonRejectOnce}}},
 		{remote.SaySendValue, remote.SendValueData{Card: "k1", Digest: "0f1e", Value: hash}},
 		{remote.SaySendResult, remote.SendResultData{Entry: entry}},
 		{remote.SayRefused, remote.RefusedData{Reason: remote.ReasonAnswerOnHost}},

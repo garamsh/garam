@@ -79,6 +79,8 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **HST-23.** Client data in another order, with a repeated name or with white space is refused, and so is a signature in the form of the other algorithm.
 - **HST-24.** An envelope of a browser that the host voided is opened and answered `released`, and nothing else is sealed to that browser.
 - **HST-25.** A host that was off for more than 30 days takes an `opened` that waited before it judges the browser, also where another word of that browser came first.
+- **HST-26.** An entry without a known sender has no `sender`, and one with a sender has the name alone.
+- **HST-27.** A `send.value` whose recipient's space the host does not know has no `recipientSpace`. A send approval made before that space changed is refused.
 
 ## Viewer (VWR)
 
@@ -111,3 +113,5 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **REL-15.** The last entry sent again byte for byte is answered as at first, and the list and what the devices are told stay as they were. An earlier entry sent again is refused with `previous`.
 - **REL-16.** A session that claimed a device is refused the claim of another. After a sign-out and a new sign-in the claim is taken.
 - **REL-17.** The first entry of a list in the place of another is refused from a session whose person signed in more than 10 minutes ago, also where the session itself is newer, and any first entry from a session that is not bound to a key of an app's.
+- **REL-18.** A push token is taken from the session of that phone alone, and for no other kind of device. After a removal, a leaving, a sign-out, and an answer of the push service that it does not know the token, none is kept.
+- **REL-19.** A phone with an open connection is sent no push. Of those asked close together one is sent.

@@ -271,6 +271,14 @@
         "bot": {"$ref": "#/$defs/id"},
         "chat": {"$ref": "#/$defs/id"},
         "space": {"type": "string"},
+        "sender": {
+          "type": "object",
+          "description": "The person who sent it, for a task, a comment or a meeting. Missing where no person did, or the host does not know.",
+          "required": ["name"],
+          "properties": {
+            "name": {"type": "string", "description": "As the host's own screen shows it, and no address or number of theirs."}
+          }
+        },
         "title": {"type": "string", "description": "A short title, where the bot gave one."},
         "text": {"type": "string"},
         "textBytes": {"$ref": "#/$defs/integer", "description": "The size of the whole text, where `text` is its beginning. `here` is then false."},
@@ -595,6 +603,7 @@
         "digest": {"$ref": "#/$defs/digest"},
         "value": {"$ref": "#/$defs/bytes32"},
         "recipient": {"type": "string"},
+        "recipientSpace": {"type": "string", "description": "The name of the space the recipient is in. Missing where the host does not know."},
         "text": {"type": "string"},
         "facts": {"type": "array", "items": {"$ref": "#/$defs/fact"}},
         "buttons": {"type": "array", "items": {"type": "string", "enum": ["allow_once", "reject_once"]}}

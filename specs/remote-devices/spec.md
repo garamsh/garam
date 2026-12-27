@@ -504,6 +504,7 @@ A device MUST read a reason it does not know as `unavailable`.
 - `view.get` asks what changed in the bots, the chats, what waits for the owner (`entries`) and the works in hand since the number `after`, or for all where that is absent. The host answers one or more `view` words with the same `number`, `page` from 1 and `pages`.
 - As a device connects it asks without `after`. The answer has `whole` true, and its `have` names every chat, meeting, task, card and work the device may keep. Once every page came, the device MUST delete what is not in it. An answer in which a page is missing deletes nothing.
 - At most 50 entries and 50 works are given, with `entriesTotal` and `worksTotal`.
+- An entry's `sender` has the name of the person who sent the task, the comment or the meeting that waits. The host leaves it out where no person sent it or it does not know who did. It MUST NOT put an address or an identifier of the person there.
 - `view.open` says that the list is on the screen. `chat.open` says so of a chat. Each is said again every 30 seconds, and holds for 60 seconds. While one holds, the host sends changes, gathered for half a second.
 - A chat's items have a `place`, in the order they are shown, and a `change` that rises over the chat with each change of an item. `chat.get` asks for items with a higher `change` than `after`, lowest first, or for those before the place `before`, latest first. A page has at most 50 items and `more` where there are further ones. `gone` names items that were deleted.
 - A page holds as many items as fit in one word, and at least one. A text of more than 16,384 bytes of UTF-8, or one that does not fit, is cut at a character, and its item has `textBytes`, the size of the whole. `message.get` reads on from the byte `from`.
@@ -522,7 +523,7 @@ A device MUST read a reason it does not know as `unavailable`.
 A message a bot wants to send is approved for the moment, once.
 
 1. The viewer asks `send.open` for the card. The host answers `send.value` with the recipient, the whole text, the digest and a value of 32 random bytes, which it keeps in memory for this card and this device for 2 minutes of its own clock.
-2. The person reads it and presses a button: `allow_once` or `reject_once`. A viewer that cannot show the whole of it offers no button. A text too long for one word is not approved from a viewer: the answer is `answer_on_host`.
+2. The person reads it and presses a button: `allow_once` or `reject_once`. A viewer that cannot show the whole of it offers no button. A text too long for one word is not approved from a viewer: the answer is `answer_on_host`. `recipientSpace` names the space the recipient is in, so that the person sees where the message goes. A host that does not know it leaves it out and MUST NOT guess, and the digest covers it, so that a changed one is refused.
 3. The approval key signs the **send approval**, a document of `account`, `button`, `card`, `device` (the viewer's ID), `digest`, `host` (the host's ID), `v` and `value`.
 4. The host builds that document from its own rows and checks the signature over it. It marks the value as spent before it checks anything, so that one is tried once whatever comes of it, and does what its own row says.
 
@@ -574,6 +575,8 @@ A relay:
 - deletes an envelope once its recipient said that it took it, or at `until`. Of a `kept` one that ended it keeps the signed head for 30 days, and deletes none before that to make room. The heads of what a device sent it deletes as that device is removed or leaves;
 - refuses an envelope past a limit on what waits ([Section 12](#12-limits)) and says that the box is full. The three limits on envelopes that wait are counted apart from each other. A device whose role is `both` counts as a host, and a head whose ciphertext was deleted is not counted in them. Those heads have limits of their own, one for each device that sent them and one for the account. Past the first a new `kept` one of that device is refused in the same way, and past the second one of any device. The sender of a `kept` one keeps it and sends it again later, under the same number. The sender of a `live` one drops it;
 - writes something on a quiet connection every 30 seconds. A device that hears nothing for 90 seconds opens it anew, after 1 second at first, doubling to 30, with a random part;
+- keeps for a phone one push token, with its platform and language, given, changed and taken away by that device's session alone, and deletes it on a removal, a leaving, a sign-out and when the push service no longer knows it;
+- sends a push only where a host asked one for a phone that has no open connection, makes one of those asked close together and bounds those of a day;
 - on a removal, a browser's sign-out or a leaving ends the device's session, its connection and its other tokens at once and deletes what waits for it;
 - holds what an approval carries for 2 minutes and never changes a part once it was given.
 

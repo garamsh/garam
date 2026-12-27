@@ -1,0 +1,237 @@
+[
+  {
+    "name": "chat.write",
+    "word": "{\"word\":\"chat.write\",\"id\":\"0mN_1BQ_H1yk08E2t6-CUQ\",\"received\":3,\"oldest\":2,\"data\":{\"chat\":\"c1\",\"text\":\"안녕\",\"repliesTo\":\"m1\",\"writtenAt\":1800000000000}}"
+  },
+  {
+    "name": "chat.write",
+    "word": "{\"word\":\"chat.write\",\"id\":\"4gWAut5hWpD2JXQUBoteag\",\"received\":3,\"oldest\":2,\"data\":{\"bot\":\"b1\",\"text\":\"Hello\",\"writtenAt\":1800000000000}}"
+  },
+  {
+    "name": "chat.take_back",
+    "word": "{\"word\":\"chat.take_back\",\"id\":\"IfYrzJI1ZY3Ca0d58-ZoVQ\",\"received\":3,\"oldest\":2,\"data\":{\"sent\":\"2lhW3NlbzlKzy6nSrwOVBg\"}}"
+  },
+  {
+    "name": "card.answer",
+    "word": "{\"word\":\"card.answer\",\"id\":\"8LkUETZbriyNCTUpJPoVUg\",\"received\":3,\"oldest\":2,\"data\":{\"card\":\"k1\",\"digest\":\"0f1e\",\"action\":\"accept\",\"pick\":\"0\"}}"
+  },
+  {
+    "name": "card.answer",
+    "word": "{\"word\":\"card.answer\",\"id\":\"6EX9V83FDPE54UVvH5FgXw\",\"received\":3,\"oldest\":2,\"data\":{\"card\":\"k1\",\"digest\":\"0f1e\",\"action\":\"accept\",\"words\":\"Neither\"}}"
+  },
+  {
+    "name": "erased",
+    "word": "{\"word\":\"erased\",\"id\":\"WA_TwkuW853v3clDCsPBDQ\",\"received\":3,\"oldest\":2,\"data\":{\"number\":7}}"
+  },
+  {
+    "name": "view.get",
+    "word": "{\"word\":\"view.get\",\"id\":\"8_FEQpFy6u7UBXCR0zQbqw\",\"received\":3,\"oldest\":2,\"data\":{\"after\":0}}"
+  },
+  {
+    "name": "view.open",
+    "word": "{\"word\":\"view.open\",\"id\":\"DVSKjNQ_4nH9Puzu5UR5lQ\",\"received\":3,\"oldest\":2,\"data\":{}}"
+  },
+  {
+    "name": "chat.get",
+    "word": "{\"word\":\"chat.get\",\"id\":\"uoGISGyWihIjkSeGfeVGew\",\"received\":3,\"oldest\":2,\"data\":{\"chat\":\"c1\",\"after\":0,\"limit\":50}}"
+  },
+  {
+    "name": "chat.get",
+    "word": "{\"word\":\"chat.get\",\"id\":\"e5Pvur-ontPsEyr46XAhuw\",\"received\":3,\"oldest\":2,\"data\":{\"chat\":\"c1\",\"before\":9}}"
+  },
+  {
+    "name": "chat.open",
+    "word": "{\"word\":\"chat.open\",\"id\":\"QXaO8c56ewmOHDlJ3MYrOw\",\"received\":3,\"oldest\":2,\"data\":{\"chat\":\"c1\",\"after\":4}}"
+  },
+  {
+    "name": "chat.read",
+    "word": "{\"word\":\"chat.read\",\"id\":\"RuQE8j3YoEPAaGe_1LbQMQ\",\"received\":3,\"oldest\":2,\"data\":{\"chat\":\"c1\",\"place\":9}}"
+  },
+  {
+    "name": "message.get",
+    "word": "{\"word\":\"message.get\",\"id\":\"YraW11Uq6SRJ__ML8nNSxg\",\"received\":3,\"oldest\":2,\"data\":{\"chat\":\"c1\",\"message\":\"m1\",\"from\":0}}"
+  },
+  {
+    "name": "steps.get",
+    "word": "{\"word\":\"steps.get\",\"id\":\"WHMEDeeqGX_hocGK536SQA\",\"received\":3,\"oldest\":2,\"data\":{\"work\":\"m1\",\"after\":1}}"
+  },
+  {
+    "name": "work.stop",
+    "word": "{\"word\":\"work.stop\",\"id\":\"zTfSTjt3FNteM2HAZSkRhw\",\"received\":3,\"oldest\":2,\"data\":{\"work\":\"m1\"}}"
+  },
+  {
+    "name": "send.open",
+    "word": "{\"word\":\"send.open\",\"id\":\"_XGd2M3zUORgBfSaqSBroQ\",\"received\":3,\"oldest\":2,\"data\":{\"card\":\"k1\"}}"
+  },
+  {
+    "name": "send.answer",
+    "word": "{\"word\":\"send.answer\",\"id\":\"qYpkHGZpLCq20AdPyONoRQ\",\"received\":3,\"oldest\":2,\"data\":{\"card\":\"k1\",\"digest\":\"0f1e\",\"button\":\"allow_once\",\"value\":\"jvcQp2yLJ23r7TVwDRZ5TDbP__ZeHaYOysNBFPxsleg\",\"approval\":{\"signature\":\"JvLr9kEsPb0Kg5lsGzSJrHvJPmSnsnHeTcQEjhNs0Z_aUGiindSHrKxxcUa0ymZ0I-75CAsxkj7KkgqK9tjM0g\"}}}"
+  },
+  {
+    "name": "send.answer",
+    "word": "{\"word\":\"send.answer\",\"id\":\"V4-XiLxptY5l2GDg1pwTEg\",\"received\":3,\"oldest\":2,\"data\":{\"card\":\"k1\",\"digest\":\"0f1e\",\"button\":\"reject_once\",\"value\":\"jvcQp2yLJ23r7TVwDRZ5TDbP__ZeHaYOysNBFPxsleg\",\"approval\":{\"authenticatorData\":\"YQ\",\"clientDataJSON\":\"e30\",\"signature\":\"JvLr9kEsPb0Kg5lsGzSJrHvJPmSnsnHeTcQEjhNs0Z_aUGiindSHrKxxcUa0ymZ0I-75CAsxkj7KkgqK9tjM0g\"}}}"
+  },
+  {
+    "name": "opened",
+    "word": "{\"word\":\"opened\",\"id\":\"TJBJWoi2pG62m5kEjJhapQ\",\"received\":3,\"oldest\":2}"
+  },
+  {
+    "name": "receipt",
+    "word": "{\"word\":\"receipt\",\"id\":\"X-fBu7wU50fnwuOXFVpF3g\",\"answers\":\"wGnTvlRsgrtDMyoZNicLlA\",\"received\":3,\"oldest\":2,\"data\":{\"outcome\":\"received\",\"chat\":\"c1\",\"message\":\"m1\"}}"
+  },
+  {
+    "name": "receipt",
+    "word": "{\"word\":\"receipt\",\"id\":\"qQRJGz-Qq1j8Zx-IL_9OXQ\",\"answers\":\"VMgb8Ah_UgkQMaXRBpQdQg\",\"received\":3,\"oldest\":2,\"data\":{\"outcome\":\"refused\",\"reason\":\"changed\",\"entry\":{\"id\":\"k1\",\"kind\":\"send\",\"bot\":\"b1\",\"chat\":\"c1\",\"space\":\"Home\",\"title\":\"Reply\",\"text\":\"May I send this?\",\"textBytes\":90,\"buttons\":[{\"const\":\"allow_once\",\"title\":\"Send\",\"note\":\"once\"}],\"facts\":[{\"name\":\"to\",\"value\":\"Ada\",\"of\":\"allow_once\"}],\"digest\":\"0f1e\",\"at\":1800000000000,\"state\":\"answered\",\"here\":true,\"answer\":{\"action\":\"accept\",\"pick\":\"allow_once\",\"at\":1800000000000,\"device\":\"Phone\"}}}}"
+  },
+  {
+    "name": "news",
+    "word": "{\"word\":\"news\",\"id\":\"UBV5mV4nOXCqeDHAzscHKg\",\"received\":3,\"oldest\":2,\"data\":{\"about\":\"browser\",\"device\":\"jvcQp2yLJ23r7TVwDRZ5TDbP__ZeHaYOysNBFPxsleg\",\"bot\":\"b1\",\"name\":\"Ada\",\"chat\":\"c1\",\"message\":\"m1\",\"entry\":{\"id\":\"k1\",\"kind\":\"send\",\"bot\":\"b1\",\"chat\":\"c1\",\"space\":\"Home\",\"title\":\"Reply\",\"text\":\"May I send this?\",\"textBytes\":90,\"buttons\":[{\"const\":\"allow_once\",\"title\":\"Send\",\"note\":\"once\"}],\"facts\":[{\"name\":\"to\",\"value\":\"Ada\",\"of\":\"allow_once\"}],\"digest\":\"0f1e\",\"at\":1800000000000,\"state\":\"answered\",\"here\":true,\"answer\":{\"action\":\"accept\",\"pick\":\"allow_once\",\"at\":1800000000000,\"device\":\"Phone\"}},\"text\":\"Sent\",\"at\":1800000000000}}"
+  },
+  {
+    "name": "list.confirmed",
+    "word": "{\"word\":\"list.confirmed\",\"id\":\"XF9FHCvGwDBKn76V4JwBuQ\",\"received\":3,\"oldest\":2,\"data\":{\"entry\":\"jvcQp2yLJ23r7TVwDRZ5TDbP__ZeHaYOysNBFPxsleg\"}}"
+  },
+  {
+    "name": "taken_back",
+    "word": "{\"word\":\"taken_back\",\"id\":\"mSv_a5O9-bfzgodL5_u9EA\",\"received\":3,\"oldest\":2}"
+  },
+  {
+    "name": "view",
+    "word": "{\"word\":\"view\",\"id\":\"H12edCEMBKq7eT_lK_Txsw\",\"answers\":\"5CKMUWcerQzqFKBlPpWdDw\",\"received\":3,\"oldest\":2,\"data\":{\"number\":3,\"whole\":true,\"page\":1,\"pages\":1,\"at\":1800000000000,\"bots\":[{\"id\":\"b1\",\"name\":\"Ada\",\"look\":\"blue\",\"state\":\"online\",\"space\":\"Home\"}],\"chats\":[{\"id\":\"c1\",\"title\":\"Plans\",\"bots\":[\"b1\"],\"change\":4,\"unread\":0,\"archived\":true,\"last\":{\"text\":\"Hi\",\"at\":1800000000000}}],\"entries\":[{\"id\":\"k1\",\"kind\":\"send\",\"bot\":\"b1\",\"chat\":\"c1\",\"space\":\"Home\",\"title\":\"Reply\",\"text\":\"May I send this?\",\"textBytes\":90,\"buttons\":[{\"const\":\"allow_once\",\"title\":\"Send\",\"note\":\"once\"}],\"facts\":[{\"name\":\"to\",\"value\":\"Ada\",\"of\":\"allow_once\"}],\"digest\":\"0f1e\",\"at\":1800000000000,\"state\":\"answered\",\"here\":true,\"answer\":{\"action\":\"accept\",\"pick\":\"allow_once\",\"at\":1800000000000,\"device\":\"Phone\"}}],\"entriesTotal\":0,\"works\":[{\"id\":\"m1\",\"bot\":\"b1\",\"chat\":\"c1\",\"name\":\"Reading\",\"done\":0,\"total\":3,\"state\":\"running\",\"startedAt\":1800000000000,\"endedAt\":1800000000001,\"steps\":2}],\"worksTotal\":1,\"have\":[{\"kind\":\"chat\",\"id\":\"c1\"}],\"gone\":[{\"kind\":\"card\",\"id\":\"k0\"}]}}"
+  },
+  {
+    "name": "chat.page",
+    "word": "{\"word\":\"chat.page\",\"id\":\"dAgn9v3YYfzX8svGp9SEPA\",\"answers\":\"uwCx5PuqC7SgLxXceep4wQ\",\"received\":3,\"oldest\":2,\"data\":{\"chat\":\"c1\",\"change\":4,\"items\":[{\"place\":0,\"change\":4,\"id\":\"m1\",\"from\":\"owner\",\"device\":\"Phone\",\"sentId\":\"2lhW3NlbzlKzy6nSrwOVBg\",\"at\":1800000000000,\"text\":\"\",\"textBytes\":70000,\"repliesTo\":\"m0\",\"quoted\":{\"from\":\"b1\",\"text\":\"Hi\"},\"files\":1,\"work\":{\"id\":\"m1\",\"bot\":\"b1\",\"chat\":\"c1\",\"name\":\"Reading\",\"done\":0,\"total\":3,\"state\":\"running\",\"startedAt\":1800000000000,\"endedAt\":1800000000001,\"steps\":2},\"card\":{\"id\":\"k1\",\"kind\":\"send\",\"bot\":\"b1\",\"chat\":\"c1\",\"space\":\"Home\",\"title\":\"Reply\",\"text\":\"May I send this?\",\"textBytes\":90,\"buttons\":[{\"const\":\"allow_once\",\"title\":\"Send\",\"note\":\"once\"}],\"facts\":[{\"name\":\"to\",\"value\":\"Ada\",\"of\":\"allow_once\"}],\"digest\":\"0f1e\",\"at\":1800000000000,\"state\":\"answered\",\"here\":true,\"answer\":{\"action\":\"accept\",\"pick\":\"allow_once\",\"at\":1800000000000,\"device\":\"Phone\"}},\"state\":\"begun\"},{\"place\":1,\"change\":2,\"line\":\"stays_on_host\"}],\"gone\":[\"m0\"],\"more\":true,\"works\":[{\"id\":\"m1\",\"bot\":\"b1\",\"chat\":\"c1\",\"name\":\"Reading\",\"done\":0,\"total\":3,\"state\":\"running\",\"startedAt\":1800000000000,\"endedAt\":1800000000001,\"steps\":2}]}}"
+  },
+  {
+    "name": "chat.page",
+    "word": "{\"word\":\"chat.page\",\"id\":\"rj3HT8GH7l4ZdIsMiX9MAQ\",\"answers\":\"l9AXvkrf0g_BMI5T4mol8w\",\"received\":3,\"oldest\":2,\"data\":{\"chat\":\"c1\",\"change\":0,\"items\":[],\"more\":false}}"
+  },
+  {
+    "name": "message.part",
+    "word": "{\"word\":\"message.part\",\"id\":\"kn1k-vDenku6GPGi1PZ-mg\",\"answers\":\"z5q32bifHNBDEtF3uaa_Eg\",\"received\":3,\"oldest\":2,\"data\":{\"chat\":\"c1\",\"message\":\"m1\",\"from\":60000,\"text\":\"end\",\"textBytes\":60003}}"
+  },
+  {
+    "name": "steps",
+    "word": "{\"word\":\"steps\",\"id\":\"q4IBWslFui1oyVd90LRrpw\",\"answers\":\"s4pSlUTC9D13QQ1VDwm0ow\",\"received\":3,\"oldest\":2,\"data\":{\"work\":\"m1\",\"number\":2,\"steps\":[{\"id\":\"s2\",\"parent\":\"s1\",\"name\":\"Reader\",\"tool\":\"shell\",\"kind\":\"execute\",\"title\":\"List\",\"command\":\"ls\",\"state\":\"done\",\"output\":\"a\",\"outputBytes\":9,\"exitCode\":0,\"startedAt\":1800000000000,\"endedAt\":1800000000001}],\"more\":false}}"
+  },
+  {
+    "name": "steps",
+    "word": "{\"word\":\"steps\",\"id\":\"TpKHPDrRS-quCyfKMIZnBQ\",\"answers\":\"D4WJcCDSQk-F4w0gWiZNow\",\"received\":3,\"oldest\":2,\"data\":{\"work\":\"m1\",\"number\":0,\"steps\":[],\"more\":false}}"
+  },
+  {
+    "name": "work.stopped",
+    "word": "{\"word\":\"work.stopped\",\"id\":\"XFyqZzwfcDmqmlnuGkcC8w\",\"answers\":\"BOPZ9f3a-wkT0aRn1nXPqw\",\"received\":3,\"oldest\":2,\"data\":{\"work\":\"m1\"}}"
+  },
+  {
+    "name": "send.value",
+    "word": "{\"word\":\"send.value\",\"id\":\"etEndVZ6vcvmkTFRu_o6LQ\",\"answers\":\"9_0tRgNqcLsee65HjkVCng\",\"received\":3,\"oldest\":2,\"data\":{\"card\":\"k1\",\"digest\":\"0f1e\",\"value\":\"jvcQp2yLJ23r7TVwDRZ5TDbP__ZeHaYOysNBFPxsleg\",\"recipient\":\"Ada\",\"text\":\"Hello\",\"facts\":[{\"name\":\"to\",\"value\":\"Ada\",\"of\":\"allow_once\"}],\"buttons\":[\"allow_once\",\"reject_once\"]}}"
+  },
+  {
+    "name": "send.value",
+    "word": "{\"word\":\"send.value\",\"id\":\"23crHT4BHsWC-CB4owlp6w\",\"answers\":\"A9DcFORHeVGReLGxm353UA\",\"received\":3,\"oldest\":2,\"data\":{\"card\":\"k1\",\"digest\":\"0f1e\",\"value\":\"jvcQp2yLJ23r7TVwDRZ5TDbP__ZeHaYOysNBFPxsleg\",\"recipient\":\"\",\"text\":\"\",\"buttons\":[]}}"
+  },
+  {
+    "name": "send.result",
+    "word": "{\"word\":\"send.result\",\"id\":\"5H-8i6YRtyCwrqKALylLYA\",\"answers\":\"Qrr7XLKihj8TuBjWV2BwlA\",\"received\":3,\"oldest\":2,\"data\":{\"entry\":{\"id\":\"k1\",\"kind\":\"send\",\"bot\":\"b1\",\"chat\":\"c1\",\"space\":\"Home\",\"title\":\"Reply\",\"text\":\"May I send this?\",\"textBytes\":90,\"buttons\":[{\"const\":\"allow_once\",\"title\":\"Send\",\"note\":\"once\"}],\"facts\":[{\"name\":\"to\",\"value\":\"Ada\",\"of\":\"allow_once\"}],\"digest\":\"0f1e\",\"at\":1800000000000,\"state\":\"answered\",\"here\":true,\"answer\":{\"action\":\"accept\",\"pick\":\"allow_once\",\"at\":1800000000000,\"device\":\"Phone\"}}}}"
+  },
+  {
+    "name": "refused",
+    "word": "{\"word\":\"refused\",\"id\":\"vZRZHKo-YsvqPHzLV1iUgA\",\"answers\":\"PLXKa52ql8b7HYltRY1lwg\",\"received\":3,\"oldest\":2,\"data\":{\"reason\":\"answer_on_host\"}}"
+  },
+  {
+    "name": "erase",
+    "word": "{\"word\":\"erase\",\"id\":\"GfkPmDVlB1vU8PXAJ1XWQQ\",\"received\":3,\"oldest\":2,\"data\":{\"items\":[{\"kind\":\"chat\",\"id\":\"c1\"}],\"undelivered\":[\"2lhW3NlbzlKzy6nSrwOVBg\"]}}"
+  },
+  {
+    "name": "erase",
+    "word": "{\"word\":\"erase\",\"id\":\"QhOFVvrLWEhOFQ0Uq-jiWQ\",\"received\":3,\"oldest\":2,\"data\":{\"items\":[],\"all\":true,\"keys\":true}}"
+  },
+  {
+    "name": "letter",
+    "word": "{\"word\":\"letter\",\"id\":\"4U56F8TJiVFATTHjXWBX0g\",\"received\":3,\"oldest\":2,\"data\":{\"bot\":\"b1\",\"name\":\"Ada\",\"to\":\"b2\",\"text\":\"Hello\",\"outside\":true}}"
+  },
+  {
+    "name": "names",
+    "word": "{\"word\":\"names\",\"id\":\"s0tfM3UHfzIBd6HUQF2qbQ\",\"received\":3,\"oldest\":2,\"data\":{\"revision\":2,\"bots\":[{\"id\":\"b2\",\"name\":\"Bob\",\"line\":\"Keeps the notes\"}]}}"
+  },
+  {
+    "name": "names",
+    "word": "{\"word\":\"names\",\"id\":\"OIOX3ktuG9HegrU304qFgw\",\"received\":3,\"oldest\":2,\"data\":{\"revision\":3,\"bots\":[]}}"
+  },
+  {
+    "name": "resend",
+    "word": "{\"word\":\"resend\",\"id\":\"oV5jn3NBvPrF0NiCM5qAaw\",\"received\":3,\"oldest\":2,\"data\":{\"numbers\":[2,5]}}"
+  },
+  {
+    "name": "resend",
+    "word": "{\"word\":\"resend\",\"id\":\"lbswM_MYQPYRdo3KUvVupw\",\"received\":3,\"oldest\":2,\"data\":{\"oldKey\":1,\"keyDocument\":{\"document\":\"eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJaNE8zZEgydTNWamdtWGZIQWZNUFRRYXplMzJjZC1uNGRvaWNxYWwzWGYwIiwia2V5cyI6W3sia2V5IjoickJJSUdwNXJwV3QwSEdveDFiTUxXdmljc1hZWlB4Tk5tc1ZVekp6U2tBUSIsIm51bWJlciI6MSwic3VpdGVzIjpbMV19XSwic2VxdWVuY2UiOjEsInYiOjF9\",\"signature\":\"JvLr9kEsPb0Kg5lsGzSJrHvJPmSnsnHeTcQEjhNs0Z_aUGiindSHrKxxcUa0ymZ0I-75CAsxkj7KkgqK9tjM0g\"}}}"
+  },
+  {
+    "name": "ack",
+    "word": "{\"word\":\"ack\",\"id\":\"4AGd2EvJOmpAu4ZtQfUcdQ\",\"received\":3,\"oldest\":2}"
+  },
+  {
+    "name": "in another form, with members nobody knows",
+    "word": "{ \"word\":\"ack\", \"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\", \"received\":0, \"oldest\":1, \"new\":[1.5,null] }"
+  },
+  {
+    "name": "with data members nobody knows",
+    "word": "{\"word\":\"erased\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{\"number\":1,\"new\":{}}}"
+  },
+  {
+    "name": "a name nobody knows",
+    "word": "{\"word\":\"terminal.open\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1,\"data\":{}}",
+    "refused": "unknown_word"
+  },
+  {
+    "name": "without a name",
+    "word": "{\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0,\"oldest\":1}",
+    "refused": "word"
+  },
+  {
+    "name": "without an ID",
+    "word": "{\"word\":\"ack\",\"received\":0,\"oldest\":1}",
+    "refused": "word"
+  },
+  {
+    "name": "with null for an ID",
+    "word": "{\"word\":\"ack\",\"id\":null,\"received\":0,\"oldest\":1}",
+    "refused": "word"
+  },
+  {
+    "name": "with a short ID",
+    "word": "{\"word\":\"ack\",\"id\":\"AAAA\",\"received\":0,\"oldest\":1}",
+    "refused": "word"
+  },
+  {
+    "name": "without received",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"oldest\":1}",
+    "refused": "word"
+  },
+  {
+    "name": "without oldest",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0}",
+    "refused": "word"
+  },
+  {
+    "name": "with a negative received",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":-1,\"oldest\":1}",
+    "refused": "word"
+  },
+  {
+    "name": "with a fraction",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\",\"received\":0.5,\"oldest\":1}",
+    "refused": "word"
+  },
+  {
+    "name": "an array",
+    "word": "[]",
+    "refused": "word"
+  },
+  {
+    "name": "cut",
+    "word": "{\"word\":\"ack\",\"id\":\"0Zl5ap3nRft4OCqi0jEh6Q\"",
+    "refused": "word"
+  }
+]

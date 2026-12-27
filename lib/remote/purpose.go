@@ -29,6 +29,9 @@ const (
 	PurposeNumbers    Purpose = "approval-numbers"
 	PurposeLeaving    Purpose = "leaving"
 	PurposeSession    Purpose = "session"
+	PurposeEnvelope   Purpose = "envelope"
+	PurposeSeal       Purpose = "seal"
+	PurposeSend       Purpose = "send-approval"
 )
 
 // Input is what is signed or hashed for p over data.

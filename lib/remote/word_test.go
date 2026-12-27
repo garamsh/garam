@@ -1,0 +1,303 @@
+package remote_test
+
+import (
+	"encoding"
+	"encoding/json"
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/lib/remote"
+)
+
+type wordCase struct {
+	Name string `json:"name"`
+	// Word is the word's bytes.
+	Word    string `json:"word"`
+	Refused string `json:"refused,omitempty"`
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// said is every word with the data it has, each member given.
+func said(t *testing.T) []struct {
+	name string
+	data any
+} {
+	c := newCast(t, 15)
+	hash, id := c.browser.id(), remote.NewRandomID()
+	entry := remote.WaitingEntry{
+		ID: "k1", Kind: "send", Bot: "b1", Chat: "c1", Space: "Home", Title: "Reply", Text: "May I send this?", TextBytes: 90,
+		Buttons: []remote.Button{{Const: "allow_once", Title: "Send", Note: "once"}},
+		Facts:   []remote.Fact{{Name: "to", Value: "Ada", Of: "allow_once"}}, Digest: "0f1e", At: now, State: "answered",
+		Here: true, Answer: &remote.EntryAnswer{Action: "accept", Pick: "allow_once", At: now, Device: "Phone"},
+	}
+	work := remote.Work{ID: "m1", Bot: "b1", Chat: "c1", Name: "Reading", Done: ptr(int64(0)), Total: ptr(int64(3)), State: "running", StartedAt: now, EndedAt: now + 1, Steps: 2}
+	item := remote.Item{
+		Place: 0, Change: 4, ID: "m1", From: "owner", Device: "Phone", SentID: &id, At: now, Text: ptr(""), TextBytes: 70_000,
+		RepliesTo: "m0", Quoted: &remote.Quoted{From: "b1", Text: "Hi"}, Files: 1, Work: &work, Card: &entry, State: "begun",
+	}
+	key := c.phone.device.KeyDocument
+	return []struct {
+		name string
+		data any
+	}{
+		{remote.SayChatWrite, remote.ChatWriteData{Chat: "c1", Text: "안녕", RepliesTo: "m1", WrittenAt: now}},
+		{remote.SayChatWrite, remote.ChatWriteData{Bot: "b1", Text: "Hello", WrittenAt: now}},
+		{remote.SayChatTakeBack, remote.ChatTakeBackData{Sent: id}},
+		{remote.SayCardAnswer, remote.CardAnswerData{Card: "k1", Digest: "0f1e", Action: "accept", Pick: "0"}},
+		{remote.SayCardAnswer, remote.CardAnswerData{Card: "k1", Digest: "0f1e", Action: "accept", Words: "Neither"}},
+		{remote.SayErased, remote.ErasedData{Number: 7}},
+		{remote.SayViewGet, remote.ViewGetData{After: ptr(int64(0))}},
+		{remote.SayViewOpen, remote.ViewGetData{}},
+		{remote.SayChatGet, remote.ChatGetData{Chat: "c1", After: ptr(int64(0)), Limit: 50}},
+		{remote.SayChatGet, remote.ChatGetData{Chat: "c1", Before: ptr(int64(9))}},
+		{remote.SayChatOpen, remote.ChatOpenData{Chat: "c1", After: ptr(int64(4))}},
+		{remote.SayChatRead, remote.ChatReadData{Chat: "c1", Place: 9}},
+		{remote.SayMessageGet, remote.MessageGetData{Chat: "c1", Message: "m1"}},
+		{remote.SayStepsGet, remote.StepsGetData{Work: "m1", After: ptr(int64(1))}},
+		{remote.SayWorkStop, remote.WorkStopData{Work: "m1"}},
+		{remote.SaySendOpen, remote.SendOpenData{Card: "k1"}},
+		{remote.SaySendAnswer, remote.SendAnswerData{Card: "k1", Digest: "0f1e", Button: remote.ButtonAllowOnce, Value: hash, Approval: remote.Approved{Signature: key.Signature}}},
+		{remote.SaySendAnswer, remote.SendAnswerData{
+			Card: "k1", Digest: "0f1e", Button: remote.ButtonRejectOnce, Value: hash,
+			Approval: remote.Approved{AuthenticatorData: []byte("a"), ClientDataJSON: []byte("{}"), Signature: key.Signature},
+		}},
+		{remote.SayOpened, nil},
+		{remote.SayReceipt, remote.ReceiptData{Outcome: remote.OutcomeReceived, Chat: "c1", Message: "m1"}},
+		{remote.SayReceipt, remote.ReceiptData{Outcome: remote.OutcomeRefused, Reason: remote.ReasonChanged, Entry: &entry}},
+		{remote.SayNews, remote.NewsData{About: "browser", Device: &hash, Bot: "b1", Name: "Ada", Chat: "c1", Message: "m1", Entry: &entry, Text: "Sent", At: now}},
+		{remote.SayListConfirmed, remote.ListConfirmedData{Entry: hash}},
+		{remote.SayTakenBack, nil},
+		{remote.SayView, remote.ViewData{
+			Number: 3, Whole: true, Page: 1, Pages: 1, At: now, Bots: []remote.Bot{{ID: "b1", Name: "Ada", Look: "blue", State: "online", Space: "Home"}},
+			Chats:   []remote.Chat{{ID: "c1", Title: "Plans", Bots: []string{"b1"}, Change: 4, Archived: true, Last: &remote.Preview{Text: "Hi", At: now}}},
+			Entries: []remote.WaitingEntry{entry}, EntriesTotal: ptr(int64(0)), Works: []remote.Work{work}, WorksTotal: ptr(int64(1)),
+			Have: []remote.ItemRef{{Kind: "chat", ID: "c1"}}, Gone: []remote.ItemRef{{Kind: "card", ID: "k0"}},
+		}},
+		{remote.SayChatPage, remote.ChatPageData{Chat: "c1", Change: 4, Items: []remote.Item{item, {Place: 1, Change: 2, Line: remote.StaysOnHost}}, Gone: []string{"m0"}, More: true, Works: []remote.Work{work}}},
+		{remote.SayChatPage, remote.ChatPageData{Chat: "c1"}},
+		{remote.SayMessagePart, remote.MessagePartData{Chat: "c1", Message: "m1", From: 60_000, Text: "end", TextBytes: 60_003}},
+		{remote.SaySteps, remote.StepsData{Work: "m1", Number: 2, Steps: []remote.Step{{
+			ID: "s2", Parent: "s1", Name: "Reader", Tool: "shell", Kind: "execute", Title: "List", Command: "ls", State: "done",
+			Output: "a", OutputBytes: 9, ExitCode: ptr(int64(0)), StartedAt: now, EndedAt: now + 1,
+		}}}},
+		{remote.SaySteps, remote.StepsData{Work: "m1"}},
+		{remote.SayWorkStopped, remote.WorkStopData{Work: "m1"}},
+		{remote.SaySendValue, remote.SendValueData{Card: "k1", Digest: "0f1e", Value: hash, Recipient: "Ada", Text: "Hello", Facts: entry.Facts, Buttons: []string{remote.ButtonAllowOnce, remote.ButtonRejectOnce}}},
+		{remote.SaySendValue, remote.SendValueData{Card: "k1", Digest: "0f1e", Value: hash}},
+		{remote.SaySendResult, remote.SendResultData{Entry: entry}},
+		{remote.SayRefused, remote.RefusedData{Reason: remote.ReasonAnswerOnHost}},
+		{remote.SayErase, remote.EraseData{Items: []remote.ItemRef{{Kind: "chat", ID: "c1"}}, Undelivered: []remote.RandomID{id}}},
+		{remote.SayErase, remote.EraseData{All: true, Keys: true}},
+		{remote.SayLetter, remote.LetterData{Bot: "b1", Name: "Ada", To: "b2", Text: "Hello", Outside: true}},
+		{remote.SayNames, remote.NamesData{Revision: 2, Bots: []remote.NamedBot{{ID: "b2", Name: "Bob", Line: "Keeps the notes"}}}},
+		{remote.SayNames, remote.NamesData{Revision: 3}},
+		{remote.SayResend, remote.ResendData{Numbers: []int64{2, 5}}},
+		{remote.SayResend, remote.ResendData{OldKey: 1, KeyDocument: &key}},
+		{remote.SayAck, nil},
+	}
+}
+
+var answering = []string{
+	remote.SayReceipt, remote.SayView, remote.SayChatPage, remote.SayMessagePart, remote.SaySteps,
+	remote.SayWorkStopped, remote.SaySendValue, remote.SaySendResult, remote.SayRefused,
+}
+
+func TestWord_Vectors(t *testing.T) {
+	types := map[string]reflect.Type{}
+	var made []wordCase
+	for _, one := range said(t) {
+		if one.data != nil {
+			types[one.name] = reflect.TypeOf(one.data)
+		}
+		var answers *remote.RandomID
+		for _, name := range answering {
+			if name == one.name {
+				answers = ptr(remote.NewRandomID())
+			}
+		}
+		word, err := remote.NewWord(one.name, answers, one.data)
+		require.NoError(t, err)
+		word.Received, word.Oldest = 3, 2
+		b, err := word.Bytes()
+		require.NoError(t, err)
+		made = append(made, wordCase{Name: one.name, Word: string(b)})
+	}
+	drawn := remote.NewRandomID()
+	id := `"id":"` + string(must(t, drawn[:])) + `"`
+	taken := func(name, word string) { made = append(made, wordCase{Name: name, Word: word}) }
+	refused := func(name, word, code string) { made = append(made, wordCase{name, word, code}) }
+	taken("in another form, with members nobody knows", "{ \"word\":\"ack\", "+id+", \"received\":0, \"oldest\":1, \"new\":[1.5,null] }")
+	taken("with data members nobody knows", `{"word":"erased",`+id+`,"received":0,"oldest":1,"data":{"number":1,"new":{}}}`)
+	refused("a name nobody knows", `{"word":"terminal.open",`+id+`,"received":0,"oldest":1,"data":{}}`, "unknown_word")
+	refused("without a name", `{`+id+`,"received":0,"oldest":1}`, "word")
+	refused("without an ID", `{"word":"ack","received":0,"oldest":1}`, "word")
+	refused("with null for an ID", `{"word":"ack","id":null,"received":0,"oldest":1}`, "word")
+	refused("with a short ID", `{"word":"ack","id":"AAAA","received":0,"oldest":1}`, "word")
+	refused("without received", `{"word":"ack",`+id+`,"oldest":1}`, "word")
+	refused("without oldest", `{"word":"ack",`+id+`,"received":0}`, "word")
+	refused("with a negative received", `{"word":"ack",`+id+`,"received":-1,"oldest":1}`, "word")
+	refused("with a fraction", `{"word":"ack",`+id+`,"received":0.5,"oldest":1}`, "word")
+	refused("an array", `[]`, "word")
+	refused("cut", `{"word":"ack",`+id, "word")
+
+	c := newCast(t, 16)
+	l := listed(t, c.pc, c.laptop, c.phone, c.browser)
+	for _, tc := range vectors(t, "words.json", made) {
+		t.Run(tc.Name, func(t *testing.T) {
+			// The one pair that may say this word in this class.
+			var got remote.Word
+			var err error
+			for _, pair := range [][2]actor{{c.browser, c.pc}, {c.pc, c.browser}, {c.pc, c.laptop}} {
+				for _, class := range []remote.Class{remote.ClassKept, remote.ClassLive, remote.ClassLatest} {
+					r := remote.Recipient{Account: account, Self: pair[1].id(), List: l, Key: keyOf(pair[1]), Highest: noneTaken}
+					e, sealErr := remote.Seal(head(pair[0], pair[1], l, class), []byte(tc.Word), pair[1].receiving.PublicKey().Bytes(), pair[0].identity)
+					require.NoError(t, sealErr)
+					var word remote.Word
+					if _, word, err = r.Open(e, now); err == nil {
+						got = word
+					} else if tc.Refused != "" {
+						requireRefused(t, tc.Refused, err)
+					}
+				}
+			}
+			if tc.Refused != "" {
+				require.Empty(t, got.Name)
+				return
+			}
+			require.NotEmpty(t, got.Name)
+			again, err := got.Bytes()
+			require.NoError(t, err)
+			if strings.Contains(tc.Name, "nobody knows") {
+				return
+			}
+			require.JSONEq(t, tc.Word, string(again))
+			if got.Data == nil {
+				require.ErrorIs(t, got.Read(&struct{}{}), remote.ErrWord)
+				return
+			}
+			// The Go type keeps every member.
+			data := reflect.New(types[got.Name])
+			require.NoError(t, got.Read(data.Interface()))
+			written, err := json.Marshal(data.Interface())
+			require.NoError(t, err)
+			require.JSONEq(t, string(got.Data), string(written))
+		})
+	}
+	require.ErrorIs(t, remote.Word{Data: []byte("null")}.Read(&remote.ErasedData{}), remote.ErrWord)
+	require.ErrorIs(t, remote.Word{Data: []byte(`{"number":"1"}`)}.Read(&remote.ErasedData{}), remote.ErrWord)
+	_, err := remote.Word{Name: remote.SayLetter, Data: []byte(`"` + strings.Repeat("a", remote.MaxWord) + `"`)}.Bytes()
+	requireRefused(t, "size", err)
+}
+
+// schema is as much of JSON Schema as words.schema.json says the shape
+// of a word with.
+type schema struct {
+	Ref        string                     `json:"$ref"`
+	Type       string                     `json:"type"`
+	Required   []string                   `json:"required"`
+	Properties map[string]json.RawMessage `json:"properties"`
+	Items      *schema                    `json:"items"`
+	OneOf      []schema                   `json:"oneOf"`
+	Const      any                        `json:"const"`
+	Defs       map[string]schema          `json:"$defs"`
+}
+
+// The Go types have the members of the published schema, no more and no
+// fewer, each of its type, and leave out only what may be missing.
+func TestData_HasTheShapeOfTheSchema(t *testing.T) {
+	raw, err := os.ReadFile("../../specs/remote-devices/words.schema.json")
+	require.NoError(t, err)
+	var whole schema
+	require.NoError(t, json.Unmarshal(raw, &whole))
+	types := map[string]reflect.Type{}
+	for _, one := range said(t) {
+		types[one.name] = reflect.TypeOf(one.data)
+	}
+	require.Len(t, whole.OneOf, len(types))
+	data := 0
+	for name, typ := range types {
+		def, has := whole.Defs["data."+name]
+		require.Equal(t, typ != nil, has, name)
+		if has {
+			data++
+			sameShape(t, whole.Defs, name, def, typ)
+		}
+	}
+	for name := range whole.Defs {
+		if strings.HasPrefix(name, "data.") {
+			data--
+		}
+	}
+	require.Zero(t, data, "a word of the schema that has no Go type")
+}
+
+func sameShape(t *testing.T, defs map[string]schema, at string, s schema, typ reflect.Type) {
+	t.Helper()
+	for s.Ref != "" {
+		s = defs[strings.TrimPrefix(s.Ref, "#/$defs/")]
+	}
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	if len(s.OneOf) > 0 && s.Properties == nil {
+		// One Go type for every form: it has all their members, and
+		// always writes those that each form has.
+		all := schema{Type: "object", Properties: map[string]json.RawMessage{}}
+		count := map[string]int{}
+		for _, one := range s.OneOf {
+			if one.Ref != "" {
+				one = defs[strings.TrimPrefix(one.Ref, "#/$defs/")]
+			}
+			for name, member := range one.Properties {
+				all.Properties[name] = member
+			}
+			for _, name := range one.Required {
+				if count[name]++; count[name] == len(s.OneOf) {
+					all.Required = append(all.Required, name)
+				}
+			}
+		}
+		s = all
+	}
+	if _, isConst := s.Const.(string); isConst {
+		s.Type = "string"
+	}
+	_, isText := reflect.New(typ).Interface().(encoding.TextUnmarshaler)
+	switch {
+	case s.Type == "string":
+		require.True(t, isText || typ.Kind() == reflect.String, at)
+	case s.Type == "integer":
+		require.Equal(t, reflect.Int64, typ.Kind(), at)
+	case s.Type == "boolean":
+		require.Equal(t, reflect.Bool, typ.Kind(), at)
+	case s.Type == "array":
+		require.Equal(t, reflect.Slice, typ.Kind(), at)
+		sameShape(t, defs, at+"[]", *s.Items, typ.Elem())
+	case s.Type == "object":
+		require.Equal(t, reflect.Struct, typ.Kind(), at)
+		var names, always []string
+		for field := range typ.Fields() {
+			name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
+			names = append(names, name)
+			if options == "" {
+				always = append(always, name)
+				_, writes := reflect.New(field.Type).Interface().(json.Marshaler)
+				_, isText := reflect.New(field.Type).Interface().(encoding.TextMarshaler)
+				require.True(t, field.Type.Kind() != reflect.Slice || writes || isText, "%s.%s is written as null when it is nil", at, name)
+			}
+			require.Contains(t, s.Properties, name, at)
+			var member schema
+			require.NoError(t, json.Unmarshal(s.Properties[name], &member))
+			sameShape(t, defs, at+"."+name, member, field.Type)
+		}
+		require.Len(t, s.Properties, len(names), "%s has %v", at, names)
+		require.ElementsMatch(t, s.Required, always, at)
+	default:
+		t.Fatalf("%s has the type %q, which this test does not know", at, s.Type)
+	}
+}

@@ -1,0 +1,270 @@
+[
+  {
+    "name": "in order",
+    "steps": [
+      {
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "received": 1,
+        "missing": []
+      },
+      {
+        "number": 2,
+        "id": "77NnALu4RAtqgxkfJ4xoPQ",
+        "received": 2,
+        "missing": []
+      }
+    ]
+  },
+  {
+    "name": "the same word sealed again, to a new key too",
+    "steps": [
+      {
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "received": 1,
+        "missing": []
+      },
+      {
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "again": true,
+        "received": 1,
+        "missing": []
+      }
+    ]
+  },
+  {
+    "name": "another word under a used number",
+    "steps": [
+      {
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "received": 1,
+        "missing": []
+      },
+      {
+        "number": 1,
+        "id": "77NnALu4RAtqgxkfJ4xoPQ",
+        "refused": "number_used",
+        "received": 1,
+        "missing": []
+      }
+    ]
+  },
+  {
+    "name": "a used ID under another number",
+    "steps": [
+      {
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "received": 1,
+        "missing": []
+      },
+      {
+        "number": 2,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "refused": "id_used",
+        "received": 2,
+        "missing": []
+      },
+      {
+        "number": 2,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "again": true,
+        "received": 2,
+        "missing": []
+      }
+    ]
+  },
+  {
+    "name": "a missing number that comes",
+    "steps": [
+      {
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "received": 1,
+        "missing": []
+      },
+      {
+        "number": 3,
+        "id": "siUgK0rFQF7iADu884accQ",
+        "received": 1,
+        "missing": [
+          2
+        ]
+      },
+      {
+        "number": 2,
+        "id": "77NnALu4RAtqgxkfJ4xoPQ",
+        "received": 3,
+        "missing": []
+      }
+    ]
+  },
+  {
+    "name": "a missing number that ended",
+    "steps": [
+      {
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "received": 1,
+        "missing": []
+      },
+      {
+        "number": 4,
+        "id": "siUgK0rFQF7iADu884accQ",
+        "received": 1,
+        "missing": [
+          2,
+          3
+        ]
+      },
+      {
+        "ended": 3,
+        "received": 1,
+        "missing": [
+          2
+        ]
+      },
+      {
+        "ended": 2,
+        "received": 4,
+        "missing": []
+      },
+      {
+        "number": 2,
+        "id": "77NnALu4RAtqgxkfJ4xoPQ",
+        "refused": "ended",
+        "received": 4,
+        "missing": []
+      }
+    ]
+  },
+  {
+    "name": "an ended number above a missing one, whose word comes late",
+    "steps": [
+      {
+        "ended": 2,
+        "received": 0,
+        "missing": [
+          1
+        ]
+      },
+      {
+        "number": 2,
+        "id": "77NnALu4RAtqgxkfJ4xoPQ",
+        "refused": "ended",
+        "received": 0,
+        "missing": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "name": "an end that was told of a used number",
+    "steps": [
+      {
+        "number": 2,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "received": 0,
+        "missing": [
+          1
+        ]
+      },
+      {
+        "ended": 2,
+        "received": 0,
+        "missing": [
+          1
+        ]
+      },
+      {
+        "number": 2,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "again": true,
+        "received": 0,
+        "missing": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "name": "what is lower than the oldest has ended",
+    "steps": [
+      {
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "received": 1,
+        "missing": []
+      },
+      {
+        "oldest": 5,
+        "received": 4,
+        "missing": []
+      },
+      {
+        "number": 3,
+        "id": "77NnALu4RAtqgxkfJ4xoPQ",
+        "refused": "ended",
+        "received": 4,
+        "missing": []
+      },
+      {
+        "number": 5,
+        "id": "siUgK0rFQF7iADu884accQ",
+        "received": 5,
+        "missing": []
+      }
+    ]
+  },
+  {
+    "name": "an oldest number that was overtaken",
+    "steps": [
+      {
+        "oldest": 5,
+        "received": 4,
+        "missing": []
+      },
+      {
+        "oldest": 2,
+        "received": 4,
+        "missing": []
+      },
+      {
+        "number": 1,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "refused": "ended",
+        "received": 4,
+        "missing": []
+      }
+    ]
+  },
+  {
+    "name": "an oldest number that names a gap",
+    "steps": [
+      {
+        "number": 6,
+        "id": "PvkCAxJzFeilrAS1cCA9yg",
+        "received": 0,
+        "missing": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "oldest": 4,
+        "received": 3,
+        "missing": [
+          4,
+          5
+        ]
+      }
+    ]
+  }
+]

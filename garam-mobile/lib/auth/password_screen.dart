@@ -14,14 +14,19 @@ import 'session_port.dart';
 class PasswordScreen extends StatefulWidget {
   const PasswordScreen({
     super.key,
-    required this.session,
-    required this.onRegister,
+    required this.signIn,
+    this.onRegister,
+    this.onSignedIn,
   });
 
-  final SessionPort session;
+  /// Throws [SignInRefused].
+  final Future<void> Function(String username, String password) signIn;
 
-  /// Goes to making an account.
-  final VoidCallback onRegister;
+  /// Goes to making an account; null where none is made from here.
+  final VoidCallback? onRegister;
+
+  /// What follows, where the screen is not taken away by the sign-in.
+  final VoidCallback? onSignedIn;
 
   @override
   State<PasswordScreen> createState() => _PasswordScreenState();
@@ -49,9 +54,10 @@ class _PasswordScreenState extends State<PasswordScreen> {
       _refused = null;
     });
     try {
-      await widget.session.signIn(name, password);
+      await widget.signIn(name, password);
       // The phone may offer to keep the password it was typed into.
       TextInput.finishAutofillContext();
+      if (mounted) widget.onSignedIn?.call();
     } on SignInRefused catch (refusal) {
       if (!mounted) return;
       _password.clear();
@@ -98,12 +104,14 @@ class _PasswordScreenState extends State<PasswordScreen> {
             busy: _busy,
             onPressed: _signIn,
           ),
-          const SizedBox(height: FormMeasures.asideTop),
-          FormAside(
-            question: words.noAccount,
-            answer: words.createAccount,
-            onPressed: widget.onRegister,
-          ),
+          if (widget.onRegister case final register?) ...[
+            const SizedBox(height: FormMeasures.asideTop),
+            FormAside(
+              question: words.noAccount,
+              answer: words.createAccount,
+              onPressed: register,
+            ),
+          ],
         ],
       ),
     );

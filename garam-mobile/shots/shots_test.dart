@@ -20,6 +20,7 @@ import 'package:garam_mobile/auth/wordmark.dart';
 import 'package:garam_mobile/auth/age_screen.dart';
 import 'package:garam_mobile/auth/apple_button.dart';
 import 'package:garam_mobile/auth/session_port.dart';
+import 'package:garam_mobile/deletion/deletion_port.dart';
 import 'package:garam_mobile/design/wide_button.dart';
 import 'package:garam_mobile/design/back_arrow.dart';
 import 'package:garam_mobile/settings/settings_screen.dart';
@@ -84,7 +85,7 @@ Future<void> _show(
   double textScale = 1,
   HostPort? host,
   LockPort? lock,
-  SessionPort? session,
+  DeletionPort? session,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;

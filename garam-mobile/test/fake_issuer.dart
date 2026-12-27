@@ -92,7 +92,9 @@ class MemoryVault implements TokenVault {
 
 /// What one request to the fake issuer said.
 class Received {
-  Received(this.path, this.headers, this.body);
+  Received(this.path, this.headers, this.body, {this.method = 'POST'});
+
+  final String method;
 
   final String path;
   final HttpHeaders headers;
@@ -145,7 +147,12 @@ class FakeIssuer {
 
   Future<void> _answer(HttpRequest request) async {
     final body = await utf8.decodeStream(request);
-    final got = Received(request.uri.path, request.headers, body);
+    final got = Received(
+      request.uri.path,
+      request.headers,
+      body,
+      method: request.method,
+    );
     received.add(got);
     final response = request.response;
     if (held.contains(got.path)) await release.future;
@@ -167,7 +174,26 @@ class FakeIssuer {
         return;
       }
     }
-    if (got.path == '/api/v1/auth/logout') {
+    if (got.path == '/api/v1/me') {
+      final who = people[got.headers.value('authorization')];
+      if (who == null) {
+        response.statusCode = HttpStatus.forbidden;
+        response.write(jsonEncode({'reason': 'account_closing'}));
+      } else {
+        response.write(jsonEncode({'grn': who}));
+      }
+    } else if (got.path == '/api/v1/me/deletion') {
+      if (deletionDropped) {
+        final socket = await response.detachSocket(writeHeaders: false);
+        socket.destroy();
+        return;
+      }
+      final (status, answer) = deletion[got.method]!;
+      response.statusCode = status;
+      if (answer != null) response.write(jsonEncode(answer));
+    } else if (got.path == '/api/v1/orgs') {
+      response.write(jsonEncode({'organizations': organizations}));
+    } else if (got.path == '/api/v1/auth/logout') {
       response.statusCode = HttpStatus.noContent;
     } else if (got.path == '/api/v1/auth/providers') {
       response.write(jsonEncode(providers));
@@ -195,6 +221,30 @@ class FakeIssuer {
     }
     await response.close();
   }
+
+  /// Who each bearer is; one that is absent is an account being deleted.
+  final people = <String?, String>{
+    'Bearer access-0': 'grn:person:sam',
+    'Bearer access-app': 'grn:person:sam',
+  };
+
+  /// What each method of the account's deletion answers.
+  final deletion = <String, (int, Object?)>{
+    'GET': (
+      HttpStatus.ok,
+      {
+        'nickname': '샘',
+        'offered': true,
+        'handOver': <Object>[],
+        'connections': 2,
+      },
+    ),
+  };
+
+  /// Whether a deletion's request gets its connection cut and no answer.
+  bool deletionDropped = false;
+
+  List<Object> organizations = [];
 
   /// What the providers' list answers.
   Object providers = ['google', 'apple', 'email', 'later'];

@@ -14,4 +14,5 @@ String refusalWords(Words words, SignInRefusal why) => switch (why) {
   SignInRefusal.accountExists || SignInRefusal.elsewhere => words.accountExists,
   SignInRefusal.mailSuppressed => words.mailSuppressed,
   SignInRefusal.notTaken => words.notTaken,
+  SignInRefusal.otherAccount => words.otherAccount,
 };

@@ -84,8 +84,10 @@ class _StartScreenState extends State<StartScreen> {
     unawaited(
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              PasswordScreen(session: widget.session, onRegister: _register),
+          builder: (_) => PasswordScreen(
+            signIn: widget.session.signIn,
+            onRegister: _register,
+          ),
         ),
       ),
     );

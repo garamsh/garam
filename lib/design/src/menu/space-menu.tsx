@@ -198,7 +198,7 @@ export function SpaceMenu({
     <span
       aria-hidden
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-md text-xs leading-none font-normal",
+        "flex aspect-square shrink-0 items-center justify-center rounded-md px-1 text-xs leading-none font-normal",
         size,
         orgColor(one.id),
       )}
@@ -310,8 +310,8 @@ export function SpaceMenu({
               aria-label={t("shell.switchOrg", { name: org.name })}
               className="flex h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent"
             >
-              {badge(org, "size-6.5")}
-              <span className="min-w-0 truncate text-left text-name font-semibold">
+              {badge(org, "min-w-6.5")}
+              <span className="min-w-0 truncate text-left text-name font-semibold text-foreground">
                 {org.name}
               </span>
               <ChevronsUpDownIcon
@@ -335,7 +335,7 @@ export function SpaceMenu({
                     aria-current={one.id === org.id ? "true" : undefined}
                     data-org={one.id}
                   >
-                    {badge(one, "size-6")}
+                    {badge(one, "min-w-6")}
                     <span className="min-w-0 flex-1 truncate text-left">
                       {one.name}
                     </span>
@@ -529,7 +529,9 @@ function Row({ row }: { row: MenuRow }) {
             <span
               aria-hidden
               className={
-                action.buttons === 2 ? "w-13 max-md:w-23" : "w-6 max-md:w-11"
+                action.buttons === 2
+                  ? "w-13 max-md:w-23 md:touch:w-16"
+                  : "w-6 max-md:w-11"
               }
             />
           )}
@@ -551,7 +553,9 @@ function Row({ row }: { row: MenuRow }) {
         {action && (
           <div
             className={cn(
-              "absolute top-1/2 flex -translate-y-1/2 items-center gap-1",
+              // Two 24px buttons are pressed 40px wide under a finger,
+              // so they stand that much further apart.
+              "absolute top-1/2 flex -translate-y-1/2 items-center gap-1 md:touch:gap-4",
               arrow ? "right-7" : "right-1",
               // Under a finger it opens by holding the row instead.
               action.quiet &&

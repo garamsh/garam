@@ -36,6 +36,13 @@ type MessageRecord struct {
 	// Suggest is set where the client asked for what the person might say next. The suggestion itself is
 	// kept in no record.
 	Suggest bool `json:"suggest,omitempty"`
+	// Conversation names the conversation the message is a turn of, empty for one of its own, and stays with
+	// the record, so that forgetting the message finds it (MSG-16).
+	Conversation string `json:"conversation,omitempty"`
+	// Earlier is what was said in Conversation before. It goes once the message is done.
+	Earlier string `json:"earlier,omitempty"`
+	// ConversationStarted is set where Conversation began with the message's task.
+	ConversationStarted bool `json:"conversationStarted,omitempty"`
 	// LoginEnded is set where the end of its engine's login cut the task short after it called a tool.
 	LoginEnded bool `json:"loginEnded,omitempty"`
 	// MovedTo is the engine account the Bot had gone on to by itself when the message's task ran (MSG-13).
@@ -105,15 +112,63 @@ func (r *MessageRecords) Create(id string, givenAt time.Time) error {
 
 // AsksSuggestion records that the client of the message id asked for a suggestion.
 func (r *MessageRecords) AsksSuggestion(id string) error {
+	return r.change(id, func(record *MessageRecord) { record.Suggest = true })
+}
+
+// TurnOf records that the message id is a turn of conversation, before which earlier was said.
+func (r *MessageRecords) TurnOf(id, conversation, earlier string) error {
+	return r.change(id, func(record *MessageRecord) { record.Conversation, record.Earlier = conversation, earlier })
+}
+
+// StartedConversation records that the conversation of the message id began with its task. An id with no
+// record, or one that is done or of no conversation, is left as it is.
+func (r *MessageRecords) StartedConversation(id string) error {
+	record, err := r.Get(id)
+	if errors.Is(err, ErrNoMessage) {
+		return nil
+	}
+	if err != nil || record.Conversation == "" || record.ConversationStarted || record.Outcome != "" {
+		return err
+	}
+	return r.change(id, func(record *MessageRecord) { record.ConversationStarted = true })
+}
+
+// change replaces the record of id with what do makes of it.
+func (r *MessageRecords) change(id string, do func(*MessageRecord)) error {
 	record, err := r.Get(id)
 	if err != nil {
 		return err
 	}
-	record.Suggest = true
+	do(&record)
 	if err := r.replace(record); err != nil {
 		return fmt.Errorf("keep the message %s: %w", id, err)
 	}
 	return nil
+}
+
+// TurnsOf are the messages of the conversations, those done and taken among them. A record that cannot be
+// read names none.
+func (r *MessageRecords) TurnsOf(conversations []string) ([]MessageRecord, error) {
+	if len(conversations) == 0 {
+		return nil, nil
+	}
+	ids, err := r.held()
+	if err != nil {
+		return nil, err
+	}
+	var turns []MessageRecord
+	for _, id := range ids {
+		if record, err := r.Get(id); err == nil && slices.Contains(conversations, record.Conversation) {
+			turns = append(turns, record)
+		}
+	}
+	return turns, nil
+}
+
+// DropEarlier removes what the message id carries of its conversation before it, which may be words
+// that were deleted since.
+func (r *MessageRecords) DropEarlier(id string) error {
+	return r.change(id, func(record *MessageRecord) { record.Earlier = "" })
 }
 
 // Get answers the record of id, or ErrNoMessage.
@@ -172,7 +227,7 @@ func (r *MessageRecords) Finish(id string, outcome agent.Outcome, result string,
 		return err
 	}
 	record.Outcome, record.Result, record.DoneAt = outcome, cut(result), &doneAt
-	record.Retry, record.Said = "", ""
+	record.Retry, record.Said, record.Earlier = "", "", ""
 	if err := r.replace(record); err != nil {
 		return fmt.Errorf("keep the result of the message %s: %w", id, err)
 	}

@@ -114,6 +114,20 @@ func TestAvailabilityOf_NamesEachReasonFromTheStateTheBotIsDrivenInto(t *testing
 				bot.SessionStatus{Reason: bot.ReasonWaitingForWorkspace})
 		},
 	}, {
+		name: "a workspace its cluster cannot serve as declared", reason: bot.AvailabilityAdapterUnavailable, source: true,
+		status: func(t *testing.T) bot.Status {
+			place := startPlace(t)
+			// As a connector refuses a Bot whose engine it has no workspace image for.
+			place.fixture(nil, "bot", team, "mira", "--unsupported", attachment)
+			var started reference.InstanceAnswer
+			place.fixture(&started, "instance", team, "mira")
+			credential := filepath.Join(t.TempDir(), "credential")
+			place.credential(credential, started.Instance)
+			w, _ := drive(t, place, credential, &sleeps{})
+			require.Eventually(t, func() bool { return w.Status().Unsupported }, wait, time.Millisecond)
+			return withSession(w.Status(), bot.SessionStatus{Reason: bot.ReasonWaitingForWorkspace})
+		},
+	}, {
 		name: "a bot with no workspace", reason: bot.AvailabilityNoWorkspace, source: true,
 		status: func(*testing.T) bot.Status { return bot.Status{State: bot.StateRunning} },
 	}, {

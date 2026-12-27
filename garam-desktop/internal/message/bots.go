@@ -2,6 +2,22 @@ package message
 
 import "context"
 
+// Given is what a task gives its bot.
+type Given struct {
+	// Content is the task's input.
+	Content string
+	// Files are put in the bot's workspace.
+	Files []Upload
+	// Suggest asks for what the person might say after the answer.
+	Suggest bool
+	// Conversation names the conversation the task is the next turn of,
+	// empty for one of its own.
+	Conversation string
+	// Earlier is what was said in Conversation before, which the bot is
+	// given only where its engine begins it anew.
+	Earlier string
+}
+
 // Bots is the bots' tasks at the daemon.
 type Bots interface {
 	// Fits says whether one Give carries content.
@@ -9,19 +25,21 @@ type Bots interface {
 	// Carries is ErrFilesUnsupported where the daemon takes no files with
 	// a message, and nil where it takes them or cannot be asked now.
 	Carries(ctx context.Context) error
-	// Give gives bot the task id with the input content and the files,
-	// which the daemon puts in the bot's workspace. It answers
-	// ErrGiven for an id given before, ErrGone for a bot the daemon does
-	// not hold, ErrRefused or ErrUnreachable. suggest asks for what the
-	// person might say after the answer.
-	Give(ctx context.Context, bot, id, content string, files []Upload, suggest bool) error
+	// Converses reports whether the daemon has a bot go on with a
+	// conversation, or answers ErrUnreachable.
+	Converses(ctx context.Context) (bool, error)
+	// Give gives bot the task id. It answers ErrGiven for an id given
+	// before, ErrGone for a bot the daemon does not hold, ErrRefused or
+	// ErrUnreachable.
+	Give(ctx context.Context, bot, id string, given Given) error
 	// Read answers how the task id stands, or ErrGone or ErrUnreachable.
 	Read(ctx context.Context, bot, id string) (Result, error)
 	// Take has the daemon forget an ended task's result. A task it holds
 	// no longer is taken.
 	Take(ctx context.Context, bot, id string) error
 	// Forget removes what the daemon and the bot's workspace keep of the
-	// tasks ids, stopping one that runs, and answers the engine that
+	// tasks ids, and the engine's record of each conversation one is a
+	// turn of, whole, stopping one that runs, and answers the engine that
 	// keeps a record it cannot remove, empty where none does. A bot the
 	// daemon does not hold has nothing left.
 	Forget(ctx context.Context, bot string, ids []string) (string, error)

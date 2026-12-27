@@ -159,6 +159,12 @@ describe("a bot's skills", () => {
     expect(screen.queryByRole("button", { name: "skills.add" })).toBeNull();
   });
 
+  test("says a seat's bot that received nothing has none", async () => {
+    bot({ seat: true, data: { own: [], every: [], teams: [] } });
+    expect(await screen.findByText("skills.none")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   test("shows garam's own text when it is pressed", async () => {
     const user = userEvent.setup();
     bot({ data: given({ garam: "be brief" }) });

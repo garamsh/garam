@@ -203,9 +203,26 @@ type TaskRequest struct {
 	// name, or of none, never sees it. Empty, the task is a new conversation (HOME-2). A caller names
 	// nothing a sender or the bot chose. Added in release 0.13.0.
 	Conversation string `json:"conversation,omitempty"`
+	// Earlier is what was said in the conversation before, as the caller keeps it, which the harness is
+	// given before the input where the task runs as the conversation's first turn, and is not given
+	// where the conversation is continued (CONV-4). Added in release 0.19.0.
+	Earlier string `json:"earlier,omitempty"`
 	// Suggest asks for what the person might say next, as an EventSuggestion where the harness offers
 	// one with its answer (SUGG-1). Added in release 0.18.0.
 	Suggest bool `json:"suggest,omitempty"`
+}
+
+// MaxEarlierBytes bounds a task's earlier (CONV-4).
+const MaxEarlierBytes = 64 << 10
+
+// Opening is the task's input as the first turn of its conversation has it: Earlier, where the task
+// carries one, before Input (CONV-4).
+func (t TaskRequest) Opening() []Input {
+	if t.Earlier == "" {
+		return t.Input
+	}
+
+	return append([]Input{{Text: t.Earlier}}, t.Input...)
 }
 
 // The bounds of a task's environment (ENV-1).

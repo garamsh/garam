@@ -222,6 +222,13 @@ export interface Entry {
      * was running in is gone.
      */
     "restarted"?: boolean;
+
+    /**
+     * Forgot says that the bot's engine could not go on with the chat's
+     * conversation from this message on, and that older words of the chat
+     * are lost to it.
+     */
+    "forgot"?: boolean;
 }
 
 /**

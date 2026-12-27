@@ -81,6 +81,10 @@ func availabilityReason(status Status, hasSource bool) AvailabilityReason {
 		if status.Workspace.WaitingForGateway {
 			return AvailabilityWaitingForGateway
 		}
+		// Waiting would not end it: nothing changes until the cluster or the declaration does.
+		if status.Workspace.Unsupported {
+			return AvailabilityAdapterUnavailable
+		}
 
 		return AvailabilityWaitingForWorkspace
 	case ReasonHarnessMismatch:

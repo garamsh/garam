@@ -23,6 +23,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
 	"github.com/garamsh/garam/bot/internal/acpadapter"
+	"github.com/garamsh/garam/bot/internal/agenthome"
 )
 
 // engineModels is the model.name each engine is run with through the stand-in provider: opencode's
@@ -101,6 +102,97 @@ func TestEngines_PassTheConformanceSuite(t *testing.T) {
 	}
 }
 
+// TestEngines_GoOnWithAConversation holds each real engine to CONV-1 to CONV-4 as `make
+// test-acp-engines` runs them: a turn after the adapter's process ended is told what was said before
+// by the engine itself, another conversation is not, one the engine holds no more begins anew with
+// what the caller remembers, and so does one another engine began.
+func TestEngines_GoOnWithAConversation(t *testing.T) {
+	path := os.Getenv("ACP_ENGINES_PATH")
+	if path == "" {
+		t.Skip("ACP_ENGINES_PATH names the folder of the engines' commands; `make test-acp-engines` installs them")
+	}
+	t.Setenv("PATH", path+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for harness, model := range engineModels {
+		t.Run(harness, func(t *testing.T) {
+			provider := &standInProvider{}
+			server := httptest.NewServer(provider)
+			t.Cleanup(server.Close)
+			root, files := t.TempDir(), t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(files, "model-key"), []byte("model-key"), 0o600))
+			turn := func(task, conversation, input string) (began bool, asked string) {
+				adapter := httptest.NewServer(acpadapter.New(acpadapter.Config{
+					Profile: acpadapter.Profiles[harness], Version: "9.9.9", StateDir: t.TempDir(), DefaultDir: root,
+					Token: func() ([]byte, error) { return []byte("adapter-token"), nil },
+				}))
+				t.Cleanup(adapter.Close)
+				r := &rig{t: t, url: adapter.URL, token: "adapter-token"}
+				r.start("s", v1alpha1.SessionSpec{
+					Bot:   v1alpha1.Bot{Name: "bot"},
+					Home:  &v1alpha1.Home{Soul: "I am Mira."},
+					Model: v1alpha1.Model{BaseURL: server.URL, KeyFile: filepath.Join(files, "model-key"), Name: model},
+				})
+				before := len(provider.seen())
+				request := v1alpha1.TaskRequest{
+					ID: task, Conversation: conversation, Earlier: "earlier: remembered-" + task, Input: []v1alpha1.Input{{Text: input}},
+				}
+				if input == conformance.HoldInput {
+					status, body := r.do(http.MethodPost, "sessions/s/tasks", request)
+					require.Equal(t, http.StatusAccepted, status, string(body))
+					require.Eventually(t, func() bool { return len(provider.seen()) > before }, time.Minute, 10*time.Millisecond)
+					status, _ = r.do(http.MethodPost, "sessions/s/tasks/"+task+"/stop", nil)
+					require.Equal(t, http.StatusAccepted, status)
+					require.Equal(t, v1alpha1.OutcomeStopped, done(t, r.waitDone("s", task)).Outcome)
+					r.do(http.MethodDelete, "sessions/s", nil)
+					return false, ""
+				}
+				events := r.runWith("s", request)
+				require.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome, "%+v", events)
+				r.do(http.MethodDelete, "sessions/s", nil)
+				calls := provider.seen()[before:]
+				require.NotEmpty(t, calls)
+				for _, e := range events {
+					began = began || e.Type == v1alpha1.EventConversationStarted
+				}
+				for i, call := range calls {
+					asked += call.body
+					t.Logf("%s: request %d to %s of %d bytes", task, i, call.path, len(call.body))
+				}
+				return began, asked
+			}
+
+			began, asked := turn("one", oneChat, "the word is plum")
+			assert.True(t, began)
+			assert.Contains(t, asked, "remembered-one")
+
+			began, asked = turn("two", oneChat, "which word")
+			assert.False(t, began, "the engine goes on with it")
+			assert.Contains(t, asked, "the word is plum")
+			assert.NotContains(t, asked, "remembered-two")
+
+			stopped := strings.Repeat("stopped-chat", 2)
+			turn("five", stopped, "the word is pear")
+			turn("six", stopped, conformance.HoldInput)
+			provider.release()
+			began, asked = turn("seven", stopped, "which word")
+			assert.False(t, began, "a turn stopped while it was answered ends no conversation")
+			assert.Contains(t, asked, "the word is pear")
+
+			began, asked = turn("three", strings.Repeat("other-chat", 3), "which word")
+			assert.True(t, began)
+			assert.NotContains(t, asked, "the word is plum", "another conversation is given none of it")
+
+			records, err := filepath.Glob(filepath.Join(root, "conversations", "*.json"))
+			require.NoError(t, err)
+			require.Len(t, records, 3)
+			kept := agenthome.NewConversation(root, oneChat)
+			require.NoError(t, kept.Keep("11111111-2222-4333-8444-555555555555"), "a session of another engine's")
+			began, asked = turn("four", oneChat, "which word")
+			assert.True(t, began)
+			assert.Contains(t, asked, "remembered-four")
+		})
+	}
+}
+
 // standInProvider answers the two provider APIs the engines speak, as streams of one text: the
 // Anthropic Messages API, opencode's through its anthropic provider, and the OpenAI Responses API,
 // Codex's. A request carrying the suite's HoldInput is held until its caller goes away, as a model
@@ -108,9 +200,18 @@ func TestEngines_PassTheConformanceSuite(t *testing.T) {
 type standInProvider struct {
 	mu    sync.Mutex
 	calls []providerCall
+	// released says it holds no request any more.
+	released bool
 }
 
-type providerCall struct{ path, key string }
+type providerCall struct{ path, key, body string }
+
+// release has it hold no more, so that a conversation a held request is in goes on.
+func (p *standInProvider) release() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.released = true
+}
 
 func (p *standInProvider) seen() []providerCall {
 	p.mu.Lock()
@@ -125,9 +226,10 @@ func (p *standInProvider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		key = k
 	}
 	p.mu.Lock()
-	p.calls = append(p.calls, providerCall{path: r.URL.Path, key: key})
+	released := p.released
+	p.calls = append(p.calls, providerCall{path: r.URL.Path, key: key, body: string(body)})
 	p.mu.Unlock()
-	if strings.Contains(string(body), conformance.HoldInput) {
+	if strings.Contains(string(body), conformance.HoldInput) && !released {
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.WriteHeader(http.StatusOK)
 		w.(http.Flusher).Flush()

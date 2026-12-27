@@ -91,7 +91,7 @@ export function AddProp({
       </span>
     );
   const look = cn(
-    "flex h-7 items-center gap-1 rounded px-1.5 text-sm text-muted-foreground hover:bg-muted/70 hover:text-foreground data-[state=open]:opacity-100 touch:h-11",
+    "flex min-h-7 items-center gap-1 rounded px-1.5 text-sm whitespace-nowrap text-muted-foreground hover:bg-muted/70 hover:text-foreground data-[state=open]:opacity-100 touch:min-h-11",
     className,
   );
   if (unset.length === 0)

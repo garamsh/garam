@@ -310,6 +310,14 @@ components:
           description: >-
             The conversation the task is the next turn of, under a session with a home; absent, the
             task is a conversation of its own (CONV-1). Added in release 0.13.0.
+        earlier:
+          type: string
+          maxLength: 65536
+          description: >-
+            What was said in the conversation before, as the caller keeps it, given to the harness
+            before the input where the task runs as the conversation's first turn and not given
+            otherwise; at most 65536 bytes, and only with conversation (CONV-4). Added in release
+            0.19.0.
         suggest:
           type: boolean
           description: >-

@@ -77,7 +77,7 @@ export function TeamList({
               className={`${COLUMNS} border-t max-md:flex max-md:min-h-13 ${team.about ? "min-h-15" : "min-h-11"}`}
             >
               <div
-                className={`flex min-w-0 items-center gap-1 ${INDENT[Math.min(depth, INDENT.length - 1)]}`}
+                className={`flex min-w-0 items-center gap-1 touch:gap-2 ${INDENT[Math.min(depth, INDENT.length - 1)]}`}
               >
                 {folds === undefined ? (
                   <span className="size-7 shrink-0" />

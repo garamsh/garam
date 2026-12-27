@@ -60,6 +60,9 @@ func (s *Service) Fits(content string) bool { return s.inner.Fits(content) }
 // Carries implements message.Bots.
 func (s *Service) Carries(ctx context.Context) error { return s.inner.Carries(ctx) }
 
+// Converses implements message.Bots.
+func (s *Service) Converses(ctx context.Context) (bool, error) { return s.inner.Converses(ctx) }
+
 // of reads the message id and answers it with s's parts where it is a
 // request from outside, and nil parts where it is not. A message that
 // cannot be read, or a request while s is not filled, is
@@ -82,15 +85,15 @@ func (s *Service) of(ctx context.Context, id string) (message.Message, *Parts, e
 
 // Give implements message.Bots. A request that could not be given for
 // longest ends; it is tried first, so one that can be done now is.
-func (s *Service) Give(ctx context.Context, bot, id, content string, files []message.Upload, suggest bool) error {
+func (s *Service) Give(ctx context.Context, bot, id string, given message.Given) error {
 	m, parts, err := s.of(ctx, id)
 	if err != nil {
 		return err
 	}
 	if parts == nil {
-		return s.inner.Give(ctx, bot, id, content, files, suggest)
+		return s.inner.Give(ctx, bot, id, given)
 	}
-	err = s.give(ctx, parts, m, bot, content)
+	err = s.give(ctx, parts, m, bot, given.Content)
 	if errors.Is(err, message.ErrUnreachable) && s.overdue(m.SentAt) {
 		err = refused(message.ReasonWaitedTooLong)
 	}
@@ -167,7 +170,7 @@ func (s *Service) give(ctx context.Context, parts *Parts, m message.Message, bot
 	if err := parts.Place.Start(ctx, record.Name); err != nil {
 		return notDone(ctx, m.ID, "start the confined Bot", err)
 	}
-	err = s.inner.Give(ctx, record.Name, m.ID, content, nil, false)
+	err = s.inner.Give(ctx, record.Name, m.ID, message.Given{Content: content})
 	switch {
 	case errors.Is(err, message.ErrRefused):
 		return err

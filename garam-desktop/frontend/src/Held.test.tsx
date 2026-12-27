@@ -12,7 +12,7 @@ import { forgetHeld, HeldFor, useHeld } from "@garam/design/hooks/use-held";
 import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { App } from "./App";
-import { dropCowork } from "./cowork/Cowork";
+import { dropCowork } from "./cowork/coworkKept";
 import { NodeType } from "./core/coworkCore";
 import { spaceMenu, toMenu, toPeople, toStore } from "./testing/shellTesting";
 import { stubCore } from "./testing/stubCore";

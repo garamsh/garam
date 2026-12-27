@@ -16,7 +16,7 @@ import {
 import { flushSync } from "react-dom";
 
 import { stranded, writeAll } from "./CloseGuard";
-import type { Written } from "../cowork/Cowork";
+import type { Written } from "../cowork/coworkKept";
 import { stillOf } from "./still";
 import { useT } from "../i18n";
 import { message } from "../lib/message";

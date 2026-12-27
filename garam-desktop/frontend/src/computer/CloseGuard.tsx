@@ -8,7 +8,7 @@ import {
   organizationsHold,
   strandedCowork,
   type Written,
-} from "../cowork/Cowork";
+} from "../cowork/coworkKept";
 import type { Core } from "../core/place";
 import { UnsavedDialog } from "./UnsavedDialog";
 

@@ -38,7 +38,7 @@ func (c *Client) Rule(ctx context.Context, org, rule string) (administration.Rul
 			}
 		}
 		out.Versions = append(out.Versions, administration.RuleVersion{
-			Version: int(v.Version), CreatedBy: v.CreatedBy, Body: body,
+			Version: int(v.Version), CreatedBy: v.CreatedBy, Body: body, CreatedAt: v.CreatedAt,
 		})
 	}
 	return out, nil
@@ -74,26 +74,27 @@ func (c *Client) CheckRule(ctx context.Context, org string, draft administration
 	return out, nil
 }
 
-// TryRule asks one question of a text that is not in use (ADR-0441).
-// What the service will not let the person ask about is answered as
-// nothing to try, whether or not it is there.
+// TryRule asks what actions come to with a text that is not in use
+// (ADR-0441). What the service will not let the person ask about is
+// answered as nothing to try, whether or not it is there.
 func (c *Client) TryRule(ctx context.Context, org string, trial administration.Trial) (administration.Tried, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return administration.Tried{}, err
 	}
-	body := platformsdk.IamPolicyTrial{
-		Kind: platformsdk.IamPolicyKind(trial.Kind), Text: trial.Text, Action: trial.Action,
+	draft := platformsdk.IamPermissionTestDraft{Kind: platformsdk.IamPolicyKind(trial.Kind), Text: trial.Text}
+	if trial.Policy != "" {
+		draft.Policy = &trial.Policy
+	}
+	body := platformsdk.IamPermissionTest{
+		Draft: &draft, Actions: trial.Actions,
 		Subject:  platformsdk.IamPolicyEntity{Type: trial.Subject.Type, Grn: trial.Subject.GRN},
 		Resource: platformsdk.IamPolicyEntity{Type: trial.Resource.Type, Grn: trial.Resource.GRN},
-	}
-	if trial.Policy != "" {
-		body.Policy = &trial.Policy
 	}
 	if len(trial.Context) > 0 {
 		body.Context = &trial.Context
 	}
-	resp, err := api.TryIamPolicyWithResponse(ctx, org, body)
+	resp, err := api.TestPermissionsWithResponse(ctx, org, body)
 	if err != nil {
 		return administration.Tried{Status: administration.StatusFailed}, nil
 	}
@@ -105,10 +106,15 @@ func (c *Client) TryRule(ctx context.Context, org string, trial administration.T
 	case resp.JSON200 == nil:
 		return administration.Tried{Status: administration.StatusFailed}, nil
 	}
-	r := resp.JSON200
-	out := administration.Tried{
-		Status: administration.StatusOK, Problems: problems(r.Problems), Needs: r.Needs,
+	out := administration.Tried{Status: administration.StatusOK, Problems: problems(resp.JSON200.Problems)}
+	for _, one := range resp.JSON200.Results {
+		out.Results = append(out.Results, triedAction(one))
 	}
+	return out, nil
+}
+
+func triedAction(r platformsdk.IamPermissionTestAnswer) administration.TriedAction {
+	out := administration.TriedAction{Action: r.Action, Needs: r.Needs}
 	if r.Now != nil {
 		out.Now = string(*r.Now)
 	}
@@ -116,9 +122,22 @@ func (c *Client) TryRule(ctx context.Context, org string, trial administration.T
 		out.Applied = string(*r.Applied)
 	}
 	if r.ForOwner != nil {
-		out.ForOwner = &administration.Decisions{Now: string(r.ForOwner.Now), Applied: string(r.ForOwner.Applied)}
+		out.ForOwner = &administration.Decisions{Now: string(r.ForOwner.Now)}
+		if r.ForOwner.Applied != nil {
+			out.ForOwner.Applied = string(*r.ForOwner.Applied)
+		}
 	}
-	return out, nil
+	if r.Policies != nil {
+		out.Rules = []administration.TriedRule{}
+		for _, one := range *r.Policies {
+			rule := administration.TriedRule{ID: one.Id}
+			if one.Name != nil {
+				rule.Name = *one.Name
+			}
+			out.Rules = append(out.Rules, rule)
+		}
+	}
+	return out
 }
 
 // CreateRule stores a new permit or guardrail as a draft.

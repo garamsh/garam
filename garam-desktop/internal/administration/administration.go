@@ -31,6 +31,31 @@ type Policy struct {
 	// ManagedBy names what the platform wrote the rule for, empty on a
 	// rule a person made.
 	ManagedBy string `json:"managedBy"`
+	// Choices is the version in force as picks, absent for one written
+	// as code and for a role link.
+	Choices *Choices `json:"choices"`
+	// Link is a role link's say, absent on any other rule, and Text the
+	// code of a permit or guardrail where the list answers it.
+	Link *RoleLink `json:"link"`
+	Text string    `json:"text"`
+	// Resource is the one thing the rule's text is on, empty where it
+	// names none.
+	Resource string `json:"resource"`
+	// DocumentRule is what a sharing setting's rule covers, where
+	// choices cannot say it.
+	DocumentRule *DocumentRule `json:"documentRule"`
+	// UpdatedAt and UpdatedBy are when the rule last changed and who
+	// wrote the version in force, empty where the list does not say.
+	UpdatedAt *time.Time `json:"updatedAt"`
+	UpdatedBy string     `json:"updatedBy"`
+}
+
+// DocumentRule is what a sharing setting's rule covers: its kind, the
+// people and bots it names and the actions, by the text's names.
+type DocumentRule struct {
+	Kind       string   `json:"kind"`
+	Principals []string `json:"principals"`
+	Actions    []string `json:"actions"`
 }
 
 // Check is one action to ask whether the person may take, on the

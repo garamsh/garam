@@ -128,6 +128,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
   checkPermissions: true,
   rule: true,
   ruleNames: true,
+  ruleHistory: true,
   checkRule: true,
   tryRule: true,
   computers: true,

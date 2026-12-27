@@ -137,6 +137,13 @@ export function Rule(id: string, rule: string): $CancellablePromise<administrati
 }
 
 /**
+ * RuleHistory is administration.Service's RuleHistory.
+ */
+export function RuleHistory(id: string, rule: string, token: string): $CancellablePromise<administration$0.AuditPage> {
+    return $Call.ByID(2409410583, id, rule, token);
+}
+
+/**
  * RuleNames is administration.Service's RuleNames.
  */
 export function RuleNames(id: string): $CancellablePromise<administration$0.Names> {

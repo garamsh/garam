@@ -64,7 +64,7 @@ jobs:
         with:
           fetch-depth: 2
       - run: tooling/record-runner-image.sh
-      - run: tooling/ci/bot-boundary.sh
+      - run: make -C tooling check-bot-boundary
       - run: tooling/ci/case-names.sh
       # A public skill's text and source move only with its version
       # (ADR-0431 decision 6), which only the base can say.

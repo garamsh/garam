@@ -304,10 +304,35 @@ func TestClaim_ReadsTheClaimAndFindsNoneWhereThereIsNone(t *testing.T) {
 		Namespace: ns, Name: declaration.ClaimName, Spec: coordinationv1.LeaseSpec{HolderIdentity: ptr.To(holder)},
 	}))
 
+	claimed, found, err := objects.Claim(context.Background(), ns)
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Equal(t, holder, claimed)
 	require.Eventually(t, func() bool {
-		claimed, found, err := objects.Claim(context.Background(), ns)
+		claimed, found, err := objects.CachedClaims().Claim(context.Background(), ns)
 		return err == nil && found && claimed == holder
 	}, eventually, tick)
+}
+
+// The cache is never started, so it holds no claim and no removal of one: the answer is the API server's.
+func TestClaim_IsReadFromTheAPIServerAndNotTheCache(t *testing.T) {
+	ns := namespace(t)
+	objects, err := kube.New(cfg, []string{ns})
+	require.NoError(t, err)
+	lease := &coordinationv1.Lease{
+		Namespace: ns, Name: declaration.ClaimName, Spec: coordinationv1.LeaseSpec{HolderIdentity: ptr.To(holder)},
+	}
+	require.NoError(t, k8sClient.Create(context.Background(), lease))
+
+	claimed, found, err := objects.Claim(context.Background(), ns)
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Equal(t, holder, claimed)
+
+	require.NoError(t, k8sClient.Delete(context.Background(), lease))
+	_, found, err = objects.Claim(context.Background(), ns)
+	require.NoError(t, err)
+	assert.False(t, found)
 }
 
 func TestCache_HoldsNoNamespaceButTheWatchedOnes(t *testing.T) {

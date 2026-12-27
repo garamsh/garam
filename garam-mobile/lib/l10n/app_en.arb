@@ -122,6 +122,7 @@
       }
     }
   },
+  "answerFailed": "Your answer did not go through. Press again.",
   "settings": "Settings",
   "security": "Security",
   "appLock": "App lock",

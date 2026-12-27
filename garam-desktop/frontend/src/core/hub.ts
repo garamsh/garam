@@ -11,6 +11,7 @@ import {
   ParticipantService,
   SecretService,
   SettingsService,
+  StopSwitchService,
   UpdateService,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { Events } from "@wailsio/runtime";
@@ -348,6 +349,11 @@ export const hubCore = {
   settings: async () => await SettingsService.Settings(),
   setSettings: async (settings: Settings) => {
     await SettingsService.SetSettings(settings);
+  },
+  // The owner's switch over what starts by itself (ADR-0450).
+  stopSwitch: async () => await StopSwitchService.StopSwitch(),
+  setStopSwitch: async (on: boolean) => {
+    await StopSwitchService.SetStopSwitch(on);
   },
   // Every automation, in the order they were created.
   automations: async () => (await AutomationService.Automations()) ?? [],

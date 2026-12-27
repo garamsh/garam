@@ -5,10 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,13 +35,8 @@ func TestMain(m *testing.M) {
 // drives it through the gRPC contract: the workspace exposes
 // Read/Write/List and rejects a path that escapes the workspace (ADR 0010).
 func TestServe_ContractEndToEnd(t *testing.T) {
-	listen, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	addr := listen.Addr().String()
-	require.NoError(t, listen.Close())
-
 	opts := server.ServeOptions{
-		Addr: addr,
+		Addr: "127.0.0.1:0",
 		Dir:  filepath.Join(t.TempDir(), "workspace"),
 		// Single-account mode: exec children run as the test process's
 		// own UID, so no privilege is needed.
@@ -51,7 +46,8 @@ func TestServe_ContractEndToEnd(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- server.Serve(ctx, opts, slog.New(slog.DiscardHandler)) }()
+	logs := &serverLog{}
+	go func() { done <- server.Serve(ctx, opts, slog.New(slog.NewJSONHandler(logs, nil))) }()
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -61,15 +57,13 @@ func TestServe_ContractEndToEnd(t *testing.T) {
 		}
 	})
 
-	waitForWorkspaceListener(t, addr)
-
-	client, closeConn := dialWorkspace(t, addr)
+	client, closeConn := dialWorkspace(t, logs.listeningAt(t))
 	t.Cleanup(closeConn)
 
 	ctxRPC, cancelRPC := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelRPC()
 
-	_, err = client.Write(ctxRPC, &workspace.WriteRequest{Path: "sub/hello.txt", Content: []byte("hi")})
+	_, err := client.Write(ctxRPC, &workspace.WriteRequest{Path: "sub/hello.txt", Content: []byte("hi")})
 	require.NoError(t, err)
 	resp, err := client.Read(ctxRPC, &workspace.ReadRequest{Path: "sub/hello.txt"})
 	require.NoError(t, err)
@@ -154,20 +148,16 @@ func TestServe_StatesTheUnprivilegedShape(t *testing.T) {
 	}
 }
 
-// serveUntilListening runs Serve on a free loopback address until its
-// listener accepts, stops it, and returns the JSON log records it wrote.
+// serveUntilListening runs Serve on a free loopback address until it
+// listens, stops it, and returns the JSON log records it wrote.
 func serveUntilListening(t *testing.T, opts server.ServeOptions) []map[string]any {
 	t.Helper()
-	listen, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	opts.Addr = listen.Addr().String()
-	require.NoError(t, listen.Close())
-
-	var logs bytes.Buffer
+	opts.Addr = "127.0.0.1:0"
+	logs := &serverLog{}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- server.Serve(ctx, opts, slog.New(slog.NewJSONHandler(&logs, nil))) }()
-	waitForWorkspaceListener(t, opts.Addr)
+	go func() { done <- server.Serve(ctx, opts, slog.New(slog.NewJSONHandler(logs, nil))) }()
+	logs.listeningAt(t)
 	cancel()
 	select {
 	case err := <-done:
@@ -177,7 +167,7 @@ func serveUntilListening(t *testing.T, opts server.ServeOptions) []map[string]an
 	}
 
 	var records []map[string]any
-	for _, line := range bytes.Split(bytes.TrimSpace(logs.Bytes()), []byte("\n")) {
+	for _, line := range bytes.Split(bytes.TrimSpace(logs.read()), []byte("\n")) {
 		var r map[string]any
 		require.NoError(t, json.Unmarshal(line, &r))
 		records = append(records, r)
@@ -185,25 +175,40 @@ func serveUntilListening(t *testing.T, opts server.ServeOptions) []map[string]an
 	return records
 }
 
-// waitForWorkspaceListener polls until the workspace's listener accepts
-// TCP connections, so the gRPC client never dials a server whose
-// net.Listen has not run yet — grpc.NewClient is lazy and the first RPC
-// would otherwise fail fast with connection refused (issue #270). Once
-// the kernel accepts a probe connection the gRPC server is serving.
-func waitForWorkspaceListener(t *testing.T, addr string) {
+// serverLog is what a served workspace logs, one JSON record a line.
+type serverLog struct {
+	mu    sync.Mutex
+	lines bytes.Buffer
+}
+
+func (l *serverLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.lines.Write(p)
+}
+
+func (l *serverLog) read() []byte {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return bytes.Clone(l.lines.Bytes())
+}
+
+// listeningAt waits until the workspace logs that it listens, which it does after the bind, and answers
+// the address it logged.
+func (l *serverLog) listeningAt(t *testing.T) string {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		conn, err := net.DialTimeout("tcp", addr, 100*time.Millisecond)
-		if err == nil {
-			_ = conn.Close()
-			return
+	var address string
+	require.Eventually(t, func() bool {
+		for line := range bytes.SplitSeq(l.read(), []byte("\n")) {
+			var record struct{ Msg, Addr string }
+			if json.Unmarshal(line, &record) == nil && record.Msg == "workspace listening" {
+				address = record.Addr
+				return true
+			}
 		}
-		if time.Now().After(deadline) {
-			t.Fatalf("workspace listener at %s did not accept connections within 5s: %v", addr, err)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+		return false
+	}, 5*time.Second, 10*time.Millisecond, "the workspace did not listen")
+	return address
 }
 
 // dialWorkspace builds a workspace gRPC client connected to addr. The

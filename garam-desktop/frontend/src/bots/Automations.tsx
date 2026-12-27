@@ -16,13 +16,14 @@ import {
   SettingsSection,
   SettingsEmpty,
 } from "@garam/design/settings/frame";
-import { useState } from "react";
+import { useContext, useState } from "react";
 
 import { AutomationForm } from "./AutomationForm";
 import { AutomationWebhook } from "./AutomationWebhook";
 import type { Automation, AutomationDraft, HubCore } from "../core/hub";
 import { useFormat, useT } from "../i18n";
 import { message } from "../lib/message";
+import { StopSwitchOpener } from "../lib/stopSwitchOpener";
 import { nameOf, type Names } from "../lib/names";
 import { moment, scheduleWords } from "./schedule";
 import { usePolled } from "../lib/usePolled";
@@ -44,6 +45,8 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
     (one) => one.kind === "bot" && (bot === undefined || one.id === bot),
   );
   const { data: every, failure, refresh } = usePolled(core.automations);
+  const stopped = !!usePolled(core.stopSwitch).data?.on;
+  const openStopSwitch = useContext(StopSwitchOpener);
   const all =
     bot === undefined ? every : every?.filter((one) => one.spec.bot === bot);
   // The one being changed, by its id, or "new" for the form of a new
@@ -185,6 +188,21 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
       {bot === undefined && bots?.length === 0 && (
         <SettingsEmpty>{t("automations.needBot")}</SettingsEmpty>
       )}
+      {/* Settings shows the switch right above its list. */}
+      {stopped && bot !== undefined && (
+        <p className="text-xs">
+          {t("stopSwitch.held")}{" "}
+          {openStopSwitch && (
+            <button
+              type="button"
+              onClick={openStopSwitch}
+              className="font-semibold whitespace-nowrap underline underline-offset-3"
+            >
+              {t("stopSwitch.turnOff")}
+            </button>
+          )}
+        </p>
+      )}
       {failure && (
         <SettingsFailure>
           {t("automations.unreadable", { reason: failure })}
@@ -201,6 +219,7 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
               <Row
                 one={one}
                 names={names}
+                stopped={stopped}
                 edit={() => setEditing(one.id)}
                 turn={() => turn(one)}
                 remove={() => setRemoving(one)}
@@ -224,12 +243,15 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
 function Row({
   one,
   names,
+  stopped,
   edit,
   turn,
   remove,
 }: {
   one: Automation;
   names: Names;
+  // The stop switch is on, so nothing fires.
+  stopped: boolean;
   edit: () => void;
   turn: () => void;
   remove: () => void;
@@ -285,9 +307,11 @@ function Row({
               <>
                 <dt>{t("automations.next")}</dt>
                 <dd className="text-foreground">
-                  {one.status.nextAt
-                    ? moment(format, one.status.nextAt)
-                    : t("automations.noneWhileOff")}
+                  {stopped && one.spec.on
+                    ? t("automations.noneWhileStopped")
+                    : one.status.nextAt
+                      ? moment(format, one.status.nextAt)
+                      : t("automations.noneWhileOff")}
                 </dd>
               </>
             )}

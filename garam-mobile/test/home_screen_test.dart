@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/design/screen_header.dart';
@@ -31,16 +33,18 @@ HostHome _home(List<Entry> entries, {bool on = true}) => HostHome(
 
 SendValue _value({
   String value = 'v1',
+  String? digest,
+  String text = '내일 자료를 보냅니다.',
   List<SendButton> buttons = const [
     SendButton.allowOnce,
     SendButton.rejectOnce,
   ],
 }) => SendValue(
   cardId: demoSend.id,
-  digest: 'd',
+  digest: digest ?? demoSend.digest!,
   value: value,
   recipient: '이지민',
-  text: '내일 자료를 보냅니다.',
+  text: text,
   buttons: buttons,
   facts: const [Fact('첨부', '1개')],
 );
@@ -250,11 +254,51 @@ void main() {
     await tester.tap(find.text('보내기'));
     await _pump(tester);
     expect(tester.takeException(), isA<HostRefusal>());
+    const failed = '답하지 못했습니다. 다시 눌러 주세요.';
+    expect(find.text(failed), findsOneWidget);
 
     host.refusal = null;
     await tester.tap(find.text('보내기'));
     await _pump(tester);
     expect(host.asked.last, 'answerSend v2 allowOnce');
+    expect(find.text(failed), findsNothing);
+  });
+
+  testWidgets('the value is read again before it runs out', (tester) async {
+    final host = await _openSend(tester, _value());
+    host.sendValue = _value(value: 'v2');
+
+    await tester.pump(const Duration(seconds: 100));
+    await _pump(tester);
+    await tester.tap(find.text('보내기'));
+    await _pump(tester);
+
+    expect(host.asked.last, 'answerSend v2 allowOnce');
+  });
+
+  testWidgets('a value of a card that changed meanwhile is not shown', (
+    tester,
+  ) async {
+    final late = Completer<SendValue>();
+    final host = await _openSend(tester, late.future);
+    final changed = Entry(
+      demoSend.id,
+      kind: EntryKind.send,
+      botId: demoSend.botId,
+      at: demoSend.at,
+      text: demoSend.text,
+      digest: 'next',
+    );
+    host.sendValue = _value(digest: 'next', text: '고친 글입니다.');
+    host.showHome(_home([changed]));
+    await _pump(tester);
+
+    late.complete(_value(text: '옛 글입니다.'));
+    await _pump(tester);
+    await _pump(tester);
+
+    expect(find.text('옛 글입니다.'), findsNothing);
+    expect(find.text('고친 글입니다.'), findsOneWidget);
   });
 
   testWidgets('nothing is decided once the PC goes off', (tester) async {

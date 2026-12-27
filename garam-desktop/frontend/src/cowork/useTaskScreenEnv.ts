@@ -2,7 +2,7 @@ import type { CoworkEnv } from "@garam/design/cowork/env/env";
 import type { Word as CoworkWord } from "@garam/design/cowork/env/words";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { portFor } from "./Cowork";
+import { portFor } from "./coworkKept";
 import { drawnPerson } from "./drawnPerson";
 import type { CoworkCore } from "../core/coworkCore";
 import { useLanguage, useT } from "../i18n";

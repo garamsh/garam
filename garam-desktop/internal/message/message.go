@@ -24,6 +24,15 @@ const (
 	KindMail Kind = "mail"
 )
 
+// Marks is a set of the reasons a message is held back for, a bit
+// each. A later reason is a later bit of the same set.
+type Marks uint32
+
+// MarkOutside says the message began outside (ADR-0450 decisions 9 and
+// 12): another wrote it, a webhook's request brought it, the message
+// server carried it, or what sent it was marked.
+const MarkOutside Marks = 1 << 0
+
 // Standing is the mark the message server puts on a message it hands
 // out: where its sender stands to the recipient's organization
 // (ADR-0321). It says nothing of what the message asks: a bot reads a
@@ -139,6 +148,9 @@ type Message struct {
 	Outside string `json:"outside,omitempty"`
 	// OutsideCut says the request was longer than Outside holds.
 	OutsideCut bool `json:"outsideCut,omitempty"`
+	// Marks are the reasons the message is held back for. A send takes
+	// those of the task it is sent from, and no caller removes one.
+	Marks Marks `json:"-"`
 	// Files lists what the message carries: name, type and size of each
 	// attached file, in the order they were attached. Their bytes are
 	// read through MessageService.MessageFile.
@@ -218,6 +230,9 @@ type Draft struct {
 	// ForOrganization says the owner asks for an organization's work.
 	// It holds for the owner's messages alone.
 	ForOrganization bool
+	// Marks are those of the message sent again. A send adds to what it
+	// is given and removes nothing.
+	Marks Marks
 	// Again is the owner's chat to Recipient this one sends again: the
 	// new one takes that one's Body, Automation, Own and
 	// ForOrganization and replies to

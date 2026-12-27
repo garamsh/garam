@@ -10,6 +10,7 @@ export function SkillsSettings({
   open,
   show,
   openPage,
+  browse,
 }: {
   // The same object across draws.
   port: SkillsPort;
@@ -18,6 +19,8 @@ export function SkillsSettings({
   show: (skill?: string) => void;
   // Opens a skill's page in Cowork.
   openPage: (skill: string) => void;
+  // Opens where public skills are browsed, where the app has it.
+  browse?: () => void;
 }) {
   return open ? (
     <SkillPage
@@ -29,6 +32,12 @@ export function SkillsSettings({
       openPage={openPage}
     />
   ) : (
-    <SkillList port={port} org={org} show={show} openPage={openPage} />
+    <SkillList
+      port={port}
+      org={org}
+      show={show}
+      openPage={openPage}
+      browse={browse}
+    />
   );
 }

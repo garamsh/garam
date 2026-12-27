@@ -217,7 +217,9 @@ type service struct {
 	// keySpent says whether the bot used up a model key's tokens of the
 	// day; nil says that none did.
 	keySpent func(ctx context.Context, bot string) (bool, error)
-	now      func() time.Time
+	// held is WithHeld's; nil holds nothing back.
+	held func(ctx context.Context, chain, bot string) (bool, error)
+	now  func() time.Time
 }
 
 // Option sets what a service is given beyond NewService's arguments.
@@ -251,6 +253,13 @@ func WithEngines(e Engines) Option {
 // says so: the engines do not all pass on what the gateway answers them.
 func WithKeySpent(spent func(ctx context.Context, bot string) (bool, error)) Option {
 	return func(s *service) { s.keySpent = spent }
+}
+
+// WithHeld has a bot given no task that held says it may not have now,
+// by the message that began the task's chain. Such a task ends without
+// having begun. Where held cannot tell, the task waits.
+func WithHeld(held func(ctx context.Context, chain, bot string) (bool, error)) Option {
+	return func(s *service) { s.held = held }
 }
 
 // NewService returns the Service over its parts, which tells the time
@@ -315,6 +324,9 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	defer s.deciding.Unlock()
 
 	m := s.message(d.Kind, sender.ID, recipient.ID, d.Body, d.RepliedTo)
+	if d.ID != "" {
+		m.ID, m.Chain = d.ID, d.ID
+	}
 	m.Uploads, m.Automation = uploads, d.Automation
 	m.Card, m.CardNote = d.Card, d.CardNote
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -125,6 +126,9 @@ func TestDaemon_AnswersTheDaemonsOwnReleaseAndProviders(t *testing.T) {
 	status, err := place.New(nil).Daemon(t.Context())
 
 	require.NoError(t, err)
+	assert.NotEmpty(t, status.Run)
+	assert.False(t, status.Since.IsZero())
+	status.Run, status.Since = "", time.Time{}
 	assert.Equal(t, place.DaemonStatus{
 		Version:   "reference",
 		Kind:      v1alpha1.PlacePC,

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
+import 'package:garam_mobile/auth/lock_port.dart';
 import 'package:garam_mobile/design/theme.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/l10n/app_localizations.dart';
 
 import '../demo/fake_host.dart';
+import '../demo/fake_lock.dart';
 
 /// Sizes the test screen as a phone, in logical pixels.
 void usePhone(
@@ -26,15 +28,18 @@ void usePhone(
 Future<void> pumpApp(
   WidgetTester tester, {
   HostPort? host,
+  LockPort? lock,
+  DateTime Function()? now,
   AppTab startTab = AppTab.home,
   Locale locale = const Locale('ko'),
 }) async {
   await tester.pumpWidget(
     GaramApp(
       host: host ?? FakeHost(),
+      lock: lock ?? FakeLock(on: false),
       startTab: startTab,
       locale: locale,
-      now: () => demoNow,
+      now: now ?? () => demoNow,
     ),
   );
   await tester.pump(const Duration(milliseconds: 300));
@@ -43,6 +48,7 @@ Future<void> pumpApp(
 /// The app on [host] with the clock [now].
 Widget appOnHost(HostPort host, {required DateTime Function() now}) => GaramApp(
   host: host,
+  lock: FakeLock(on: false),
   startTab: AppTab.home,
   locale: const Locale('ko'),
   now: now,

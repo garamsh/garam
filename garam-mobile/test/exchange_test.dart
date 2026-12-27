@@ -448,7 +448,7 @@ void main() {
     await exchange.write(world.host, 'chat.write', data: _write());
     world.posted.clear();
 
-    await exchange.take(
+    final heard = await exchange.take(
       await world.from(
         'resend',
         data: {'oldKey': 9, 'keyDocument': world.pc.device.keyDocument.json},
@@ -457,6 +457,8 @@ void main() {
     );
 
     expect(world.posted, isEmpty);
+    // Its live number is one of those a gap is read from.
+    expect(heard!.number, isPositive);
   });
 
   test('an entry that is not here is followed to, and looked for', () async {

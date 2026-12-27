@@ -7,7 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:garam_remote/garam_remote.dart' show Hash, Json;
+import 'package:garam_remote/garam_remote.dart' show EnvelopeClass, Hash, Json;
 import 'package:garam_remote/garam_remote.dart' as remote;
 
 import '../host_port.dart';
@@ -17,6 +17,11 @@ import 'exchange.dart';
 /// How often a PC is told that its lists are on the screen. It counts for
 /// 60 seconds.
 const _again = Duration(seconds: 30);
+
+/// The least time between two requests for the whole, and how long one is
+/// waited for before another may be made.
+const _apart = Duration(seconds: 2);
+const _awaited = Duration(seconds: 10);
 
 /// The states of a work that is no longer in hand.
 const _over = {'done', 'failed', 'stopped'};
@@ -36,7 +41,11 @@ class HostViews {
   /// The PCs of the list by their names. What was held of another is
   /// dropped.
   void pcs(Map<Hash, String> names) {
-    _hosts.removeWhere((id, _) => !names.containsKey(id));
+    _hosts.removeWhere((id, host) {
+      final dropped = !names.containsKey(id);
+      if (dropped) host.drop();
+      return dropped;
+    });
     for (final MapEntry(key: id, value: name) in names.entries) {
       final held = _hosts[id];
       if (held != null) {
@@ -54,6 +63,9 @@ class HostViews {
   void connected() {
     for (final MapEntry(key: id, value: host) in _hosts.entries) {
       host.forgetNumber();
+      // What was lost meanwhile is in the whole that is asked for.
+      host.live = null;
+      host.stale = false;
       _ask(id, _watching > 0 ? 'view.open' : 'view.get');
     }
   }
@@ -67,11 +79,40 @@ class HostViews {
     _changed.add(null);
   }
 
-  /// Takes what a PC said. Words other than `view` are not for this.
+  /// Takes what a PC said. Every live word of it is to be given, since a
+  /// gap in their numbers is how a lost `view` shows.
   void heard(Heard heard) {
     final host = _hosts[heard.from];
-    if (host == null || heard.word.name != 'view') return;
-    if (host.take(heard.word.data!)) _changed.add(null);
+    if (host == null) return;
+    final data = heard.word.name == 'view' ? heard.word.data! : null;
+    if (heard.envelopeClass == EnvelopeClass.live) {
+      final last = host.live;
+      if (last == null || heard.number > last) host.live = heard.number;
+      final whole = data?['whole'] == true;
+      if (whole && data!['page'] == 1) {
+        // The answer holds what was lost before it.
+        host.answered();
+      } else if (last != null && heard.number > last + 1) {
+        // A whole view that lost a page is not the answer any more.
+        if (whole) host.answered();
+        host.stale = true;
+        _settle(heard.from);
+      }
+    }
+    if (data != null && host.take(data)) _changed.add(null);
+  }
+
+  /// Asks for the whole where something was lost and the lists are shown.
+  void _settle(Hash id) {
+    final host = _hosts[id];
+    if (host == null || !host.stale || _watching == 0) return;
+    if (host.asked != null || host.cooling != null) return;
+    host.cooling = Timer(_apart, () {
+      host.cooling = null;
+      _settle(id);
+    });
+    host.stale = false;
+    _ask(id, 'view.get', whole: true);
   }
 
   Stream<ChatList> watchChats() => _watch(_chats);
@@ -80,6 +121,9 @@ class HostViews {
 
   /// Drops everything, as the phone is forgotten.
   void clear() {
+    for (final host in _hosts.values) {
+      host.drop();
+    }
     _hosts.clear();
     _changed.add(null);
   }
@@ -98,17 +142,27 @@ class HostViews {
   });
 
   void _open() {
-    for (final id in _hosts.keys) {
+    for (final id in _hosts.keys.toList()) {
+      _settle(id);
       _ask(id, 'view.open');
     }
   }
 
-  void _ask(Hash id, String name) {
-    final number = _hosts[id]!.number;
+  void _ask(Hash id, String name, {bool whole = false}) {
+    final host = _hosts[id]!;
+    final number = whole ? null : host.number;
+    if (number == null) {
+      host.asked?.cancel();
+      host.asked = Timer(_awaited, () {
+        host.asked = null;
+        _settle(id);
+      });
+    }
     unawaited(
       say(id, name, {'after': ?number}).catchError((Object error) {
         // It is said again, or the PC is asked as it comes.
         debugPrint('$name not said: ${error.runtimeType}');
+        if (number == null) host.answered();
       }),
     );
   }
@@ -161,6 +215,29 @@ class _Host {
   final _pages = <int>{};
   final _given = <Map<String, Json>, Set<String>>{};
   final _gone = <Json>[];
+
+  /// The highest live number that came of it.
+  int? live;
+
+  /// Set where a view may have been lost and the whole not asked for since.
+  var stale = false;
+
+  /// Runs while the whole is awaited.
+  Timer? asked;
+
+  /// Runs while the whole may not be asked for again.
+  Timer? cooling;
+
+  void answered() {
+    asked?.cancel();
+    asked = null;
+  }
+
+  void drop() {
+    answered();
+    cooling?.cancel();
+    cooling = null;
+  }
 
   void forgetNumber() {
     number = null;

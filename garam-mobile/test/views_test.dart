@@ -21,6 +21,7 @@ Heard view(
   int page = 1,
   int pages = 1,
   int at = 1000,
+  int live = 1,
   Json more = const {},
 }) {
   final word = Word(
@@ -42,7 +43,7 @@ Heard view(
       data: (jsonDecode(utf8.decode(written)) as Json)['data']! as Json,
     ),
     at: at,
-    number: 1,
+    number: live,
     envelopeClass: EnvelopeClass.live,
   );
 }
@@ -443,6 +444,78 @@ void main() {
     expect((await home()).missing, ['Laptop']);
     expect(said.first.$1, _other);
     expect(said.map((one) => one.$1), everyElement(_other));
+  });
+
+  testWidgets('a live number that was passed over asks for the whole, once', (
+    tester,
+  ) async {
+    final listening = views.watchChats().listen((_) {});
+    views.heard(view(_pc, live: 1));
+    said.clear();
+
+    // The next number is none passed over, and a kept word counts apart.
+    views.heard(view(_pc, number: 2, whole: false, live: 2));
+    final later = view(_pc, live: 40);
+    views.heard((
+      from: later.from,
+      word: Word('ack'),
+      at: later.at,
+      number: later.number,
+      envelopeClass: EnvelopeClass.kept,
+    ));
+    await tester.pump();
+    expect(said, isEmpty);
+
+    views.heard(view(_pc, number: 2, whole: false, live: 4));
+    await tester.pump();
+    expect(said.single.$2, 'view.get');
+    expect(said.single.$3, isEmpty);
+
+    // One answer makes good what is lost before it comes.
+    views.heard(view(_pc, number: 3, whole: false, live: 7));
+    await tester.pump(const Duration(seconds: 3));
+    expect(said, hasLength(1));
+
+    unawaited(listening.cancel());
+    views.clear();
+  });
+
+  testWidgets('nothing is asked for the whole while no list is shown', (
+    tester,
+  ) async {
+    views.heard(view(_pc, live: 1));
+    said.clear();
+
+    views.heard(view(_pc, number: 2, whole: false, live: 3));
+    await tester.pump(const Duration(seconds: 3));
+    expect(said, isEmpty);
+
+    final listening = views.watchChats().listen((_) {});
+    await tester.pump();
+    expect([for (final one in said) one.$2], ['view.get', 'view.open']);
+
+    unawaited(listening.cancel());
+    views.clear();
+  });
+
+  testWidgets('a whole view that lost a page is asked again, 2 seconds on', (
+    tester,
+  ) async {
+    final listening = views.watchChats().listen((_) {});
+    views.heard(view(_pc, live: 1));
+    said.clear();
+    views.heard(view(_pc, number: 2, whole: false, live: 3));
+    // The first page of the answer is lost.
+    views.heard(view(_pc, number: 3, page: 2, pages: 3, live: 5));
+    views.heard(view(_pc, number: 3, page: 3, pages: 3, live: 6));
+    await tester.pump();
+    expect(said, hasLength(1));
+
+    await tester.pump(const Duration(seconds: 2));
+    expect([for (final one in said) one.$2], ['view.get', 'view.get']);
+
+    unawaited(listening.cancel());
+    views.clear();
   });
 
   test('what could not be said stops nothing', () async {

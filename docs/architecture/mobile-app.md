@@ -235,7 +235,8 @@ so on each screen.
 - **The lists are put together from each PC's `view` words**
   (`lib/host/link/views.dart`), held in memory and asked for whole as the
   phone connects. While a screen watches them each PC is told every 30
-  seconds. A view with a page missing deletes nothing. A space the PC
+  seconds. A view with a page missing deletes nothing, and a gap
+  in a PC's live numbers asks it for the whole. A space the PC
   does not say is shown as none, never as the owner's own. Nothing
   starts it yet.
 - **Colours are generated** from `lib/design`'s stylesheet and the

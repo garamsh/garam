@@ -24362,7 +24362,7 @@ components:
             harness calls: a screen says to register a model route and
             its key on the cluster first. `cluster_subscription`, on the 400
             that refuses writing the declaration of a bot that runs on a
-            cluster with `spec.agent.auth` `subscription`.
+            cluster and signs in with a `subscription`.
             `plugins_unsupported`, on the 409
             that refuses writing a bot's plugins or a restart of its
             workspaces where its place is not known to carry interface 1

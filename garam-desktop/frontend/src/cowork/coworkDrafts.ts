@@ -43,7 +43,6 @@ export const coworkDrafts = (
   discard: async (page) => {
     await answeredInTime(calls.DiscardWriting(space, account, page));
   },
-  access: async (page, writes) => {
-    await answeredInTime(calls.WritingAccess(space, account, page, writes));
-  },
+  access: (page, writes) =>
+    answeredInTime(calls.WritingAccess(space, account, page, writes)),
 });

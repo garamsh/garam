@@ -152,8 +152,9 @@ export interface DraftStore {
   discard(page: string): Promise<void>;
   // Whether the person may write the page, as the server last said:
   // the store deletes what it holds of a page refused twice, a minute
-  // or more apart, and hands nothing of it out in between.
-  access(page: string, writes: boolean): Promise<void>;
+  // or more apart, and hands nothing of it out in between. It answers
+  // true where this call deleted it.
+  access(page: string, writes: boolean): Promise<boolean | void>;
 }
 
 // The one door the shared Cowork screens reach their data through

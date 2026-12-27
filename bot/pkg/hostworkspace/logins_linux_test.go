@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/engineprograms"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
@@ -1155,6 +1156,44 @@ func TestAdmitLogins_ARefusedStartRunsNothingAndIsAskedOnlyOfALogin(t *testing.T
 	require.NoError(t, err)
 	assert.False(t, alone, "it is on the login")
 	require.NoError(t, file.Close())
+}
+
+// The layout Claude Code's installer leaves: the workspace reads the
+// linked file alone, changes nothing of it and sees nothing beside it.
+func TestSandbox_ThePersonsClaudeIsReadAndNeverChanged(t *testing.T) {
+	requireSandbox(t)
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	versions := filepath.Join(home, ".local/share/claude/versions")
+	file, older := filepath.Join(versions, "2.0.0"), filepath.Join(versions, "1.0.0")
+	link := filepath.Join(home, engineprograms.ClaudeInstalled)
+	writeFiles(t, versions, map[string]string{"2.0.0": "#!/bin/sh\n", "1.0.0": "#!/bin/sh\n"})
+	require.NoError(t, os.Chmod(file, 0o700))
+	require.NoError(t, os.MkdirAll(filepath.Dir(link), 0o700))
+	require.NoError(t, os.Symlink(file, link))
+	cfg := loginsConfig(t, anOwner(t))
+	cfg.ClaudeCommand = link
+	p := newTestProvider(t, cfg)
+	p.commandPath = t.TempDir()
+	running(t, p, "w", engineSpec(ClaudeHarness, DefaultAccount))
+
+	code, out := run(t, p, "w", "cat", file)
+	require.Zero(t, code, "control: the workspace reads the person's claude: %s", out)
+	for _, argv := range [][]string{
+		{"sh", "-c", "echo planted >> " + file},
+		{"sh", "-c", "echo planted > " + versions + "/3.0.0 && test -e " + link},
+		{"rm", "-f", file},
+		{"chmod", "u+w", file},
+		{"cat", older},
+		{"cat", link},
+	} {
+		code, out := run(t, p, "w", argv...)
+		assert.NotZero(t, code, "%q: %s", argv, out)
+	}
+	held, err := os.ReadFile(file)
+	require.NoError(t, err)
+	assert.Equal(t, "#!/bin/sh\n", string(held))
+	assert.NoFileExists(t, filepath.Join(versions, "3.0.0"))
 }
 
 // The workspace of a confined Bot starts only on the very program that was seen to confine one.

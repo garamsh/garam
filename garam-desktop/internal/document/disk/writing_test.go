@@ -135,19 +135,24 @@ func TestWriting_GoesOnASecondRefusalAMinuteOn(t *testing.T) {
 	u, _, now := kept(t)
 	keep(t, u, "acme", writing("r1", "p", "a"))
 	keep(t, u, "acme", writing("r2", "q", "a"))
-	refuse := func() { require.NoError(t, u.WritingAccess("acme", "alice", "p", false)) }
+	access := func(writes bool) bool {
+		deleted, err := u.WritingAccess("acme", "alice", "p", writes)
+		require.NoError(t, err)
+		return deleted
+	}
+	refuse := func() bool { return access(false) }
 
-	refuse()
+	assert.False(t, refuse())
 	assert.Equal(t, []string{"q"}, pagesOf(t, u, "acme"))
 	*now = now.Add(time.Minute - time.Millisecond)
-	refuse()
-	require.NoError(t, u.WritingAccess("acme", "alice", "p", true))
+	assert.False(t, refuse())
+	assert.False(t, access(true))
 	assert.ElementsMatch(t, []string{"p", "q"}, pagesOf(t, u, "acme"))
 
 	refuse()
 	*now = now.Add(time.Minute)
-	refuse()
-	require.NoError(t, u.WritingAccess("acme", "alice", "p", true))
+	assert.True(t, refuse())
+	assert.False(t, access(true))
 	assert.Equal(t, []string{"q"}, pagesOf(t, u, "acme"))
 }
 

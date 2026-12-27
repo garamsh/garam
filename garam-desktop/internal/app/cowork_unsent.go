@@ -25,7 +25,7 @@ type UnsentStore interface {
 	Writings(space, account, page string) ([]document.Writing, error)
 	WritingPages(space, account string) ([]document.WritingPage, error)
 	DiscardWriting(space, account, page string) error
-	WritingAccess(space, account, page string, writes bool) error
+	WritingAccess(space, account, page string, writes bool) (bool, error)
 }
 
 var errNamelessWriting = errorx.New(errorx.KindInvalidArgument, "writing names itself and its page")

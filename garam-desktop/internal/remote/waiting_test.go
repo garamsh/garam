@@ -24,6 +24,7 @@ func TestView_GivesWhatWaits(t *testing.T) {
 		one.InChat = true
 		one.Buttons = []format.Button{{Const: "0", Title: "Yes"}}
 		a.hub.waiting = []remote.Waiting{one}
+		a.hub.say("mira", "M0", "hello", true)
 
 		seen := v.views()
 		bot, chat := v.of("Mira")
@@ -40,6 +41,21 @@ func TestView_GivesWhatWaits(t *testing.T) {
 		assert.Contains(t, seen.Have, format.ItemRef{Kind: "card", ID: given.ID})
 		assert.NotContains(t, given.ID, "M1")
 		assert.Equal(t, given.ID, v.views().Entries[0].ID, "it is the same at each view")
+	})
+}
+
+// An entry names no chat that the device was not given.
+func TestView_NamesNoChatThatIsNotListed(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
+		one := waits("message:M1", "mira", "the report")
+		one.InChat = true
+		a.hub.waiting = []remote.Waiting{one}
+
+		seen := v.views()
+
+		require.Len(t, seen.Entries, 1)
+		assert.Empty(t, seen.Chats)
+		assert.Empty(t, seen.Entries[0].Chat)
 	})
 }
 

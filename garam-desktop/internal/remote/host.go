@@ -322,6 +322,10 @@ func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error 
 	}
 	total := int64(len(entries))
 	for i, one := range entries {
+		// A chat that the view does not list is none to the device.
+		if !slices.ContainsFunc(chats, func(c Conversation) bool { return v.names.Chat[c.Bot] == one.data.Chat }) {
+			one.data.Chat = ""
+		}
 		if i < mostEntries {
 			add(func(p *format.ViewData) { p.Entries = append(p.Entries, one.data) })
 		}

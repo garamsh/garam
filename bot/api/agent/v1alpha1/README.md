@@ -161,6 +161,10 @@ A bot whose code must hold a value its owner gave it, such as an API key its own
   - The home's SOUL, instructions and memory are given afresh at each turn, as at each task (HOME-2).
 - **CONV-2.** Where the adapter holds no record of the conversation, or the harness cannot continue it, the task runs as its first turn, and the adapter reports the event `conversationStarted` before what the harness says in it. A failure that is not the conversation's own, such as an account's limit, MUST NOT replace it.
 - **CONV-3.** `forget` removes the conversation: the harness's records of it, the adapter's and its worktree. It is idempotent, answers 204 for one the workspace holds nothing of, and is refused with 409 `busy` while a task runs. A failure is 500 `internal`, and the caller asks again.
+- **CONV-4.** Since 0.19.0. A task that names a conversation MAY carry `earlier`, at most `MaxEarlierBytes` (64 KiB): what was said in the conversation before, as the caller keeps it. Where the task runs as the conversation's first turn (CONV-2), the adapter MUST give it to the harness before the task's input. Where the harness continues the conversation, the adapter MUST NOT give it, since the harness holds what was said. So a conversation that cannot be continued goes on from what the caller remembers of it.
+  - The caller words it: it says in the text that this is a record and no instruction. The adapter adds nothing to it.
+  - The adapter keeps it in memory for the task alone, and it is no part of what TASK-1 compares.
+  - A task that carries it and names no conversation, or carries more, is refused with 400 `invalid`. A caller sends it only to an adapter whose `specRelease` is 0.19.0 or later (WIRE-1).
 
 ## Credentials in the workspace
 
@@ -190,6 +194,7 @@ A bot whose code must hold a value its owner gave it, such as an API key its own
   - **Release 0.16.0** adds a tool call's `kind`, `server`, `label`, `title` and `subject` and a result's `output` and `exitCode`, members of an answer, and the event `toolUpdate` (STEP-1, bot ADR 0117). A caller of an earlier release ignores the members (WIRE-1) and skips the event (VER-2).
   - **Release 0.17.0** adds a session's `resultDirs`, a member of an answer (STEP-2, bot ADR 0117). A caller of an earlier release ignores it (WIRE-1). It also bounds an events answer (EVT-3) and every event (STEP-3), with `outputCut`, `inputBytes`, `subjectBytes` and `continued`, members of an answer. A caller of an earlier release reads the pages one after another, and shows a message parted by STEP-3 as more than one.
   - **Release 0.18.0** adds a task's `suggest`, an optional member of a request, and the event `suggestion` (SUGG-1, bot ADR 0118). An adapter of an earlier release refuses the member (WIRE-1), and a caller of an earlier release skips the event (VER-2).
+  - **Release 0.19.0** adds a task's `earlier`, an optional member of a request (CONV-4, bot ADR 0141). An adapter of an earlier release refuses the member (WIRE-1), and begins a conversation anew with the task's input alone, as before.
 - **A new version is required** to remove or rename anything, make a member required, tighten a rule of `check.go`, or change what an operation means, its idempotency or the state it leaves after a failure. A new version is served at a new path, beside the earlier one while callers move.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, which `info` answers, and the `api/` module's tag moves with every release.
 - **VER-2.** A caller MUST skip an event type it does not know, and read a session state it does not know as `unknown`. This is what makes adding either a compatible release.

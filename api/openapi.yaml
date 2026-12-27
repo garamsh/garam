@@ -7534,7 +7534,9 @@ paths:
         (ADR-0341). A route of an instance whose registration was
         deleted, or that its latest report does not carry, is not
         listed. A bot names a route of the instance it is placed on in
-        `agent.accounts`. Authorized as `iam:org.read` on the
+        `agent.accounts`. The answer also carries the engine a new bot is
+        made with (`defaultEngine`, ADR-0445): a Bot declared anew whose
+        `agent` names no `harness` is written with it. Authorized as `iam:org.read` on the
         organization.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -23133,6 +23135,17 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ModelRoute'
+        defaultEngine:
+          type: string
+          maxLength: 63
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+          description: >-
+            The engine a new bot is made with where its maker names none, as
+            a declaration's `spec.agent.harness` names it. It is the server's
+            setting, the same for every organization, and a client takes a
+            name it does not know as it stands. A server without the setting
+            omits it, and the engine is then `claude-code` (ADR-0445).
+          example: claude-code
     PluginCatalog:
       type: object
       required: [plugins]

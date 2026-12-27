@@ -545,7 +545,7 @@ func (s *sandboxRun) startEgress(e runnerEgress, network hostnet.Net) error {
 	}
 	rules := egressRules{rules: e.Rules, public: e.Public, any: e.Any, login: e.Login}
 	if e.RenewsAt != "" {
-		rules.renewing = renewing{in: &s.renewals, host: e.RenewsAt, workspace: s.launch.Workspace, file: string(e.LoginFile), within: e.RenewsWithin}
+		rules.renewing = renewing{in: &s.renewals, host: e.RenewsAt, workspace: s.launch.Workspace, file: string(e.LoginFile), lock: string(e.RenewsUnder), within: e.RenewsWithin}
 	}
 	if e.GatewayBot != "" {
 		trust, err := newGatewayTrust(dir, string(e.GatewayDir), e.GatewayBot, hostRoots(hostRootFiles))

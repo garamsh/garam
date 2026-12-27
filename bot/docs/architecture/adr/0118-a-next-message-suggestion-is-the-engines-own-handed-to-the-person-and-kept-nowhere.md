@@ -18,11 +18,11 @@ Claude Code 2.1.329 and 2.1.358, run against a stand-in of its provider, write a
 
 ## Consequences
 
-- A Claude Code Bot's first plain answer has no suggestion. A daemon's unconfined task is a session of its own, so it has one only where the task used a tool.
+- A Claude Code Bot's first plain answer has no suggestion. A daemon's task that names no conversation is a session of its own, so it has one only where the task used a tool; a chat's later turns have one (ADR 0141).
 - A daemon that restarts answers none for a message done before.
 - A place that wants none asks for none, and pays for none.
 
 ## Signs the decision was wrong
 
-- Persons of Bots in real use see a suggestion so rarely that the feature is not found, because each task is its own session.
+- Persons of Bots in real use see a suggestion so rarely that the feature is not found, because few of their tasks are a chat's later turns.
 - The further request shows in a person's usage limits or bill enough to be noticed.

@@ -110,6 +110,9 @@ func conversationRefused(t *testing.T, s *Subject) {
 		body.Conversation = name
 		s.call(t, http.MethodPost, "sessions/convrefused/tasks", body).want(t, "POST a task of the conversation "+name, http.StatusBadRequest, v1alpha1.CodeInvalid)
 	}
+	body := task("bad", "Reply with the word ready.")
+	body.Earlier = "The word was plum."
+	s.call(t, http.MethodPost, "sessions/convrefused/tasks", body).want(t, "POST a task with earlier and no conversation", http.StatusBadRequest, v1alpha1.CodeInvalid)
 }
 
 func conversationForgotten(t *testing.T, s *Subject) {

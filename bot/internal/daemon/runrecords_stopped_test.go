@@ -20,7 +20,7 @@ func TestRunRecords_ForgetsOfAStoppedBot(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, assigned, "a stopped Bot is answered no access")
 
-	kept, err := daemon.NewRunRecords(svc, nil).Forget(t.Context(), "ada", []string{"m1"}, false)
+	kept, err := daemon.NewRunRecords(svc, nil).Forget(t.Context(), "ada", daemon.Forgotten{Runs: []string{"m1"}})
 
 	require.NoError(t, err)
 	assert.Empty(t, kept)

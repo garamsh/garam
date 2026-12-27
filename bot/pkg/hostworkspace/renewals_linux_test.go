@@ -209,3 +209,20 @@ func TestRenewals_ABotThatKeepsConnectingKeepsNoRunItsPlaceEnds(t *testing.T) {
 		ends(t, was)
 	})
 }
+
+// An engine that renews at the host it works with has a connection there all along.
+func TestRenewals_AConnectionToAHostOfItsWorkIsOneOnlyUnderTheEnginesLock(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	file, lock := filepath.Join(dir, "login"), filepath.Join(dir, "lock")
+	require.NoError(t, os.WriteFile(file, []byte("before"), 0o600))
+	var all renewals
+	one := &renewal{renewing: renewing{in: &all, workspace: "one", file: file, lock: lock, within: time.Minute}}
+	all.until = map[*renewal]time.Time{one: time.Now().Add(time.Minute)}
+	every := func(*renewal) bool { return true }
+	assert.False(t, all.under(every), "it works")
+	require.NoError(t, os.Mkdir(lock, 0o700))
+	assert.True(t, all.under(every), "it renews")
+	require.NoError(t, os.Remove(lock))
+	assert.False(t, all.under(every), "it has")
+}

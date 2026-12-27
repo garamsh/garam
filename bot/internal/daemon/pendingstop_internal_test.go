@@ -54,7 +54,7 @@ func (p *stopped) restarts(instance string) {
 // takes gives the Bot the message, and begins has the host instance report its task.
 func (p *stopped) takes(message string) {
 	p.Helper()
-	_, err := p.GiveMessage("ada", message, "hello", nil, nil, false)
+	_, err := p.GiveMessage("ada", message, v1alpha1.NewMessage{Content: "hello"})
 	require.NoError(p, err)
 }
 
@@ -155,7 +155,7 @@ func TestPendingStop_OfARestartCompletesWhereItsTaskComesNoMore(t *testing.T) {
 			assert.Equal(p, v1alpha1.OutcomeFailed, m.Outcome, "its client sees its end")
 		},
 		"the message is forgotten": func(p *stopped) {
-			_, _, err := p.EndForgottenMessages("ada", []string{"first"})
+			_, err := p.EndForgottenMessages("ada", []string{"first"})
 			require.NoError(p, err)
 		},
 		"the host that took it up fails": func(p *stopped) {

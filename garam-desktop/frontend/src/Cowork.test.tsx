@@ -11,6 +11,8 @@ import type { FilePort } from "@garam/design/cowork/files/port";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { Writing } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type { WritingCalls } from "./coworkDrafts";
 import { CloseGuard } from "./CloseGuard";
 import { Cowork, type CoworkOpening, dropCowork, keepCowork } from "./Cowork";
 import {
@@ -970,6 +972,159 @@ test("closing the app writes what is unsaved, and asks where it cannot", async (
   act(() => ask(false));
   await waitFor(() => expect(close).toHaveBeenCalled());
   expect(space.nodes.find((n) => n.id === "n-Readme")?.name).toBe("Unsent");
+});
+
+// The core's store of unsaved writing, in memory.
+function writings(keeping: "kept" | "off") {
+  const records = new Map<string, Writing>();
+  const calls = {
+    KeepWriting: async (_: string, __: string, w: Writing) => {
+      if (keeping === "kept") records.set(w.id, w);
+      return keeping;
+    },
+    DropWriting: async (_: string, __: string, id: string) => {
+      records.delete(id);
+    },
+    Writings: async () => [...records.values()],
+    WritingPages: async () =>
+      [...records.values()].map((w) => ({ page: w.page, at: 0 })),
+    DiscardWriting: async (_: string, __: string, page: string) => {
+      for (const w of records.values())
+        if (w.page === page) records.delete(w.id);
+    },
+    WritingAccess: async () => {},
+  } as unknown as WritingCalls;
+  return { records, calls };
+}
+
+// Closes the app over a page that cannot be written.
+async function closeUnwritable(keeping: "kept" | "off") {
+  const space = sample();
+  space.pages.change = async () => {
+    throw new TypeError("offline");
+  };
+  const store = writings(keeping);
+  let ask = (_: boolean) => {};
+  const close = vi.fn(async () => {});
+  const core = stubCore({
+    coworkSpace: () => space,
+    writings: store.calls,
+    onClosing: (to) => {
+      ask = to;
+      return () => {};
+    },
+    close,
+  });
+  const shown = render(
+    <>
+      <Cowork openLink={openLink} core={core} space="" title="You" />
+      <CloseGuard core={core} />
+    </>,
+  );
+  fireEvent.click(await row("Readme"));
+  await retitle("Unsent");
+  await screen.findByText("Not saved: the server cannot be reached");
+  act(() => ask(false));
+  return { close, store, core, shown };
+}
+
+test("closing leaves what it cannot write in the store, and asks nothing", async () => {
+  const { close, store } = await closeUnwritable("kept");
+
+  await waitFor(() => expect(close).toHaveBeenCalled());
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect([...store.records.values()][0]?.draft).toMatchObject({
+    title: { text: "Unsent" },
+  });
+});
+
+test("closing asks where the store does not take what cannot be written", async () => {
+  const { close } = await closeUnwritable("off");
+
+  expect(await screen.findByRole("alertdialog")).toBeTruthy();
+  expect(close).not.toHaveBeenCalled();
+});
+
+// Closes the app over an organization's page that cannot be written
+// while nobody can say who is signed in.
+async function closeOffline(keeping: "kept" | "off") {
+  const space = sample();
+  space.pages.change = async () => {
+    throw new TypeError("offline");
+  };
+  const store = writings(keeping);
+  let ask = (_: boolean) => {};
+  const close = vi.fn(async () => {});
+  const core = stubCore({
+    coworkSpace: () => space,
+    writings: store.calls,
+    me: async () => {
+      throw new TypeError("offline");
+    },
+    onClosing: (to) => {
+      ask = to;
+      return () => {};
+    },
+    close,
+  });
+  render(
+    <>
+      <Cowork
+        openLink={openLink}
+        core={core}
+        space="acme"
+        title="Acme"
+        account="alice"
+      />
+      <CloseGuard core={core} />
+    </>,
+  );
+  fireEvent.click(await row("Readme"));
+  await retitle("Unsent");
+  await screen.findByText("Not saved: the server cannot be reached");
+  act(() => ask(false));
+  return { close, store };
+}
+
+test("closing offline leaves an organization's writing in the store", async () => {
+  const { close, store } = await closeOffline("kept");
+
+  await waitFor(() => expect(close).toHaveBeenCalled());
+  expect([...store.records.values()][0]?.draft).toMatchObject({
+    title: { text: "Unsent" },
+  });
+});
+
+test("closing offline asks where an organization's writing is not taken", async () => {
+  const { close } = await closeOffline("off");
+
+  expect(await screen.findByRole("alertdialog")).toBeTruthy();
+  expect(close).not.toHaveBeenCalled();
+});
+
+test("the home lists the pages with unsaved writing, and discards one", async () => {
+  const space = sample();
+  const store = writings("kept");
+  store.records.set("r1", {
+    id: "r1",
+    page: "n-Readme",
+    version: 1,
+    draft: { title: { text: "Kept", read: "x" }, runs: [] },
+  });
+  const core = { coworkSpace: () => space, writings: store.calls };
+  render(<Cowork openLink={openLink} core={core} space="" title="You" />);
+
+  const list = within(
+    await screen.findByRole("region", { name: "Unsaved writing" }),
+  );
+  fireEvent.click(list.getByRole("button", { name: "Discard" }));
+
+  await waitFor(() => expect(store.records.size).toBe(0));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("region", { name: "Unsaved writing" }),
+    ).toBeNull(),
+  );
 });
 
 test("a conflict left undecided is still there on coming back", async () => {

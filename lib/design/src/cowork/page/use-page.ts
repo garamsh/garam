@@ -226,8 +226,9 @@ const noteSoon = (port: CoworkPort, s: Session) => {
 
 // Tells the store whether the page is the person's to write. A store
 // that cannot be told keeps what it has.
-const access = (port: CoworkPort, page: string, writes: boolean) =>
-  void port.drafts?.access(page, writes).catch(() => undefined);
+const access = async (port: CoworkPort, page: string, writes: boolean) => {
+  await port.drafts?.access(page, writes).catch(() => undefined);
+};
 
 const drop = (port: CoworkPort, record: string | null | undefined) => {
   if (record) void port.drafts?.drop(record).catch(() => undefined);
@@ -376,6 +377,17 @@ export async function keepAll(port: CoworkPort): Promise<boolean> {
   ]);
   clearTimeout(wait);
   return !holdsAny(port);
+}
+
+// Writes the record of everything not kept, and says whether the draft
+// store now holds all of it: an app may close on what it cannot write,
+// which the next run shows again. Writing on a page the person lost is
+// in memory alone.
+export async function noteAll(port: CoworkPort): Promise<boolean> {
+  if (!port.drafts || lostOn(port).size > 0) return false;
+  const owing = sessionsOf(port).filter(owes);
+  await Promise.all(owing.map((s) => note(port, s)));
+  return owing.every((s) => s.kept === "kept" && !s.held && !s.gone);
 }
 
 // How long leaving a page, or closing the app, waits for its last write.
@@ -733,8 +745,9 @@ export function usePage(port: CoworkPort, id: string) {
         s.tell?.();
         void flush(s);
         if (port.drafts) {
-          access(port, id, canEdit(r));
-          if (canEdit(r)) void bring(s);
+          const told = access(port, id, canEdit(r));
+          // A refusal noted earlier holds the records back until cleared.
+          if (canEdit(r)) void told.then(() => bring(s));
         }
         const opened = port.openLive(
           id,

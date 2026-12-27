@@ -14,6 +14,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as json$0 from "../../../../../../encoding/json/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as document$0 from "../document/models.js";
 
 /**
  * Cards answers the pages made from each message of an organization's
@@ -21,6 +24,13 @@ import * as json$0 from "../../../../../../encoding/json/models.js";
  */
 export function Cards(space: string): $CancellablePromise<{ [_ in string]?: string[] | null } | null> {
     return $Call.ByID(683711650, space);
+}
+
+/**
+ * DiscardWriting forgets all that is kept of a page.
+ */
+export function DiscardWriting(space: string, account: string, page: string): $CancellablePromise<void> {
+    return $Call.ByID(2161196389, space, account, page);
 }
 
 /**
@@ -43,6 +53,13 @@ export function DropDraft(space: string, id: string): $CancellablePromise<void> 
  */
 export function DropReply(space: string, key: string): $CancellablePromise<void> {
     return $Call.ByID(1013737942, space, key);
+}
+
+/**
+ * DropWriting forgets one record.
+ */
+export function DropWriting(space: string, account: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(32400078, space, account, id);
 }
 
 /**
@@ -76,8 +93,36 @@ export function KeepReply(space: string, key: string, text: string): $Cancellabl
 }
 
 /**
+ * KeepWriting keeps the record of a page's unsaved writing.
+ */
+export function KeepWriting(space: string, account: string, writing: document$0.Writing): $CancellablePromise<document$0.Keeping> {
+    return $Call.ByID(3636280662, space, account, writing);
+}
+
+/**
  * Reply answers the unsent reply kept under key.
  */
 export function Reply(space: string, key: string): $CancellablePromise<string> {
     return $Call.ByID(780270549, space, key);
+}
+
+/**
+ * WritingAccess says whether the page is the person's to write.
+ */
+export function WritingAccess(space: string, account: string, page: string, writes: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1895737119, space, account, page, writes);
+}
+
+/**
+ * WritingPages answers the pages with unsaved writing.
+ */
+export function WritingPages(space: string, account: string): $CancellablePromise<document$0.WritingPage[] | null> {
+    return $Call.ByID(3014163891, space, account);
+}
+
+/**
+ * Writings answers the records of a page, oldest first.
+ */
+export function Writings(space: string, account: string, page: string): $CancellablePromise<document$0.Writing[] | null> {
+    return $Call.ByID(776707270, space, account, page);
 }

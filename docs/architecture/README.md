@@ -3264,3 +3264,7 @@ ADRs:
   wakes nothing; what began outside, goes to a bot not isolated or was
   once refused still waits, as do tasks and mentions; supersedes 0321's
   hold for messages, builds part of 0393, amends 0450; accepted
+- [0455](./adr/0455-the-desktop-app-keeps-unsaved-writing-on-a-cowork-page-in-its-core-sealed-with-the-coworks-other-files-and-closes-on-what-it-has-kept.md)
+  — The desktop app keeps unsaved writing on a Cowork page in its core,
+  sealed with the Cowork's other files, and closes on what it has kept;
+  accepted

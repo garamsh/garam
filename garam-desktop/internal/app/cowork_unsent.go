@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -19,7 +20,15 @@ type UnsentStore interface {
 	ForgetOrganizations() error
 	Cards(space string) (map[string][]string, error)
 	KeepCard(space, message, page string) error
+	KeepWriting(space, account string, writing document.Writing) (document.Keeping, error)
+	DropWriting(space, account, id string) error
+	Writings(space, account, page string) ([]document.Writing, error)
+	WritingPages(space, account string) ([]document.WritingPage, error)
+	DiscardWriting(space, account, page string) error
+	WritingAccess(space, account, page string, writes bool) error
 }
+
+var errNamelessWriting = errorx.New(errorx.KindInvalidArgument, "writing names itself and its page")
 
 // CoworkUnsentService is what the page's task port calls to keep a task
 // being written, a reply not sent and a chat's cards on this PC.

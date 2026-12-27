@@ -59,6 +59,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.run.done": "마침",
   "cowork.run.failed": "실패",
   "cowork.empty": "아직 페이지가 없습니다",
+  "cowork.unsaved": "저장되지 않은 글",
+  "cowork.unsaved.discard": "버리기",
   "cowork.newPage": "새 페이지",
   "cowork.justNow": "방금",
   "cowork.reading": "페이지를 읽는 중",

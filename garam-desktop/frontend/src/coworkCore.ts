@@ -21,6 +21,7 @@ import {
   openLive,
 } from "./liveEditor";
 import type { PageCursor } from "@garam/design/cowork/port/port";
+import { writingCalls, type WritingCalls } from "./coworkDrafts";
 import { type CommentCalls, commentCalls } from "./comments";
 import { type TaskCalls, taskCalls } from "./tasks";
 import { type SkillCalls, skillAdminCore } from "./skillAdmin";
@@ -541,6 +542,7 @@ export const coworkCore: CoworkCore = {
     space === "" ? personal : organization(space),
   files: filePort,
   tasks: taskCalls,
+  writings: writingCalls,
   comments: commentCalls,
 };
 
@@ -551,6 +553,8 @@ export interface CoworkCore {
   // The tasks of the spaces; absent, the screens draw and offer none.
   tasks?: TaskCalls;
   comments?: CommentCalls;
+  // The store of unsaved writing; absent, it is in memory alone.
+  writings?: WritingCalls;
   // The organizations' skills; absent, the screens draw none.
   skills?: SkillCalls;
   // The person's own skills and the public list; absent, the screens

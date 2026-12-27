@@ -240,7 +240,8 @@ so on each screen.
   does not say is shown as none, never as the owner's own. An open chat
   is put together from its `chat.page` words (`pages.dart`), and asks
   only for what changed where it was read before. The owner's words show
-  from the moment they are written, with how far they got (`outbox.dart`).
+  from the moment they are written, with how far they got (`outbox.dart`). So does an answer to a card
+  until its receipt comes.
   Nothing starts it yet.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and

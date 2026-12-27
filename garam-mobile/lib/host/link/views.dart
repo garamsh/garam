@@ -138,6 +138,11 @@ class HostViews {
     if (heard.word.name == 'chat.page') _page(heard);
     if (heard.word.name == 'receipt') {
       _outbox.receipt(heard.from, heard.word.answers!, heard.word.data!);
+      // The card as it now stands, ahead of the next view.
+      if (heard.word.data!['entry'] case final Json entry) {
+        final held = host.entries;
+        if (held.containsKey(entry['id'])) held[entry['id']! as String] = entry;
+      }
       _changed.add(null);
     }
   }
@@ -186,12 +191,9 @@ class HostViews {
   });
 
   _Reading? _reading(String chatId) {
-    final cut = chatId.indexOf('/');
-    if (cut < 0) return null;
-    final at = chatId.substring(0, cut);
-    final host = _hosts.keys.where((id) => id.text == at).firstOrNull;
-    if (host == null) return null;
-    return _read[chatId] ??= _Reading(host, chatId.substring(cut + 1));
+    final chat = _thing(chatId);
+    if (chat == null) return null;
+    return _read[chatId] ??= _Reading(chat.$1, chat.$2);
   }
 
   Chat? _chat(String chatId) {
@@ -266,6 +268,43 @@ class HostViews {
   void ended(Hash host, Waiting word) {
     _outbox.ended(host, word);
     _changed.add(null);
+  }
+
+  /// Keeps the answer to a card. It fails where the phone could not take
+  /// it, and does nothing while an answer to the card has no receipt.
+  Future<void> answer(String cardId, String digest, String pick) async {
+    final card = _thing(cardId);
+    if (card == null) throw StateError('no such card');
+    final (host, id) = card;
+    if (_outbox.answerTo(host, id) != null) return;
+    final word = await write(
+      host,
+      'card.answer',
+      data: {'card': id, 'digest': digest, 'action': 'accept', 'pick': pick},
+    );
+    _outbox.answered(host, word, card: id, pick: pick);
+    await _readWaiting(host);
+    _changed.add(null);
+  }
+
+  /// Asks the PC not to take the answer to [cardId].
+  Future<void> takeBackAnswer(String cardId) async {
+    final card = _thing(cardId);
+    if (card == null) return;
+    final (host, id) = card;
+    final sent = _outbox.answerTo(host, id);
+    if (sent == null) return;
+    final word = await write(host, 'chat.take_back', data: {'sent': sent});
+    _outbox.taking(word, sent);
+  }
+
+  /// The PC and its ID of what the app holds by [held].
+  (Hash, String)? _thing(String held) {
+    final cut = held.indexOf('/');
+    if (cut < 0) return null;
+    final at = held.substring(0, cut);
+    final host = _hosts.keys.where((id) => id.text == at).firstOrNull;
+    return host == null ? null : (host, held.substring(cut + 1));
   }
 
   /// Keeps the owner's words for the chat. It fails where the phone could
@@ -387,7 +426,8 @@ class HostViews {
     return HostHome(
       pcs: [
         for (final MapEntry(key: id, value: host) in _hosts.entries)
-          if (host.at case final at?) host.view(id, at),
+          if (host.at case final at?)
+            host.view(id, at, _outbox.pending(id, pcOn: host.on)),
       ],
       missing: [
         for (final host in _hosts.values)
@@ -568,7 +608,7 @@ class _Host {
     }
   }
 
-  PcView view(Hash id, DateTime made) {
+  PcView view(Hash id, DateTime made, Map<String, PendingAnswer> pending) {
     final open = [
       for (final entry in entries.values)
         if (entry['state'] != 'withdrawn') _entry(id, entry),
@@ -581,6 +621,10 @@ class _Host {
       name,
       on: on,
       at: made,
+      pending: {
+        for (final MapEntry(key: card, value: answer) in pending.entries)
+          _held(id, card): answer,
+      },
       bots: {
         for (final bot in bots.values)
           bot['id']! as String: Bot(

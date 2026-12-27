@@ -5098,6 +5098,9 @@ type ChatDraft struct {
 	// RepliedTo The identifier of the message this one answers, in the same conversation.
 	RepliedTo *string `json:"repliedTo,omitempty"`
 
+	// RequestId A name the sender draws for this one message, so that sending it again keeps it once. It means something only for this sender's messages to `to`. Sent again with the same `body` and `repliedTo`, the message already kept is answered and nothing is written; with either changed it is refused with 409. garam keeps the name as long as it keeps the message; once the message is deleted, the name may name a new one. Without one every send is a new message. Without one every send is a new message.
+	RequestId *string `json:"requestId,omitempty"`
+
 	// To The GRN of the other end, a bot where a member writes and a member where a bot writes (ADR-0321).
 	To string `json:"to"`
 }
@@ -5133,6 +5136,9 @@ type ChatMessage struct {
 
 	// RepliedTo The identifier of the message of this chat this one replies to.
 	RepliedTo *string `json:"repliedTo,omitempty"`
+
+	// RequestId The name the message was sent with, on a message of the caller's that was sent with one.
+	RequestId *string `json:"requestId,omitempty"`
 
 	// Sender The GRN of the member or bot who wrote it.
 	Sender  string    `json:"sender"`
@@ -73080,6 +73086,8 @@ type PostChatMessageResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -73107,6 +73115,11 @@ func (r PostChatMessageResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r PostChatMessageResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PostChatMessageResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -91269,6 +91282,8 @@ type PostBotChatMessageResponse struct {
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -91291,6 +91306,11 @@ func (r PostBotChatMessageResponse) GetApplicationproblemJSON401() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r PostBotChatMessageResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PostBotChatMessageResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -116351,6 +116371,13 @@ func ParsePostChatMessageResponse(rsp *http.Response) (*PostChatMessageResponse,
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -131183,6 +131210,13 @@ func ParsePostBotChatMessageResponse(rsp *http.Response) (*PostBotChatMessageRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

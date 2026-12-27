@@ -11704,6 +11704,8 @@ export interface components {
             body: string;
             /** @description The identifier of the message this one answers, in the same conversation. */
             repliedTo?: string;
+            /** @description A name the sender draws for this one message, so that sending it again keeps it once. It means something only for this sender's messages to `to`. Sent again with the same `body` and `repliedTo`, the message already kept is answered and nothing is written; with either changed it is refused with 409. garam keeps the name as long as it keeps the message; once the message is deleted, the name may name a new one. Without one every send is a new message. Without one every send is a new message. */
+            requestId?: string;
         };
         ChatMessage: {
             id: string;
@@ -11718,6 +11720,8 @@ export interface components {
             /** @description The identifier of the message of this chat this one replies to. */
             repliedTo?: string;
             quoted?: components["schemas"]["ChatQuote"];
+            /** @description The name the message was sent with, on a message of the caller's that was sent with one. */
+            requestId?: string;
             /** Format: date-time */
             sentAt: string;
             /** @description The identifier of the card this message answers, where it was made by `answerChatCard`. */
@@ -20326,6 +20330,7 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -22896,6 +22901,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

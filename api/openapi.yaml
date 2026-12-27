@@ -7625,6 +7625,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}/chat/read:
@@ -10634,6 +10636,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -25756,6 +25760,18 @@ components:
         repliedTo:
           type: string
           description: The identifier of the message this one answers, in the same conversation.
+        requestId:
+          type: string
+          pattern: '^[A-Za-z0-9._~-]{1,128}$'
+          description: >-
+            A name the sender draws for this one message, so that sending it
+            again keeps it once. It means something only for this sender's
+            messages to `to`. Sent again with the same `body` and
+            `repliedTo`, the message already kept is answered and nothing is
+            written; with either changed it is refused with 409. garam keeps
+            the name as long as it keeps the message; once the message is
+            deleted, the name may name a new one. Without one every send is a
+            new message. Without one every send is a new message.
     ChatMessage:
       type: object
       required: [id, kind, sender, recipient, toGroup, body, sentAt]
@@ -25780,6 +25796,11 @@ components:
           description: The identifier of the message of this chat this one replies to.
         quoted:
           $ref: '#/components/schemas/ChatQuote'
+        requestId:
+          type: string
+          description: >-
+            The name the message was sent with, on a message of the caller's
+            that was sent with one.
         sentAt:
           type: string
           format: date-time

@@ -291,7 +291,8 @@ func (w waiting) asks(ctx context.Context, _ map[string]string, _ recipients) ([
 
 // cowork are the personal tasks that are the owner's turn, each under
 // the bot that made the last move or else asked for the task. One that
-// no bot had a hand in is none of a bot's.
+// neither is a bot's is none of a bot's. Its title and note can be of
+// any bot that moved it, asked for it or has it.
 func (w waiting) cowork(ctx context.Context, _ map[string]string, _ recipients) ([]remote.Waiting, error) {
 	if w.Tasks == nil {
 		return nil, nil
@@ -315,8 +316,15 @@ func (w waiting) cowork(ctx context.Context, _ map[string]string, _ recipients) 
 		if !bot.Bot {
 			continue
 		}
+		var also []string
+		for _, one := range []document.TaskPerson{t.Last.By, t.RequestedBy, t.Assignee} {
+			if one.Bot {
+				also = append(also, one.ID)
+			}
+		}
 		all = append(all, remote.Waiting{
-			Key: "task:" + t.Page, Kind: waitingTask, Bot: bot.ID, Title: t.Title, Text: t.Last.Note, At: t.Last.At,
+			Key: "task:" + t.Page, Kind: waitingTask, Bot: bot.ID, Also: also,
+			Title: t.Title, Text: t.Last.Note, At: t.Last.At,
 		})
 	}
 	return all, nil

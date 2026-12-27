@@ -132,6 +132,7 @@ import type { SeatLink } from "../bindings/github.com/garamsh/garam/garam-deskto
 import { useLinkOpening } from "./useLinkOpening";
 import { UpdatesProvider } from "./updates";
 import { answeredInTime } from "./tasks";
+import { forgetReads } from "./useRead";
 
 // How long after one answer the list is asked for again.
 const REFRESH_MS = 5_000;
@@ -549,7 +550,9 @@ function Screens({ core }: { core: Core }) {
 
   // No account is signed in, so none's language is this PC's.
   useEffect(() => {
-    if (signedIn === false) forgetLanguage();
+    if (signedIn !== false) return;
+    forgetLanguage();
+    forgetReads();
   }, [signedIn, forgetLanguage]);
   const signedInNow = () => {
     setSigningIn(false);
@@ -557,6 +560,7 @@ function Screens({ core }: { core: Core }) {
     // Another account may have signed in with no sign-out, which leaves
     // nothing else here changed.
     void readOrganizations();
+    forgetReads();
     setDisconnected(undefined);
     setAccountFailure(undefined);
     // The language this account chose, which may be another than this

@@ -190,6 +190,7 @@ export enum DeleteStep {
      */
     StepFolders = "folders",
     StepChat = "chat",
+    StepSecrets = "secrets",
     StepBot = "bot",
 };
 

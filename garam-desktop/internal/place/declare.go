@@ -853,6 +853,12 @@ func (c *Client) deleteStopped(ctx context.Context, bot Described, removal *Fold
 	}
 	if chat != nil {
 		if err := chat(ctx); err != nil {
+			// What runs with the chat names its own step where it is
+			// not the chat.
+			var step *StepError
+			if errors.As(err, &step) {
+				return "", step
+			}
 			return "", &StepError{Step: StepChat, Err: err}
 		}
 	}

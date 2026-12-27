@@ -392,24 +392,35 @@ func (s *PlaceService) CheckDelete(ctx context.Context, name string, permanent b
 // and returns then. Start undoes it until it has been deleted. Once it
 // has stopped, its folders go, as removal says, then its chat, deleted
 // where removal takes the conversations and archived, to be read only,
-// where it does not (ADR-0413), then the Bot. No secret stays given to
-// a deleted Bot.
+// where it does not (ADR-0413), then every secret given to it is taken
+// back, then the Bot. One whose secrets stayed given is not deleted: a
+// grant goes by the Bot's name, which a later Bot may take.
 func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string,
 	removal place.FolderRemoval) (DeleteAnswer, error) {
 	// Which bots are personal is read while the bot still exists.
 	personal := s.personal != nil && s.personal.isPersonal(ctx, name)
 	var kept message.Deletion
-	var chat func(context.Context) error
-	if s.chats != nil {
-		chat = func(ctx context.Context) error {
-			if !removal.Conversations {
-				archived := true
-				return s.chats.SetChat(ctx, name, message.ChatChange{Archived: &archived})
-			}
-			var err error
-			kept, err = s.chats.DeleteChat(ctx, name)
+	endChat := func(ctx context.Context) error {
+		if s.chats == nil {
+			return nil
+		}
+		if !removal.Conversations {
+			archived := true
+			return s.chats.SetChat(ctx, name, message.ChatChange{Archived: &archived})
+		}
+		var err error
+		kept, err = s.chats.DeleteChat(ctx, name)
+		return err
+	}
+	// What runs once the folders are gone, right before the Bot goes.
+	chat := func(ctx context.Context) error {
+		if err := endChat(ctx); err != nil || s.secrets == nil {
 			return err
 		}
+		if err := s.secrets.TakeAllBack(ctx, name); err != nil {
+			return &place.StepError{Step: place.StepSecrets, Err: err}
+		}
+		return nil
 	}
 	outcome, err := s.client.DeleteAfterTask(ctx, name, removal, chat)
 	var step *place.StepError
@@ -425,11 +436,6 @@ func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string,
 	if err == nil && outcome == place.Deleted && s.seats != nil {
 		if err := s.seats.BotDeleted(context.WithoutCancel(ctx), name); err != nil {
 			slog.WarnContext(ctx, "the deleted bot's seat was not given up", "bot", name, "error", err)
-		}
-	}
-	if err == nil && outcome == place.Deleted && s.secrets != nil {
-		if err := s.secrets.TakeAllBack(context.WithoutCancel(ctx), name); err != nil {
-			slog.WarnContext(ctx, "the deleted bot's secrets were not all taken back", "bot", name, "error", err)
 		}
 	}
 	if err == nil && outcome == place.Deleted && personal {

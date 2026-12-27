@@ -369,6 +369,8 @@ export const botsEn = {
     "The bot stopped and nothing was removed. Unmount the disk in its folder, then delete it again.",
   "delete.chatKept":
     "The bot stopped and its folders are gone. Its chat and the bot remain; delete it again.",
+  "delete.secretsKept":
+    "The bot stopped. It still holds a secret you gave it, so it was not deleted; delete it again.",
   "delete.botKept":
     "Its folders and chat are gone. The stopped bot remains; delete it again.",
   "delete.botKeptArchived":

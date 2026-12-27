@@ -5759,6 +5759,12 @@ type CoworkDateValue struct {
 // CoworkDefaultRole The role every member holds on a page where no page says otherwise, `edit` where it was never set. Manage stays with the organization's owners and admins (ADR-0363 decision 9).
 type CoworkDefaultRole string
 
+// CoworkDraftKey defines model for CoworkDraftKey.
+type CoworkDraftKey struct {
+	// Key The 32 bytes, in base64.
+	Key []byte `json:"key"`
+}
+
 // CoworkDrawer What a drawer says of its children.
 //
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -14842,6 +14848,13 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/cowork/agenda/scheduled (the `ListMyScheduledCoworkPages` operationId).
 	ListMyScheduledCoworkPages(ctx context.Context, org Org, params *ListMyScheduledCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MakeCoworkDraftKey Answer the key that seals the caller's unsaved writing in a browser.
+	//
+	// 32 random bytes that garam holds for each person in each organization, made at first asking and the same ever after (garam-server ADR-0440). A browser seals with it the writing on a page that the server has not taken. It is answered to the signed-in browser session of the member alone, who holds `iam:document.read`: no bot, no API key, no CLI session and no suspended member.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/draft-key (the `MakeCoworkDraftKey` operationId).
+	MakeCoworkDraftKey(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListCoworkMemoryPages List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
 	//
 	// The children of the page `parent` names in the bot's own memory page, of the bot's page itself where absent, in their order and without their bodies; with `q`, the pages under it whose title or body holds `q`, the latest change first, at most 50. The bot's page is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295, ADR-0363).
@@ -22427,6 +22440,23 @@ func (c *Client) ListMyAssignedCoworkPages(ctx context.Context, org Org, params 
 // Corresponds with GET /v1/orgs/{org}/cowork/agenda/scheduled (the `ListMyScheduledCoworkPages` operationId).
 func (c *Client) ListMyScheduledCoworkPages(ctx context.Context, org Org, params *ListMyScheduledCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListMyScheduledCoworkPagesRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MakeCoworkDraftKey Answer the key that seals the caller's unsaved writing in a browser.
+//
+// 32 random bytes that garam holds for each person in each organization, made at first asking and the same ever after (garam-server ADR-0440). A browser seals with it the writing on a page that the server has not taken. It is answered to the signed-in browser session of the member alone, who holds `iam:document.read`: no bot, no API key, no CLI session and no suspended member.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/draft-key (the `MakeCoworkDraftKey` operationId).
+func (c *Client) MakeCoworkDraftKey(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMakeCoworkDraftKeyRequest(c.Server, org)
 	if err != nil {
 		return nil, err
 	}
@@ -38203,6 +38233,40 @@ func NewListMyScheduledCoworkPagesRequest(server string, org Org, params *ListMy
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewMakeCoworkDraftKeyRequest constructs an http.Request for the MakeCoworkDraftKey method
+func NewMakeCoworkDraftKeyRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/draft-key"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -56552,6 +56616,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/cowork/agenda/scheduled (the `ListMyScheduledCoworkPages` operationId).
 	ListMyScheduledCoworkPagesWithResponse(ctx context.Context, org Org, params *ListMyScheduledCoworkPagesParams, reqEditors ...RequestEditorFn) (*ListMyScheduledCoworkPagesResponse, error)
 
+	// MakeCoworkDraftKeyWithResponse Answer the key that seals the caller's unsaved writing in a browser.
+	//
+	// 32 random bytes that garam holds for each person in each organization, made at first asking and the same ever after (garam-server ADR-0440). A browser seals with it the writing on a page that the server has not taken. It is answered to the signed-in browser session of the member alone, who holds `iam:document.read`: no bot, no API key, no CLI session and no suspended member.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/draft-key (the `MakeCoworkDraftKey` operationId).
+	MakeCoworkDraftKeyWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*MakeCoworkDraftKeyResponse, error)
+
 	// ListCoworkMemoryPagesWithResponse List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
 	//
 	// The children of the page `parent` names in the bot's own memory page, of the bot's page itself where absent, in their order and without their bodies; with `q`, the pages under it whose title or body holds `q`, the latest change first, at most 50. The bot's page is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295, ADR-0363).
@@ -70913,6 +70986,82 @@ func (r ListMyScheduledCoworkPagesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListMyScheduledCoworkPagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// MakeCoworkDraftKeyResponse200Headers the declared response headers of an HTTP 200 response for MakeCoworkDraftKey
+type MakeCoworkDraftKeyResponse200Headers struct {
+	CacheControl *string
+}
+
+type MakeCoworkDraftKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkDraftKey
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *MakeCoworkDraftKeyResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MakeCoworkDraftKeyResponse) GetJSON200() *CoworkDraftKey {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r MakeCoworkDraftKeyResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r MakeCoworkDraftKeyResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r MakeCoworkDraftKeyResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r MakeCoworkDraftKeyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MakeCoworkDraftKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MakeCoworkDraftKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MakeCoworkDraftKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MakeCoworkDraftKeyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -97480,6 +97629,21 @@ func (c *ClientWithResponses) ListMyScheduledCoworkPagesWithResponse(ctx context
 	return ParseListMyScheduledCoworkPagesResponse(rsp)
 }
 
+// MakeCoworkDraftKeyWithResponse Answer the key that seals the caller's unsaved writing in a browser.
+//
+// 32 random bytes that garam holds for each person in each organization, made at first asking and the same ever after (garam-server ADR-0440). A browser seals with it the writing on a page that the server has not taken. It is answered to the signed-in browser session of the member alone, who holds `iam:document.read`: no bot, no API key, no CLI session and no suspended member.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/draft-key (the `MakeCoworkDraftKey` operationId).
+func (c *ClientWithResponses) MakeCoworkDraftKeyWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*MakeCoworkDraftKeyResponse, error) {
+	rsp, err := c.MakeCoworkDraftKey(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMakeCoworkDraftKeyResponse(rsp)
+}
+
 // ListCoworkMemoryPagesWithResponse List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
 //
 // The children of the page `parent` names in the bot's own memory page, of the bot's page itself where absent, in their order and without their bodies; with `q`, the pages under it whose title or body holds `q`, the latest change first, at most 50. The bot's page is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295, ADR-0363).
@@ -112438,6 +112602,73 @@ func ParseListMyScheduledCoworkPagesResponse(rsp *http.Response) (*ListMySchedul
 		}
 		response.ApplicationproblemJSON503 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseMakeCoworkDraftKeyResponse parses an HTTP response from a MakeCoworkDraftKeyWithResponse call
+func ParseMakeCoworkDraftKeyResponse(rsp *http.Response) (*MakeCoworkDraftKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MakeCoworkDraftKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkDraftKey
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers MakeCoworkDraftKeyResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

@@ -67,6 +67,10 @@ class Account extends ChangeNotifier implements DeletionPort {
   /// The sign-ins started. Only the latest one's answer is taken: one
   /// left behind may be for another account.
   var _turn = 0;
+
+  @override
+  bool get deletionUnsure => _unsure;
+  var _unsure = false;
   final HttpClient _http;
 
   final _random = Random.secure();
@@ -336,11 +340,20 @@ class Account extends ChangeNotifier implements DeletionPort {
         if (access is! String) {
           throw const SignInFailed('no tokens in the answer');
         }
-        final who = await _whoIs(access);
-        // Null is an account being deleted, which says no more of itself:
-        // the person signed in to it, and is shown it.
-        if (who != null && who != only) {
+        final String? who;
+        try {
+          who = await _whoIs(access);
+        } on Exception {
           await _endAccess(access);
+          rethrow;
+        }
+        // Null is an account being deleted, which says no more of itself:
+        // nobody can tell that it is this person's.
+        if (who != only) {
+          await _endAccess(access);
+          // Where it is this person's, the request ended the session the
+          // phone holds. It is forgotten, to sign in from the start.
+          if (who == null) await _checkSession();
           return const (
             why: SignInRefusal.otherAccount,
             status: null,
@@ -362,6 +375,7 @@ class Account extends ChangeNotifier implements DeletionPort {
         _session++;
         _refreshing = null;
         await _keep(body, _session);
+        _unsure = false;
         if (replaced != null) unawaited(_endAccess(replaced));
         await _keepKnown(body['known']);
       }
@@ -430,6 +444,10 @@ class Account extends ChangeNotifier implements DeletionPort {
       return Future.value(tokens.access);
     }
     // One refresh at a time: a refresh token is spent once.
+    return _refreshOnce(tokens);
+  }
+
+  Future<String?> _refreshOnce(Tokens tokens) {
     if (_refreshing case final running?) return running;
     late final Future<String?> started;
     started = _refresh(tokens, _session).whenComplete(() {
@@ -499,6 +517,9 @@ class Account extends ChangeNotifier implements DeletionPort {
       _signingOut ??= _signOut().whenComplete(() => _signingOut = null);
 
   Future<void> _signOut() async {
+    // A sign-in still out opens nothing after this.
+    _turn++;
+    _unsure = false;
     final session = _session;
     try {
       await _endAtGaram().timeout(patience);
@@ -576,9 +597,42 @@ class Account extends ChangeNotifier implements DeletionPort {
     return access;
   }
 
+  /// Reads [path] with the session's token, which is renewed once where
+  /// garam answers 401. Renewing an ended session forgets it, so the first
+  /// screen is shown. The last member is the token that was answered.
+  Future<(int, Map<String, Object?>, String)> _get(String path) async {
+    var access = await _asking();
+    var (status, body) = await _call('GET', path, access);
+    if (status == HttpStatus.unauthorized) {
+      final tokens = _tokens;
+      final renewed = tokens == null || tokens.access != access
+          ? await accessToken()
+          : await _refreshOnce(tokens);
+      if (renewed == null) {
+        throw const DeletionRefused(DeletionRefusal.unreachable);
+      }
+      access = renewed;
+      (status, body) = await _call('GET', path, access);
+    }
+    return (status, body, access);
+  }
+
+  /// Forgets the session where garam has ended it.
+  Future<void> _checkSession() async {
+    try {
+      await _get('/v1/me');
+    } on Exception catch (error) {
+      debugPrint('session unchecked: ${error.runtimeType}');
+    }
+  }
+
   /// Who [access] is, or null for an account being deleted.
   Future<String?> _whoIs(String access) async {
     final (status, body) = await _call('GET', '/v1/me', access);
+    return _person(status, body);
+  }
+
+  static String? _person(int status, Map<String, Object?> body) {
     final grn = body['grn'];
     if (status == HttpStatus.ok && grn is String) return grn;
     if (status == HttpStatus.forbidden && body['reason'] == 'account_closing') {
@@ -589,9 +643,14 @@ class Account extends ChangeNotifier implements DeletionPort {
 
   @override
   Future<AccountDeletion> deletion() async {
-    final access = await _asking();
     try {
-      final (status, body) = await _call('GET', '/v1/me/deletion', access);
+      final (status, body, access) = await _get('/v1/me/deletion');
+      if (status == HttpStatus.forbidden || status == HttpStatus.notFound) {
+        throw const DeletionRefused(DeletionRefusal.off);
+      }
+      if (status == HttpStatus.serviceUnavailable) {
+        throw const DeletionRefused(DeletionRefusal.unavailable);
+      }
       final nickname = body['nickname'];
       if (status != HttpStatus.ok || nickname is! String) {
         throw SignInFailed('$status');
@@ -613,7 +672,10 @@ class Account extends ChangeNotifier implements DeletionPort {
           debugPrint('person unread: ${error.runtimeType}');
         }
       }
+      _unsure = false;
       return read;
+    } on DeletionRefused {
+      rethrow;
     } on Exception catch (error) {
       debugPrint('deletion unread: ${error.runtimeType}');
       throw const DeletionRefused(DeletionRefusal.unreachable);
@@ -643,7 +705,8 @@ class Account extends ChangeNotifier implements DeletionPort {
   Future<String> _same() async {
     if (_who == null) {
       try {
-        _who = await _whoIs(await _asking());
+        final (status, body, _) = await _get('/v1/me');
+        _who = _person(status, body);
       } on Exception catch (error) {
         debugPrint('person unread: ${error.runtimeType}');
       }
@@ -677,21 +740,25 @@ class Account extends ChangeNotifier implements DeletionPort {
   @override
   Future<void> requestDeletion() async {
     final access = await _asking();
+    final session = _session;
     final int status;
     final Map<String, Object?> body;
     try {
       (status, body) = await _call('PUT', '/v1/me/deletion', access);
     } on Exception catch (error) {
       debugPrint('deletion unanswered: ${error.runtimeType}');
+      _unsure = true;
       throw const DeletionRefused(DeletionRefusal.unanswered);
     }
     final reason = body['reason'];
     if (status == HttpStatus.ok && body['dueAt'] is String) {
+      // A session taken since is not the one the request ends.
+      if (session != _session) return;
       await _forget();
       notifyListeners();
       return;
     }
-    throw switch (status) {
+    final refused = switch (status) {
       HttpStatus.forbidden when reason == 'sign_in_again' =>
         const DeletionRefused(DeletionRefusal.signInAgain),
       HttpStatus.forbidden => const DeletionRefused(DeletionRefusal.off),
@@ -703,11 +770,14 @@ class Account extends ChangeNotifier implements DeletionPort {
         const DeletionRefused(DeletionRefusal.erasing),
       _ => const DeletionRefused(DeletionRefusal.unanswered),
     };
+    if (refused.why == DeletionRefusal.unanswered) _unsure = true;
+    throw refused;
   }
 
   @override
   Future<void> keepAccount() async {
     final access = await _asking();
+    final session = _session;
     final int status;
     final Map<String, Object?> body;
     try {
@@ -720,6 +790,7 @@ class Account extends ChangeNotifier implements DeletionPort {
       notifyListeners();
     } else if (status == HttpStatus.unauthorized) {
       // The session is over: the person signs in again from the start.
+      if (session != _session) return;
       await _forget();
       notifyListeners();
     } else if (status == HttpStatus.conflict &&

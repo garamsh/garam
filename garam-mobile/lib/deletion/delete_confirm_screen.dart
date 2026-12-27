@@ -50,7 +50,12 @@ class _DeleteConfirmScreenState extends State<DeleteConfirmScreen> {
         // Neither is said to have failed: signing in again shows how it
         // stands.
         case DeletionRefusal.signInAgain || DeletionRefusal.unanswered:
-          _instead(DeleteLoginScreen(port: widget.port));
+          _instead(
+            DeleteLoginScreen(
+              port: widget.port,
+              lost: refusal.why == DeletionRefusal.unanswered,
+            ),
+          );
         case DeletionRefusal.lastOwner:
           _instead(
             DeleteOrgScreen(
@@ -61,6 +66,7 @@ class _DeleteConfirmScreenState extends State<DeleteConfirmScreen> {
           );
         case DeletionRefusal.erasing ||
             DeletionRefusal.off ||
+            DeletionRefusal.unavailable ||
             DeletionRefusal.unreachable:
           setState(() {
             _busy = false;
@@ -80,54 +86,60 @@ class _DeleteConfirmScreenState extends State<DeleteConfirmScreen> {
     final words = Words.of(context);
     final palette = paletteOf(context);
     final deletion = widget.deletion;
-    return DeletionPage(
-      title: words.deleteAccount,
-      actions: [
-        if (_refused case final why?)
-          FormRefusal(switch (why) {
-            DeletionRefusal.erasing => words.accountErasing,
-            DeletionRefusal.off => words.deletionOff,
-            _ => words.unreachable,
-          }),
-        Row(
-          spacing: DeletionMeasures.buttonGap,
-          children: [
-            Expanded(
-              child: WideButton(
-                label: words.cancel,
-                onPressed: () => Navigator.of(context).maybePop(),
+    // A request that is out is waited for: leaving would drop what it
+    // answers.
+    return PopScope(
+      canPop: !_busy,
+      child: DeletionPage(
+        title: words.deleteAccount,
+        actions: [
+          if (_refused case final why?)
+            FormRefusal(switch (why) {
+              DeletionRefusal.erasing => words.accountErasing,
+              DeletionRefusal.off => words.deletionOff,
+              _ => words.unreachable,
+            }),
+          Row(
+            spacing: DeletionMeasures.buttonGap,
+            children: [
+              Expanded(
+                child: WideButton(
+                  label: words.cancel,
+                  busy: _busy,
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
               ),
-            ),
-            Expanded(
-              child: WideButton(
-                label: words.deleteAccount,
-                primary: true,
-                fill: palette.danger,
-                ink: palette.background,
-                busy: _busy,
-                onPressed: _delete,
+              Expanded(
+                child: WideButton(
+                  label: words.deleteAccount,
+                  primary: true,
+                  fill: palette.danger,
+                  ink: palette.background,
+                  busy: _busy,
+                  onPressed: _delete,
+                ),
               ),
-            ),
-          ],
-        ),
-      ],
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: DeletionMeasures.lineGap),
-          child: Text(
-            words.deletionAccount(deletion.nickname),
-            style: DeletionMeasures.account.style(palette.foreground),
+            ],
           ),
-        ),
-        DeletionLine(words.deletionLine),
-        DeletionLine(words.deletionKeep),
-        if (deletion.connections > 0)
-          DeletionLine(words.deletionServices(deletion.connections)),
-        DeletionLine(words.deletionStays),
-        if (widget.member) DeletionLine(words.deletionPages),
-        DeletionLine(words.deletionPc),
-        if (deletion.appleByHand) DeletionLine(words.deletionApple),
-      ],
+        ],
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: DeletionMeasures.lineGap),
+            child: Text(
+              words.deletionAccount(deletion.nickname),
+              style: DeletionMeasures.account.style(palette.foreground),
+            ),
+          ),
+          DeletionLine(words.deletionLine),
+          DeletionLine(words.deletionKeep),
+          if (deletion.connections > 0)
+            DeletionLine(words.deletionServices(deletion.connections)),
+          DeletionLine(words.deletionStays),
+          if (widget.member) DeletionLine(words.deletionPages),
+          DeletionLine(words.deletionPc),
+          if (deletion.appleByHand) DeletionLine(words.deletionApple),
+        ],
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../deletion/closing_screen.dart';
 import '../deletion/deletion_port.dart';
 import '../design/theme.dart';
+import '../deletion/unread_screen.dart';
 import 'start_screen.dart';
 
 /// Shows [child] to who is signed in, the first screen to who is not, and
@@ -34,6 +35,10 @@ class _SessionGateState extends State<SessionGate> {
   /// A sign-in that is not yet known to open the app.
   var _fresh = false;
 
+  /// Why how the account stands was not read, where the app cannot be
+  /// shown without it.
+  DeletionRefusal? _unread;
+
   /// Counts the reads, so that only the latest one is taken.
   var _asked = 0;
 
@@ -60,6 +65,7 @@ class _SessionGateState extends State<SessionGate> {
         _fresh = _signedIn == false && signedIn == true;
         _signedIn = signedIn;
         _closing = null;
+        _unread = null;
       });
     }
     // Asked again for a session that stays: signing in once more, or
@@ -70,11 +76,20 @@ class _SessionGateState extends State<SessionGate> {
   Future<void> _read() async {
     final asked = ++_asked;
     var closing = _closing;
+    DeletionRefusal? unread;
     try {
       final deletion = await widget.session.deletion();
       closing = deletion.dueAt == null ? null : deletion;
-    } on DeletionRefused {
-      // Unread, what was shown stays.
+    } on DeletionRefused catch (refusal) {
+      // After a sign-in, or a deletion that was shown, nothing says the
+      // app may open. A deployment that takes no request has none to show.
+      // Otherwise what was shown stays.
+      final must = _fresh || _closing != null || _unread != null;
+      if (refusal.why == DeletionRefusal.off) {
+        closing = null;
+      } else if (must) {
+        unread = refusal.why;
+      }
     }
     if (!mounted || asked != _asked || _signedIn != true) return;
     if (closing != null && _closing == null) {
@@ -82,6 +97,7 @@ class _SessionGateState extends State<SessionGate> {
     }
     setState(() {
       _closing = closing;
+      _unread = unread;
       _fresh = false;
     });
   }
@@ -91,8 +107,16 @@ class _SessionGateState extends State<SessionGate> {
     final blank = ColoredBox(color: paletteOf(context).background);
     return switch (_signedIn) {
       null => blank,
-      false => StartScreen(session: widget.session),
+      false => StartScreen(
+        session: widget.session,
+        unsure: widget.session.deletionUnsure,
+      ),
       true when _fresh => blank,
+      true when _unread != null => UnreadScreen(
+        unavailable: _unread == DeletionRefusal.unavailable,
+        onRetry: _read,
+        onSignOut: widget.session.signOut,
+      ),
       true => switch (_closing) {
         null => widget.child,
         final closing => ClosingScreen(

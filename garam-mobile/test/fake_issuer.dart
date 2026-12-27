@@ -180,7 +180,13 @@ class FakeIssuer {
         return;
       }
     }
-    if (got.path == '/api/v1/me') {
+    final bearer = got.headers.value('authorization');
+    final mine = got.path.startsWith('/api/v1/me');
+    if (mine && (over.contains(bearer) || broken.contains(bearer))) {
+      response.statusCode = over.contains(bearer)
+          ? HttpStatus.unauthorized
+          : HttpStatus.internalServerError;
+    } else if (got.path == '/api/v1/me') {
       final who = people[got.headers.value('authorization')];
       if (who == null) {
         response.statusCode = HttpStatus.forbidden;
@@ -228,6 +234,11 @@ class FakeIssuer {
     }
     await response.close();
   }
+
+  /// The bearers garam has ended, and those it fails on, where asked who
+  /// they are or about their deletion.
+  final over = <String>{};
+  final broken = <String>{};
 
   /// Who each bearer is; one that is absent is an account being deleted.
   final people = <String?, String>{

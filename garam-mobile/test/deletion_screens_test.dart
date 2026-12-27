@@ -8,6 +8,9 @@ import 'package:garam_mobile/deletion/delete_confirm_screen.dart';
 import 'package:garam_mobile/deletion/delete_login_screen.dart';
 import 'package:garam_mobile/deletion/delete_org_screen.dart';
 import 'package:garam_mobile/deletion/deletion_port.dart';
+import 'package:garam_mobile/deletion/unread_screen.dart';
+import 'package:garam_mobile/design/back_arrow.dart';
+import 'package:garam_mobile/design/wide_button.dart';
 import 'package:garam_mobile/home/home_screen.dart';
 import 'package:garam_mobile/settings/settings_screen.dart';
 
@@ -129,6 +132,15 @@ void main() {
 
       expect(find.byType(DeleteLoginScreen), findsOneWidget);
       expect(find.textContaining('연결할 수 없습니다'), findsNothing);
+      final lost = why == DeletionRefusal.unanswered;
+      expect(
+        find.text('삭제 요청이 들어갔는지 확인하지 못했습니다. 다시 로그인하면 알 수 있습니다.'),
+        lost ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.textContaining('한 번 더 묻습니다'),
+        lost ? findsNothing : findsOneWidget,
+      );
       expect(session.signedIn, isTrue);
     });
   }
@@ -235,5 +247,107 @@ void main() {
     read.complete();
     await _settle(tester);
     expect(find.byType(ClosingScreen), findsOneWidget);
+  });
+
+  testWidgets(
+    'while the request is out there is no leaving, and no second one',
+    (tester) async {
+      final session = FakeSession(account: _offered);
+      await _signInAgain(tester, session);
+      final answer = Completer<void>();
+      session.held = answer;
+
+      // Twice before the button is drawn busy.
+      await tester.tap(find.text('계정 삭제').last);
+      await tester.tap(find.text('계정 삭제').last);
+      await _settle(tester);
+      await _press(tester, '취소');
+      expect(
+        tester.widget<WideButton>(find.widgetWithText(WideButton, '취소')).busy,
+        isTrue,
+      );
+      await tester.tap(find.byType(BackArrow));
+      await tester.binding.handlePopRoute();
+      await _settle(tester);
+
+      expect(find.byType(DeleteConfirmScreen), findsOneWidget);
+      expect(
+        session.asked.where((each) => each.contains('ask for deletion')),
+        hasLength(1),
+      );
+      answer.complete();
+      await _settle(tester);
+      expect(session.signedIn, isFalse);
+    },
+  );
+
+  testWidgets('the first screen says a request went unanswered', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final session = FakeSession(signedIn: false)..deletionUnsure = true;
+
+    await pumpApp(tester, session: session);
+    await _settle(tester);
+
+    expect(
+      find.text('삭제 요청이 들어갔는지 확인하지 못했습니다. 다시 로그인하면 알 수 있습니다.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a sign-in that could not be read opens nothing until it is', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final session = FakeSession(
+      signedIn: false,
+      account: _closing(),
+      ways: const <SignInWith>{SignInWith.google},
+    )..unread = DeletionRefusal.unreachable;
+    await pumpApp(tester, session: session);
+    await _settle(tester);
+
+    await _press(tester, 'Google 계정으로 로그인');
+
+    expect(find.byType(UnreadScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsNothing);
+    await _press(tester, '다시 시도');
+    expect(find.byType(UnreadScreen), findsOneWidget);
+    session.unread = null;
+    await _press(tester, '다시 시도');
+    expect(find.byType(ClosingScreen), findsOneWidget);
+  });
+
+  testWidgets('keeping the account opens nothing until it is read', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final session = FakeSession(account: _closing());
+    await pumpApp(tester, session: session);
+    await _settle(tester);
+    session.unread = DeletionRefusal.unavailable;
+
+    await _press(tester, '계정 유지');
+
+    expect(find.text('지금은 계정을 확인할 수 없습니다.'), findsOneWidget);
+    expect(find.byType(HomeScreen), findsNothing);
+    session.unread = null;
+    await _press(tester, '다시 시도');
+    expect(find.byType(HomeScreen), findsOneWidget);
+  });
+
+  testWidgets('a server that takes no read says not now', (tester) async {
+    final session = FakeSession(account: _offered);
+    await _settings(tester, session);
+    session.unread = DeletionRefusal.off;
+    await _press(tester, '계정 삭제');
+    await _press(tester, '비밀번호로 로그인');
+    await tester.enterText(find.byType(TextField).first, 'sam');
+    await tester.enterText(find.byType(TextField).last, 'a password');
+    await _press(tester, '로그인');
+
+    expect(find.text('지금은 계정을 삭제할 수 없습니다.'), findsOneWidget);
+    expect(find.textContaining('연결할 수 없습니다'), findsNothing);
   });
 }

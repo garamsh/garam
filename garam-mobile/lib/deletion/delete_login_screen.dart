@@ -20,9 +20,12 @@ import 'deletion_port.dart';
 
 /// Signing in once more, which asking for a deletion takes.
 class DeleteLoginScreen extends StatefulWidget {
-  const DeleteLoginScreen({super.key, required this.port});
+  const DeleteLoginScreen({super.key, required this.port, this.lost = false});
 
   final DeletionPort port;
+
+  /// Whether a request went out and no answer came.
+  final bool lost;
 
   @override
   State<DeleteLoginScreen> createState() => _DeleteLoginScreenState();
@@ -33,6 +36,7 @@ class _DeleteLoginScreenState extends State<DeleteLoginScreen> {
   var _busy = false;
   var _unreached = false;
   var _off = false;
+  var _notNow = false;
   SignInRefusal? _refused;
 
   @override
@@ -91,11 +95,15 @@ class _DeleteLoginScreenState extends State<DeleteLoginScreen> {
           ),
         ),
       );
-    } on DeletionRefused {
+    } on DeletionRefused catch (refusal) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _refused = SignInRefusal.unreachable;
+          if (refusal.why == DeletionRefusal.unreachable) {
+            _refused = SignInRefusal.unreachable;
+          } else {
+            _notNow = true;
+          }
         });
       }
     }
@@ -148,6 +156,7 @@ class _DeleteLoginScreenState extends State<DeleteLoginScreen> {
       actions: [
         if (_refused case final why?) FormRefusal(refusalWords(words, why)),
         if (_off) FormRefusal(words.deletionOff),
+        if (_notNow) FormRefusal(words.deletionNotNow),
         if (_unreached) ...[
           FormRefusal(words.unreachable),
           WideButton(label: words.retry, onPressed: _read),
@@ -178,7 +187,7 @@ class _DeleteLoginScreenState extends State<DeleteLoginScreen> {
         Padding(
           padding: const EdgeInsets.only(top: DeletionMeasures.subtitleTop),
           child: Text(
-            words.deleteSignInAgain,
+            widget.lost ? words.deletionUnsure : words.deleteSignInAgain,
             style: DeletionMeasures.subtitle.style(palette.mutedForeground),
           ),
         ),

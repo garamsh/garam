@@ -86,14 +86,21 @@ so on each screen.
   person takes are not blocked.
 - **The account's deletion is asked for in the app** (garam-server
   ADR-0461), from settings, where `/v1/me/deletion` says it is offered
-  or could not be read. The person signs in again first, and a sign-in
-  to anybody else's account is ended and not kept. The phone forgets its
-  session and key only once garam answers the day of erasing; where no
-  answer came, it says so and reads again after another sign-in. The
-  mark garam knows the phone by stays, as at signing out. A person
-  signed in to an account being deleted is shown that in place of the
-  app, with keeping the account and signing out. Handing over or
-  deleting an organization opens the web.
+  or could not be read. The person signs in again first. A new session
+  that cannot be told to be theirs is ended and not kept, one of an
+  account being deleted included. While a request is out its screen is
+  not left. The phone forgets its session and key once garam answers the
+  day of erasing; where no answer came, the app says it could not tell
+  and reads again after another sign-in. A session a read finds ended is
+  forgotten, to sign in from the start. The mark garam knows the phone
+  by stays, as at signing out.
+- **Home is not drawn for an account that may be being deleted.** After
+  a sign-in, or once such an account was shown, the app waits for the
+  read and offers to try again where it fails. A deployment that refuses
+  the read with 403 or 404 takes no request from the app, and home is
+  drawn. A person signed in to an account being deleted is shown that in
+  place of the app, with keeping the account and signing out. Handing
+  over or deleting an organization opens the web.
 - **A reply is drawn from its Markdown and fetches nothing.** A picture
   it names shows its description.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the

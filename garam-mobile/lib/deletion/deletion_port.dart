@@ -51,6 +51,9 @@ enum DeletionRefusal {
   /// This deployment takes no request.
   off,
 
+  /// garam says it cannot tell or take one for now.
+  unavailable,
+
   /// Nothing was asked: garam was not reached, or did not say.
   unreachable,
 }
@@ -72,6 +75,10 @@ enum OrganizationPage { members, settings }
 /// Deleting the account of the person signed in (ADR-0461 of
 /// garam-server).
 abstract interface class DeletionPort implements SessionPort {
+  /// Whether a request went out that nothing has answered since, so the
+  /// account may be being deleted.
+  bool get deletionUnsure;
+
   /// Throws [DeletionRefused].
   Future<AccountDeletion> deletion();
 

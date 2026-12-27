@@ -113,6 +113,9 @@ class FakeSession with ChangeNotifier implements DeletionPort {
   }
 
   @override
+  bool deletionUnsure = false;
+
+  @override
   Future<AccountDeletion> deletion() async {
     await held?.future;
     if (unread case final why?) throw DeletionRefused(why);
@@ -138,6 +141,7 @@ class FakeSession with ChangeNotifier implements DeletionPort {
   @override
   Future<void> requestDeletion() async {
     asked.add('$demoMarker ask for deletion');
+    await held?.future;
     if (deletionRefusal case final refusal?) throw refusal;
     await signOut();
   }

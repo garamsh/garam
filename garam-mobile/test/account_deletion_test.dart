@@ -93,6 +93,7 @@ void main() {
         refused(DeletionRefusal.unanswered),
       );
       expect(phone.signedIn, isTrue);
+      expect(phone.deletionUnsure, isTrue);
       expect(vault.kept, isNotNull);
       expect(key.deleted, isFalse);
     });
@@ -156,17 +157,118 @@ void main() {
     expect(ended(), ['Bearer access-app']);
   });
 
-  test('an account found being deleted is signed in to', () async {
+  test('one being deleted is taken for nobody, and an ended session is '
+      'forgotten', () async {
     final phone = await signedIn();
     await phone.deletion();
-    // The request stood and its answer was lost: garam says no more of
-    // who this is.
+    // The request stood and its answer was lost.
+    issuer.over.add('Bearer access-0');
+    issuer.refusal = 'invalid_grant';
     issuer.people.remove('Bearer access-app');
 
-    await phone.signInAgain('sam', 'a password');
+    await expectLater(
+      phone.signInAgain('sam', 'a password'),
+      unsigned(SignInRefusal.otherAccount),
+    );
 
+    expect(ended(), ['Bearer access-app']);
+    expect(phone.signedIn, isFalse);
+    expect(vault.kept, isNull);
+  });
+
+  test("somebody else's account being deleted takes no one's place", () async {
+    final phone = await signedIn();
+    await phone.deletion();
+    issuer.people.remove('Bearer access-app');
+
+    await expectLater(
+      phone.signInAgain('kim', 'a password'),
+      unsigned(SignInRefusal.otherAccount),
+    );
+
+    expect(vault.kept!.access, 'access-0');
+    expect(ended(), ['Bearer access-app']);
+  });
+
+  test('a new session nobody could be read for is ended at garam', () async {
+    issuer.broken.add('Bearer access-app');
+    final phone = await signedIn();
+    await phone.deletion();
+
+    await expectLater(
+      phone.signInAgain('sam', 'a password'),
+      unsigned(SignInRefusal.unreachable),
+    );
+
+    expect(vault.kept!.access, 'access-0');
+    expect(ended(), ['Bearer access-app']);
+  });
+
+  test('a sign-in answered after signing out opens nothing', () async {
+    final phone = await signedIn();
+    issuer.before = (_) => phone.signOut();
+
+    await expectLater(
+      phone.signIn('sam', 'a password'),
+      unsigned(SignInRefusal.unreachable),
+    );
+
+    expect(phone.signedIn, isFalse);
+    expect(vault.kept, isNull);
+    expect(ended(), contains('Bearer access-app'));
+  });
+
+  test('a yes that comes late ends no newer session', () async {
+    issuer.deletion['PUT'] = (HttpStatus.ok, {'dueAt': '2027-01-08T00:00:00Z'});
+    final phone = await signedIn();
+    await phone.deletion();
+    issuer.held.add('/api/v1/me/deletion');
+    final asked = phone.requestDeletion();
+    while (!issuer.received.any((got) => got.method == 'PUT')) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    await phone.signInAgain('sam', 'a password');
+    issuer.release.complete();
+    await asked;
+
+    expect(phone.signedIn, isTrue);
     expect(vault.kept!.access, 'access-app');
   });
+
+  test('a read an ended session answers leads to the first screen', () async {
+    issuer.over.add('Bearer access-0');
+    issuer.refusal = 'invalid_grant';
+    final phone = await signedIn();
+
+    await expectLater(phone.deletion(), refused(DeletionRefusal.unreachable));
+
+    expect(phone.signedIn, isFalse);
+    expect(vault.kept, isNull);
+  });
+
+  test('a read refused for a spent token is made with a new one', () async {
+    issuer.over.add('Bearer access-0');
+    final phone = await signedIn();
+
+    expect((await phone.deletion()).nickname, '샘');
+    expect(phone.signedIn, isTrue);
+  });
+
+  for (final (status, why) in [
+    (HttpStatus.forbidden, DeletionRefusal.off),
+    (HttpStatus.notFound, DeletionRefusal.off),
+    (HttpStatus.serviceUnavailable, DeletionRefusal.unavailable),
+    (HttpStatus.internalServerError, DeletionRefusal.unreachable),
+  ]) {
+    test('a read answered $status is ${why.name}', () async {
+      issuer.deletion['GET'] = (status, null);
+      final phone = await signedIn();
+
+      await expectLater(phone.deletion(), refused(why));
+      expect(phone.signedIn, isTrue);
+    });
+  }
 
   test('a provider account that is new is made by no sign-in again', () async {
     issuer.unmade = true;

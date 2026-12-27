@@ -69,6 +69,9 @@ type Service interface {
 // Messages is what the tools do with messages, and the check of a
 // connector's call. message.Service is it.
 type Messages interface {
+	AddWait(ctx context.Context, bot, task string, when message.When) (message.Wait, error)
+	Waits(ctx context.Context, bot, task string) ([]message.Wait, error)
+	CancelWait(ctx context.Context, bot, task, id string) error
 	Send(ctx context.Context, d message.Draft) (message.Message, error)
 	Inbox(ctx context.Context, participant string) ([]message.Mail, error)
 	Exchanged(ctx context.Context, participant string) ([]message.Mail, error)

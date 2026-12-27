@@ -133,6 +133,8 @@ export const en = {
   "transcript.automationOnLogin":
     "Stopped: the bot runs on a login now, and an automation needs an API key",
   "transcript.woke": "Started on seeing {what} from {names}",
+  "transcript.woke.wait": "Started as its wait ended",
+  "transcript.woke.andWait": "{seen}, and as its wait ended",
   "transcript.woke.meeting": "Started as the meeting {title} began",
   "transcript.woke.message": "1 message",
   "transcript.woke.messages": "{count} messages",

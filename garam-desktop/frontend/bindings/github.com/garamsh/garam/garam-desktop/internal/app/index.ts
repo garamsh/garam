@@ -46,6 +46,7 @@ import * as SettingsService from "./settingsservice.js";
 import * as ShopService from "./shopservice.js";
 import * as SkillAdminService from "./skilladminservice.js";
 import * as SkillService from "./skillservice.js";
+import * as StopSwitchService from "./stopswitchservice.js";
 import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
 export {
@@ -94,6 +95,7 @@ export {
     ShopService,
     SkillAdminService,
     SkillService,
+    StopSwitchService,
     TeamService,
     UpdateService
 };
@@ -161,6 +163,7 @@ export type {
     SkillPreview,
     StartAnswer,
     StopAnswer,
+    StopSwitchState,
     TaskInbox,
     TaskNoticeInbox,
     Update

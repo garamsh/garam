@@ -65,6 +65,7 @@ class ScriptedHost extends UnlinkedHost {
     asked.add('openSend $cardId');
     return switch (sendValue) {
       final SendValue value => value,
+      final Future<SendValue> later => later,
       final thrown => throw thrown,
     };
   }

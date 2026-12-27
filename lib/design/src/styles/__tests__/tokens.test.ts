@@ -172,6 +172,33 @@ describe("theme tokens", () => {
   }
 });
 
+// Apple's and Google's buttons are drawn as their guidelines set them, in
+// either theme.
+describe("sign-in provider buttons", () => {
+  const colours = (selector: string) => {
+    const tokens = block(selector);
+    return ["apple", "google"].map((name) =>
+      ["", "-foreground", "-border"].map((part) =>
+        tokens.get(`--${name}${part}`),
+      ),
+    );
+  };
+
+  it("are white on a light page, with a grey outline", () => {
+    expect(colours(":root")).toEqual([
+      ["#ffffff", "#000000", "#747775"],
+      ["#ffffff", "#1f1f1f", "#747775"],
+    ]);
+  });
+
+  it("keep Apple's white and turn Google's dark on a dark page", () => {
+    expect(colours(".dark")).toEqual([
+      ["#ffffff", "#000000", "#ffffff"],
+      ["#131314", "#e3e3e3", "#8e918f"],
+    ]);
+  });
+});
+
 describe("type scale", () => {
   it("sets secondary text at 13px and the number badge caption at 12px", () => {
     const theme = block("@theme inline");

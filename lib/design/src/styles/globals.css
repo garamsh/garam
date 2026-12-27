@@ -94,6 +94,15 @@
   --color-org-foreground: var(--org-foreground);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  /* The buttons of Sign in with Apple and Google, in the colours their
+     guidelines set, so they are hex as the vendors write them. */
+  --color-apple: var(--apple);
+  --color-apple-foreground: var(--apple-foreground);
+  --color-apple-border: var(--apple-border);
+  --color-google: var(--google);
+  --color-google-foreground: var(--google-foreground);
+  --color-google-border: var(--google-border);
+  --color-google-hover: var(--google-hover);
   /* Status colours carry meaning only, and always beside a label. */
   --color-ok: var(--ok);
   --color-warn: var(--warn);
@@ -202,6 +211,13 @@
   --org-sky: oklch(0.53 0.12 240);
   --org-green: oklch(0.53 0.14 150);
   --org-foreground: oklch(0.99 0.003 264);
+  --apple: #ffffff;
+  --apple-foreground: #000000;
+  --apple-border: #747775;
+  --google: #ffffff;
+  --google-foreground: #1f1f1f;
+  --google-border: #747775;
+  --google-hover: #f7f8f8;
   --ok: oklch(0.6 0.15 150);
   --warn: oklch(0.64 0.15 60);
   --danger: oklch(0.5 0.19 27);
@@ -259,6 +275,13 @@
   --org-sky: oklch(0.72 0.12 240);
   --org-green: oklch(0.72 0.15 150);
   --org-foreground: oklch(0.17 0.02 264);
+  --apple: #ffffff;
+  --apple-foreground: #000000;
+  --apple-border: #ffffff;
+  --google: #131314;
+  --google-foreground: #e3e3e3;
+  --google-border: #8e918f;
+  --google-hover: #1c1c1d;
   --ok: oklch(0.72 0.15 150);
   --warn: oklch(0.8 0.14 80);
   --danger: oklch(0.74 0.16 25);

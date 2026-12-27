@@ -1,9 +1,13 @@
 # ADR 0421: A mailed code proves an address and then sets a password, which makes and recovers an email account, and an account's identifier is drawn and never derived
 
-> Status: accepted, not built; supersedes in part
+> Status: accepted, not built; superseded in part by
+> [ADR-0462](./0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)
+> (decision 3, and that an address cannot be added to an account);
+> supersedes in part
 > [ADR-0041](./0041-a-password-is-garams-own-credential-verified-by-argon2id.md)
 > (the identifier made from a username, and signing up with a username
-> where garam sends mail)
+> where garam sends mail); decision 21 superseded in part by
+> [ADR-0463](./0463-sign-up-asks-the-address-password-and-name-together-with-a-box-for-the-age-and-one-for-the-terms.md)
 > Date: 2026-12-25
 
 This is the whole decision, garam-server's part included (garam#2510).

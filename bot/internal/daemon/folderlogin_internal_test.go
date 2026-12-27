@@ -891,7 +891,9 @@ func TestLoginGuard_WritesOnceThatAnEngineIsNotInstalled(t *testing.T) {
 		require.ErrorIs(t, g.takes(t.Context(), hostworkspace.ClaudeHarness, ""), ErrNoEngine)
 	}
 
-	assert.Equal(t, 1, strings.Count(written.String(), "no Bot runs on an engine's login here"))
+	// Per engine: the place's start still asks about the other one, and that writes its own line.
+	assert.Equal(t, 1, strings.Count(written.String(),
+		`msg="no Bot runs on an engine's login here" harness=`+hostworkspace.ClaudeHarness+" "))
 }
 
 // The person installs the engine and reads its login: the answer says it, without the guard's next

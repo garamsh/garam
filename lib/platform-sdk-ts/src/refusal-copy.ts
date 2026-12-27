@@ -35,6 +35,7 @@ export type RefusalOperation =
   | "acceptInvitation"
   | "registerPassword"
   | "requestEmailCode"
+  | "verifyEmailCode"
   | "decideDeviceCode"
   | "revokeSession"
   | "placeOrder";
@@ -83,12 +84,13 @@ const BY_OPERATION: Record<
     "429 resource_exhausted":
       "Too many codes were asked for. Wait a while and try again.",
   },
+  verifyEmailCode: {},
 };
 
 /**
  * What a reason reads as where the operation that asked needs other
  * words than `BY_REASON`'s: mail that carries a code to sign up with is
- * nobody's invitation.
+ * nobody's invitation, and an address just added resets no password.
  */
 const REASON_BY_OPERATION: Partial<
   Record<RefusalOperation, Record<string, string>>
@@ -99,6 +101,10 @@ const REASON_BY_OPERATION: Partial<
       "garam cannot send mail to this address. Use another one, or contact garam.",
     mail_unconfigured:
       "This garam doesn't send email, so an account can't be made with an address here.",
+  },
+  verifyEmailCode: {
+    way_added_recently:
+      "This email can reset the password seven days after it was added. Sign in with your username and password.",
   },
 };
 
@@ -147,6 +153,8 @@ const BY_REASON: Record<string, () => string> = {
     "No account uses this address. Enter a name to create one.",
   account_closing: () =>
     "This account is set to be deleted. Sign in and keep it to go on.",
+  account_elsewhere: () =>
+    "You already have an account with this email. Sign in to it to add another way to sign in.",
   account_erasing: () => "This account is being deleted.",
   account_exists: () => "An account already uses this address.",
   age_unconfirmed: () =>
@@ -177,6 +185,7 @@ const BY_REASON: Record<string, () => string> = {
     "This garam doesn't issue operator keys: its machine token URL isn't set. Whoever runs garam sets it.",
   last_owner: () =>
     "An organization keeps at least one owner. Make another member an owner first, or delete the organization.",
+  last_way: () => "The only method cannot be removed.",
   mail_failed: () =>
     "The invitation email couldn't be sent, so no invitation was made. Try again, or create a link instead.",
   mail_rate_limited: () =>
@@ -210,6 +219,8 @@ const BY_REASON: Record<string, () => string> = {
     "No device is being approved right now. Start on a device you already use.",
   "remote.unlisted": () => "That device is no longer one of your devices.",
   sign_in_again: () => "Sign in again to do this.",
+  sign_in_other_way: () =>
+    "This cannot be removed now. Sign in another way first to remove it.",
   "skill.changed": () =>
     "The skill or its page changed meanwhile. Read what's there now.",
   "skill.exists": () => "This organization has that skill already.",
@@ -220,6 +231,11 @@ const BY_REASON: Record<string, () => string> = {
   "skill.too_many": () => "50 skills are on. Switch one off first.",
   suspend_self: () =>
     "You can't suspend yourself. Ask another owner or admin to do it.",
+  way_added_recently: () =>
+    "A method can remove others seven days after it was added.",
+  way_elsewhere: () =>
+    "This cannot be added. Another account uses it. Accounts cannot be merged.",
+  way_exists: () => "You already sign in to this account this way.",
 };
 
 /** The reasons this file writes a sentence for. */

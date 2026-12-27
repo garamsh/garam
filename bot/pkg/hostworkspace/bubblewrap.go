@@ -126,7 +126,7 @@ type sandboxSpec struct {
 	// argv is the command the stage runs.
 	argv []string
 	// shell shows the helper at guest.ShellPath too, where it moves each
-	// command to a group of its own.
+	// command to a group of its own, and as guest.BigName.
 	shell bool
 	// inherit are the descriptors from 3 up the stage is handed, where the sandbox is run once.
 	inherit []*os.File
@@ -240,7 +240,8 @@ func (b bubblewrap) parts(s sandboxSpec) (outer, inner, stage []string) {
 	inner = append(inner, s.binds...)
 	inner = append(inner, "--ro-bind", b.helper, guestHelperPath)
 	if s.shell {
-		inner = append(inner, "--ro-bind", b.helper, guest.ShellPath)
+		inner = append(inner, "--ro-bind", b.helper, guest.ShellPath,
+			"--ro-bind", b.helper, guest.BigDir+"/"+guest.BigName)
 	}
 	inner = append(inner, "--chdir", s.workdir)
 	stage = slices.Concat([]string{"--", guestHelperPath}, b.helperArgs, s.stage)

@@ -117,6 +117,9 @@ type Config struct {
 	// conversation and each command limited apart, and one of another
 	// engine is one group with its Bot's whole limit, which is the unit's.
 	Limits *Limits
+	// Room, where set with Limits, is the socket a Room serves, which a
+	// runner asks before it starts a command of the engine's shell tool.
+	Room string
 	// Chosen, where set, are the resources of spec that somebody chose, a
 	// zero being one nobody did: Limits lowers a Bot to these, and to
 	// spec's own where it is nil.

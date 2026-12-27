@@ -109,8 +109,8 @@ variable.
 **The bots run under limits, built in part**
 ([ADR-0469](./adr/0469-a-bots-conversation-and-its-commands-are-limited-apart-each-command-in-a-group-of-its-own-that-is-ended-first.md)).
 The two groups and their ceilings are built, with what ends first by
-score and the lines to the bot and the person. Not built: the wait for
-room, `garam-big`, the line in Settings and the named slice.
+score, the lines to the bot and the person, the wait for room and
+`garam-big`. Not built: the line in Settings and the named slice.
 
 - A bot's unit is delegated. Its runner keeps the sandbox in a group for
   the conversation and moves each command of an engine that takes a
@@ -123,6 +123,12 @@ room, `garam-big`, the line in Settings and the named slice.
   the runner answers which limit ended it, or ends what is left where the
   wrapper is gone without saying so
   ([ADR-0471](./adr/0471-a-wrapped-commands-connection-also-says-its-end-and-a-command-whose-wrapper-is-gone-is-ended-whole.md)).
+- A command of the shell tool, and one behind `garam-big`, waits until
+  the daemon admits it: its runner asks over a socket in the daemon's
+  runtime folder, which the sandbox does not see, and keeps the
+  connection while the command runs. The daemon reads the slice's memory
+  use and the PC's available memory. With no daemon to ask, the runner
+  admits the command.
 - A unit holds at most 64 command groups; further commands share one
   more. An empty group is removed when the next command comes.
 - The daemon sets the unit's, a browser unit's and the slice's ceilings

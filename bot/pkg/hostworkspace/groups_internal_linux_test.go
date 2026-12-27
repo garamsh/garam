@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
+
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 // peerSocket names to TestConnectsAndWaits the socket to connect to.
@@ -69,7 +72,7 @@ func TestMove_AProcessThatEndedIsNotMoved(t *testing.T) {
 			require.NoError(t, os.Mkdir(filepath.Dir(procs), 0o700))
 			require.NoError(t, os.WriteFile(procs, nil, 0o600))
 
-			_, err = g.move(found)
+			_, err = g.move(found, false)
 			require.NoError(t, err)
 
 			written, err := os.ReadFile(procs)
@@ -109,7 +112,8 @@ func TestServe_GoesOnAfterAnAcceptThatFailed(t *testing.T) {
 	g := &groups{log: slog.New(slog.DiscardHandler), listener: &failsOnce{conn: ours}}
 	answered := make(chan error, 1)
 	go func() {
-		_, err := theirs.Read(make([]byte, 1))
+		_, _ = io.WriteString(theirs, guest.AskNow+"\n")
+		_, err := io.ReadFull(theirs, make([]byte, len(guest.SayGo)+1))
 		answered <- err
 	}()
 

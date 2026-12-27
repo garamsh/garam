@@ -17,8 +17,8 @@ const (
 	// conversationLook is how often the conversation's group is asked
 	// whether the kernel ended something of it.
 	conversationLook = 100 * time.Millisecond
-	// maxFollowed is how many commands' ends are waited for at once; the
-	// end of one past it is not told of.
+	// maxFollowed is how many commands are served and waited for at once;
+	// one past it neither waits for room nor is told of its end.
 	maxFollowed = 256
 )
 
@@ -68,19 +68,19 @@ func (g *groups) watch(dir string) watched {
 	return watched{dir: dir, command: oomEvents(dir), unit: oomEvents(g.dir), over: oomEvents(filepath.Dir(g.dir))}
 }
 
-// follow waits for the first byte of conn, by which its caller says its
-// command is over, and then answers which limit ended it, where one did,
-// and keeps that it was. A caller gone without that byte was ended with its
-// command running: what is left of the command is ended with it. The group
-// stays until then.
-func (g *groups) follow(conn net.Conn, w watched) {
-	defer func() {
-		_ = conn.Close()
-		g.release(w.dir)
-		<-g.following
-	}()
+// follow waits until the command of conn is over, or its connection is,
+// which closes gone, and then answers which limit ended it, where one did,
+// and keeps that it was. said tells whether the caller said the end: one
+// gone without doing so was ended with its command running, and what is
+// left of the command is ended with it. The group stays until then.
+func (g *groups) follow(conn net.Conn, w watched, gone <-chan struct{}, said *bool) {
 	_ = conn.SetDeadline(time.Time{})
-	if n, _ := conn.Read(make([]byte, 1)); n == 0 && filepath.Base(w.dir) != restGroup {
+	<-gone
+	if w.dir == "" {
+		return
+	}
+	defer g.release(w.dir)
+	if !*said && filepath.Base(w.dir) != restGroup {
 		// A kernel before 5.14 has no such file, and the caller's own death
 		// ends the command's first process alone.
 		if err := writeGroup(w.dir, "cgroup.kill", "1"); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -101,7 +101,12 @@ func (g *groups) reached(w watched) string {
 	const ended = "this command was ended, as "
 	switch {
 	case oomEvents(w.dir).out > w.command.out:
-		return ended + "it reached the memory limit of one command" + size(memoryMax(w.dir))
+		limit := memoryMax(w.dir)
+		words := ended + "it reached the memory limit of one command" + size(limit)
+		if g.limits.Big > limit {
+			words += "; `garam-big <command>` runs it with up to " + amount(g.limits.Big)
+		}
+		return words
 	case oomEvents(g.dir).out > w.unit.out:
 		return ended + "the bot's conversation and commands together reached their memory limit" + size(memoryMax(g.dir))
 	case oomEvents(filepath.Dir(g.dir)).out > w.over.out:
@@ -111,16 +116,13 @@ func (g *groups) reached(w watched) string {
 	}
 }
 
-// size is n bytes in brackets, in GiB or else in MiB, and empty for none.
+// size is n bytes in brackets, and empty for none.
 func size(n uint64) string {
-	switch {
-	case n == 0:
+	if n == 0 {
 		return ""
-	case n%gib == 0:
-		return " (" + strconv.FormatUint(n/gib, 10) + " GiB)"
-	default:
-		return " (" + strconv.FormatUint(n>>20, 10) + " MiB)"
 	}
+
+	return " (" + amount(n) + ")"
 }
 
 func (g *groups) keep(kind string) {

@@ -62,6 +62,8 @@ type sandboxConfig struct {
 	readOnly []string
 	// runtimeDir is the folder of the sockets the provider serves each workspace on.
 	runtimeDir string
+	// room is the socket of the wait for room, empty for none.
+	room string
 	// runnerUnit is the template unit each workspace's runner is an instance of, and runnersDir the folder of
 	// their folders; both empty, a runner is the daemon's child.
 	runnerUnit, runnersDir string
@@ -375,6 +377,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			ClaudeCommand:  sb.claudeCommand,
 			Unsandboxed:    sb.developerMode,
 			Limits:         ceilings,
+			Room:           sb.room,
 			Chosen:         sb.chosen,
 			LimitUnit:      limitUnit,
 			Logger:         cfg.options.Logger,

@@ -1,9 +1,11 @@
 package hostworkspace
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -15,6 +17,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 // The groups a runner makes in its own control group (garam ADR-0469
@@ -41,9 +45,9 @@ const (
 
 // groups are a runner's control groups, and the socket a command of its
 // sandbox asks to be moved through. The socket moves its caller, and tells
-// it once its command is over which limit ended it (garam ADR-0471): the
-// first byte says only that it is over, so a caller chooses neither the
-// group nor its limit.
+// it once its command is over which limit ended it (garam ADR-0471). A
+// caller chooses no more than whether it waits for room and whether it is
+// big: never whose group, nor a limit's number.
 type groups struct {
 	log    *slog.Logger
 	limits runnerGroups
@@ -55,12 +59,15 @@ type groups struct {
 	listener net.Listener
 	// stops is where what was ended for memory is kept, empty for nowhere.
 	stops string
-	// following bounds the commands whose end is waited for, and waited
-	// counts them by their group.
+	// following bounds the commands served and waited for at once, and
+	// waited counts those by their group.
 	following chan struct{}
 	closed    chan struct{}
 	mu        sync.Mutex
 	waited    map[string]int
+	// moving has one command moved at a time, so that two never take one
+	// group.
+	moving sync.Mutex
 }
 
 // startGroups makes the conversation's group, puts this process in it, so
@@ -136,53 +143,206 @@ func (g *groups) serve() {
 			time.Sleep(acceptAgain)
 			continue
 		}
-		// One at a time, so that two commands never take one group and a
-		// sandbox that connects in a flood queues behind itself.
-		g.answer(conn)
+		select {
+		case g.following <- struct{}{}:
+			go func() {
+				defer func() { <-g.following }()
+				g.answer(conn, true)
+			}()
+		default:
+			// Past the most, a command is moved at once and its end not
+			// told of, so that a flood queues behind itself.
+			g.answer(conn, false)
+		}
 	}
 }
 
-// answer moves the process that connected and then tells it to go on. A
-// moved one's connection is kept until its command is over.
-func (g *groups) answer(conn net.Conn) {
-	var w watched
-	peer, err := peerOf(conn)
-	if err == nil {
-		w, err = g.move(peer)
-		_ = unix.Close(peer.pidfd)
+// request is what a caller says of its command.
+type request struct{ big, waits bool }
+
+// answer serves one command: it waits for room where the command is one
+// that does, moves the process that connected and tells it to go on. Where
+// kept, it waits for the command's end.
+func (g *groups) answer(conn net.Conn, kept bool) {
+	defer conn.Close()
+	_ = conn.SetReadDeadline(time.Now().Add(moveAnswer))
+	asked, ok := readRequest(conn)
+	if !ok {
+		return
 	}
+	_ = conn.SetReadDeadline(time.Time{})
+	peer, err := peerOf(conn)
+	if err != nil {
+		g.log.Warn("a command is not heard", "error", err)
+		_, _ = io.WriteString(conn, guest.SayGo+"\n")
+		return
+	}
+	defer func() { _ = unix.Close(peer.pidfd) }()
+
+	// The first byte a caller sends after its request says its command is
+	// over. said is read once gone is closed.
+	gone, said := make(chan struct{}), false
+	if kept {
+		go func() {
+			defer close(gone)
+			n, _ := conn.Read(make([]byte, 1))
+			said = n == 1
+		}()
+	}
+	say := func(line string) bool {
+		_ = conn.SetWriteDeadline(time.Now().Add(moveAnswer))
+		_, err := io.WriteString(conn, line+"\n")
+		return err == nil
+	}
+
+	// Said only where a group SIGKILL that misses the command is made up
+	// for.
+	if kept && g.conversation != "" {
+		say(guest.SayOwn)
+	}
+
+	var held *roomAsked
+	if asked.waits && kept {
+		why, admitted := "", false
+		if held, why, admitted = g.askRoom(peer, asked.big, gone, say); !admitted {
+			say(guest.SayNo + why)
+			return
+		}
+	}
+	defer held.close()
+	// One that went while it waited has nothing to move.
+	select {
+	case <-gone:
+		return
+	default:
+	}
+
+	g.moving.Lock()
+	w, err := g.move(peer, asked.big)
+	if w.dir != "" && kept {
+		g.hold(w.dir)
+	}
+	g.moving.Unlock()
 	if err != nil {
 		g.log.Warn("a command is not moved to a group of its own", "error", err)
 	}
-	follow := false
-	if w.dir != "" {
-		select {
-		case g.following <- struct{}{}:
-			follow = true
-			g.hold(w.dir)
-		default:
+	held.at(w.dir)
+	if !say(guest.SayGo) || !kept {
+		if kept && w.dir != "" {
+			g.release(w.dir)
 		}
-	}
-	_ = conn.SetWriteDeadline(time.Now().Add(moveAnswer))
-	_, _ = conn.Write([]byte{'\n'})
-	if follow {
-		go g.follow(conn, w)
 		return
 	}
-	_ = conn.Close()
+	g.follow(conn, w, gone, &said)
+}
+
+// readRequest is the caller's first line, read a byte at a time so that
+// nothing after it is taken.
+func readRequest(conn net.Conn) (request, bool) {
+	var line []byte
+	one := make([]byte, 1)
+	for len(line) < 16 {
+		if n, err := conn.Read(one); n != 1 || err != nil {
+			return request{}, false
+		}
+		if one[0] != '\n' {
+			line = append(line, one[0])
+			continue
+		}
+		switch string(line) {
+		case guest.AskNow:
+			return request{}, true
+		case guest.AskWait:
+			return request{waits: true}, true
+		case guest.AskBig:
+			return request{waits: true, big: true}, true
+		}
+		break
+	}
+
+	return request{}, false
+}
+
+// roomAsked is the connection to the daemon that counts an admitted
+// command, nil where none does.
+type roomAsked struct{ conn net.Conn }
+
+func (r *roomAsked) at(dir string) {
+	if r != nil && dir != "" {
+		_, _ = io.WriteString(r.conn, roomAt+dir+"\n")
+	}
+}
+
+func (r *roomAsked) close() {
+	if r != nil {
+		_ = r.conn.Close()
+	}
+}
+
+// askRoom asks the daemon whether the command of peer starts, passing on
+// what it says it waits for. With no daemon to ask, or one that goes while
+// asked, the command is admitted. The wait ends where the caller does.
+func (g *groups) askRoom(peer peer, big bool, gone <-chan struct{}, say func(string) bool) (*roomAsked, string, bool) {
+	if g.limits.Room == "" || g.conversation == "" {
+		return nil, "", true
+	}
+	conn, err := net.DialTimeout("unix", string(g.limits.Room), moveAnswer)
+	if err != nil {
+		return nil, "", true
+	}
+	held := &roomAsked{conn: conn}
+	kind, bytes := roomUsual, g.limits.Command
+	if big {
+		kind, bytes = roomBig, g.limits.Big
+	}
+	from := roomNone
+	if in, err := groupOf(peer.pid); err == nil && in != g.conversation {
+		from = filepath.Join(cgroupRoot, in)
+	}
+	if _, err := io.WriteString(conn, kind+" "+strconv.FormatUint(bytes, 10)+" "+from+"\n"); err != nil {
+		held.close()
+		return nil, "", true
+	}
+	answered := make(chan struct{})
+	defer close(answered)
+	go func() {
+		select {
+		case <-gone:
+			_ = conn.Close()
+		case <-answered:
+		}
+	}()
+	lines := bufio.NewReader(conn)
+	for {
+		line, err := lines.ReadString('\n')
+		line = strings.TrimSuffix(line, "\n")
+		switch {
+		case err != nil:
+			held.close()
+			return nil, "", true
+		case line == roomGo:
+			return held, "", true
+		case strings.HasPrefix(line, roomSay):
+			say(guest.SayWords + strings.TrimPrefix(line, roomSay))
+		case strings.HasPrefix(line, roomNo):
+			held.close()
+			return nil, strings.TrimPrefix(line, roomNo), false
+		}
+	}
 }
 
 // move puts the peer in a new command group, where it is in the
-// conversation's, and answers that group: one in a command's group already
-// stays there, and one of another unit is not this runner's to move.
-func (g *groups) move(peer peer) (watched, error) {
+// conversation's, or, asked to be big, in a command's of this unit too,
+// and answers that group. One of another unit is not this runner's to
+// move.
+func (g *groups) move(peer peer, big bool) (watched, error) {
 	if g.conversation == "" {
 		return watched{}, nil
 	}
-	if in, err := g.inConversation(peer.pid); err != nil || !in {
+	if may, err := g.movable(peer.pid, big); err != nil || !may {
 		return watched{}, err
 	}
-	dir, err := g.next()
+	dir, err := g.next(big)
 	if err != nil {
 		return watched{}, err
 	}
@@ -190,7 +350,7 @@ func (g *groups) move(peer peer) (watched, error) {
 	// for, which making the group left time for: the group of the number
 	// is read again, and then that the process which connected still has
 	// it, right before the number is written.
-	if in, err := g.inConversation(peer.pid); err != nil || !in {
+	if may, err := g.movable(peer.pid, big); err != nil || !may {
 		return watched{}, err
 	}
 	if ended(peer.pidfd) {
@@ -201,10 +361,17 @@ func (g *groups) move(peer peer) (watched, error) {
 	return w, writeGroup(dir, "cgroup.procs", strconv.Itoa(peer.pid))
 }
 
-func (g *groups) inConversation(pid int) (bool, error) {
+func (g *groups) movable(pid int, big bool) (bool, error) {
 	from, err := groupOf(pid)
+	if err != nil {
+		return false, err
+	}
+	if from == g.conversation {
+		return true, nil
+	}
 
-	return from == g.conversation, err
+	return big && filepath.Dir(from) == filepath.Dir(g.conversation) &&
+		strings.HasPrefix(filepath.Base(from), commandGroup), nil
 }
 
 // ended reports whether the process of pidfd has ended, or cannot be told
@@ -223,7 +390,7 @@ func ended(pidfd int) bool {
 // next is a command group, limited, that a process may be moved into. It
 // first removes those that ended: the kernel removes none that holds a
 // process.
-func (g *groups) next() (string, error) {
+func (g *groups) next(big bool) (string, error) {
 	entries, err := os.ReadDir(g.dir)
 	if err != nil {
 		return "", err
@@ -250,7 +417,7 @@ func (g *groups) next() (string, error) {
 		}
 		return "", err
 	}
-	if err := g.limit(dir); err != nil {
+	if err := g.limit(dir, big); err != nil {
 		_ = os.Remove(dir)
 		return "", err
 	}
@@ -258,10 +425,15 @@ func (g *groups) next() (string, error) {
 	return dir, nil
 }
 
-// limit holds dir to what one command is: its memory, none of it on swap,
-// ended whole when past it, and its CPUs where the controller is there.
-func (g *groups) limit(dir string) error {
-	if err := writeGroup(dir, "memory.max", strconv.FormatUint(g.limits.Command, 10)); err != nil {
+// limit holds dir to what one command is, or one big: its memory, none of
+// it on swap, ended whole when past it, and its CPUs where the controller
+// is there.
+func (g *groups) limit(dir string, big bool) error {
+	memory, cpus := g.limits.Command, g.limits.CommandCPUs
+	if big && g.limits.Big > 0 {
+		memory, cpus = g.limits.Big, g.limits.BigCPUs
+	}
+	if err := writeGroup(dir, "memory.max", strconv.FormatUint(memory, 10)); err != nil {
 		return err
 	}
 	// A kernel with no swap has no file for it.
@@ -271,7 +443,7 @@ func (g *groups) limit(dir string) error {
 	if err := writeGroup(dir, "memory.oom.group", "1"); err != nil {
 		return err
 	}
-	quota := strconv.Itoa(g.limits.CommandCPUs*cpuPeriod) + " " + strconv.Itoa(cpuPeriod)
+	quota := strconv.Itoa(cpus*cpuPeriod) + " " + strconv.Itoa(cpuPeriod)
 	if err := writeGroup(dir, "cpu.max", quota); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}

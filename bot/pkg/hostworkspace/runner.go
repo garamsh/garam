@@ -106,6 +106,11 @@ type runnerGroups struct {
 	Conversation uint64 `json:"conversation"`
 	Command      uint64 `json:"command"`
 	CommandCPUs  int    `json:"commandCPUs"`
+	// Big and BigCPUs are a command's the Bot asks to be big, and Room the
+	// socket of the daemon's wait for room, empty for none.
+	Big     uint64   `json:"big,omitempty"`
+	BigCPUs int      `json:"bigCPUs,omitempty"`
+	Room    hostText `json:"room,omitempty"`
 }
 
 // The folder of the socket commands are moved through, in the runner's

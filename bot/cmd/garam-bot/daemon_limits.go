@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -34,6 +33,9 @@ const (
 	sliceMargin = 256 << 20
 	// sliceRound is how often the ceiling of all Bots is brought down.
 	sliceRound = 30 * time.Second
+	// roomSocket is the name, in the sandbox's runtime folder, of the socket
+	// runners ask for room on.
+	roomSocket = "room.sock"
 	// limitsWait is how long one call of the service manager may take.
 	limitsWait = 10 * time.Second
 	// limitsStart is how long all the calls of the daemon's start may take
@@ -73,9 +75,9 @@ type pcLimits struct {
 	// unit is the template of the runners' units, slice the slice they
 	// stand under, and manager the control group of the service manager.
 	unit, slice, manager string
-	// cgroups is cgroupRoot, but for a test's.
-	cgroups string
-	log     *slog.Logger
+	// cgroups is cgroupRoot, and meminfo /proc/meminfo, but for a test's.
+	cgroups, meminfo string
+	log              *slog.Logger
 
 	mu sync.Mutex
 	// set is the ceiling of all Bots as last set, 0 before.
@@ -124,7 +126,7 @@ func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, m
 	}
 	l := &pcLimits{
 		limits: hostworkspace.PCLimits(memory, cpus),
-		unit:   unit, slice: slice, manager: manager, cgroups: cgroups, log: log,
+		unit:   unit, slice: slice, manager: manager, cgroups: cgroups, meminfo: meminfoFile, log: log,
 	}
 	if slice != botsSlice {
 		l.sliceWhy = fmt.Sprintf("the bots' units stand under %q and not %s, so all bots together have no limit", slice, botsSlice)
@@ -136,6 +138,68 @@ func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, m
 	}
 
 	return l, nil
+}
+
+// serveRoom serves the wait for room of the Bots at path until ctx ends
+// (garam ADR-0469 decision 8).
+func (l *pcLimits) serveRoom(ctx context.Context, path string) error {
+	return hostworkspace.NewRoom(l.limits, hostworkspace.RoomReadings{Used: l.used(ctx), Available: l.available}, l.log).Serve(ctx, path)
+}
+
+// used reads what all Bots use: their slice's memory but for the files it
+// holds that the kernel gives back first. Without a slice of the Bots'
+// own, none is read.
+func (l *pcLimits) used(ctx context.Context) func() (uint64, error) {
+	var mu sync.Mutex
+	group := ""
+
+	return func() (uint64, error) {
+		if l.sliceWhy != "" {
+			return 0, nil
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if group == "" {
+			found, err := property(ctx, "ControlGroup", l.slice)
+			// Empty, nothing stands under the slice yet.
+			if err != nil || found == "" {
+				return 0, err
+			}
+			group = filepath.Join(l.cgroups, found)
+		}
+		current, err := groupValue(filepath.Join(group, "memory.current"))
+		if err != nil {
+			return 0, err
+		}
+		cold, err := namedValue(filepath.Join(group, "memory.stat"), "inactive_file", 1)
+		if errors.Is(err, fs.ErrNotExist) {
+			return current, nil
+		}
+
+		return current - min(cold, current), err
+	}
+}
+
+// available is what the PC can still give out.
+func (l *pcLimits) available() (uint64, error) {
+	return namedValue(l.meminfo, "MemAvailable:", 1<<10)
+}
+
+// namedValue is the number after name on the line of file that begins with
+// it, times unit.
+func namedValue(file, name string, unit uint64) (uint64, error) {
+	raw, err := os.ReadFile(file) //nolint:gosec // the kernel's files
+	if err != nil {
+		return 0, err
+	}
+	for line := range strings.Lines(string(raw)) {
+		if fields := strings.Fields(line); len(fields) >= 2 && fields[0] == name {
+			n, err := strconv.ParseUint(fields[1], 10, 64)
+			return n * unit, err
+		}
+	}
+
+	return 0, fmt.Errorf("%s names no %s", file, name)
 }
 
 // limitBots sets cfg to hold the Bots to this PC's numbers, or to say why
@@ -172,21 +236,13 @@ func limitedStart(start func(context.Context, string) error, hold func(context.C
 	}
 }
 
+const meminfoFile = "/proc/meminfo"
+
 // pcSize is the PC's memory and CPUs.
 func pcSize() (uint64, int, error) {
-	f, err := os.Open("/proc/meminfo")
-	if err != nil {
-		return 0, 0, err
-	}
-	defer f.Close()
-	for lines := bufio.NewScanner(f); lines.Scan(); {
-		if fields := strings.Fields(lines.Text()); len(fields) == 3 && fields[0] == "MemTotal:" {
-			kib, err := strconv.ParseUint(fields[1], 10, 64)
-			return kib << 10, runtime.NumCPU(), err
-		}
-	}
+	memory, err := namedValue(meminfoFile, "MemTotal:", 1<<10)
 
-	return 0, 0, errors.New("/proc/meminfo names no MemTotal")
+	return memory, runtime.NumCPU(), err
 }
 
 // why says what runs with no limit, and which of the API's reasons that is.

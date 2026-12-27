@@ -43,11 +43,11 @@ func run() int {
 	// the child's command, so it never returns to run a subcommand.
 	// The host sandbox shows this binary at a path of its own as what an engine puts before every
 	// command (garam ADR-0469). It runs the command and answers its end, so it runs none of this program's.
-	if len(os.Args) > 0 && os.Args[0] == guest.ShellPath {
-		return guest.Shell(os.Args[1:], os.Stderr)
-	}
-	if len(os.Args) > 0 && os.Args[0] == guest.MovedName {
-		return guest.Moved(os.Args[1:], os.Stderr)
+	// So too, by its name, as what a command puts before another to run it big.
+	if len(os.Args) > 0 {
+		if code, ok := guest.Named(os.Args[0], os.Args[1:], os.Stderr); ok {
+			return code
+		}
 	}
 	shell.ShimIfRequested()
 	// The host sandbox runs this binary as its guest helper, whose stages take their own arguments

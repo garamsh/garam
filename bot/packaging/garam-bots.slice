@@ -4,4 +4,6 @@ Documentation=https://github.com/garamsh/garam/blob/dev/bot/docs/operations/daem
 
 # Stopping it ends every Bot's work at once, once the daemon has stopped: one that runs starts them again.
 #   systemctl --user stop garam-bot-daemon.service
-#   systemctl --user stop garam-bots.slice
+#   systemctl --user stop 'garam-bot-runner@*' garam-bots.slice
+# The daemon's --bots-slice puts the units in a slice of their own below the one
+# named, so that the first of the two names is what ends them there.

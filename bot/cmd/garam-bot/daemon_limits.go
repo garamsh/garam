@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -44,6 +45,9 @@ const (
 	// botsSlice is the slice the package's runner units stand under. The
 	// daemon sets no property of another, which is not the Bots' alone.
 	botsSlice = "garam-bots.slice"
+	// memoryFile is the name, in the state folder, of the limit of all
+	// Bots the owner set.
+	memoryFile = "bots-memory"
 )
 
 // unheldWhy is why this PC does not let garam limit what Bots use, with
@@ -71,7 +75,12 @@ func unlimitedReason(err error) string {
 // no root: the daemon sets the properties of their units and of the slice
 // those stand under on the person's service manager.
 type pcLimits struct {
-	limits hostworkspace.Limits
+	// memory and cpus are the PC's, and all the limit of all Bots.
+	memory uint64
+	cpus   int
+	all    atomic.Uint64
+	// file keeps the limit the owner set, none where empty.
+	file string
 	// unit is the template of the runners' units, slice the slice they
 	// stand under, and manager the control group of the service manager.
 	unit, slice, manager string
@@ -82,6 +91,11 @@ type pcLimits struct {
 	mu sync.Mutex
 	// set is the ceiling of all Bots as last set, 0 before.
 	set uint64
+	// raise is true from a limit the owner set until a ceiling was: only
+	// then does one that stands go up.
+	raise bool
+	// setting orders the owner's changes.
+	setting sync.Mutex
 
 	// sliceWhy is why all Bots together have no ceiling, empty where they
 	// have one.
@@ -92,10 +106,18 @@ type pcLimits struct {
 	unheld map[string]error
 }
 
+// limitSettings are what the person set of the limits.
+type limitSettings struct {
+	// file keeps the limit of all Bots, slice names the slice theirs
+	// stands under, and runtime is where the service manager reads units
+	// that last until it ends. Each may be empty.
+	file, slice, runtime string
+}
+
 // limitsOf is what holds the Bots whose runners are instances of unit, on a
 // PC of memory bytes and cpus CPUs. Its error says why this PC does not let
 // garam limit what Bots use. It takes no longer than within.
-func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, memory uint64, cpus int, log *slog.Logger) (*pcLimits, error) {
+func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, memory uint64, cpus int, own limitSettings, log *slog.Logger) (*pcLimits, error) {
 	ctx, cancel := context.WithTimeout(ctx, within)
 	defer cancel()
 	if unit == "" {
@@ -108,6 +130,10 @@ func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, m
 	}
 	if delegate != "yes" {
 		return nil, &unheldWhy{v1alpha1.UnlimitedNotDelegated, fmt.Errorf("the unit %s is not delegated", unit)}
+	}
+	wanted := slicedUnder(own.slice, log)
+	if err := placeUnder(ctx, own.runtime, unit, wanted); err != nil {
+		log.Warn("the bots' units are not put under the slice named", "slice", own.slice, "error", err)
 	}
 	slice, err := property(ctx, "Slice", instance)
 	if err != nil {
@@ -125,11 +151,19 @@ func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, m
 		return nil, &unheldWhy{v1alpha1.UnlimitedNoMemoryController, errors.New("the service manager is given no memory controller")}
 	}
 	l := &pcLimits{
-		limits: hostworkspace.PCLimits(memory, cpus),
-		unit:   unit, slice: slice, manager: manager, cgroups: cgroups, meminfo: meminfoFile, log: log,
+		memory: memory, cpus: cpus, file: own.file,
+		unit: unit, slice: slice, manager: manager, cgroups: cgroups, meminfo: meminfoFile, log: log,
 	}
-	if slice != botsSlice {
-		l.sliceWhy = fmt.Sprintf("the bots' units stand under %q and not %s, so all bots together have no limit", slice, botsSlice)
+	l.all.Store(memory / 2)
+	if kept, err := keptLimit(own.file); err != nil {
+		log.Warn("the limit of all bots that was set is not read", "error", err)
+	} else if kept > 0 {
+		least, most := l.bounds()
+		l.all.Store(min(max(kept, least), most))
+		l.raise = true
+	}
+	if slice != wanted {
+		l.sliceWhy = fmt.Sprintf("the bots' units stand under %q and not %s, so all bots together have no limit", slice, wanted)
 		log.Warn(l.sliceWhy)
 		return l, nil
 	}
@@ -143,7 +177,7 @@ func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, m
 // serveRoom serves the wait for room of the Bots at path until ctx ends
 // (garam ADR-0469 decision 8).
 func (l *pcLimits) serveRoom(ctx context.Context, path string) error {
-	return hostworkspace.NewRoom(l.limits, hostworkspace.RoomReadings{Used: l.used(ctx), Available: l.available}, l.log).Serve(ctx, path)
+	return hostworkspace.NewRoom(l.current, hostworkspace.RoomReadings{Used: l.used(ctx), Available: l.available}, l.log).Serve(ctx, path)
 }
 
 // used reads what all Bots use: their slice's memory but for the files it
@@ -210,7 +244,11 @@ func limitBots(ctx context.Context, cfg daemonConfig) daemonConfig {
 	}
 	memory, cpus, err := pcSize()
 	if err == nil {
-		cfg.sandbox.limits, err = limitsOf(ctx, limitsStart, cfg.sandbox.runnerUnit, cgroupRoot, memory, cpus, cfg.options.Logger)
+		cfg.sandbox.limits, err = limitsOf(ctx, limitsStart, cfg.sandbox.runnerUnit, cgroupRoot, memory, cpus, limitSettings{
+			file:    filepath.Join(cfg.options.StateDir, memoryFile),
+			slice:   cfg.botsSlice,
+			runtime: os.Getenv("XDG_RUNTIME_DIR"),
+		}, cfg.options.Logger)
 	}
 	if err != nil {
 		cfg.options.Logger.Warn("the bots run with no limit on their memory and CPU", "error", err)
@@ -291,7 +329,7 @@ func (l *pcLimits) holdUnit(ctx context.Context, id string, bound hostworkspace.
 // holdBrowser holds the unit of the browser's runner id.
 func (l *pcLimits) holdBrowser(ctx context.Context, id string) error {
 	return l.held(id, l.setProperty(ctx, strings.Replace(l.unit, "@", "@"+id, 1),
-		"MemoryMax="+strconv.FormatUint(min(hostworkspace.BrowserMemory, l.limits.All), 10),
+		"MemoryMax="+strconv.FormatUint(min(hostworkspace.BrowserMemory, l.current().All), 10),
 		"MemorySwapMax=0",
 	))
 }
@@ -300,7 +338,7 @@ func (l *pcLimits) holdBrowser(ctx context.Context, id string) error {
 // without ending what runs. A unit with no limit of its own is one of
 // before, which runs to its end with none: while one does, the slice has
 // none either. A first ceiling below what is in use is set above the use,
-// and one that stands is never raised.
+// and one that stands is raised only by a limit the owner set.
 func (l *pcLimits) holdSlice(ctx context.Context) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -308,7 +346,8 @@ func (l *pcLimits) holdSlice(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	ceiling := l.limits.All
+	all := l.current().All
+	ceiling := all
 	// An empty group is a slice that nothing stands under yet.
 	if group != "" {
 		old, err := unlimitedUnit(filepath.Join(l.cgroups, group))
@@ -329,11 +368,14 @@ func (l *pcLimits) holdSlice(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if standing > 0 {
+		if standing > 0 && l.raise {
+			ceiling = min(ceiling, max(standing, all))
+		} else if standing > 0 {
 			ceiling = min(ceiling, standing)
 		}
 	}
 	if ceiling == l.set {
+		l.raise = false
 		return nil
 	}
 	if err := l.setProperty(ctx, l.slice,
@@ -343,7 +385,7 @@ func (l *pcLimits) holdSlice(ctx context.Context) error {
 	); err != nil {
 		return err
 	}
-	l.set = ceiling
+	l.set, l.raise = ceiling, false
 
 	return nil
 }
@@ -464,4 +506,90 @@ func systemctl(ctx context.Context, args ...string) (string, error) {
 	}
 
 	return string(out), nil
+}
+
+// current are the PC's limits as they are now.
+func (l *pcLimits) current() hostworkspace.Limits {
+	return hostworkspace.PCLimitsOf(l.memory, l.cpus, l.all.Load())
+}
+
+// bounds are the least and the most the limit of all Bots is set to.
+func (l *pcLimits) bounds() (uint64, uint64) {
+	return min(hostworkspace.LeastAll, l.memory/2), l.memory
+}
+
+// BotsMemory is the limit of all Bots, nil where they have none together.
+func (l *pcLimits) BotsMemory() *v1alpha1.BotsMemory {
+	if l.sliceWhy != "" {
+		return nil
+	}
+	least, most := l.bounds()
+
+	return &v1alpha1.BotsMemory{
+		LimitBytes: l.all.Load(), DefaultBytes: l.memory / 2,
+		MinBytes: least, MaxBytes: most,
+	}
+}
+
+// SetBotsMemory sets the limit of all Bots to limit bytes, within its
+// bounds, 0 being the PC's own number again. One the service manager does
+// not take, or that cannot be kept, changes nothing.
+func (l *pcLimits) SetBotsMemory(ctx context.Context, limit uint64) error {
+	l.setting.Lock()
+	defer l.setting.Unlock()
+	before := l.all.Load()
+	next := limit
+	if limit == 0 {
+		next = l.memory / 2
+	}
+	apply := func(all uint64) error {
+		l.mu.Lock()
+		l.all.Store(all)
+		l.raise = true
+		l.mu.Unlock()
+
+		return l.holdSlice(ctx)
+	}
+	err := apply(next)
+	if err == nil {
+		err = keepLimit(l.file, limit)
+	}
+	if err != nil {
+		return errors.Join(err, apply(before))
+	}
+
+	return nil
+}
+
+// keptLimit is the limit file holds, 0 where there is none.
+func keptLimit(file string) (uint64, error) {
+	if file == "" {
+		return 0, nil
+	}
+	value, err := groupValue(file)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", file, err)
+	}
+
+	return value, nil
+}
+
+// keepLimit writes limit to file, which it removes for 0.
+func keepLimit(file string, limit uint64) error {
+	if file == "" {
+		return nil
+	}
+	if limit == 0 {
+		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+
+		return nil
+	}
+	next := file + ".new"
+	if err := os.WriteFile(next, []byte(strconv.FormatUint(limit, 10)+"\n"), 0o600); err != nil {
+		return err
+	}
+
+	return os.Rename(next, file)
 }

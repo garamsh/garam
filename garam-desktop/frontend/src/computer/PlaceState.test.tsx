@@ -90,6 +90,7 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
       detail: "",
     }),
     admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
+    setBotsMemory: async () => {},
     setDeveloperMode: async () => ({
       outcome: DeveloperOutcome.DeveloperChanged,
       detail: "",

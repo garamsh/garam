@@ -116,7 +116,7 @@ type Config struct {
 	// of the program's own version. A claude-code workspace has its
 	// conversation and each command limited apart, and one of another
 	// engine is one group with its Bot's whole limit, which is the unit's.
-	Limits *Limits
+	Limits func() Limits
 	// Room, where set with Limits, is the socket a Room serves, which a
 	// runner asks before it starts a command of the engine's shell tool.
 	Room string

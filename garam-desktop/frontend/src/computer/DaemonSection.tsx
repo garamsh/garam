@@ -12,6 +12,7 @@ import { useT } from "../i18n";
 import { message } from "../lib/message";
 import { type Names, useNames } from "../lib/names";
 import { type Core, type DaemonStatus, ListingState } from "../core/place";
+import { BotsMemory } from "./BotsMemory";
 import { DeveloperMode } from "./DeveloperMode";
 import { PlaceStateContext, whyNot } from "./PlaceState";
 
@@ -25,7 +26,11 @@ export function DaemonSection({
 }: {
   core: Pick<
     Core,
-    "daemonStatus" | "startService" | "setDeveloperMode" | "participants"
+    | "daemonStatus"
+    | "startService"
+    | "setBotsMemory"
+    | "setDeveloperMode"
+    | "participants"
   >;
 }) {
   const t = useT();
@@ -114,6 +119,14 @@ export function DaemonSection({
             </SettingsButton>
           </div>
         </SettingsRow>
+        {status?.state === ListingState.ListingRead && (
+          <BotsMemory
+            memory={status.status.botsMemory}
+            providers={status.status.providers ?? []}
+            core={core}
+            read={setStatus}
+          />
+        )}
         {status?.state === ListingState.ListingRead && (
           <DeveloperMode
             known={status.status.developerModeKnown}

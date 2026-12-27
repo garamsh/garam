@@ -1,8 +1,8 @@
 # ADR 0469: A bot's conversation and its commands are limited apart, each command in a group of its own that is ended first
 
-> Status: accepted, built in part (steps 1 to 3: the groups, their
-> limits, what is said of them, and the wait for room); superseded in
-> part by
+> Status: accepted, built (steps 1 to 4); decision 2's command lines
+> of garam's own tool servers are none, since garam gives the engine
+> those over HTTP; superseded in part by
 > [ADR-0471](./0471-a-wrapped-commands-connection-also-says-its-end-and-a-command-whose-wrapper-is-gone-is-ended-whole.md)
 > (decision 2: that the socket does one thing) and by
 > [ADR-0472](./0472-what-keeps-a-workspace-runs-outside-the-conversations-group-and-the-engine-joins-it.md)

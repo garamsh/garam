@@ -802,7 +802,7 @@ func TestBefore_ARunIsOfTheVersionBeforeWhileTheProgramIsOnTrial(t *testing.T) {
 func TestStart_LimitsTheUnitOnceItsRunnerStarted(t *testing.T) {
 	cfg, _ := outlivedConfig(t)
 	limits := PCLimits(32<<30, 12)
-	cfg.Limits = &limits
+	cfg.Limits = fixed(limits)
 	cfg.Chosen = func(v1alpha1.Spec) v1alpha1.Resources { return v1alpha1.Resources{CPU: 1} }
 	var mu sync.Mutex
 	var did []string

@@ -159,6 +159,10 @@ const calls = {
   // mode or no longer, and restarts it.
   setDeveloperMode: async (on: boolean) =>
     await DaemonService.SetDeveloperMode(on),
+  // Sets the limit of all bots' memory together, in bytes; 0 is the
+  // PC's own number again.
+  setBotsMemory: async (limit: number) =>
+    await PlaceService.SetBotsMemory(limit),
   // Calls open with the Bot a clicked notification names, and answers
   // what ends that.
   onOpenBot: (open: (name: string) => void) =>

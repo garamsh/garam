@@ -49,6 +49,7 @@ const core = (status: () => Promise<DaemonStatus>) => ({
     outcome: StartOutcome.Started,
     detail: "",
   })),
+  setBotsMemory: vi.fn(async () => {}),
   setDeveloperMode: vi.fn(async () => ({
     outcome: DeveloperOutcome.DeveloperChanged,
     detail: "",

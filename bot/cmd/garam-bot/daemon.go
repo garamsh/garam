@@ -24,6 +24,8 @@ import (
 
 // daemonConfig is what the daemon subcommand's flags set.
 type daemonConfig struct {
+	// botsSlice is the slice the person named for the Bots' units.
+	botsSlice   string
 	options     daemon.Options
 	apiSocket   string
 	socketGroup int
@@ -108,6 +110,7 @@ func daemonCommand(cfg *daemonConfig) *cobra.Command {
 	flags.StringVar(&cfg.sandbox.acpEntrypoint, "sandbox-acp-entrypoint", installedBeside(defaultSandboxACPEntrypoint), "the ACP adapter each host sandbox workspace of the codex, opencode and antigravity harnesses starts, run with the harness's name")
 	flags.StringVar(&cfg.sandbox.bwrap, "sandbox-bwrap", "", "the bubblewrap program the host sandbox runs, such as /usr/lib/garam/bwrap, the copy the .deb's AppArmor profile is attached to (garam ADR 0361); empty, bwrap is looked up on PATH")
 	flags.StringSliceVar(&cfg.sandbox.readOnly, "sandbox-read-only", nil, "a host path each host sandbox workspace sees read-only at the same path beside the system's, such as the folder claude is installed in, repeated for each")
+	flags.StringVar(&cfg.botsSlice, "bots-slice", "", "a slice of your own service manager that the Bots' units stand under, as work.slice, their own limit staying theirs (garam ADR-0469); garam sets nothing of that slice; empty, or not a slice's name, is garam-bots.slice")
 	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", filepath.Join(paths.runtime, "sandbox"), "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
 	flags.StringVar(&cfg.sandbox.runnerUnit, "sandbox-runner-unit", "", "the template unit of the person's service manager, such as garam-bot-runner@.service, that runs \"garam-bot workspace-runner\" on the folder of --sandbox-runners-dir its instance names: each host sandbox workspace then outlives the daemon, which takes it over at its next start (garam ADR-0395); empty, each ends with the daemon")
 	flags.StringVar(&cfg.sandbox.runnersDir, "sandbox-runners-dir", "", "the folder of the host sandbox's runners, given with --sandbox-runner-unit: the daemon's account's alone, short enough for a socket's path, and none that ends with the daemon, as its runtime folder does")
@@ -348,6 +351,9 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		} else {
 			cfg.sandbox.room = room
 		}
+	}
+	if limits := cfg.sandbox.limits; limits != nil {
+		cfg.options.BotsMemory = limits
 	}
 	cfg.progress()
 	svc, err := daemon.NewService(cfg.options)

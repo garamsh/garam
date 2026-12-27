@@ -48,6 +48,7 @@ const core = (first: DaemonStatus, then: DaemonStatus = first) => {
       outcome: StartOutcome.Started,
       detail: "",
     })),
+    setBotsMemory: vi.fn(async () => {}),
     setDeveloperMode: vi.fn(async (_on: boolean) => {
       asked = true;
       return { outcome: DeveloperOutcome.DeveloperChanged, detail: "" };

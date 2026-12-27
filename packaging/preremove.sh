@@ -41,7 +41,7 @@ remove | 0)
 		for person in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do
 			user_systemctl "$person" stop garam-bot-daemon.service || true
 			# Its bots' workspaces, which run on without it (ADR-0395).
-			user_systemctl "$person" stop garam-bots.slice || true
+			user_systemctl "$person" stop 'garam-bot-runner@*.service' garam-bots.slice || true
 			# What an app that was open leaves for the next.
 			user_systemctl "$person" stop 'garam-egress@*.service' || true
 		done

@@ -134,6 +134,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
     detail: "",
   }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
+  setBotsMemory: async () => {},
   setDeveloperMode: async () => ({
     outcome: DeveloperOutcome.DeveloperChanged,
     detail: "",

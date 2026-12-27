@@ -133,6 +133,7 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
       detail: "",
     })),
     admit: vi.fn(async () => ({ outcome: AdmitOutcome.Admitted, detail: "" })),
+    setBotsMemory: async () => {},
     setDeveloperMode: async () => ({
       outcome: DeveloperOutcome.DeveloperChanged,
       detail: "",

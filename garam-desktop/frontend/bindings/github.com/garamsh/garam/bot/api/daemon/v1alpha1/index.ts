@@ -9,6 +9,7 @@ export type {
     Account,
     AccountUsage,
     Activity,
+    BotsMemory,
     CurrentTask,
     FinishedTask,
     LeftRecords,

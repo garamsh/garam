@@ -119,6 +119,14 @@ export function Restart(name: string): $CancellablePromise<void> {
 }
 
 /**
+ * SetBotsMemory sets the limit of all bots' memory together, 0 being
+ * the PC's own number again.
+ */
+export function SetBotsMemory(limit: number): $CancellablePromise<void> {
+    return $Call.ByID(1076875895, limit);
+}
+
+/**
  * Settings reads the Bot name whole, which a form needs before it
  * changes one: a list's Bot carries no spec.
  */

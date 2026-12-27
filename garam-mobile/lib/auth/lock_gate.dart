@@ -10,7 +10,9 @@ import 'lock_port.dart';
 enum _Gate { checking, noScreenLock, locked, open }
 
 /// Shows [child] only once the app lock is passed: as the app opens, and
-/// when it was away for a minute. A phone whose screen lock was taken
+/// when it was away for a minute. Where the lock is on, the app is
+/// covered as soon as it stops being the one in use, so the system's list
+/// of apps pictures the cover. A phone whose screen lock was taken
 /// away shows nothing until it has one again, lock on or off.
 class LockGate extends StatefulWidget {
   const LockGate({
@@ -35,19 +37,32 @@ class _LockGateState extends State<LockGate> {
   var _gate = _Gate.checking;
   var _prompting = false;
   DateTime? _leftAt;
+  var _covered = false;
+
+  /// Taken as on until the phone has told.
+  var _lockOn = true;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onHide: _left, onShow: _returned);
+    _lifecycle = AppLifecycleListener(
+      onInactive: () => setState(() => _covered = _lockOn),
+      onResume: () => setState(() => _covered = false),
+      onHide: _left,
+      onShow: _returned,
+    );
+    widget.lock.addListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) => _check(ask: true));
   }
 
   @override
   void dispose() {
+    widget.lock.removeListener(_changed);
     _lifecycle.dispose();
     super.dispose();
   }
+
+  Future<void> _changed() async => _lockOn = await widget.lock.isOn();
 
   /// The phone's own prompt may hide the app, which is not leaving it.
   void _left() {
@@ -58,7 +73,9 @@ class _LockGateState extends State<LockGate> {
     if (_prompting) return;
     final left = _leftAt;
     _leftAt = null;
-    final long = left != null && widget.now().difference(left) >= LockGate.away;
+    final gone = left == null ? Duration.zero : widget.now().difference(left);
+    // A clock set back hides how long it was, so that counts as long.
+    final long = gone >= LockGate.away || gone.isNegative;
     // Hidden before the first frame after a long absence.
     if (long) setState(() => _gate = _Gate.checking);
     _check(ask: long || _gate == _Gate.noScreenLock);
@@ -73,8 +90,9 @@ class _LockGateState extends State<LockGate> {
         gate = _Gate.noScreenLock;
       } else if (!ask) {
         return;
-      } else if (!await widget.lock.isOn()) {
-        gate = _Gate.open;
+      } else {
+        _lockOn = await widget.lock.isOn();
+        if (!_lockOn) gate = _Gate.open;
       }
     } catch (error, stack) {
       // What cannot be read stays locked.
@@ -125,6 +143,7 @@ class _LockGateState extends State<LockGate> {
             body: words.needScreenLockHow,
           ),
         },
+        if (open && _covered) ColoredBox(color: paletteOf(context).background),
       ],
     );
   }

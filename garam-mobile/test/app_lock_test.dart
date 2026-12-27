@@ -93,6 +93,40 @@ void main() {
     expect(_home, findsNothing);
   });
 
+  testWidgets('the app is covered once it is not the one in use', (
+    tester,
+  ) async {
+    final (lock, passes) = await _open(tester, FakeLock());
+    void go(AppLifecycleState state) =>
+        tester.binding.handleAppLifecycleStateChanged(state);
+
+    go(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(_home.hitTestable(), findsNothing);
+
+    go(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(_home.hitTestable(), findsOneWidget);
+    expect(lock.asked, hasLength(1), reason: 'a short while asks nothing');
+
+    await lock.setOn(false);
+    await tester.pump();
+    go(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(_home.hitTestable(), findsOneWidget);
+    go(AppLifecycleState.resumed);
+  });
+
+  testWidgets('a clock set back locks', (tester) async {
+    final (lock, passes) = await _open(tester, FakeLock());
+
+    lock.passes = false;
+    await _away(tester, const Duration(hours: -1), passes);
+
+    expect(lock.asked, hasLength(2));
+    expect(_home, findsNothing);
+  });
+
   testWidgets('a phone with no screen lock shows nothing', (tester) async {
     final (lock, passes) = await _open(
       tester,

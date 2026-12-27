@@ -27,8 +27,13 @@ and has the app lock. It links to no PC, and says so on each screen.
   of the app is shown until the phone has confirmed the person, as the
   app opens and after a minute or more away. What cannot be read stays
   locked, and a phone without a screen lock shows nothing, lock on or
-  off. Turning the lock off asks for the person once more. Android
-  backs nothing of the app up.
+  off. Turning the lock off asks for the person once more. A clock set
+  back counts as long away. Android backs nothing of the app up and
+  moves nothing of it to another phone.
+- **A locked app is not pictured in the system's list of apps.** Where
+  the lock is on, the app covers itself as soon as it stops being the
+  one in use. Android 13 and later is also told to keep no picture of
+  it. Screenshots the person takes are not blocked.
 - **A reply is drawn from its Markdown and fetches nothing.** A picture
   it names shows its description.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
@@ -64,5 +69,5 @@ The list of what a viewer may do and what the phone shows are
 
 - How it is signed and handed to the two stores.
 - Its own app icon.
-- What the system's app switcher shows of a locked app: it can still
-  picture the screen as it was left.
+- Whether the cover alone is in time for the picture that Android 11 and
+  12 keep of a recent app: not yet seen on a device.

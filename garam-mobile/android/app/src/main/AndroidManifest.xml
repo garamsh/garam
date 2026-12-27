@@ -3,6 +3,7 @@
     <!-- Nothing of the app is restored onto another phone. -->
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="garam"
         android:enableOnBackInvokedCallback="true"
         android:name="${applicationName}"

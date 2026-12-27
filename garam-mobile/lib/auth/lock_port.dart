@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
+
 /// What the app lock asks of the phone (ADR-0457 decision 24).
-abstract interface class LockPort {
+abstract interface class LockPort implements Listenable {
   /// Whether the phone has a screen lock of its own.
   Future<bool> hasScreenLock();
 

@@ -20,7 +20,7 @@
 		<string>ko</string>
 	</array>
 	<key>NSFaceIDUsageDescription</key>
-	<string>앱 잠금을 풀 때 얼굴을 확인합니다. Face ID unlocks the app.</string>
+	<string>Face ID unlocks the app.</string>
 	<key>CFBundleName</key>
 	<string>garam</string>
 	<key>CFBundlePackageType</key>

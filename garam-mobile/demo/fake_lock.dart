@@ -1,9 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
 
 import 'fake_host.dart';
 
 /// A phone's screen lock made up: it answers what it was told to.
-class FakeLock implements LockPort {
+class FakeLock with ChangeNotifier implements LockPort {
   FakeLock({this.on = true, this.screenLock = true, this.passes = true});
 
   bool on;
@@ -28,5 +29,8 @@ class FakeLock implements LockPort {
   Future<bool> isOn() async => on;
 
   @override
-  Future<void> setOn(bool value) async => on = value;
+  Future<void> setOn(bool value) async {
+    on = value;
+    notifyListeners();
+  }
 }

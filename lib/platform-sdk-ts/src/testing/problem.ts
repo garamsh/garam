@@ -6,8 +6,8 @@ import { HttpResponse } from "msw";
  * What the backend answers a refusal with: an RFC 9457 problem served
  * as `application/problem+json`, whose `type` is `about:blank`, `title`
  * the status's reason phrase and `detail` the server's English, with
- * garam's `kind` and, where one applies, `reason`, `path`, `line` and
- * `resource` beside them (ADR-0327).
+ * garam's `kind` and, where one applies, `reason`, `path`, `line`,
+ * `accounts` and `resource` beside them (ADR-0327).
  */
 export function problem(
   status: number,
@@ -18,6 +18,7 @@ export function problem(
     path?: string;
     // Unknown, so that a test can send what the contract does not allow.
     line?: unknown;
+    accounts?: unknown;
     resource?: string;
   },
 ) {

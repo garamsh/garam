@@ -510,9 +510,9 @@ export function RuleList({
                   {head("effect", "rules.col.effect", told ? "w-22.5" : "w-32")}
                   {told && (
                     <>
-                      {head("who", "rules.who", "w-[15%]")}
-                      {head("may", "rules.col.may", "w-[21%] max-lg:hidden")}
-                      {head("where", "rules.where", "w-[16%] max-xl:hidden")}
+                      {head("who", "rules.who", "w-[14.75%]")}
+                      {head("may", "rules.col.may", "w-[20.5%] max-lg:hidden")}
+                      {head("where", "rules.where", "w-[15.5%] max-xl:hidden")}
                     </>
                   )}
                   {head(

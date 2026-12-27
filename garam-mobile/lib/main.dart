@@ -10,6 +10,7 @@ import 'auth/device_key.dart';
 import 'auth/device_lock.dart';
 import 'auth/platform_identity.dart';
 import 'auth/token_vault.dart';
+import 'devices/phone_link.dart';
 import 'devices/remote_build.dart';
 import 'host/unlinked_host.dart';
 
@@ -24,8 +25,16 @@ void main() {
     forgetDevice: remoteBuilt ? forgetPhone : null,
   );
   unawaited(_open(account));
+  if (remoteBuilt) registerScannerLicences();
   runApp(
-    GaramApp(host: const UnlinkedHost(), lock: DeviceLock(), session: account),
+    GaramApp(
+      host: const UnlinkedHost(),
+      lock: DeviceLock(),
+      session: account,
+      link: remoteBuilt
+          ? PhoneLink(call: account.callApi, name: account.deviceName)
+          : null,
+    ),
   );
 }
 

@@ -14,6 +14,7 @@
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		A1F0C0DF2EC3CC0700C636F2 /* DeviceKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE2EC3CC0400C636F2 /* DeviceKey.swift */; };
 		B2E1C0DF2EC3CC0700C636F3 /* PhoneKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E1C0DE2EC3CC0400C636F3 /* PhoneKeys.swift */; };
+		B2E1C0E12EC3CC0700C636F3 /* QrScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E1C0E02EC3CC0400C636F3 /* QrScanner.swift */; };
 		A1F0C0E12EC3CC0700C636F2 /* AppleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0E02EC3CC0400C636F2 /* AppleSignIn.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
@@ -56,6 +57,7 @@
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		A1F0C0DE2EC3CC0400C636F2 /* DeviceKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceKey.swift; sourceTree = "<group>"; };
 		B2E1C0DE2EC3CC0400C636F3 /* PhoneKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneKeys.swift; sourceTree = "<group>"; };
+		B2E1C0E02EC3CC0400C636F3 /* QrScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrScanner.swift; sourceTree = "<group>"; };
 		A1F0C0E02EC3CC0400C636F2 /* AppleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignIn.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
@@ -135,6 +137,7 @@
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				A1F0C0DE2EC3CC0400C636F2 /* DeviceKey.swift */,
 				B2E1C0DE2EC3CC0400C636F3 /* PhoneKeys.swift */,
+				B2E1C0E02EC3CC0400C636F3 /* QrScanner.swift */,
 				A1F0C0E02EC3CC0400C636F2 /* AppleSignIn.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
@@ -301,6 +304,7 @@
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				A1F0C0DF2EC3CC0700C636F2 /* DeviceKey.swift in Sources */,
 				B2E1C0DF2EC3CC0700C636F3 /* PhoneKeys.swift in Sources */,
+				B2E1C0E12EC3CC0700C636F3 /* QrScanner.swift in Sources */,
 				A1F0C0E12EC3CC0700C636F2 /* AppleSignIn.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -1,16 +1,21 @@
+import { MonitorIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
+import { cn } from "../lib/class-names";
+import { orgColor, orgInitial } from "../lib/org-color";
 import { Button } from "../ui/button";
-import { ClosingSection } from "./closing";
 import { useEnv } from "./env";
 import {
   SettingsButton,
+  SettingsFailure,
   SettingsGroup,
   SettingsPage,
   SettingsRow,
+  SHOWN,
 } from "./frame";
-import { NameRow } from "./name-row";
+import { NameForm, useNameDraft } from "./name-row";
+import { PROFILE_BUTTON, ProfileBlock, ProfileLine } from "./profile-parts";
 
 export type ProfileAccount =
   | {
@@ -23,8 +28,8 @@ export type ProfileAccount =
       signedIn: true;
       name?: string;
       rename?: (name: string) => Promise<void>;
-      // The organizations the person is in, by name.
-      organizations?: readonly string[];
+      // The organizations the person is in.
+      organizations?: readonly { id: string; name: string }[];
       signOut: () => void;
       // Ends this device's session and empties its keychain.
       disconnect?: () => void;
@@ -36,20 +41,21 @@ export type ProfileAccount =
 // Who is signed in, and the way out of it or in.
 export function ProfileSettings({
   account,
+  ways,
   devices,
   closing,
 }: {
   // Absent until the app knows.
   account?: ProfileAccount;
-  // The devices signed in, where the app lists them.
+  // How the person signs in, where the app shows it.
+  ways?: ReactNode;
+  // The devices signed in, where the app lists them. Without it the
+  // screen offers to sign this one out.
   devices?: ReactNode;
-  // Deleting the account, which stands last.
+  // Deleting the account, where the app does that on this screen.
   closing?: ReactNode;
 }) {
   const { t } = useEnv();
-  // Disconnecting waits for the person to say yes.
-  const [asking, setAsking] = useState(false);
-  const [unopened, setUnopened] = useState<string>();
   const title = t("prefs.profile");
   if (!account) {
     return (
@@ -76,86 +82,181 @@ export function ProfileSettings({
       </SettingsPage>
     );
   }
-  const { disconnect, deleteAccount, organizations } = account;
+  const { organizations, deleteAccount } = account;
   return (
-    <SettingsPage title={title}>
-      <SettingsGroup>
-        <NameRow
-          id="name"
-          label={t("prefs.name")}
-          name={account.name}
-          rename={account.rename}
-        />
+    <SettingsPage title={title} wide>
+      {/* The blocks are ruled apart, not spaced apart. */}
+      <div>
+        <Identity account={account} />
+        {ways}
+        {devices ?? <ThisDevice account={account} />}
         {organizations?.length ? (
-          <SettingsRow
-            id="organizations"
-            title={t("prefs.organizations")}
-            detail={organizations.join(", ")}
-            wrap
-          />
+          <ProfileBlock id="organizations" title={t("prefs.organizations")}>
+            {organizations.map((org) => (
+              <ProfileLine
+                key={org.id}
+                mark={
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid size-6 place-items-center rounded-md text-caption font-semibold",
+                      orgColor(org.id),
+                    )}
+                  >
+                    {orgInitial(org.name)}
+                  </span>
+                }
+                name={org.name}
+              />
+            ))}
+          </ProfileBlock>
         ) : null}
-      </SettingsGroup>
-      {devices}
-      <SettingsGroup>
-        <SettingsRow id="sign-out" title={t("prefs.session")}>
-          <SettingsButton onClick={account.signOut}>
-            {t("prefs.signOut")}
-          </SettingsButton>
-        </SettingsRow>
-        {disconnect && (
-          <SettingsRow
-            id="disconnect"
-            title={t("prefs.device")}
-            detail={asking ? t("prefs.disconnectAsk") : undefined}
-            wrap
-          >
-            {asking ? (
-              <div className="flex gap-2">
-                <Button variant="ghost" onClick={() => setAsking(false)}>
-                  {t("prefs.cancel")}
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={() => {
-                    setAsking(false);
-                    disconnect();
-                  }}
-                  aria-label={t("prefs.disconnect")}
-                >
-                  {t("prefs.disconnectShort")}
-                </Button>
-              </div>
-            ) : (
-              <SettingsButton
+        {closing}
+        {deleteAccount && <DeleteLink open={deleteAccount} />}
+      </div>
+    </SettingsPage>
+  );
+}
+
+type SignedIn = Extract<ProfileAccount, { signedIn: true }>;
+
+// The person's mark, name and organizations.
+function Identity({ account }: { account: SignedIn }) {
+  const { t } = useEnv();
+  const { name, rename, organizations } = account;
+  const { draft, setDraft, saving, failure, save, close } = useNameDraft(
+    name,
+    rename,
+  );
+  return (
+    <div
+      data-setting="name"
+      tabIndex={-1}
+      className={cn(
+        "flex flex-wrap items-center gap-x-5.5 gap-y-3 pb-7",
+        SHOWN,
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "grid size-22 shrink-0 place-items-center rounded-full text-2xl font-semibold",
+          orgColor(name ?? ""),
+        )}
+      >
+        {orgInitial(name ?? "")}
+      </span>
+      <div className="min-w-0 flex-1 basis-48">
+        {draft !== undefined ? (
+          <NameForm
+            label={t("prefs.name")}
+            draft={draft}
+            setDraft={setDraft}
+            saving={saving}
+            save={save}
+            close={close}
+          />
+        ) : (
+          <h2 className="text-xl font-[650] break-words">
+            {name ?? t("prefs.nameUnreadable")}
+          </h2>
+        )}
+        {organizations?.length ? (
+          <p className="text-sm text-muted-foreground">
+            {organizations.map((org) => org.name).join(", ")}
+          </p>
+        ) : null}
+        {failure && <SettingsFailure>{failure}</SettingsFailure>}
+      </div>
+      {draft === undefined && rename && name !== undefined && (
+        <SettingsButton
+          className={PROFILE_BUTTON}
+          onClick={() => setDraft(name)}
+        >
+          {t("prefs.rename")}
+        </SettingsButton>
+      )}
+    </div>
+  );
+}
+
+// This device alone, where the app lists no others.
+function ThisDevice({ account }: { account: SignedIn }) {
+  const { t } = useEnv();
+  // Disconnecting waits for the person to say yes.
+  const [asking, setAsking] = useState(false);
+  const { signOut, disconnect } = account;
+  return (
+    <ProfileBlock title={t("prefs.devices")}>
+      <ProfileLine
+        id="sign-out"
+        mark={<MonitorIcon />}
+        name={t("prefs.device")}
+      >
+        <SettingsButton className={PROFILE_BUTTON} onClick={signOut}>
+          {t("prefs.signOut")}
+        </SettingsButton>
+      </ProfileLine>
+      {disconnect && (
+        <ProfileLine
+          id="disconnect"
+          name={t("prefs.disconnect")}
+          detail={asking ? t("prefs.disconnectAsk") : undefined}
+        >
+          {asking ? (
+            <>
+              <Button variant="ghost" onClick={() => setAsking(false)}>
+                {t("prefs.cancel")}
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  setAsking(false);
+                  disconnect();
+                }}
                 aria-label={t("prefs.disconnect")}
-                onClick={() => setAsking(true)}
               >
                 {t("prefs.disconnectShort")}
-              </SettingsButton>
-            )}
-          </SettingsRow>
-        )}
-      </SettingsGroup>
-      {deleteAccount && (
-        <ClosingSection
-          id="delete-account"
-          title={t("prefs.deleteAccount")}
-          name={account.name || t("prefs.deleteAccount")}
-          detail={t("prefs.deleteAccountDetail")}
-          action={t("prefs.deleteAccountShort")}
-          actionLabel={t("prefs.deleteAccount")}
-          failure={unopened}
-          act={() => {
-            setUnopened(undefined);
-            deleteAccount().catch((error: unknown) =>
-              setUnopened(
-                error instanceof Error ? error.message : String(error),
-              ),
-            );
-          }}
-        />
+              </Button>
+            </>
+          ) : (
+            <SettingsButton
+              className={PROFILE_BUTTON}
+              aria-label={t("prefs.disconnect")}
+              onClick={() => setAsking(true)}
+            >
+              {t("prefs.disconnectShort")}
+            </SettingsButton>
+          )}
+        </ProfileLine>
       )}
-      {closing}
-    </SettingsPage>
+    </ProfileBlock>
+  );
+}
+
+// The way to where the account is deleted, which stands last.
+function DeleteLink({ open }: { open: () => Promise<void> }) {
+  const { t } = useEnv();
+  const [failure, setFailure] = useState<string>();
+  return (
+    <div
+      data-setting="delete-account"
+      tabIndex={-1}
+      className={cn("flex flex-col items-end gap-2 border-t py-5", SHOWN)}
+    >
+      <button
+        type="button"
+        className="text-sm text-danger underline underline-offset-4"
+        onClick={() => {
+          setFailure(undefined);
+          open().catch((error: unknown) =>
+            setFailure(error instanceof Error ? error.message : String(error)),
+          );
+        }}
+      >
+        {t("prefs.deleteAccount")}
+      </button>
+      {failure && <SettingsFailure>{failure}</SettingsFailure>}
+    </div>
   );
 }

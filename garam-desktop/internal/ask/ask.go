@@ -80,7 +80,8 @@ type Writes struct {
 	// Request is the grant request answered with RequestState.
 	Request      string
 	RequestState message.RequestState
-	// Release and Refuse are held messages.
+	// Release and Refuse are held messages. One that is released away
+	// from this PC bears message.MarkAway.
 	Release, Refuse string
 	// Unsent is set on the card as Row.Unsent is.
 	Unsent bool

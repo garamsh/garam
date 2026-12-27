@@ -65,7 +65,7 @@ export function Profile({
                             );
                           })
                       : undefined,
-                  organizations: person?.orgs?.map((org) => org.name),
+                  organizations: person?.orgs ?? undefined,
                   signOut,
                   disconnect,
                   deleteAccount,

@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -25,6 +26,17 @@ type waitingCards []cardask.Card
 
 func (c waitingCards) OpenCards(context.Context) ([]cardask.Card, error)     { return c, nil }
 func (c waitingCards) Cards(context.Context, string) ([]cardask.Card, error) { return c, nil }
+
+// answers is a card whose answer from another device ends in err.
+type answers struct {
+	waitingCards
+	err error
+}
+
+func (a answers) AnswerAway(context.Context, string, string, card.Answer, string, cardask.Away) (cardask.Card, error) {
+	return cardask.Card{}, a.err
+}
+
 func (waitingCards) AnswerAway(context.Context, string, string, card.Answer, string, cardask.Away) (cardask.Card, error) {
 	return cardask.Card{}, cardask.ErrUnknown
 }
@@ -51,9 +63,34 @@ type allHeld []message.Message
 
 func (h allHeld) Held(context.Context) ([]message.Message, error) { return h, nil }
 
+// heldBeside are the held tasks and comments, with who began the
+// conversation that a reply goes to.
+type heldBeside struct {
+	tasks    []bottool.HeldTask
+	comments []bottool.HeldComment
+	first    document.Comment
+	err      error
+}
+
+func (h heldBeside) List(context.Context) ([]bottool.HeldTask, error)        { return h.tasks, nil }
+func (h heldBeside) Comments(context.Context) ([]bottool.HeldComment, error) { return h.comments, nil }
+func (h heldBeside) Thread(context.Context, bottool.HeldComment) (document.Comment, string, error) {
+	return h.first, "", h.err
+}
+
 type personalTasks struct {
 	all []document.Task
 	err error
+	// bots are those of each page that can be read.
+	bots map[string]document.PageBots
+}
+
+func (p personalTasks) Bots(_ context.Context, page string) (document.PageBots, error) {
+	bots, ok := p.bots[page]
+	if !ok {
+		return document.PageBots{}, document.ErrUnknownNode
+	}
+	return bots, nil
 }
 
 func (p personalTasks) Tasks(context.Context, string) (document.TaskList, error) {
@@ -117,30 +154,33 @@ func TestRemoteHub_ListsACardOnceAndWhereTheInboxDoes(t *testing.T) {
 		Key: "card:send", Kind: string(card.KindSend), Bot: "mira", Also: []string{"noah"}, InChat: true,
 		Title: "July", Text: "the report",
 		Buttons: []format.Button{{Const: "allow_once", Title: "Allow"}},
-		Facts:   []format.Fact{{Name: card.FactName, Value: "noah"}},
+		Facts:   []format.Fact{{Name: card.FactName, Value: "noah"}}, Made: []remote.Made{{Bot: "mira"}},
 	}, all["card:send"])
 }
 
 func TestRemoteHub_TellsWhomWhatWaitsIsTo(t *testing.T) {
 	h := newRemoteHub(t)
+	tasks := []bottool.HeldTask{
+		{ID: "T", Bot: "mira", To: "noah", State: bottool.TaskHeld},
+		{ID: "done", Bot: "mira", To: "noah"},
+	}
+	comments := []bottool.HeldComment{
+		{ID: "C", Bot: "mira", Page: "P", Mentions: []string{"noah", "nobody"}, State: bottool.TaskHeld},
+		{ID: "done", Bot: "mira", Page: "P"},
+	}
 	h.WithWaiting(app.Waits{
 		Cards: waitingCards{},
 		Inbox: waitingInbox{
 			messages: []message.Message{{ID: "M", Sender: "mira", Recipient: "noah", Body: "hi"}},
-			tasks: []bottool.HeldTask{
-				{ID: "T", Bot: "mira", To: "noah", State: bottool.TaskHeld},
-				{ID: "done", Bot: "mira", To: "noah"},
-			},
-			comments: []bottool.HeldComment{
-				{ID: "C", Bot: "mira", Mentions: []string{"noah", "nobody"}, State: bottool.TaskHeld},
-				{ID: "done", Bot: "mira"},
-			},
+			tasks:    tasks, comments: comments,
 			grants: []message.Request{{ID: "G", Principal: "mira", Resource: "noah", State: message.RequestOpen}},
 			asks: []message.Ask{
 				{ID: "A", Bot: "mira", Question: "which?", Offer: &message.Offer{Bot: "noah"}, State: message.AskOpen},
 			},
 		},
 		Messages: allHeld{},
+		Held:     heldBeside{tasks: tasks, comments: comments},
+		Tasks:    personalTasks{bots: map[string]document.PageBots{"P": {}}},
 	})
 
 	all := byKey(t, h)
@@ -154,27 +194,119 @@ func TestRemoteHub_TellsWhomWhatWaitsIsTo(t *testing.T) {
 	assert.Empty(t, all["held-comment:C"].Facts, "one without a name here is not named in part")
 }
 
+// A held task shows the page that it moves, and a held reply who began
+// the conversation, so each tells of whoever wrote those. Where that is
+// not known, it waits on this PC alone.
+func TestRemoteHub_TellsWhoseWordsAHeldSendShows(t *testing.T) {
+	at := time.UnixMilli(1000)
+	task := bottool.HeldTask{ID: "R", Bot: "mira", To: "noah", Page: "P", State: bottool.TaskHeld, HeldAt: time.UnixMilli(3000)}
+	under := task
+	under.Page, under.Parent = "", "P"
+	reply := bottool.HeldComment{ID: "R", Bot: "mira", Page: "P", Thread: "C1", State: bottool.TaskHeld, HeldAt: time.UnixMilli(3000)}
+	withState := func(state bottool.TaskState) bottool.HeldTask { one := task; one.State = state; return one }
+	shared, sharedReply := task, reply
+	shared.Organization, sharedReply.Organization = true, true
+	page := map[string]document.PageBots{"P": {Named: []string{"loa"}, Writes: []document.PageWrite{{By: "hana", At: at}}}}
+	empty := map[string]document.PageBots{"P": {}}
+	hana := document.Comment{Author: "hana", At: at}
+	for name, tc := range map[string]struct {
+		held  heldBeside
+		pages map[string]document.PageBots
+		also  []string
+	}{
+		"a page it moves":              {heldBeside{tasks: []bottool.HeldTask{task}}, page, []string{"noah", "loa", "hana"}},
+		"a page it goes under":         {heldBeside{tasks: []bottool.HeldTask{under}}, page, []string{"noah", "loa", "hana"}},
+		"a page that cannot be read":   {heldBeside{tasks: []bottool.HeldTask{task}}, nil, nil},
+		"a task being sent":            {heldBeside{tasks: []bottool.HeldTask{withState(bottool.TaskRunning)}}, page, nil},
+		"a task that may have gone":    {heldBeside{tasks: []bottool.HeldTask{withState(bottool.TaskUnknown)}}, page, nil},
+		"an organization's task":       {heldBeside{tasks: []bottool.HeldTask{shared}}, page, nil},
+		"nothing is held any more":     {heldBeside{}, page, nil},
+		"the page of a reply":          {heldBeside{comments: []bottool.HeldComment{reply}, first: document.Comment{Author: participant.OwnerID}}, page, []string{"loa", "hana"}},
+		"who began a reply's thread":   {heldBeside{comments: []bottool.HeldComment{reply}, first: hana}, empty, []string{"hana"}},
+		"a thread that cannot be read": {heldBeside{comments: []bottool.HeldComment{reply}, first: hana, err: bottool.ErrNotHeld}, empty, nil},
+		"a reply's page is not read":   {heldBeside{comments: []bottool.HeldComment{reply}, first: hana}, nil, nil},
+		"an organization's reply":      {heldBeside{comments: []bottool.HeldComment{sharedReply}, first: hana}, page, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ref, listed := cardask.RefHeldTask, "held-task:R"
+			if len(tc.held.comments) > 0 {
+				ref, listed = cardask.RefHeldComment, "held-comment:R"
+			}
+			h := newRemoteHub(t)
+			h.WithWaiting(app.Waits{
+				Cards: waitingCards{asked("send", "mira", card.KindSend, ref, false)},
+				Inbox: waitingInbox{tasks: tc.held.tasks, comments: tc.held.comments}, Messages: allHeld{},
+				Held: tc.held, Tasks: personalTasks{bots: tc.pages},
+			})
+
+			all := byKey(t, h)
+
+			if tc.also == nil {
+				assert.Empty(t, all)
+				return
+			}
+			require.Len(t, all, 2)
+			for key, own := range map[string]time.Time{"card:send": {}, listed: time.UnixMilli(3000)} {
+				assert.ElementsMatch(t, tc.also, all[key].Also, key)
+				assert.Equal(t, []remote.Made{{Bot: "mira", At: own}, {Bot: "hana", At: at}}, all[key].Made, key)
+			}
+		})
+	}
+}
+
+// A device is told that a send went wherever it did, and the person is
+// too, also where the answer to its card was not kept.
+func TestRemoteHub_SaysWhatCameOfASend(t *testing.T) {
+	broken := errors.New("no room")
+	for name, tc := range map[string]struct{ err, want error }{
+		"went":                        {nil, nil},
+		"went, and is not kept":       {&cardask.Ended{Sent: true, Err: broken}, nil},
+		"did not go":                  {&cardask.Ended{Err: broken}, remote.ErrCardChanged},
+		"a task that may have gone":   {bottool.ErrHeldUnsure, remote.ErrMayHaveGone},
+		"a comment that may have too": {bottool.ErrCommentUnsure, remote.ErrMayHaveGone},
+		"something else":              {broken, broken},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newRemoteHub(t)
+			h.WithWaiting(app.Waits{Cards: answers{waitingCards{asked("send", "mira", card.KindSend, cardask.RefHeldTask, false)}, tc.err}})
+			err := h.Answer(t.Context(), remote.Press{Card: "card:send", Bot: "mira", Action: "accept", Pick: card.AllowOnce})
+			assert.ErrorIs(t, err, tc.want)
+		})
+	}
+}
+
 func TestRemoteHub_TellsAPersonalTaskUnderTheBotThatHadAHandInIt(t *testing.T) {
 	h := newRemoteHub(t)
 	mira := document.TaskPerson{ID: "mira", Bot: true}
 	owner := document.TaskPerson{ID: participant.OwnerID}
 	task := func(id string, stage cowork.Stage, last, requested document.TaskPerson) document.Task {
-		return document.Task{Page: id, Stage: stage, RequestedBy: requested, Last: document.TaskMove{By: last, At: time.Now()}}
+		return document.Task{Page: id, Stage: stage, RequestedBy: requested, Last: document.TaskMove{By: last, At: time.UnixMilli(2000)}}
 	}
 	waits := app.Waits{
 		Cards: waitingCards{}, Inbox: waitingInbox{}, Messages: allHeld{},
 		Tasks: personalTasks{all: []document.Task{
 			task("moved", cowork.StageYours, mira, owner),
 			task("asked", cowork.StageYours, owner, mira),
+			task("both", cowork.StageYours, mira, mira),
 			task("none", cowork.StageYours, owner, owner),
 			task("other", cowork.Stage("elsewhere"), mira, mira),
+			task("unread", cowork.StageYours, mira, mira),
+		}, bots: map[string]document.PageBots{
+			"moved": {}, "none": {}, "other": {},
+			"asked": {Writes: []document.PageWrite{{By: "mira", At: time.UnixMilli(1000)}}},
+			"both":  {Named: []string{"noah"}, Writes: []document.PageWrite{{By: "mira", At: time.UnixMilli(1000)}}},
 		}},
 	}
 	h.WithWaiting(waits)
 
 	all := byKey(t, h)
 
-	require.Len(t, all, 2)
+	require.Len(t, all, 3)
+	created, moved := remote.Made{Bot: "mira", At: time.UnixMilli(1000)}, remote.Made{Bot: "mira", At: time.UnixMilli(2000)}
+	assert.Equal(t, []remote.Made{moved}, all["task:moved"].Made)
+	assert.Equal(t, []remote.Made{created}, all["task:asked"].Made)
+	assert.Equal(t, []remote.Made{created, moved}, all["task:both"].Made, "the title and the note")
+	assert.Contains(t, all["task:both"].Also, "noah")
 	assert.Equal(t, "mira", all["task:moved"].Bot)
 	assert.Equal(t, "mira", all["task:asked"].Bot)
 

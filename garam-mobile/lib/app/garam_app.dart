@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../auth/lock_gate.dart';
 import '../auth/lock_port.dart';
-import '../auth/session_port.dart';
 import '../auth/session_gate.dart';
+import '../deletion/deletion_port.dart';
 import '../design/theme.dart';
 import '../devices/link_port.dart';
 import '../host/host_port.dart';
@@ -25,7 +25,7 @@ class GaramApp extends StatelessWidget {
 
   final HostPort host;
   final LockPort lock;
-  final SessionPort session;
+  final DeletionPort session;
 
   /// Null where this build cannot link a phone to a PC, which is every
   /// release until linking is released.
@@ -52,6 +52,7 @@ class GaramApp extends StatelessWidget {
         LockGate(lock: lock, now: now, child: navigator!),
     home: SessionGate(
       session: session,
+      now: now,
       child: TabShell(
         host: host,
         lock: lock,

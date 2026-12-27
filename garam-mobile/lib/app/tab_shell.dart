@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../auth/lock_port.dart';
-import '../auth/session_port.dart';
+import '../deletion/deletion_port.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
 import '../cowork/cowork_screen.dart';
@@ -36,7 +36,7 @@ class TabShell extends StatefulWidget {
 
   final HostPort host;
   final LockPort lock;
-  final SessionPort session;
+  final DeletionPort session;
   final LinkPort? link;
   final AppTab startTab;
   final DateTime Function() now;

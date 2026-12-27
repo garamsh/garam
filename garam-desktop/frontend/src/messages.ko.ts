@@ -117,6 +117,7 @@ export const ko: Record<Word, string> = {
   "aiAccounts.turnOn": "켜기",
   "aiAccounts.fiveHour": "5시간",
   "aiAccounts.week": "주간",
+  "aiAccounts.month": "월간",
   "aiAccounts.resets": "{time} 풀림",
   "aiAccounts.asOf": "{time} 기준",
   "aiAccounts.limited": "한도에 닿음",

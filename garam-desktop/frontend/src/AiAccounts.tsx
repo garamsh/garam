@@ -53,6 +53,7 @@ const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
 const WINDOWS: Record<UsageLimit["window"], Word> = {
   fiveHour: "aiAccounts.fiveHour",
   week: "aiAccounts.week",
+  month: "aiAccounts.month",
 };
 
 interface LoginRead {

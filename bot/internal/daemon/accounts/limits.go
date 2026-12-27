@@ -128,7 +128,11 @@ func Classify(harness, text string, now time.Time) Verdict {
 	}
 	switch {
 	case m.limit.MatchString(text):
-		longest := now.Add(LongestWindow)
+		longest := now.Add(UnnamedWindow)
+		if harness == "codex" {
+			// Its words name the reset and not the window, which may be a month.
+			longest = now.Add(WindowLength(WindowMonth))
+		}
 		if fiveHourLimit.MatchString(m.limit.FindString(text)) {
 			longest = now.Add(WindowLength(WindowFiveHour))
 		}
@@ -228,7 +232,7 @@ func onDay(now time.Time, month, day, year string, hour, minute int) time.Time {
 	}
 	for _, y := range years {
 		at := time.Date(y, first.Month(), first.Day(), hour, minute, 0, 0, now.Location())
-		if at.After(now) && !at.After(now.Add(LongestWindow+24*time.Hour)) {
+		if at.After(now) && !at.After(now.Add(UnnamedWindow+24*time.Hour)) {
 			return at
 		}
 	}

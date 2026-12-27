@@ -11,13 +11,18 @@ import { RemoteScreenService } from "../../bindings/github.com/garamsh/garam/gar
 import type * as app from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 
 const approval = (a: app.RemoteApproval): RemoteApproval => ({
+  id: a.ID,
   side: a.Side as RemoteApproval["side"],
   way: a.Way as RemoteApproval["way"],
   step: a.Step as RemoteApproval["step"],
   qr: a.QR ?? [],
   number: a.Number,
   other: a.Other
-    ? { name: a.Other.Name, kind: a.Other.Kind as RemoteKind }
+    ? {
+        name: a.Other.Name,
+        kind: a.Other.Kind as RemoteKind,
+        role: a.Other.Role as NonNullable<RemoteApproval["other"]>["role"],
+      }
     : undefined,
   reason: a.Reason,
   ends: a.Ends,
@@ -36,6 +41,9 @@ const status = (s: app.RemoteStatus): RemoteStatus => ({
     self: d.Self,
     added: d.Added,
     by: d.By,
+    fresh: d.New,
+    left: d.Left,
+    released: d.Released,
   })),
   problem: s.Problem,
   clockWrong: s.ClockWrong,
@@ -67,9 +75,9 @@ export const remoteCore: RemotePort & { built(): Promise<boolean> } = {
     const found = await RemoteScreenService.Approval();
     return found ? approval(found) : undefined;
   },
-  typeNumber: async (number) =>
-    approval(await RemoteScreenService.TypeNumber(number)),
-  confirm: async () => approval(await RemoteScreenService.Confirm()),
+  typeNumber: async (id, number) =>
+    approval(await RemoteScreenService.TypeNumber(id, number)),
+  confirm: async (id) => approval(await RemoteScreenService.Confirm(id)),
   cancel: async () => {
     await RemoteScreenService.Cancel();
   },

@@ -18,7 +18,6 @@ import {
   SettingsPage,
   SettingsRow,
   SettingsSwitch,
-  SettingsTile,
 } from "./frame";
 import {
   DeviceMark,
@@ -39,6 +38,7 @@ import type {
   RemotePort,
   RemoteStatus,
 } from "./remote-port";
+import type { RemoteWord } from "./remote-words";
 
 // How often what the app holds is read again.
 const STATUS_EVERY = 2000;
@@ -111,25 +111,22 @@ export function RemoteDevices({
     return () => clearInterval(poll);
   }, [read]);
 
-  // Having looked at the list is what tells the app it was seen.
-  const listed = status?.listed;
-  const count = status?.devices.length;
-  useEffect(() => {
-    if (listed) void port.seen().catch(() => {});
-  }, [port, listed, count]);
-
   const open = (next: Flow | undefined) => {
     setFailure(undefined);
     setFlow(next);
   };
+  // How often the person took something back: what a call of theirs
+  // failed with since is of no interest.
+  const takenBack = useRef(0);
   // Runs one call of the person's, showing what it failed with.
   const act = async (call: () => Promise<void>) => {
+    const at = takenBack.current;
     setPending(true);
     setFailure(undefined);
     try {
       await call();
     } catch (error) {
-      setFailure(words.current(error));
+      if (at === takenBack.current) setFailure(words.current(error));
     } finally {
       setPending(false);
       await read();
@@ -144,6 +141,8 @@ export function RemoteDevices({
   const take = useCallback((next: RemoteApproval | undefined) => {
     setFlow((shown) => {
       if (shown?.at !== "add" && shown?.at !== "join") return shown;
+      // A late answer of an approval that is shown no more.
+      if (next && next.id !== shown.approval.id) return shown;
       if (!next || next.step === "done") return undefined;
       return { ...shown, approval: next };
     });
@@ -157,9 +156,26 @@ export function RemoteDevices({
     return () => clearInterval(poll);
   }, [port, under, take]);
 
+  // Leaving the screen ends an approval under way, so that none goes on
+  // unwatched.
+  const alive = useRef(true);
+  const approving = useRef(false);
+  useEffect(() => {
+    approving.current =
+      flow?.at === "add" || flow?.at === "join" || flow?.at === "wait";
+  }, [flow]);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      if (approving.current) void port.cancel().catch(() => {});
+    };
+  }, [port]);
+
   const add = (kind: RemoteKind) =>
     act(async () => {
       const begun = await port.add(kind);
+      if (!alive.current) return port.cancel();
       open({ at: "add", kind, approval: begun });
     });
 
@@ -194,12 +210,17 @@ export function RemoteDevices({
     };
   }, [port, waiting]);
 
-  const cancel = () => {
-    open(undefined);
-    void port
-      .cancel()
-      .catch(() => {})
-      .then(read);
+  // Takes back what is under way and shows next. Where it is too late for
+  // that the dialog stays, says so, and then shows what came of it.
+  const cancel = (next?: Flow) => {
+    void port.cancel().then(
+      () => {
+        takenBack.current += 1;
+        open(next);
+        return read();
+      },
+      (error: unknown) => setFailure(words.current(error)),
+    );
   };
 
   const turn = (on: boolean) =>
@@ -213,20 +234,20 @@ export function RemoteDevices({
       await port.turnOn();
     });
 
-  const confirm = () =>
+  const confirm = (id: string) =>
     act(async () => {
       try {
-        take(await port.confirm());
+        take(await port.confirm(id));
       } catch (error) {
         take(await port.approval());
         throw error;
       }
     });
 
-  const type = (number: string) =>
+  const type = (id: string, number: string) =>
     act(async () => {
       try {
-        take(await port.typeNumber(number));
+        take(await port.typeNumber(id, number));
       } catch (error) {
         const ended = await port.approval();
         take(ended);
@@ -253,17 +274,22 @@ export function RemoteDevices({
           self: true,
           added: 0,
           by: "",
+          fresh: false,
+          left: false,
+          released: false,
         },
       ];
   const detail = (device: RemoteDevice) => {
     if (device.self) return t("remote.thisPC");
+    if (device.left) return t("remote.signedOut");
+    if (device.released) return t("remote.released");
     const date = formatDate(device.added);
     const added = device.by
-      ? t("remote.addedBy", { date, by: device.by })
+      ? t("remote.addedBy", { date, by: isolated(device.by) })
       : t("remote.added", { date });
-    return device.kind === "browser"
-      ? t("remote.kindBrowser", { added })
-      : added;
+    const of =
+      device.kind === "browser" ? t("remote.kindBrowser", { added }) : added;
+    return device.fresh ? `${t("remote.fresh")} · ${of}` : of;
   };
   const adds = [
     { kind: "phone", word: "remote.addPhone", way: "remote.showQR" },
@@ -273,130 +299,138 @@ export function RemoteDevices({
 
   return (
     <SettingsPage title={title}>
-      {status.stopped !== "" && (
-        <SettingsGroup>
-          <SettingsRow title={t("remote.stopped")} wrap>
-            <SettingsButton
-              disabled={pending}
-              onClick={() => void act(() => port.goOn())}
-            >
-              {t("remote.goOn")}
-            </SettingsButton>
-          </SettingsRow>
-        </SettingsGroup>
-      )}
-      {unread && <SettingsFailure>{unread}</SettingsFailure>}
-      {status.problem !== "" && (
-        <SettingsFailure>{problem(status.problem)}</SettingsFailure>
-      )}
-      {status.clockWrong && (
-        <SettingsFailure>{t("remote.clockWrong")}</SettingsFailure>
-      )}
-      {!flow && failure && <SettingsFailure>{failure}</SettingsFailure>}
-      <SettingsGroup>
-        <SettingsRow
-          title={t("remote.use")}
-          wrap
-          detail={
-            <>
-              {t("remote.useDetail")}
-              <span className="mt-1 block">{t("remote.useNames")}</span>
-            </>
-          }
-        >
-          <SettingsSwitch
-            label={t("remote.use")}
-            checked={status.on}
-            disabled={pending}
-            onChange={(on) => void turn(on)}
-          />
-        </SettingsRow>
-        <SettingsRow
-          title={t("remote.web")}
-          detail={t("remote.webDetail")}
-          wrap
-        >
-          <SettingsSwitch
-            label={t("remote.web")}
-            checked={status.web}
-            disabled={pending || !status.listed}
-            onChange={(on) => void act(() => port.serveWeb(on))}
-          />
-        </SettingsRow>
-      </SettingsGroup>
-      <SettingsList label={title}>
-        {devices.map((device) => (
-          <li key={device.id}>
-            <SettingsRow
-              leading={
-                <SettingsTile>
-                  <DeviceMark kind={device.kind} />
-                </SettingsTile>
-              }
-              title={device.name}
-              detail={detail(device)}
-            >
-              {!device.self && (
-                <SettingsButton
-                  aria-label={`${t("remote.remove")}: ${device.name}`}
-                  disabled={pending}
-                  onClick={() => open({ at: "remove", device })}
-                >
-                  {t("remote.remove")}
-                </SettingsButton>
-              )}
+      <div className="flex flex-col gap-5">
+        {status.stopped !== "" && (
+          <SettingsGroup>
+            <SettingsRow title={t("remote.stopped")} wrap>
+              <SettingsButton
+                disabled={pending}
+                onClick={() => void act(() => port.goOn())}
+              >
+                {t("remote.goOn")}
+              </SettingsButton>
             </SettingsRow>
-          </li>
-        ))}
-      </SettingsList>
-      <SettingsGroup>
-        {adds.map(({ kind, word, way }) => (
+          </SettingsGroup>
+        )}
+        {unread && <SettingsFailure>{unread}</SettingsFailure>}
+        {status.problem !== "" && (
+          <SettingsFailure>{problem(status.problem)}</SettingsFailure>
+        )}
+        {status.clockWrong && (
+          <SettingsFailure>{t("remote.clockWrong")}</SettingsFailure>
+        )}
+        {!flow && failure && <SettingsFailure>{failure}</SettingsFailure>}
+        <SettingsGroup>
           <SettingsRow
-            key={kind}
-            title={t(word)}
+            title={t("remote.use")}
             wrap
             detail={
-              kind === "browser" && !status.web
-                ? t("remote.addBrowserNeedsWeb")
-                : undefined
+              <>
+                {t("remote.useDetail")}
+                <span className="mt-1 block">{t("remote.useNames")}</span>
+              </>
             }
           >
-            <SettingsButton
-              aria-label={`${t(word)}: ${t(way)}`}
-              disabled={pending || !status.listed}
-              onClick={() => void add(kind)}
-            >
-              {t(way)}
-            </SettingsButton>
+            <SettingsSwitch
+              label={t("remote.use")}
+              checked={status.on}
+              disabled={pending}
+              onChange={(on) => void turn(on)}
+            />
           </SettingsRow>
-        ))}
-      </SettingsGroup>
-      {status.listed && (
-        <SettingsGroup>
           <SettingsRow
-            title={t("remote.newList")}
-            detail={t("remote.newListDetail")}
+            title={t("remote.web")}
+            detail={t("remote.webDetail")}
             wrap
           >
-            <SettingsButton
-              aria-label={t("remote.newList")}
-              disabled={pending}
-              onClick={() => open({ at: "newList" })}
-            >
-              {t("remote.connect")}
-            </SettingsButton>
+            <SettingsSwitch
+              label={t("remote.web")}
+              checked={status.web}
+              disabled={pending || !status.listed}
+              onChange={(on) => void act(() => port.serveWeb(on))}
+            />
           </SettingsRow>
         </SettingsGroup>
-      )}
+        <SettingsList label={title}>
+          {devices.map((device) => (
+            <li key={device.id}>
+              <SettingsRow
+                leading={<RowMark kind={device.kind} />}
+                title={isolated(device.name)}
+                detail={detail(device)}
+              >
+                {device.fresh && !device.self && (
+                  <SettingsButton
+                    aria-label={`${t("remote.seen")}: ${device.name}`}
+                    disabled={pending}
+                    onClick={() => void act(() => port.seen())}
+                  >
+                    {t("remote.seen")}
+                  </SettingsButton>
+                )}
+                {!device.self && (
+                  <SettingsButton
+                    aria-label={`${t("remote.remove")}: ${device.name}`}
+                    disabled={pending}
+                    onClick={() => open({ at: "remove", device })}
+                  >
+                    {t("remote.remove")}
+                  </SettingsButton>
+                )}
+              </SettingsRow>
+            </li>
+          ))}
+        </SettingsList>
+        <SettingsGroup>
+          {adds.map(({ kind, word, way }) => (
+            <SettingsRow
+              key={kind}
+              leading={<RowMark kind={kind} />}
+              title={t(word)}
+              wrap
+              detail={
+                kind === "browser" && !status.web
+                  ? t("remote.addBrowserNeedsWeb")
+                  : undefined
+              }
+            >
+              <SettingsButton
+                aria-label={`${t(word)}: ${t(way)}`}
+                disabled={pending || !status.listed}
+                onClick={() => void add(kind)}
+              >
+                {t(way)}
+              </SettingsButton>
+            </SettingsRow>
+          ))}
+        </SettingsGroup>
+        {status.listed && (
+          <SettingsGroup>
+            <SettingsRow
+              title={t("remote.newList")}
+              detail={t("remote.newListDetail")}
+              wrap
+            >
+              <SettingsButton
+                aria-label={t("remote.newList")}
+                disabled={pending}
+                onClick={() => open({ at: "newList" })}
+              >
+                {t("remote.connect")}
+              </SettingsButton>
+            </SettingsRow>
+          </SettingsGroup>
+        )}
+      </div>
 
       {flow?.at === "remove" && (
         <RemoteDialog
-          title={t("remote.removeTitle", { name: flow.device.name })}
-          onClose={() => open(undefined)}
+          title={named(t, "remote.removeTitle", flow.device.name)}
+          onClose={() => cancel()}
           failure={failure}
           actions={
             <>
-              <DialogAction onClick={() => open(undefined)}>
+              <DialogAction onClick={() => cancel()}>
                 {t("remote.cancel")}
               </DialogAction>
               <DialogAction
@@ -450,11 +484,11 @@ export function RemoteDevices({
         <RemoteDialog
           whole={link}
           title={t(flow.by === "pc" ? "remote.waitOld" : "remote.waitPhone")}
-          onClose={cancel}
+          onClose={() => cancel()}
           failure={failure}
           actions={
             <>
-              <DialogAction onClick={cancel}>{t("remote.cancel")}</DialogAction>
+              <DialogAction onClick={() => cancel()}>{t("remote.cancel")}</DialogAction>
               {failure && (
                 <DialogAction primary onClick={() => setFailure(undefined)}>
                   {t("remote.again")}
@@ -479,11 +513,11 @@ export function RemoteDevices({
       {flow?.at === "startOver" && (
         <RemoteDialog
           title={t("remote.startOverTitle")}
-          onClose={() => open(undefined)}
+          onClose={() => cancel()}
           failure={failure}
           actions={
             <>
-              <DialogAction onClick={() => open(undefined)}>
+              <DialogAction onClick={() => cancel()}>
                 {t("remote.cancel")}
               </DialogAction>
               <DialogAction
@@ -519,9 +553,9 @@ export function RemoteDevices({
           approval={flow.approval}
           pending={pending}
           failure={failure}
-          cancel={cancel}
-          confirm={() => void confirm()}
-          type={(number) => void type(number)}
+          cancel={() => cancel()}
+          confirm={() => void confirm(flow.approval.id)}
+          type={(number) => void type(flow.approval.id, number)}
           again={() => void add(flow.kind)}
         />
       )}
@@ -533,21 +567,57 @@ export function RemoteDevices({
           approval={flow.approval}
           pending={pending}
           failure={failure}
-          cancel={cancel}
-          confirm={() => void confirm()}
-          type={(number) => void type(number)}
+          cancel={() => cancel()}
+          confirm={() => void confirm(flow.approval.id)}
+          type={(number) => void type(flow.approval.id, number)}
           again={() => open({ at: "wait", by: "pc" })}
-          byPhone={() => {
-            cancel();
-            setFlow({ at: "wait", by: "phone" });
-          }}
-          noDevice={() => {
-            cancel();
-            setFlow({ at: "startOver" });
-          }}
+          byPhone={() => cancel({ at: "wait", by: "phone" })}
+          noDevice={() => cancel({ at: "startOver" })}
         />
       )}
     </SettingsPage>
+  );
+}
+
+// A name, kept from reordering the words around it.
+const isolated = (name: string) => `\u2068${name}\u2069`;
+
+// The sentence of word with a device's name in it, the name apart.
+function named(t: RemoteT, word: RemoteWord, name: string) {
+  const here = "\u0000";
+  const [before, after] = t(word, { name: here }).split(here);
+  return (
+    <>
+      {before}
+      <bdi>{name}</bdi>
+      {after}
+    </>
+  );
+}
+
+// What a device is, by its kind and whether it has bots.
+function deviceWord({
+  kind,
+  role,
+}: NonNullable<RemoteApproval["other"]>): RemoteWord {
+  if (kind === "browser") return "remote.deviceBrowser";
+  if (kind === "phone") return "remote.devicePhone";
+  return role === "viewer" ? "remote.devicePC" : "remote.deviceHost";
+}
+
+// How long a question has been in view before it takes an answer, so
+// that the press that brought it up does not give one.
+const SETTLES = 500;
+
+// What a row of a device starts with.
+function RowMark({ kind }: { kind: RemoteKind }) {
+  return (
+    <span
+      aria-hidden
+      className="flex shrink-0 text-muted-foreground [&>svg]:size-5"
+    >
+      <DeviceMark kind={kind} />
+    </span>
   );
 }
 
@@ -570,7 +640,8 @@ function Ended({
   browser,
   cancel,
   again,
-}: Pick<Steps, "t" | "approval" | "cancel" | "again"> & {
+  failure,
+}: Pick<Steps, "t" | "approval" | "cancel" | "again" | "failure"> & {
   whole?: RemoteDevicesProps["link"];
   browser?: boolean;
 }) {
@@ -589,6 +660,7 @@ function Ended({
               : "remote.ended",
       )}
       onClose={cancel}
+      failure={failure}
       actions={
         <>
           {(!whole || !retried) && (
@@ -639,6 +711,7 @@ function Adding({
         browser={browser}
         cancel={cancel}
         again={again}
+        failure={failure}
       />
     );
   }
@@ -665,6 +738,7 @@ function Adding({
   if (asked && approval.number !== "") {
     return (
       <Numbers
+        key={approval.id}
         t={t}
         approval={approval}
         browser={browser}
@@ -694,6 +768,7 @@ function Adding({
   }
   return (
     <Allow
+      key={approval.id}
       t={t}
       approval={approval}
       pending={pending}
@@ -772,28 +847,42 @@ function Allow({
   const name = other?.name ?? "";
   const browser = other?.kind === "browser";
   const writing = approval.step === "list";
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const wait = setTimeout(() => setSettled(true), SETTLES);
+    return () => clearTimeout(wait);
+  }, []);
   return (
     <RemoteDialog
       mark={other && <DeviceMark kind={other.kind} />}
       title={
         browser
           ? t("remote.allowBrowserTitle")
-          : t("remote.allowTitle", { name })
+          : named(t, "remote.allowTitle", name)
       }
       onClose={cancel}
       failure={failure}
       actions={
         <>
           <DialogAction onClick={cancel}>{t("remote.cancel")}</DialogAction>
-          <DialogAction primary disabled={pending || writing} onClick={confirm}>
+          <DialogAction
+            primary
+            disabled={!settled || pending || writing}
+            onClick={confirm}
+          >
             {t("remote.allow")}
           </DialogAction>
         </>
       }
     >
+      {browser && (
+        <p className="mt-2 font-semibold wrap-anywhere">
+          <bdi>{name}</bdi>
+        </p>
+      )}
+      {other && <p className="mt-2 font-semibold">{t(deviceWord(other))}</p>}
       {browser ? (
         <>
-          <p className="mt-2 font-semibold">{name}</p>
           <DialogText>{t("remote.browserOnly")}</DialogText>
           <DialogText>{t("remote.browserReads")}</DialogText>
         </>
@@ -834,6 +923,7 @@ function Joining({
         whole={link}
         cancel={cancel}
         again={again}
+        failure={failure}
       />
     );
   }
@@ -889,7 +979,7 @@ function Joining({
       title={
         waits
           ? t("remote.waitList")
-          : t("remote.followTitle", { name: other?.name ?? "" })
+          : named(t, "remote.followTitle", other?.name ?? "")
       }
       onClose={cancel}
       failure={failure}

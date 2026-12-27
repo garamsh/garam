@@ -46,17 +46,19 @@ export function Built(): $CancellablePromise<boolean> {
 }
 
 /**
- * Cancel ends the approval.
+ * Cancel takes back the step the person is being asked about, or ends the
+ * approval.
  */
 export function Cancel(): $CancellablePromise<void> {
     return $Call.ByID(7117477);
 }
 
 /**
- * Confirm says that the person confirmed the other device.
+ * Confirm says that the person confirmed the other device of the
+ * approval of id.
  */
-export function Confirm(): $CancellablePromise<$models.RemoteApproval> {
-    return $Call.ByID(629692933);
+export function Confirm(id: string): $CancellablePromise<$models.RemoteApproval> {
+    return $Call.ByID(629692933, id);
 }
 
 /**
@@ -131,8 +133,9 @@ export function TurnOn(): $CancellablePromise<void> {
 }
 
 /**
- * TypeNumber takes the number the other device shows.
+ * TypeNumber takes the number the other device shows, in the approval
+ * of id.
  */
-export function TypeNumber($number: string): $CancellablePromise<$models.RemoteApproval> {
-    return $Call.ByID(1382011738, $number);
+export function TypeNumber(id: string, $number: string): $CancellablePromise<$models.RemoteApproval> {
+    return $Call.ByID(1382011738, id, $number);
 }

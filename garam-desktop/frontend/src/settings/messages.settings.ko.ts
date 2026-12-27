@@ -451,6 +451,14 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "remote.addedBy": "{date}에 {by}에서 허용",
   "remote.added": "{date}에 허용",
   "remote.kindBrowser": "브라우저, {added}",
+  "remote.deviceHost": "봇이 있는 PC",
+  "remote.devicePC": "대화만 하는 PC",
+  "remote.devicePhone": "대화만 하는 휴대폰",
+  "remote.deviceBrowser": "대화만 하는 브라우저",
+  "remote.fresh": "새 기기",
+  "remote.seen": "확인",
+  "remote.signedOut": "로그아웃한 브라우저",
+  "remote.released": "30일 넘게 쓰지 않아 풀린 브라우저",
   "remote.remove": "빼기",
   "remote.addPhone": "휴대폰 더하기",
   "remote.showQR": "QR 띄우기",
@@ -470,7 +478,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "remote.allow": "허용",
   "remote.again": "다시 시작",
   "remote.removeTitle": "{name}을(를) 뺄까요?",
-  "remote.removeDetail": "더는 대화를 받거나 봇에게 말할 수 없습니다.",
+  "remote.removeDetail":
+    "더는 대화를 받거나 봇에게 말할 수 없습니다. 지금 꺼져 있는 PC에서는 그 PC가 켜질 때부터입니다.",
   "remote.removeKept": "이미 받은 대화는 그 휴대폰에 남아 있을 수 있습니다.",
   "remote.newListTitle": "새 목록에 연결할까요?",
   "remote.newListLeaves":
@@ -506,7 +515,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "remote.noDevice": "쓰던 기기가 하나도 없어요",
   "remote.allowTitle": "{name}을(를) 허용할까요?",
   "remote.allowBrowserTitle": "이 브라우저를 허용할까요?",
-  "remote.allowReads": "이 PC에 있는 봇들과의 대화를 모두 읽고,",
+  "remote.allowReads": "내 PC에 있는 봇들과의 대화를 모두 읽고,",
   "remote.allowTalks": "봇에게 말할 수 있습니다.",
   "remote.browserOnly": "대화만 하는 브라우저",
   "remote.browserReads": '"웹에서 쓰기"를 켠 PC의 봇들과 채팅할 수 있습니다.',
@@ -548,6 +557,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "error.remote_no_approval": "진행 중인 연결이 없습니다.",
   "error.remote_way":
     "이 방법으로는 연결할 수 없습니다. 휴대폰에서 숫자로 연결해 주세요.",
+  "error.remote_signing": "이미 서명을 시작해 취소할 수 없습니다.",
   "error.remote_tries":
     "숫자를 다섯 번 틀렸습니다. 한 시간 뒤에 다시 해 주세요.",
   "error.remote_has_list":

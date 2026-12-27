@@ -55,6 +55,12 @@ type RemoteDevice struct {
 	// of the device that approved it, "" for the one that began the list.
 	Added int64
 	By    string
+	// New is one the person has not yet said they saw, Left a browser
+	// that signed out, and Released one unused for so long that this PC
+	// serves it no more.
+	New      bool
+	Left     bool
+	Released bool
 }
 
 // RemoteStatus is how remote use stands.
@@ -80,10 +86,15 @@ type RemoteStatus struct {
 type RemoteOther struct {
 	Name string
 	Kind string
+	// Role is "host", "viewer" or "both".
+	Role string
 }
 
 // RemoteApproval is how the approval under way or ended last stands.
 type RemoteApproval struct {
+	// ID is what TypeNumber and Confirm take, so that an answer goes to
+	// the approval the person was shown.
+	ID string
 	// Side is "listed" or "new", Way "qr" or "numbers", and Step one of
 	// "other", "number", "confirm", "list", "done" and "ended".
 	Side string
@@ -133,12 +144,15 @@ func (s *RemoteScreenService) Status(ctx context.Context) (RemoteStatus, error) 
 			out.Listed, out.Name = true, one.Name
 		}
 		out.Devices = append(out.Devices, RemoteDevice{
-			ID:    hex.EncodeToString(one.ID[:]),
-			Name:  one.Name,
-			Kind:  string(one.Kind),
-			Self:  one.Self,
-			Added: one.Added.UnixMilli(),
-			By:    by,
+			ID:       hex.EncodeToString(one.ID[:]),
+			Name:     one.Name,
+			Kind:     string(one.Kind),
+			Self:     one.Self,
+			Added:    one.Added.UnixMilli(),
+			By:       by,
+			New:      one.New,
+			Left:     one.Left,
+			Released: one.Released,
 		})
 	}
 	return out, nil
@@ -207,17 +221,39 @@ func (s *RemoteScreenService) Approval(context.Context) (*RemoteApproval, error)
 	return &out, err
 }
 
-// TypeNumber takes the number the other device shows.
-func (s *RemoteScreenService) TypeNumber(ctx context.Context, number string) (RemoteApproval, error) {
-	return approved(s.remote.TypeNumber(ctx, number))
+// TypeNumber takes the number the other device shows, in the approval
+// of id.
+func (s *RemoteScreenService) TypeNumber(ctx context.Context, id, number string) (RemoteApproval, error) {
+	approval, err := approvalOf(id)
+	if err != nil {
+		return RemoteApproval{}, err
+	}
+	return approved(s.remote.TypeNumber(ctx, approval, number))
 }
 
-// Confirm says that the person confirmed the other device.
-func (s *RemoteScreenService) Confirm(ctx context.Context) (RemoteApproval, error) {
-	return approved(s.remote.ConfirmApproval(ctx))
+// Confirm says that the person confirmed the other device of the
+// approval of id.
+func (s *RemoteScreenService) Confirm(ctx context.Context, id string) (RemoteApproval, error) {
+	approval, err := approvalOf(id)
+	if err != nil {
+		return RemoteApproval{}, err
+	}
+	return approved(s.remote.ConfirmApproval(ctx, approval))
 }
 
-// Cancel ends the approval.
+// approvalOf is the approval that id names.
+func approvalOf(id string) (format.RandomID, error) {
+	var out format.RandomID
+	raw, err := hex.DecodeString(id)
+	if err != nil || len(raw) != len(out) {
+		return out, errorx.New(errorx.KindInvalidArgument, "no such approval")
+	}
+	copy(out[:], raw)
+	return out, nil
+}
+
+// Cancel takes back the step the person is being asked about, or ends the
+// approval.
 func (s *RemoteScreenService) Cancel(ctx context.Context) error {
 	return worded(s.remote.CancelApproval(ctx))
 }
@@ -247,6 +283,7 @@ func approved(a remote.Approval, err error) (RemoteApproval, error) {
 		return RemoteApproval{}, worded(err)
 	}
 	out := RemoteApproval{
+		ID:     hex.EncodeToString(a.ID[:]),
 		Side:   string(a.Side),
 		Way:    string(a.Way),
 		Step:   string(a.Step),
@@ -256,7 +293,7 @@ func approved(a remote.Approval, err error) (RemoteApproval, error) {
 		out.Ends = a.Ends.UnixMilli()
 	}
 	if a.Other != nil {
-		out.Other = &RemoteOther{Name: a.Other.Name, Kind: string(a.Other.Kind)}
+		out.Other = &RemoteOther{Name: a.Other.Name, Kind: string(a.Other.Kind), Role: string(a.Other.Role)}
 	}
 	if a.Step == remote.StepEnded {
 		out.Reason = endReason(a.Err, a.Ends, time.Now())
@@ -329,6 +366,7 @@ var remoteCodes = []struct {
 	{remote.ErrNoApproval, "remote_no_approval"},
 	{remote.ErrWay, "remote_way"},
 	{format.ErrTries, "remote_tries"},
+	{remote.ErrSigning, "remote_signing"},
 }
 
 // remoteCode is the code of err, "remote_failed" for one without words.

@@ -15,7 +15,17 @@ const listed: RemoteStatus = {
   web: false,
   name: "desk",
   devices: [
-    { id: "aa", name: "desk", kind: "pc", self: true, added: 1, by: "" },
+    {
+      id: "aa",
+      name: "desk",
+      kind: "pc",
+      self: true,
+      added: 1,
+      by: "",
+      fresh: false,
+      left: false,
+      released: false,
+    },
     {
       id: "bb",
       name: "pocket",
@@ -23,6 +33,9 @@ const listed: RemoteStatus = {
       self: false,
       added: 1,
       by: "desk",
+      fresh: false,
+      left: false,
+      released: false,
     },
   ],
   problem: "",
@@ -37,6 +50,7 @@ const fresh: RemoteStatus = {
 };
 
 const approval = (next: Partial<RemoteApproval>): RemoteApproval => ({
+  id: "01",
   side: "listed",
   way: "numbers",
   step: "other",
@@ -136,7 +150,7 @@ describe("the devices of remote use", () => {
         set({
           step: "confirm",
           number: "706254",
-          other: { name: "laptop", kind: "pc" },
+          other: { name: "laptop", kind: "pc", role: "viewer" },
         }),
       ),
     });
@@ -152,13 +166,21 @@ describe("the devices of remote use", () => {
       soon,
     );
     await userEvent.type(screen.getByLabelText("remote.shownOnNew"), "482913");
-    expect(port.typeNumber).toHaveBeenCalledWith("482913");
+    expect(port.typeNumber).toHaveBeenCalledWith("01", "482913");
     await userEvent.click(
       await screen.findByRole("button", { name: "remote.next" }, soon),
     );
     expect(port.confirm).not.toHaveBeenCalled();
-    await userEvent.click(await button("remote.allow"));
-    expect(port.confirm).toHaveBeenCalledOnce();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("remote.allowTitle");
+    expect(dialog.querySelector("bdi")?.textContent).toBe("laptop");
+    expect(dialog.textContent).toContain("remote.devicePC");
+    // The press that brought the question up does not answer it.
+    const allow = await button("remote.allow");
+    expect(allow).toHaveProperty("disabled", true);
+    await waitFor(() => expect(allow).toHaveProperty("disabled", false), soon);
+    await userEvent.click(allow);
+    expect(port.confirm).toHaveBeenCalledWith("01");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -179,6 +201,114 @@ describe("the devices of remote use", () => {
     expect(port.remove).not.toHaveBeenCalled();
     await userEvent.click(await button("remote.remove"));
     expect(port.remove).toHaveBeenCalledWith("bb");
+  });
+
+  it("says what kind of device it asks about", async () => {
+    for (const [other, word] of [
+      [{ kind: "pc", role: "both" }, "remote.deviceHost"],
+      [{ kind: "phone", role: "viewer" }, "remote.devicePhone"],
+      [{ kind: "browser", role: "viewer" }, "remote.deviceBrowser"],
+    ] as const) {
+      const { port, set } = fake(listed);
+      const shown = show(port);
+      await userEvent.click(await button("remote.addPC: remote.byNumbers"));
+      set({ step: "confirm", other: { name: "new one", ...other } });
+      await screen.findByText(word, undefined, soon);
+      expect(screen.getByRole("dialog").textContent).toContain("new one");
+      shown.unmount();
+    }
+  });
+
+  // Reaches the question about a device by the numbers typed here.
+  async function asked(more: Partial<RemotePort>) {
+    const { port, set } = fake(listed, more);
+    const shown = show(port);
+    await userEvent.click(await button("remote.addPC: remote.byNumbers"));
+    set({
+      step: "confirm",
+      other: { name: "laptop", kind: "pc", role: "both" },
+    });
+    const allow = await screen.findByRole(
+      "button",
+      { name: "remote.allow" },
+      soon,
+    );
+    await waitFor(() => expect(allow).toHaveProperty("disabled", false), soon);
+    return { port, set, allow, shown };
+  }
+
+  it("says why a password was refused and keeps the question", async () => {
+    const { allow } = await asked({
+      confirm: async () => {
+        throw new Error("refused");
+      },
+    });
+    await userEvent.click(allow);
+    expect(await screen.findByText("refused")).toBeDefined();
+    expect(screen.getByRole("button", { name: "remote.allow" })).toBeDefined();
+  });
+
+  it("drops the late answer of another approval", async () => {
+    const { allow } = await asked({
+      confirm: vi.fn(async () => approval({ id: "99", step: "done" })),
+    });
+    await userEvent.click(allow);
+    expect(screen.getByRole("dialog")).toBeDefined();
+  });
+
+  it("stays where it is too late to cancel", async () => {
+    await asked({
+      cancel: async () => {
+        throw new Error("signing");
+      },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "remote.cancel" }));
+    expect(await screen.findByText("signing")).toBeDefined();
+    expect(screen.getByRole("dialog")).toBeDefined();
+  });
+
+  it("cancels an approval that the person leaves", async () => {
+    const { port, shown } = await asked({});
+    expect(port.cancel).not.toHaveBeenCalled();
+    shown.unmount();
+    expect(port.cancel).toHaveBeenCalledOnce();
+  });
+
+  it("says that too many numbers were wrong when trying again", async () => {
+    let tries = 0;
+    const { port, set } = fake(listed, {
+      add: async () => {
+        if (tries++) throw new Error("an hour");
+        return approval({});
+      },
+    });
+    show(port);
+    await userEvent.click(await button("remote.addPC: remote.byNumbers"));
+    set({ step: "ended", reason: "number" });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "remote.again" }, soon),
+    );
+    expect(await screen.findByText("an hour")).toBeDefined();
+  });
+
+  it("marks a new device until the person presses for it", async () => {
+    const [self, phone] = listed.devices;
+    const { port } = fake({
+      ...listed,
+      devices: [
+        self!,
+        { ...phone!, fresh: true },
+        { ...phone!, id: "cc", name: "old tab", kind: "browser", left: true },
+        { ...phone!, id: "dd", name: "idle", released: true },
+      ],
+    });
+    show(port);
+    expect(await screen.findByText(/^remote.fresh · /)).toBeDefined();
+    expect(screen.getByText("remote.signedOut")).toBeDefined();
+    expect(screen.getByText("remote.released")).toBeDefined();
+    expect(port.seen).not.toHaveBeenCalled();
+    await userEvent.click(await button("remote.seen: pocket"));
+    expect(port.seen).toHaveBeenCalledOnce();
   });
 
   it("turns web use on and says it is needed until then", async () => {

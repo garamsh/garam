@@ -246,15 +246,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
   together over the hub. Where remote use is off it asks garam nothing
   and makes no key.
   - **One build switch has the app start it,** the Go tag
-    `garam_remote`, which no release is built with: `make
-package-build` fails where what it built holds anything of it, after
-    it found the same in a build with the tag.
+    `garam_remote`, which no release is built with:
+    `make package-build` fails where what it built holds anything of it,
+    after it found the same in a build with the tag.
   - **Settings has a Devices screen,** only where the core answers for
     it: `RemoteScreenService` in `internal/app/` is bound in a build
     with the tag alone. It turns remote use and web use on and off, adds
     a device by a QR code or two numbers, removes one and begins a list
     anew (`lib/design/src/settings/remote-devices.tsx`). It holds no
     rule of its own: what may happen is the core's to say.
+  - **A cancel takes back the step it was asked in,** until what the
+    person confirmed is being signed: from then on the cancel is refused
+    and the step is carried through. The screen's confirmation names the
+    approval it showed, so it allows no other.
   - **The person is asked through polkit,** by `pkexec/`: an
     administrator's password, for every step that reads the approval
     key. Where the question is closed or refused, or there is nothing to
@@ -842,13 +846,13 @@ package-build` fails where what it built holds anything of it, after
   limit, and where the use could not be read, that the limit may not
   hold.
 - `egress.Gateway.Usage` reads the records of the gateway in use, and
-  of each one of before that a connection is still open to (`GET
-/v1/records`, by epoch and the last sequence kept), and keeps the
+  of each one of before that a connection is still open to
+  (`GET /v1/records`, by epoch and the last sequence kept), and keeps the
   `llmUsage` records of the caller `garam`; a binding is the copy name
   `secret.GatewayName` of one bot's model key. `app.LLMUsage` reads them
   at the app's start and every ten seconds after into `secret.Ledger`,
-  and has the gateway forget each page it counted (`DELETE
-/v1/records`). The ledger sums each binding's usage by model in memory
+  and has the gateway forget each page it counted
+  (`DELETE /v1/records`). The ledger sums each binding's usage by model in memory
   for the owner to read, from the app's start on. `hub.db` keeps the
   tokens of each binding on the day by UTC, and with them how far the
   records of an epoch are counted, so that none is counted twice.
@@ -1559,6 +1563,7 @@ hub decides is how a bot reaches them:
   PC is refused with a plain answer.
 - **Orders.** A bot places an order for itself and reads only its own;
   the platform answers whose turn an order waits for and its result files.
+
 
 ## Connectors, automations and documents
 

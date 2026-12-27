@@ -12,6 +12,12 @@ export interface RemoteDevice {
   // approved it, "" for the one that began the list.
   added: number;
   by: string;
+  // One the person has not yet said they saw.
+  fresh: boolean;
+  // A browser that signed out, and one unused for so long that this PC
+  // serves it no more.
+  left: boolean;
+  released: boolean;
 }
 
 export interface RemoteStatus {
@@ -31,6 +37,9 @@ export interface RemoteStatus {
 }
 
 export interface RemoteApproval {
+  // What typeNumber and confirm take, so that an answer goes to the
+  // approval the person was shown.
+  id: string;
   side: "listed" | "new";
   way: "qr" | "numbers";
   step: "other" | "number" | "confirm" | "list" | "done" | "ended";
@@ -38,7 +47,7 @@ export interface RemoteApproval {
   qr: string[];
   // The number to show, "" for none.
   number: string;
-  other?: { name: string; kind: RemoteKind };
+  other?: { name: string; kind: RemoteKind; role: "host" | "viewer" | "both" };
   // Why it ended: "number", "tries", "late" or "other".
   reason: string;
   // When it is over, in milliseconds.
@@ -59,8 +68,10 @@ export interface RemotePort {
   add(kind: RemoteKind): Promise<RemoteApproval>;
   join(): Promise<RemoteApproval>;
   approval(): Promise<RemoteApproval | undefined>;
-  typeNumber(number: string): Promise<RemoteApproval>;
-  confirm(): Promise<RemoteApproval>;
+  typeNumber(id: string, number: string): Promise<RemoteApproval>;
+  confirm(id: string): Promise<RemoteApproval>;
+  // Takes back the step the person is being asked about, or ends the
+  // approval. It fails where what they confirmed is being signed.
   cancel(): Promise<void>;
   remove(id: string): Promise<void>;
   seen(): Promise<void>;

@@ -35,6 +35,7 @@ func TestNewRemoteUse_RunsWithTheAppAndAsksNothingWhileOff(t *testing.T) {
 
 	runs, ok := use.runs.(*remoteRuns)
 	require.True(t, ok)
+	require.NotNil(t, use.screen, "the app registers the screen beside what runs")
 	ctx, cancel := context.WithCancel(t.Context())
 	require.NoError(t, runs.ServiceStartup(ctx, application.ServiceOptions{}))
 	use.changed()

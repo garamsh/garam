@@ -77,10 +77,15 @@ type Service interface {
 	Join(ctx context.Context, name string, role format.Role) (Approval, error)
 	// Approval is the one that is under way or ended last, nil for none.
 	Approval() *Approval
-	// TypeNumber takes the number the other device shows.
-	TypeNumber(ctx context.Context, number string) (Approval, error)
-	// ConfirmApproval says that the person confirmed the other device.
-	ConfirmApproval(ctx context.Context) (Approval, error)
+	// TypeNumber takes the number the other device shows, in the approval
+	// of id.
+	TypeNumber(ctx context.Context, id format.RandomID, number string) (Approval, error)
+	// ConfirmApproval says that the person confirmed the other device of
+	// the approval of id.
+	ConfirmApproval(ctx context.Context, id format.RandomID) (Approval, error)
+	// CancelApproval takes back the step the person is being asked about
+	// and ends the approval there is. It answers ErrSigning where what
+	// they confirmed is being signed.
 	CancelApproval(ctx context.Context) error
 }
 
@@ -130,6 +135,8 @@ type service struct {
 	connected bool
 	problem   error
 	approving *approving
+	// errands are the steps the person may still take back.
+	errands map[*errand]struct{}
 	// apart says that garam's clock and this PC's do not agree.
 	apart bool
 }
@@ -437,6 +444,8 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 		}
 		act = Act{Kind: ActAnew, Leaves: leaves}
 	}
+	ctx, e, done := s.errand(ctx)
+	defer done()
 	if err := s.confirmer.Confirm(ctx, act); err != nil {
 		return err
 	}
@@ -451,6 +460,9 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 		if account, err = s.freshly(ctx, func(at Standing, same bool) bool { return b.Anew || same && at.List == nil }); err != nil {
 			return err
 		}
+	}
+	if ctx, err = s.commit(ctx, e); err != nil {
+		return err
 	}
 	s.drop()
 	s.change.Lock()

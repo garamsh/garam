@@ -1095,6 +1095,12 @@ export interface ReferredSkill {
  */
 export interface RemoteApproval {
     /**
+     * ID is what TypeNumber and Confirm take, so that an answer goes to
+     * the approval the person was shown.
+     */
+    "ID": string;
+
+    /**
      * Side is "listed" or "new", Way "qr" or "numbers", and Step one of
      * "other", "number", "confirm", "list", "done" and "ended".
      */
@@ -1147,6 +1153,15 @@ export interface RemoteDevice {
      */
     "Added": number;
     "By": string;
+
+    /**
+     * New is one the person has not yet said they saw, Left a browser
+     * that signed out, and Released one unused for so long that this PC
+     * serves it no more.
+     */
+    "New": boolean;
+    "Left": boolean;
+    "Released": boolean;
 }
 
 /**
@@ -1155,6 +1170,11 @@ export interface RemoteDevice {
 export interface RemoteOther {
     "Name": string;
     "Kind": string;
+
+    /**
+     * Role is "host", "viewer" or "both".
+     */
+    "Role": string;
 }
 
 /**

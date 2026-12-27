@@ -22,7 +22,12 @@ type screened struct {
 	status  remote.Status
 	way     format.Way
 	removed format.Hash
-	err     error
+	// approval is what Approval answers, and asked and typed what the
+	// last answer to one named.
+	approval *remote.Approval
+	asked    format.RandomID
+	typed    string
+	err      error
 }
 
 func (s *screened) Status(context.Context) (remote.Status, error) { return s.status, s.err }
@@ -99,4 +104,76 @@ func TestRemoteScreen_WordsTheErrorsItHasWordsFor(t *testing.T) {
 
 	service.err = remote.ErrOff
 	assert.NoError(t, screen.Seen(t.Context()), "looking at the list of no device")
+}
+
+func (s *screened) TypeNumber(_ context.Context, id format.RandomID, number string) (remote.Approval, error) {
+	s.asked, s.typed = id, number
+	return remote.Approval{ID: id, Step: remote.StepConfirm}, s.err
+}
+
+func (s *screened) ConfirmApproval(_ context.Context, id format.RandomID) (remote.Approval, error) {
+	s.asked = id
+	return remote.Approval{ID: id, Step: remote.StepDone}, s.err
+}
+
+func (s *screened) Approval() *remote.Approval { return s.approval }
+
+func TestRemoteScreen_AnswersTheApprovalItShowed(t *testing.T) {
+	id := format.RandomID{3, 1}
+	service := &screened{approval: &remote.Approval{
+		ID: id, Side: remote.SideListed, Way: format.WayNumbers, Step: remote.StepNumber,
+		Other: &format.Device{Name: "Laptop", Kind: format.KindPC, Role: format.RoleViewer},
+	}}
+	screen := app.NewRemoteScreenService(service)
+
+	shown, err := screen.Approval(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, &app.RemoteOther{Name: "Laptop", Kind: "pc", Role: "viewer"}, shown.Other)
+
+	typed, err := screen.TypeNumber(t.Context(), shown.ID, "482913")
+	require.NoError(t, err)
+	assert.Equal(t, id, service.asked)
+	assert.Equal(t, "482913", service.typed)
+	assert.Equal(t, "confirm", typed.Step)
+
+	service.asked = format.RandomID{}
+	done, err := screen.Confirm(t.Context(), shown.ID)
+	require.NoError(t, err)
+	assert.Equal(t, id, service.asked)
+	assert.Equal(t, "done", done.Step)
+
+	_, err = screen.Confirm(t.Context(), "3")
+	assert.Error(t, err)
+}
+
+func TestRemoteScreen_SaysWhyAnApprovalEnded(t *testing.T) {
+	for reason, ended := range map[string]remote.Approval{
+		"number": {Err: format.ErrNumber},
+		"tries":  {Err: format.ErrTries},
+		"late":   {Err: format.ErrEnded, Ends: time.Now().Add(-time.Second)},
+		"other":  {Err: format.ErrEnded, Ends: time.Now().Add(time.Minute)},
+	} {
+		ended.Step = remote.StepEnded
+		screen := app.NewRemoteScreenService(&screened{approval: &ended})
+
+		shown, err := screen.Approval(t.Context())
+
+		require.NoError(t, err)
+		assert.Equal(t, reason, shown.Reason)
+	}
+}
+
+func TestRemoteScreen_WordsARefusedPasswordAndTooManyNumbers(t *testing.T) {
+	for want, refused := range map[string]error{
+		"remote_not_confirmed": remote.ErrNotConfirmed,
+		"remote_tries":         format.ErrTries,
+		"remote_signing":       remote.ErrSigning,
+	} {
+		service := &screened{err: refused}
+
+		_, err := app.NewRemoteScreenService(service).Confirm(t.Context(), hex.EncodeToString(make([]byte, 16)))
+
+		code, _, _ := errorx.CodeOf(err)
+		assert.Equal(t, want, code)
+	}
 }

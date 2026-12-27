@@ -450,6 +450,14 @@ export const settingsEn = {
   "remote.addedBy": "Allowed on {by}, {date}",
   "remote.added": "Allowed {date}",
   "remote.kindBrowser": "Browser. {added}",
+  "remote.deviceHost": "A PC with bots",
+  "remote.devicePC": "A PC that only chats",
+  "remote.devicePhone": "A phone that only chats",
+  "remote.deviceBrowser": "A browser that only chats",
+  "remote.fresh": "New",
+  "remote.seen": "Got it",
+  "remote.signedOut": "A browser that signed out",
+  "remote.released": "A browser released after 30 days without use",
   "remote.remove": "Remove",
   "remote.addPhone": "Add a phone",
   "remote.showQR": "Show QR code",
@@ -469,7 +477,8 @@ export const settingsEn = {
   "remote.allow": "Allow",
   "remote.again": "Start again",
   "remote.removeTitle": "Remove {name}?",
-  "remote.removeDetail": "It can no longer receive chats or talk to bots.",
+  "remote.removeDetail":
+    "It can no longer receive chats or talk to bots. A PC that is off now learns this when it turns on.",
   "remote.removeKept": "Chats it already received may stay on that phone.",
   "remote.newListTitle": "Connect to a new list?",
   "remote.newListLeaves":
@@ -506,7 +515,7 @@ export const settingsEn = {
   "remote.noDevice": "I have none of my devices",
   "remote.allowTitle": "Allow {name}?",
   "remote.allowBrowserTitle": "Allow this browser?",
-  "remote.allowReads": "It can read every chat with the bots on this PC",
+  "remote.allowReads": "It can read every chat with the bots on your PCs",
   "remote.allowTalks": "and talk to them.",
   "remote.browserOnly": "A browser that only chats",
   "remote.browserReads":
@@ -551,6 +560,7 @@ export const settingsEn = {
   "error.remote_no_approval": "No connection is under way.",
   "error.remote_way":
     "These devices cannot connect this way. Choose numbers on the other device.",
+  "error.remote_signing": "It is being signed and can no longer be canceled.",
   "error.remote_tries":
     "The number was wrong five times. Try again in an hour.",
   "error.remote_has_list":

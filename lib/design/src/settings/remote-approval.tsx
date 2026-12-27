@@ -29,7 +29,7 @@ export function RemoteDialog({
   actions,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   // The app's router link, on a dialog that covers the window.
   whole?: ComponentType<{
     href: string;
@@ -69,7 +69,7 @@ export function RemoteDialog({
             {mark}
           </span>
         )}
-        <DialogTitle className="text-xl leading-snug font-semibold break-keep">
+        <DialogTitle className="min-w-0 text-xl leading-snug font-semibold break-keep wrap-anywhere">
           {title}
         </DialogTitle>
         {children}

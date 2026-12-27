@@ -351,8 +351,10 @@ A device MUST check in this order and stop at the first that fails. Nothing is o
 ### 8.5 Times
 
 - Each envelope a device seals for a recipient has a higher `at` than the one before it to that recipient: the clock's time, or one more than the last where the clock is not past it. The last `at` is kept across restarts.
+- Where the last `at` is more than 5 minutes ahead of the clock, the clock had been wrong. The sender drops that `at` and counts from the clock again, so that one wrong clock does not have it refused for as long as it was ahead. No recipient whose clock is right has taken an envelope sealed so far ahead, so an `erase` (Section 10.8) that was taken is not later than what now follows.
+- The sender then seals anew every `kept` envelope that was not taken, under its number and `id` and with `until` counted from the new `at`, and sends its last `erase` again under a new number. Else one with the wrong time would be taken once that time has come.
 - `at` MUST NOT be more than 5 minutes ahead of the recipient's clock (`clock`).
-- `until` is after `at` (`class`), at most 7 days after it for `kept`, 2 minutes for `live` and 30 days for `latest`. Only a `latest` one may have 0. An envelope that is sealed again keeps its first `until`.
+- `until` is after `at` (`class`), at most 7 days after it for `kept`, 2 minutes for `live` and 30 days for `latest`. Only a `latest` one may have 0. An envelope that is sealed again keeps its first `until`, but for a clock that was wrong, as above.
 - An envelope whose `until` is more than 5 minutes behind the recipient's clock is refused (`ended`).
 - Two connected devices compare `at` of what they get with their own clocks. Where they are more than 5 minutes apart both say that a clock is wrong.
 

@@ -25,12 +25,13 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **DEV-19.** A `kept` word that is refused after it was opened uses its number, and what follows is not held up. An unknown word is refused with `unknown_word`, and one the sender may not say with `word`.
 - **DEV-20.** A list in which a browser left, or was voided at one host, is the same list for every device, and an entry that removes that browser is taken.
 - **DEV-21.** A public key that is not on the curve, is the point at infinity or is not in strict DER is refused with `device`. An X25519 key that gives zeros opens and seals nothing.
-- **DEV-22.** `at` rises with each envelope to one recipient, also after a restart and with a clock that went back.
-- **DEV-23.** An envelope sealed again has its first `until`, and one that ended is refused however late it comes.
+- **DEV-22.** `at` rises with each envelope to one recipient, also after a restart and with a clock that went back by 5 minutes or less.
+- **DEV-23.** An envelope sealed again has its first `until`, but in the case of DEV-28, and one that ended is refused however late it comes.
 - **DEV-24.** A lower `received` or `oldest` than one seen before changes nothing.
 - **DEV-25.** The highest `live` and `latest` numbers hold across restarts.
 - **DEV-26.** A device does not act by an entry of its own before the relay took it.
 - **DEV-27.** Each device tells of a device that was added, by a notice that stays.
+- **DEV-28.** A sender whose last `at` is more than 5 minutes ahead of its clock counts from the clock again, and seals anew the `kept` envelopes that were not taken, under their numbers, and its last `erase`. After a clock that was a year ahead for one envelope, the next one is taken.
 
 ## Approval (APP)
 

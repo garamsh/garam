@@ -5,10 +5,12 @@ import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/chat/chat_row.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
-import 'app_under_test.dart';
+import 'pumped_app.dart';
 
 Future<void> tapTab(WidgetTester tester, AppTab tab) async {
   await tester.tap(find.byKey(ValueKey(tab)));
+  // The first frame starts a scroll, the second is after its end.
+  await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
 }
 

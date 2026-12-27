@@ -42,7 +42,7 @@ abstract final class ChatRowMeasures {
   static const double questionIcon = 17;
   static const double questionGap = 5;
   static const name = TextSpec(size: 16.5, weight: 600);
-  static const time = TextSpec(size: 13);
+  static const time = TextSpec(size: 13, tabular: true);
   static const preview = TextSpec(size: 14.5);
 }
 

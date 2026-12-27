@@ -6,7 +6,7 @@ import 'package:garam_mobile/devices/devices_port.dart';
 import 'fake_host.dart';
 
 /// Devices made up: this phone, the PC with the bots and a notebook.
-class FakeDevices implements DevicesPort {
+class FakeDevices implements DevicesPort, AddScan {
   FakeDevices({DateTime? now, this.reads = true, this.allows = true}) {
     _list = [
       const Device(
@@ -40,22 +40,40 @@ class FakeDevices implements DevicesPort {
   bool? allows;
   var removes = true;
 
+  /// Set, allowing answers only once this does.
+  Future<bool>? held;
+  var state = ListState.latest;
+
+  /// Whether the outcome of a change is read at once, and what a later look
+  /// finds, null for still nothing.
+  var known = true;
+  bool? later;
+
+  ResultUnknown get _unknown {
+    Future<bool> check() async => later ?? (throw ResultUnknown(check));
+    return ResultUnknown(check);
+  }
+
   /// What was asked, so a test reads it; each says [demoMarker].
   final asked = <String>[];
+
+  /// How many approvals were begun and then ended with nothing allowed.
+  var cancelled = 0;
 
   /// Hands the camera a code.
   ValueChanged<String>? see;
 
   @override
-  Stream<List<Device>> watch() async* {
-    yield _list;
-    yield* _changes.stream;
+  Stream<Devices> watch() async* {
+    yield (devices: _list, state: state);
+    yield* _changes.stream.map((list) => (devices: list, state: state));
   }
 
   @override
   Future<void> remove(String id) async {
     asked.add('$demoMarker remove $id');
     if (!removes) throw const FormatException('not reached');
+    if (!known) throw _unknown;
     _list = [
       for (final device in _list)
         if (device.id != id)
@@ -65,11 +83,17 @@ class FakeDevices implements DevicesPort {
             id: id,
             name: device.name,
             kind: device.kind,
-            unconfirmedBy: '샘의 PC',
+            awaiting: const ['샘의 PC'],
           ),
     ];
     _changes.add(_list);
   }
+
+  @override
+  Future<AddScan> add() async => this;
+
+  @override
+  Future<void> cancel() async => cancelled++;
 
   @override
   Widget scanner(ValueChanged<String> onCode) {
@@ -93,12 +117,17 @@ class _FakeAsk implements AddAsk {
   @override
   String get pcName => '샘의 사무실 PC';
 
+  @override
+  bool get hostsBots => true;
+
   /// Null [FakeDevices.allows] stands for an approval that fails.
   @override
   Future<bool> allow() async {
     devices.asked.add('$demoMarker allow');
     final allows = devices.allows;
+    if (devices.held case final held?) return held;
     if (allows == null) throw const FormatException('not reached');
+    if (!devices.known) throw devices._unknown;
     return allows;
   }
 }

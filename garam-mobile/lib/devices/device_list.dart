@@ -30,9 +30,13 @@ class DeviceList extends StatefulWidget {
 enum _Failed { add, remove }
 
 class _DeviceListState extends State<DeviceList> {
-  late final Stream<List<Device>> _devices = widget.port.watch();
+  late final Stream<Devices> _devices = widget.port.watch();
   var _adding = false;
   _Failed? _failed;
+
+  /// A change whose outcome is not read yet, and the PC it allows where it
+  /// allows one.
+  ({ResultUnknown result, _Failed what, String? pc})? _unknown;
 
   void _report(Object error, StackTrace stack, _Failed what) {
     FlutterError.reportError(
@@ -41,48 +45,89 @@ class _DeviceListState extends State<DeviceList> {
     if (mounted) setState(() => _failed = what);
   }
 
+  void _clear() => setState(() {
+    _failed = null;
+    _unknown = null;
+  });
+
+  Future<void> _done(String pcName) => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => AddDoneScreen(pcName: pcName)),
+  );
+
+  Future<void> _checkAgain() async {
+    final unknown = _unknown;
+    if (unknown == null) return;
+    try {
+      final there = await unknown.result.check();
+      if (!mounted || _unknown != unknown) return;
+      _clear();
+      if (!there) {
+        setState(() => _failed = unknown.what);
+      } else if (unknown.pc case final pc?) {
+        await _done(pc);
+      }
+    } on ResultUnknown {
+      // It stays as it is said.
+    } on Exception catch (error, stack) {
+      _report(error, stack, unknown.what);
+    }
+  }
+
   Future<void> _add() async {
     if (_adding) return;
     _adding = true;
-    setState(() => _failed = null);
+    _clear();
     final navigator = Navigator.of(context);
+    AddScan? scan;
+    Object? allowed;
     try {
+      final begun = scan = await widget.port.add();
+      if (!mounted) return;
       final code = await navigator.push<String>(
         MaterialPageRoute(
-          builder: (context) => ScanScreen(
-            scanner: widget.port.scanner,
-            aim: Words.of(context).addAim,
-          ),
+          builder: (context) =>
+              ScanScreen(scanner: begun.scanner, aim: Words.of(context).addAim),
         ),
       );
       if (code == null || !mounted) return;
-      final ask = await widget.port.read(code);
+      final ask = await begun.read(code);
       if (!mounted) return;
-      final allowed = await navigator.push<bool>(
+      allowed = await navigator.push<Object>(
         MaterialPageRoute(builder: (_) => AddConfirmScreen(ask: ask)),
       );
       if (!mounted) return;
-      if (allowed == true) {
-        await navigator.push(
-          MaterialPageRoute<void>(
-            builder: (_) => AddDoneScreen(pcName: ask.pcName),
-          ),
-        );
-      } else if (allowed == false) {
-        setState(() => _failed = _Failed.add);
+      switch (allowed) {
+        case true:
+          await _done(ask.pcName);
+        case false:
+          setState(() => _failed = _Failed.add);
+        case final ResultUnknown result:
+          setState(
+            () =>
+                _unknown = (result: result, what: _Failed.add, pc: ask.pcName),
+          );
       }
     } on Exception catch (error, stack) {
       _report(error, stack, _Failed.add);
     } finally {
+      // The new PC may still be reading what was allowed.
+      if (allowed != true && allowed is! ResultUnknown) {
+        unawaited(scan?.cancel());
+      }
       _adding = false;
     }
   }
 
   Future<void> _remove(Device device) async {
-    setState(() => _failed = null);
+    _clear();
     if (!await askRemove(context, device)) return;
     try {
       await widget.port.remove(device.id);
+    } on ResultUnknown catch (result) {
+      if (!mounted) return;
+      setState(
+        () => _unknown = (result: result, what: _Failed.remove, pc: null),
+      );
     } on Exception catch (error, stack) {
       _report(error, stack, _Failed.remove);
     }
@@ -92,7 +137,17 @@ class _DeviceListState extends State<DeviceList> {
   Widget build(BuildContext context) {
     final words = Words.of(context);
     final palette = paletteOf(context);
-    return StreamBuilder<List<Device>>(
+    Widget note(String text, Color color) => Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: SettingsMeasures.side,
+        vertical: SettingsMeasures.rowPad,
+      ),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(text, style: SettingsMeasures.note.style(color)),
+      ),
+    );
+    return StreamBuilder<Devices>(
       stream: _devices,
       builder: (context, snapshot) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -112,63 +167,76 @@ class _DeviceListState extends State<DeviceList> {
               ),
             ),
           ),
-          for (final device in snapshot.data ?? const <Device>[])
+          if (snapshot.data?.state == ListState.behind)
+            note(words.listBehind, palette.mutedForeground),
+          if (snapshot.data?.state == ListState.forked)
+            note(words.listForked, palette.danger),
+          for (final device in snapshot.data?.devices ?? const <Device>[])
             _DeviceRow(
               device,
               now: widget.now,
-              onRemove: () => _remove(device),
+              onRemove: snapshot.data?.state == ListState.forked
+                  ? null
+                  : () => _remove(device),
             ),
           if (_failed case final failed?)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: SettingsMeasures.side,
-                vertical: SettingsMeasures.rowPad,
-              ),
-              child: Semantics(
-                liveRegion: true,
+            note(
+              failed == _Failed.add ? words.addFailed : words.removeFailed,
+              palette.danger,
+            ),
+          if (_unknown != null) ...[
+            note(words.resultUnknown, palette.danger),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: _checkAgain,
                 child: Text(
-                  failed == _Failed.add ? words.addFailed : words.removeFailed,
-                  style: SettingsMeasures.note.style(palette.danger),
+                  words.checkAgain,
+                  style: SettingsMeasures.note.style(palette.foreground),
                 ),
               ),
             ),
-          Semantics(
-            container: true,
-            button: true,
-            child: InkWell(
-              onTap: _add,
-              child: Container(
-                constraints: const BoxConstraints(
-                  minHeight: DeviceMeasures.addRow,
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: SettingsMeasures.side,
-                  vertical: SettingsMeasures.rowPad,
-                ),
-                child: Row(
-                  spacing: SettingsMeasures.gap,
-                  children: [
-                    Line(
-                      LineIcon.plus,
-                      size: DeviceMeasures.icon,
-                      color: palette.mutedForeground,
-                    ),
-                    Expanded(
-                      child: Text(
-                        words.addDevice,
-                        style: SettingsMeasures.name.style(palette.foreground),
+          ],
+          if (snapshot.data?.state != ListState.forked)
+            Semantics(
+              container: true,
+              button: true,
+              child: InkWell(
+                onTap: _add,
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minHeight: DeviceMeasures.addRow,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SettingsMeasures.side,
+                    vertical: SettingsMeasures.rowPad,
+                  ),
+                  child: Row(
+                    spacing: SettingsMeasures.gap,
+                    children: [
+                      Line(
+                        LineIcon.plus,
+                        size: DeviceMeasures.icon,
+                        color: palette.mutedForeground,
                       ),
-                    ),
-                    Line(
-                      LineIcon.chevronForward,
-                      size: DeviceMeasures.chevron,
-                      color: palette.mutedForeground,
-                    ),
-                  ],
+                      Expanded(
+                        child: Text(
+                          words.addDevice,
+                          style: SettingsMeasures.name.style(
+                            palette.foreground,
+                          ),
+                        ),
+                      ),
+                      Line(
+                        LineIcon.chevronForward,
+                        size: DeviceMeasures.chevron,
+                        color: palette.mutedForeground,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -180,10 +248,12 @@ class _DeviceRow extends StatelessWidget {
 
   final Device device;
   final DateTime Function() now;
-  final VoidCallback onRemove;
+
+  /// Null where nothing is taken away.
+  final VoidCallback? onRemove;
 
   String _says(Words words) {
-    if (device.unconfirmedBy != null) return words.removed;
+    if (device.awaiting.isNotEmpty) return words.removed;
     if (device.isThis) return words.thisPhone;
     if (device.hostsBots) {
       return device.connected ? words.botPcConnected : words.botPc;
@@ -199,7 +269,7 @@ class _DeviceRow extends StatelessWidget {
     final words = Words.of(context);
     final palette = paletteOf(context);
     final muted = palette.mutedForeground;
-    final unconfirmed = device.unconfirmedBy;
+    final awaiting = device.awaiting;
     final says = _says(words);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -228,7 +298,7 @@ class _DeviceRow extends StatelessWidget {
                       Text(
                         device.name,
                         style: SettingsMeasures.name.style(
-                          unconfirmed == null ? palette.foreground : muted,
+                          awaiting.isEmpty ? palette.foreground : muted,
                         ),
                       ),
                       if (says.isNotEmpty)
@@ -237,12 +307,13 @@ class _DeviceRow extends StatelessWidget {
                   ),
                 ),
               ),
-              if (!device.isThis && unconfirmed == null)
-                _RemoveButton(name: device.name, onPressed: onRemove),
+              if (onRemove case final remove?
+                  when !device.isThis && awaiting.isEmpty)
+                _RemoveButton(name: device.name, onPressed: remove),
             ],
           ),
         ),
-        if (unconfirmed != null)
+        if (awaiting.isNotEmpty)
           Container(
             margin: const EdgeInsets.fromLTRB(
               DeviceMeasures.warningStart,
@@ -266,12 +337,19 @@ class _DeviceRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  words.unconfirmed(unconfirmed, subjectParticle(unconfirmed)),
+                  awaiting.length == 1
+                      ? words.unconfirmed(
+                          awaiting.first,
+                          subjectParticle(awaiting.first),
+                        )
+                      : words.unconfirmedMany(awaiting.length),
                   style: DeviceMeasures.warningTitle.style(palette.foreground),
                 ),
                 const SizedBox(height: DeviceMeasures.warningGap),
                 Text(
-                  words.unconfirmedThen(unconfirmed),
+                  awaiting.length == 1
+                      ? words.unconfirmedThen(awaiting.first)
+                      : words.unconfirmedThenMany,
                   style: DeviceMeasures.warningText.style(palette.foreground),
                 ),
               ],

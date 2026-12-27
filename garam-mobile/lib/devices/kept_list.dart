@@ -49,7 +49,17 @@ abstract interface class ListStore {
   /// Null where this phone is in no list.
   Future<KeptList?> read();
   Future<void> write(KeptList list);
+
+  /// Deletes the list and with it [confirmed].
   Future<void> clear();
+
+  /// The account garam last named in the session that lasts, or null where
+  /// none was read in it. A kept list of another account is not shown.
+  Future<String?> confirmed();
+  Future<void> confirm(String account);
+
+  /// A session began or ended.
+  Future<void> unconfirm();
 }
 
 /// The Keychain or the Keystore's storage, so that nothing outside the
@@ -62,6 +72,7 @@ class SecureListStore implements ListStore {
     ),
   );
   static const _key = 'devices';
+  static const _confirmed = 'confirmed';
 
   @override
   Future<KeptList?> read() async {
@@ -90,7 +101,20 @@ class SecureListStore implements ListStore {
   );
 
   @override
-  Future<void> clear() => _storage.delete(key: _key);
+  Future<void> clear() async {
+    await _storage.delete(key: _key);
+    await unconfirm();
+  }
+
+  @override
+  Future<String?> confirmed() => _storage.read(key: _confirmed);
+
+  @override
+  Future<void> confirm(String account) =>
+      _storage.write(key: _confirmed, value: account);
+
+  @override
+  Future<void> unconfirm() => _storage.delete(key: _confirmed);
 }
 
 /// Where this phone's list stands against garam's.
@@ -151,12 +175,15 @@ class ListFollower {
     if (list.device(kept.own) == null) return _removed(kept.account);
     Followed held(Standing standing) =>
         (list: list, own: kept.own, standing: standing);
-    if (kept.forked) return held(Standing.forked);
 
     final state = await relay.state();
     if (state == null) return held(Standing.off);
+    if (await store.confirmed() != state.account) {
+      await store.confirm(state.account);
+    }
     if (state.account != kept.account) return held(Standing.otherAccount);
     if (state.listId != list.id) return held(Standing.otherList);
+    if (kept.forked) return held(Standing.forked);
 
     final sequence = list.sequence;
     var standing = Standing.latest;
@@ -256,4 +283,29 @@ class ListFollower {
     }
     return older ? Standing.behind : Standing.latest;
   }
+}
+
+/// Whether [entry], which was given to garam, is in the list, or null where
+/// that cannot be read. An answer may be lost, so this decides and not the
+/// answer to giving it (as the desktop's `give` does).
+Future<bool?> landed(
+  Future<Followed?> Function() follow,
+  ListStore store,
+  Signed entry,
+) async {
+  bool holds(DeviceList list) =>
+      list.entries.any((e) => listEquals(e.document, entry.document));
+  Followed? followed;
+  try {
+    followed = await follow();
+  } on Exception catch (error) {
+    debugPrint('list not taken: ${error.runtimeType}');
+  }
+  if (followed != null && holds(followed.list)) return true;
+  if (followed?.standing == Standing.latest) return false;
+  // What following kept before it failed.
+  final kept = await store.read();
+  if (kept == null) return null;
+  final list = DeviceList.read(kept.account, kept.entries, kept.leavings);
+  return holds(list) ? true : null;
 }

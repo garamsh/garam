@@ -482,143 +482,166 @@ export function RuleList({
               {t("rules.noMatch")}
             </p>
           ) : (
-            <table className="w-full table-fixed border-y text-sm">
-              <thead className="bg-muted/40 text-muted-foreground max-md:hidden">
-                <tr className="h-9 border-b">
-                  <th className="w-11 px-3 text-left">
-                    <input
-                      type="checkbox"
-                      aria-label={t("rules.selectAll")}
-                      className="size-4 accent-primary"
-                      disabled={pickable.length === 0}
-                      checked={picked > 0 && picked === pickable.length}
-                      ref={(box) => {
-                        if (box) {
-                          box.indeterminate =
-                            picked > 0 && picked < pickable.length;
-                        }
-                      }}
-                      onChange={(event) =>
-                        toggle(
-                          pickable.map((rule) => rule.id),
-                          event.target.checked,
-                        )
-                      }
-                    />
-                  </th>
-                  {head("name", "rules.col.name")}
-                  {head("effect", "rules.col.effect", told ? "w-22.5" : "w-32")}
-                  {told && (
-                    <>
-                      {head("who", "rules.who", "w-[14.75%]")}
-                      {head("may", "rules.col.may", "w-[20.5%] max-lg:hidden")}
-                      {head("where", "rules.where", "w-[15.5%] max-xl:hidden")}
-                    </>
-                  )}
-                  {head(
-                    "origin",
-                    "rules.col.origin",
-                    told ? "w-30 max-xl:hidden" : "w-48",
-                  )}
-                  {dated && head("changed", "rules.col.changed", "w-48")}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((rule) => (
-                  <tr
-                    key={rule.id}
-                    className={cn(
-                      "relative h-10 border-b last:border-b-0 max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:py-2.5",
-                      chosen.has(rule.id) && "bg-primary/5",
-                    )}
-                  >
-                    <td className="px-3 max-md:hidden">
-                      {rule.removable && (
-                        <input
-                          type="checkbox"
-                          aria-label={t("rules.select", { name: rule.name })}
-                          className="relative z-10 size-4 accent-primary"
-                          checked={chosen.has(rule.id)}
-                          onChange={(event) =>
-                            toggle([rule.id], event.target.checked)
+            // Columns are left out by the table's own width, which a side
+            // bar takes from the screen's, so the names keep a column.
+            <div className="@container">
+              <table className="w-full table-fixed border-y text-sm">
+                <thead className="bg-muted/40 text-muted-foreground max-md:hidden">
+                  <tr className="h-9 border-b">
+                    <th className="w-11 px-3 text-left">
+                      <input
+                        type="checkbox"
+                        aria-label={t("rules.selectAll")}
+                        className="size-4 accent-primary"
+                        disabled={pickable.length === 0}
+                        checked={picked > 0 && picked === pickable.length}
+                        ref={(box) => {
+                          if (box) {
+                            box.indeterminate =
+                              picked > 0 && picked < pickable.length;
                           }
-                        />
-                      )}
-                    </td>
-                    <td
-                      className={cn(
-                        "px-3 max-md:w-full max-md:px-0",
-                        dated && "max-md:pr-20",
-                      )}
-                    >
-                      <span className="flex items-center gap-2">
-                        {/* The name's press area is the row's. */}
-                        <button
-                          type="button"
-                          onClick={() => show(rule.id)}
-                          className="min-w-0 cursor-pointer truncate text-left font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-                        >
-                          {rule.name}
-                        </button>
-                        {rule.draft && (
-                          <Badge
-                            variant="outline"
-                            className={cn(told && "max-md:hidden")}
-                          >
-                            {t("rules.draft")}
-                          </Badge>
-                        )}
-                      </span>
-                    </td>
-                    <td className="px-3 max-md:px-0">
-                      <EffectMark effect={rule.effect} />
-                    </td>
+                        }}
+                        onChange={(event) =>
+                          toggle(
+                            pickable.map((rule) => rule.id),
+                            event.target.checked,
+                          )
+                        }
+                      />
+                    </th>
+                    {head("name", "rules.col.name")}
+                    {head(
+                      "effect",
+                      "rules.col.effect",
+                      told ? "w-22.5" : "w-32",
+                    )}
                     {told && (
                       <>
-                        <td
-                          className={cn(
-                            "truncate px-3 max-md:min-w-0 max-md:px-0 max-md:text-muted-foreground",
-                            rule.says?.kind === "code" &&
-                              "text-muted-foreground",
-                          )}
-                        >
-                          {cell(rule).who}
-                        </td>
-                        <td className="truncate px-3 max-lg:hidden">
-                          {cell(rule).may}
-                        </td>
-                        <td className="truncate px-3 max-xl:hidden">
-                          {cell(rule).where}
-                        </td>
-                        {rule.draft && (
-                          <td className="hidden max-md:block">
-                            <Badge variant="outline">{t("rules.draft")}</Badge>
-                          </td>
+                        {head("who", "rules.who", "w-[14.75%]")}
+                        {head(
+                          "may",
+                          "rules.col.may",
+                          "w-[20.5%] @max-4xl:hidden",
+                        )}
+                        {head(
+                          "where",
+                          "rules.where",
+                          "w-[15.5%] @max-5xl:hidden",
                         )}
                       </>
                     )}
-                    <td
+                    {head(
+                      "origin",
+                      "rules.col.origin",
+                      told ? "w-30 @max-7xl:hidden" : "w-48",
+                    )}
+                    {dated &&
+                      head(
+                        "changed",
+                        "rules.col.changed",
+                        "w-48 @max-[88rem]:w-32",
+                      )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((rule) => (
+                    <tr
+                      key={rule.id}
                       className={cn(
-                        "truncate px-3 text-muted-foreground max-md:px-0",
-                        told && "max-xl:hidden",
+                        "relative h-10 border-b last:border-b-0 max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:py-2.5",
+                        chosen.has(rule.id) && "bg-primary/5",
                       )}
                     >
-                      {t(originWord(rule.origin))}
-                    </td>
-                    {dated && (
-                      <td className="truncate px-3 text-muted-foreground max-md:absolute max-md:top-2.5 max-md:right-0 max-md:px-0">
-                        {rule.changed && when(rule.changed.at)}
-                        {rule.changed?.by && (
-                          <span className="max-md:hidden">
-                            , {rule.changed.by}
-                          </span>
+                      <td className="px-3 max-md:hidden">
+                        {rule.removable && (
+                          <input
+                            type="checkbox"
+                            aria-label={t("rules.select", { name: rule.name })}
+                            className="relative z-10 size-4 accent-primary"
+                            checked={chosen.has(rule.id)}
+                            onChange={(event) =>
+                              toggle([rule.id], event.target.checked)
+                            }
+                          />
                         )}
                       </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      <td
+                        className={cn(
+                          "px-3 max-md:w-full max-md:px-0",
+                          dated && "max-md:pr-20",
+                        )}
+                      >
+                        <span className="flex items-center gap-2">
+                          {/* The name's press area is the row's. */}
+                          <button
+                            type="button"
+                            onClick={() => show(rule.id)}
+                            className="min-w-0 cursor-pointer truncate text-left font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                          >
+                            {rule.name}
+                          </button>
+                          {rule.draft && (
+                            <Badge
+                              variant="outline"
+                              className={cn(told && "max-md:hidden")}
+                            >
+                              {t("rules.draft")}
+                            </Badge>
+                          )}
+                        </span>
+                      </td>
+                      <td className="px-3 max-md:px-0">
+                        <EffectMark effect={rule.effect} />
+                      </td>
+                      {told && (
+                        <>
+                          <td
+                            className={cn(
+                              "truncate px-3 max-md:min-w-0 max-md:px-0 max-md:text-muted-foreground",
+                              rule.says?.kind === "code" &&
+                                "text-muted-foreground",
+                            )}
+                          >
+                            {cell(rule).who}
+                          </td>
+                          <td className="truncate px-3 @max-4xl:hidden">
+                            {cell(rule).may}
+                          </td>
+                          <td className="truncate px-3 @max-5xl:hidden">
+                            {cell(rule).where}
+                          </td>
+                          {rule.draft && (
+                            <td className="hidden max-md:block">
+                              <Badge variant="outline">
+                                {t("rules.draft")}
+                              </Badge>
+                            </td>
+                          )}
+                        </>
+                      )}
+                      <td
+                        className={cn(
+                          "truncate px-3 text-muted-foreground max-md:px-0",
+                          told && "@max-7xl:hidden",
+                        )}
+                      >
+                        {t(originWord(rule.origin))}
+                      </td>
+                      {dated && (
+                        <td className="truncate px-3 text-muted-foreground max-md:absolute max-md:top-2.5 max-md:right-0 max-md:px-0">
+                          {rule.changed && when(rule.changed.at)}
+                          {rule.changed?.by && (
+                            <span className="max-md:hidden @max-[88rem]:hidden">
+                              , {rule.changed.by}
+                            </span>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
           {phone && pager}
         </>

@@ -2,6 +2,8 @@
 /// is built with it: a build asks by --dart-define=GARAM_REMOTE=true.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'kept_list.dart';
@@ -13,6 +15,15 @@ const remoteBuilt = bool.fromEnvironment('GARAM_REMOTE');
 /// whoever's they are, and the list.
 Future<void> forgetPhone() =>
     forgetList(SecureListStore(), const PhoneKeys('').destroy);
+
+/// Forgets which account garam last named, at each session's begin and end.
+void forgetConfirmed() {
+  unawaited(
+    inListTurn(SecureListStore().unconfirm).catchError((Object error) {
+      debugPrint('account not forgotten: ${error.runtimeType}');
+    }),
+  );
+}
 
 /// Adds what the Android build reads codes with to the app's licences.
 void registerScannerLicences() {

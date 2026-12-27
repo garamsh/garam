@@ -35,6 +35,18 @@ func (n *notes) SendApproved(_ context.Context, a remote.SendApproved) error {
 	return n.err
 }
 
+func (n *notes) failWith(err error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.err = err
+}
+
+func (n *notes) count() int {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return len(n.told)
+}
+
 const site = "app.example.org"
 
 // browserWithKey is a browser whose approval key is a passkey.
@@ -637,6 +649,31 @@ func TestSend_OfABrowserIsToldOfOnPhonesToo(t *testing.T) {
 			assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_outbox WHERE data LIKE '%Text of one%'"), "the news goes with each bot it names")
 		})
 	}
+}
+
+// A send that a browser approved is one the person must hear of: where
+// this PC could not raise it, it is raised again, and the phones are not
+// told a second time.
+func TestSend_OfABrowserIsToldAgainAtThePCUntilItCouldBeRaised(t *testing.T) {
+	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		phone := view(t, g, a, format.KindPhone)
+		a.hub.holds("mira", "one")
+		a.notes.failWith(errors.New("no screen"))
+		phone.hears()
+		v.sends(v.answerTo(v.opensSend(v.waits("Text of one")), format.ButtonAllowOnce))
+		require.Len(t, news(t, phone.hears()), 1)
+
+		later(time.Hour + time.Minute)
+		assert.GreaterOrEqual(t, a.notes.count(), 2, "raised again")
+		assert.Empty(t, news(t, phone.hears()))
+
+		a.notes.failWith(nil)
+		later(time.Hour)
+		raised := a.notes.count()
+		later(3 * time.Hour)
+		assert.Equal(t, raised, a.notes.count(), "no more once it was raised")
+		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_untold"))
+	})
 }
 
 // A browser without a passkey sees the card and approves nothing, and one

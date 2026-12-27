@@ -37,6 +37,12 @@ func (c *Client) HasSession(ctx context.Context) bool {
 		(!errorx.IsKind(err, errorx.KindUnauthenticated) && !errors.Is(err, secret.ErrKeyringLocked))
 }
 
+// Person is the GRN of who is signed in, read without reaching garam:
+// empty where nobody is known to be.
+func (c *Client) Person() (string, error) {
+	return c.session.Person()
+}
+
 // ReadSignedIn is SignedIn, except that a session in a locked keyring
 // is an error and not an account signed out of.
 func (c *Client) ReadSignedIn(ctx context.Context) (bool, error) {

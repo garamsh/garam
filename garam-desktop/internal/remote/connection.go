@@ -144,6 +144,16 @@ func (s *service) tidy(ctx context.Context) {
 // first, then the key documents and only then what was sealed to this PC
 // (Section 5.3). held is for how long after all that waited had come.
 func (s *service) connect(ctx context.Context) (held time.Duration, err error) {
+	use, err := s.repository.Use(ctx)
+	if err != nil {
+		return 0, err
+	}
+	// Nothing is asked of garam while remote use is off.
+	if use.On {
+		if err := s.known(ctx); err != nil {
+			return 0, err
+		}
+	}
 	d, err := s.begun(ctx)
 	if err != nil {
 		return 0, err
@@ -255,7 +265,7 @@ func (s *service) lookOnce(ctx context.Context) error {
 	s.change.Lock()
 	defer s.change.Unlock()
 	d, err := s.active(ctx)
-	if errors.Is(err, ErrOff) || errors.Is(err, ErrStopped) {
+	if none(err) || errors.Is(err, ErrStopped) {
 		return nil
 	}
 	if err != nil {
@@ -286,7 +296,7 @@ func (s *service) keepTurning(ctx context.Context, hangUp context.CancelCauseFun
 		}
 		err := s.turnKeys(ctx)
 		s.change.Unlock()
-		if errors.Is(err, ErrEarlierCopy) {
+		if errors.Is(err, ErrEarlierCopy) || errors.Is(err, ErrOtherAccount) {
 			hangUp(err)
 			return
 		}

@@ -51,7 +51,7 @@ class JoinRefused implements Exception {
 const longestPause = Duration(seconds: 30);
 
 /// Whether [error] may be gone by the next try.
-bool _passes(Exception error) =>
+bool mayPass(Exception error) =>
     error is IOException ||
     error is TimeoutException ||
     // The screen may go off while the PC is waited for.
@@ -296,7 +296,7 @@ class _Ask implements LinkAsk {
       try {
         return await ask();
       } on Exception catch (error) {
-        if (!_passes(error)) rethrow;
+        if (!mayPass(error)) rethrow;
         debugPrint('not answered: ${error.runtimeType}');
       }
       await _pause(pause);
@@ -328,7 +328,7 @@ class _Ask implements LinkAsk {
         pause = _joining.pause;
         await _pause(pause);
       } on Exception catch (error) {
-        if (!_passes(error)) rethrow;
+        if (!mayPass(error)) rethrow;
         debugPrint('not answered: ${error.runtimeType}');
         await _pause(pause);
         pause = _longer(pause);

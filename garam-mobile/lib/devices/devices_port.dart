@@ -15,7 +15,7 @@ class Device {
     this.hostsBots = false,
     this.connected = false,
     this.linkedAt,
-    this.unconfirmedBy,
+    this.awaiting = const [],
   });
 
   final String id;
@@ -30,33 +30,72 @@ class Device {
   final bool connected;
   final DateTime? linkedAt;
 
-  /// Set once the device is taken away, to the name of the PC that has
-  /// not yet said it knows. The device leaves the list once it has.
-  final String? unconfirmedBy;
+  /// Set once the device is taken away, to the names of the PCs that have
+  /// not yet said they know. The device leaves the list once they have.
+  final List<String> awaiting;
+}
+
+/// Where the list that is shown stands against garam's.
+enum ListState {
+  latest,
+
+  /// garam was not reached or goes on by what the phone did not take.
+  behind,
+
+  /// The two have parted, and nothing is added or taken away.
+  forked,
+}
+
+typedef Devices = ({List<Device> devices, ListState state});
+
+/// A change was given to garam and whether the list has it is not read yet.
+class ResultUnknown implements Exception {
+  ResultUnknown(this.check);
+
+  /// Reads again: whether the list has the change. It throws this again
+  /// where that still cannot be read.
+  final Future<bool> Function() check;
+
+  @override
+  String toString() => 'ResultUnknown';
 }
 
 abstract interface class DevicesPort {
   /// The account's devices, as they change.
-  Stream<List<Device>> watch();
+  Stream<Devices> watch();
 
-  /// Takes the device [id] away from the account.
+  /// Takes the device [id] away from the account. It throws
+  /// [ResultUnknown] where whether it did cannot be read.
   Future<void> remove(String id);
 
-  /// The camera's view. It hands [onCode] the text of each QR code it
-  /// reads, and asks for the camera itself.
+  /// Begins to allow a new PC, which shows its code once this has.
+  Future<AddScan> add();
+}
+
+/// An approval this phone began, until the new PC's code is read.
+abstract interface class AddScan {
+  /// The camera's view. It hands [onCode] the text of the first code of a
+  /// new device that it reads, and asks for the camera itself.
   Widget scanner(ValueChanged<String> onCode);
 
   /// What the new PC behind [code] asks. It fails where the code is none
-  /// of garam's, is another account's or has run out.
+  /// of this approval or the time is over.
   Future<AddAsk> read(String code);
+
+  /// Ends the approval where nothing was allowed.
+  Future<void> cancel();
 }
 
 /// A new PC that this phone may allow.
 abstract interface class AddAsk {
   String get pcName;
 
+  /// Whether the owner's bots run on it; else it only views.
+  bool get hostsBots;
+
   /// Signs the approval, which asks for the person first. It answers
-  /// false where the person turned back from that, and fails where the
-  /// approval did not get through.
+  /// false where the person turned back from that, fails where the
+  /// approval did not get through and throws [ResultUnknown] where whether
+  /// it did cannot be read.
   Future<bool> allow();
 }

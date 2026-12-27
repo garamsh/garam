@@ -1014,6 +1014,7 @@ Map<String, Finder> _addConfirmParts() {
     'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
     'icon': icon,
     'title': find.textContaining('허용할까요?'),
+    'role': find.textContaining('봇이 도는 PC'),
     'gives': find.textContaining('대화를 모두 읽고'),
     'unasked': find.textContaining('직접 시작한'),
     'cancel': _wideButton('취소'),

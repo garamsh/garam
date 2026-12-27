@@ -63,6 +63,11 @@ type hub struct {
 	forgetting func()
 	// old makes the daemon one that takes no files.
 	old bool
+	// forgetful makes the daemon one that continues no conversation.
+	forgetful bool
+	// turns is what each task was given, by its identifier, and began the
+	// ones the daemon says began their conversation.
+	turns, began sync.Map
 	// carried is the files each task was given, by its identifier.
 	carried sync.Map
 	message.Service
@@ -92,16 +97,24 @@ func (h *hub) GivenKey(context.Context, string) (bool, error) { return h.givenKe
 
 // Give gives through the daemon, and answers as one whose answer was
 // lost on the way back while lost lasts.
-func (h *hub) Give(ctx context.Context, bot, id, content string, files []message.Upload, suggest bool) error {
-	err := daemon.New(place.New(nil)).Give(ctx, bot, id, content, files, suggest)
-	h.inputs.Store(id, content)
-	h.carried.Store(id, files)
-	h.asked.Store(id, suggest)
+func (h *hub) Give(ctx context.Context, bot, id string, given message.Given) error {
+	err := daemon.New(place.New(nil)).Give(ctx, bot, id, given)
+	h.inputs.Store(id, given.Content)
+	h.carried.Store(id, given.Files)
+	h.asked.Store(id, given.Suggest)
+	h.turns.Store(id, given)
 	if h.lost > 0 {
 		h.lost--
 		return message.ErrUnreachable
 	}
 	return err
+}
+
+func (h *hub) Converses(ctx context.Context) (bool, error) {
+	if h.forgetful {
+		return false, nil
+	}
+	return daemon.New(place.New(nil)).Converses(ctx)
 }
 
 func (h *hub) Carries(ctx context.Context) error {
@@ -118,6 +131,7 @@ func (h *hub) Fits(content string) bool {
 func (h *hub) Read(ctx context.Context, bot, id string) (message.Result, error) {
 	result, err := daemon.New(place.New(nil)).Read(ctx, bot, id)
 	result.Reason, result.MovedTo, result.Suggestion, result.Restarted = h.reason, h.movedTo, h.suggestion, h.restarted
+	_, result.Began = h.began.Load(id)
 	return result, err
 }
 

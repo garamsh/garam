@@ -39,9 +39,10 @@ func (declaredBots) SetKind(context.Context, string, participant.WorkspaceKind) 
 
 type silentBots struct{}
 
-func (silentBots) Fits(string) bool              { return true }
-func (silentBots) Carries(context.Context) error { return nil }
-func (silentBots) Give(context.Context, string, string, string, []message.Upload, bool) error {
+func (silentBots) Fits(string) bool                        { return true }
+func (silentBots) Carries(context.Context) error           { return nil }
+func (silentBots) Converses(context.Context) (bool, error) { return false, nil }
+func (silentBots) Give(context.Context, string, string, message.Given) error {
 	return message.ErrGone
 }
 func (silentBots) Read(context.Context, string, string) (message.Result, error) {

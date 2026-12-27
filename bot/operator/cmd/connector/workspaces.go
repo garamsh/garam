@@ -50,6 +50,7 @@ type workspaceOptions struct {
 	agentImages       stringList
 	helperImage       string
 	podEnforcesEgress bool
+	podGrowDisk       bool
 	podEgressLLMURL   string
 	podToolProxyURL   string
 	podEgress         string
@@ -119,6 +120,9 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 	fs.BoolVar(&o.podEnforcesEgress, "pod-workspace-enforces-egress", true,
 		"Whether the cluster's network plugin enforces NetworkPolicy egress. "+
 			"False, a Pod workspace with egress rules is refused.")
+	fs.BoolVar(&o.podGrowDisk, "pod-workspace-grow-disk", false,
+		"Whether a Pod workspace's claim grows in place where its storage class allows it, which the connector "+
+			"needs get and list on StorageClasses for. False, it reads none and a larger disk is refused.")
 	fs.StringVar(&o.podEgressLLMURL, "pod-egress-llm-url", "",
 		"The LLM listener of the egress gateway a Pod workspace reaches its model at (bot ADR 0096).")
 	fs.StringVar(&o.podToolProxyURL, "pod-tool-proxy-url", "", "The tool proxy a Pod workspace reaches.")
@@ -267,6 +271,7 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	}
 	pod, err := podworkspace.New(podworkspace.Config{
 		Rest: env.rest, Namespace: o.namespace, HelperImage: o.helperImage, Egress: o.podEnforcesEgress,
+		KeepDisks: !o.podGrowDisk,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build the Pod provider: %w", err)

@@ -73,11 +73,13 @@ export function PageHeader({
   const name = useName();
   const design = useDesign();
   const unkept = save !== "saved" && save !== "saving";
+  // What is pressed goes under the title where large text leaves no room
+  // beside it.
   return (
-    <header className="sticky top-0 z-20 flex h-12 items-center gap-2 bg-background/90 px-4 backdrop-blur max-md:pl-14 touch:h-14">
+    <header className="sticky top-0 z-20 flex min-h-12 flex-wrap items-center gap-x-2 bg-background/90 px-4 backdrop-blur max-md:pl-14 touch:min-h-14">
       <nav
         aria-label={t("path")}
-        className="flex min-w-0 flex-1 items-center gap-1 text-sm text-muted-foreground"
+        className="flex min-w-24 flex-1 items-center gap-1 text-sm text-muted-foreground"
       >
         {trail.map((a) => (
           <span
@@ -94,7 +96,7 @@ export function PageHeader({
             <span aria-hidden>/</span>
           </span>
         ))}
-        <span className="min-w-12 truncate px-1 text-foreground/80">
+        <span className="min-w-12 truncate px-1 font-medium text-foreground">
           {pageTitle(page, t)}
         </span>
       </nav>
@@ -139,26 +141,13 @@ export function PageHeader({
             </button>
           ))}
       </span>
-      <Button
-        variant="ghost"
-        size="sm"
-        ref={chatButton}
-        aria-pressed={chatOpen}
-        onClick={toggleChat}
-        title={chatLabel ?? t("chat.aboutPage")}
-        className={cn("gap-1.5 touch:h-11", chatOpen && "bg-muted")}
-      >
-        <MessageCircleIcon className="size-4" />
-        <span className="tabular-nums">{chats || ""}</span>
-        <span className="sr-only">{chatLabel ?? t("chat.aboutPage")}</span>
-      </Button>
       {openShare && (
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           ref={shareButton}
           onClick={openShare}
-          className="gap-1.5 touch:h-11"
+          className="ml-auto gap-1.5 touch:h-11"
         >
           {t("share")}
           {shareLabel && (
@@ -168,6 +157,23 @@ export function PageHeader({
           )}
         </Button>
       )}
+      <Button
+        variant="ghost"
+        size="sm"
+        ref={chatButton}
+        aria-pressed={chatOpen}
+        onClick={toggleChat}
+        title={chatLabel ?? t("chat.aboutPage")}
+        className={cn(
+          "gap-1.5 touch:h-11",
+          !openShare && "ml-auto",
+          chatOpen && "bg-muted",
+        )}
+      >
+        <MessageCircleIcon className="size-4" />
+        <span className="tabular-nums">{chats || ""}</span>
+        <span className="sr-only">{chatLabel ?? t("chat.aboutPage")}</span>
+      </Button>
       {design.menu === "inline" ? (
         <span className="flex items-center gap-1">
           {more.map((m) => (

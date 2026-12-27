@@ -94,6 +94,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   same words as the owner's own says it again, and quotes what that
   one quoted
   ([ADR 0418](./adr/0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)).
+  What the owner writes there themselves is given to the bot as the next
+  turn of one conversation, under the random name `chat_conversations`
+  holds, with the chat's latest messages for an engine that cannot go on
+  with it (`turn.go`); a mail, a task, an automation's firing and a
+  request from outside are each a conversation of their own. An entry
+  says `forgot` where the conversation began anew and older words of the
+  chat were left out
+  ([ADR 0446](./adr/0446-the-owners-chat-with-a-bot-on-their-pc-is-one-conversation-and-goes-on-from-the-chats-latest-messages-where-the-engine-cannot.md)).
   `internal/app/` binds sending, conversations, the inbox, held
   messages, grant requests and the settings to the page. A chat a bot
   sent the owner is unread until the page shows the chat
@@ -1219,7 +1227,10 @@ hub decides is how a bot reaches them:
   `document.TaskService` and `account.BotTasks` from the platform, with
   a delegated token for `iam:document.read` to list, read and answer,
   `iam:document.write` for the rest, and `iam:message.send` beside it
-  where a task goes to anyone but the bot. What others wrote is in an
+  where a task goes to anyone but the bot. Sharing the task's page with
+  whoever it goes to is part of giving it: no token names
+  `iam:document.manage` for it, and the platform decides it by what the
+  bot and its owner both may do. What others wrote is in an
   answer only under `material`, quoted, with its writer's standing.
   `read_node` quotes every line of a body, those of the nodes it follows
   too, and puts a page's questions and answers after their lines outside

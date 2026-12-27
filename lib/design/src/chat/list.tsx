@@ -326,7 +326,7 @@ export function ChatList<C extends ListedChat>({
                         {chat.face}
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="flex min-w-0 items-center gap-2">
-                            <span className="min-w-0 flex-1 truncate font-[550]">
+                            <span className="min-w-0 flex-1 truncate font-[550] text-foreground">
                               {chat.name}
                             </span>
                             {chat.favorite && !archive && (
@@ -572,7 +572,7 @@ export function ChatWhose({
       ) : (
         <span
           aria-hidden
-          className="flex size-3.5 shrink-0 items-center justify-center rounded-sm bg-foreground/22 text-badge font-semibold text-foreground"
+          className="flex aspect-square min-w-3.5 shrink-0 items-center justify-center rounded-sm px-0.5 bg-foreground/22 text-badge font-semibold text-foreground"
         >
           {[...(you ?? "")][0]}
         </span>

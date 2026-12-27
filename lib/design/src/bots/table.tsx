@@ -73,7 +73,7 @@ function Name({
   choose?: (id: string) => void;
 }) {
   const style =
-    "inline-flex min-w-0 max-w-full items-center gap-2 rounded-md py-1 text-left align-middle font-medium sm:mr-2 sm:pr-2";
+    "inline-flex min-w-0 max-w-full items-center gap-2 rounded-md py-1 text-left align-middle text-table font-semibold sm:mr-2 sm:pr-2";
   const inside = (
     <>
       {row.avatar}

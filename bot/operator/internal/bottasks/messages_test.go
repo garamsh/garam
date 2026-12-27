@@ -25,6 +25,10 @@ import (
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
+// sendScope is the scope garam takes for a message, written out rather than read from the package, so a
+// change to it fails here.
+const sendScope = "iam:message.send"
+
 const (
 	keeperGRN = "grn:acme/iam/bot/keeper"
 	otherGRN  = "grn:acme/iam/bot/other"
@@ -105,7 +109,7 @@ func TestService_SendsAsTheBotAtTheMailAndChatRoutes(t *testing.T) {
 			assert.JSONEq(t, c.told, text)
 			require.Len(t, d.exchanges(), 1)
 			assert.Equal(t, keeperGRN, d.exchanges()[0].bot)
-			assert.Equal(t, []string{"iam:message.send"}, d.exchanges()[0].scope)
+			assert.Equal(t, []string{sendScope}, d.exchanges()[0].scope)
 		})
 	}
 }

@@ -20,3 +20,18 @@ it("keeps the ID of a bot nobody knows", () => {
   mount(<PersonChip id="grn:acme/iam/bot/b-1" />, { everyMember: true });
   expect(screen.getByText("grn:acme/iam/bot/b-1")).toBeInTheDocument();
 });
+
+const BOT = "grn:acme/iam/bot/b-1";
+
+it("says a bot nobody knows as removed where every bot was read", () => {
+  mount(<PersonChip id={BOT} />, { formerBot: "a removed bot" });
+  expect(screen.getByText("a removed bot")).toBeInTheDocument();
+});
+
+it("names one that is named and never offered", () => {
+  mount(<PersonChip id={BOT} />, {
+    others: [{ id: BOT, name: "Loa", bot: true }],
+    formerBot: "a removed bot",
+  });
+  expect(screen.getByText("Loa")).toBeInTheDocument();
+});

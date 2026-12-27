@@ -55,7 +55,10 @@ func newBots() *bots {
 func (b *bots) Fits(content string) bool      { return len(content) < 100_000 }
 func (b *bots) Carries(context.Context) error { b.carried++; return nil }
 
-func (b *bots) Give(_ context.Context, bot, id, content string, _ []message.Upload, _ bool) error {
+func (b *bots) Converses(context.Context) (bool, error) { return true, nil }
+
+func (b *bots) Give(_ context.Context, bot, id string, given message.Given) error {
+	content := given.Content
 	if b.giveErr != nil {
 		return b.giveErr
 	}
@@ -418,7 +421,7 @@ func TestGive_LeavesTheBotThatHasTheMessageRunning(t *testing.T) {
 	r.deliver()
 	declared, started := len(r.world.declared), len(r.world.started)
 
-	err := r.service.Give(t.Context(), "mira", m.ID, "content", nil, false)
+	err := r.service.Give(t.Context(), "mira", m.ID, message.Given{Content: "content"})
 
 	require.ErrorIs(t, err, message.ErrGiven)
 	assert.Len(t, r.world.declared, declared, "declaring stops the Bot")
@@ -458,7 +461,7 @@ func TestCalls_AreUnreachableUntilFilled(t *testing.T) {
 	unfilled := outside.New(daemon, r.kept, r.records, time.Now)
 
 	calls := map[string]error{
-		"give": unfilled.Give(t.Context(), "mira", m.ID, "content", nil, false),
+		"give": unfilled.Give(t.Context(), "mira", m.ID, message.Given{Content: "content"}),
 		"take": unfilled.Take(t.Context(), "mira", m.ID),
 		"stop": unfilled.Stop(t.Context(), "mira", m.ID),
 	}
@@ -551,7 +554,7 @@ func TestGive_RemovesTheConfinedBotAsItRefuses(t *testing.T) {
 	r.deliver()
 	r.world.startErr, r.world.registered = nil, true
 
-	err := r.service.Give(t.Context(), "mira", m.ID, "content", nil, false)
+	err := r.service.Give(t.Context(), "mira", m.ID, message.Given{Content: "content"})
 
 	require.ErrorIs(t, err, message.ErrRefused)
 	assert.Equal(t, []string{"errand-a"}, r.world.removed)

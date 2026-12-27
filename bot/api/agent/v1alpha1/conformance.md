@@ -53,6 +53,7 @@ The tests of `README.md`'s requirements: what each one is, and how a new adapter
 | CONV-1 | `CONV-1/a task that names a conversation is refused without a home, and one whose name is malformed is refused`. That turns continue one conversation and others see nothing of it is each adapter's: `internal/claudeadapter`'s and `internal/acpadapter`'s `TestAdapter_AConversation…` |
 | CONV-2 | None in the suite, as CONV-1 |
 | CONV-3 | `CONV-3/forgetting a conversation the workspace does not hold answers 204, and 409 while a task runs` |
+| CONV-4 | `CONV-4/…` for the member's bounds. That the harness is given it only where the conversation begins is each adapter's, as CONV-1 |
 | CRED-1 | `CRED-1/the caller writes no credential but short-lived tokens into a workspace`, in the caller suite, over a session naming two tools and `codehub`: a write to any path but the protocol's own, a service's among them, fails the case |
 | VER-1 | `INFO-1/info names the harness and the release` reads the release |
 | VER-2 | `VER-2/a caller skips an event type it does not know`, `VER-2/a caller reads a session state it does not know as unknown`, in the caller suite |

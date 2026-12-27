@@ -105,7 +105,7 @@ func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
 	assert.True(t, assignment.PC)
 
 	// The host child reads a message's environment for its task, and no other message's (interface 9's ENV-1).
-	_, err = svc.GiveMessage("reviewer", "task-1", "hello", map[string]string{"API_KEY": "granted-value"}, nil, false)
+	_, err = svc.GiveMessage("reviewer", "task-1", v1alpha1.NewMessage{Content: "hello", Environment: map[string]string{"API_KEY": "granted-value"}})
 	require.NoError(t, err)
 	environment := func(id string) (int, http.Header, map[string]string) {
 		var answer hosting.MessageEnvironment
@@ -122,13 +122,13 @@ func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
 	assert.NotContains(t, f.logs.String(), "granted-value", "the call's log holds no value")
 
 	// The host child hands on the suggestion after a message (SUGGEST-1).
-	_, err = svc.GiveMessage("reviewer", "task-3", "hello", nil, nil, true)
+	_, err = svc.GiveMessage("reviewer", "task-3", v1alpha1.NewMessage{Content: "hello", Suggest: true})
 	require.NoError(t, err)
 	status, _ = call(http.MethodPut, ours, hosting.BotsPath+"reviewer"+hosting.MessagesSegment+"task-3"+hosting.SuggestionSuffix,
 		strings.NewReader(`{"text":"suggested-words"}`), nil)
 	assert.Equal(t, http.StatusNoContent, status)
 	assert.NotContains(t, f.logs.String(), "suggested-words", "the call's log holds no text")
-	_, _, err = svc.EndForgottenMessages("reviewer", []string{"task-1"})
+	_, err = svc.EndForgottenMessages("reviewer", []string{"task-1"})
 	require.NoError(t, err)
 	status, _, env = environment("task-1")
 	assert.Equal(t, http.StatusConflict, status, "a forgotten message is given to no adapter (ENV-4)")

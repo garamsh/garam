@@ -1,6 +1,6 @@
 # ADR 0461: The phone app signs and seals with BoringSSL through one file, and writes only the order that HPKE gives
 
-> Status: accepted
+> Status: accepted; decision 7 is changed in part by [ADR-0470](./0470-a-phones-receiving-key-is-kept-where-it-was-put-and-the-app-looks-for-the-lock-below-android-15.md)
 > Date: 2026-12-27
 
 ## Context

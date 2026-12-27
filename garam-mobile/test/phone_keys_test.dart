@@ -5,12 +5,20 @@ import 'package:garam_remote/garam_remote.dart';
 
 /// The channel as a system would answer it, which keeps what was asked.
 class _System {
-  _System({this.holdsX25519 = false, this.fail = const {}}) {
+  _System({
+    this.makes = false,
+    this.held = false,
+    this.account = 'mine',
+    this.fail = const {},
+  }) {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(PhoneKeys.channel, answer);
   }
 
-  final bool holdsX25519;
+  /// Whether it makes and keeps a receiving key itself, and whether the
+  /// one asked about is kept so.
+  final bool makes, held;
+  final String account;
   final Map<String, String> fail;
   final asked = <String>[];
 
@@ -27,8 +35,10 @@ class _System {
       handed = List.of(arguments!['private']! as Uint8List);
     }
     return switch (call.method) {
-      'holdsX25519' => holdsX25519,
-      'receivingPublic' => Uint8List(32),
+      'owner' => account,
+      'makeReceiving' => makes,
+      'receiving' => {'public': Uint8List(32), 'held': held},
+      'agree' => Uint8List(32)..[0] = 1,
       _ => null,
     };
   }
@@ -37,20 +47,32 @@ class _System {
 Matcher refused(KeyRefusal why) =>
     throwsA(isA<KeyRefused>().having((error) => error.why, 'why', why));
 
+/// A public key to agree with.
+Uint8List _peer() => newAgreementKey().publicKey;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const keys = PhoneKeys();
+  const keys = PhoneKeys('mine');
 
-  test('beginning destroys the old keys before it makes new ones', () async {
-    final system = _System(holdsX25519: true);
+  test('beginning destroys the old keys, and owns the new last', () async {
+    final system = _System(makes: true);
     await keys.begin();
-    expect(system.asked, ['destroy', 'begin', 'holdsX25519', 'makeReceiving']);
+    expect(system.asked, ['destroy', 'begin', 'makeReceiving', 'own']);
+  });
+
+  test('two beginnings take turns', () async {
+    final system = _System(makes: true);
+    await Future.wait([keys.begin(), keys.begin()]);
+    const one = ['destroy', 'begin', 'makeReceiving', 'own'];
+    expect(system.asked, [...one, ...one]);
   });
 
   test('a beginning that fails leaves no key', () async {
     final system = _System(fail: {'keepReceiving': 'key'});
     await expectLater(keys.begin(), throwsA(isA<PlatformException>()));
     expect(system.asked.last, 'destroy');
+    // The next one is not held up by it.
+    await expectLater(keys.begin(), throwsA(isA<PlatformException>()));
   });
 
   test('a phone without a screen lock is said to have none', () async {
@@ -58,16 +80,55 @@ void main() {
     await expectLater(keys.begin(), refused(KeyRefusal.noLock));
   });
 
+  test("another account's keys are not read or changed", () async {
+    final system = _System(account: 'theirs');
+    await expectLater(keys.identity(), refused(KeyRefusal.gone));
+    await expectLater(keys.receiving(1), refused(KeyRefusal.gone));
+    await expectLater(keys.addReceiving(2), refused(KeyRefusal.gone));
+    await expectLater(keys.removeReceiving(1), refused(KeyRefusal.gone));
+    expect(system.asked, everyElement('owner'));
+  });
+
   test('a key that is not there is gone', () async {
     _System();
     await expectLater(keys.identity(), refused(KeyRefusal.gone));
   });
 
+  test('a key is used where it is kept', () async {
+    final system = _System(held: true);
+    await (await keys.receiving(1)).agree(_peer());
+    expect(system.asked.last, 'agree');
+
+    final kept = _System(makes: true, fail: {'receivingPrivate': 'locked'});
+    await expectLater(
+      (await keys.receiving(1)).agree(_peer()),
+      refused(KeyRefusal.locked),
+    );
+    expect(kept.asked.last, 'receivingPrivate');
+  });
+
+  test('a locked key is raised, and no peer is taken for bad', () async {
+    _System(held: true, fail: {'agree': 'locked'});
+    final key = await keys.receiving(1);
+    await expectLater(key.agree(_peer()), refused(KeyRefusal.locked));
+  });
+
+  test('a peer that is no key never reaches the system', () async {
+    final system = _System(held: true);
+    final key = await keys.receiving(1);
+    expect(await key.agree(Uint8List(32)), isNull);
+    expect(await key.agree(Uint8List(31)), isNull);
+    expect(system.asked, isNot(contains('agree')));
+  });
+
   test('a private key handed over to be stored is wiped here', () async {
     final system = _System();
     late NewAgreementKey made;
-    await PhoneKeys(newKey: () => made = newAgreementKey()).addReceiving(1);
-    expect(system.asked, ['holdsX25519', 'keepReceiving']);
+    await PhoneKeys(
+      'mine',
+      newKey: () => made = newAgreementKey(),
+    ).addReceiving(1);
+    expect(system.asked, ['owner', 'makeReceiving', 'keepReceiving']);
     expect(system.handed!.toSet().length, greaterThan(1));
     expect(made.privateKey, everyElement(0));
   });
@@ -76,7 +137,7 @@ void main() {
     _System(fail: {'keepReceiving': 'key'});
     late NewAgreementKey made;
     await expectLater(
-      PhoneKeys(newKey: () => made = newAgreementKey()).addReceiving(1),
+      PhoneKeys('mine', newKey: () => made = newAgreementKey()).addReceiving(1),
       throwsA(isA<PlatformException>()),
     );
     expect(made.privateKey, everyElement(0));

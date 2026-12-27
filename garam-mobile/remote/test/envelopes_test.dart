@@ -230,6 +230,33 @@ void main() {
     }
   });
 
+  test('an envelope is kept while the key does not serve', () async {
+    final c = await newCast();
+    final devices = await listed(c.pc, [c.phone]);
+    final numbers = Numbers();
+    final sealed = await sealTo(
+      headOf(c.phone, c.pc, devices, EnvelopeClass.kept),
+      c.phone,
+      c.pc,
+      jsonEncode({'data': <String, Object?>{}, 'name': 'x'}),
+    );
+    final locked = Recipient(
+      account: account,
+      self: c.pc.id,
+      list: devices,
+      key: (_, _) => _Locked(c.pc.receiving),
+      numbers: (_) => numbers,
+    );
+    var stores = 0;
+    await expectLater(
+      locked.open(sealed, now, (_) async => stores++),
+      throwsA(isA<_LockedKey>()),
+    );
+    // Nothing was stored or numbered, so it opens once the key serves.
+    expect(stores, 0);
+    expect(numbers.marks.json, const Marks().json);
+  });
+
   test('what is stored with a word', () async {
     final c = await newCast();
     final devices = await listed(c.pc, [c.phone]);
@@ -422,3 +449,17 @@ void main() {
 const _ask =
     '{"word":"view.get","id":"AAAAAAAAAAAAAAAAAAAAAA","received":0,'
     '"oldest":1,"data":{}}';
+
+final class _LockedKey implements Exception {}
+
+final class _Locked implements AgreementKey {
+  _Locked(this._key);
+
+  final AgreementKey _key;
+
+  @override
+  Uint8List get publicKey => _key.publicKey;
+
+  @override
+  Future<Uint8List?> agree(Uint8List peer) => throw _LockedKey();
+}

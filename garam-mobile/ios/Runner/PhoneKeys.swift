@@ -9,8 +9,10 @@ import Security
 // simulator has no Enclave and asks for nobody.
 enum PhoneKeys {
   private static let service = "sh.garam.mobile.receiving"
-  // A signature with the approval key waits for the person, so no call
-  // is answered on the main thread.
+  private static let owners = "sh.garam.mobile.keys-owner"
+  // A signature waits for the person, so it has a line of its own: the
+  // other keys serve while the system asks.
+  private static let signing = DispatchQueue(label: "sh.garam.mobile.signing")
   private static let queue = DispatchQueue(label: "sh.garam.mobile.device-keys")
 
   private struct Refused: Error {
@@ -21,7 +23,7 @@ enum PhoneKeys {
   static func register(with messenger: FlutterBinaryMessenger) {
     FlutterMethodChannel(name: "sh.garam.mobile/device-keys", binaryMessenger: messenger)
       .setMethodCallHandler { call, result in
-        queue.async {
+        (call.method == "sign" ? signing : queue).async {
           let answer: Any?
           do {
             answer = try handle(call.method, call.arguments as? [String: Any] ?? [:])
@@ -41,29 +43,40 @@ enum PhoneKeys {
     switch method {
     case "begin":
       try begin()
+    case "own":
+      try own(arguments["account"] as! String)
+    case "owner":
+      return try owner()
     case "publicKey":
       return try publicKey(arguments["key"] as! String)
     case "sign":
       return FlutterStandardTypedData(
         bytes: try sign(
           arguments["key"] as! String, bytes("message"), arguments["reason"] as! String))
-    case "holdsX25519":
+    case "makeReceiving":
+      // The Enclave holds no X25519 key.
       return false
     case "keepReceiving":
       try keep(number(), public: bytes("public"), private: bytes("private"))
-    case "receivingPublic":
+    case "receiving":
       return try read(number(), kSecReturnAttributes).map {
-        FlutterStandardTypedData(
-          bytes: ($0 as! [String: Any])[kSecAttrGeneric as String] as! Data)
+        let point = ($0 as! [String: Any])[kSecAttrGeneric as String] as! Data
+        return ["public": FlutterStandardTypedData(bytes: point), "held": false] as [String: Any]
       }
     case "receivingPrivate":
       guard let found = try read(number(), kSecReturnData) else {
         throw Refused(code: "gone", message: "no receiving key")
       }
-      return FlutterStandardTypedData(bytes: found as! Data)
+      let key = found as! Data
+      guard key.count == 32 else {
+        throw Refused(code: "gone", message: "the receiving key is not readable")
+      }
+      return FlutterStandardTypedData(bytes: key)
     case "removeReceiving":
       try delete(receiving(number()))
     case "destroy":
+      // The owner goes first: what a failure leaves behind is nobody's.
+      try delete([kSecClass: kSecClassGenericPassword, kSecAttrService: owners])
       try delete(query("identity"))
       try delete(query("approval"))
       try delete([kSecClass: kSecClassGenericPassword, kSecAttrService: service])
@@ -71,6 +84,27 @@ enum PhoneKeys {
       return FlutterMethodNotImplemented
     }
     return nil
+  }
+
+  private static func own(_ account: String) throws {
+    try check(
+      SecItemAdd(
+        [
+          kSecClass: kSecClassGenericPassword,
+          kSecAttrService: owners,
+          kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+          kSecValueData: Data(account.utf8),
+        ] as CFDictionary, nil))
+  }
+
+  private static func owner() throws -> String? {
+    var found: CFTypeRef?
+    let status = SecItemCopyMatching(
+      [kSecClass: kSecClassGenericPassword, kSecAttrService: owners, kSecReturnData: true]
+        as CFDictionary, &found)
+    if status == errSecItemNotFound { return nil }
+    try check(status)
+    return String(data: found as! Data, encoding: .utf8)
   }
 
   private static func query(_ name: String) -> [CFString: Any] {
@@ -176,12 +210,15 @@ enum PhoneKeys {
   }
 
   private static func keep(_ number: String, public: Data, private: Data) throws {
-    try delete(receiving(number))
     var item = receiving(number)
     item[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
     item[kSecAttrGeneric] = `public`
     item[kSecValueData] = `private`
-    try check(SecItemAdd(item as CFDictionary, nil))
+    let status = SecItemAdd(item as CFDictionary, nil)
+    if status == errSecDuplicateItem {
+      throw Refused(code: "taken", message: "receiving key \(number) is there already")
+    }
+    try check(status)
   }
 
   private static func read(_ number: String, _ what: CFString) throws -> Any? {
@@ -200,6 +237,9 @@ enum PhoneKeys {
   }
 
   private static func check(_ status: OSStatus) throws {
+    if status == errSecInteractionNotAllowed {
+      throw Refused(code: "locked", message: "the phone is locked")
+    }
     guard status == errSecSuccess else {
       throw Refused(code: "key", message: "keychain status \(status)")
     }

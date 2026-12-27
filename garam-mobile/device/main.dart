@@ -4,8 +4,8 @@
 library;
 
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:garam_mobile/devices/phone_keys.dart';
 import 'package:garam_remote/garam_remote.dart';
@@ -34,14 +34,15 @@ Future<void> _say(String line) async {
 }
 
 Future<void> _check() async {
-  const keys = PhoneKeys();
+  const keys = PhoneKeys('check');
   // The prompt comes only once the activity is in front.
   await Future<void>.delayed(const Duration(seconds: 2));
   await keys.begin();
   final message = Uint8List.fromList(List.generate(64, (i) => i));
   final identity = await keys.identity();
   _expect(identity.publicKey.length == 65, 'the identity key is no point');
-  _expect((await identity.sign(message)).first == 0x30, 'no DER signature');
+  _expect(await provesItself(identity, message), 'the identity key');
+  await _gone(const PhoneKeys('another').identity);
 
   // Both sides agree on the same bytes, wherever the private half is.
   final first = await keys.receiving(1);
@@ -53,27 +54,42 @@ Future<void> _check() async {
     'two numbers have one key',
   );
   await _agrees(second);
+  // The base point of zeros is no key to agree with.
+  _expect(await second.agree(Uint8List(32)) == null, 'agreed with zeros');
+  try {
+    await keys.addReceiving(2);
+    throw StateError('a number was used twice');
+  } on PlatformException catch (error) {
+    _expect(error.code == 'taken', error.code);
+  }
   await keys.removeReceiving(1);
   await _gone(() => keys.receiving(1));
 
   // The approval key signs for no one who did not answer the system's
-  // prompt: android.sh closes it. A simulator has no such prompt.
+  // prompt: android.sh closes the first and answers the second. A
+  // simulator has no such prompt.
   final approval = await keys.approval('garam');
   _expect(
     toBase64(approval.publicKey) != toBase64(identity.publicKey),
     'the approval key is the identity key',
   );
   if (Platform.isAndroid) {
-    await _say('garam-keys-asking');
+    final asks = await PhoneKeys.channel.invokeMapMethod<String, Object?>(
+      'approvalAsks',
+    );
+    // A time of grace is a number of seconds above zero.
+    _expect(asks!['required'] == true, 'the approval key asks for nobody');
+    _expect((asks['seconds']! as int) <= 0, 'a time of grace: $asks');
+    await _say('garam-keys-asking-close');
     try {
       await approval.sign(message);
       throw StateError('the approval key signed unasked');
     } on KeyRefused catch (refused) {
       _expect(refused.why == KeyRefusal.cancelled, '$refused');
     }
-  } else {
-    _expect((await approval.sign(message)).first == 0x30, 'no DER signature');
+    await _say('garam-keys-asking-pin');
   }
+  _expect(await provesItself(approval, message), 'the approval key');
 
   await keys.destroy();
   await _gone(keys.identity);

@@ -22,10 +22,16 @@ while [ "$tries" -gt 0 ]; do
 	log=$(adb logcat -d -s flutter:I)
 	said=$(printf '%s\n' "$log" | grep -o 'garam-keys-check: .*' || true)
 	test -z "$said" || break
-	# The prompt is open: the first press may close only its keyboard.
-	if printf '%s\n' "$log" | grep -q 'garam-keys-asking'; then
+	# A prompt is open. The one to be closed may take two presses, the
+	# first closing only its keyboard. The other is given the PIN.
+	if printf '%s\n' "$log" | grep -q 'garam-keys-asking-pin'; then
+		if [ $((tries % 5)) = 0 ]; then
+			adb shell input text 1111
+			adb shell input keyevent KEYCODE_ENTER
+		fi
+	elif printf '%s\n' "$log" | grep -q 'garam-keys-asking-close'; then
 		sleep 2
-		adb logcat -d -s flutter:I | grep -q 'garam-keys-check: ' ||
+		adb logcat -d -s flutter:I | grep -qE 'garam-keys-(asking-pin|check: )' ||
 			adb shell input keyevent KEYCODE_BACK
 	fi
 	tries=$((tries - 1))

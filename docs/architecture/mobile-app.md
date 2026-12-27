@@ -110,8 +110,13 @@ so on each screen.
   The identity and approval keys are P-256 keys of the Secure Enclave or
   the Keystore, and the approval key has the system ask for the person at
   each signature, so a phone without a screen lock gets no keys.
-  Receiving keys are kept by number as ADR-0461 decision 7 says.
-  Beginning destroys what keys there were before it makes new ones.
+  A receiving key is held by the Keystore where it can, and is otherwise
+  stored sealed and read per use (ADR-0461 decision 7, ADR-0470); it is
+  looked for where it was put, whatever the system has become since.
+  A locked phone is an error that keeps what waits for the key, and only
+  a bad peer gives no agreement. The keys are one account's: beginning
+  destroys what there was and names the account last, and signing out
+  and a first run must destroy them when a screen uses them.
   `garam-mobile/device/` runs them on Android 11 and 13 emulators and in
   an iPhone simulator. A simulator has no Secure Enclave and asks for
   nobody, so that the iPhone asks is seen on a phone alone.

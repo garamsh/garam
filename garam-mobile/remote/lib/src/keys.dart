@@ -78,6 +78,10 @@ Future<Uint8List> signatureOf(SigningKey key, Uint8List message) async {
   return numbers;
 }
 
+/// Whether what [key] signs is verified by its public key.
+Future<bool> provesItself(SigningKey key, Uint8List message) async =>
+    ssl.verifyP256(key.publicKey, message, await signatureOf(key, message));
+
 extension WipeBytes on Uint8List {
   /// Overwrites these bytes with zeros. A copy the runtime made as it
   /// moved them is out of reach.

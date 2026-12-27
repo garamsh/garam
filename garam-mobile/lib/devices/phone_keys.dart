@@ -1,6 +1,6 @@
 /// The private keys this phone has as one of the account's devices
 /// (specs/remote-devices §4.1), in the places of its system (ADR-0461
-/// decision 7): PhoneKeys.swift and PhoneKeys.kt.
+/// decision 7, ADR-0470): PhoneKeys.swift and PhoneKeys.kt.
 library;
 
 import 'package:flutter/services.dart';
@@ -15,8 +15,13 @@ enum KeyRefusal {
   /// key.
   noLock,
 
-  /// The key is not there any more, or the system gave it up with the
-  /// screen lock. The phone is approved anew.
+  /// The phone is locked. The key serves again once it is unlocked, so
+  /// nothing that waits for it is given up.
+  locked,
+
+  /// The account has no such key here: it was never made, was destroyed
+  /// or was given up by the system with the screen lock. The phone is
+  /// approved anew.
   gone,
 }
 
@@ -29,28 +34,43 @@ final class KeyRefused implements Exception {
   String toString() => 'KeyRefused(${why.name})';
 }
 
+/// The keys of [account] on this phone. Another account's are not read.
 class PhoneKeys {
-  const PhoneKeys({this.newKey = newAgreementKey});
+  const PhoneKeys(this.account, {this.newKey = newAgreementKey});
+
+  final String account;
 
   /// Makes a receiving key that is handed over to be stored.
   final NewAgreementKey Function() newKey;
 
   static const channel = MethodChannel('sh.garam.mobile/device-keys');
 
+  /// What last began to change the keys. Changes take turns, so that two
+  /// never leave the parts of each.
+  static Future<void> _last = Future.value();
+
+  static Future<T> _inTurn<T>(Future<T> Function() change) {
+    final done = _last.then((_) => change());
+    _last = done.then((_) {}, onError: (Object _) {});
+    return done;
+  }
+
   /// Destroys what keys there were and makes all three anew, the
   /// receiving key under number 1: a device that is approved again has
   /// new keys, and an iPhone's keychain keeps those of an app that was
   /// removed.
-  Future<void> begin() async {
-    await destroy();
+  Future<void> begin() => _inTurn(() async {
+    await _call<void>('destroy');
     try {
       await _call<void>('begin');
-      await addReceiving(1);
+      await _make(1);
+      // Last, so that keys half made are nobody's.
+      await _call<void>('own', {'account': account});
     } on Object {
-      await destroy();
+      await _call<void>('destroy');
       rethrow;
     }
-  }
+  });
 
   Future<SigningKey> identity() async =>
       _HeldSigningKey(await _public('identity'), 'identity', '');
@@ -61,13 +81,16 @@ class PhoneKeys {
       _HeldSigningKey(await _public('approval'), 'approval', reason);
 
   Future<AgreementKey> receiving(int number) async {
-    final public = await _call<Uint8List>('receivingPublic', {
+    await _mine();
+    final found = await _call<Map<Object?, Object?>>('receiving', {
       'number': number,
     });
-    if (public == null) {
+    if (found == null) {
       throw const KeyRefused(KeyRefusal.gone);
     }
-    if (await _call<bool>('holdsX25519') ?? false) {
+    final public = found['public']! as Uint8List;
+    // Where this key is, and not what the system could do by now.
+    if (found['held']! as bool) {
       return _HeldAgreementKey(public, number);
     }
     return ReadAgreementKey(
@@ -77,13 +100,23 @@ class PhoneKeys {
     );
   }
 
-  /// Makes the receiving key [number]. Where the system agrees with no
-  /// X25519 key it is made here and handed over to be stored.
-  Future<void> addReceiving(int number) async {
-    if (await _call<bool>('holdsX25519') ?? false) {
-      await _call<void>('makeReceiving', {'number': number});
-      return;
-    }
+  /// Makes the receiving key [number], which must be a new one.
+  Future<void> addReceiving(int number) => _inTurn(() async {
+    await _mine();
+    await _make(number);
+  });
+
+  Future<void> removeReceiving(int number) => _inTurn(() async {
+    await _mine();
+    await _call<void>('removeReceiving', {'number': number});
+  });
+
+  Future<void> destroy() => _inTurn(() => _call<void>('destroy'));
+
+  /// The system makes the key and keeps it where it can agree with it,
+  /// and otherwise it is made here and handed over to be stored.
+  Future<void> _make(int number) async {
+    if ((await _call<bool>('makeReceiving', {'number': number}))!) return;
     final made = newKey();
     try {
       await _call<void>('keepReceiving', {
@@ -96,12 +129,14 @@ class PhoneKeys {
     }
   }
 
-  Future<void> removeReceiving(int number) =>
-      _call<void>('removeReceiving', {'number': number});
-
-  Future<void> destroy() => _call<void>('destroy');
+  Future<void> _mine() async {
+    if (await _call<String>('owner') != account) {
+      throw const KeyRefused(KeyRefusal.gone);
+    }
+  }
 
   Future<Uint8List> _public(String key) async {
+    await _mine();
     final point = await _call<Uint8List>('publicKey', {'key': key});
     if (point == null) {
       throw const KeyRefused(KeyRefusal.gone);
@@ -117,6 +152,7 @@ Future<T?> _call<T>(String method, [Map<String, Object?>? arguments]) async {
     throw switch (error.code) {
       'cancelled' => const KeyRefused(KeyRefusal.cancelled),
       'no-lock' => const KeyRefused(KeyRefusal.noLock),
+      'locked' => const KeyRefused(KeyRefusal.locked),
       'gone' => const KeyRefused(KeyRefusal.gone),
       _ => error,
     };
@@ -147,7 +183,18 @@ final class _HeldAgreementKey implements AgreementKey {
 
   final int _number;
 
+  /// Null only for a [peer] that is no key to agree with. A key that
+  /// does not serve throws, so that what it was to open is kept.
   @override
-  Future<Uint8List?> agree(Uint8List peer) =>
-      _call<Uint8List>('agree', {'number': _number, 'peer': peer});
+  Future<Uint8List?> agree(Uint8List peer) async {
+    // A key made for this question agrees with any peer the system's can.
+    final any = newAgreementKey();
+    final probe = await ReadAgreementKey(
+      any.publicKey,
+      () async => any.privateKey,
+    ).agree(peer);
+    if (probe == null) return null;
+    probe.wipe();
+    return _call<Uint8List>('agree', {'number': _number, 'peer': peer});
+  }
 }

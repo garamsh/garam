@@ -529,6 +529,8 @@ export function rulesPort(core: RulesCore, t: Say): PermissionsPort {
     activate: (org, rule) => core.activateRule(org, rule),
     use: (org, rule, version) => core.useRuleVersion(org, rule, version),
     remove: (org, rule) => core.deleteRule(org, rule),
+    // The core asks one permission at a time, so the question's are
+    // asked in turn; any that cannot be answered answers for all.
     ask: async (org, of, question): Promise<TrialOutcome> => {
       const decision = (value: string) =>
         value === "allow" || value === "deny" || value === "unknown"

@@ -18,7 +18,11 @@ class BottomMenu extends StatelessWidget {
     required this.selected,
     required this.onChoose,
     required this.inset,
+    this.waiting = 0,
   });
+
+  /// How many turns wait, shown on home while another screen is.
+  final int waiting;
 
   final Map<AppTab, String> labels;
   final AppTab selected;
@@ -50,6 +54,9 @@ class BottomMenu extends StatelessWidget {
                       icon: _icons[tab]!,
                       label: labels[tab]!,
                       selected: tab == selected,
+                      count: tab == AppTab.home && tab != selected
+                          ? waiting
+                          : 0,
                       onTap: () => onChoose(tab),
                     ),
                   ),
@@ -69,8 +76,10 @@ class _Tab extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    required this.count,
   });
 
+  final int count;
   final LineIcon icon;
   final String label;
   final bool selected;
@@ -83,7 +92,7 @@ class _Tab extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
+      label: count > 0 ? '$label, $count' : label,
       excludeSemantics: true,
       onTap: onTap,
       child: InkResponse(
@@ -94,13 +103,24 @@ class _Tab extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Line(
-                icon,
-                size: MenuMeasures.icon,
-                color: color,
-                stroke: selected
-                    ? MenuMeasures.selectedStroke
-                    : MenuMeasures.stroke,
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Line(
+                    icon,
+                    size: MenuMeasures.icon,
+                    color: color,
+                    stroke: selected
+                        ? MenuMeasures.selectedStroke
+                        : MenuMeasures.stroke,
+                  ),
+                  if (count > 0)
+                    Positioned(
+                      left: MenuMeasures.badgeStart,
+                      top: -MenuMeasures.badgeRise,
+                      child: _Badge(count),
+                    ),
+                ],
               ),
               const SizedBox(height: MenuMeasures.labelGap),
               Text(
@@ -113,6 +133,38 @@ class _Tab extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge(this.count);
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return Container(
+      constraints: const BoxConstraints(minWidth: MenuMeasures.badge),
+      height: MenuMeasures.badge,
+      padding: const EdgeInsets.symmetric(horizontal: MenuMeasures.badgeSide),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: palette.primary,
+        borderRadius: BorderRadius.circular(MenuMeasures.badge),
+        boxShadow: [
+          BoxShadow(
+            color: palette.background,
+            spreadRadius: MenuMeasures.badgeRing,
+          ),
+        ],
+      ),
+      child: Text(
+        '$count',
+        textScaler: TextScaler.noScaling,
+        style: MenuMeasures.badgeText.style(palette.primaryForeground),
       ),
     );
   }

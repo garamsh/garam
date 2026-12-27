@@ -80,6 +80,7 @@ test("Automations is in Korean, with its schedule in Korean words", async () => 
     <Automations
       core={
         {
+          stopSwitch: async () => ({ on: false }),
           participants: async () => [{ id: "b", name: "Ada", kind: "bot" }],
           automations: async () => [
             {

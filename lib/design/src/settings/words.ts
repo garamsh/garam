@@ -69,6 +69,7 @@ export type Word =
   | "prefs.workspace"
   | "prefs.limits"
   | "prefs.automations"
+  | "prefs.stopSwitch"
   | "prefs.groups"
   | "prefs.services"
   | "prefs.secrets"

@@ -480,6 +480,67 @@ describe("access to what is kept", () => {
     await waitFor(() => expect(store.records.size).toBe(0));
   });
 
+  it("is told the page is writable again once a write is taken", async () => {
+    const store = memory();
+    const at = server(store);
+    const { result } = await open(at.window());
+    at.refuse(403);
+    act(() => result.current.setBlocks(added("typed")));
+    await waitFor(() =>
+      expect(store.access).toHaveBeenLastCalledWith("p", false),
+    );
+    at.refuse(null);
+    store.access.mockClear();
+    await act(() => result.current.retry());
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(store.access.mock.calls).toEqual([["p", true]]);
+  });
+
+  it("is told the same where the retry has nothing left to write", async () => {
+    const store = memory();
+    const at = server(store);
+    const { result } = await open(at.window());
+    at.refuse(503);
+    act(() => result.current.setBlocks(added("typed")));
+    await waitFor(() => expect(result.current.save).toBe("failed"));
+    // The write had arrived after all, and only its answer was lost.
+    at.set({ blocks: [...first.blocks, ...added("typed").slice(2)] });
+    at.refuse(null);
+    store.access.mockClear();
+    await act(() => result.current.retry());
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(store.access).toHaveBeenCalledWith("p", true);
+  });
+
+  it("says it is not kept once a refusal read again is confirmed", async () => {
+    const store = memory();
+    const at = server(store);
+    const { result } = await open(at.window());
+    at.refuse(503);
+    act(() => result.current.setBlocks(added("typed")));
+    await waitFor(() => expect(result.current.kept).toBe("kept"));
+
+    at.refuse(403);
+    store.access.mockImplementation(async (_, writes) => {
+      if (writes) return false;
+      store.records.clear();
+      return true;
+    });
+    await act(() => result.current.retry());
+    await waitFor(() => expect(result.current.kept).toBe("off"));
+
+    // Nothing of it is written again while the page stays refused.
+    store.keep.mockClear();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await new Promise((done) => setTimeout(done, 50));
+    expect(store.keep).not.toHaveBeenCalled();
+    expect(store.records.size).toBe(0);
+    vi.restoreAllMocks();
+  });
+
   it("is told of a page lost while open, and of a retry refused", async () => {
     const store = memory();
     const at = server(store);

@@ -10,7 +10,7 @@ test("asks the core for the space, as the account the page reads it as", async (
     Writings: vi.fn(async () => [writing]),
     WritingPages: vi.fn(async () => null),
     DiscardWriting: vi.fn(async () => {}),
-    WritingAccess: vi.fn(async () => {}),
+    WritingAccess: vi.fn(async () => true),
   };
   const store = coworkDrafts(calls as unknown as WritingCalls, "acme", "alice");
 
@@ -25,6 +25,6 @@ test("asks the core for the space, as the account the page reads it as", async (
   expect(calls.DropWriting).toHaveBeenCalledWith("acme", "alice", "r");
   await store.discard("p");
   expect(calls.DiscardWriting).toHaveBeenCalledWith("acme", "alice", "p");
-  await store.access("p", false);
+  expect(await store.access("p", false)).toBe(true);
   expect(calls.WritingAccess).toHaveBeenCalledWith("acme", "alice", "p", false);
 });

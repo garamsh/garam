@@ -138,6 +138,11 @@ so on each screen.
   it. Its keys are the system's, and the approval is timed by the
   phone's clock that counts its sleep (`lib/devices/phone_joining.dart`).
   No screen reaches it yet.
+- **Remote use is in a build only by its switch**
+  (`lib/devices/remote_build.dart`, `--dart-define=GARAM_REMOTE=true`),
+  which no release has: the built release is searched for what only
+  remote use holds. With it, a sign-out, a deleted account and a first
+  run destroy the phone's device keys and its list.
 - **Home is drawn from each PC's latest view** and its waiting entries
   (`specs/remote-devices`). A card offers its buttons only where this
   phone may answer it. A `send` is read whole from the PC before a

@@ -10,6 +10,7 @@ import 'auth/device_key.dart';
 import 'auth/device_lock.dart';
 import 'auth/platform_identity.dart';
 import 'auth/token_vault.dart';
+import 'devices/remote_build.dart';
 import 'host/unlinked_host.dart';
 
 void main() {
@@ -20,6 +21,7 @@ void main() {
     key: HardwareKey(),
     identity: PlatformIdentity(),
     deviceName: Platform.isIOS ? 'iPhone' : 'Android',
+    forgetDevice: remoteBuilt ? forgetPhone : null,
   );
   unawaited(_open(account));
   runApp(

@@ -35,6 +35,7 @@ type garam struct {
 	signIns  map[string]int
 	streams  map[format.Hash]chan remote.Event
 	approval *remote.Carried
+	adds     format.Kind
 	// calls is the number of the calls of each kind.
 	calls map[string]int
 	// answer stands in for what a call answers, by its name.
@@ -389,13 +390,13 @@ func (r sessionOf) Follow(ctx context.Context, id format.Hash, on func(remote.Ev
 	}
 }
 
-func (r sessionOf) BeginApproval(_ context.Context, id format.RandomID, way format.Way) error {
+func (r sessionOf) BeginApproval(_ context.Context, id format.RandomID, adds format.Kind, way format.Way) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.did("begin approval"); err != nil {
 		return err
 	}
-	r.approval = &remote.Carried{ID: id, Way: way}
+	r.approval, r.adds = &remote.Carried{ID: id, Way: way}, adds
 	return nil
 }
 

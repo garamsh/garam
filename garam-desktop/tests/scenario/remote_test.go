@@ -201,7 +201,7 @@ func (r *relay) Taken(_ context.Context, _ format.Hash, taken []remote.Name) err
 	return nil
 }
 
-func (r *relay) BeginApproval(_ context.Context, id format.RandomID, way format.Way) error {
+func (r *relay) BeginApproval(_ context.Context, id format.RandomID, _ format.Kind, way format.Way) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.did()

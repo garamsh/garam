@@ -157,8 +157,8 @@ func TestRemote_CarriesAnApproval(t *testing.T) {
 	})
 	ctx := t.Context()
 
-	require.NoError(t, r.BeginApproval(ctx, id, format.WayNumbers))
-	assert.JSONEq(t, `{"approval":"`+string(text)+`","way":"numbers"}`, api.sent["POST /v1/me/remote/approvals"])
+	require.NoError(t, r.BeginApproval(ctx, id, format.KindPhone, format.WayNumbers))
+	assert.JSONEq(t, `{"approval":"`+string(text)+`","way":"numbers","adds":"phone"}`, api.sent["POST /v1/me/remote/approvals"])
 	got, err := r.OpenApproval(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, remote.Carried{ID: id, Way: format.WayNumbers, Commitment: &hash, ListedOffer: &offer}, got)

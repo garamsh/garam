@@ -130,7 +130,7 @@ func (s *service) Approve(ctx context.Context, adds format.Kind, way format.Way)
 	if err != nil {
 		return Approval{}, err
 	}
-	if err := s.relay.BeginApproval(ctx, a.id, way); err != nil {
+	if err := s.relay.BeginApproval(ctx, a.id, adds, way); err != nil {
 		return Approval{}, err
 	}
 	return s.start(ctx, a), nil

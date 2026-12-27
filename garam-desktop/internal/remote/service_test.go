@@ -602,6 +602,7 @@ func TestApproval_ByNumbersBetweenTwoPCs(t *testing.T) {
 		require.Len(t, act.Devices, 1)
 		assert.Equal(t, "Laptop", act.Devices[0].Name)
 		assert.Equal(t, "Studio", b.Approval().Other.Name)
+		g.set(func() { assert.Equal(t, format.KindPC, g.adds, "garam is told what kind is being added") })
 
 		_, err := b.Join(t.Context(), "Laptop", format.RoleBoth)
 		assert.ErrorIs(t, err, remote.ErrBegun)
@@ -618,7 +619,7 @@ func TestApproval_ByACodeThatThisPCShows(t *testing.T) {
 		defer b.close()
 
 		scan := format.AsListed{List: g.list, Device: phone.Device, Identity: phone.identity, Adds: format.KindPC}.BeginScan(time.Now())
-		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.WayQR))
+		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.KindPC, format.WayQR))
 		shown, err := b.Join(t.Context(), "Laptop", format.RoleHost)
 		require.NoError(t, err)
 		later(2 * time.Second)
@@ -661,7 +662,7 @@ func TestApproval_AddedByAnotherDeviceIsNotJoined(t *testing.T) {
 		defer b.close()
 
 		scan := format.AsListed{List: g.list, Device: phone.Device, Identity: phone.identity, Adds: format.KindPC}.BeginScan(time.Now())
-		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.WayQR))
+		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.KindPC, format.WayQR))
 		shown, err := b.Join(t.Context(), "Laptop", format.RoleHost)
 		require.NoError(t, err)
 		scanned, err := scan.Scan(shown.Code, time.Now())

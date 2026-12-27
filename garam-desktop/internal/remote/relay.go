@@ -130,7 +130,9 @@ type Relay interface {
 	// Taken has garam delete envelopes that the device took.
 	Taken(ctx context.Context, device format.Hash, taken []Name) error
 
-	BeginApproval(ctx context.Context, id format.RandomID, way format.Way) error
+	// BeginApproval opens an approval of a device of the kind adds, which
+	// garam reads only to choose by: what is added is proved and signed.
+	BeginApproval(ctx context.Context, id format.RandomID, adds format.Kind, way format.Way) error
 	// OpenApproval answers ErrNoApproval where none is open.
 	OpenApproval(ctx context.Context) (Carried, error)
 	GiveOffer(ctx context.Context, id format.RandomID, part Part, offer format.Signed) error

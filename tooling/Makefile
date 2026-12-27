@@ -6,7 +6,7 @@
 
 include make/go.mk
 
-.PHONY: ci format lint test build check-compose-ports check-bot-boundary check-case-names
+.PHONY: ci format lint test build check-compose-ports check-bot-boundary check-case-names check-names
 
 # Two more tool directives, pinned and moved on the terms go.mk states
 # and named beside them in `.github/dependabot.yml`. Neither writes
@@ -41,7 +41,7 @@ SHELL_SCRIPTS = $(shell cd $(REPO_ROOT) && { find . -maxdepth 1 -type f -name '*
 # pinned by full SHA (#848, #854, #858). shfmt runs as a POSIX parser
 # with output discarded: it fails a syntax error or a bashism the POSIX
 # grammar cannot hold, never a layout (#904).
-lint: check-case-names
+lint: check-case-names check-names
 	$(go-vet)
 	$(go-tidy-check)
 	@cd $(REPO_ROOT)/specs/sandbox-capabilities && go mod tidy -diff
@@ -94,6 +94,13 @@ check-compose-ports:
 check-bot-boundary:
 	@cd $(REPO_ROOT) && git grep -nP '^(?!module )(?:(?!//).)*github\.com/garamsh/garam(?!/bot(?![\w.~-]))' -- 'bot/*go.mod'; test $$? -eq 1 || { echo 'bot-boundary: a go.mod under bot/ names garam outside bot/' >&2; exit 1; }
 	@cd $(REPO_ROOT) && git grep -nP '^(?!module )(?:(?!//).)*github\.com/garamsh/garam/bot(?![\w.~-])(?!/api(?![\w.~-]))' -- '*go.mod' ':!bot/'; test $$? -eq 1 || { echo 'bot-boundary: a go.mod outside bot/ names a bot/ module other than bot/api' >&2; exit 1; }
+
+# No tracked folder or file is named util, utils, common, shared,
+# helpers, helper or misc (.ls-lint.yml). The paths are the ones HEAD
+# holds, folders among them, so nothing ignored or generated is read.
+# ci.yml runs it on every pull request.
+check-names:
+	@cd $(REPO_ROOT) && git ls-tree -r -t -z --name-only HEAD | xargs -0 go tool ls_lint
 
 # No two tracked paths differ in letter case alone, extensions aside:
 # macOS and Windows read them as one. ci.yml runs it on every pull

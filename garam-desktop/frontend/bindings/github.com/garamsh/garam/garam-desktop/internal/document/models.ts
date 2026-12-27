@@ -642,7 +642,8 @@ export enum Keeping {
     $zero = "",
 
     /**
-     * A record is kept, or is past what may be kept, or nothing is kept here.
+     * A record is kept, or is past what may be kept, or nothing is kept
+     * here.
      */
     Kept = "kept",
     KeptNot = "off",
@@ -1486,8 +1487,8 @@ export interface Writing {
 }
 
 /**
- * WritingPage names a page with unsaved writing and when it last changed,
- * in milliseconds since 1970.
+ * WritingPage names a page with unsaved writing and when it last
+ * changed, in milliseconds since 1970.
  */
 export interface WritingPage {
     "page": string;

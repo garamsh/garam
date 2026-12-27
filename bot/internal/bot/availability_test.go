@@ -114,6 +114,18 @@ func TestAvailabilityOf_NamesEachReasonFromTheStateTheBotIsDrivenInto(t *testing
 				bot.SessionStatus{Reason: bot.ReasonWaitingForWorkspace})
 		},
 	}, {
+		name: "a workspace its cluster finds no node for", reason: bot.AvailabilityQueued, source: true,
+		status: func(*testing.T) bot.Status {
+			return withSession(bot.WorkspaceStatus{Phase: workspace.PhasePending, Reason: workspace.PendingNoRoom},
+				bot.SessionStatus{Reason: bot.ReasonWaitingForWorkspace})
+		},
+	}, {
+		name: "a workspace that waits for another reason", reason: bot.AvailabilityWaitingForWorkspace, source: true,
+		status: func(*testing.T) bot.Status {
+			return withSession(bot.WorkspaceStatus{Phase: workspace.PhasePending, Reason: "ContainerCreating"},
+				bot.SessionStatus{Reason: bot.ReasonWaitingForWorkspace})
+		},
+	}, {
 		name: "a workspace its cluster cannot serve as declared", reason: bot.AvailabilityAdapterUnavailable, source: true,
 		status: func(t *testing.T) bot.Status {
 			place := startPlace(t)

@@ -120,11 +120,12 @@ func (o *options) registerDelegation(fs *flag.FlagSet) {
 			"with the garam token URL as its audience, or the JWT-SVID a SPIFFE helper writes.")
 }
 
-// tokenPinsKey and workspacePinsKey are the keys of the key pins' Secrets that interface 6's and interface
-// 7's are kept under.
+// tokenPinsKey, workspacePinsKey and hostingPinsKey are the keys of the key pins' Secrets that interface
+// 6's, interface 7's and interface 9's are kept under.
 const (
 	tokenPinsKey     = "bot-token"
 	workspacePinsKey = "workspace-access"
+	hostingPinsKey   = "hosting"
 )
 
 // trustKey is the key of the trust ConfigMap the serving certificates are published under.
@@ -282,6 +283,10 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	hosts, err := workspacekube.NewHosts(workspaceReads, workspaceKube, objects.Reader())
+	if err != nil {
+		return err
+	}
 	// Whom a Bot's workspaces act for is known once garam is connected, before anything is served.
 	principals := &botPrincipals{}
 	announced := &announcedCapabilities{}
@@ -292,11 +297,13 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if garamOn {
 		bots.Record = func() string { return principals.record }
 	}
+	hosts.Record = bots.Record
 	env := workspaceEnv{
 		rest: workspaceRest, kube: workspaceKube, release: release, namespaces: namespaces,
 		keys: workspaceKeys{credentialkube.Keys{Kube: kube}}, pods: workspacekube.Pods{Kube: workspaceKube},
-		bots:     bots,
-		pins:     pinskube.NewStores(workspaceKube, o.releaseNamespace, pinSecrets, workspacePinsKey),
+		bots:  bots,
+		pins:  pinskube.NewStores(workspaceKube, o.releaseNamespace, pinSecrets, workspacePinsKey),
+		hosts: hosts, hostingPins: pinskube.NewStores(workspaceKube, o.releaseNamespace, pinSecrets, hostingPinsKey),
 		liveBots: liveBots, pluginStatus: pluginStatus, providers: objects,
 		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
 		serviceAudiences: serviceAudiences(o), principal: principals.of, announced: gate.On, log: log,
@@ -310,7 +317,8 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	var beside http.Handler
 	if workspaces != nil {
 		beside = workspaces.Handler()
-		log.Info("interface 7 is served", "workspaceNamespace", o.workspaces.namespace)
+		log.Info("interface 7 is served, and interface 9's report of availability",
+			"workspaceNamespace", o.workspaces.namespace)
 	}
 	// The serving certificates are published to the trust ConfigMap and its copy in each gateway's namespace.
 	trust := gatewayTrust.Stores(

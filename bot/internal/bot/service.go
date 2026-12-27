@@ -37,7 +37,8 @@ type Options struct {
 	// BotsInterval is how often a host of several reads BotsDir again.
 	BotsInterval time.Duration
 	// HostingURL, given in place of BotFile and BotsDir, makes the process a host of the Bots its place
-	// assigns it by interface 9, a part each. It takes HostingTrustFile, the certificates the server
+	// assigns it by interface 9, a part each. Given with BotFile, the process runs that one Bot and
+	// reports its availability there alone (HOST-2). It takes HostingTrustFile, the certificates the server
 	// is trusted by, and HostingCredentialFile, the place's credential naming the host, both read again
 	// for each request.
 	HostingURL            string
@@ -140,11 +141,14 @@ func (s *service) Run(ctx context.Context) error {
 	if o.HeartbeatInterval <= 0 {
 		return fmt.Errorf("heartbeat interval %s: want a positive duration", o.HeartbeatInterval)
 	}
-	if o.HostingURL != "" {
+	if o.HostingURL != "" && o.BotFile == "" {
 		return s.assigned(ctx)
 	}
-	if o.HostingTrustFile != "" || o.HostingCredentialFile != "" || o.BindingCredentialDir != "" {
+	if o.HostingURL == "" && (o.HostingTrustFile != "" || o.HostingCredentialFile != "" || o.BindingCredentialDir != "") {
 		return errNoHostingURL
+	}
+	if o.HostingURL != "" && o.BotsDir != "" {
+		return errHostingSources
 	}
 	if o.BotsDir != "" {
 		return s.host(ctx)
@@ -152,6 +156,9 @@ func (s *service) Run(ctx context.Context) error {
 	bot, err := readBot(o.BotFile)
 	if err != nil {
 		return err
+	}
+	if o.HostingURL != "" {
+		return s.reportsFile(ctx, bot)
 	}
 
 	return s.runBot(ctx, bot)

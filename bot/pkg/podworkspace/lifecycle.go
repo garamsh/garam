@@ -17,6 +17,7 @@ import (
 	"k8s.io/utils/ptr"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/podguest"
 )
 
 func isNotFound(err error) bool { return apierrors.IsNotFound(err) }
@@ -440,10 +441,8 @@ func waitingReason(pod *corev1.Pod) string {
 			return strings.TrimSpace(w.Reason + " " + w.Message)
 		}
 	}
-	for _, c := range pod.Status.Conditions {
-		if c.Type == corev1.PodScheduled && c.Status == corev1.ConditionFalse {
-			return strings.TrimSpace(c.Reason + " " + c.Message)
-		}
+	if podguest.WaitsForRoom(pod) {
+		return v1alpha1.PendingNoRoom
 	}
 
 	return "starting"

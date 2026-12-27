@@ -13,6 +13,13 @@ import (
 // stale cache, so a node never runs what the registry no longer serves.
 const PullPolicy = corev1.PullAlways
 
+// LabelName is the recommended label naming what an object is, and BotApp its value on every object
+// built for a Bot and on the Pod its process runs in.
+const (
+	LabelName = "app.kubernetes.io/name"
+	BotApp    = "garam-bot"
+)
+
 // ContainerSecurityContext is what every container carries. It holds the two fields PodSecurity
 // restricted asks of a container and nothing else: readOnlyRootFilesystem is no part of that standard,
 // and naming a user here would take the Pod's own away from whichever container named it.

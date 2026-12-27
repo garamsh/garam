@@ -62,7 +62,7 @@ Every claim about another repository below holds at the revision it names:
 
 ### Availability
 
-Whether a bot can take a message now, and why not, the same at every place and without garam (ADR 0046). Decided, not built: garam-bot#1350, #1351, #1352, #1356, #1357, garam#2129, garam#2130.
+Whether a bot can take a message now, and why not, the same at every place and without garam (ADR 0046). At a PC the daemon writes the condition, and at a cluster the connector (ADR 0143). To build: `Running` from the container running (garam-bot#1352) and a cluster's hosts of several Bots (garam-bot#1357).
 
 - **One format, interface 1's condition `Available`** (STA-2). It is `True` while the bot can take a message, working on one included, and `False` with a reason while it cannot. The reasons are the status file's session reasons, `Starting`, `NoWorkspace`, `NoMessageSource`, the runtime's termination reasons, `Stopped`, `Unresponsive`, and `NotReady` where a writer cannot see why, as a manager outside garam-bot that reads only the probe.
 - **Who writes what:**

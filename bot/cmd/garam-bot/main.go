@@ -145,7 +145,7 @@ func newRunCommand() *cobra.Command {
 	flags.StringVar(&options.BotFile, "bot-file", "", "file holding the one Bot to run; it, --bots-dir or --hosting-url is required")
 	flags.StringVar(&options.BotsDir, "bots-dir", "", "directory of Bot files, one Bot each, hosted a part each and read again every 5 seconds; it excludes --bot-file")
 	flags.StringVar(&options.Namespace, "namespace", "", "the one namespace a host of --bots-dir runs Bots of; a Bot of another is not started")
-	flags.StringVar(&options.HostingURL, "hosting-url", "", "https base URL of the place's server of interface 9, which assigns the host its Bots; it excludes --bot-file, --bots-dir and --namespace")
+	flags.StringVar(&options.HostingURL, "hosting-url", "", "https base URL of the place's server of interface 9, which assigns the host its Bots; it excludes --bots-dir and --namespace. With --bot-file it assigns none, and takes the one Bot's availability alone")
 	flags.StringVar(&options.HostingTrustFile, "hosting-trust-file", "", "file holding the certificates the --hosting-url server is trusted by, read again as it changes")
 	flags.StringVar(&options.HostingCredentialFile, "hosting-credential-file", "", "file holding the place's credential naming the host, read again for each request")
 	flags.StringVar(&options.BindingCredentialDir, "binding-credential-dir", "", "directory holding the place's credential for each controller binding's interface 6 server, one file named by the binding, read again for each request; given with --hosting-url")

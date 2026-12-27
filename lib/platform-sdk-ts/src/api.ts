@@ -175,6 +175,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/app/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in inside garam's own app and open a device session.
+         * @description Checks one credential and answers the tokens of a new device session bound to the key that signed the request's proof (garam-server ADR-0452). The answer is the session a device grant opens; there is no redirect, so no authorization code and no PKCE. No cookie is read or set.
+         *     **Who may call it.** `client` names a `native` client registered with `inApp`. Any other, an unknown one included, is refused 403 before the credential is looked at. A request carrying an `Origin` or a `Sec-Fetch-*` header is refused 403. The client is public, so nothing proves the caller is garam's app: the limits below are what protect the credentials.
+         *     **The proof.** The request carries one `DPoP` proof (RFC 9449) naming this operation's URL under the issuer, with a nonce garam issued. One without a current nonce is answered 400 with the reason `use_dpop_nonce` and the nonce in `DPoP-Nonce`, and the client sends the request again with it; a proof missing, malformed, spent before or naming another request is 400 `invalid_dpop_proof`.
+         *     **The credential** is exactly one of `password`, `register`, `emailCode`, `google` and `apple`, each refused as the operation it stands for refuses it: `loginPassword`, `registerPassword` and `verifyEmailCode`. The attempt limits, the lockouts and the account rules are theirs, and the counts are shared with them, not kept again for apps. A code is asked for with `requestEmailCode`.
+         *     **An ID token** of Google or Apple is taken with a valid signature, issuer, expiry and an audience garam is set up with, and with the `nonce` BASE64URL(SHA256("garam-app-sign-in" 0x00 provider 0x00 thumbprint)), where `provider` is `google` or `apple` and `thumbprint` is the RFC 7638 thumbprint of the proof's key in base64url. So a token taken from one phone opens nothing with another's key. It reaches the account the same person's sign-in on the site reaches. Any other token is 401 `id_token_rejected`. Where Apple is not set up, `apple` is answered 404.
+         *     A credential that would make an account makes nothing without `ageConfirmed` true and is refused 400 `age_unconfirmed`; the app asks and sends the request again.
+         */
+        post: operations["createAppSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/device": {
         parameters: {
             query?: never;
@@ -315,7 +340,7 @@ export interface paths {
          * Redeem an authorization code, refresh a client's session, or exchange a CLI session's access token.
          * @description The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
          *     `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
-         *     `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
+         *     `refresh_token` spends a native client's refresh token, one `createAppSession` answered included, for the next pair in one write, as the CLI's refresh does, and answers no ID token.
          *     **A native client's session is bound to a key** (garam-server ADR-0362 decision 8, ADR-0370). Its code redemption and each of its refreshes carry one `DPoP` proof (RFC 9449) with a nonce garam issued. At the redemption the proof's key is the session's key, and garam keeps its RFC 7638 thumbprint on the session; at a refresh the proof must be by that same key, and a refresh token presented with another key's proof answers `invalid_grant` and is not spent. A proof missing, malformed, spent before or naming another request answers `invalid_dpop_proof`; one without a current nonce answers `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client sends the request again with it. A `web` client's redemption carries no proof and ignores one. A native client's refresh token lapses 90 days after the session's last use, each refresh moving the lapse, where the CLI's device grant keeps its 30.
          *     `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
          *     **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
@@ -8524,6 +8549,62 @@ export interface components {
             nickname?: string;
             ageConfirmed?: components["schemas"]["AgeConfirmed"];
         };
+        /** @description One credential, and the phone it signs in. Exactly one of `password`, `register`, `emailCode`, `google` and `apple`. */
+        AppSessionRequest: {
+            /** @example mobile */
+            client: string;
+            /** @description The name the session is listed under. */
+            deviceName: string;
+            /** @description The `known` an earlier answer carried, which the site keeps in its `garam_known` cookie. */
+            known?: string;
+            password?: components["schemas"]["PasswordLogin"];
+            register?: components["schemas"]["AppSessionRegistration"];
+            emailCode?: components["schemas"]["EmailCodeVerification"];
+            google?: components["schemas"]["AppSessionIDToken"];
+            apple?: components["schemas"]["AppSessionAppleToken"];
+        };
+        /** @description `PasswordRegistration` without an invitation, which is accepted on the site. */
+        AppSessionRegistration: {
+            /** @example alice */
+            username: string;
+            /**
+             * Format: password
+             * @description Bounded and handled as at `registerPassword`.
+             */
+            password: string;
+            ageConfirmed?: components["schemas"]["AgeConfirmed"];
+        };
+        AppSessionIDToken: {
+            /**
+             * Format: password
+             * @description The ID token the phone got from the provider. Sent on this request only and never logged.
+             */
+            idToken: string;
+            ageConfirmed?: components["schemas"]["AgeConfirmed"];
+        };
+        /** @description `AppSessionIDToken` with the name Apple gives the app at the first sign-in and puts in no token. */
+        AppSessionAppleToken: {
+            /**
+             * Format: password
+             * @description The ID token the phone got from Apple. Sent on this request only and never logged.
+             */
+            idToken: string;
+            /** @description Nothing proves it. It is trimmed as the name of Apple's form post on the site is, and names a new account alone. */
+            nickname?: string;
+            ageConfirmed?: components["schemas"]["AgeConfirmed"];
+        };
+        AppSession: {
+            /** @description The session's access token, a bearer token. */
+            access_token: string;
+            /** @description Spent once for the next pair at `/oauth/token`, with a proof by the same key. It lapses 90 days after the session's last use. */
+            refresh_token: string;
+            /** @description Always `Bearer`. */
+            token_type: string;
+            /** @description Seconds the access token is accepted for. */
+            expires_in: number;
+            /** @description Where garam remembers the sign-in's place, what to send as `known` next time. */
+            known?: string;
+        };
         AccountDeletion: {
             /**
              * @description The name of the account, by which its person sees which of their accounts this is.
@@ -11386,7 +11467,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account, or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account, or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -14451,6 +14532,51 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    createAppSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description RFC 9449's proof by the key the session is bound to. */
+                DPoP: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description The session's tokens. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSession"];
+                };
+            };
+            /** @description The request, the proof or the age confirmation. `use_dpop_nonce` carries the nonce to send in `DPoP-Nonce`. */
+            400: {
+                headers: {
+                    /** @description The nonce garam currently accepts, sent with `use_dpop_nonce`. */
+                    "DPoP-Nonce"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             415: components["responses"]["Error"];
             429: components["responses"]["Error"];

@@ -573,6 +573,104 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/Error'
+  /v1/auth/app/session:
+    post:
+      operationId: createAppSession
+      tags: [auth]
+      summary: Sign in inside garam's own app and open a device session.
+      description: >-
+        Checks one credential and answers the tokens of a new device
+        session bound to the key that signed the request's proof
+        (garam-server ADR-0452). The answer is the session a device grant
+        opens; there is no redirect, so no authorization code and no
+        PKCE. No cookie is read or set.
+
+        **Who may call it.** `client` names a `native` client registered
+        with `inApp`. Any other, an unknown one included, is refused 403
+        before the credential is looked at. A request carrying an
+        `Origin` or a `Sec-Fetch-*` header is refused 403. The client is
+        public, so nothing proves the caller is garam's app: the limits
+        below are what protect the credentials.
+
+        **The proof.** The request carries one `DPoP` proof (RFC 9449)
+        naming this operation's URL under the issuer, with a nonce garam
+        issued. One without a current nonce is answered 400 with the
+        reason `use_dpop_nonce` and the nonce in `DPoP-Nonce`, and the
+        client sends the request again with it; a proof missing,
+        malformed, spent before or naming another request is 400
+        `invalid_dpop_proof`.
+
+        **The credential** is exactly one of `password`, `register`,
+        `emailCode`, `google` and `apple`, each refused as the operation
+        it stands for refuses it: `loginPassword`, `registerPassword`
+        and `verifyEmailCode`. The attempt limits, the lockouts and the
+        account rules are theirs, and the counts are shared with them,
+        not kept again for apps. A code is asked for with
+        `requestEmailCode`.
+
+        **An ID token** of Google or Apple is taken with a valid
+        signature, issuer, expiry and an audience garam is set up with,
+        and with the `nonce` BASE64URL(SHA256("garam-app-sign-in" 0x00
+        provider 0x00 thumbprint)), where `provider` is `google` or
+        `apple` and `thumbprint` is the RFC 7638 thumbprint of the
+        proof's key in base64url. So a token taken from one phone opens
+        nothing with another's key. It reaches the account the same
+        person's sign-in on the site reaches. Any other token is 401
+        `id_token_rejected`. Where Apple is not set up, `apple` is
+        answered 404.
+
+        A credential that would make an account makes nothing without
+        `ageConfirmed` true and is refused 400 `age_unconfirmed`; the
+        app asks and sends the request again.
+      security: []
+      parameters:
+        - name: DPoP
+          in: header
+          required: true
+          description: RFC 9449's proof by the key the session is bound to.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppSessionRequest'
+      responses:
+        '200':
+          description: The session's tokens.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppSession'
+        '400':
+          description: >-
+            The request, the proof or the age confirmation. `use_dpop_nonce`
+            carries the nonce to send in `DPoP-Nonce`.
+          headers:
+            DPoP-Nonce:
+              description: The nonce garam currently accepts, sent with `use_dpop_nonce`.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
   /v1/auth/device:
     post:
       operationId: requestDeviceCode
@@ -863,8 +961,9 @@ paths:
         `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the
         authorization request sent one, `nonce`.
 
-        `refresh_token` spends a native client's refresh token for the
-        next pair in one write, as the CLI's refresh does, and answers
+        `refresh_token` spends a native client's refresh token, one
+        `createAppSession` answered included, for the next pair in one
+        write, as the CLI's refresh does, and answers
         no ID token.
 
         **A native client's session is bound to a key** (garam-server
@@ -19334,6 +19433,109 @@ components:
             not read as absent.
         ageConfirmed:
           $ref: '#/components/schemas/AgeConfirmed'
+    AppSessionRequest:
+      type: object
+      description: >-
+        One credential, and the phone it signs in. Exactly one of
+        `password`, `register`, `emailCode`, `google` and `apple`.
+      required: [client, deviceName]
+      additionalProperties: false
+      properties:
+        client:
+          type: string
+          example: mobile
+        deviceName:
+          type: string
+          description: The name the session is listed under.
+        known:
+          type: string
+          description: >-
+            The `known` an earlier answer carried, which the site keeps in
+            its `garam_known` cookie.
+        password:
+          $ref: '#/components/schemas/PasswordLogin'
+        register:
+          $ref: '#/components/schemas/AppSessionRegistration'
+        emailCode:
+          $ref: '#/components/schemas/EmailCodeVerification'
+        google:
+          $ref: '#/components/schemas/AppSessionIDToken'
+        apple:
+          $ref: '#/components/schemas/AppSessionAppleToken'
+    AppSessionRegistration:
+      type: object
+      description: >-
+        `PasswordRegistration` without an invitation, which is accepted on
+        the site.
+      required: [username, password]
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          example: alice
+        password:
+          type: string
+          format: password
+          description: Bounded and handled as at `registerPassword`.
+        ageConfirmed:
+          $ref: '#/components/schemas/AgeConfirmed'
+    AppSessionIDToken:
+      type: object
+      required: [idToken]
+      additionalProperties: false
+      properties:
+        idToken:
+          type: string
+          format: password
+          description: >-
+            The ID token the phone got from the provider. Sent on this
+            request only and never logged.
+        ageConfirmed:
+          $ref: '#/components/schemas/AgeConfirmed'
+    AppSessionAppleToken:
+      type: object
+      description: >-
+        `AppSessionIDToken` with the name Apple gives the app at the first
+        sign-in and puts in no token.
+      required: [idToken]
+      additionalProperties: false
+      properties:
+        idToken:
+          type: string
+          format: password
+          description: >-
+            The ID token the phone got from Apple. Sent on this request
+            only and never logged.
+        nickname:
+          type: string
+          description: >-
+            Nothing proves it. It is trimmed as the name of Apple's form
+            post on the site is, and names a new account alone.
+        ageConfirmed:
+          $ref: '#/components/schemas/AgeConfirmed'
+    AppSession:
+      type: object
+      required: [access_token, refresh_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+          description: The session's access token, a bearer token.
+        refresh_token:
+          type: string
+          description: >-
+            Spent once for the next pair at `/oauth/token`, with a proof by
+            the same key. It lapses 90 days after the session's last use.
+        token_type:
+          type: string
+          description: Always `Bearer`.
+        expires_in:
+          type: integer
+          description: Seconds the access token is accepted for.
+        known:
+          type: string
+          description: >-
+            Where garam remembers the sign-in's place, what to send as
+            `known` next time.
     AccountDeletion:
       type: object
       required: [nickname, handOver, connections]
@@ -25053,6 +25255,9 @@ components:
             signing out to an account whose deletion was asked for;
             `account_erasing`, on the 409 that refuses signing in to one
             whose erasing has begun, or keeping it (ADR-0420, ADR-0421).
+            App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the
+            400s that refuse a proof; `id_token_rejected`, on the 401 that
+            refuses a provider's token (garam-server ADR-0452).
             Members: `last_owner`, on the 409 that refuses leaving,
             removing, demoting or suspending the organization's last
             owner who is not suspended, and on the one that refuses

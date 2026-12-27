@@ -539,6 +539,16 @@ func (s *service) beginSaid(ctx context.Context, d device, message string) error
 
 // Waiting implements Service.
 func (s *service) Waiting(ctx context.Context) ([]Said, error) {
+	d, err := s.load(ctx)
+	if errors.Is(err, ErrOff) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if own, err := s.own(d); err != nil || !own {
+		return nil, err
+	}
 	return s.repository.Said(ctx, SaidWaiting)
 }
 

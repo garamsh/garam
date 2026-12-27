@@ -242,9 +242,24 @@ The app around them is [desktop-app.md](./desktop-app.md).
   ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)),
   over the format in `lib/remote/`, with its rows in `sqlite/`, its
   Secret Service code in `keyring/` and garam reached by
-  `internal/account/`. The app does not start it yet, so nothing is
-  asked of garam and no key is made. Where remote use is off it asks
-  nothing either.
+  `internal/account/`. `NewRemoteDevices` in `internal/app/` puts it
+  together over the hub. Where remote use is off it asks garam nothing
+  and makes no key.
+  - **One build switch has the app start it,** the Go tag
+    `garam_remote`, which no release is built with: `make
+    package-build` fails where what it built holds anything of it, after
+    it found the same in a build with the tag. No screen turns remote
+    use on yet.
+  - **The person is asked through polkit,** by `pkexec/`: an
+    administrator's password, for every step that reads the approval
+    key. Where the question is closed or refused, or there is nothing to
+    ask with, the step does not happen.
+  - **Signing out or disconnecting deletes this PC's keys and list,**
+    with no password asked. A sign-in that garam ended deletes nothing,
+    and what is kept of one person's devices is told to no other who is
+    signed in, also offline.
+  - **A desktop notification of what a device did is raised past the
+    person's settings** for notifications.
   - **The three private keys are in the keyring alone,** under
     `remote-device/<folder>/`. `hub.db` names the folder before a key is
     made, so no key is left that nothing names, and holds only what
@@ -327,6 +342,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
       daemon from before interface 12's 0.53.0 is put back while one it
       was given waits, that daemon does not know the mark and runs it as
       any other.
+    - **What is given as earlier conversation leaves marked messages
+      out** for a bot that is not shown, in the chat's own turn too.
     - **A list gives an item with the mark, and marks the turn,** as
       reading it does. A bot that is not shown is given none of it in
       any turn: a list says that it is hidden, and a read and a write of

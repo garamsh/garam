@@ -190,7 +190,16 @@ func main() {
 		default:
 		}
 	}
+	var accountService *app.AccountService
+	devices := newRemoteUse(remoteGiven{
+		db: db, hub: hub, daemon: local, signedIn: signedIn, speech: speech, send: botNotes.sendAlways,
+		open: func(url string) error { return wails.Browser.OpenURL(url) },
+		finish: func(ctx context.Context, person string) error {
+			return app.FinishSignInAs(ctx, accountService, person)
+		},
+	})
 	hooks := app.AccountHooks{SignedIn: func(ctx context.Context) {
+		devices.changed()
 		reporter.Again()
 		hub.Errands.Touch()
 		hub.Automations.Purge()
@@ -198,7 +207,8 @@ func main() {
 		// It asks garam once for each bot, which the sign-in does not
 		// wait for.
 		go personalBots.Retry(ctx)
-	}, Known: unsent.KeepFor, SignedOut: func() {
+	}, Known: unsent.KeepFor, Left: devices.left, SignedOut: func() {
+		devices.changed()
 		files.EndOrganizations()
 		changed()
 	}}
@@ -213,7 +223,7 @@ func main() {
 	})
 	ask := secretkeyring.Keyring{}.Unlock
 	keyringLocked := secretservice.Reader(secretservice.Locked)
-	accountService := app.WithOrganizationList(app.WithKeyringRead(
+	accountService = app.WithOrganizationList(app.WithKeyringRead(
 		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
 		hub.Organizations)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
@@ -360,6 +370,9 @@ func main() {
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
 		},
+	}
+	if devices.runs != nil {
+		options.Services = append(options.Services, parts.of(devices.runs))
 	}
 	// An upload nothing has been sent to for a day goes.
 	go func() {

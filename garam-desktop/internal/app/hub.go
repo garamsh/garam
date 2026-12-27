@@ -107,6 +107,9 @@ type Hub struct {
 	// Registered are the bots this PC runs for organizations
 	// (ADR-0258).
 	Registered registeredbot.Service
+	// record is what is kept of the owner's chats, which their other
+	// devices are served from.
+	record chatRecord
 	// Material is the organization of what each bot handled
 	// (ADR-0262).
 	Material material.Service
@@ -521,6 +524,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		participants, parts.Daemon, parts.Sleep, served...)
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
+		record:           kept,
 		Board:            board,
 		Organizations:    organizations,
 		Decisions:        secretDecisions{Service: decisions, secrets: secrets},

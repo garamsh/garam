@@ -35,6 +35,8 @@ func signingIn(t *testing.T) *account.Client {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := strings.TrimPrefix(r.URL.Path, "/api")
 		switch {
+		case path == "/v1/auth/logout":
+			w.WriteHeader(http.StatusNoContent)
 		case issuertest.Handles(path):
 			issuer.ServeHTTP(w, r)
 		case path == "/v1/me":
@@ -113,5 +115,31 @@ func TestFinishSignInAs_DoesWhatASignInDoes(t *testing.T) {
 		}
 		require.NoError(t, err)
 		assert.Equal(t, []int{1, 1, 1}, []int{in, out, len(decisions.forgot)})
+	}
+}
+
+// What is kept for the account alone goes as the person signs out or
+// disconnects, and at no sign-in.
+func TestAccountHooks_LeftRunsOnlyWhereThePersonLeaves(t *testing.T) {
+	for name, leave := range map[string]func(*app.AccountService) error{
+		"sign out": func(s *app.AccountService) error { return s.SignOut(t.Context()) },
+		"disconnect": func(s *app.AccountService) error {
+			_, err := s.DisconnectDevice(t.Context())
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
+			left := 0
+			service := app.NewAccountServiceWith(signingIn(t), gate, app.NewSpeech(nil, ""), &forgetting{}, app.AccountHooks{
+				Left: func(context.Context) error { left++; return nil },
+			})
+			require.NoError(t, service.FinishSignIn(t.Context()))
+			require.Zero(t, left, "a sign-in leaves it kept")
+
+			require.NoError(t, leave(service))
+
+			assert.Equal(t, 1, left)
+		})
 	}
 }

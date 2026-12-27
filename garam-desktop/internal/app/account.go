@@ -48,6 +48,10 @@ type AccountHooks struct {
 	// Disconnected drops what the PC holds for the bots from the account,
 	// once this device is disconnected.
 	Disconnected func(context.Context) error
+	// Left deletes what the PC keeps for the account alone, once the
+	// person signed out or disconnected this device. A sign-in that ends
+	// by itself leaves it kept.
+	Left func(context.Context) error
 	// Known is told who is signed in each time it is read.
 	Known func(account string) error
 	// SignedOut runs when the session ends or another account signs in,
@@ -161,12 +165,23 @@ func (s *AccountService) SignOut(ctx context.Context) error {
 	err := s.client.SignOut(ctx)
 	forgotten := s.decisions.Forget(ctx, "")
 	// A sign-out that left the session held changed no account.
-	s.signedOut(err == nil || !s.client.HasSession(ctx))
+	gone := err == nil || !s.client.HasSession(ctx)
+	s.signedOut(gone)
 	// The session is gone or going; the settings are not the next
 	// person's.
 	s.gate.Reset()
 	s.speech.Reset()
+	if gone {
+		forgotten = errors.Join(forgotten, s.left(ctx))
+	}
 	return errors.Join(err, forgotten)
+}
+
+func (s *AccountService) left(ctx context.Context) error {
+	if s.hooks.Left == nil {
+		return nil
+	}
+	return s.hooks.Left(ctx)
 }
 
 func (s *AccountService) signedOut(changed bool) {
@@ -206,6 +221,9 @@ func (s *AccountService) DisconnectDevice(ctx context.Context) (Disconnected, er
 	s.speech.Reset()
 	if s.hooks.Disconnected != nil && !s.client.SignedIn(ctx) {
 		forgotten = errors.Join(forgotten, s.hooks.Disconnected(ctx))
+	}
+	if !s.client.SignedIn(ctx) {
+		forgotten = errors.Join(forgotten, s.left(ctx))
 	}
 	if s.client.SignedIn(ctx) {
 		return Disconnected{}, errors.Join(err, forgotten)

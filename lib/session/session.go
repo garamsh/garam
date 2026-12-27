@@ -294,6 +294,19 @@ func unexpected(resp *http.Response) error {
 		map[string]string{"minutes": strconv.Itoa(minutes)})
 }
 
+// Person is the GRN of who is signed in, as their sign-in named them:
+// empty where nobody is, or where the sign-in did not keep it.
+func (s *Session) Person() (string, error) {
+	var person string
+	err := s.Store.Update(func(f *File) (bool, error) {
+		if e := f.Endpoints[s.Endpoint]; e != nil && e.RefreshToken != "" {
+			person = e.Person
+		}
+		return false, nil
+	})
+	return person, err
+}
+
 // Org is the organization the CLI's `garam orgs use` saved for the
 // endpoint, empty where none is.
 func (s *Session) Org() (string, error) {

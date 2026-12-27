@@ -74,6 +74,8 @@ type Provider struct {
 	cfg     Config
 	dynamic dynamic.Interface
 	guest   podguest.Guest
+	// kube reads a pending workspace's Pod, for why it waits. Nil, it is not read.
+	kube kubernetes.Interface
 	// pollEvery is how often a replace looks at the Sandbox it suspended; zero is 250 milliseconds.
 	pollEvery time.Duration
 }
@@ -113,7 +115,10 @@ func New(cfg Config) (*Provider, error) {
 	}
 	guest := &podguest.Cluster{Rest: cfg.Rest, Kube: kube, Namespace: cfg.Namespace, Container: containerName}
 
-	return newProvider(cfg, dyn, guest), nil
+	p := newProvider(cfg, dyn, guest)
+	p.kube = kube
+
+	return p, nil
 }
 
 func newProvider(cfg Config, dyn dynamic.Interface, guest podguest.Guest) *Provider {

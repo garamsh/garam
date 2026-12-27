@@ -179,7 +179,7 @@ func holdsAPlacesOwnAudienceUnavailable(t *testing.T, r Readers) {
 	if scope != "repo:read" {
 		t.Fatalf("TOOL-2: the exchange asked for the scope %q, not the tool's", scope)
 	}
-	for _, own := range []string{"garam-workspace", "garam-connector", "garam-tool-proxy", api} {
+	for _, own := range []string{"garam-workspace", "garam-connector", "garam-tool-proxy", "garam-hosting", api} {
 		issued, token, ok := call(own)
 		if ok {
 			t.Fatalf("TOOL-2: a federated tool of the place's own audience %q is available with %q", own, token)
@@ -330,7 +330,7 @@ var availableFalseReasons = []string{
 }
 
 // setsAvailableAsNamed holds a writer that sets Available to STA-2 (the condition is optional, so a
-// writer that sets none passes). While the process does not run, no writer can take a message.
+// writer that sets none passes, unless it says it sets one). While the process does not run, no writer can take a message.
 func setsAvailableAsNamed(t *testing.T, r Readers) {
 	bot := botOf("mira", 0, specOf(nil))
 	for _, step := range []struct {
@@ -346,6 +346,9 @@ func setsAvailableAsNamed(t *testing.T, r Readers) {
 			}
 		}
 		if len(available) == 0 {
+			if r.SetsAvailable {
+				t.Fatalf("STA-2: with the process running %v, the status holds no Available condition, and its writer says it sets one", step.running)
+			}
 			continue
 		}
 		if len(available) != 1 {

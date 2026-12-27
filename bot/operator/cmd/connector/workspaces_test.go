@@ -445,7 +445,7 @@ func TestPlaceAudiences_AreTheSharedSetOfInterface7sTheBotTokenServersAndTheAPIS
 	}
 	audiences := placeAudiences(o, workspaceEnv{botTokenAudience: bottoken.DefaultAudience})
 	assert.Equal(t, []string{
-		workspaceaccess.DefaultAudience, bottoken.DefaultAudience, "garam-tool-proxy",
+		workspaceaccess.DefaultAudience, bottoken.DefaultAudience, "garam-tool-proxy", "garam-hosting",
 		"https://kubernetes.default.svc", "api",
 	}, audiences)
 	// The manager reads the same set (ADR 0106), so the two refuse one list.
@@ -465,7 +465,7 @@ func TestServiceAudiences_AreThePlacesGaramsAndEveryOtherEndpointsAndReachTheWor
 	got := serviceAudiences(o)
 
 	assert.ElementsMatch(t, []string{
-		workspaceaccess.DefaultAudience, bottoken.DefaultAudience, "garam-tool-proxy", "extra-issuer",
+		workspaceaccess.DefaultAudience, bottoken.DefaultAudience, "garam-tool-proxy", "garam-hosting", "extra-issuer",
 		"https://garam.example/api", tokenbroker.DefaultAudience, usage.DefaultAudience, nodeAudience,
 	}, got)
 	assert.Equal(t, got, accessConfig(o.workspaces, workspaceEnv{serviceAudiences: got}).ServiceAudiences)

@@ -78,11 +78,12 @@ func TestService_RunsAndReportsTheBotsTheReferenceAssignsIt(t *testing.T) {
 func TestService_RefusesAHostOfAnAssignmentItCannotRun(t *testing.T) {
 	f := newHostFiles(t)
 	base := options(files{status: f.status})
+	file := filepath.Join(t.TempDir(), "bot.yaml")
+	require.NoError(t, os.WriteFile(file, []byte(mira), 0o600))
 	base.BotFile, base.HostingURL = "", "https://hosting.test"
 	base.HostingTrustFile, base.HostingCredentialFile = "ca.pem", "credential"
 	for name, change := range map[string]func(o *bot.Options){
 		"with a directory of Bots":  func(o *bot.Options) { o.BotsDir = f.bots },
-		"with a Bot file":           func(o *bot.Options) { o.BotFile = "bot.yaml" },
 		"with a namespace":          func(o *bot.Options) { o.Namespace = "game-team" },
 		"with a controller binding": func(o *bot.Options) { o.ControllerBindingFile = "/binding.json" },
 		"with a tool subject":       func(o *bot.Options) { o.ToolSubjectDir = f.bots },
@@ -92,6 +93,9 @@ func TestService_RefusesAHostOfAnAssignmentItCannotRun(t *testing.T) {
 		"with a server not of TLS":  func(o *bot.Options) { o.HostingURL = "http://hosting.test" },
 		"with binding credentials and no server": func(o *bot.Options) {
 			o.HostingURL, o.HostingTrustFile, o.HostingCredentialFile, o.BindingCredentialDir = "", "", "", f.bots
+		},
+		"with a Bot file and binding credentials": func(o *bot.Options) {
+			o.BotFile, o.BindingCredentialDir = file, f.bots
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

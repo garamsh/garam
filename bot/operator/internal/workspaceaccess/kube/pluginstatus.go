@@ -32,15 +32,24 @@ var _ workspaceaccess.PluginStatusWriter = PluginStatus{}
 
 // NewPluginStatus writes Bots' status through a client of cfg that has no cache.
 func NewPluginStatus(cfg *rest.Config) (PluginStatus, error) {
+	c, err := statusClient(cfg)
+	if err != nil {
+		return PluginStatus{}, err
+	}
+	return PluginStatus{Client: c}, nil
+}
+
+// statusClient reads Bots live and writes their status through cfg.
+func statusClient(cfg *rest.Config) (client.Client, error) {
 	scheme := runtime.NewScheme()
 	if err := botv1.AddToScheme(scheme); err != nil {
-		return PluginStatus{}, err
+		return nil, err
 	}
 	c, err := client.New(cfg, client.Options{Scheme: scheme})
 	if err != nil {
-		return PluginStatus{}, fmt.Errorf("build the Bot status client: %w", err)
+		return nil, fmt.Errorf("build the Bot status client: %w", err)
 	}
-	return PluginStatus{Client: c}, nil
+	return c, nil
 }
 
 // withServices answers the Bot's conditions with its ServicesAvailable one set from report, or removed

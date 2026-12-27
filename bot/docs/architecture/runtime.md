@@ -88,13 +88,14 @@ Governs the runtime that runs one Bot or hosts several: what `garam-bot run` rea
 - **`garam-bot status`** prints the status file as it holds it, with `--status-file` as `run` has it, and fails where there is none. The image holds no shell to read the file with, so `kubectl exec <pod> -- /garam-bot status` is how it is read from outside the Pod (garam-bot-operator ADR 0104).
 - **`garam-bot probe`** exits 0 only while the file says `Running` and its heartbeat is at most 30 seconds old. Otherwise it exits 1 and prints why. The Pod declares it as the container's liveness probe and, for a host of one, its readiness probe; a host of several's readiness probe is `garam-bot probe --hosting` (ADR 0047 decision 3, below). The kubelet reports the answer on the Pod, and nothing dials the container.
 - **A failed start** exits 1 and writes `<Reason>: <message>` to `--termination-log`, `/dev/termination-log` by default, which the kubelet reports as the container's termination message. `Reason` is `BotInvalid` or `Failed`, the second for a start the first does not name, such as a `--connector-url` without its files.
-- **How a manager reads it.** A Bot's `Running` condition (interface 1 STA-1) is `True` while the container is ready and `False` otherwise. While the container is not ready, the condition's reason is the termination message's reason where the container last terminated, and `Starting` otherwise. Writing the condition is the manager's. garam-bot#1352 changes this at a cluster: `Running` from the container running, and interface 1's `Available` (STA-2) from the host's interface 9 reports (ADR 0046 decision 3, ADR 0047 decision 4).
+- **How a manager reads it.** A Bot's `Running` condition (interface 1 STA-1) is `True` while the container is ready and `False` otherwise. While the container is not ready, the condition's reason is the termination message's reason where the container last terminated, and `Starting` otherwise. Writing the condition is the manager's. At a cluster the connector writes interface 1's `Available` (STA-2) from the process's interface 9 reports (ADR 0143), and garam-bot#1352 is to take `Running` from the container running.
 - **Availability (ADR 0046 decision 2).** `reason` is one of interface 1's STA-2 reasons the process can know, the first that holds in this order:
   - `Stopped`, once SIGTERM has stopped the bot;
   - `EgressLimit`, while interface 7's acquire answers the workspace `stopped` with interface 3's reason `egress-limit`: its place stopped it for its egress and keeps it stopped until someone answerable for it starts it, and the runtime keeps acquiring with its back-off until then (interface 1 release 0.11.0, garam#2902);
   - `NoWorkspace`, for a bot the process runs with no workspace;
   - `NoMessageSource`, for one with neither a mailbox nor an inbox;
-  - `WaitingForGateway`, where the session's reason is `waitingForWorkspace` and the workspace waits for the place's gateway, otherwise `WaitingForWorkspace`, `HarnessMismatch`, `AdapterUnavailable` or `MessageSourceUnavailable` for the session's reason of that name, and `AdapterUnavailable` also where the session waits for a workspace the connector refuses `unsupported` (ADR 0140);
+  - `Queued`, where the session's reason is `waitingForWorkspace` and the cluster has no room for the workspace: it refuses its create at its cap, or finds no node for it (interface 3 `no-room`, ADR 0143);
+  - `WaitingForGateway`, where that is the session's reason and the workspace waits for the place's gateway, otherwise `WaitingForWorkspace`, `HarnessMismatch`, `AdapterUnavailable` or `MessageSourceUnavailable` for the session's reason of that name, and `AdapterUnavailable` also where the session waits for a workspace the connector refuses `unsupported` (ADR 0140);
   - `Starting`, while the session has no state yet;
   - `Available`, while the session is open and no reason is set, working on a task included.
 
@@ -102,7 +103,7 @@ Governs the runtime that runs one Bot or hosts several: what `garam-bot run` rea
 
 ### A host of several Bots
 
-ADR 0047. `--bots-dir` is built (garam-bot#1355), as are `--hosting-url`, interface 9's reports and the `Garam-Bot` header of interfaces 6 and 7 (garam-bot#1231). `garam-bot daemon` starts a host with `--hosting-url` as its one host child; a cluster's hosts of several Bots are garam-bot#1357.
+ADR 0047. `--bots-dir` is built (garam-bot#1355), as are `--hosting-url`, interface 9's reports and the `Garam-Bot` header of interfaces 6 and 7 (garam-bot#1231). `--hosting-url` beside `--bot-file` runs that one Bot and reports its availability alone, as a cluster's Pod does (interface 9 HOST-2, ADR 0143). `garam-bot daemon` starts a host with `--hosting-url` as its one host child; a cluster's hosts of several Bots are garam-bot#1357.
 
 **The daemon's host child** is `garam-bot run` from the daemon's own binary (ADR 0047 decision 8):
 

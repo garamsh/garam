@@ -288,6 +288,8 @@ func names(said, before *hosting.Usage) bool {
 // is assigned (REP-2). A failed attempt is made again after a back-off.
 func (r *reports) sendAvailability(m *member) {
 	retry := backoff{}
+	// logged is the failure last logged, so a server that never takes a report is said once.
+	logged := ""
 	for r.ctx.Err() == nil {
 		m.mu.Lock()
 		var report *hosting.Report
@@ -313,10 +315,14 @@ func (r *reports) sendAvailability(m *member) {
 		switch {
 		case err == nil:
 			retry.reset()
+			logged = ""
 		case r.ctx.Err() != nil:
 			return
 		default:
-			r.options.Logger.Warn("availability not reported", "bot", m.name, "error", err)
+			if failed := err.Error(); failed != logged {
+				r.options.Logger.Warn("availability not reported", "bot", m.name, "error", err)
+				logged = failed
+			}
 			if repeatable(err) {
 				wait = retry.next(err)
 			}

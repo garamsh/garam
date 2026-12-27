@@ -38,6 +38,13 @@
               },
               {
                 "serviceAccountToken": {
+                  "audience": "garam-hosting",
+                  "expirationSeconds": 600,
+                  "path": "hosting-token"
+                }
+              },
+              {
+                "serviceAccountToken": {
                   "audience": "connector",
                   "expirationSeconds": 600,
                   "path": "token"
@@ -77,6 +84,12 @@
             "/etc/garam-bot/connector/ca.crt",
             "--workspace-credential-file",
             "/var/run/secrets/garam-connector/workspace-token",
+            "--hosting-url",
+            "https://connector.release.svc:8443",
+            "--hosting-trust-file",
+            "/etc/garam-bot/connector/ca.crt",
+            "--hosting-credential-file",
+            "/var/run/secrets/garam-connector/hosting-token",
             "--credential-file",
             "/var/run/secrets/garam-connector/token",
             "--controller-binding-file",
@@ -202,6 +215,13 @@
                   "expirationSeconds": 600,
                   "path": "workspace-token"
                 }
+              },
+              {
+                "serviceAccountToken": {
+                  "audience": "garam-hosting",
+                  "expirationSeconds": 600,
+                  "path": "hosting-token"
+                }
               }
             ],
             "defaultMode": 288
@@ -226,6 +246,12 @@
             "/etc/garam-bot/connector/ca.crt",
             "--workspace-credential-file",
             "/var/run/secrets/garam-connector/workspace-token",
+            "--hosting-url",
+            "https://connector.release.svc:8443",
+            "--hosting-trust-file",
+            "/etc/garam-bot/connector/ca.crt",
+            "--hosting-credential-file",
+            "/var/run/secrets/garam-connector/hosting-token",
             "--inbox-dir",
             "/run/garam-bot/inbox"
           ],

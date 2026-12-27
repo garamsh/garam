@@ -22,7 +22,7 @@ const (
 	// AvailabilityWaitingForGateway: the place's gateway has not issued the session's model and tool tokens.
 	AvailabilityWaitingForGateway AvailabilityReason = "WaitingForGateway"
 	// AvailabilityQueued: the place's cluster holds the workspaces it allows at most, so the Bot's
-	// workspace waits for a slot to free (#2869).
+	// workspace waits for a slot to free (#2869), or finds no node for the one it made (ADR 0143).
 	AvailabilityQueued AvailabilityReason = "Queued"
 	// AvailabilityHarnessMismatch: the adapter runs another harness than the Bot names.
 	AvailabilityHarnessMismatch AvailabilityReason = "HarnessMismatch"
@@ -75,7 +75,7 @@ func availabilityReason(status Status, hasSource bool) AvailabilityReason {
 	}
 	switch status.Session.Reason {
 	case ReasonWaitingForWorkspace:
-		if status.Workspace.MachineLimited {
+		if status.Workspace.MachineLimited || status.Workspace.waitsForRoom() {
 			return AvailabilityQueued
 		}
 		if status.Workspace.WaitingForGateway {
@@ -99,6 +99,11 @@ func availabilityReason(status Status, hasSource bool) AvailabilityReason {
 	}
 
 	return AvailabilityAvailable
+}
+
+// waitsForRoom is whether the place made the workspace and finds nowhere to run it (interface 3 LIFE-9).
+func (w WorkspaceStatus) waitsForRoom() bool {
+	return w.Phase == workspace.PhasePending && w.Reason == workspace.PendingNoRoom
 }
 
 // ProbeAvailable reads the status file at path and returns nil only while it says the bot is

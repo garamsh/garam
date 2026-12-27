@@ -299,6 +299,9 @@ var _ = Describe("Bot Controller", func() {
 			"--connector-url", botConnectorURL,
 			"--connector-trust-file", "/etc/garam-bot/connector/ca.crt",
 			"--workspace-credential-file", "/var/run/secrets/garam-connector/workspace-token",
+			"--hosting-url", botConnectorURL,
+			"--hosting-trust-file", "/etc/garam-bot/connector/ca.crt",
+			"--hosting-credential-file", "/var/run/secrets/garam-connector/hosting-token",
 			"--credential-file", "/var/run/secrets/garam-connector/token",
 			"--controller-binding-file", "/etc/garam-bot/bot/binding.json",
 		)))
@@ -306,8 +309,9 @@ var _ = Describe("Bot Controller", func() {
 		Expect(container.LivenessProbe.Exec.Command).To(Equal([]string{"/garam-bot", "probe"}))
 		Expect(projectedTokens(spec)).To(Equal([]corev1.ServiceAccountTokenProjection{
 			{Audience: botWorkspaceAud, ExpirationSeconds: ptr.To[int64](600), Path: "workspace-token"},
+			{Audience: "garam-hosting", ExpirationSeconds: ptr.To[int64](600), Path: "hosting-token"},
 			{Audience: botConnectorAudien, ExpirationSeconds: ptr.To[int64](600), Path: "token"},
-		}), "interface 7's credential, and interface 6's for a Bot of a controller binding")
+		}), "interface 7's credential and interface 9's, and interface 6's for a Bot of a controller binding")
 	})
 
 	It("builds a cluster-owned Bot's Pod with the trust copy and the workspace credential, and no controller credential", func() {
@@ -321,6 +325,9 @@ var _ = Describe("Bot Controller", func() {
 			"--connector-url", botConnectorURL,
 			"--connector-trust-file", "/etc/garam-bot/connector/ca.crt",
 			"--workspace-credential-file", "/var/run/secrets/garam-connector/workspace-token",
+			"--hosting-url", botConnectorURL,
+			"--hosting-trust-file", "/etc/garam-bot/connector/ca.crt",
+			"--hosting-credential-file", "/var/run/secrets/garam-connector/hosting-token",
 			"--inbox-dir", "/run/garam-bot/inbox",
 		)), "no --credential-file: it has no controller, and it takes its tasks from its inbox")
 		Expect(set.Spec.Template.Spec.Volumes).To(ContainElement(corev1.Volume{
@@ -330,6 +337,7 @@ var _ = Describe("Bot Controller", func() {
 			corev1.VolumeMount{Name: "inbox", MountPath: "/run/garam-bot/inbox"}), "writable, for `garam-bot send`")
 		Expect(projectedTokens(set.Spec.Template.Spec)).To(Equal([]corev1.ServiceAccountTokenProjection{
 			{Audience: botWorkspaceAud, ExpirationSeconds: ptr.To[int64](600), Path: "workspace-token"},
+			{Audience: "garam-hosting", ExpirationSeconds: ptr.To[int64](600), Path: "hosting-token"},
 		}), "no token of interface 6's audience is projected")
 		Expect(getIn(namespace, "local-connector-trust", &corev1.ConfigMap{}).Data).To(Equal(map[string]string{trustKeyForTest: botTrustBundle}))
 	})
@@ -415,9 +423,14 @@ var _ = Describe("Bot Controller", func() {
 			"--connector-url", botConnectorURL,
 			"--connector-trust-file", "/etc/garam-bot/connector/ca.crt",
 			"--workspace-credential-file", "/var/run/secrets/garam-connector/workspace-token",
+			"--hosting-url", botConnectorURL,
+			"--hosting-trust-file", "/etc/garam-bot/connector/ca.crt",
+			"--hosting-credential-file", "/var/run/secrets/garam-connector/hosting-token",
 			"--inbox-dir", "/run/garam-bot/inbox",
 		)))
-		Expect(projectedTokens(spec)).To(HaveLen(1), "no token of interface 6's audience is projected")
+		Expect(projectedTokens(spec)).To(HaveExactElements(
+			HaveField("Audience", botWorkspaceAud), HaveField("Audience", "garam-hosting"),
+		), "no token of interface 6's audience is projected")
 		Expect(runningOf(namespace, "mira").Reason).To(Equal(reasonStarting))
 	})
 

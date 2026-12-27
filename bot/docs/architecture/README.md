@@ -164,6 +164,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0139` — Codex signs in with the person's browser sent back to the daemon, and shows a code where that cannot be
 - `0140` — A workspace the cluster cannot serve as declared reads AdapterUnavailable, and not waiting
 - `0141` — A chat on a PC is one conversation its client names, and one that cannot go on begins from what the client remembers
+- `0143` — A cluster Bot's process reports its availability to the connector, which alone writes the condition
 
 ### Modules
 

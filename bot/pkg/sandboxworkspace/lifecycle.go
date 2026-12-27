@@ -17,6 +17,7 @@ import (
 	"k8s.io/utils/ptr"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/podguest"
 )
 
 func (p *Provider) resource() dynamic.ResourceInterface {
@@ -400,7 +401,30 @@ func (p *Provider) Get(ctx context.Context, name v1alpha1.Name) (v1alpha1.Worksp
 		return v1alpha1.Workspace{}, err
 	}
 
-	return workspaceOf(name, spec, sandbox), nil
+	ws := workspaceOf(name, spec, sandbox)
+	if ws.Status.Phase == v1alpha1.PhasePending && p.waitsForRoom(ctx, sandbox) {
+		ws.Status.Reason = v1alpha1.PendingNoRoom
+	}
+
+	return ws, nil
+}
+
+// waitsForRoom is whether the cluster finds no node for the Sandbox's Pod, which agent-sandbox's
+// conditions do not say. A Pod that is not read leaves the Sandbox's own reason.
+func (p *Provider) waitsForRoom(ctx context.Context, sandbox *unstructured.Unstructured) bool {
+	if p.kube == nil {
+		return false
+	}
+	pod, err := p.kube.CoreV1().Pods(p.cfg.Namespace).Get(ctx, podOf(sandbox), metav1.GetOptions{})
+	if err != nil {
+		if !apierrors.IsNotFound(err) {
+			p.cfg.Log.Warn("the Pod of a pending Sandbox is not read, so why it waits is not known",
+				"sandbox", sandbox.GetName(), "error", err)
+		}
+		return false
+	}
+
+	return podguest.WaitsForRoom(pod)
 }
 
 // List returns every workspace of the provider's namespace, ordered by name.

@@ -28,7 +28,8 @@ func TestCloud_TheBotsOnClaudeCodeRunOnItWhereTheOwnerChoosesIt(t *testing.T) {
 		parts.Foundry = app.FoundryOf(func() (string, error) { return home, nil })
 	})
 	var older error
-	clouds := app.NewCloudService(s.hub.Secrets, s.hub.Participants, func(context.Context) error { return older })
+	clouds := app.NewCloudService(s.hub.Secrets, s.hub.Participants, func(context.Context) error { return older },
+		func() (string, error) { return home, nil })
 	make := func(name, harness string, hosts ...string) string {
 		made, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: name, Harness: harness, Internet: hosts})
 		require.NoError(t, err)
@@ -89,4 +90,38 @@ func TestCloud_TheBotsOnClaudeCodeRunOnItWhereTheOwnerChoosesIt(t *testing.T) {
 	found, err = clouds.List(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, found, "settings that cannot be read have no row")
+}
+
+// A bot cannot run on Bedrock or Vertex AI yet. The owner whose Claude Code
+// does is told so, and nothing is offered or given to a bot by itself.
+func TestCloud_TellsOfOneNoBotCanRunOnYet(t *testing.T) {
+	home := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(home, ".claude"), 0o700))
+	s := beginWith(t, func(parts *app.HubParts) {
+		parts.Foundry = app.FoundryOf(func() (string, error) { return home, nil })
+	})
+	clouds := app.NewCloudService(s.hub.Secrets, s.hub.Participants, func(context.Context) error { return nil },
+		func() (string, error) { return home, nil })
+	_, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "ann"})
+	require.NoError(t, err)
+
+	for content, want := range map[string][]string{
+		`{"env": {"CLAUDE_CODE_USE_BEDROCK": "1", "AWS_REGION": "eu-west-1", "ANTHROPIC_MODEL": "m"}}`: {"bedrock"},
+		`{"env": {"CLAUDE_CODE_USE_VERTEX": "true"}}`:                                                  {"vertex"},
+		`{"env": {"CLAUDE_CODE_USE_VERTEX": "0"}}`:                                                     nil,
+		`{`: {},
+	} {
+		require.NoError(t, os.WriteFile(filepath.Join(home, ".claude", "settings.json"), []byte(content), 0o600))
+		coming, err := clouds.Coming(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, want, coming, content)
+		listed, err := clouds.List(t.Context())
+		require.NoError(t, err)
+		assert.Empty(t, listed)
+		_, err = clouds.Use(t.Context())
+		require.Error(t, err)
+		kept, err := s.hub.Secrets.List(t.Context())
+		require.NoError(t, err)
+		assert.Empty(t, kept)
+	}
 }

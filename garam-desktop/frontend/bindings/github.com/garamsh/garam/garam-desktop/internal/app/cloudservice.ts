@@ -17,6 +17,15 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * Coming answers the clouds the settings have Claude Code run on that no
+ * bot can run on yet (claudesettings.Coming), and none where the settings
+ * cannot be read.
+ */
+export function Coming(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(1605877391);
+}
+
+/**
  * Leave has every bot run on the logins again.
  */
 export function Leave(): $CancellablePromise<$models.CloudAccount[] | null> {

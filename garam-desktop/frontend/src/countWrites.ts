@@ -230,6 +230,6 @@ export const NOT_WRITES: Uncounted<Calls> = {
   accountLogin: true,
   listAccounts: true,
   accountSwitching: { auto: true },
-  clouds: { list: true },
+  clouds: { list: true, coming: true },
   leftRecords: true,
 };

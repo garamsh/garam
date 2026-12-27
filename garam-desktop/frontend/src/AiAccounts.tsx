@@ -23,6 +23,7 @@ import { useCallback, useContext, useEffect, useState } from "react";
 
 import { ClaudeInstall } from "./ClaudeInstall";
 import { ClaudeLogin } from "./ClaudeLogin";
+import { CloudComing } from "./CloudComing";
 import { EngineLogo } from "./EngineLogo";
 import { useFormat, useT } from "./i18n";
 import { codeOf, message } from "./message";
@@ -382,6 +383,7 @@ function Engine({
           </Button>
         ) : null}
       </div>
+      {adds && <CloudComing core={core} className="px-5 pb-4" />}
       {notInstalled ? (
         <div className="px-5 pb-4">
           <ClaudeInstall

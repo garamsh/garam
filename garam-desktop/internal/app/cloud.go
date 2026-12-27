@@ -36,12 +36,15 @@ type CloudService struct {
 	secrets      secret.Service
 	participants participant.Service
 	runs         func(context.Context) error
+	home         func() (string, error)
 }
 
 // NewCloudService returns the service over secrets and participants. runs
-// answers nil where the daemon has a bot run the models its key is for.
-func NewCloudService(secrets secret.Service, participants participant.Service, runs func(context.Context) error) *CloudService {
-	return &CloudService{secrets: secrets, participants: participants, runs: runs}
+// answers nil where the daemon has a bot run the models its key is for,
+// and home the folder the settings are in.
+func NewCloudService(secrets secret.Service, participants participant.Service, runs func(context.Context) error,
+	home func() (string, error)) *CloudService {
+	return &CloudService{secrets: secrets, participants: participants, runs: runs, home: home}
 }
 
 // List reads the clouds, none where the settings name none, are missing
@@ -53,6 +56,22 @@ func (s *CloudService) List(ctx context.Context) ([]CloudAccount, error) {
 	}
 	return []CloudAccount{{ID: CloudFoundry, Where: found.Resource, InUse: found.InUse, Gone: found.Gone,
 		CanUse: s.runs(ctx) == nil}}, nil
+}
+
+// Coming answers the clouds the settings have Claude Code run on that no
+// bot can run on yet (claudesettings.Coming), and none where the settings
+// cannot be read.
+func (s *CloudService) Coming(ctx context.Context) ([]string, error) {
+	home, err := s.home()
+	if err != nil {
+		return nil, err
+	}
+	coming, err := claudesettings.Coming(home)
+	if err != nil {
+		slog.WarnContext(ctx, "Claude Code's settings were not read", "error", err)
+		return []string{}, nil
+	}
+	return coming, nil
 }
 
 // Use has every bot on Claude Code run on the cloud, in place of the

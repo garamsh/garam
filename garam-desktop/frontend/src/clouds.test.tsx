@@ -10,7 +10,13 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { AiAccounts } from "./AiAccounts";
 import type { Clouds } from "./accounts";
-import { AccountsState, type CloudAccount, type EngineAccount } from "./place";
+import { ClaudeLogin } from "./ClaudeLogin";
+import {
+  AccountsState,
+  type CloudAccount,
+  type EngineAccount,
+  type LoginAnswer,
+} from "./place";
 import { AccountsProvider } from "./SignIns";
 import { stubCore } from "./stubCore";
 
@@ -34,12 +40,17 @@ const login = (over: Partial<EngineAccount> = {}) =>
     ...over,
   }) as EngineAccount;
 
-async function show(first: CloudAccount[], accounts = [login()]) {
+async function show(
+  first: CloudAccount[],
+  accounts = [login()],
+  coming: string[] = [],
+) {
   let now = first;
   const clouds = {
     list: vi.fn(async () => now),
     use: vi.fn(async () => (now = [cloud({ inUse: true })])),
     leave: vi.fn(async () => (now = [cloud()])),
+    coming: vi.fn(async () => coming),
   } satisfies Clouds;
   const use = vi.fn(async () => read(accounts));
   const core = stubCore({
@@ -134,4 +145,37 @@ it("chooses the login the person switches to before it leaves the cloud", async 
   expect(use.mock.invocationCallOrder[0]).toBeLessThan(
     clouds.leave.mock.invocationCallOrder[0],
   );
+});
+
+it.each([
+  ["bedrock", /Amazon Bedrock\. Bots cannot run on it yet/],
+  ["vertex", /Google Vertex AI\. Bots cannot run on it yet/],
+])(
+  "says that no bot runs on %s yet, whether or not there is a login",
+  async (id, words) => {
+    await show([], [login()], [id]);
+    expect(screen.getByText(words)).toBeTruthy();
+    cleanup();
+    await show([], [login({ state: "missing", inUse: undefined })], [id]);
+    expect(screen.getByText(words)).toBeTruthy();
+    cleanup();
+    await show([]);
+    expect(screen.queryByText(/cannot run on it yet/)).toBeNull();
+  },
+);
+
+it("says so where the first bot asks for a login", async () => {
+  render(
+    <ClaudeLogin
+      core={stubCore({
+        login: async () =>
+          ({ state: "read", login: { state: "missing" } }) as LoginAnswer,
+        clouds: {
+          coming: async () => ["bedrock"],
+        } as Partial<Clouds> as Clouds,
+      })}
+      choose={() => {}}
+    />,
+  );
+  expect(await screen.findByText(/Amazon Bedrock\. Bots cannot/)).toBeTruthy();
 });

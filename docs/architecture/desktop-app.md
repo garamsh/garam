@@ -864,6 +864,12 @@ least one model's deployment, by the names Claude Code documents for
 Foundry. A sign-in with Microsoft Entra ID is not read. None of this was
 tried with a real Foundry resource.
 
+No bot can run on Amazon Bedrock or Google Vertex AI yet. Where those
+settings have Claude Code run on one, a line under Claude Code's name in
+AI accounts, and where a login is asked for a new bot, says so and that
+bots run only on an account signed in to in the app or a key they were
+given (`CloudService.Coming`). Until there is one, the bots wait.
+
 A bot's profile shows, under its model, the account the bot runs on,
 where its engine has more than one. A bot whose own list
 (`spec.agent.accounts`) leaves the account in use out stays on its own;

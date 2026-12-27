@@ -106,7 +106,7 @@ function Filter({
           variant="outline"
           size="lg"
           className={cn(
-            "h-8.5 max-md:hidden",
+            "max-md:hidden",
             chosen && "border-foreground font-semibold",
           )}
         >
@@ -362,7 +362,7 @@ export function RuleList({
             {read.data?.mayCreate && (
               <Button
                 size="lg"
-                className="h-8.5 px-3.5 max-md:size-9 max-md:px-0"
+                className="px-3.5 max-md:size-9 max-md:px-0"
                 aria-label={t("rules.new")}
                 onClick={create}
               >
@@ -432,7 +432,7 @@ export function RuleList({
                 onChange={(event) => narrow(setSearch)(event.target.value)}
                 aria-label={t("rules.search")}
                 placeholder={t(phone ? "rules.find" : "rules.search")}
-                className="h-8.5 pl-9 max-md:h-11"
+                className="h-9 pl-9 max-md:h-11"
               />
             </div>
             {filters.map((filter) => (
@@ -528,7 +528,7 @@ export function RuleList({
                   <tr
                     key={rule.id}
                     className={cn(
-                      "relative h-9.5 border-b last:border-b-0 max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:py-2.5",
+                      "relative h-10 border-b last:border-b-0 max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:py-2.5",
                       chosen.has(rule.id) && "bg-primary/5",
                     )}
                   >

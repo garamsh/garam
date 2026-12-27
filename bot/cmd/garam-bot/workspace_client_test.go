@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -97,18 +98,44 @@ func unusedAddr(t *testing.T) string {
 	return addr
 }
 
+// serverLog is what a workspace served in this process logs.
+type serverLog struct {
+	mu    sync.Mutex
+	lines bytes.Buffer
+}
+
+func (l *serverLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.lines.Write(p)
+}
+
+// listeningAt is the address the workspace logged that it listens at, and empty until it has.
+func (l *serverLog) listeningAt() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for line := range bytes.SplitSeq(l.lines.Bytes(), []byte("\n")) {
+		var record struct{ Msg, Addr string }
+		if json.Unmarshal(line, &record) == nil && record.Msg == "workspace listening" {
+			return record.Addr
+		}
+	}
+	return ""
+}
+
 // startWorkspace serves a workspace with `garam-bot workspace` on a free
 // loopback address, in single-account mode so no privilege is needed,
 // and returns the address and the workspace directory.
 func startWorkspace(t *testing.T) (addr, dir string) {
 	t.Helper()
-	addr = unusedAddr(t)
 	dir = filepath.Join(t.TempDir(), "workspace")
 	configPath := filepath.Join(t.TempDir(), "workspace.yaml")
 	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
 
 	root := NewRootCommand()
-	root.SetArgs([]string{"workspace", "--config", configPath, "--addr", addr,
+	logs := &serverLog{}
+	root.SetOut(logs)
+	root.SetArgs([]string{"workspace", "--config", configPath, "--addr", "127.0.0.1:0",
 		"--workspace", dir, "--exec-uid", strconv.Itoa(os.Geteuid())})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -125,9 +152,7 @@ func startWorkspace(t *testing.T) (addr, dir string) {
 
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		conn, err := net.DialTimeout("tcp", addr, 100*time.Millisecond)
-		if err == nil {
-			require.NoError(t, conn.Close())
+		if addr = logs.listeningAt(); addr != "" {
 			return addr, dir
 		}
 		select {
@@ -136,7 +161,7 @@ func startWorkspace(t *testing.T) (addr, dir string) {
 		default:
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the workspace at %s did not listen within 5s: %v", addr, err)
+			t.Fatal("the workspace did not listen within 5s")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

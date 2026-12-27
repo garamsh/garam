@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 
@@ -112,6 +113,41 @@ func freeAddress(t *testing.T) string {
 	return address
 }
 
+// running runs the connector as the binary does, at a free address until t ends, and answers the address.
+// The connector is given the address alone, so it is run again at another where something took the port
+// since it was free.
+func running(t *testing.T, kube kubernetes.Interface, o options, log *slog.Logger) string {
+	t.Helper()
+	for left := 4; ; left-- {
+		o.botTokenAddress = freeAddress(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		go func() { done <- run(ctx, o, log) }()
+		var ended error
+		// The trust is published once the connector listens, and by no run that could not.
+		require.Eventually(t, func() bool {
+			select {
+			case ended = <-done:
+				return true
+			default:
+			}
+			trust, err := kube.CoreV1().ConfigMaps(offRelease).Get(context.Background(), trustName, metav1.GetOptions{})
+			return err == nil && trust.Data[trustKey] != ""
+		}, 30*time.Second, 50*time.Millisecond)
+		if ended == nil {
+			t.Cleanup(func() {
+				cancel()
+				if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+					t.Errorf("run = %v", err)
+				}
+			})
+			return o.botTokenAddress
+		}
+		cancel()
+		require.True(t, left > 0 && errors.Is(ended, syscall.EADDRINUSE), "run = %v", ended)
+	}
+}
+
 // published waits for the serving certificate the connector publishes to its trust ConfigMap, and
 // answers a client trusting it alone, as a bot's process does.
 func published(t *testing.T, kube kubernetes.Interface) *http.Client {
@@ -150,11 +186,10 @@ func answered(t *testing.T, client *http.Client, method, url, credential string)
 
 func TestRun_ServesTheWorkspacesAndNoBotTokenWithGaramOff(t *testing.T) {
 	kube := startAPIServer(t)
-	address := freeAddress(t)
 	o := options{
 		releaseNamespace: offRelease, releaseName: offReleaseName, watchNamespaces: offWatched,
 		rotationPeriod: time.Hour, identitySecret: "garam-connector-identity",
-		botTokenAddress: address, botTokenService: offService, botTokenAudience: bottoken.DefaultAudience,
+		botTokenService: offService, botTokenAudience: bottoken.DefaultAudience,
 		trustConfigMap: trustName, keyPinsSecrets: pinsSecretOne + "," + pinsSecretTwo,
 		workspaces: workspaceOptions{
 			defaultCPU: "1", defaultMemory: defaultSize, defaultDisk: defaultSize,
@@ -164,15 +199,7 @@ func TestRun_ServesTheWorkspacesAndNoBotTokenWithGaramOff(t *testing.T) {
 			maxDials: 8,
 		},
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- run(ctx, o, slog.New(slog.DiscardHandler)) }()
-	t.Cleanup(func() {
-		cancel()
-		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
-			t.Errorf("run = %v", err)
-		}
-	})
+	address := running(t, kube, o, slog.New(slog.DiscardHandler))
 
 	client := published(t, kube)
 	base := "https://" + address

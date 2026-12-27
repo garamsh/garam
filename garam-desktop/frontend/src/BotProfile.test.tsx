@@ -135,6 +135,7 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
       detail: "",
     }),
     onOpenBot: () => () => {},
+    onWalk: () => () => {},
     onAccessNotice: () => () => {},
     onRegistrationEnded: () => () => {},
     accessTrouble: async () => [],

@@ -168,6 +168,9 @@ has an account; both are to take JSON alone, refuse another site's
 `Origin` and have bounds of their own; the password sign-in is to take
 an address where it takes a username
 ([ADR-0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)).
+The sign-up page that calls them is to ask the address, password and name
+together, with a box for the age and one for the terms
+([ADR-0463](./adr/0463-sign-up-asks-the-address-password-and-name-together-with-a-box-for-the-age-and-one-for-the-terms.md)).
 `/v1/me/deletion` is to take a browser session signed in within ten
 minutes to ask for the account's deletion, to refuse who is the one
 active owner of an organization, and to be the one route beside signing
@@ -1266,6 +1269,9 @@ document owes an update.
   of an account
 - [ADR-0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)
   — not built: two routes make an email account and replace its password
+- [ADR-0463](./adr/0463-sign-up-asks-the-address-password-and-name-together-with-a-box-for-the-age-and-one-for-the-terms.md)
+  — not built: the sign-up page asks the address, password and name with
+  a box for the age and one for the terms
 - [ADR-0339](./adr/0339-a-process-exports-traces-over-otlp-only-where-the-standard-environment-names-an-endpoint-and-a-stored-message-carries-its-traceparent.md)
   — a stored message carries the `traceparent` of the request that
   stored it as `Message.traceparent`; traces are exported only where

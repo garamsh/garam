@@ -3109,7 +3109,8 @@ ADRs:
   counted so that a stranger's do not shut out a browser its person
   signed in on; an account's identifier is drawn,
   and a way to sign in is a row that leads to it; accounts of one
-  address are not joined; supersedes 0041 in part; accepted, not built
+  address are not joined; supersedes 0041 in part; superseded in part by
+  0463; accepted, not built
 - [0422](./adr/0422-the-panel-beside-a-chat-says-what-the-bot-made-in-it-opens-its-pages-and-settings-in-the-same-place-and-keeps-the-width-it-was-dragged-to.md)
   — the panel beside a chat says what the bot made in it, opens pages
   and settings in the same place and keeps its dragged width; adds to
@@ -3314,3 +3315,7 @@ ADRs:
   `garam-mobile/remote/` calls; of HPKE we write only the order of its
   steps, until the binding has it; a private key is used through a port
   that does not give it; accepted, built in part
+- [0463](./adr/0463-sign-up-asks-the-address-password-and-name-together-with-a-box-for-the-age-and-one-for-the-terms.md)
+  — sign-up asks the address, password and name together, with a box for
+  the age and one for the terms, and then the code alone; supersedes 0421
+  in part; accepted, not built

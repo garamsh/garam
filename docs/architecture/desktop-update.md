@@ -114,9 +114,10 @@ files on disk, the wait for room, `garam-big`, the line in Settings and
 the named slice.
 
 - A bot's unit is delegated. Its runner keeps the sandbox in a group for
-  the conversation and moves each command of an engine that takes a shell
-  prefix into a group of its own before it runs. Claude Code is the one
-  engine measured; any other keeps one group under the bot's limit.
+  the conversation and moves each command of an engine that takes a
+  shell prefix into a group of its own before it runs. Claude Code is
+  the one engine measured; any other keeps one group under the bot's
+  limit.
 - The move is asked for over a socket the sandbox sees. The runner reads
   nothing from it: the process that connected is moved, where it is in
   the conversation's group, and no limit is set.
@@ -130,7 +131,8 @@ the named slice.
 - A runner started by an earlier version runs on without limits until it
   ends. The slice's ceiling waits while one runs under it.
 - Where the system delegates no memory controller, or a runner is no
-  unit, bots run without limits, and the daemon says why to what asks it.
+  unit, bots run without limits, and the daemon says why to what asks
+  it.
 
 ## What the runner keeps closed
 

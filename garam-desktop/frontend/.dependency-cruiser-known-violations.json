@@ -1,0 +1,255 @@
+[
+  {
+    "type": "dependency",
+    "from": "src/auth/Profile.tsx",
+    "to": "src/settings/InSettings.tsx",
+    "unresolvedTo": "../settings/InSettings",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-auth"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/bots/BotList.tsx",
+    "to": "src/chat/works.ts",
+    "unresolvedTo": "../chat/works",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-bots"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/bots/BotProfile.tsx",
+    "to": "src/chat/drafts.ts",
+    "unresolvedTo": "../chat/drafts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-bots"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/bots/BotProfile.tsx",
+    "to": "src/chat/KeptNotices.tsx",
+    "unresolvedTo": "../chat/KeptNotices",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-bots"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/chat/Chat.tsx",
+    "to": "src/inbox/OrgFilter.tsx",
+    "unresolvedTo": "../inbox/OrgFilter",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-chat"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/chat/Conversation.tsx",
+    "to": "src/inbox/waiting.ts",
+    "unresolvedTo": "../inbox/waiting",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-chat"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/chat/MessageToasts.tsx",
+    "to": "src/inbox/waiting.ts",
+    "unresolvedTo": "../inbox/waiting",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-chat"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/computer/PlaceState.tsx",
+    "to": "src/bots/state.ts",
+    "unresolvedTo": "../bots/state",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-computer"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/core/coworkCore.ts",
+    "to": "src/cowork/coworkDrafts.ts",
+    "unresolvedTo": "../cowork/coworkDrafts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-core"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/core/coworkCore.ts",
+    "to": "src/cowork/coworkFiles.ts",
+    "unresolvedTo": "../cowork/coworkFiles",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-core"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/core/coworkCore.ts",
+    "to": "src/cowork/liveEditor.ts",
+    "unresolvedTo": "../cowork/liveEditor",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-core"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/core/place.ts",
+    "to": "src/auth/accounts.ts",
+    "unresolvedTo": "../auth/accounts",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-core"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/core/place.ts",
+    "to": "src/bots/workspaceKind.ts",
+    "unresolvedTo": "../bots/workspaceKind",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-core"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/menu/SpaceMenu.tsx",
+    "to": "src/auth/accounts.ts",
+    "unresolvedTo": "../auth/accounts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-menu"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/orgs/Computers.tsx",
+    "to": "src/settings/InSettings.tsx",
+    "unresolvedTo": "../settings/InSettings",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-orgs"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/orgs/Members.tsx",
+    "to": "src/settings/InSettings.tsx",
+    "unresolvedTo": "../settings/InSettings",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-orgs"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/orgs/OrgAccess.tsx",
+    "to": "src/settings/InSettings.tsx",
+    "unresolvedTo": "../settings/InSettings",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-orgs"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/orgs/OrgHere.tsx",
+    "to": "src/settings/InSettings.tsx",
+    "unresolvedTo": "../settings/InSettings",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-orgs"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/orgs/OrgHome.tsx",
+    "to": "src/inbox/applications.ts",
+    "unresolvedTo": "../inbox/applications",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-orgs"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/orgs/OrgInvitations.tsx",
+    "to": "src/settings/InSettings.tsx",
+    "unresolvedTo": "../settings/InSettings",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-orgs"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/orgs/Permissions.tsx",
+    "to": "src/settings/InSettings.tsx",
+    "unresolvedTo": "../settings/InSettings",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-orgs"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/skills/botSkills.tsx",
+    "to": "src/bots/BotProfile.tsx",
+    "unresolvedTo": "../bots/BotProfile",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-skills"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/teams/Teams.tsx",
+    "to": "src/bots/placedState.ts",
+    "unresolvedTo": "../bots/placedState",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "order-teams"
+    }
+  }
+]

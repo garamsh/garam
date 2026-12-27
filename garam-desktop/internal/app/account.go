@@ -124,7 +124,18 @@ func (s *AccountService) StartSignIn(ctx context.Context) (account.SignIn, error
 
 // FinishSignIn waits for the browser to come back from the sign-in.
 func (s *AccountService) FinishSignIn(ctx context.Context) error {
-	if err := s.client.FinishSignIn(ctx); err != nil {
+	return s.finishSignIn(ctx, s.client.FinishSignIn)
+}
+
+// FinishSignInAs is s's FinishSignIn for a person alone: another's
+// changes nothing. It is a function rather than a method so the page's
+// bindings do not carry it.
+func FinishSignInAs(ctx context.Context, s *AccountService, person string) error {
+	return s.finishSignIn(ctx, func(ctx context.Context) error { return s.client.FinishSignInAs(ctx, person) })
+}
+
+func (s *AccountService) finishSignIn(ctx context.Context, finish func(context.Context) error) error {
+	if err := finish(ctx); err != nil {
 		return err
 	}
 	// Whoever signed in before, their settings are not this person's, nor

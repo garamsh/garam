@@ -51,7 +51,17 @@ func (c *Client) ReadSignedIn(ctx context.Context) (bool, error) {
 // (ADR-0340), replacing one not yet finished: it listens on 127.0.0.1
 // for the browser's return and answers the page to open.
 func (c *Client) StartSignIn(ctx context.Context) (SignIn, error) {
-	a, err := c.session.Authorize(ctx)
+	return c.startSignIn(ctx, c.session.Authorize)
+}
+
+// StartSignInAgain is StartSignIn that has the person sign in also where
+// the browser is signed in already.
+func (c *Client) StartSignInAgain(ctx context.Context) (SignIn, error) {
+	return c.startSignIn(ctx, c.session.AuthorizeAgain)
+}
+
+func (c *Client) startSignIn(ctx context.Context, authorize func(context.Context) (*session.Authorization, error)) (SignIn, error) {
+	a, err := authorize(ctx)
 	if err != nil {
 		return SignIn{}, err
 	}
@@ -67,13 +77,25 @@ func (c *Client) StartSignIn(ctx context.Context) (SignIn, error) {
 // FinishSignIn waits until the browser comes back from the sign-in
 // StartSignIn began, or it lapses or ctx ends, and keeps the session.
 func (c *Client) FinishSignIn(ctx context.Context) error {
+	return c.finishSignIn(ctx, c.session.Complete)
+}
+
+// FinishSignInAs is FinishSignIn for a person alone. Another's sign-in
+// is session.ErrOtherPerson and leaves the session as it is.
+func (c *Client) FinishSignInAs(ctx context.Context, person string) error {
+	return c.finishSignIn(ctx, func(ctx context.Context, a *session.Authorization) error {
+		return c.session.CompleteAs(ctx, a, person)
+	})
+}
+
+func (c *Client) finishSignIn(ctx context.Context, complete func(context.Context, *session.Authorization) error) error {
 	c.flow.mu.Lock()
 	a := c.flow.authorize
 	c.flow.mu.Unlock()
 	if a == nil {
 		return errorx.NewWithCode(errorx.KindFailedPrecondition, "sign_in.not_started", "no sign-in has been started", nil)
 	}
-	err := c.session.Complete(ctx, a)
+	err := complete(ctx, a)
 	c.flow.mu.Lock()
 	if c.flow.authorize == a {
 		c.flow.authorize = nil

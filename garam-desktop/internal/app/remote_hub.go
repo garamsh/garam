@@ -1,0 +1,252 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/garam-desktop/internal/remote"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// errIsolationUnknown is a daemon that does not say how it runs the
+// bots, so that none of them is told of (ADR-0457 decision 18).
+var errIsolationUnknown = errorx.New(errorx.KindUnavailable, "the bots' daemon does not say how it runs them")
+
+// chatRecord is what of the owner's chats a device is given beside what
+// message.Service answers. The hub's message repository is it.
+type chatRecord interface {
+	ChatChanges(ctx context.Context, a, b string, after int64, limit int) (message.ChangePage, error)
+	ChatEntries(ctx context.Context, a, b string, ids []string) ([]message.PlacedEntry, error)
+	ReadChatThrough(ctx context.Context, recipient, sender string, place int64) error
+	UnreadIn(ctx context.Context, recipient, sender string) ([]string, error)
+	LastPlace(ctx context.Context) (int64, error)
+	Chains(ctx context.Context, messages []string) ([]string, error)
+}
+
+// daemonStatus is what the bots' daemon says of itself. place.Client is
+// it.
+type daemonStatus interface {
+	Daemon(ctx context.Context) (place.DaemonStatus, error)
+}
+
+// RemoteHub is the owner's chats as their other devices are served them.
+type RemoteHub struct {
+	participants participant.Service
+	registered   registeredbot.Service
+	daemon       daemonStatus
+	messages     message.Service
+	record       chatRecord
+}
+
+var _ remote.Hub = (*RemoteHub)(nil)
+
+// NewRemoteHub returns the RemoteHub over the hub's parts.
+func NewRemoteHub(
+	participants participant.Service, registered registeredbot.Service, daemon daemonStatus,
+	messages message.Service, record chatRecord,
+) *RemoteHub {
+	return &RemoteHub{participants: participants, registered: registered, daemon: daemon, messages: messages, record: record}
+}
+
+// Shown implements remote.Hub. It is the one place that decides which
+// bots leave this PC: those the daemon runs isolated, as it says now,
+// and that no organization has. A daemon in its developer mode runs them
+// all without isolation.
+func (h *RemoteHub) Shown(ctx context.Context) (remote.Shown, error) {
+	// Before all else: what is said from here on is looked at the next
+	// time.
+	lastPlace, err := h.record.LastPlace(ctx)
+	if err != nil {
+		return remote.Shown{}, err
+	}
+	all, err := h.participants.List(ctx)
+	if err != nil {
+		return remote.Shown{}, err
+	}
+	registrations, err := h.registered.List(ctx)
+	if err != nil {
+		return remote.Shown{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, listWait)
+	defer cancel()
+	daemon, err := h.daemon.Daemon(ctx)
+	if err != nil {
+		return remote.Shown{}, err
+	}
+	shown := remote.Shown{Place: lastPlace, Run: daemon.Run}
+	for _, one := range all {
+		if one.Kind != participant.KindBot {
+			continue
+		}
+		shown.All = append(shown.All, one.ID)
+		gaps := place.IsolationOf(place.WorkspaceKind(one.WorkspaceKind), daemon).Gaps
+		if slices.Contains(gaps, place.GapUnknown) {
+			return remote.Shown{}, errIsolationUnknown
+		}
+		if slices.Contains(gaps, place.GapDeveloperMode) || slices.ContainsFunc(registrations, func(r registeredbot.Registration) bool {
+			return r.Bot == one.ID && r.State != registeredbot.StateEnded
+		}) {
+			continue
+		}
+		bot := remote.Bot{ID: one.ID, Name: one.Name, Look: one.Look, State: "online"}
+		bot.Run, bot.Since = runOf(one.ID, daemon, registrations)
+		m, working, err := h.messages.InHandOf(ctx, one.ID)
+		if err != nil {
+			return remote.Shown{}, err
+		}
+		if working && m.Kind == message.KindChat && m.Sender == participant.OwnerID {
+			// Other work is none of the owner's chat, and may be of a bot that
+			// no device knows of.
+			bot.Work = m.ID
+		}
+		shown.Bots = append(shown.Bots, bot)
+	}
+	return shown, nil
+}
+
+// runOf names what has had bot shown without a break, and since when: a
+// run of the daemon, and the seats at organizations the bot has left.
+func runOf(bot string, daemon place.DaemonStatus, registrations []registeredbot.Registration) (run string, since time.Time) {
+	if daemon.Run == "" {
+		return "", time.Time{}
+	}
+	run = daemon.Run
+	if !daemon.Since.IsZero() {
+		// The daemon tells it in whole seconds.
+		since = daemon.Since.Add(time.Second)
+	}
+	var left []string
+	for _, r := range registrations {
+		if r.Bot != bot {
+			continue
+		}
+		left = append(left, r.ID)
+		if r.EndedAt.IsZero() {
+			since = time.Time{}
+		} else if !since.IsZero() && r.EndedAt.After(since) {
+			since = r.EndedAt
+		}
+	}
+	slices.Sort(left)
+	return strings.Join(append([]string{run}, left...), " "), since
+}
+
+// Conversations implements remote.Hub.
+func (h *RemoteHub) Conversations(ctx context.Context) ([]remote.Conversation, error) {
+	all, err := h.messages.Conversations(ctx, participant.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	chats := make([]remote.Conversation, len(all))
+	for i, one := range all {
+		chats[i] = remote.Conversation{Bot: one.With, Name: one.Name, Archived: one.Archived}
+		if one.Unread == 0 {
+			continue
+		}
+		if chats[i].Unread, err = h.record.UnreadIn(ctx, participant.OwnerID, one.With); err != nil {
+			return nil, err
+		}
+	}
+	return chats, nil
+}
+
+func messageOf(m message.Message) remote.Message {
+	return remote.Message{
+		ID: m.ID, FromOwner: m.Sender == participant.OwnerID, At: m.SentAt, Text: m.Body,
+		RepliesTo: m.RepliedTo, Files: len(m.Files),
+	}
+}
+
+// Changes implements remote.Hub.
+func (h *RemoteHub) Changes(ctx context.Context, bot string, after int64, limit int) (changes []remote.MessageChange, through int64, more bool, err error) {
+	page, err := h.record.ChatChanges(ctx, participant.OwnerID, bot, after, limit)
+	if err != nil {
+		return nil, 0, false, err
+	}
+	through = after
+	for _, one := range page.Changes {
+		through = one.Number
+		if one.Kind != message.ChangeMessage {
+			continue
+		}
+		change := remote.MessageChange{Number: one.Number, Message: one.ID, Gone: one.Gone}
+		if one.Message != nil {
+			change.Place, change.At = one.Message.Place, one.Message.SentAt
+		}
+		changes = append(changes, change)
+	}
+	return changes, through, page.More, nil
+}
+
+// Messages implements remote.Hub.
+func (h *RemoteHub) Messages(ctx context.Context, bot string, ids []string) ([]remote.Message, error) {
+	all, err := h.record.ChatEntries(ctx, participant.OwnerID, bot, ids)
+	if err != nil {
+		return nil, err
+	}
+	messages := make([]remote.Message, len(all))
+	for i, one := range all {
+		m := messageOf(one.Message)
+		m.Place, m.Read = one.Place, one.Read
+		switch {
+		case !m.FromOwner || one.Task == "":
+		case one.Task == message.TaskPending:
+			m.State = "waiting"
+		default:
+			m.State = "begun"
+		}
+		messages[i] = m
+	}
+	return messages, nil
+}
+
+// Write implements remote.Hub. The words are the owner's own, as those
+// written in the app: nothing has them start by itself.
+func (h *RemoteHub) Write(ctx context.Context, words remote.Words) error {
+	_, err := h.messages.Turn(ctx, words.Message)
+	if !errors.Is(err, message.ErrUnknown) {
+		// Nil where an earlier run put them there and did not live to say
+		// so.
+		return err
+	}
+	_, err = h.messages.Send(ctx, message.Draft{
+		ID: words.Message, Kind: message.KindChat, Sender: participant.OwnerID, Own: true,
+		Recipient: words.Bot, Body: words.Text, RepliedTo: words.RepliesTo,
+	})
+	return err
+}
+
+// MarkRead implements remote.Hub.
+func (h *RemoteHub) MarkRead(ctx context.Context, bot string, place int64) error {
+	return h.record.ReadChatThrough(ctx, participant.OwnerID, bot, place)
+}
+
+// Chains implements remote.Hub.
+func (h *RemoteHub) Chains(ctx context.Context, messages []string) ([]string, error) {
+	return h.record.Chains(ctx, messages)
+}
+
+// BegunAwayHeld says of the message that began a chain, and of a bot,
+// whether the bot may not have a task of that chain: it began on another
+// device, and the devices may not know of the bot now (ADR-0457 decision
+// 22). It is for message.WithHeld.
+func BegunAwayHeld(devices remote.Service, hub remote.Hub) func(ctx context.Context, chain, bot string) (bool, error) {
+	return func(ctx context.Context, chain, bot string) (bool, error) {
+		away, err := devices.BegunAway(ctx, chain)
+		if err != nil || !away {
+			return false, err
+		}
+		shown, err := hub.Shown(ctx)
+		if err != nil {
+			return false, err
+		}
+		return !slices.ContainsFunc(shown.Bots, func(b remote.Bot) bool { return b.ID == bot }), nil
+	}
+}

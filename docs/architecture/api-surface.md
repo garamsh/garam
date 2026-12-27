@@ -171,10 +171,11 @@ an address where it takes a username
 The sign-up page that calls them is to ask the address, password and name
 together, with a box for the age and one for the terms
 ([ADR-0463](./adr/0463-sign-up-asks-the-address-password-and-name-together-with-a-box-for-the-age-and-one-for-the-terms.md)).
-`/v1/me/deletion` is to take a browser session signed in within ten
-minutes to ask for the account's deletion, to refuse who is the one
-active owner of an organization, and to be the one route beside signing
-out that a session of an account so asked for reaches
+`/v1/me/deletion` is to take a browser session, or the phone app's own,
+signed in within ten minutes to ask for the account's deletion
+(garam-server ADR-0461), to refuse who is the one active owner of an
+organization, and to be the one route beside signing out that a session
+of an account so asked for reaches
 ([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)).
 `/v1/me/sign-ins` is to list an account's ways to sign in and to add one
 and take one off, for a session signed in within ten minutes. A

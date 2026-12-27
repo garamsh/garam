@@ -1,0 +1,50 @@
+package bottool_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+)
+
+// waiting records the times asked for.
+type waiting struct {
+	messages
+	asked []message.When
+}
+
+func (w *waiting) AddWait(_ context.Context, _, _ string, when message.When) (message.Wait, error) {
+	w.asked = append(w.asked, when)
+	return message.Wait{ID: "w"}, nil
+}
+
+func TestCall_MakeWaitTakesMinutesOrATime(t *testing.T) {
+	cases := []struct {
+		name, arguments string
+		want            []message.When
+	}{
+		{name: "minutes", arguments: `{"after_minutes":5}`, want: []message.When{{After: 5 * time.Minute}}},
+		{name: "a time", arguments: `{"at":"2027-01-02T09:00:00Z"}`,
+			want: []message.When{{At: time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC)}}},
+		{name: "no minutes is too near, and not no wait", arguments: `{"after_minutes":0}`,
+			want: []message.When{{After: -time.Minute}}},
+		{name: "both", arguments: `{"after_minutes":5,"at":"2027-01-02T09:00:00Z"}`},
+		{name: "neither", arguments: `{}`},
+		{name: "a time with no zone", arguments: `{"at":"2027-01-02T09:00:00"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			kept := &waiting{}
+			s := bottool.NewService(kept, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, &servers{}, nil, never)
+
+			answer := s.Call(t.Context(), call(bottool.MakeWait, tc.arguments))
+
+			assert.Equal(t, tc.want, kept.asked)
+			assert.Equal(t, tc.want == nil, answer.Failed, answer.Text)
+		})
+	}
+}

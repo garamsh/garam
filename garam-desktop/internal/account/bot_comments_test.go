@@ -152,7 +152,12 @@ func (*post) MarkTurn(context.Context, string, string, message.Marks) error     
 func (*post) TurnMarked(context.Context, string, string) (message.Marks, error) { return 0, nil }
 func (*post) MarkItems(context.Context, []string, message.Marks) error          { return nil }
 func (*post) ItemsMarked(context.Context, []string) (message.Marks, error)      { return 0, nil }
-func (*post) Woken(context.Context, string, string) (bool, error)               { return false, nil }
+func (*post) AddWait(context.Context, string, string, message.When) (message.Wait, error) {
+	return message.Wait{}, nil
+}
+func (*post) Waits(context.Context, string, string) ([]message.Wait, error) { return nil, nil }
+func (*post) CancelWait(context.Context, string, string, string) error      { return nil }
+func (*post) Woken(context.Context, string, string) (bool, error)           { return false, nil }
 
 func (*post) OwnersChat(context.Context, string, string) (bool, error) { return false, nil }
 

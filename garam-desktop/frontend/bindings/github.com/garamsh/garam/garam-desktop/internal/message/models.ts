@@ -694,7 +694,18 @@ export interface Upload {
 export interface Woke {
     "messages": number;
     "tasks": number;
+    "waits"?: number;
     "names": string[] | null;
+
+    /**
+     * Meeting is the title of the meeting that started, where one did.
+     */
+    "meeting"?: string;
+
+    /**
+     * Page is that meeting's page.
+     */
+    "page"?: string;
 }
 
 /**

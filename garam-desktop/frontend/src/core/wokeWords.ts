@@ -3,9 +3,16 @@ import type { useT } from "../i18n";
 
 type Woke = NonNullable<Entry["woke"]>;
 
-// What the app says in place of a wake's line: how many messages and
-// task changes the bot started on seeing, and from whom.
+// What the app says in place of a wake's line: the meeting that started,
+// that the bot's wait ended, or how many messages and task changes the bot started on seeing, and
+// from whom.
 export function wokeWords(woke: Woke, t: ReturnType<typeof useT>) {
+  if (woke.meeting) {
+    return t("transcript.woke.meeting", { title: woke.meeting });
+  }
+  if (woke.waits && !woke.messages && !woke.tasks) {
+    return t("transcript.woke.wait");
+  }
   const messages =
     woke.messages > 1
       ? t("transcript.woke.messages", { count: woke.messages })
@@ -20,5 +27,9 @@ export function wokeWords(woke: Woke, t: ReturnType<typeof useT>) {
       : woke.messages
         ? messages
         : tasks;
-  return t("transcript.woke", { what, names: (woke.names ?? []).join(", ") });
+  const seen = t("transcript.woke", {
+    what,
+    names: (woke.names ?? []).join(", "),
+  });
+  return woke.waits ? t("transcript.woke.andWait", { seen }) : seen;
 }

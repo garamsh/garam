@@ -349,7 +349,7 @@ func main() {
 			app.Bound(app.NewMakerService(signedIn)),
 			parts.of(&online{garam: signedIn}),
 			parts.of(&scheduler{automations: hub.Automations}),
-			parts.of(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)}),
+			parts.of(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, hub.WakeBarrier, time.Now, place.ClockSleep)}),
 			app.Bound(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)),
 			parts.of(botNotes),
 			app.Bound(closing),

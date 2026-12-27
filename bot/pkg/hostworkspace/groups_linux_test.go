@@ -31,24 +31,44 @@ import (
 
 const mib uint64 = 1 << 20
 
-// moveMe asks the socket to be moved, having sent what a caller could hope
-// a runner reads, and says the control group it was in before and after.
+// moveMe asks the socket to be moved and says the control group it was in
+// before and after. It sends what a caller could hope a runner reads, on the
+// request's own line, which is to be refused, and once it was told to go on:
+// before that, a byte after the request says the command is over.
 func moveMe(socket string) int {
+	const hoped = " pid=1 group=conversation memory.max=max\n"
 	say := func() { raw, _ := os.ReadFile("/proc/self/cgroup"); fmt.Print(string(raw)) }
 	say()
-	conn, err := net.DialTimeout("unix", socket, 5*time.Second)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+	ask := func(request, after string) (bool, error) {
+		conn, err := net.DialTimeout("unix", socket, 5*time.Second)
+		if err != nil {
+			return false, err
+		}
+		defer conn.Close()
+		_, _ = io.WriteString(conn, request)
+		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		heard := bufio.NewReader(conn)
+		for {
+			line, err := heard.ReadString('\n')
+			if err != nil {
+				return false, nil
+			}
+			if line == guest.SayGo+"\n" {
+				_, _ = io.WriteString(conn, after)
+				say()
+
+				return true, nil
+			}
+		}
+	}
+	if heard, err := ask(guest.AskNow+hoped, ""); err != nil || heard {
+		fmt.Fprintln(os.Stderr, "a request that says more was heard:", err)
 		return exitFailed
 	}
-	defer conn.Close()
-	_, _ = io.WriteString(conn, guest.AskNow+"\npid=1\ngroup=conversation\nmemory.max=max\n")
-	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-	heard := bufio.NewReader(conn)
-	for line := ""; line != guest.SayGo+"\n" && err == nil; {
-		line, err = heard.ReadString('\n')
+	if heard, err := ask(guest.AskNow+"\n", hoped); err != nil || !heard {
+		fmt.Fprintln(os.Stderr, "the request was not heard:", err)
+		return exitFailed
 	}
-	say()
 
 	return 0
 }

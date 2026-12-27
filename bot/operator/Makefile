@@ -250,6 +250,16 @@ export GOLANGCI_LINT_CACHE = $(LOCALBIN)/golangci-lint-cache
 lint: lint-coverage golangci-lint ## Run golangci-lint linter
 	"$(GOLANGCI_LINT)" run
 
+# The packages tooling/ci/lint-changed.sh picks from a change; `lint`
+# stays the check a change lands on.
+.PHONY: lint-changed lint-packages
+lint-changed: ## Lint the packages the change since origin/dev reaches
+	@cd ../.. && tooling/ci/lint-changed.sh bot/operator
+
+lint-packages: golangci-lint
+	@test -n '$(PACKAGES)' || { echo 'lint-packages: name PACKAGES'; exit 1; }
+	"$(GOLANGCI_LINT)" run $(PACKAGES)
+
 # `0 issues.` reads the same whether the linter opened every file or none, and
 # here it has already been the second: until #36 nothing behind `//go:build e2e`
 # was ever read. This target plants a misspelling in every tracked Go file, in a
@@ -619,7 +629,9 @@ KIND ?= $(LOCALBIN)/kind
 KUSTOMIZE ?= $(LOCALBIN)/kustomize
 CONTROLLER_GEN ?= $(LOCALBIN)/controller-gen
 ENVTEST ?= $(LOCALBIN)/setup-envtest
-GOLANGCI_LINT = $(LOCALBIN)/golangci-lint
+# The binary is shared by every checkout (tools.mk), and the plugins built
+# into it name its folder as its version and Go release do.
+GOLANGCI_LINT = $(GOLANGCI_LINT_HOME)/$(GOLANGCI_LINT_VERSION)-$(GOLANGCI_LINT_GO)-$(shell sha256sum .custom-gcl.yml | cut -c1-12)/golangci-lint
 HELM ?= $(LOCALBIN)/helm
 
 ## Tool Versions
@@ -683,13 +695,8 @@ $(ENVTEST): $(LOCALBIN)
 
 .PHONY: golangci-lint
 golangci-lint: $(GOLANGCI_LINT) ## Download golangci-lint locally if necessary.
-$(GOLANGCI_LINT): $(LOCALBIN)
-	$(call go-install-tool,$(GOLANGCI_LINT),github.com/golangci/golangci-lint/v2/cmd/golangci-lint,$(GOLANGCI_LINT_VERSION))
-	@test -f .custom-gcl.yml && { \
-		echo "Building custom golangci-lint with plugins..." && \
-		$(GOLANGCI_LINT) custom --destination $(LOCALBIN) --name golangci-lint-custom && \
-		mv -f $(LOCALBIN)/golangci-lint-custom $(GOLANGCI_LINT); \
-	} || true
+$(GOLANGCI_LINT):
+	$(call golangci-lint-install,"$$tmp/golangci-lint" custom --destination "$$tmp" --name golangci-lint-custom; mv -f "$$tmp/golangci-lint-custom" "$$tmp/golangci-lint";)
 
 # go-install-tool will 'go install' any package with custom target and name of binary, if it doesn't exist
 # $1 - target path with name of binary

@@ -13,6 +13,8 @@ import { Secrets } from "./Secrets";
 import { stubWorkspace } from "../bots/workspaceKind";
 import { WorkspaceKindSetting } from "../bots/WorkspaceKindSetting";
 import { WorkspaceDefault } from "../bots/WorkspaceDefault";
+import { stubOrganization } from "../testing/stubOrganization";
+import { stubRegisteredBots } from "../testing/stubRegisteredBots";
 
 afterEach(() => {
   cleanup();
@@ -36,6 +38,8 @@ test("Secrets is in Korean", async () => {
       core={
         {
           ...stubWorkspace,
+          ...stubOrganization,
+          ...stubRegisteredBots,
           participants: async () => [],
           secrets: async () => [],
           siteAddresses: async () => [],

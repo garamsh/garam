@@ -15,12 +15,15 @@ import {
   useState,
 } from "react";
 
-import { botModels, usableWith, useModelWords } from "./botModels";
+import { setBotKey } from "./botKeys";
+import { keysFor, modelsOn, usableWith, useModelWords } from "./botModels";
+import { AddKey } from "./AddKey";
+import { KeyChoice } from "./KeyChoice";
 import { NewBotEngine, noEngine } from "./NewBotEngine";
 import { BotWorkspaceSignIn } from "./BotWorkspaceSignIn";
 import { ClaudeLogin } from "../auth/ClaudeLogin";
 import { useT } from "../i18n";
-import type { Participant } from "../core/hub";
+import type { Participant, Secret } from "../core/hub";
 import { message } from "../lib/message";
 import {
   type Core,
@@ -71,6 +74,12 @@ export function NewBotCard({
   const [keepsFiles, setKeepsFiles] = useHanded("newBot.keepsFiles", true);
   const [catalog, setCatalog] = useState<Engine[]>([]);
   const [picked, setPicked] = useHanded<string>("newBot.picked");
+  const [secrets, setSecrets] = useState<Secret[]>([]);
+  // The model key chosen; empty is this PC's account.
+  const [pickedKey, setPickedKey] = useHanded("newBot.key", "");
+  // A bot made whose key was not given, which Create gives again. All
+  // else about it is made, so the key alone is still chosen.
+  const [unkeyed, setUnkeyed] = useHanded<Participant>("newBot.unkeyed");
   // The model chosen; empty is the engine's own.
   const [model, setModel] = useHanded("newBot.model", "");
   // The model its tasks run on; empty is the bot's own.
@@ -96,6 +105,9 @@ export function NewBotCard({
   useEffect(() => {
     void readCatalog();
   }, [readCatalog]);
+  useEffect(() => {
+    core.secrets().then(setSecrets, () => setSecrets([]));
+  }, [core]);
   // Only an engine this PC holds is listed; with one, there is no
   // choice.
   const engines = catalog.filter((each) => each.installed);
@@ -104,8 +116,6 @@ export function NewBotCard({
   // decides.
   const offered = engines.filter((each) => !unready(each));
   const engine = offered.find((each) => each.id === picked) ?? offered[0];
-  // A bot not yet made holds no model key.
-  const { ids: models, named } = botModels(engine);
   const words = useModelWords();
   useEffect(() => {
     core.workspaceDefault().then(setWorkspace, () => setWorkspace(undefined));
@@ -117,6 +127,23 @@ export function NewBotCard({
   const signsInWorkspace =
     signsInHere && inWorkspace && engine?.id === "claude-code";
   const lacksEngine = !inWorkspace && noEngine(catalog);
+  // A bot that works apart from the PC is given no key here.
+  // Of a bot already made, the keys that allow the models it has.
+  const keys = inWorkspace
+    ? []
+    : keysFor(engine?.id, secrets).filter((each) => {
+        if (!unkeyed) return true;
+        const of = modelsOn(engine, [each]);
+        const has = [model, workerModel || model];
+        return !of.named || has.every((one) => of.ids.includes(one));
+      });
+  const key = keys.find((each) => each.id === pickedKey);
+  const { ids: models, named } = modelsOn(engine, key ? [key] : []);
+  const lacksKey =
+    !inWorkspace &&
+    !keys.length &&
+    (engine?.signIn.kind === SignInKind.SignInKey ||
+      (engine?.id === "claude-code" && needsSignIn));
   // Why Create is off, absent where it is on.
   const missing =
     place === ListingState.ListingDown
@@ -125,7 +152,7 @@ export function NewBotCard({
         ? t("newBot.needsEngine")
         : !name.trim() || !purpose.trim()
           ? t("newBot.needsName")
-          : signsInHere && !signsInWorkspace && needsSignIn
+          : signsInHere && !signsInWorkspace && needsSignIn && !key
             ? t("newBot.needsSignIn")
             : named && !model
               ? t("newBot.needsModel")
@@ -138,39 +165,53 @@ export function NewBotCard({
     setFailure(undefined);
     const others = sites.split(/[\s,]+/).filter(Boolean);
     const own = engine?.hosts ?? [];
-    core
-      .createBot({
-        name,
-        role: purpose.trim(),
-        soul: [purpose.trim(), note.trim()].filter(Boolean).join("\n\n"),
-        harness: engine?.id ?? "",
-        internet: others.length ? [...new Set([...own, ...others])] : null,
-        size: "",
-        sessionFiles: !keepsFiles,
-        look: JSON.stringify(look),
-        model,
-        workerModel,
-        workspaceKind: WorkspaceKind.$zero,
-      })
-      .then(
-        (bot) => {
-          forgetDraft();
-          if (signsInWorkspace) setMade(bot);
-          else created(bot);
-        },
-        (error) => {
-          setFailure(t("newBot.failed", { reason: message(error, t) }));
-          setBusy(false);
-        },
-      );
+    const make = async () => {
+      let bot = unkeyed;
+      try {
+        bot ??= await core.createBot({
+          name,
+          role: purpose.trim(),
+          soul: [purpose.trim(), note.trim()].filter(Boolean).join("\n\n"),
+          harness: engine?.id ?? "",
+          internet: others.length ? [...new Set([...own, ...others])] : null,
+          size: "",
+          sessionFiles: !keepsFiles,
+          look: JSON.stringify(look),
+          model,
+          workerModel,
+          workspaceKind: WorkspaceKind.$zero,
+        });
+        // A give that failed may have been kept, so a second try reads
+        // what the bot holds, the account chosen too.
+        if (unkeyed || key) {
+          const held = unkeyed ? await core.secrets() : [];
+          await setBotKey(core, bot.id, engine?.id ?? "", held, key);
+        }
+      } catch (error) {
+        setUnkeyed(bot);
+        const failed = bot ? "key.notGiven" : "newBot.failed";
+        setFailure(t(failed, { reason: message(error, t) }));
+        setBusy(false);
+        return;
+      }
+      setUnkeyed(undefined);
+      forgetDraft();
+      if (signsInWorkspace) setMade(bot);
+      else created(bot);
+    };
+    void make();
   };
   if (made) {
     return (
       <BotWorkspaceSignIn core={core} bot={made} done={() => created(made)} />
     );
   }
+  const locked = !!unkeyed;
   const modelField = models.length > 0 && (
-    <div className="flex flex-col gap-1.5 text-sm font-medium">
+    <fieldset
+      disabled={locked}
+      className="flex flex-col gap-1.5 text-sm font-medium"
+    >
       <label htmlFor={`${form}-model`}>{t("newBot.model")}</label>
       <ModelPicker
         id={`${form}-model`}
@@ -187,44 +228,48 @@ export function NewBotCard({
           if (!usableWith([workerModel], chosen).length) setWorkerModel("");
         }}
       />
-    </div>
+    </fieldset>
   );
   const Chevron = more ? ChevronDownIcon : ChevronRightIcon;
   return (
     <div className="flex flex-col gap-4 pt-2">
       <h1 className="screen-title">{t("newBot.titleNew")}</h1>
       <form id={form} onSubmit={submit} />
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
-        {t("newBot.name")}
-        <Input
-          form={form}
-          autoFocus
-          value={name}
-          onChange={(event) => setName((draft.name = event.target.value))}
-          className="font-normal"
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
-        {t("newBot.purpose")}
-        <Input
-          form={form}
-          value={purpose}
-          maxLength={PURPOSE_MAX}
-          onChange={(event) => setPurpose((draft.purpose = event.target.value))}
-          placeholder={t("newBot.purposeHint")}
-          className="font-normal"
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
-        {t("newBot.note")}
-        <Textarea
-          form={form}
-          value={note}
-          onChange={(event) => setNote((draft.note = event.target.value))}
-          placeholder={t("newBot.noteHint")}
-          className="min-h-20 font-normal"
-        />
-      </label>
+      <fieldset disabled={locked} className="contents">
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          {t("newBot.name")}
+          <Input
+            form={form}
+            autoFocus
+            value={name}
+            onChange={(event) => setName((draft.name = event.target.value))}
+            className="font-normal"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          {t("newBot.purpose")}
+          <Input
+            form={form}
+            value={purpose}
+            maxLength={PURPOSE_MAX}
+            onChange={(event) =>
+              setPurpose((draft.purpose = event.target.value))
+            }
+            placeholder={t("newBot.purposeHint")}
+            className="font-normal"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          {t("newBot.note")}
+          <Textarea
+            form={form}
+            value={note}
+            onChange={(event) => setNote((draft.note = event.target.value))}
+            placeholder={t("newBot.noteHint")}
+            className="min-h-20 font-normal"
+          />
+        </label>
+      </fieldset>
       <NewBotEngine
         catalog={catalog}
         engine={engine}
@@ -232,18 +277,34 @@ export function NewBotCard({
         openLink={core.openLink}
         onCheck={readCatalog}
       />
+      {!lacksEngine && engine && keys.length > 0 && (
+        <KeyChoice
+          engine={engine.id}
+          keys={keys}
+          value={key?.id ?? ""}
+          onChange={(id) => {
+            setPickedKey(id);
+            if (unkeyed) return;
+            // The key decides which models there are.
+            setModel("");
+            setWorkerModel("");
+          }}
+        />
+      )}
       {lacksEngine ? null : signsInWorkspace ? (
         <p className="text-sm text-muted-foreground">{t("botSignIn.after")}</p>
-      ) : signsInHere ? (
+      ) : signsInHere && !key ? (
         <ClaudeLogin core={core} choose={setNeedsSignIn} />
-      ) : named ? (
+      ) : key || named ? (
         <>
-          <p className="text-sm text-muted-foreground">
-            {isFree(model)
-              ? t("model.free")
-              : t("newBot.runsOnKey", { engine: engine.name })}
-          </p>
-          {modelField}
+          {(isFree(model) || !key) && (
+            <p className="text-sm text-muted-foreground">
+              {isFree(model)
+                ? t("model.free")
+                : t("newBot.runsOnKey", { engine: engine!.name })}
+            </p>
+          )}
+          {named && modelField}
         </>
       ) : // A bot that works apart from the PC uses no login of it.
       inWorkspace ? null : SIGNS_IN.includes(engine.id) ? (
@@ -269,6 +330,7 @@ export function NewBotCard({
           })}
         </p>
       )}
+      {!lacksEngine && lacksKey && <AddKey />}
       <Button
         type="button"
         variant="ghost"
@@ -280,7 +342,10 @@ export function NewBotCard({
         <Chevron aria-hidden />
       </Button>
       {more && (
-        <div className="flex flex-col gap-4 rounded-xl border bg-card px-4 py-3">
+        <fieldset
+          disabled={locked}
+          className="flex flex-col gap-4 rounded-xl border bg-card px-4 py-3"
+        >
           {engines.length > 1 && (
             <label className="flex flex-col gap-1.5 text-sm font-medium">
               {t("newBot.engine")}
@@ -288,6 +353,7 @@ export function NewBotCard({
                 value={engine?.id}
                 onChange={(event) => {
                   setPicked(event.target.value);
+                  setPickedKey("");
                   // A model is one engine's name.
                   setModel("");
                   setWorkerModel("");
@@ -347,7 +413,7 @@ export function NewBotCard({
             />
             {t("newBot.keepFiles")}
           </label>
-        </div>
+        </fieldset>
       )}
       {failure && (
         <p role="alert" className="text-xs text-danger">

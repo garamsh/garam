@@ -59,6 +59,8 @@ const detail = (of: Partial<RuleDetail> = {}): RuleDetail => ({
 function open(of?: Partial<RuleDetail>) {
   const port: PermissionsPort = {
     rules: vi.fn(),
+    names: vi.fn(),
+    ask: vi.fn(),
     rule: async () => detail(of),
     activate: vi.fn(async () => {}),
     use: vi.fn(async () => {}),

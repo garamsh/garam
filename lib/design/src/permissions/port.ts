@@ -1,6 +1,7 @@
 // What an organization's permission rules are read and changed by. Each
 // app answers these its own way.
 import type { Choices, EditorNames } from "./model";
+import type { TrialOutcome, TrialQuestion } from "./trial";
 
 export type Effect = "allow" | "block";
 
@@ -40,7 +41,23 @@ export interface RuleDetail {
   mayWrite: boolean;
 }
 
+// The text a trial is asked of, as it would stand once applied.
+export interface TrialText {
+  // The stored rule the text would replace or put in use; absent for one
+  // not yet made.
+  rule?: string;
+  effect: Effect;
+  text: string;
+}
+
 export interface PermissionsPort {
+  // What a rule can be written from.
+  names: (org: string) => Promise<EditorNames>;
+  ask: (
+    org: string,
+    of: TrialText,
+    question: TrialQuestion,
+  ) => Promise<TrialOutcome>;
   rule: (org: string, rule: string) => Promise<RuleDetail>;
   // Puts a draft in use.
   activate: (org: string, rule: string) => Promise<void>;

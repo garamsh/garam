@@ -30,6 +30,8 @@ function open(
   const port: PermissionsPort = {
     rules: async () => ({ items, mayCreate: true }),
     rule: vi.fn(),
+    names: vi.fn(),
+    ask: vi.fn(),
     activate: vi.fn(),
     use: vi.fn(),
     remove,

@@ -41,6 +41,7 @@ const open = (props: Partial<Parameters<typeof RuleEditor>[0]> = {}) => {
   render(
     <PermissionsProvider env={env}>
       <RuleEditor
+        ask={vi.fn()}
         names={names}
         check={check}
         onSave={onSave}

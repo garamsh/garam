@@ -2,11 +2,13 @@ import { type ReactNode, useId, useState } from "react";
 
 import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Actions } from "./actions";
 import { CheckLine, type CheckState, CodePanel } from "./code-panel";
 import { EffectMark } from "./effect";
 import { useEnv } from "./env";
+import { Trial, type TrialOutcome, type TrialQuestion } from "./trial";
 import {
   type CheckOutcome,
   contextKeys,
@@ -51,6 +53,7 @@ function Row({ title, children }: { title: string; children: ReactNode }) {
 export function RuleEditor({
   names,
   check,
+  ask,
   rule,
   mayAllow = true,
   mayBlock = true,
@@ -61,6 +64,12 @@ export function RuleEditor({
 }: {
   names: EditorNames;
   check: (kind: string, draft: PolicyDraft) => Promise<CheckOutcome>;
+  // Asks what the text written so far would decide.
+  ask: (
+    effect: Effect,
+    text: string,
+    question: TrialQuestion,
+  ) => Promise<TrialOutcome>;
   // The rule edited; absent where one is made.
   rule?: RuleDraft;
   mayAllow?: boolean;
@@ -78,6 +87,7 @@ export function RuleEditor({
   );
   const [mode, setMode] = useState<"choose" | "code">("choose");
   const [asked, setAsked] = useState(false);
+  const [testing, setTesting] = useState(false);
   const draft = useDraft({
     initialText: rule?.text ?? "",
     org: names.org.grn,
@@ -158,6 +168,15 @@ export function RuleEditor({
           {segment("choose")}
           {segment("code")}
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          disabled={text.trim() === "" || problems.length > 0 || missing}
+          onClick={() => setTesting(true)}
+        >
+          {t("rules.try.button")}
+        </Button>
         <Button type="button" variant="outline" size="lg" onClick={onCancel}>
           {t("rules.cancel")}
         </Button>
@@ -275,6 +294,19 @@ export function RuleEditor({
         </p>
       )}
       <CheckLine state={state} problems={problems} />
+      <Dialog open={testing} onOpenChange={setTesting}>
+        <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>{t("rules.try.title")}</DialogTitle>
+          </DialogHeader>
+          <Trial
+            text={text}
+            names={names}
+            initial={shown?.choices}
+            ask={(question) => ask(effect, text, question)}
+          />
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

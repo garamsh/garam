@@ -168,7 +168,6 @@ export type Word =
   | "rules.view.changes"
   | "rules.view.added"
   | "rules.view.removed"
-  | "rules.view.close"
   | "rules.view.confirm"
   | "rules.view.failed"
   | "rules.view.pickVersion";

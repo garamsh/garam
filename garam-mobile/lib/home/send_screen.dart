@@ -37,6 +37,11 @@ class _SendScreenState extends State<SendScreen> {
   SendValue? _value;
   Refusal? _refused;
   var _reading = false;
+  var _failed = false;
+  Timer? _renewal;
+
+  /// Ahead of the two minutes a value is good for.
+  static const _renewAfter = Duration(seconds: 100);
 
   @override
   void initState() {
@@ -67,6 +72,7 @@ class _SendScreenState extends State<SendScreen> {
       _pc = pc;
       _entry = entry;
       if (changed || !pc!.on) {
+        _renewal?.cancel();
         _value = null;
         _refused = null;
       }
@@ -77,29 +83,56 @@ class _SendScreenState extends State<SendScreen> {
   Future<void> _read() async {
     if (_reading) return;
     _reading = true;
+    final asked = _entry?.digest;
+    var again = false;
     try {
       final value = await widget.host.openSend(widget.cardId);
-      if (mounted && (_pc?.on ?? false)) setState(() => _value = value);
+      if (!mounted || !(_pc?.on ?? false)) return;
+      if (value.digest == _entry?.digest) {
+        _renewal?.cancel();
+        _renewal = Timer(_renewAfter, _read);
+        setState(() => _value = value);
+      } else {
+        // Of another card than the one shown. Where the card changed
+        // meanwhile, ask again; else the view that shows it is on its
+        // way and asks then.
+        again = asked != _entry?.digest;
+      }
     } on HostRefusal catch (refusal) {
-      if (mounted) setState(() => _refused = refusal.reason);
+      _drop(refusal.reason);
     } catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),
       );
-      if (mounted) setState(() => _refused = Refusal.unavailable);
+      _drop(Refusal.unavailable);
     } finally {
       _reading = false;
+      if (again) unawaited(_read());
     }
+  }
+
+  void _drop(Refusal reason) {
+    if (!mounted) return;
+    _renewal?.cancel();
+    setState(() {
+      _value = null;
+      _refused = reason;
+    });
   }
 
   /// The value is spent whatever comes of it, so a failed answer reads
   /// the message again before another press.
   Future<void> _answer(SendValue value, SendButton button) async {
+    setState(() => _failed = false);
     try {
       await widget.host.answerSend(value, button);
     } catch (error) {
       if (mounted) {
-        setState(() => _value = null);
+        _renewal?.cancel();
+        setState(() {
+          _value = null;
+          _failed = true;
+        });
         unawaited(_read());
       }
       rethrow;
@@ -114,6 +147,7 @@ class _SendScreenState extends State<SendScreen> {
   @override
   void dispose() {
     _homes?.cancel();
+    _renewal?.cancel();
     super.dispose();
   }
 
@@ -207,7 +241,17 @@ class _SendScreenState extends State<SendScreen> {
         SendMeasures.side,
         SendMeasures.barBottom,
       ),
-      child: bar,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_failed && pc.on) ...[
+            Semantics(liveRegion: true, child: said(words.answerFailed)),
+            const SizedBox(height: SendMeasures.barTop),
+          ],
+          bar,
+        ],
+      ),
     );
   }
 }

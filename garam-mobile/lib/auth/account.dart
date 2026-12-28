@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../deletion/deletion_port.dart';
+import '../sign_ins/ways_port.dart';
 import 'device_key.dart';
 import 'dpop.dart';
 import 'identity_port.dart';
@@ -48,7 +49,7 @@ class StreamRefused implements Exception {
 
 /// The session of the person on this phone: keeping its tokens, renewing
 /// them and ending them.
-class Account extends ChangeNotifier implements DeletionPort {
+class Account extends ChangeNotifier implements WaysPort {
   Account({
     required String endpoint,
     required this.vault,
@@ -756,6 +757,63 @@ class Account extends ChangeNotifier implements DeletionPort {
     }
 
     return call().timeout(const Duration(seconds: 30));
+  }
+
+  @override
+  Future<SignInMethods> signInMethods() async {
+    final (status, me) = await _wayCall('GET', '/v1/me');
+    final (listed, body) = await _wayCall('GET', '/v1/me/sign-ins');
+    final nickname = me['nickname'];
+    final ways = body['ways'];
+    if (status != HttpStatus.ok ||
+        listed != HttpStatus.ok ||
+        nickname is! String ||
+        ways is! List<Object?>) {
+      throw const MethodRefused(MethodRefusal.unreachable);
+    }
+    return SignInMethods(
+      nickname: nickname,
+      ways: [
+        for (final way in ways)
+          if (way case {'kind': final String kind, 'current': final current})
+            SignInMethod(kind, current: current == true),
+      ],
+    );
+  }
+
+  @override
+  Future<void> removeSignInMethod(String kind) async {
+    final (status, body) = await _wayCall(
+      'DELETE',
+      '/v1/me/sign-ins/${Uri.encodeComponent(kind)}',
+    );
+    final reason = body['reason'];
+    if (status == HttpStatus.noContent || status == HttpStatus.notFound) {
+      return;
+    }
+    throw MethodRefused(switch (status) {
+      HttpStatus.forbidden when reason == 'sign_in_again' =>
+        MethodRefusal.signInAgain,
+      HttpStatus.forbidden when reason == 'sign_in_other_way' =>
+        MethodRefusal.otherWay,
+      HttpStatus.forbidden when reason == 'way_added_recently' =>
+        MethodRefusal.addedRecently,
+      HttpStatus.conflict when reason == 'last_way' => MethodRefusal.last,
+      HttpStatus.tooManyRequests => MethodRefusal.tooMany,
+      _ => MethodRefusal.unreachable,
+    });
+  }
+
+  Future<(int, Map<String, Object?>)> _wayCall(
+    String method,
+    String path,
+  ) async {
+    try {
+      return await callApi(method, path);
+    } on Exception catch (error) {
+      debugPrint('ways unanswered: ${error.runtimeType}');
+      throw const MethodRefused(MethodRefusal.unreachable);
+    }
   }
 
   /// The token a deletion's call is made with. Nothing has been asked

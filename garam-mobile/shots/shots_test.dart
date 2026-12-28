@@ -39,6 +39,7 @@ import 'package:garam_mobile/auth/age_screen.dart';
 import 'package:garam_mobile/auth/apple_button.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/deletion/deletion_port.dart';
+import 'package:garam_mobile/sign_ins/ways_port.dart';
 import 'package:garam_mobile/design/wide_button.dart';
 import 'package:garam_mobile/design/back_arrow.dart';
 import 'package:garam_mobile/design/measures.dart';
@@ -107,7 +108,7 @@ Future<void> _show(
   double textScale = 1,
   HostPort? host,
   LockPort? lock,
-  DeletionPort? session,
+  WaysPort? session,
   LinkPort? link,
   DevicesPort? devices,
   NoticesPort? notices,
@@ -155,6 +156,75 @@ Future<void> _save(WidgetTester tester, String name) async {
     File('${_out.path}/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
   });
 }
+
+/// The ways an account signs in, from the settings; with [remove] the
+/// question before one goes, and with [one] a single way.
+Future<void> _showWays(
+  WidgetTester tester,
+  Phone phone, {
+  bool remove = false,
+  bool one = false,
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final session = FakeSession()
+    ..methods = [
+      const SignInMethod('google', current: true),
+      if (!one) const SignInMethod('apple'),
+      if (!one) const SignInMethod('email'),
+    ];
+  await _show(
+    tester,
+    phone,
+    tab: AppTab.home,
+    session: session,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+  );
+  Future<void> press(Finder found) async {
+    await tester.ensureVisible(found);
+    await tester.tap(found);
+    await tester.pumpAndSettle();
+  }
+
+  await press(find.byTooltip('설정'));
+  await press(find.text('로그인 방법'));
+  if (remove) await press(find.text('연결 해제').first);
+  await _loadMarks(tester);
+}
+
+/// The provider's mark is a picture, decoded outside the test's clock.
+Future<void> _loadMarks(WidgetTester tester) async {
+  for (final image in find.byType(Image).evaluate().toList()) {
+    await tester.runAsync(
+      () => precacheImage((image.widget as Image).image, image),
+    );
+  }
+  await tester.pumpAndSettle();
+}
+
+Map<String, Finder> _waysParts() => {
+  'back': find.byType(BackArrow).last,
+  'account': find
+      .ancestor(of: find.text('계정: 샘'), matching: find.byType(Padding))
+      .first,
+  'name': find.text('Google'),
+  'button': find
+      .ancestor(of: find.text('연결 해제').first, matching: find.byType(InkWell))
+      .first,
+  'second name': find.text('Apple'),
+};
+
+Map<String, Finder> _waysRemoveParts() => {
+  'title': find.textContaining('해제할까요'),
+  'line': find.textContaining('로그아웃됩니다'),
+  'cancel': _wideButton('취소'),
+  'remove': find
+      .ancestor(of: find.text('연결 해제').last, matching: find.byType(Ink))
+      .first,
+};
 
 Finder _within(Finder of, Finder matching) =>
     find.descendant(of: of, matching: matching).first;
@@ -1892,6 +1962,35 @@ void main() {
     });
   }
 
+  for (final phone in [_iphone, _android]) {
+    testWidgets('ways screens: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final (state, remove, one) in [
+            ('ways', false, false),
+            ('ways-remove', true, false),
+            ('ways-one', false, true),
+          ]) {
+            await _showWays(
+              tester,
+              phone,
+              remove: remove,
+              one: one,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull, reason: '$state $size');
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+      tester.view.reset();
+      tester.platformDispatcher.clearAllTestValues();
+    });
+  }
+
   testWidgets('the screens measure as drawn', (tester) async {
     // Apple's button is the system's own view and is not drawn here.
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -2500,6 +2599,20 @@ void main() {
         parts,
       );
     }
+    await measure(
+      'ways',
+      [(_iphone, drawing.waysIos), (_android, drawing.waysAndroid)],
+      drawing.waysTexts,
+      (phone) => _showWays(tester, phone, size: framed),
+      _waysParts,
+    );
+    await measure(
+      'ways remove',
+      [(_iphone, drawing.waysRemoveIos), (_android, drawing.waysRemoveAndroid)],
+      drawing.waysRemoveTexts,
+      (phone) => _showWays(tester, phone, remove: true, size: framed),
+      _waysRemoveParts,
+    );
     debugDefaultTargetPlatformOverride = null;
     tester.view.reset();
     File('${_out.path}/measure.md').writeAsStringSync('${table.join('\n')}\n');

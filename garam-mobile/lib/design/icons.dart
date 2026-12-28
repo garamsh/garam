@@ -25,6 +25,8 @@ enum LineIcon {
   chevronForward,
   globe,
   bell,
+  mail,
+  key,
 }
 
 class Line extends StatelessWidget {
@@ -198,6 +200,19 @@ class _LinePainter extends CustomPainter {
           ..moveTo(10, 7)
           ..lineTo(15, 12)
           ..lineTo(10, 17);
+      case LineIcon.key:
+        path
+          ..addOval(Rect.fromCircle(center: const Offset(8, 15), radius: 4.5))
+          ..moveTo(11.3, 11.7)
+          ..lineTo(20, 3)
+          ..moveTo(16, 7)
+          ..lineTo(19, 10);
+      case LineIcon.mail:
+        path
+          ..addRRect(RRect.fromLTRBR(3, 5, 21, 19, const Radius.circular(2.5)))
+          ..moveTo(4, 7.5)
+          ..lineTo(12, 13.5)
+          ..lineTo(20, 7.5);
       case LineIcon.globe:
         path
           ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 9))

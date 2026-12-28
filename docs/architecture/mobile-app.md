@@ -239,7 +239,10 @@ so on each screen.
   in a PC's live numbers asks it for the whole. A space the PC
   does not say is shown as none, never as the owner's own. An open chat
   is put together from its `chat.page` words (`pages.dart`), and asks
-  only for what changed where it was read before. The owner's words show
+  only for what changed where it was read before. What is older is asked
+  for near the top of the conversation and drawn from the lowest place
+  that runs on unbroken to the latest, and the rest of a cut text on its
+  own press. The owner's words show
   from the moment they are written, with how far they got (`outbox.dart`). So does an answer to a card
   until its receipt comes.
   Nothing starts it yet.

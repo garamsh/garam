@@ -42,6 +42,8 @@ void main() {
             )
           : null,
       devices: remoteBuilt ? phoneDevices(account.callApi) : null,
+      // With a PC linked, Cowork has nothing to show until it is read.
+      cowork: !remoteBuilt,
     ),
   );
 }

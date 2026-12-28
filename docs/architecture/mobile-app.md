@@ -9,7 +9,8 @@ bottom menu of Home, Chat and Cowork, draws what waits for the owner,
 the list of chats and one chat, takes answers and words written there,
 and has the app lock. It makes an account, signs a person in with
 Google, Apple or a password, and out again. It links to no PC, and says
-so on each screen.
+so on each screen. A build with remote use has no Cowork in its menu
+until Cowork is read there.
 
 ## Current decisions
 

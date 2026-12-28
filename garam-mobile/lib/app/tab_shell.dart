@@ -22,7 +22,7 @@ import 'bottom_menu.dart';
 
 enum AppTab { home, chat, cowork }
 
-/// The three screens of the bottom menu. Each keeps its place while
+/// The screens of the bottom menu. Each keeps its place while
 /// another is shown; back leads home, then leaves the app.
 class TabShell extends StatefulWidget {
   const TabShell({
@@ -32,6 +32,7 @@ class TabShell extends StatefulWidget {
     required this.session,
     required this.startTab,
     required this.now,
+    this.cowork = true,
     this.link,
     this.devices,
   });
@@ -43,6 +44,9 @@ class TabShell extends StatefulWidget {
   final DevicesPort? devices;
   final AppTab startTab;
   final DateTime Function() now;
+
+  /// Whether the menu has Cowork.
+  final bool cowork;
 
   @override
   State<TabShell> createState() => _TabShellState();
@@ -164,7 +168,7 @@ class _TabShellState extends State<TabShell> {
                       scroll: _scrolls[AppTab.chat]!,
                       onOpen: _open,
                     ),
-                    CoworkScreen(chats: chats),
+                    if (widget.cowork) CoworkScreen(chats: chats),
                   ],
                 ),
               ),
@@ -172,7 +176,7 @@ class _TabShellState extends State<TabShell> {
                 labels: {
                   AppTab.home: words.tabHome,
                   AppTab.chat: words.tabChat,
-                  AppTab.cowork: words.tabCowork,
+                  if (widget.cowork) AppTab.cowork: words.tabCowork,
                 },
                 selected: _tab,
                 onChoose: _choose,

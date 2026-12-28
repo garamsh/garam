@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -279,6 +280,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now,
 		permission.WithOrganizations(decisions), permission.WithRegistrations(registrations),
 		permission.WithIsolation(isolatedBots(parts.Seats)),
+		permission.WithAskers(func(ctx context.Context, bot, asker string) (bool, error) {
+			askers, err := kept.Askers(ctx, bot)
+			return slices.ContainsFunc(askers, func(a message.Asker) bool { return a.Bot == asker }), err
+		}),
 		permission.WithModelKeys(func(ctx context.Context, id string) (bool, error) {
 			k, err := secretRepository.Get(ctx, id)
 			return err == nil && k.Kind == secret.KindModel, err

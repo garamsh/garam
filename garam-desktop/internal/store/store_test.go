@@ -143,6 +143,7 @@ var mayBeRead = map[string]string{
 	"0090_message_marks.sql": "it sets a column that version neither reads nor writes",
 	"0103_task_stopped_for_memory.sql": "its trigger refuses no write, and adds rows to a table that version " +
 		"reads none of",
+	"0108_bot_askers.sql": "its trigger refuses no delete, and drops rows of tables that version reads none of",
 }
 
 // unnoticedNot are the statements that do more than add a table, an
@@ -1078,5 +1079,24 @@ func TestOpen_MarksWhatWasKeptFromOutside(t *testing.T) {
 		var marks int
 		require.NoError(t, db.QueryRow("SELECT marks FROM messages WHERE id = ?", id).Scan(&marks))
 		assert.Equal(t, want, marks, id)
+	}
+}
+
+// An earlier version of the app knows neither table of askers, so it is
+// the database that drops a deleted bot's from them.
+func TestOpen_ADeletedBotLeavesNoAskers(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role) VALUES ('gone', 'bot', 'Gone', '');
+INSERT INTO bot_askers (bot, asker) VALUES ('gone', 'kit'), ('kit', 'gone'), ('kit', 'mira');
+INSERT INTO started_requests (bot, ref, asker) VALUES ('gone', 'a', 'kit'), ('kit', 'b', 'gone'), ('kit', 'c', 'mira');
+DELETE FROM participants WHERE id = 'gone'`)
+	require.NoError(t, err)
+
+	for _, table := range []string{"bot_askers", "started_requests"} {
+		var left int
+		require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM "+table).Scan(&left))
+		assert.Equal(t, 1, left, table)
 	}
 }

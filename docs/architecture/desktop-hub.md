@@ -1176,8 +1176,16 @@ to it with no allow, and a seat's bot, which asks of the whole PC, runs
 on no PC with one such bot. The bot's Inbox, task and search tools say
 that something waits for its owner in place of another bot's mail and
 task, and of what bears the outside mark among them; a write to such a
-task and what is said on it are refused. No bot is chosen for it yet and
-no request is started. No webhook is made for such a bot, and one there
+task and what is said on it are refused. The core keeps, for such a bot, the
+bots its owner chose to ask it. One on that list sends it letters and
+tasks with no allow of the owner's, except from a turn marked as begun
+outside. One chosen as starting by itself wakes it, and a request is
+started when that wake is given: of it the tools give what the bots
+that started it wrote, and a task also only where no other bot handed
+it on since its owner did. Taking a bot off, or setting it back to ask
+each time, drops what it had started. A request marked as begun outside,
+or away from this PC, starts nothing and wakes nobody there. No screen
+chooses the bots yet, and no press starts a request. No webhook is made for such a bot, and one there
 is deleted. In developer mode, where the daemon runs every bot so and
 names none, a webhook is refused and kept, and its requests wait until
 the mode is off. A wait of its own wakes it, as a meeting of the owner's

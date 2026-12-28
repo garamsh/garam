@@ -17,6 +17,7 @@
 - Consequences
 - Signs the decision was wrong
 - Options considered
+- Errata
 
 ## Context
 
@@ -468,3 +469,13 @@ from the code each touches.
 | Keep developer mode beside the setting | two ways to the same opening, one of them for every bot |
 | An update opens the bots that ran in developer mode | nobody would have chosen it for each bot |
 | The setting ends by itself after a time | a deployment would stop halfway; the words and the list show it instead |
+
+## Errata
+
+- 2026-12-28 — decision 13 says nothing of the allow that a letter to a
+  bot without isolation waits for (ADR-0453), which read beside it was
+  wrong of a bot on the list when written: adding a bot to the list is
+  the owner's allow that it sends this one letters and tasks. Nothing is
+  asked at the send, and under "Ask me each time" the press is all the
+  owner is asked. A send from a turn marked as begun outside, and one
+  from a bot not on the list, ask as before.

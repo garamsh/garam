@@ -31,22 +31,26 @@ func TestAsks_ATaskIsAnothersByWhoAskedAndWhoHandedItOn(t *testing.T) {
 		"given in the owner's name": {tasktool.Page{Moves: []tasktool.Move{assign(mira)}}, false},
 		"the owner handed it on":    {tasktool.Page{Moves: []tasktool.Move{assign(mira), assign(owners)}}, true},
 		"never handed on":           {tasktool.Page{}, true},
+		"passed after the owner":    {tasktool.Page{Moves: []tasktool.Move{assign(owners), assign(mira), assign(noor)}}, false},
+		"passed on by another":      {tasktool.Page{Moves: []tasktool.Move{assign(mira), assign(noor)}}, false},
+		"the earlier are unread":    {tasktool.Page{More: true, Moves: []tasktool.Move{assign(noor)}}, false},
+		"the owner's, more unread":  {tasktool.Page{More: true, Moves: []tasktool.Move{assign(owners), assign(noor)}}, true},
 		"the owner reassigned it":   {tasktool.Page{Moves: []tasktool.Move{assign(mira), reassign(owners)}}, true},
 		"a bot reassigned it":       {tasktool.Page{Moves: []tasktool.Move{assign(owners), reassign(mira)}}, false},
 		"a bot changed its values":  {tasktool.Page{Moves: []tasktool.Move{assign(owners), {Move: "change", By: mira}}}, true},
 		"the hand-over is unread":   {tasktool.Page{More: true, Moves: []tasktool.Move{note}}, false},
 	} {
 		one.page.Task.RequestedBy = owners
-		assert.Equal(t, one.given, asks(Call{Bot: "noor"}, one.page), name)
+		assert.Equal(t, one.given, asks(Call{Bot: "noor"}, nil, one.page), name)
 	}
-	assert.False(t, asks(Call{Bot: "noor"}, tasktool.Page{Task: tasktool.Task{RequestedBy: mira}}))
+	assert.False(t, asks(Call{Bot: "noor"}, nil, tasktool.Page{Task: tasktool.Task{RequestedBy: mira}}))
 }
 
 // TestAskedPage_AGivenTaskHoldsNoWordsOfAnothers holds that of a task it
 // is given, such a bot reads no note, question or answer of another bot.
 func TestAskedPage_AGivenTaskHoldsNoWordsOfAnothers(t *testing.T) {
 	answer := tasktool.Answer{By: mira, Label: "a label of mira's", Words: "words of mira's"}
-	p := askedPage(Call{Bot: "noor"}, tasktool.Page{
+	p := askedPage(Call{Bot: "noor"}, nil, tasktool.Page{
 		Task:  tasktool.Task{Title: "Ship", Last: tasktool.Move{By: mira, Note: "last of mira's"}},
 		Moves: []tasktool.Move{{By: mira, Note: "a note of mira's"}, {By: owners, Note: "the owner's note"}},
 		Questions: []tasktool.Question{
@@ -65,4 +69,37 @@ func TestAskedPage_AGivenTaskHoldsNoWordsOfAnothers(t *testing.T) {
 	assert.Equal(t, waiting, p.Questions[1].Answer.Label)
 	assert.Empty(t, p.Questions[1].Answer.Words)
 	assert.Equal(t, "words of mira's", answer.Words, "the store's own answer is left as it is")
+}
+
+// TestAsks_AStartedTaskIsReadOfThoseWhoStartedIt holds that a task's
+// request started by one asker gives its words and none of another's, and
+// both once both started it.
+func TestAsks_AStartedTaskIsReadOfThoseWhoStartedIt(t *testing.T) {
+	kit := tasktool.Person{ID: "kit", Bot: true}
+	call := Call{Bot: "noor"}
+	page := func() tasktool.Page {
+		return tasktool.Page{
+			Task:  tasktool.Task{RequestedBy: mira, Last: tasktool.Move{By: kit, Note: "kit's last"}},
+			Moves: []tasktool.Move{{Move: tasktool.MoveAssign, By: mira, Note: "mira's note"}, {By: kit, Note: "kit's note"}},
+			Questions: []tasktool.Question{
+				{By: mira, Text: "mira's question"},
+				{By: kit, Text: "kit's question", Buttons: []tasktool.Button{{Label: "go"}}},
+			},
+		}
+	}
+	assert.False(t, asks(call, nil, page()), "not started")
+	assert.False(t, asks(call, []string{"kit"}, page()), "asked by one who did not start it")
+	assert.True(t, asks(call, []string{"mira"}, page()))
+
+	one := askedPage(call, []string{"mira"}, page())
+	assert.Equal(t, "mira's note", one.Moves[0].Note)
+	assert.Equal(t, waiting, one.Moves[1].Note)
+	assert.Equal(t, "mira's question", one.Questions[0].Text)
+	assert.Equal(t, waiting, one.Questions[1].Text)
+	assert.Empty(t, one.Questions[1].Buttons)
+	assert.Equal(t, waiting, one.Task.Last.Note)
+
+	both := askedPage(call, []string{"kit", "mira"}, page())
+	assert.Equal(t, "kit's note", both.Moves[1].Note)
+	assert.Equal(t, "kit's question", both.Questions[1].Text)
 }

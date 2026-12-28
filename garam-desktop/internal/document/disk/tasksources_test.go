@@ -1,0 +1,87 @@
+package disk_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
+)
+
+// cowork is the files of the folder but for those the personal tasks
+// keep.
+func coworkFiles(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	names, err := filepath.Glob(filepath.Join(dir, "*.cw"))
+	require.NoError(t, err)
+	out := map[string]string{}
+	for _, name := range names {
+		if base := filepath.Base(name); base == "tasks-moved.blob.cw" || filepath.Ext(base[:len(base)-len(".blob.cw")]) != "" {
+			continue
+		}
+		data, err := os.ReadFile(name)
+		require.NoError(t, err)
+		out[filepath.Base(name)] = string(data)
+	}
+	return out
+}
+
+func TestTaskSources_AreCopiedAndThePagesStayAsTheyWere(t *testing.T) {
+	s := newTasks(t)
+	given, err := s.Give(t.Context(), "owner", document.TaskDraft{
+		Title: "report", Body: "the words", Assignee: "bot", Due: "2026-12-30", Origin: "chat/m1", Ask: buttons("yes"),
+	})
+	require.NoError(t, err)
+	trashed, err := s.Give(t.Context(), "owner", document.TaskDraft{Title: "thrown away", Assignee: "bot"})
+	require.NoError(t, err)
+	require.NoError(t, s.store.TrashPage(t.Context(), "owner", trashed.Page))
+	_, err = s.store.MakeTaskPage(t.Context(), "owner", "", "", "no task", "", func(*document.TaskPage) error { return nil })
+	require.NoError(t, err)
+
+	vault, err := page.Open(t.Context(), s.dir, s.ring)
+	require.NoError(t, err)
+	tasks := personaltask.New(vault, time.Now)
+	before := coworkFiles(t, s.dir)
+
+	sources, err := s.store.TaskSources(t.Context())
+	require.NoError(t, err)
+	done, err := tasks.Copy(t.Context(), sources)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{given.Page}, done.Made)
+	assert.Equal(t, before, coworkFiles(t, s.dir), "no page, version or comment is written")
+	got, err := tasks.Get(t.Context(), given.Page)
+	require.NoError(t, err)
+	assert.Equal(t, "report", got.Title)
+	assert.Equal(t, "the words", got.Text)
+	assert.Equal(t, "bot", got.Assignee)
+	assert.Equal(t, "owner", got.RequestedBy)
+	assert.Equal(t, "2026-12-30", got.Due.Start)
+	assert.Equal(t, "chat/m1", got.Origin)
+	require.Len(t, got.Moves, 1)
+	require.Len(t, got.Questions, 1)
+	assert.Equal(t, "yes", got.Questions[0].Question.Buttons[0].Label)
+	assert.Equal(t, got.Questions[0].ID, got.Moves[0].Question)
+
+	// The store still opens with the tasks beside it, and a page deleted
+	// for good takes no task with it.
+	s.open(t, time.Now)
+	require.NoError(t, s.store.TrashPage(t.Context(), "owner", given.Page))
+	require.NoError(t, s.store.PurgePage(t.Context(), given.Page))
+	_, err = tasks.Get(t.Context(), given.Page)
+	require.NoError(t, err)
+
+	// A page taken out of the trash gives its task then.
+	require.NoError(t, s.store.RestorePage(t.Context(), "owner", trashed.Page))
+	sources, err = s.store.TaskSources(t.Context())
+	require.NoError(t, err)
+	done, err = tasks.Copy(t.Context(), sources)
+	require.NoError(t, err)
+	assert.Equal(t, []string{trashed.Page}, done.Made)
+}

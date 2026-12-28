@@ -1817,6 +1817,16 @@ hub decides is how a bot reaches them:
   a task becomes one once, after the new version is ready, with the
   page's ID; the page stays as it was and the task links it. A version
   gone back to shows the tasks as they were at the move.
+  **Built and not called: the files and the copy.** `personaltask.Store`
+  keeps a task as a sealed record of the personal Cowork's folder, read
+  from the disk at each call and written under a lock on that folder, so
+  two programs lose no write. `Store.Copy` makes the tasks of the pages
+  `disk.Store.TaskSources` answers and writes no page. The list of the
+  pages it has copied is a record of its own, written after the task and
+  before a task is deleted. A title past 100 characters is cut and an
+  empty one kept empty, and a text a task cannot hold is left to the
+  link. No screen, tool or start of the app reaches either; the tasks
+  are still the pages'.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too

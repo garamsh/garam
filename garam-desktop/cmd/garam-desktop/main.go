@@ -266,6 +266,7 @@ func main() {
 		},
 	}, closing, handed)
 	daemon := app.NewDaemonUpdate(run, app.ExecRunner{}, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
+	daemonService := app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -324,6 +325,7 @@ func main() {
 				sweep: hub.SweepRequests}),
 			parts.of(&repair{participants: hub.Participants}),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
+			app.Bound(app.NewAutomationListService(hub)),
 			app.Bound(app.NewDocumentService(hub.Documents)),
 			app.Bound(coworkNodes),
 			app.Bound(app.NewCoworkFileService(cowork,
@@ -361,7 +363,7 @@ func main() {
 			parts.of(&scheduler{automations: hub.Automations}),
 			parts.of(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, hub.WakeBarrier, time.Now, place.ClockSleep)}),
 			parts.of(&githubWaits{waits: hub.GitHubWaits}),
-			app.Bound(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)),
+			app.Bound(daemonService),
 			parts.of(botNotes),
 			app.Bound(closing),
 			app.Bound(change),
@@ -385,6 +387,8 @@ func main() {
 			}
 		}
 	}()
+	// A daemon the install enabled and nothing has started yet is started.
+	go app.StartUnrunDaemon(working, daemonService)
 	options.KeyBindings = pageKeys(runtime.GOOS)
 	handKey := fileserve.Shut(&options, files.Origin())
 	wails = application.New(options)

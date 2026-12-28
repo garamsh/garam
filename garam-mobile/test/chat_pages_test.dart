@@ -286,4 +286,191 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
     expect(said, isEmpty);
   });
+
+  group('what is before the latest page', () {
+    Future<void> latest({bool more = true}) async {
+      await watch();
+      await answer(
+        (id) => page(
+          [message('eight', 8), message('nine', 9)],
+          answers: id,
+          change: 9,
+          more: more,
+        ),
+      );
+    }
+
+    test('is asked for from the oldest held, and goes above', () async {
+      await latest();
+      expect(shown.last.older, More.there);
+      said.clear();
+
+      await views.loadOlder(_chatId);
+      await pumpEventQueue();
+
+      expect(said.single.$2, {'chat': 'c', 'before': 8});
+      expect(shown.last.older, More.loading);
+      await answer(
+        (id) => page([message('six', 6), message('seven', 7)], answers: id),
+      );
+      expect(shown.last.older, More.none);
+      expect(texts(), [
+        'text of six',
+        'text of seven',
+        'text of eight',
+        'text of nine',
+      ]);
+    });
+
+    test('leaves where the chat is held as it was', () async {
+      await latest();
+      await views.loadOlder(_chatId);
+      await answer(
+        (id) =>
+            page([message('seven', 7)], answers: id, change: 99, more: true),
+      );
+      expect(shown.last.older, More.there);
+      await watching.cancel();
+      said.clear();
+
+      await watch();
+
+      expect(gets(), ['9']);
+    });
+
+    test('is asked for once at a time', () async {
+      await latest();
+      said.clear();
+
+      await views.loadOlder(_chatId);
+      await views.loadOlder(_chatId);
+
+      expect(said, hasLength(1));
+    });
+
+    test('shows no item with others missing below it', () async {
+      await latest();
+
+      views.heard(page([message('two', 2, change: 11)], change: 11));
+      await pumpEventQueue();
+
+      expect(texts(), ['text of eight', 'text of nine']);
+    });
+
+    test('is not asked for where the first page holds all', () async {
+      await latest(more: false);
+      said.clear();
+
+      await views.loadOlder(_chatId);
+
+      expect(shown.last.older, More.none);
+      expect(said, isEmpty);
+    });
+
+    testWidgets('that does not come can be asked for again', (tester) async {
+      final listening = views.watchChat(_chatId).listen(shown.add);
+      await tester.pump();
+      views.heard(
+        page([message('eight', 8)], answers: lastGet(), change: 8, more: true),
+      );
+      await tester.pump();
+      await views.loadOlder(_chatId);
+      await tester.pump(const Duration(seconds: 11));
+      expect(shown.last.older, More.failed);
+      said.clear();
+
+      await views.loadOlder(_chatId);
+
+      expect(said.single.$1, 'chat.get');
+      unawaited(listening.cancel());
+      views.clear();
+    });
+  });
+
+  group('a cut text', () {
+    // "text of one" is 11 bytes, and each of these 3 more.
+    Json part(int from, String text) => {
+      'chat': 'c',
+      'message': 'one',
+      'from': from,
+      'text': text,
+      'textBytes': 17,
+    };
+
+    Future<void> cut() async {
+      await watch();
+      await answer(
+        (id) => page([message('one', 1, textBytes: 17)], answers: id),
+      );
+      said.clear();
+    }
+
+    More rest() => (shown.last.entries.single as BotReply).rest;
+
+    Future<void> hear(Json data) async {
+      views.heard(heard('message.part', data, answers: RandomId.random()));
+      await pumpEventQueue();
+    }
+
+    test('is read on by bytes until it is whole', () async {
+      await cut();
+
+      await views.loadRest(_chatId, 'one');
+      await pumpEventQueue();
+      expect(rest(), More.loading);
+      expect(said.single.$2, {'chat': 'c', 'message': 'one', 'from': 11});
+      await hear(part(11, '가'));
+      expect(said.last.$2['from'], 14);
+      expect(texts(), ['text of one가…']);
+      await hear(part(14, '나'));
+
+      expect(texts(), ['text of one가나']);
+      expect(rest(), More.none);
+      expect(said, hasLength(2));
+    });
+
+    test('takes no part that does not go on from its end', () async {
+      await cut();
+      await views.loadRest(_chatId, 'one');
+
+      await hear(part(14, '나'));
+
+      expect(texts(), ['text of one…']);
+    });
+
+    test('that changed is read from its new text', () async {
+      await cut();
+      await views.loadRest(_chatId, 'one');
+      await hear(part(11, '가'));
+
+      views.heard(
+        page([
+          {...message('one', 1, change: 11, textBytes: 40), 'text': 'new'},
+        ], change: 11),
+      );
+      await pumpEventQueue();
+
+      expect(texts(), ['new…']);
+      expect(rest(), More.there);
+    });
+
+    testWidgets('a part that does not come fails, and can be asked again', (
+      tester,
+    ) async {
+      final listening = views.watchChat(_chatId).listen(shown.add);
+      await tester.pump();
+      views.heard(page([message('one', 1, textBytes: 17)], answers: lastGet()));
+      await tester.pump();
+      await views.loadRest(_chatId, 'one');
+      await tester.pump(const Duration(seconds: 11));
+      expect(rest(), More.failed);
+      said.clear();
+
+      await views.loadRest(_chatId, 'one');
+
+      expect(said.single.$1, 'message.get');
+      unawaited(listening.cancel());
+      views.clear();
+    });
+  });
 }

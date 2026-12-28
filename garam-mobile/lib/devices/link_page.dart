@@ -15,6 +15,7 @@ class LinkPage extends StatelessWidget {
     required this.foot,
     this.named,
     this.lines = const [],
+    this.below = const [],
     this.back = true,
   });
 
@@ -24,6 +25,9 @@ class LinkPage extends StatelessWidget {
   /// Said strongly under the title: the name of what it is about.
   final String? named;
   final List<String> lines;
+
+  /// What stands under the lines.
+  final List<Widget> below;
   final List<Widget> foot;
   final bool back;
 
@@ -60,6 +64,7 @@ class LinkPage extends StatelessWidget {
               style: LinkMeasures.line.style(palette.mutedForeground),
             ),
           ),
+        ...below,
       ],
     );
     return Concealed(

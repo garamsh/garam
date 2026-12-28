@@ -8,9 +8,9 @@ import 'link_page.dart';
 import 'pc_words.dart';
 
 class LinkDoneScreen extends StatelessWidget {
-  const LinkDoneScreen({super.key, required this.pcName});
+  const LinkDoneScreen({super.key, required this.name});
 
-  final String pcName;
+  final String name;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +21,7 @@ class LinkDoneScreen extends StatelessWidget {
         padding: EdgeInsets.only(bottom: LinkMeasures.crewBottom),
         child: Crew(),
       ),
-      title: words.linked(pcName, withParticle(pcName)),
+      title: words.linked(name, withParticle(name)),
       foot: [
         WideButton(
           label: words.linkBegin,

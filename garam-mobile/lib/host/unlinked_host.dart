@@ -30,6 +30,12 @@ class UnlinkedHost implements HostPort {
   Future<void> takeBackAnswer(String cardId) => _noPc();
 
   @override
+  Future<void> loadOlder(String chatId) => _noPc();
+
+  @override
+  Future<void> loadRest(String chatId, String entryId) => _noPc();
+
+  @override
   Future<SendValue> openSend(String cardId) =>
       Future.error(StateError('no PC is linked'));
 

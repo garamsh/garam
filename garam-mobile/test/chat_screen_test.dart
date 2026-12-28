@@ -212,4 +212,61 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tester.getRect(find.byType(TextField)).bottom, lessThan(844 - 336));
   });
+
+  testWidgets('what is before is read as the top is near', (tester) async {
+    usePhone(tester);
+    final host = ScriptedHost(_talk(40), older: More.there);
+    await _open(tester, host);
+    expect(host.asked, isEmpty);
+
+    _position(tester).jumpTo(_position(tester).minScrollExtent);
+    await tester.pump();
+
+    expect(host.asked, contains('loadOlder'));
+  });
+
+  testWidgets('what goes above moves nothing that is read', (tester) async {
+    usePhone(tester);
+    final host = ScriptedHost(_talk(40), older: More.there);
+    await _open(tester, host);
+    final last = tester.getTopLeft(find.text('words 39'));
+
+    host.show([
+      for (var i = 0; i < 20; i++) OwnerWords('old $i', 'old $i'),
+      ..._talk(40),
+    ]);
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.getTopLeft(find.text('words 39')), last);
+  });
+
+  testWidgets('a short chat has a line to read what is before', (tester) async {
+    usePhone(tester);
+    final host = ScriptedHost(_talk(1), older: More.there);
+    await _open(tester, host);
+
+    await tester.tap(find.text('이전 대화 보기'));
+
+    expect(host.asked, ['loadOlder']);
+  });
+
+  testWidgets('a PC that is off offers nothing to read', (tester) async {
+    usePhone(tester);
+    await _open(tester, ScriptedHost(_talk(1), older: More.there, pcOn: false));
+
+    expect(find.text('이전 대화 보기'), findsNothing);
+  });
+
+  testWidgets('a cut text has a press that reads the rest', (tester) async {
+    usePhone(tester);
+    final host = ScriptedHost(const [
+      OwnerWords('w', 'long words…', rest: More.there),
+    ]);
+    await _open(tester, host);
+
+    await tester.tap(find.text('더 보기'));
+
+    expect(host.asked, ['loadRest w']);
+  });
 }

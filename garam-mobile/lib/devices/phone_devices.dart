@@ -184,14 +184,19 @@ class PhoneDevices implements DevicesPort {
   }
 
   @override
-  Future<AddScan> add(DeviceKind kind) => Adding(
-    relay: relay,
-    store: store,
-    follow: follow,
-    keys: keys,
-    now: now,
-    reason: reason(),
-  ).begin(kind: kind, scanner: camera);
+  Future<AddStart> add(DeviceKind kind) async {
+    final adding = Adding(
+      relay: relay,
+      store: store,
+      follow: follow,
+      keys: keys,
+      now: now,
+      reason: reason(),
+    );
+    return kind == DeviceKind.phone
+        ? adding.show()
+        : adding.scan(kind: kind, scanner: camera);
+  }
 }
 
 /// The devices of [list], this phone's being [own], and after them those

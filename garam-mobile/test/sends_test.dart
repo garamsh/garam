@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/devices/phone_keys.dart';
@@ -7,13 +9,41 @@ import 'package:garam_mobile/host/link/exchange.dart';
 import 'package:garam_mobile/host/link/views.dart';
 import 'package:garam_remote/garam_remote.dart' hide Refusal, SendButton, Space;
 import 'package:garam_remote/garam_remote.dart' as wire;
-import 'package:garam_remote/src/boringssl.dart' show verifyP256;
-import 'package:garam_remote/src/document.dart' show Purpose;
-import 'package:garam_remote/src/send.dart' show sendDocument;
 
 import 'host_world.dart';
 
 bool _stands() => true;
+
+/// The 64 bytes of r and s in a DER signature.
+List<int> _sideBySide(Uint8List der) {
+  List<int> number(int at) {
+    final bytes = der.sublist(at + 2, at + 2 + der[at + 1]);
+    return [
+      ...List.filled(bytes.length < 32 ? 32 - bytes.length : 0, 0),
+      ...bytes.skip(bytes.length > 32 ? bytes.length - 32 : 0),
+    ];
+  }
+
+  return [...number(2), ...number(4 + der[3])];
+}
+
+/// A key that keeps what it signed and what it answered.
+class _Recorded implements wire.SigningKey {
+  _Recorded(this._key);
+
+  final wire.SigningKey _key;
+  Uint8List? message;
+  Uint8List? signature;
+
+  @override
+  Uint8List get publicKey => _key.publicKey;
+
+  @override
+  Future<Uint8List> sign(Uint8List message) async {
+    this.message = message;
+    return signature = await _key.sign(message);
+  }
+}
 
 final _value = Hash.read('A' * 43);
 final _digest = 'C' * 43;
@@ -38,6 +68,7 @@ class _Phone {
   /// The words the PC read.
   final read = <Word>[];
   var signed = 0;
+  _Recorded? key;
 
   /// The ID of the last word the phone said.
   late RandomId said;
@@ -81,7 +112,7 @@ class _Phone {
       approvalKey: () async {
         await phone.prompt?.call();
         phone.signed++;
-        return world.phone.approval;
+        return phone.key = _Recorded(world.phone.approval);
       },
     )..pcs({world.host: 'Studio'});
     phone.views.presence(world.host, true);
@@ -221,22 +252,25 @@ void main() {
     expect(data['digest'], _digest);
     expect(data['button'], 'reject_once');
     expect(data['value'], _value.text);
-    final document = sendDocument(
-      account: account,
-      button: wire.SendButton.rejectOnce,
-      card: 'k',
-      device: phone.world.phone.device.id,
-      digest: _digest,
-      host: phone.world.host,
-      value: _value,
-    );
+    // What the key was asked to sign, under the label of a send.
+    final document = jsonEncode({
+      'account': account,
+      'button': 'reject_once',
+      'card': 'k',
+      'device': phone.world.phone.device.id.text,
+      'digest': _digest,
+      'host': phone.world.host.text,
+      'v': 1,
+      'value': _value.text,
+    });
     expect(
-      verifyP256(
-        phone.world.phone.approval.publicKey,
-        Purpose.send.input([document]),
-        fromBase64((data['approval']! as Json)['signature']! as String),
-      ),
-      isTrue,
+      utf8.decode(phone.key!.message!),
+      'remote-devices/v1/send-approval\u0000$document',
+    );
+    // The key answers in DER, and garam takes r and s side by side.
+    expect(
+      fromBase64((data['approval']! as Json)['signature']! as String),
+      _sideBySide(phone.key!.signature!),
     );
   });
 

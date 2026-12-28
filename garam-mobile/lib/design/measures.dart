@@ -133,6 +133,8 @@ abstract final class ConversationMeasures {
   static const double statusGap = 6;
 
   /// How near the end still counts as reading the end.
+  static const double olderWithin = 300;
+  static const double moreHeight = 44;
   static const double followWithin = 40;
   static const text = TextSpec(size: 16, height: 1.55);
   static const time = TextSpec(size: 13.5, height: 1.55, tabular: true);
@@ -513,6 +515,17 @@ abstract final class LinkMeasures {
   static const double tileIcon = 40;
   static const double tileBottom = 26;
   static const double crewBottom = 30;
+}
+
+/// The code this phone shows.
+abstract final class QrMeasures {
+  static const double card = 248;
+  static const double pad = 18;
+  static const double radius = 20;
+  static const double top = 26;
+  static const double bottom = 12;
+  static const paper = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF000000);
 }
 
 /// The PC drawn showing its code.

@@ -122,6 +122,8 @@ type object struct {
 	origin     v1alpha1.Origin
 	owner      string
 	revision   string
+	// identity is a Bot's (OBJ-12), given when the object is made and kept while it is held.
+	identity string
 }
 
 // registration is one registration and, while it is Pending, its token.
@@ -385,6 +387,7 @@ func (s *Server) entry(o *object) v1alpha1.Entry {
 		e.Stopped, e.Stopping = s.stopped[o.name], s.stopping[o.name]
 		activity := s.activityLocked(o.name)
 		e.Activity = &activity
+		e.Identity = o.identity
 		if bot, ok := o.value.(*declaration.Bot); ok {
 			e.AuthKind = s.authKindLocked(bot)
 		}
@@ -531,6 +534,10 @@ func (s *Server) store(o *object) {
 		if !bytes.Equal(old.spec, o.spec) {
 			generation++
 		}
+		o.identity = old.identity
+	}
+	if o.identity == "" {
+		o.identity = newUUID()
 	}
 	o.value.SetGeneration(generation)
 	s.objects[key] = o

@@ -551,21 +551,21 @@ final elsewhereTexts = <(String, double, int, int)>[
 // its 56px lower, and what is in the middle 28px.
 const linkStartIos = <Drawn>[
   ('back', 4, 57, 44, 44),
-  ('screen', 132, 289.8, 236, 154),
-  ('says', null, 311.4, null, 15.8),
-  ('code', 207, 336.2, 86, 86),
-  ('title', null, 497.8, null, 62.1),
-  ('line', null, 565.9, null, 23.3),
+  ('screen', 132, 278.2, 236, 154),
+  ('says', null, 299.8, null, 15.8),
+  ('code', 207, 324.6, 86, 86),
+  ('title', null, 486.2, null, 62.1),
+  ('line', null, 554.3, null, 46.5),
   ('scan', 24, 798, 452, 54),
 ];
 
 const linkStartAndroid = <Drawn>[
   ('back', 4, 50, 44, 44),
-  ('screen', 132, 291.3, 236, 154),
-  ('says', null, 312.9, null, 15.8),
-  ('code', 207, 337.7, 86, 86),
-  ('title', null, 499.3, null, 62.1),
-  ('line', null, 567.4, null, 23.3),
+  ('screen', 132, 279.7, 236, 154),
+  ('says', null, 301.3, null, 15.8),
+  ('code', 207, 326.1, 86, 86),
+  ('title', null, 487.7, null, 62.1),
+  ('line', null, 555.8, null, 46.5),
   ('scan', 24, 808, 452, 54),
 ];
 
@@ -907,11 +907,11 @@ const keptAndroid = <Drawn>[
 
 final keptTexts = <(String, double, int, int)>[('line', 13.5, 400, _muted)];
 
-// What is added (b-add-kind). The drawing has a row for a phone above
-// these two, so the grab bar and the title stand one row lower here.
+// What is added (b-add-kind).
 const addKindIos = <Drawn>[
-  ('grab', 231, 652, 38, 5),
-  ('title', null, 679, null, 31.1),
+  ('grab', 231, 584, 38, 5),
+  ('title', null, 611, null, 31.1),
+  ('phone row', 0, 656, 500, 68),
   ('pc row', 0, 724, 500, 68),
   ('pc icon', 16, 746, 24, 24),
   ('pc name', 54, 734.8, null, 24.8),
@@ -922,8 +922,9 @@ const addKindIos = <Drawn>[
 ];
 
 const addKindAndroid = <Drawn>[
-  ('grab', 231, 662, 38, 5),
-  ('title', null, 689, null, 31.1),
+  ('grab', 231, 594, 38, 5),
+  ('title', null, 621, null, 31.1),
+  ('phone row', 0, 666, 500, 68),
   ('pc row', 0, 734, 500, 68),
   ('pc icon', 16, 756, 24, 24),
   ('pc name', 54, 744.8, null, 24.8),
@@ -992,4 +993,76 @@ final addWebDoneTexts = <(String, double, int, int)>[
   ('title', 23, 650, _foreground),
   ('then', 15.5, 400, _muted),
   ('ok', 16, 600, _primaryInk),
+];
+
+// Allowing a new phone by the code this one shows (b-add-phone-qr,
+// b-add-phone-late). The question and the word after it are drawn as for
+// a PC.
+const addPhoneCodeIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', null, 240.1, null, 31),
+  ('how', null, 277.1, null, 46.5),
+  ('card', 126, 349.6, 248, 248),
+  ('left', null, 615.7, null, 23.3),
+  ('cancel', 24, 798, 452, 54),
+];
+
+const addPhoneCodeAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', null, 241.6, null, 31),
+  ('how', null, 278.6, null, 46.5),
+  ('card', 126, 351.1, 248, 248),
+  ('left', null, 617.2, null, 23.3),
+  ('cancel', 24, 808, 452, 54),
+];
+
+final addPhoneCodeTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('how', 15.5, 400, _muted),
+  ('left', 15.5, 400, _muted),
+  ('cancel', 16, 600, _foreground),
+];
+
+const addPhoneLateIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', null, 393.8, null, 62.1),
+  ('then', null, 461.9, null, 23.3),
+  ('close', 24, 798, 220, 54),
+  ('again', 256, 798, 220, 54),
+];
+
+const addPhoneLateAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', null, 395.3, null, 62.1),
+  ('then', null, 463.4, null, 23.3),
+  ('close', 24, 808, 220, 54),
+  ('again', 256, 808, 220, 54),
+];
+
+final addPhoneLateTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('then', 15.5, 400, _muted),
+  ('close', 16, 600, _foreground),
+  ('again', 16, 600, _primaryInk),
+];
+
+// Linking to a phone that shows the code (b-qr-confirm-phone).
+const linkPhoneIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('tile', 206, 336.8, 88, 88),
+  ('icon', 230, 360.8, 40, 40),
+  ('title', null, 450.8, null, 62.1),
+  ('line', null, 518.9, null, 23.3),
+  ('cancel', 24, 798, 220, 54),
+  ('connect', 256, 798, 220, 54),
+];
+
+const linkPhoneAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('tile', 206, 338.3, 88, 88),
+  ('icon', 230, 362.3, 40, 40),
+  ('title', null, 452.3, null, 62.1),
+  ('line', null, 520.4, null, 23.3),
+  ('cancel', 24, 808, 220, 54),
+  ('connect', 256, 808, 220, 54),
 ];

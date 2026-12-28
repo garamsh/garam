@@ -50,6 +50,9 @@ class _ChatScreenState extends State<ChatScreen> {
                               widget.host.takeBack(widget.chatId, id),
                           onSendAgain: (id) =>
                               widget.host.sendAgain(widget.chatId, id),
+                          onOlder: () => widget.host.loadOlder(widget.chatId),
+                          onRest: (id) =>
+                              widget.host.loadRest(widget.chatId, id),
                         ),
                 ),
                 if (chat != null)

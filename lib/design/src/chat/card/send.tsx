@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "../../lib/class-names";
+import { hides, marked, written } from "../../lib/hidden-marks";
 import { Button } from "../../ui/button";
 import { factOf, type PartProps } from "./port";
 import { cardBox, cardButton } from "./row";
@@ -26,7 +27,7 @@ export function SendPart({ card, port, busy, press }: PartProps) {
       ? port.say("card.send.scope.recipient")
       : scope === "organization" && factOf(card, "organization")
         ? port.say("card.send.scope.organization", {
-            organization: factOf(card, "organization")!,
+            organization: written(factOf(card, "organization")!),
           })
         : undefined;
   const details = (
@@ -61,6 +62,19 @@ export function SendPart({ card, port, busy, press }: PartProps) {
     return () => watch.disconnect();
   }, [open, text]);
   const hidden = folded && !open;
+  // A name or a title is one line, so a break in one is hidden too.
+  const invisible =
+    [to, title, factOf(card, "organization")].some(
+      (one) => one !== undefined && hides(one, false),
+    ) ||
+    [
+      text,
+      quote,
+      factOf(card, "before"),
+      factOf(card, "after"),
+      ...details.map((one) => one.value),
+      ...options.map((one) => one.value),
+    ].some((one) => one !== undefined && hides(one));
   const button = (
     pick: string,
     word: "card.send" | "card.send.always" | "card.send.not",
@@ -87,7 +101,7 @@ export function SendPart({ card, port, busy, press }: PartProps) {
           <>
             {port.say("card.send.to")}{" "}
             <bdi className="font-semibold wrap-anywhere text-foreground">
-              {to}
+              <Marked text={to} lines={false} />
             </bdi>
           </>
         ) : (
@@ -103,7 +117,9 @@ export function SendPart({ card, port, busy, press }: PartProps) {
       )}
       {title && (
         <p className="text-sm font-semibold wrap-anywhere">
-          <bdi>{title}</bdi>
+          <bdi>
+            <Marked text={title} lines={false} />
+          </bdi>
         </p>
       )}
       {text !== undefined && (
@@ -115,7 +131,7 @@ export function SendPart({ card, port, busy, press }: PartProps) {
             !open && "line-clamp-6",
           )}
         >
-          {text}
+          <Marked text={text} />
         </div>
       )}
       {hidden && (
@@ -150,11 +166,11 @@ export function SendPart({ card, port, busy, press }: PartProps) {
             dir="auto"
             className="border-l-2 pl-2 wrap-anywhere whitespace-pre-wrap text-muted-foreground [unicode-bidi:isolate]"
           >
-            {factOf(card, "before")}
+            <Marked text={factOf(card, "before") ?? ""} />
             <mark className="bg-muted font-semibold text-foreground">
-              {quote}
+              <Marked text={quote} />
             </mark>
-            {factOf(card, "after")}
+            <Marked text={factOf(card, "after") ?? ""} />
           </blockquote>
         </figure>
       )}
@@ -162,6 +178,9 @@ export function SendPart({ card, port, busy, press }: PartProps) {
         <p className="text-xs text-muted-foreground">
           {port.say("card.send.unshown")}
         </p>
+      )}
+      {invisible && (
+        <p className="text-xs font-semibold">{port.say("card.send.hidden")}</p>
       )}
       <div className="flex flex-wrap gap-2 pt-1">
         {button("allow_once", "card.send", "default", true)}
@@ -184,12 +203,31 @@ export function SendPart({ card, port, busy, press }: PartProps) {
   );
 }
 
+/** A text with a mark drawn where each hidden character stands. */
+function Marked({ text, lines = true }: { text: string; lines?: boolean }) {
+  return marked(text, lines).map((piece, at) =>
+    piece.mark ? (
+      <span
+        key={at}
+        data-hidden-mark
+        className="mx-px rounded-sm border px-0.5 font-mono text-[0.8em] font-normal text-muted-foreground"
+      >
+        {piece.text}
+      </span>
+    ) : (
+      piece.text
+    ),
+  );
+}
+
 function Detail({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-2">
       <dt className="shrink-0 text-muted-foreground">{label}</dt>
       <dd className="min-w-0 wrap-anywhere whitespace-pre-wrap">
-        <bdi>{value}</bdi>
+        <bdi>
+          <Marked text={value} />
+        </bdi>
       </dd>
     </div>
   );

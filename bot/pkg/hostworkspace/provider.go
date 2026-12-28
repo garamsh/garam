@@ -16,6 +16,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/hostnet"
+	"github.com/garamsh/garam/bot/internal/isolation"
 )
 
 // maxSocketPath is the longest Unix socket path the kernel takes, less its terminating zero.
@@ -111,6 +112,9 @@ type Config struct {
 	Engines map[string]Engine
 	// Unsandboxed is developer mode: no namespace but the mounts, no Landlock and no proxy.
 	Unsandboxed bool
+	// Unisolates, where set, reports whether the owner turned off, at this PC, the isolation of the Bot
+	// of an identity (LabelUnisolated). Nil, no Bot's is.
+	Unisolates func(uid string) bool
 	// Limits, where set, are the ceilings of this PC's Bots (garam
 	// ADR-0469). They hold a workspace whose runner StartRunner started,
 	// of the program's own version. A claude-code workspace has its
@@ -346,7 +350,7 @@ func (c Config) otherPrincipalsPath(path string) (string, bool) {
 
 // placeFolders are the folders of the place's own that no workspace is shown by path.
 func (c Config) placeFolders() []string {
-	return []string{c.StateDir, c.RuntimeDir, c.RunnersDir, c.Logins, c.EgressGateway}
+	return []string{c.StateDir, c.RuntimeDir, c.RunnersDir, c.Logins, c.EgressGateway, isolation.Dir}
 }
 
 // personsFolders are the person's own engine folders and those of the engine accounts an earlier daemon

@@ -11,8 +11,8 @@ import 'link_port.dart';
 import 'page_tile.dart';
 import 'pc_words.dart';
 
-/// Which PC the code was, before this phone links to it. It answers true
-/// once linked, false where the PC did not allow it and null where the
+/// Which device showed the code, before this phone links to it. It answers true
+/// once linked, false where that one did not allow it and null where the
 /// person turned back.
 class LinkConfirmScreen extends StatefulWidget {
   const LinkConfirmScreen({super.key, required this.ask});
@@ -56,9 +56,14 @@ class _LinkConfirmScreenState extends State<LinkConfirmScreen> {
   Widget build(BuildContext context) {
     final words = Words.of(context);
     return LinkPage(
-      middle: const PageTile(LineIcon.computer),
-      title: words.linkAsk(ask.pcName, withParticle(ask.pcName)),
-      lines: [words.linkAllowOnPc, if (ask.erasesOther) words.linkErasesOther],
+      middle: PageTile(ask.onPhone ? LineIcon.phone : LineIcon.computer),
+      title: ask.onPhone
+          ? words.linkAskPhone(ask.name, withParticle(ask.name))
+          : words.linkAsk(ask.name, withParticle(ask.name)),
+      lines: [
+        ask.onPhone ? words.linkAllowOnPhone : words.linkAllowOnPc,
+        if (ask.erasesOther) words.linkErasesOther,
+      ],
       foot: [
         ChoiceButtons(tall: true, gap: LinkMeasures.footGap, [
           (

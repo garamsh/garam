@@ -381,6 +381,16 @@ type Entry struct {
 	// conversation from this message on, and that older words of the chat
 	// are lost to it.
 	Forgot bool `json:"forgot,omitempty"`
+	// ByAutomation says that the words of the message are an automation's
+	// instruction, which the owner did not say in the chat.
+	ByAutomation bool `json:"byAutomation,omitempty"`
+}
+
+// marked is e saying whether an automation's firing wrote it. A card's
+// answer and a request from outside are shown as what they are.
+func (e Entry) marked() Entry {
+	e.ByAutomation = e.Automation != "" && e.Card == "" && e.Outside == ""
+	return e
 }
 
 // The reasons of a task that this hub knows, as the bot's daemon names

@@ -7,7 +7,14 @@ import 'package:garam_mobile/host/host_port.dart';
 /// A port whose one chat is whatever the test last showed it, and which
 /// records what the app asks of it.
 class ScriptedHost extends UnlinkedHost {
-  ScriptedHost(this.entries, {this.pcOn = true, this.home = const HostHome()});
+  ScriptedHost(
+    this.entries, {
+    this.pcOn = true,
+    this.home = const HostHome(),
+    this.older = More.none,
+  });
+
+  More older;
 
   List<ChatEntry> entries;
   bool pcOn;
@@ -26,6 +33,7 @@ class ScriptedHost extends UnlinkedHost {
     pc: '샘의 PC',
     pcOn: pcOn,
     entries: entries,
+    older: older,
   );
 
   void show(List<ChatEntry> next) {
@@ -59,6 +67,13 @@ class ScriptedHost extends UnlinkedHost {
 
   /// What the PC gives for a send, or what it throws instead.
   Object sendValue = const HostRefusal(Refusal.unavailable);
+
+  @override
+  Future<void> loadOlder(String chatId) async => asked.add('loadOlder');
+
+  @override
+  Future<void> loadRest(String chatId, String entryId) async =>
+      asked.add('loadRest $entryId');
 
   @override
   Future<SendValue> openSend(String cardId) async {

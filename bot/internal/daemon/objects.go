@@ -47,6 +47,9 @@ func (s *service) entry(o *object) v1alpha1.Entry {
 		activity := s.activity[o.name].view(s.oldestKept())
 		entry.Stopped, entry.Stopping, entry.Activity = s.stops[o.name] == stopDone, s.stops[o.name] == stopPending, &activity
 		if bot, ok := o.value.(*declaration.Bot); ok {
+			// An identity that could not be kept is left out: the next answer asks again.
+			entry.Identity, _ = s.identifyLocked(o.name, bot)
+			entry.Unisolated = s.unisolatedLocked(bot)
 			entry.AuthKind = s.authKindLocked(bot)
 			entry.ConfinedReason = s.confinableLocked(bot)
 		}

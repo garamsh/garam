@@ -119,7 +119,8 @@ class Joining {
         offer: offer,
         list: pc.list.id,
         began: began,
-        pcName: pc.device.name,
+        name: pc.device.name,
+        onPhone: pc.device.kind == Kind.phone,
         erasesOther: kept != null && kept.account != account,
       );
     }
@@ -191,7 +192,8 @@ class _Ask implements LinkAsk {
     required this._offer,
     required this._list,
     required this._began,
-    required this.pcName,
+    required this.name,
+    required this.onPhone,
     required this.erasesOther,
   });
 
@@ -206,7 +208,10 @@ class _Ask implements LinkAsk {
   final Moment _began;
 
   @override
-  final String pcName;
+  final String name;
+
+  @override
+  final bool onPhone;
   @override
   final bool erasesOther;
 

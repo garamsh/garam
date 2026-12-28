@@ -13,6 +13,7 @@ final class Chat {
     required this.pc,
     required this.pcOn,
     required this.entries,
+    this.older = More.none,
   });
 
   final String botName;
@@ -26,7 +27,13 @@ final class Chat {
 
   /// The oldest first.
   final List<ChatEntry> entries;
+
+  /// Whether the PC has what was said before [entries].
+  final More older;
 }
+
+/// Whether there is more to read from the PC, and how reading it goes.
+enum More { none, there, loading, failed }
 
 sealed class ChatEntry {
   const ChatEntry(this.id);
@@ -41,9 +48,17 @@ final class StaysOnHost extends ChatEntry {
 
 /// What the owner wrote.
 final class OwnerWords extends ChatEntry {
-  const OwnerWords(super.id, this.text, {this.delivery = Delivery.received});
+  const OwnerWords(
+    super.id,
+    this.text, {
+    this.delivery = Delivery.received,
+    this.rest = More.none,
+  });
 
   final String text;
+
+  /// Whether [text] was cut and goes on.
+  final More rest;
   final Delivery delivery;
 }
 
@@ -67,9 +82,18 @@ enum Delivery {
 
 /// What the bot wrote, in Markdown.
 final class BotReply extends ChatEntry {
-  const BotReply(super.id, this.text, {required this.at, this.writing = false});
+  const BotReply(
+    super.id,
+    this.text, {
+    required this.at,
+    this.writing = false,
+    this.rest = More.none,
+  });
 
   final String text;
+
+  /// Whether [text] was cut and goes on.
+  final More rest;
   final DateTime at;
 
   /// More of it is still to come.

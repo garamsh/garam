@@ -68,7 +68,7 @@ import { HubAvatar, LooksContext } from "./components/HubAvatar";
 import { NodeType } from "./core/coworkCore";
 import { useDue } from "./cowork/CoworkItem";
 import { FirstBot } from "./bots/FirstBot";
-import { FarsContext, useFars } from "./chat/far/useFars";
+import { FarsContext, useFars } from "./far/useFars";
 import { NewBotCard } from "./bots/NewBotCard";
 import { type Core, ListingState, type OpenedChat } from "./core/place";
 import { PlaceStateContext } from "./computer/PlaceState";

@@ -18,9 +18,9 @@ import type { CoworkCore } from "../core/coworkCore";
 import { LooksContext } from "../components/HubAvatar";
 import { useT } from "../i18n";
 import { parseBotLook } from "@garam/design/lib/bot-look";
-import { FarConversation } from "./far/FarConversation";
-import { FarLost } from "./far/FarLost";
-import { Named } from "./far/Named";
+import { FarConversation } from "../far/FarConversation";
+import { FarLost } from "../far/FarLost";
+import { Named } from "../far/Named";
 import {
   ga,
   type FarBot,
@@ -28,7 +28,7 @@ import {
   FarsContext,
   isFar,
   LOST,
-} from "./far/useFars";
+} from "../far/useFars";
 import { ChatList } from "./ChatList";
 import { ChatPanel, type PanelView } from "./ChatPanel";
 import { declaredAI, useAIWords } from "../bots/botAI";

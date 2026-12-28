@@ -6,9 +6,9 @@ import {
   useState,
 } from "react";
 
-import type * as app from "../../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
-import type { RemoteCalls, RemoteFarCalls } from "../../core/remote";
-import { subjectParticle } from "../../lib/josa";
+import type * as app from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type { RemoteCalls, RemoteFarCalls } from "../core/remote";
+import { subjectParticle } from "../lib/josa";
 
 // The id of the chat list's row for what was not delivered and has no
 // chat left.

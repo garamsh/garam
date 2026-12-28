@@ -8,8 +8,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type * as app from "../../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
-import type { RemoteFarCalls } from "../../core/remote";
+import type * as app from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type { RemoteFarCalls } from "../core/remote";
 import { FarConversation } from "./FarConversation";
 import { FarPlace } from "./FarFace";
 import { FarLost } from "./FarLost";

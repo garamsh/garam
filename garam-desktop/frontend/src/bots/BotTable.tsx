@@ -12,8 +12,8 @@ import { EllipsisIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { PlaceTag as Tag } from "@garam/design/bots/profile";
-import { FarAvatar, farStatus } from "../chat/far/FarFace";
-import { type FarBot, isFar } from "../chat/far/useFars";
+import { FarAvatar, farStatus } from "../far/FarFace";
+import { type FarBot, isFar } from "../far/useFars";
 import { PlaceTag } from "./BotProfile";
 import { StatusMark } from "@garam/design/components/status-mark";
 import { BotWords } from "./BotWords";

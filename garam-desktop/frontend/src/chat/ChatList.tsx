@@ -20,8 +20,8 @@ import { HubAvatar } from "../components/HubAvatar";
 import { InColumn } from "../menu/ListColumn";
 import { useFormat, useT } from "../i18n";
 import { sentWhen } from "../lib/sentWhen";
-import { FarPlace, FarStatusFace } from "./far/FarFace";
-import { atDate, type FarBot, LOST } from "./far/useFars";
+import { FarPlace, FarStatusFace } from "../far/FarFace";
+import { atDate, type FarBot, LOST } from "../far/useFars";
 import { drawnWork, useSay, listable } from "./works";
 
 // What a row says of a chat besides its name: when it was last said,

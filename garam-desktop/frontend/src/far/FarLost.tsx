@@ -2,10 +2,10 @@ import { chatColumn, chatHead } from "@garam/design/chat/shape";
 import { Button } from "@garam/design/ui/button";
 import { useState } from "react";
 
-import type * as app from "../../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
-import type { RemoteFarCalls } from "../../core/remote";
-import { useFormat, useT } from "../../i18n";
-import { message } from "../../lib/message";
+import type * as app from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type { RemoteFarCalls } from "../core/remote";
+import { useFormat, useT } from "../i18n";
+import { message } from "../lib/message";
 import { Named } from "./Named";
 import { atDate, ga } from "./useFars";
 

@@ -17,14 +17,14 @@ import {
   useState,
 } from "react";
 
-import type * as app from "../../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
-import { MessagesLoading } from "../../components/Loading";
-import { Markdown, plainText } from "../../components/Markdown";
-import { StarButton } from "../../components/StarButton";
-import type { RemoteFarCalls } from "../../core/remote";
-import { useFormat, useT } from "../../i18n";
-import { message } from "../../lib/message";
-import { useWindowInUse } from "../useWindowInUse";
+import type * as app from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import { MessagesLoading } from "../components/Loading";
+import { Markdown, plainText } from "../components/Markdown";
+import { StarButton } from "../components/StarButton";
+import type { RemoteFarCalls } from "../core/remote";
+import { useFormat, useT } from "../i18n";
+import { message } from "../lib/message";
+import { useWindowInUse } from "../lib/useWindowInUse";
 import { FarCard } from "./FarCard";
 import { FarPlace, FarStatusFace } from "./FarFace";
 import { Named } from "./Named";

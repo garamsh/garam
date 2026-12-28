@@ -1,8 +1,8 @@
 import { Button } from "@garam/design/ui/button";
 import { CheckIcon } from "lucide-react";
 
-import type * as app from "../../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
-import { useT } from "../../i18n";
+import type * as app from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import { useT } from "../i18n";
 import { Named } from "./Named";
 
 // What a bot of another PC asks, in that PC's words. Pressed says that a

@@ -2,7 +2,7 @@ import { prefixed } from "./prefixed";
 import { coworkWordsKo } from "./cowork/messages.coworkUi.ko";
 import { botsKo } from "./bots/messages.bots.ko";
 import { chatKo } from "./chat/messages.chat.ko";
-import { farKo } from "./chat/far/messages.far.ko";
+import { farKo } from "./far/messages.far.ko";
 import { canvasKo } from "./cowork/messages.canvas.ko";
 import { coworkKo } from "./cowork/messages.cowork.ko";
 import type { Word } from "./messages.en";

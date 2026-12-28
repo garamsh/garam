@@ -40,7 +40,8 @@ system's web view, with a TypeScript and React front end that uses
 
 The page's files are in folders by subject, one level deep, under
 `frontend/src/`: `core/` (what calls the Go core for more than one
-subject), `chat/`, `inbox/`, `cowork/`, `bots/`, `teams/`, `orgs/`,
+subject), `chat/`, `far/` (the bots of the owner's other PCs), `inbox/`,
+`cowork/`, `bots/`, `teams/`, `orgs/`,
 `settings/`, `skills/`, `store/`, `auth/` (the account and the engines'
 sign-ins), `computer/` (this PC, its daemon and the app's updates),
 `menu/`, `components/`, `lib/` and `testing/`. At the bottom is what

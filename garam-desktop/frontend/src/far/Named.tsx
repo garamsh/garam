@@ -1,5 +1,5 @@
-import { useT } from "../../i18n";
-import type { Word } from "../../messages.en";
+import { useT } from "../i18n";
+import type { Word } from "../messages.en";
 
 // A sentence with a PC's or a bot's name in it, the name set apart so
 // that it turns nothing but itself.

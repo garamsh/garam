@@ -3,7 +3,7 @@ import { StatusFace } from "@garam/design/components/status-mark";
 import { parseBotLook } from "@garam/design/lib/bot-look";
 import { MonitorIcon } from "lucide-react";
 
-import { useT } from "../../i18n";
+import { useT } from "../i18n";
 import { Named } from "./Named";
 import type { FarBot } from "./useFars";
 

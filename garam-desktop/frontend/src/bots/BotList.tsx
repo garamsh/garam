@@ -1,4 +1,4 @@
-import { FarsContext } from "../chat/far/useFars";
+import { FarsContext } from "../far/useFars";
 import { BotsEmpty } from "@garam/design/bots/empty";
 import { listedWorks, useNow } from "@garam/design/chat/work";
 import { ScreenHead } from "@garam/design/components/screen-head";

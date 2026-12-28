@@ -337,9 +337,12 @@ until Cowork is read there.
   The font is Pretendard.
 - **The test build holds remote use and is handed to nobody.**
   `.github/workflows/mobile-testing.yml` starts by hand, on `dev` alone,
-  reads its secrets from the environment `mobile-testing`, signs both
-  apps and keeps neither: a public repository's run leaves no signed
-  file behind. It also starts the signed Android release on an emulator
+  reads its secrets from the environment `mobile-testing` and signs both
+  apps. A public repository's run leaves no signed file that another
+  can read: it keeps neither app unless `keep_locked` is chosen at the
+  start, and then each for one day, locked (`tool/lock.sh`) to the
+  certificates in the environment's variable `GARAM_LOCK_CERTS`, whose
+  keys the workflow does not hold. It also starts the signed Android release on an emulator
   and waits for the first screen. A release is still refused remote use
   (`build-android`).
 - **The app's version is garam's** without `-dev.N` or `-rc.N`

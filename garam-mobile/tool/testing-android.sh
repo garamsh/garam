@@ -1,15 +1,18 @@
 #!/bin/sh
 # The test build for Android: the release bundle with remote use, signed
-# with the upload key. It is read and thrown away, never handed out. What
+# with the upload key, read and then thrown away unless locked (below). What
 # is secret comes from the environment, and every file made from it is
 # removed however this ends. Where GARAM_LAUNCH_APK names a path, the same
 # build is left there as an APK for device/launch.sh, which removes it.
+# Where GARAM_LOCK_DIR names a directory, the bundle is left there locked
+# to GARAM_LOCK_CERTS (tool/lock.sh) and in no other form.
 set -eu
 cd "$(dirname "$0")/.."
 tool/require-env.sh NUMBER GARAM_UPLOAD_KEYSTORE_BASE64 \
 	GARAM_UPLOAD_KEYSTORE_PASSWORD GARAM_UPLOAD_KEY_ALIAS \
 	GARAM_UPLOAD_KEY_PASSWORD GARAM_UPLOAD_CERT_SHA256 \
 	GARAM_FIREBASE_CONFIG_JSON
+test -z "${GARAM_LOCK_DIR:-}" || tool/require-env.sh GARAM_LOCK_CERTS
 version=$(tool/version.sh)
 
 umask 077
@@ -46,6 +49,10 @@ expected=$(printf '%s' "$GARAM_UPLOAD_CERT_SHA256" | plain)
 test "$signer" = "$expected" \
 	|| { echo 'testing-android: the bundle is not signed with the expected certificate' >&2; exit 1; }
 echo "testing-android: signed $version ($NUMBER)"
+if test -n "${GARAM_LOCK_DIR:-}"; then
+	mkdir -p "$GARAM_LOCK_DIR"
+	tool/lock.sh "$aab" "$GARAM_LOCK_DIR/garam-$version-$NUMBER.aab.cms"
+fi
 
 test -n "${GARAM_LAUNCH_APK:-}" || exit 0
 rm -rf .dart_tool/flutter_build

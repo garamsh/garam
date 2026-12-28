@@ -34,4 +34,11 @@ void main() {
       ),
     );
   });
+
+  test('Apple is told that no document of the encryption is owed', () {
+    expect(
+      read('ios/Runner/Info.plist'),
+      matches(r'<key>ITSAppUsesNonExemptEncryption</key>\s*<false/>'),
+    );
+  });
 }

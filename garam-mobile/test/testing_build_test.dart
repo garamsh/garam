@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -17,15 +18,16 @@ void main() {
   final workflow = File('../.github/workflows/mobile-testing.yml')
       .readAsStringSync();
 
-  test('it starts by hand, on dev alone, and keeps nothing', () {
+  test('it starts by hand, on dev alone, and keeps nothing unasked', () {
     final triggers = workflow.substring(
       workflow.indexOf('\non:\n'),
       workflow.indexOf('\npermissions:'),
     );
-    expect(triggers.trim(), 'on:\n  workflow_dispatch:');
+    expect(triggers, startsWith('\non:\n  workflow_dispatch:\n    inputs:\n'));
+    expect(RegExp(r'^  \S', multiLine: true).allMatches(triggers).length, 1);
+    expect(triggers, contains('type: boolean\n        default: false'));
     expect("if: github.ref == 'refs/heads/dev'".allMatches(workflow).length, 2);
     expect('environment: mobile-testing'.allMatches(workflow).length, 2);
-    expect(workflow, isNot(contains('upload-artifact')));
     expect(workflow, isNot(contains('actions/cache')));
     expect(workflow, isNot(contains('cache: true')));
     for (final line in workflow.split('\n')) {
@@ -33,6 +35,25 @@ void main() {
         expect(line, matches(r'uses: [^@]+@[0-9a-f]{40} # v'));
       }
     }
+  });
+
+  test('only a locked file is uploaded, for a day, and only if asked', () {
+    final uploads = workflow.split('uses: actions/upload-artifact@');
+    expect(uploads.length, 3);
+    for (var i = 1; i < uploads.length; i++) {
+      expect(
+        uploads[i - 1],
+        endsWith('      - if: inputs.keep_locked\n        '),
+      );
+      final step = uploads[i].split('\n').take(6).join('\n');
+      expect(step, contains('path: \${{ runner.temp }}/locked/*.cms\n'));
+      expect(step, contains('retention-days: 1\n'));
+    }
+    expect(
+      'GARAM_LOCK_DIR: \${{ inputs.keep_locked &&'.allMatches(workflow).length,
+      2,
+    );
+    expect(workflow, isNot(contains('secrets.GARAM_LOCK')));
   });
 
   test('both phones take one number that no workflow counts', () {
@@ -164,6 +185,110 @@ void main() {
         'GARAM_UPLOAD_CERT_SHA256': expected,
       });
     }
+
+    /// A certificate and its key, in [name].crt and [name].key.
+    Future<String> certificate(String name, List<String> key) async {
+      final made = await Process.run('openssl', [
+        'req',
+        '-x509',
+        ...key,
+        '-nodes',
+        '-days',
+        '2',
+        '-subj',
+        '/CN=$name',
+        '-keyout',
+        '${root.path}/$name.key',
+        '-out',
+        '${root.path}/$name.crt',
+      ]);
+      expect(made.exitCode, 0, reason: '${made.stderr}');
+      return File('${root.path}/$name.crt').readAsStringSync();
+    }
+
+    test('a locked file opens with each key and with no other', () async {
+      await File('tool/lock.sh').copy('${root.path}/tool/lock.sh');
+      final certs = [
+        await certificate('pc', ['-newkey', 'rsa:2048']),
+        await certificate('mac', [
+          '-newkey',
+          'ec',
+          '-pkeyopt',
+          'ec_paramgen_curve:prime256v1',
+        ]),
+      ];
+      await certificate('other', ['-newkey', 'rsa:2048']);
+      await File('${root.path}/app').writeAsString('the signed app');
+
+      final ran = await Process.run(
+        '${root.path}/tool/lock.sh',
+        ['${root.path}/app', '${root.path}/app.cms'],
+        environment: {
+          'GARAM_LOCK_CERTS': certs.join(),
+          'RUNNER_TEMP': '${root.path}/temp',
+        },
+      );
+
+      expect(ran.exitCode, 0, reason: '${ran.stderr}');
+      final sum = await Process.run('sha256sum', ['${root.path}/app']);
+      expect(
+        ran.stdout,
+        'lock: app.cms holds a file of SHA-256 '
+        '${(sum.stdout as String).split(' ').first}\n',
+      );
+      final locked = File('${root.path}/app.cms').readAsBytesSync();
+      expect(latin1.decode(locked), isNot(contains('the signed app')));
+      for (final (name, opens) in [
+        ('pc', true),
+        ('mac', true),
+        ('other', false),
+      ]) {
+        final opened = await Process.run('openssl', [
+          'cms',
+          '-decrypt',
+          '-binary',
+          '-inform',
+          'DER',
+          '-in',
+          '${root.path}/app.cms',
+          '-recip',
+          '${root.path}/$name.crt',
+          '-inkey',
+          '${root.path}/$name.key',
+        ]);
+        expect(opened.exitCode == 0, opens, reason: name);
+        if (opens) expect(opened.stdout, 'the signed app');
+      }
+      expect(Directory('${root.path}/temp').listSync(), isEmpty);
+    });
+
+    test('a build asked to lock with no certificate does not start', () async {
+      for (final (script, set) in [
+        ('testing-android.sh', {for (final name in _android) name: 'c2VjcmV0'}),
+        (
+          'testing-ios.sh',
+          {
+            for (final name in [
+              'APPLE_TEAM_ID',
+              'APPLE_DIST_CERT_P12_BASE64',
+              'APPLE_DIST_CERT_PASSWORD',
+              'APPLE_PROFILE_BASE64',
+            ])
+              name: 'c2VjcmV0',
+          },
+        ),
+      ]) {
+        final ran = await run(script, {
+          'NUMBER': '7',
+          'GARAM_LOCK_DIR': '${root.path}/locked',
+          ...set,
+        });
+
+        expect(ran.exitCode, isNot(0));
+        expect(ran.stderr, 'missing: GARAM_LOCK_CERTS\n');
+        expect(File('${root.path}/given').existsSync(), isFalse);
+      }
+    });
 
     test('signed is said only of the expected certificate', () async {
       for (final expected in ['AB:CD:0E', 'abcd0e']) {

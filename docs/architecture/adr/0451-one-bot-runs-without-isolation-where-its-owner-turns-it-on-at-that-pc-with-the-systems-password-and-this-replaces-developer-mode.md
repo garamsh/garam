@@ -6,7 +6,9 @@
 > [ADR-0457](./0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)
 > (decisions 5, 7, 11, 13, 14 and 19: such a bot is shown on no other
 > device, takes no errand and is asked by nothing that began away from
-> the PC)
+> the PC), and by
+> [ADR-0477](./0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)
+> on macOS and Windows, where isolation cannot be turned off
 > Date: 2026-12-27
 
 ## Contents

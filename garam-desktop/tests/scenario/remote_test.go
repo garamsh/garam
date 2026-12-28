@@ -462,7 +462,6 @@ func TestRemote_APhoneIsApprovedReadsWritesAndAnswers(t *testing.T) {
 		Relay:      r,
 		Confirmer:  confirmed{},
 		Daemon:     place.New(nil),
-		Send:       func(app.Notification) error { return nil },
 		Speech:     app.NewSpeech(nil, ""),
 		Person:     func() (string, error) { return remoteAccount, nil },
 		LookEvery:  100 * time.Millisecond,

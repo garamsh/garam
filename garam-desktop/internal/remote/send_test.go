@@ -1,15 +1,7 @@
 package remote_test
 
 import (
-	"context"
-	"crypto/ecdsa"
-	"crypto/rand"
-	"crypto/sha256"
-	"crypto/x509"
-	"errors"
-	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -21,63 +13,12 @@ import (
 	format "github.com/garamsh/garam/lib/remote"
 )
 
-// notes are what the person was told at the PC.
-type notes struct {
-	mu   sync.Mutex
-	told []remote.SendApproved
-	err  error
-}
-
-func (n *notes) SendApproved(_ context.Context, a remote.SendApproved) error {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.told = append(n.told, a)
-	return n.err
-}
-
-func (n *notes) failWith(err error) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.err = err
-}
-
-func (n *notes) count() int {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	return len(n.told)
-}
-
-const site = "app.example.org"
-
-// browserWithKey is a browser whose approval key is a passkey.
-func browserWithKey(t *testing.T) other {
-	t.Helper()
-	o := newOther(t, format.KindBrowser, "My browser")
-	key, err := x509.MarshalPKIXPublicKey(&o.approval.PublicKey)
-	require.NoError(t, err)
-	o.ApprovalKey = &format.ApprovalKey{
-		Alg: format.AlgorithmWebAuthnES256, Key: key, Credential: []byte("one"), Origin: "https://" + site, RPID: site,
-	}
-	return o
-}
-
 // approves signs an answer to a send as the device's own key does.
 func (v *viewer) approves(of format.SendApproval) format.Approved {
 	v.t.Helper()
-	if v.Kind != format.KindBrowser {
-		given, err := of.Sign(v.approval)
-		require.NoError(v.t, err)
-		return given
-	}
-	challenge, err := of.Challenge()
+	given, err := of.Sign(v.approval)
 	require.NoError(v.t, err)
-	client := []byte(`{"type":"webauthn.get","challenge":"` + challenge.String() + `","origin":"https://` + site + `"}`)
-	of32, clientHash := sha256.Sum256([]byte(site)), sha256.Sum256(client)
-	data := append(of32[:], 5, 0, 0, 0, 1)
-	digest := sha256.Sum256(slices.Concat(data, clientHash[:]))
-	signature, err := ecdsa.SignASN1(rand.Reader, v.approval, digest[:])
-	require.NoError(v.t, err)
-	return format.Approved{AuthenticatorData: data, ClientDataJSON: client, Signature: signature}
+	return given
 }
 
 // holds has a bot's send wait for the owner.
@@ -160,7 +101,6 @@ func TestSend_IsApprovedOnceForWhatWasShown(t *testing.T) {
 			assert.Equal(t, format.ReasonValue, v.refused(format.SaySendAnswer, answer), "the same once more")
 			assert.Equal(t, format.ReasonUnknown, v.refused(format.SaySendOpen, format.SendOpenData{Card: "never"}))
 			assert.Len(t, a.hub.presses(), 1)
-			assert.Empty(t, a.notes.told, "a phone is no browser")
 		})
 	}
 }
@@ -388,72 +328,6 @@ func TestSend_NamesTheSpaceOnlyWhereItIsKnown(t *testing.T) {
 	}
 }
 
-// withBrowser is with a PC that serves a browser with a passkey.
-func withBrowser(t *testing.T, test func(t *testing.T, g *garam, a *pc, v *viewer)) {
-	t.Helper()
-	around(t, func(t *testing.T, g *garam, a *pc) {
-		a.turnOn(t)
-		v := viewOf(t, g, a, browserWithKey(t))
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		test(t, g, a, v)
-	})
-}
-
-// A browser approves twenty in any day, whatever ends meanwhile, and
-// each is told of.
-func TestSend_OfABrowserIsLimitedByTheDay(t *testing.T) {
-	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		one := func(i int, button string) {
-			a.hub.holds("mira", string(rune('A'+i)))
-			v.sends(v.answerTo(v.opensSend(v.waits("Text of "+string(rune('A'+i)))), button))
-		}
-		one(0, format.ButtonRejectOnce)
-		later(time.Hour)
-		for i := 1; i < format.BrowserSends-1; i++ {
-			one(i, format.ButtonAllowOnce)
-		}
-		a.hub.holds("mira", "Y")
-		a.hub.holds("mira", "Z")
-		y, z := v.waits("Text of Y"), v.waits("Text of Z")
-		last, over := v.answerTo(v.opensSend(y), format.ButtonAllowOnce), v.answerTo(v.opensSend(z), format.ButtonAllowOnce)
-		v.sends(last)
-		assert.Equal(t, format.ReasonLimit, v.refused(format.SaySendAnswer, over), "the 21st")
-		assert.Equal(t, format.ReasonLimit, v.refused(format.SaySendOpen, format.SendOpenData{Card: z.ID}))
-		a.restart()
-		assert.Equal(t, format.ReasonLimit, v.refused(format.SaySendOpen, format.SendOpenData{Card: z.ID}))
-		assert.Len(t, a.hub.presses(), format.BrowserSends)
-		assert.Len(t, a.notes.told, format.BrowserSends-1, "one for each that went")
-		assert.Equal(t, remote.SendApproved{Browser: "My browser", Device: v.ID(), Bot: "Mira", Recipient: "Noah", At: a.notes.told[0].At}, a.notes.told[0])
-
-		phone := view(t, g, a, format.KindPhone)
-		phone.sends(phone.answerTo(phone.opensSend(phone.waits("Text of Z")), format.ButtonRejectOnce))
-
-		later(23 * time.Hour)
-		a.hub.holds("mira", "after")
-		assert.Equal(t, 1, count(t, a, "SELECT count(*) FROM remote_sends WHERE at = (SELECT min(at) FROM remote_sends)"))
-		v.sends(v.answerTo(v.opensSend(v.waits("Text of after")), format.ButtonAllowOnce))
-		a.hub.holds("mira", "again")
-		assert.Equal(t, format.ReasonLimit, v.refused(format.SaySendOpen, format.SendOpenData{Card: v.waits("Text of again").ID}), "the others were an hour later")
-	})
-}
-
-// An approval that was not good counts for nothing, and one that was
-// counts also where the send came to nothing.
-func TestSend_CountsWhatWasApproved(t *testing.T) {
-	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		a.hub.holds("mira", "one")
-		card := v.waits("Text of one")
-		bad := v.answerTo(v.opensSend(card), format.ButtonAllowOnce)
-		bad.Approval.Signature[8] ^= 1
-		assert.Equal(t, format.ReasonApproval, v.refused(format.SaySendAnswer, bad))
-		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_sends"))
-		a.hub.set(func() { a.hub.onAnswer = func(remote.Press) error { return errors.New("no") } })
-		v.asks(format.SaySendAnswer, v.answerTo(v.opensSend(card), format.ButtonAllowOnce))
-		assert.Equal(t, 1, count(t, a, "SELECT count(*) FROM remote_sends"))
-		assert.Empty(t, a.notes.told)
-	})
-}
-
 // news are those among words.
 func news(t *testing.T, words []format.Word) (all []format.NewsData) {
 	t.Helper()
@@ -463,234 +337,4 @@ func news(t *testing.T, words []format.Word) (all []format.NewsData) {
 		}
 	}
 	return all
-}
-
-// What a browser had go is told of also where garam ends the connection
-// as it goes.
-func TestSend_OfABrowserIsToldOfThoughTheConnectionEnds(t *testing.T) {
-	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		phone := view(t, g, a, format.KindPhone)
-		a.hub.holds("mira", "one")
-		answer := v.answerTo(v.opensSend(v.waits("Text of one")), format.ButtonAllowOnce)
-		phone.hears()
-		a.hub.set(func() { a.hub.onAnswer = func(remote.Press) error { a.AccountChanged(); return nil } })
-
-		v.asks(format.SaySendAnswer, answer)
-		synctest.Wait()
-
-		assert.Len(t, a.hub.presses(), 1)
-		assert.Len(t, a.notes.told, 1)
-		assert.Len(t, news(t, phone.hears()), 1)
-		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_untold"))
-	})
-}
-
-// A send that was answered on the PC first did not go by the browser.
-func TestSend_OfABrowserThatCameLateIsNotToldOf(t *testing.T) {
-	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		a.hub.holds("mira", "one")
-		answer := v.answerTo(v.opensSend(v.waits("Text of one")), format.ButtonAllowOnce)
-		a.hub.set(func() {
-			a.hub.onAnswer = func(remote.Press) error {
-				a.hub.settle(0, remote.Press{Action: "accept", Pick: format.ButtonRejectOnce})
-				return remote.ErrCardChanged
-			}
-		})
-		assert.Equal(t, format.ReasonChanged, v.refused(format.SaySendAnswer, answer))
-		a.restart()
-		assert.Empty(t, a.notes.told)
-		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_untold"))
-	})
-}
-
-// A send of which the app did not live to tell is told of once it runs
-// again: at the PC always, and on phones where they may know of it.
-func TestSend_OfABrowserIsToldOfLater(t *testing.T) {
-	for name, tc := range map[string]struct {
-		before    func(t *testing.T, a *pc, v *viewer)
-		went      bool
-		told, new int
-	}{
-		"it went":                {nil, true, 1, 1},
-		"it did not":             {nil, false, 0, 0},
-		"the bot is hidden":      {func(_ *testing.T, a *pc, _ *viewer) { a.hub.hide("mira", true) }, true, 1, 0},
-		"whom it is to is":       {func(_ *testing.T, a *pc, _ *viewer) { a.hub.hide("noah", true) }, true, 1, 0},
-		"the browser is no more": {func(t *testing.T, a *pc, v *viewer) { require.NoError(t, a.Remove(t.Context(), v.ID())) }, true, 1, 1},
-	} {
-		for _, again := range []string{"the app starts", "it looks"} {
-			t.Run(name+", "+again, func(t *testing.T) {
-				withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
-					phone := view(t, g, a, format.KindPhone)
-					a.hub.holds("mira", "one")
-					answer := v.answerTo(v.opensSend(v.waits("Text of one")), format.ButtonAllowOnce)
-					phone.hears()
-					a.hub.set(func() {
-						a.hub.onAnswer = func(press remote.Press) error {
-							a.hub.refuseWaiting = errors.New("cut short")
-							if tc.went {
-								a.hub.settle(0, press)
-							}
-							return errors.New("cut short")
-						}
-					})
-					assert.Equal(t, format.ReasonUnavailable, v.refused(format.SaySendAnswer, answer))
-					require.Empty(t, a.notes.told)
-					require.Empty(t, news(t, phone.hears()))
-					if tc.before != nil {
-						tc.before(t, a, v)
-					}
-					a.hub.set(func() { a.hub.onAnswer, a.hub.refuseWaiting = nil, nil })
-
-					if again == "it looks" {
-						later(2 * time.Hour)
-					} else {
-						a.restart()
-					}
-
-					if assert.Len(t, a.notes.told, tc.told) && tc.told > 0 {
-						assert.Equal(t, "My browser", a.notes.told[0].Browser)
-						assert.Equal(t, v.ID(), a.notes.told[0].Device)
-						assert.Equal(t, "Mira", a.notes.told[0].Bot)
-						assert.Equal(t, "Noah", a.notes.told[0].Recipient)
-					}
-					assert.Len(t, news(t, phone.hears()), tc.new)
-					assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_untold"))
-					a.restart()
-					assert.Len(t, a.notes.told, tc.told, "once")
-				})
-			})
-		}
-	}
-}
-
-// News that could not be kept for the phones is told later.
-func TestSend_OfABrowserIsToldOfOnPhonesOnceItCanBe(t *testing.T) {
-	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		phone := view(t, g, a, format.KindPhone)
-		a.hub.holds("mira", "one")
-		answer := v.answerTo(v.opensSend(v.waits("Text of one")), format.ButtonAllowOnce)
-		_, err := a.db.ExecContext(t.Context(), "CREATE TRIGGER full BEFORE INSERT ON remote_outbox BEGIN SELECT RAISE(ABORT, 'no room'); END")
-		require.NoError(t, err)
-		phone.hears()
-		v.sends(answer)
-		assert.Empty(t, news(t, phone.hears()))
-		_, err = a.db.ExecContext(t.Context(), "DROP TRIGGER full")
-		require.NoError(t, err)
-
-		a.restart()
-
-		assert.Len(t, news(t, phone.hears()), 1)
-		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_untold"))
-	})
-}
-
-// Each browser has twenty of its own in a day, and a clock that moves
-// gives none of them more.
-func TestSend_OfEachBrowserIsLimitedWhateverTheClockSays(t *testing.T) {
-	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		second := viewOf(t, g, a, browserWithKey(t))
-		// Within what the two clocks may differ by.
-		const apart = int64(format.ClockTolerance) - int64(time.Minute)
-		send := func(v *viewer, key string) {
-			a.hub.holds("mira", key)
-			v.sends(v.answerTo(v.opensSend(v.waits("Text of "+key)), format.ButtonAllowOnce))
-		}
-		a.ahead.Store(apart)
-		for i := range format.BrowserSends {
-			send(v, string(rune('A'+i)))
-		}
-		a.hub.holds("mira", "more")
-		more := format.SendOpenData{Card: v.waits("Text of more").ID}
-		assert.Equal(t, format.ReasonLimit, v.refused(format.SaySendOpen, more))
-		a.ahead.Store(-apart)
-		assert.Equal(t, format.ReasonLimit, v.refused(format.SaySendOpen, more), "the clock went back")
-
-		send(second, "of the second")
-
-		assert.Equal(t, format.ReasonLimit, v.refused(format.SaySendOpen, more), "the first stands as it was")
-		assert.Equal(t, format.BrowserSends+1, count(t, a, "SELECT count(*) FROM remote_sends"))
-		later(24*time.Hour - 3*time.Minute)
-		assert.Equal(t, format.ReasonLimit, v.refused(format.SaySendOpen, more), "a day by the clock that counted them")
-		later(24 * time.Hour)
-		assert.NotEmpty(t, v.opensSend(v.waits("Text of more")).Value)
-	})
-}
-
-func TestSend_OfABrowserIsToldOfOnPhonesToo(t *testing.T) {
-	for _, hidden := range []string{"mira", "noah"} {
-		withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
-			phone, second := view(t, g, a, format.KindPhone), view(t, g, a, format.KindPhone)
-			a.hub.holds("mira", "one")
-			a.hub.set(func() { a.hub.cards[0].Text = "Text of one" + strings.Repeat(" more", 200) })
-			a.notes.err = errors.New("no screen")
-			phone.hears()
-			second.hears()
-			card := v.views().Entries[0]
-			answer := v.answerTo(v.opensSend(card), format.ButtonAllowOnce)
-			v.numbers[format.ClassLive]++
-			v.give(v.seal(format.ClassLive, v.numbers[format.ClassLive], v.word(format.SaySendAnswer, answer)))
-
-			told := news(t, phone.hears())
-			require.Len(t, told, 1)
-			assert.Equal(t, "browser", told[0].About)
-			assert.Equal(t, v.ID(), *told[0].Device)
-			assert.Equal(t, "Mira", told[0].Name)
-			assert.Equal(t, card.ID, told[0].Entry.ID)
-			assert.Equal(t, remote.EntryAnswered, told[0].Entry.State)
-			assert.LessOrEqual(t, len(told[0].Entry.Text), 300)
-			assert.NotZero(t, told[0].Entry.TextBytes)
-			assert.Contains(t, g.woke(), phone.ID())
-			assert.Len(t, news(t, second.hears()), 1)
-			assert.Empty(t, news(t, v.hears()), "the browser did it")
-			assert.Len(t, a.hub.presses(), 1, "it went, though the PC has no screen")
-
-			a.hub.hide(hidden, true)
-			v.views()
-			assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_outbox WHERE data LIKE '%Text of one%'"), "the news goes with each bot it names")
-		})
-	}
-}
-
-// A send that a browser approved is one the person must hear of: where
-// this PC could not raise it, it is raised again, and the phones are not
-// told a second time.
-func TestSend_OfABrowserIsToldAgainAtThePCUntilItCouldBeRaised(t *testing.T) {
-	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		phone := view(t, g, a, format.KindPhone)
-		a.hub.holds("mira", "one")
-		a.notes.failWith(errors.New("no screen"))
-		phone.hears()
-		v.sends(v.answerTo(v.opensSend(v.waits("Text of one")), format.ButtonAllowOnce))
-		require.Len(t, news(t, phone.hears()), 1)
-
-		later(time.Hour + time.Minute)
-		assert.GreaterOrEqual(t, a.notes.count(), 2, "raised again")
-		assert.Empty(t, news(t, phone.hears()))
-
-		a.notes.failWith(nil)
-		later(time.Hour)
-		raised := a.notes.count()
-		later(3 * time.Hour)
-		assert.Equal(t, raised, a.notes.count(), "no more once it was raised")
-		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_untold"))
-	})
-}
-
-// A browser without a passkey sees the card and approves nothing, and one
-// that is served no more opens nothing.
-func TestSend_OfABrowserThatMayNot(t *testing.T) {
-	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		a.hub.holds("mira", "one")
-		card := v.waits("Text of one")
-		assert.False(t, card.Here)
-		assert.Equal(t, format.ReasonAnswerOnHost, v.refused(format.SaySendOpen, format.SendOpenData{Card: card.ID}))
-	})
-	withBrowser(t, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		a.hub.holds("mira", "one")
-		answer := v.answerTo(v.opensSend(v.waits("Text of one")), format.ButtonAllowOnce)
-		require.NoError(t, a.ServeWeb(t.Context(), false))
-		assert.Equal(t, format.ReasonWebOff, v.refused(format.SaySendAnswer, answer))
-		assert.Empty(t, a.hub.presses())
-	})
 }

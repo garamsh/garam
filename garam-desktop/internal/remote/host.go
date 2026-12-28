@@ -27,65 +27,7 @@ const (
 	changesAtOnce = 500
 	// resendEvery is how often a device is sent again what it missed.
 	resendEvery = time.Minute
-	// browserHour and browserDay are how many messages a browser is given
-	// (Section 10.7).
-	browserHour = 500
-	browserDay  = 2000
 )
-
-// serves says whether this PC may do what a device's word asks, before
-// it is looked at which word it is. Before judges only an opened comes
-// here of a browser, which counts whatever the clocks say.
-func (s *service) serves(ctx context.Context, h *heard, judges bool) error {
-	if h.from.Kind != format.KindBrowser {
-		return nil
-	}
-	use, err := s.repository.Use(ctx)
-	if err != nil {
-		return err
-	}
-	peer, err := s.repository.Peer(ctx, h.d.Folder, h.from.ID())
-	if err != nil {
-		return err
-	}
-	s.mu.Lock()
-	apart := s.apart
-	s.mu.Unlock()
-	if judges && apart {
-		return refusal{format.ReasonClock}
-	}
-	// A clock that went back gives a browser no more time.
-	now := max(h.took.Now, use.Agreed)
-	last := peer.OpenedAt
-	if last == 0 {
-		last = h.d.added(h.from.ID())
-	}
-	if peer.Void || judges && format.BrowserVoid(last, now) {
-		h.took.Void = true
-		return refusal{format.ReasonReleased}
-	}
-	if h.word.Name == format.SayOpened {
-		h.took.Opened = min(h.head.At, now)
-		return nil
-	}
-	if !use.Web {
-		return refusal{format.ReasonWebOff}
-	}
-	return nil
-}
-
-// added is when an entry added a listed device, in milliseconds.
-func (d device) added(id format.Hash) int64 {
-	devices, err := d.listed()
-	if err != nil {
-		return 0
-	}
-	at := slices.IndexFunc(devices, func(l Listed) bool { return l.ID == id })
-	if at < 0 {
-		return 0
-	}
-	return devices[at].Added.UnixMilli()
-}
 
 // errLater is a word that this PC cannot do yet, as the bots' daemon does
 // not answer.
@@ -450,19 +392,11 @@ func (s *service) view(ctx context.Context, h *heard, answers *format.RandomID, 
 		add(func(p *format.ViewData) { p.Bots = append(p.Bots, one) })
 		have("bot", one.ID)
 	}
-	left := len(chats)
-	if left > 0 {
-		if left, err = s.allowed(ctx, h, left); err != nil && !errors.Is(err, errLimit) {
-			return nil, err
-		}
-	}
-	given := 0
 	for _, chat := range chats {
-		last, counts, err := s.preview(ctx, h, v, chat.Bot, told[chat.Bot], given < left)
+		last, err := s.preview(ctx, h, v, chat.Bot)
 		if err != nil {
 			return nil, err
 		}
-		given += counts
 		unread, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), chat.Bot, chat.Unread)
 		if err != nil {
 			return nil, err
@@ -506,9 +440,6 @@ func (s *service) view(ctx context.Context, h *heard, answers *format.RandomID, 
 		}
 		have("work", one.ID)
 	}
-	if err := s.gave(ctx, h, given); err != nil {
-		return nil, err
-	}
 	pages := viewPages(parts)
 	said, err := json.Marshal(pages)
 	if err != nil {
@@ -531,35 +462,25 @@ func (s *service) view(ctx context.Context, h *heard, answers *format.RandomID, 
 }
 
 // preview is the beginning of the last message of a chat that the device
-// was told of, nil for none. counts is 1 where it is one more message
-// that a browser is given, which more allows.
-func (s *service) preview(ctx context.Context, h *heard, v served, bot string, told Told, more bool) (last *format.Preview, counts int, err error) {
+// was told of, nil for none.
+func (s *service) preview(ctx context.Context, h *heard, v served, bot string) (*format.Preview, error) {
 	id, err := s.last(ctx, h, bot, nil)
 	if errors.Is(err, ErrNoBot) {
-		return nil, 0, nil
+		return nil, nil
 	}
 	if err != nil {
-		return nil, 0, err
-	}
-	if h.from.Kind == format.KindBrowser && id != told.Shown {
-		if !more {
-			return nil, 0, nil
-		}
-		if err := s.repository.Preview(ctx, h.d.Folder, h.from.ID(), bot, id); err != nil {
-			return nil, 0, err
-		}
-		counts = 1
+		return nil, err
 	}
 	found, err := v.messages(ctx, bot, []string{id})
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	message, there := found[id]
 	if !there {
-		return nil, 0, nil
+		return nil, nil
 	}
 	text, _ := cut(conceal(message.Text), previewBytes)
-	return &format.Preview{Text: text, At: message.At.UnixMilli()}, counts, nil
+	return &format.Preview{Text: text, At: message.At.UnixMilli()}, nil
 }
 
 func (v served) name(bot string) string {
@@ -658,7 +579,7 @@ func (s *service) page(ctx context.Context, h *heard, id format.RandomID) (forma
 	if err != nil {
 		return format.ChatPageData{}, "", err
 	}
-	page, messages, err := s.pageOf(ctx, h, v, bot, data)
+	page, err := s.pageOf(ctx, h, v, bot, data)
 	if err != nil {
 		return format.ChatPageData{}, "", err
 	}
@@ -667,29 +588,22 @@ func (s *service) page(ctx context.Context, h *heard, id format.RandomID) (forma
 			return format.ChatPageData{}, "", err
 		}
 	}
-	if err := s.gave(ctx, h, messages); err != nil {
-		return format.ChatPageData{}, "", err
-	}
 	return page, bot, s.say(ctx, h.d, h.from.ID(), format.SayChatPage, &id, page)
 }
 
-// pageOf puts a page of a chat together, and counts the messages in it.
-func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, data format.ChatGetData) (format.ChatPageData, int, error) {
+// pageOf puts a page of a chat together.
+func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, data format.ChatGetData) (format.ChatPageData, error) {
 	limit := pageItems
 	if data.Limit > 0 {
 		limit = int(min(data.Limit, pageItems))
 	}
-	limit, err := s.allowed(ctx, h, limit)
-	if err != nil {
-		return format.ChatPageData{}, 0, err
-	}
 	told, err := s.follows(ctx, h, v, bot)
 	if err != nil {
-		return format.ChatPageData{}, 0, err
+		return format.ChatPageData{}, err
 	}
 	items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), bot, ItemQuery{After: data.After, Before: data.Before, Limit: limit + 1})
 	if err != nil {
-		return format.ChatPageData{}, 0, err
+		return format.ChatPageData{}, err
 	}
 	page := format.ChatPageData{Chat: data.Chat, Change: told.Change}
 	if len(items) > limit {
@@ -701,16 +615,16 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 	}
 	found, err := v.messages(ctx, bot, ids)
 	if err != nil {
-		return format.ChatPageData{}, 0, err
+		return format.ChatPageData{}, err
 	}
 	works, inHand, err := s.worksOfChat(ctx, h, v, bot, data.Chat, ids)
 	if err != nil {
-		return format.ChatPageData{}, 0, err
+		return format.ChatPageData{}, err
 	}
 	page.Works = inHand
 	away, err := s.repository.SaidIn(ctx, ids)
 	if err != nil {
-		return format.ChatPageData{}, 0, err
+		return format.ChatPageData{}, err
 	}
 	answered := make([]string, 0, len(found))
 	for _, one := range found {
@@ -718,15 +632,15 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 	}
 	knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), bot, answered)
 	if err != nil {
-		return format.ChatPageData{}, 0, err
+		return format.ChatPageData{}, err
 	}
 	cards, err := v.under(ctx, bot, ids)
 	if err != nil {
-		return format.ChatPageData{}, 0, err
+		return format.ChatPageData{}, err
 	}
-	messages, last := 0, int64(0)
+	last := int64(0)
 	for _, one := range items {
-		grown, counts := page, 0
+		grown := page
 		message, there := found[one.Message]
 		switch {
 		case one.Line:
@@ -737,7 +651,6 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 			if !knows[message.RepliesTo] {
 				message.RepliesTo = ""
 			}
-			counts = 1
 			item := h.item(v, bot, one, message, away, works)
 			if card, ok := cards[message.ID]; ok {
 				data := card.given(h.from)
@@ -757,12 +670,12 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 			page.More = true
 			break
 		}
-		page, last, messages = grown, one.Change, messages+counts
+		page, last = grown, one.Change
 	}
 	if data.After != nil && page.More {
 		page.Change = last
 	}
-	return page, messages, nil
+	return page, nil
 }
 
 // item is a message as the device is given it, with its text cut to a
@@ -884,17 +797,11 @@ func (s *service) part(ctx context.Context, h *heard, id format.RandomID) error 
 	if data.From < 0 || data.From > int64(len(text)) || data.From < int64(len(text)) && !utf8.RuneStart(text[data.From]) {
 		return format.ErrWord
 	}
-	if _, err := s.allowed(ctx, h, 1); err != nil {
-		return err
-	}
 	answer := format.MessagePartData{Chat: data.Chat, Message: data.Message, From: data.From, TextBytes: int64(len(text))}
 	for size := room; ; size /= 2 {
 		if answer.Text, _ = cut(text[data.From:], size); fits(answer) {
 			break
 		}
-	}
-	if err := s.gave(ctx, h, 1); err != nil {
-		return err
 	}
 	return s.say(ctx, h.d, h.from.ID(), format.SayMessagePart, &id, answer)
 }
@@ -944,48 +851,4 @@ func (s *service) last(ctx context.Context, h *heard, bot string, before *int64)
 			return "", ErrNoBot
 		}
 	}
-}
-
-// allowed is how many of so many messages a device may be given now. A
-// browser is given 500 in any hour and 2,000 in any 24, also across a
-// restart.
-func (s *service) allowed(ctx context.Context, h *heard, messages int) (int, error) {
-	if h.from.Kind != format.KindBrowser {
-		return messages, nil
-	}
-	for within, most := range map[time.Duration]int{time.Hour: browserHour, 24 * time.Hour: browserDay} {
-		given, err := s.repository.Given(ctx, h.d.Folder, h.from.ID(), h.took.Now-within.Milliseconds())
-		if err != nil {
-			return 0, err
-		}
-		messages = min(messages, most-given)
-	}
-	if messages <= 0 {
-		if err := s.limited(ctx, h); err != nil {
-			s.log.WarnContext(ctx, "the phones were not told of a browser's limit", "err", err)
-		}
-		return 0, errLimit
-	}
-	return messages, nil
-}
-
-// limited tells the person on their phones that a browser asked for more
-// messages than it may have, once in any hour (Section 10.7).
-func (s *service) limited(ctx context.Context, h *heard) error {
-	browser := h.from.ID()
-	peer, err := s.repository.Peer(ctx, h.d.Folder, browser)
-	if err != nil {
-		return err
-	}
-	if (time.Duration(h.took.Now-peer.LimitedAt) * time.Millisecond).Abs() < time.Hour {
-		return nil
-	}
-	return s.tell(ctx, h.d, format.NewsData{About: "browser", Device: &browser, At: h.took.Now}, nil, &browser)
-}
-
-func (s *service) gave(ctx context.Context, h *heard, messages int) error {
-	if h.from.Kind != format.KindBrowser || messages == 0 {
-		return nil
-	}
-	return s.repository.Give(ctx, h.d.Folder, h.from.ID(), h.took.Now, messages)
 }

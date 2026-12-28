@@ -34,7 +34,6 @@ const status = (s: app.RemoteStatus): RemoteStatus => ({
   on: s.On,
   stopped: s.Stopped,
   listed: s.Listed,
-  web: s.Web,
   name: s.Name,
   devices: (s.Devices ?? []).map((d) => ({
     id: d.ID,
@@ -44,8 +43,6 @@ const status = (s: app.RemoteStatus): RemoteStatus => ({
     added: d.Added,
     by: d.By,
     fresh: d.New,
-    left: d.Left,
-    released: d.Released,
   })),
   problem: s.Problem,
   clockWrong: s.ClockWrong,
@@ -64,9 +61,6 @@ export const remoteCore: RemotePort & { built(): Promise<boolean> } = {
   },
   turnOff: async () => {
     await RemoteScreenService.TurnOff();
-  },
-  serveWeb: async (on) => {
-    await RemoteScreenService.ServeWeb(on);
   },
   goOn: async () => {
     await RemoteScreenService.GoOn();

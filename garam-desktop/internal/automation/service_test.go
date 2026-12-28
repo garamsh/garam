@@ -122,6 +122,10 @@ type hub struct {
 	// them.
 	registered map[string]bool
 	unread     error
+	// unisolated are the bots that run with no sandbox; untold fails
+	// telling.
+	unisolated map[string]bool
+	untold     error
 	automation.Service
 }
 
@@ -168,6 +172,9 @@ func (h *hub) service() automation.Service {
 	return automation.NewService(files, participants, &h.sender, &h.engines, func() time.Time { return h.clock.now },
 		automation.WithRegistrations(func(_ context.Context, bot string) (bool, error) {
 			return h.registered[bot], h.unread
+		}),
+		automation.WithUnisolated(func(_ context.Context, bot string) (bool, error) {
+			return h.unisolated[bot], h.untold
 		}))
 }
 

@@ -17,6 +17,10 @@ var (
 	// administrator says who outside may write to it.
 	ErrWebhookBot = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.webhook_bot",
 		"a bot in an organization cannot be started by a request from outside", nil)
+	// ErrWebhookUnisolated is a webhook for a bot that runs with no
+	// sandbox, which no request from outside wakes (ADR-0451 decision 11).
+	ErrWebhookUnisolated = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.webhook_unisolated",
+		"a bot that runs without isolation cannot be started by a request from outside", nil)
 	// ErrNotWebhook is an address asked of an automation that has a
 	// schedule.
 	ErrNotWebhook = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.not_webhook",

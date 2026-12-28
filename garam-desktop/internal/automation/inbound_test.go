@@ -430,6 +430,51 @@ func TestWebhook_ABotNowInAnOrganizationLosesItsWebhookAndItsRequestIsNotTaken(t
 	assert.Equal(t, automation.ReasonOrganization, in.status(a.ID).Waiting)
 }
 
+// ADR-0451 decision 11: a bot that runs with no sandbox has no webhook,
+// and none is made for it.
+func TestWebhook_ABotNowWithoutASandboxLosesItsWebhookAndNoneIsMade(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	in.request(a)
+	in.unisolated = map[string]bool{"mira": true}
+
+	in.fetch()
+
+	assert.Empty(t, in.sender.sent)
+	assert.Equal(t, []string{a.ID}, in.garam.deleted)
+	assert.Equal(t, automation.ReasonUnisolated, in.status(a.ID).Waiting)
+	why, err := in.Unusable(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, automation.ReasonUnisolated, why)
+	_, err = in.Hook(t.Context(), a.ID)
+	assert.ErrorIs(t, err, automation.ErrWebhookUnisolated)
+}
+
+func TestWebhook_ABotWhoseIsolationCannotBeToldKeepsItsWebhook(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	in.request(a)
+	in.untold = assert.AnError
+
+	_, err := in.Fetch(t.Context())
+
+	require.ErrorIs(t, err, assert.AnError)
+	assert.Empty(t, in.sender.sent)
+	assert.Empty(t, in.garam.deleted)
+	assert.Empty(t, in.garam.taken)
+}
+
+func TestWebhook_APurgeDeletesTheWebhookOfABotWithoutASandbox(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	in.unisolated = map[string]bool{"mira": true}
+	in.Purge()
+
+	in.fetch()
+
+	assert.Equal(t, []string{a.ID}, in.garam.deleted)
+}
+
 func TestWebhook_WhyItWaitsIsSaidAnewAtEachLook(t *testing.T) {
 	t.Run("out of the organization", func(t *testing.T) {
 		in := newInbound(t)

@@ -51,10 +51,12 @@ import {
 const UNABLE_BOT: Record<string, Word | undefined> = {
   signedOut: "automations.unable.signedOut",
   organization: "automations.unable.organization",
+  unisolated: "automations.unable.unisolated",
   subscription: "automations.unable.subscription",
 };
 const UNABLE_WHY: Record<string, Word | undefined> = {
   organization: "automations.unableWhy.organization",
+  unisolated: "automations.unableWhy.unisolated",
   subscription: "automations.unableWhy.subscription",
 };
 

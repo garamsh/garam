@@ -1169,7 +1169,8 @@ on no PC with one such bot. The bot's Inbox, task and search tools say
 that something waits for its owner in place of another bot's mail and
 task, and of what bears the outside mark among them; a write to such a
 task and what is said on it are refused. No bot is chosen for it yet and
-no request is started. They do not reach what the bot itself
+no request is started. No webhook is made for such a bot, and one there
+is deleted. They do not reach what the bot itself
 once answered, which a new conversation of its engine is given again.
 The switch and its screens are not built.
 The daemon says neither when a bot's isolation last changed nor, for the

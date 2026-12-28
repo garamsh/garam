@@ -35,19 +35,24 @@ security import "$work/dist.p12" -k "$keychain" -P "$APPLE_DIST_CERT_PASSWORD" \
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kpass" \
 	"$keychain" >/dev/null
 security list-keychains -d user -s "$keychain" login.keychain-db
+# Flutter and Xcode, and all they run, are given none of these.
+unset APPLE_DIST_CERT_P12_BASE64 APPLE_DIST_CERT_PASSWORD APPLE_PROFILE_BASE64
 
 # The log of a public repository takes none of the names these carry.
 mask() { echo "::add-mask::$1"; }
 security find-identity -v -p codesigning "$keychain" \
 	| sed -n 's/.*"\(.*\)".*/\1/p' >"$work/identities"
+test -s "$work/identities" \
+	|| { echo 'testing-ios: the certificate gives no signing identity' >&2; exit 1; }
 while read -r identity; do
 	mask "$identity"
 	holder=${identity#*: }
 	mask "${holder% (*}"
 done <"$work/identities"
 security cms -D -i "$work/profile.mobileprovision" >"$work/profile.plist" 2>/dev/null
-profile=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$work/profile.plist")
-uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$work/profile.plist")
+plistbuddy=${PLISTBUDDY:-/usr/libexec/PlistBuddy}
+profile=$("$plistbuddy" -c 'Print :Name' "$work/profile.plist")
+uuid=$("$plistbuddy" -c 'Print :UUID' "$work/profile.plist")
 mask "$profile"
 mask "$uuid"
 mkdir -p "$profiles"
@@ -60,7 +65,7 @@ cat >ios/Flutter/Signing.xcconfig <<EOF
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = Apple Distribution
 CODE_SIGN_IDENTITY[sdk=iphoneos*] = Apple Distribution
-PROVISIONING_PROFILE_SPECIFIER = $profile
+PROVISIONING_PROFILE_SPECIFIER = $uuid
 EOF
 cat >"$work/export.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -71,7 +76,7 @@ cat >"$work/export.plist" <<EOF
 	<key>signingStyle</key><string>manual</string>
 	<key>teamID</key><string>$APPLE_TEAM_ID</string>
 	<key>provisioningProfiles</key>
-	<dict><key>sh.garam.mobile</key><string>$profile</string></dict>
+	<dict><key>sh.garam.mobile</key><string>$uuid</string></dict>
 </dict>
 </plist>
 EOF
@@ -83,20 +88,35 @@ flutter build ios --config-only --release --no-codesign \
 
 # What Xcode says goes to a file, and only its errors to the log.
 quietly() {
+	step=$1
+	shift
 	if ! "$@" >"$work/xcode.log" 2>&1; then
-		grep -E 'error|FAILED' "$work/xcode.log" | tail -n 40 >&2
+		grep -E 'error|FAILED' "$work/xcode.log" | tail -n 40 >&2 || true
+		echo "testing-ios: $step failed" >&2
 		exit 1
 	fi
 }
-quietly xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner \
+quietly archive xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner \
 	-configuration Release -destination generic/platform=iOS \
-	-archivePath "$work/Runner.xcarchive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" archive
-quietly xcodebuild -exportArchive -archivePath "$work/Runner.xcarchive" \
+	-archivePath "$work/Runner.xcarchive" -derivedDataPath "$work/derived" \
+	-onlyUsePackageVersionsFromResolvedFile \
+	DEVELOPMENT_TEAM="$APPLE_TEAM_ID" archive
+test -z "$(git status --porcelain -- '*Package.resolved')" \
+	|| { echo 'testing-ios: the Swift packages are not the ones committed' >&2; exit 1; }
+quietly export xcodebuild -exportArchive -archivePath "$work/Runner.xcarchive" \
 	-exportOptionsPlist "$work/export.plist" -exportPath "$work/export"
 
-unzip -p "$work"/export/*.ipa 'Payload/Runner.app/Frameworks/App.framework/App' >"$work/App"
-grep -aqF sh.garam.mobile/device-keys "$work/App" \
+unzip -q "$work"/export/*.ipa -d "$work/ipa"
+app=$work/ipa/Payload/Runner.app
+# What codesign says names the holder, so it goes to a file.
+codesign --verify --deep --strict "$app" >"$work/codesign" 2>&1 \
+	|| { echo 'testing-ios: the app does not verify' >&2; exit 1; }
+codesign --display --verbose=2 "$app" >"$work/signer" 2>&1 \
+	|| { echo 'testing-ios: the signer could not be read' >&2; exit 1; }
+grep -qxF "TeamIdentifier=$APPLE_TEAM_ID" "$work/signer" \
+	|| { echo 'testing-ios: the app is not signed by the team' >&2; exit 1; }
+grep -aqF sh.garam.mobile/device-keys "$app/Frameworks/App.framework/App" \
 	|| { echo 'testing-ios: the app holds no remote use' >&2; exit 1; }
-! grep -aqF garam-demo-data "$work/App" \
+! grep -aqF garam-demo-data "$app/Frameworks/App.framework/App" \
 	|| { echo 'testing-ios: the app holds the demo data' >&2; exit 1; }
 echo "testing-ios: signed $version ($NUMBER)"

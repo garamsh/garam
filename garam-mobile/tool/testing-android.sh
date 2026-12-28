@@ -7,7 +7,8 @@ set -eu
 cd "$(dirname "$0")/.."
 tool/require-env.sh NUMBER GARAM_UPLOAD_KEYSTORE_BASE64 \
 	GARAM_UPLOAD_KEYSTORE_PASSWORD GARAM_UPLOAD_KEY_ALIAS \
-	GARAM_UPLOAD_KEY_PASSWORD GARAM_FIREBASE_CONFIG_JSON
+	GARAM_UPLOAD_KEY_PASSWORD GARAM_UPLOAD_CERT_SHA256 \
+	GARAM_FIREBASE_CONFIG_JSON
 version=$(tool/version.sh)
 
 umask 077
@@ -19,6 +20,7 @@ printf '%s' "$GARAM_FIREBASE_CONFIG_JSON" >"$work/google-services.json"
 
 rm -rf .dart_tool/flutter_build
 env -u GARAM_UPLOAD_KEYSTORE_BASE64 -u GARAM_FIREBASE_CONFIG_JSON \
+	-u GARAM_UPLOAD_CERT_SHA256 \
 	GARAM_UPLOAD_KEYSTORE="$work/upload.keystore" \
 	GARAM_FIREBASE_CONFIG="$work/google-services.json" \
 	flutter build appbundle --release --dart-define=GARAM_REMOTE=true \
@@ -30,4 +32,16 @@ grep -aqF sh.garam.mobile/device-keys "$work/libapp.so" \
 	|| { echo 'testing-android: the bundle holds no remote use' >&2; exit 1; }
 ! grep -aqF garam-demo-data "$work/libapp.so" \
 	|| { echo 'testing-android: the bundle holds the demo data' >&2; exit 1; }
+# The bundle's signer is the upload key: its certificate's SHA-256, with
+# or without the colons keytool prints, against the one expected. What
+# keytool says names the holder, so it goes to a file.
+jarsigner -verify "$aab" >"$work/jarsigner" 2>&1 \
+	|| { echo 'testing-android: the bundle does not verify' >&2; exit 1; }
+keytool -J-Duser.language=en -printcert -jarfile "$aab" >"$work/signer" 2>&1 \
+	|| { echo 'testing-android: the signer could not be read' >&2; exit 1; }
+plain() { tr -d ': \n' | tr 'a-f' 'A-F'; }
+signer=$(sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' "$work/signer" | head -n 1 | plain)
+expected=$(printf '%s' "$GARAM_UPLOAD_CERT_SHA256" | plain)
+test "$signer" = "$expected" \
+	|| { echo 'testing-android: the bundle is not signed with the expected certificate' >&2; exit 1; }
 echo "testing-android: signed $version ($NUMBER)"

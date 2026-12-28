@@ -35,11 +35,13 @@ jobs:
           GARAM_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.GARAM_UPLOAD_KEYSTORE_PASSWORD }}
           GARAM_UPLOAD_KEY_ALIAS: ${{ secrets.GARAM_UPLOAD_KEY_ALIAS }}
           GARAM_UPLOAD_KEY_PASSWORD: ${{ secrets.GARAM_UPLOAD_KEY_PASSWORD }}
+          GARAM_UPLOAD_CERT_SHA256: ${{ secrets.GARAM_UPLOAD_CERT_SHA256 }}
           GARAM_FIREBASE_CONFIG_JSON: ${{ secrets.GARAM_FIREBASE_CONFIG_JSON }}
         run: >-
           garam-mobile/tool/require-env.sh GARAM_UPLOAD_KEYSTORE_BASE64
           GARAM_UPLOAD_KEYSTORE_PASSWORD GARAM_UPLOAD_KEY_ALIAS
-          GARAM_UPLOAD_KEY_PASSWORD GARAM_FIREBASE_CONFIG_JSON
+          GARAM_UPLOAD_KEY_PASSWORD GARAM_UPLOAD_CERT_SHA256
+          GARAM_FIREBASE_CONFIG_JSON
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version-file: garam-mobile/pubspec.yaml
@@ -51,6 +53,7 @@ jobs:
           GARAM_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.GARAM_UPLOAD_KEYSTORE_PASSWORD }}
           GARAM_UPLOAD_KEY_ALIAS: ${{ secrets.GARAM_UPLOAD_KEY_ALIAS }}
           GARAM_UPLOAD_KEY_PASSWORD: ${{ secrets.GARAM_UPLOAD_KEY_PASSWORD }}
+          GARAM_UPLOAD_CERT_SHA256: ${{ secrets.GARAM_UPLOAD_CERT_SHA256 }}
           GARAM_FIREBASE_CONFIG_JSON: ${{ secrets.GARAM_FIREBASE_CONFIG_JSON }}
         run: make -C garam-mobile testing-android
 

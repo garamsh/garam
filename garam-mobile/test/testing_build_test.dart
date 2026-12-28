@@ -9,6 +9,7 @@ const _android = [
   'GARAM_UPLOAD_KEYSTORE_PASSWORD',
   'GARAM_UPLOAD_KEY_ALIAS',
   'GARAM_UPLOAD_KEY_PASSWORD',
+  'GARAM_UPLOAD_CERT_SHA256',
   'GARAM_FIREBASE_CONFIG_JSON',
 ];
 
@@ -123,5 +124,101 @@ void main() {
         expect('${ran.stdout}${ran.stderr}', isNot(contains('c2VjcmV0')));
       },
     );
+
+    /// Programs standing for the ones of the two builds, each doing only
+    /// what the scripts read back.
+    Future<void> fake(String name, String body) async {
+      await File('${root.path}/bin/$name').writeAsString('#!/bin/sh\n$body\n');
+      await Process.run('chmod', ['+x', '${root.path}/bin/$name']);
+    }
+
+    Future<ProcessResult> android(String expected) async {
+      await fake('flutter', 'exit 0');
+      await fake('unzip', 'echo sh.garam.mobile/device-keys');
+      await fake('jarsigner', 'echo jar verified.');
+      await fake(
+        'keytool',
+        "echo 'Owner: CN=A Holder'; echo '\t SHA256: AB:CD:0E'",
+      );
+      return run('testing-android.sh', {
+        'NUMBER': '7',
+        for (final name in _android) name: 'c2VjcmV0',
+        'GARAM_UPLOAD_CERT_SHA256': expected,
+      });
+    }
+
+    test('signed is said only of the expected certificate', () async {
+      for (final expected in ['AB:CD:0E', 'abcd0e']) {
+        final ran = await android(expected);
+        expect(ran.exitCode, 0, reason: '${ran.stderr}');
+        expect(ran.stdout, 'testing-android: signed 0.1.0 (7)\n');
+      }
+
+      final ran = await android('AB:CD:0F');
+      expect(ran.exitCode, isNot(0));
+      expect(ran.stdout, isEmpty);
+      expect('${ran.stderr}', isNot(contains('A Holder')));
+    });
+
+    Future<ProcessResult> ios({
+      String identities = '1) 0A "Apple Distribution: A Holder (TEAM)"',
+      String team = 'TEAM',
+      String xcode = 'exit 0',
+    }) async {
+      await Directory('${root.path}/ios/Flutter').create(recursive: true);
+      await fake('uuidgen', 'echo u');
+      await fake(
+        'security',
+        'case \$1 in find-identity) echo \'$identities\' ;; esac',
+      );
+      await fake('plist', 'echo held');
+      await fake('flutter', 'env >"${root.path}/given"');
+      await fake(
+        'xcodebuild',
+        'case "\$*" in *-exportArchive*) eval out=\\\${\$#}; '
+            'mkdir -p "\$out"; : >"\$out/a.ipa" ;; *) $xcode ;; esac',
+      );
+      await fake(
+        'unzip',
+        'app="\$4/Payload/Runner.app/Frameworks/App.framework"; '
+            'mkdir -p "\$app"; echo sh.garam.mobile/device-keys >"\$app/App"',
+      );
+      await fake(
+        'codesign',
+        'case \$1 in --display) echo TeamIdentifier=$team >&2 ;; esac',
+      );
+      return run('testing-ios.sh', {
+        'NUMBER': '7',
+        'APPLE_TEAM_ID': 'TEAM',
+        'APPLE_DIST_CERT_P12_BASE64': 'c2VjcmV0',
+        'APPLE_DIST_CERT_PASSWORD': 'c2VjcmV0',
+        'APPLE_PROFILE_BASE64': 'c2VjcmV0',
+        'PLISTBUDDY': '${root.path}/bin/plist',
+      });
+    }
+
+    test('the iPhone build is given the team and none of the files', () async {
+      final ran = await ios();
+
+      expect(ran.exitCode, 0, reason: '${ran.stderr}');
+      expect(ran.stdout, endsWith('testing-ios: signed 0.1.0 (7)\n'));
+      final given = File('${root.path}/given').readAsStringSync();
+      expect(given, contains('APPLE_TEAM_ID=TEAM'));
+      expect(given, isNot(contains('APPLE_DIST_CERT')));
+      expect(given, isNot(contains('APPLE_PROFILE_BASE64')));
+      expect(Directory('${root.path}/temp').listSync(), isEmpty);
+    });
+
+    test('the iPhone build stops at what it cannot vouch for', () async {
+      for (final (ran, says) in [
+        (await ios(identities: ''), 'no signing identity'),
+        (await ios(team: 'OTHER'), 'not signed by the team'),
+        (await ios(xcode: 'exit 1'), 'archive failed'),
+      ]) {
+        expect(ran.exitCode, isNot(0));
+        expect(ran.stderr, contains(says));
+        expect(ran.stdout, isNot(contains('signed 0.1.0')));
+      }
+    });
   });
 }

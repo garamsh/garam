@@ -27,6 +27,7 @@ import {
 } from "react";
 
 import { useReturnable } from "../menu/places";
+import { ScreenBoundary } from "../menu/ScreenBoundary";
 import { Advanced } from "../computer/Advanced";
 import type { Person } from "../core/account";
 import { Automations } from "../bots/Automations";
@@ -278,64 +279,66 @@ export function Settings({
           className="mx-auto flex w-full max-w-220 flex-col gap-4 has-[[data-wide]]:max-w-none"
         >
           <Fragment key={again}>
-            {shown === "join" ? (
-              // Joining is a page of its own, opened by the menu's +.
-              <JoinOrg
-                core={core}
-                overview={overview}
-                changed={changed}
-                signIn={account.signIn}
-              />
-            ) : org && ofOrganization(shown) ? (
-              <>
-                {role?.failure && (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <SettingsFailure>
-                      {t("admin.roleFailed", { reason: role.failure })}
-                    </SettingsFailure>
-                    <SettingsButton onClick={retry}>
-                      {t("prefs.retry")}
-                    </SettingsButton>
-                  </div>
-                )}
-                {shown === "skills" ? (
-                  screens.includes(shown) && account.person ? (
-                    <OrgSkills
+            <ScreenBoundary screen={`settings/${shown}`} of={org?.id}>
+              {shown === "join" ? (
+                // Joining is a page of its own, opened by the menu's +.
+                <JoinOrg
+                  core={core}
+                  overview={overview}
+                  changed={changed}
+                  signIn={account.signIn}
+                />
+              ) : org && ofOrganization(shown) ? (
+                <>
+                  {role?.failure && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <SettingsFailure>
+                        {t("admin.roleFailed", { reason: role.failure })}
+                      </SettingsFailure>
+                      <SettingsButton onClick={retry}>
+                        {t("prefs.retry")}
+                      </SettingsButton>
+                    </div>
+                  )}
+                  {shown === "skills" ? (
+                    screens.includes(shown) && account.person ? (
+                      <OrgSkills
+                        key={org.id}
+                        core={core}
+                        account={account.person.id}
+                        org={org.id}
+                        openPage={openPage}
+                      />
+                    ) : (
+                      <SettingsPage title={t(SECTION_WORDS.skills)}>
+                        <Rows label={t("shell.checking")} />
+                      </SettingsPage>
+                    )
+                  ) : role || shown === "products" ? (
+                    <OrganizationPage
                       key={org.id}
                       core={core}
-                      account={account.person.id}
-                      org={org.id}
-                      openPage={openPage}
+                      org={org}
+                      role={role?.role ?? ""}
+                      section={shown}
+                      changed={changed}
                     />
                   ) : (
-                    <SettingsPage title={t(SECTION_WORDS.skills)}>
+                    <SettingsPage title={t(SECTION_WORDS[shown])}>
                       <Rows label={t("shell.checking")} />
                     </SettingsPage>
-                  )
-                ) : role || shown === "products" ? (
-                  <OrganizationPage
-                    key={org.id}
-                    core={core}
-                    org={org}
-                    role={role?.role ?? ""}
-                    section={shown}
-                    changed={changed}
-                  />
-                ) : (
-                  <SettingsPage title={t(SECTION_WORDS[shown])}>
-                    <Rows label={t("shell.checking")} />
-                  </SettingsPage>
-                )}
-              </>
-            ) : (
-              <Page
-                core={core}
-                section={shown}
-                account={account}
-                openChat={openChat}
-                newBot={newBot}
-              />
-            )}
+                  )}
+                </>
+              ) : (
+                <Page
+                  core={core}
+                  section={shown}
+                  account={account}
+                  openChat={openChat}
+                  newBot={newBot}
+                />
+              )}
+            </ScreenBoundary>
           </Fragment>
         </div>
       </div>

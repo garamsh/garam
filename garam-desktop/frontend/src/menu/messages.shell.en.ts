@@ -10,6 +10,8 @@ export const shellEn = {
   "shell.leaveAsk": "Leave and discard what you wrote?",
   "shell.leaveLoses": "What you haven’t saved is lost.",
   "shell.leave": "Discard and leave",
+  "shell.screenFailed": "This screen can’t be shown.",
+  "shell.screenAgain": "Open again",
   "shell.signOutFailed": "You’re still signed in. Try signing out again.",
   "shell.disconnectFailed":
     "This device is still connected. Check the internet connection and disconnect again.",

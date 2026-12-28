@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 
 import { useT } from "../i18n";
 import { ListSlot, SlotTarget } from "./ListColumn";
+import { ScreenBoundary } from "./ScreenBoundary";
 
 // The app's frame (menu A): one column at the left, the space and its
 // menu, a list folding out under the menu shown, and the screen.
@@ -66,7 +67,9 @@ export function Shell({
             )}
           >
             <ListSlot.Provider value={nests ? slot : null}>
-              {children}
+              <ScreenBoundary screen={held.screen} of={held.org}>
+                {children}
+              </ScreenBoundary>
             </ListSlot.Provider>
           </div>
         </main>

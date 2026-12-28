@@ -6,6 +6,8 @@ package harnessproxy
 
 import (
 	"bytes"
+	"crypto/rand"
+	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -32,8 +34,14 @@ import (
 // It forwards to the one upstream it was made for and to nothing else (T-1): a request that names
 // another target is refused before anything is read or sent, and a redirect of the upstream is
 // handed back to the harness, never followed.
+//
+// It answers only a request whose path begins with the word it was made with, which URL holds: a
+// workspace with no sandbox of its own has the PC's loopback, which every account of the PC reaches
+// (garam ADR-0451 decision 10).
 type Proxy struct {
-	upstream  *url.URL
+	upstream *url.URL
+	// word is the first element of every path it answers, a secret of this proxy's alone.
+	word      string
 	tokenFile string
 	// trustFile, where set, holds the roots the upstream's certificate is verified against, alone,
 	// read for each request (TOOL-2). Empty, the system's roots verify it.
@@ -90,7 +98,7 @@ func listenProxy(p *Proxy, upstream string) (*Proxy, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listen: %w", err)
 	}
-	p.upstream, p.listener = u, l
+	p.upstream, p.listener, p.word = u, l, rand.Text()
 	p.server = &http.Server{Handler: p, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = p.server.Serve(l) }()
 
@@ -100,13 +108,17 @@ func listenProxy(p *Proxy, upstream string) (*Proxy, error) {
 // errToolRefused is a tool's server that answered 401.
 var errToolRefused = errors.New("the tool's server refused the token")
 
-// URL is where the harness reaches the proxy.
-func (p *Proxy) URL() string { return "http://" + p.listener.Addr().String() }
+// URL is where the harness reaches the proxy. It holds the proxy's word, so it is logged nowhere.
+func (p *Proxy) URL() string { return "http://" + p.listener.Addr().String() + "/" + p.word }
 
 // Close stops the proxy.
 func (p *Proxy) Close() { _ = p.server.Close() }
 
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if !p.unworded(r.URL) {
+		http.Error(w, "this proxy answers only its own URL", http.StatusForbidden)
+		return
+	}
 	if reason := p.refusal(r); reason != "" {
 		http.Error(w, reason, http.StatusForbidden)
 		return
@@ -158,6 +170,24 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "the upstream did not answer", http.StatusBadGateway)
 		},
 	}).ServeHTTP(w, r)
+}
+
+// unworded takes the proxy's word off the front of u's path, and reports whether it was there.
+func (p *Proxy) unworded(u *url.URL) bool {
+	word, rest, _ := strings.Cut(strings.TrimPrefix(u.Path, "/"), "/")
+	if subtle.ConstantTimeCompare([]byte(word), []byte(p.word)) != 1 {
+		return false
+	}
+	u.Path = "/" + rest
+	// An escaped form that still begins with the word as it is written keeps its escapes; any other is
+	// written again from the path.
+	raw, worded := strings.CutPrefix(u.RawPath, "/"+p.word)
+	if !worded {
+		raw = ""
+	}
+	u.RawPath = raw
+
+	return true
 }
 
 // refusal says why r is not a request for the upstream, "" when it is. Go's server takes the Host
